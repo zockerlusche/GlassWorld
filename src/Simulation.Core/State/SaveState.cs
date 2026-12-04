@@ -366,7 +366,8 @@ public static class StateCodec
                 saved.Position,
                 new Dictionary<string, double>(saved.Needs, StringComparer.Ordinal),
                 new Dictionary<string, double>(saved.Moods, StringComparer.Ordinal),
-                new Dictionary<string, double>(saved.Traits, StringComparer.Ordinal),
+                // A2049: a trait the model no longer has (diligence, B2873 E6: gone into drive) is left behind on load.
+                saved.Traits.Where(t => host.Content.InhabitantModel.Start.Traits.Any(r => r.Id == t.Key)).ToDictionary(t => t.Key, t => t.Value, StringComparer.Ordinal),
                 saved.WillToLive)
             {
                 NeglectTicks = saved.NeglectTicks,
