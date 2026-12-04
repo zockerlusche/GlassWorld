@@ -4613,6 +4613,70 @@
     {
       "key": "vocab.object.ore_chunk",
       "text": "Erzbrocken"
+    },
+    {
+      "key": "vocab.activity_field.everyday",
+      "text": "Alltag"
+    },
+    {
+      "key": "vocab.activity_field.exploring",
+      "text": "Erkunden"
+    },
+    {
+      "key": "vocab.activity_field.gathering",
+      "text": "Sammeln"
+    },
+    {
+      "key": "vocab.activity_field.fire",
+      "text": "Feuer"
+    },
+    {
+      "key": "vocab.activity_field.preparing",
+      "text": "Vorbereiten"
+    },
+    {
+      "key": "vocab.activity_field.cutting",
+      "text": "Schneiden"
+    },
+    {
+      "key": "vocab.activity_field.shaping",
+      "text": "Formen"
+    },
+    {
+      "key": "vocab.activity_field.fibres",
+      "text": "Fasern"
+    },
+    {
+      "key": "vocab.activity_field.building",
+      "text": "Bauen"
+    },
+    {
+      "key": "vocab.activity_field.trying",
+      "text": "Ausprobieren"
+    },
+    {
+      "key": "vocab.activity_field.teaching",
+      "text": "Lehren"
+    },
+    {
+      "key": "vocab.activity_field.writing",
+      "text": "Schreiben"
+    },
+    {
+      "key": "vocab.activity_field.togetherness",
+      "text": "Miteinander"
+    },
+    {
+      "key": "vocab.activity_field.caring",
+      "text": "Fürsorge"
+    },
+    {
+      "key": "vocab.activity_field.arts",
+      "text": "Musik und Kunst"
+    },
+    {
+      "key": "vocab.activity_field.customs",
+      "text": "Bräuche"
     }
   ]
 }
