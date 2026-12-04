@@ -490,11 +490,40 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
+    /// A1651: one calling of the inhabitant and the name it gave it (null = none yet).
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class ReviewCalling
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("field")]
+        public string Field { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("name")]
+        public string? Name { get; set; } = default!;
+
+    }
+
+    /// <summary>
     /// The nightly look back of one inhabitant (A1584, B7 R18-R22, B2592, B2687): it replaces memory and dream. From the day's events, the memory, what the inhabitant knows (its Fundbuch, B2589) and its ideas, the AI writes the new memory summary, a dream, new or grown ideas, intentions for the morning and the morning mood. What ideas and intentions do the core decides from data; the review never changes the character (R19).
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class ReviewPayload
     {
+
+        /// <summary>
+        /// A1651 (B2707, TH171): the inhabitant's callings (activity fields, A2405), in the order found, with the name the inhabitant gave it - null while it has none (the look back may give one, R: the inhabitants name it, the guard checks). Optional: absent = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("callings")]
+        public System.Collections.Generic.ICollection<ReviewCalling>? Callings { get; set; } = default!;
+
+        /// <summary>
+        /// A1651: the last days of the life record (A2405) - per game day the fields it did most, most first. Optional: absent = nothing counted yet.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("recent_days")]
+        public System.Collections.Generic.ICollection<Recent_days2>? RecentDays { get; set; } = default!;
 
         /// <summary>
         /// The day's events, oldest first (as for memory and dream).
@@ -893,6 +922,18 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonStringEnumMemberName("texture")]
         Texture = 1,
 
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Recent_days2
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("day")]
+        public int Day { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("fields")]
+        public System.Collections.Generic.ICollection<string> Fields { get; set; } = new System.Collections.ObjectModel.Collection<string>();
 
     }
 }

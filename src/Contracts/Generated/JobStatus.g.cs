@@ -514,6 +514,28 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("morning_mood")]
         public string? MorningMood { get; set; } = default!;
 
+        /// <summary>
+        /// A1651 (B2707): names the inhabitant gives its callings that have none yet - in the player's language, checked by the service (content guard, plain words); the core checks again (a calling of the inhabitant, still without a name, the guard) and keeps the first name for good. Optional: absent = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("calling_names")]
+        public System.Collections.Generic.ICollection<CallingName>? CallingNames { get; set; } = default!;
+
+    }
+
+    /// <summary>
+    /// A1651: the name an inhabitant gives one of its callings.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class CallingName
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("field")]
+        public string Field { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("name")]
+        public Thought Name { get; set; } = new Thought();
+
     }
 
     /// <summary>

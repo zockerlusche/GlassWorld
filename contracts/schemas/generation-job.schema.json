@@ -669,6 +669,21 @@
         }
       }
     },
+    "ReviewCalling": {
+      "description": "A1651: one calling of the inhabitant and the name it gave it (null = none yet).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "name"],
+      "properties": {
+        "field": { "$ref": "common.schema.json#/$defs/VocabId" },
+        "name": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 40 },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
     "ReviewPayload": {
       "description": "The nightly look back of one inhabitant (A1584, B7 R18-R22, B2592, B2687): it replaces memory and dream. From the day's events, the memory, what the inhabitant knows (its Fundbuch, B2589) and its ideas, the AI writes the new memory summary, a dream, new or grown ideas, intentions for the morning and the morning mood. What ideas and intentions do the core decides from data; the review never changes the character (R19).",
       "type": "object",
@@ -689,6 +704,28 @@
         "max_intentions"
       ],
       "properties": {
+        "callings": {
+          "description": "A1651 (B2707, TH171): the inhabitant's callings (activity fields, A2405), in the order found, with the name the inhabitant gave it - null while it has none (the look back may give one, R: the inhabitants name it, the guard checks). Optional: absent = none.",
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/ReviewCalling"
+          }
+        },
+        "recent_days": {
+          "description": "A1651: the last days of the life record (A2405) - per game day the fields it did most, most first. Optional: absent = nothing counted yet.",
+          "type": "array",
+          "maxItems": 7,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["day", "fields"],
+            "properties": {
+              "day": { "type": "integer", "minimum": 0 },
+              "fields": { "type": "array", "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/VocabId" } }
+            }
+          }
+        },
         "events": {
           "description": "The day's events, oldest first (as for memory and dream).",
           "type": "array",
