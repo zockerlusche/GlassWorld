@@ -2603,6 +2603,10 @@
       "text": "Hat den Tag zusammengefasst"
     },
     {
+      "key": "vocab.event.calling_named",
+      "text": "Hat seiner Berufung einen Namen gegeben"
+    },
+    {
       "key": "vocab.event.calling_found",
       "text": "Hat seine Berufung gefunden"
     },

@@ -425,7 +425,7 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("recent_days")]
-        public System.Collections.Generic.ICollection<Recent_days>? RecentDays { get; set; } = default!;
+        public System.Collections.Generic.ICollection<DayRecord>? RecentDays { get; set; } = default!;
 
         /// <summary>
         /// What the inhabitant feels (B2543), at most one entry per condition and body part (the core guarantees it). Optional until the core sends it (absent = nothing known).
@@ -496,6 +496,21 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("vitals")]
         public System.Collections.Generic.ICollection<LevelEntry>? Vitals { get; set; } = default!;
+
+    }
+
+    /// <summary>
+    /// A2405/A1651: one day of an inhabitant's life record - the game day and the activity fields it did most, most first.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class DayRecord
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("day")]
+        public int Day { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("fields")]
+        public System.Collections.Generic.ICollection<string> Fields { get; set; } = new System.Collections.ObjectModel.Collection<string>();
 
     }
 
@@ -1279,18 +1294,6 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonStringEnumMemberName("event")]
         Event = 3,
 
-
-    }
-
-    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
-    public partial class Recent_days
-    {
-
-        [System.Text.Json.Serialization.JsonPropertyName("day")]
-        public int Day { get; set; } = default!;
-
-        [System.Text.Json.Serialization.JsonPropertyName("fields")]
-        public System.Collections.Generic.ICollection<string> Fields { get; set; } = new System.Collections.ObjectModel.Collection<string>();
 
     }
 

@@ -106,6 +106,12 @@ public sealed class NightJobsSystem : IWorldSystem, IOptionalWorldState
     /// <summary>Event: the inhabitant dreamed (text = the dream, detail = its tone, target = what it was about).</summary>
     public const string DreamEvent = "dreamed";
 
+    /// <summary>
+    /// A1651 (B2707): what the inhabitant did - its callings (A2405) and the life record; set by the host, null without
+    /// counting. The look back sees them and may name a calling that has no name yet.
+    /// </summary>
+    public ActivitiesSystem? Activities { get; set; }
+
     private readonly SortedDictionary<string, MemoryJob> _memoryJobs = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, QuestionJob> _questionJobs = new(StringComparer.Ordinal);
     private readonly SortedSet<string> _questionsWaiting = new(StringComparer.Ordinal);
@@ -451,6 +457,19 @@ public sealed class NightJobsSystem : IWorldSystem, IOptionalWorldState
                 MaxIntentions = review.MaxIntentions,
             },
         };
+        if (Activities is { } activities)
+        {
+            if (activities.CallingsOf(inhabitant.Id) is { Count: > 0 } callings)
+            {
+                job.Payload.Review.Callings = [.. callings.Take(8).Select(c => new ReviewCalling { Field = c, Name = activities.NameOf(inhabitant.Id, c) })];
+            }
+
+            if (activities.LifeOf(inhabitant.Id) is { Count: > 0 } life)
+            {
+                job.Payload.Review.RecentDays = [.. life.TakeLast(7).Select(d => new DayRecord { Day = (int)Math.Min(int.MaxValue, d.Day), Fields = [.. d.Fields.Take(8)] })];
+            }
+        }
+
         Send(world, job);
         inhabitant.Memory.Seal(batch[^1].Seq);
         _memoryJobs[job.RequestId] = new MemoryJob(job.RequestId, inhabitant.Id, world.Tick, memory.MaxChars, [.. batch.Select(e => new SentEvent(e.Seq, e.Tick, e.Formative))], Review: true);
@@ -516,6 +535,17 @@ public sealed class NightJobsSystem : IWorldSystem, IOptionalWorldState
         }
 
         inhabitant.Ideas.Intend(intentions);
+
+        // A1651: a name for a calling - the content guard, then the counting takes it once for a calling it has.
+        foreach (var named in result.CallingNames ?? [])
+        {
+            if (Activities is not { } activities || !_guard.Check(named.Name.Text).Allowed
+                || !activities.NameCalling(world, inhabitant.Id, named.Field, named.Name.Text))
+            {
+                dropped.Add("calling_name");
+            }
+        }
+
         if (result.Dream is { } dream && _guard.Check(dream.Text.Text).Allowed)
         {
             _inhabitants.Report(new WorldEvent(DreamEvent, world.Tick, inhabitant.Id, null, dream.About?.Id) { Text = dream.Text.Text, Detail = dream.Tone });

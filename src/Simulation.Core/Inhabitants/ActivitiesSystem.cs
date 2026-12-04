@@ -15,13 +15,15 @@ public sealed record LifeDay(long Day, IReadOnlyList<string> Fields);
 /// <param name="Successes">Successes per field per day of the window, newest last (same length as the record's window).</param>
 /// <param name="Life">The life record, oldest first, at most the data's days.</param>
 /// <param name="Callings">The callings found, in the order they were found.</param>
+/// <param name="Names">A1651: the name the inhabitant gave a calling (field to name); null = none named.</param>
 public sealed record CountedLife(
     string Id,
     IReadOnlyDictionary<string, int[]> Today,
     IReadOnlyDictionary<string, double> Gliding,
     IReadOnlyList<IReadOnlyDictionary<string, int>> Successes,
     IReadOnlyList<LifeDay> Life,
-    IReadOnlyList<string> Callings);
+    IReadOnlyList<string> Callings,
+    IReadOnlyDictionary<string, string>? Names = null);
 
 /// <summary>
 /// A2405 (D1077 G3, TH171, B2707): what an inhabitant does, counted per activity field (content/skills/fields.json) and game
@@ -39,6 +41,12 @@ public sealed class ActivitiesSystem : IWorldSystem, IOptionalWorldState
 
     /// <summary>Event kind: a field became a calling of the inhabitant (detail = the field).</summary>
     public const string CallingFound = "calling_found";
+
+    /// <summary>Event kind (A1651): the inhabitant named one of its callings (detail = the field, text = the name).</summary>
+    public const string CallingNamed = "calling_named";
+
+    /// <summary>A1651: the longest name of a calling (the look back's contract, ReviewCalling.name).</summary>
+    public const int NameMaxLength = 40;
 
     private readonly Career _career;
     private readonly InhabitantsSystem _inhabitants;
@@ -90,6 +98,30 @@ public sealed class ActivitiesSystem : IWorldSystem, IOptionalWorldState
 
     /// <summary>The callings of an inhabitant, in the order found.</summary>
     public IReadOnlyList<string> CallingsOf(string inhabitantId) => _lives.TryGetValue(inhabitantId, out var l) ? l.Callings : [];
+
+    /// <summary>A1651: the name the inhabitant gave a calling; null = none yet (or no such calling).</summary>
+    public string? NameOf(string inhabitantId, string field) =>
+        _lives.TryGetValue(inhabitantId, out var l) && l.Names.TryGetValue(field, out var name) ? name : null;
+
+    /// <summary>
+    /// A1651 (B2707): the inhabitant names one of its callings. Taken only for a calling it has, once (the first name
+    /// stays) and within the contract's length; the caller checked the text (content guard). Reports calling_named.
+    /// </summary>
+    /// <returns>Whether the name was taken.</returns>
+    public bool NameCalling(World world, string inhabitantId, string field, string name)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        var text = string.Join(' ', (name ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (text.Length == 0 || text.Length > NameMaxLength || !_lives.TryGetValue(inhabitantId, out var life)
+            || !life.Callings.Contains(field) || life.Names.ContainsKey(field))
+        {
+            return false;
+        }
+
+        life.Names[field] = text;
+        _inhabitants.Report(new WorldEvent(CallingNamed, world.Tick, inhabitantId, null, null) { Detail = field, Text = text });
+        return true;
+    }
 
     /// <summary>The gliding value of a field for an inhabitant (0 if never done).</summary>
     public double GlidingOf(string inhabitantId, string field) => _lives.TryGetValue(inhabitantId, out var l) ? l.Gliding.GetValueOrDefault(field) : 0;
@@ -146,6 +178,15 @@ public sealed class ActivitiesSystem : IWorldSystem, IOptionalWorldState
             }
 
             hasher.Write(string.Join(',', life.Callings));
+            // A1651: names only once there are any - a world without names hashes as before.
+            if (life.Names.Count > 0)
+            {
+                hasher.Write(life.Names.Count);
+                foreach (var (field, name) in life.Names)
+                {
+                    hasher.Write(field).Write(name);
+                }
+            }
         }
     }
 
@@ -157,7 +198,8 @@ public sealed class ActivitiesSystem : IWorldSystem, IOptionalWorldState
             new Dictionary<string, double>(l.Value.Gliding, StringComparer.Ordinal),
             [.. l.Value.Successes.Select(d => (IReadOnlyDictionary<string, int>)new Dictionary<string, int>(d, StringComparer.Ordinal))],
             [.. l.Value.Life],
-            [.. l.Value.Callings]))];
+            [.. l.Value.Callings],
+            l.Value.Names.Count > 0 ? new Dictionary<string, string>(l.Value.Names, StringComparer.Ordinal) : null))];
 
     /// <summary>Restores the counting of a save game (absent = nothing counted yet).</summary>
     public void Restore(IReadOnlyList<CountedLife>? lives)
@@ -179,6 +221,11 @@ public sealed class ActivitiesSystem : IWorldSystem, IOptionalWorldState
             life.Successes.AddRange(saved.Successes.Select(d => new SortedDictionary<string, int>(d.ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), StringComparer.Ordinal)));
             life.Life.AddRange(saved.Life);
             life.Callings.AddRange(saved.Callings);
+            foreach (var (field, name) in saved.Names ?? new Dictionary<string, string>())
+            {
+                life.Names[field] = name;
+            }
+
             _lives[saved.Id] = life;
         }
     }
@@ -295,5 +342,7 @@ public sealed class ActivitiesSystem : IWorldSystem, IOptionalWorldState
         public List<LifeDay> Life { get; } = [];
 
         public List<string> Callings { get; } = [];
+
+        public SortedDictionary<string, string> Names { get; } = new(StringComparer.Ordinal);
     }
 }

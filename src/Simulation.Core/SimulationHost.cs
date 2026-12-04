@@ -842,6 +842,7 @@ public sealed class SimulationHost
             world.Add(activities);
             var counted = activities;
             decisions.LifeOf = id => (counted.CallingsOf(id), counted.LifeOf(id));
+            nightJobs.Activities = counted;
         }
 
         AgingSystem? agingSystem = null;

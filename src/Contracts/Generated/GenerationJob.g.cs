@@ -523,7 +523,7 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("recent_days")]
-        public System.Collections.Generic.ICollection<Recent_days2>? RecentDays { get; set; } = default!;
+        public System.Collections.Generic.ICollection<DayRecord>? RecentDays { get; set; } = default!;
 
         /// <summary>
         /// The day's events, oldest first (as for memory and dream).
@@ -922,18 +922,6 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonStringEnumMemberName("texture")]
         Texture = 1,
 
-
-    }
-
-    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
-    public partial class Recent_days2
-    {
-
-        [System.Text.Json.Serialization.JsonPropertyName("day")]
-        public int Day { get; set; } = default!;
-
-        [System.Text.Json.Serialization.JsonPropertyName("fields")]
-        public System.Collections.Generic.ICollection<string> Fields { get; set; } = new System.Collections.ObjectModel.Collection<string>();
 
     }
 }

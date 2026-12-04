@@ -183,6 +183,10 @@
       "description": "An activity field became a calling of the inhabitant (A2405; Detail = the field). Its name comes later from the AI."
     },
     {
+      "id": "calling_named",
+      "description": "The inhabitant gave one of its callings a name in its nightly look back (A1651, B2707; Detail = the field, Text = the name). The first name stays."
+    },
+    {
       "id": "voice_tested",
       "description": "An inhabitant's own doing tested a tip of the voice (B6 R20, A1536; target = the type, Detail = property/proven or property/failed). Its trust in the player follows."
     },

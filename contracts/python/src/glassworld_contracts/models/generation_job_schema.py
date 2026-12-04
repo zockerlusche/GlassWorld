@@ -211,14 +211,6 @@ class ReviewCalling(BaseModel):
     name: Name | None
 
 
-class RecentDay(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    day: int = Field(..., ge=0)
-    fields: list[common_schema.VocabId] = Field(..., max_length=8)
-
-
 class InventionIdea(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -396,7 +388,7 @@ class ReviewPayload(BaseModel):
         description="A1651 (B2707, TH171): the inhabitant's callings (activity fields, A2405), in the order found, with the name the inhabitant gave it - null while it has none (the look back may give one, R: the inhabitants name it, the guard checks). Optional: absent = none.",
         max_length=8,
     )
-    recent_days: list[RecentDay] | None = Field(
+    recent_days: list[common_schema.DayRecord] | None = Field(
         None,
         description='A1651: the last days of the life record (A2405) - per game day the fields it did most, most first. Optional: absent = nothing counted yet.',
         max_length=7,

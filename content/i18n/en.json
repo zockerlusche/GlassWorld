@@ -2603,6 +2603,10 @@
       "text": "Looked back on the day"
     },
     {
+      "key": "vocab.event.calling_named",
+      "text": "Gave a calling a name"
+    },
+    {
       "key": "vocab.event.calling_found",
       "text": "Found a calling"
     },

@@ -716,15 +716,7 @@
           "description": "A1651: the last days of the life record (A2405) - per game day the fields it did most, most first. Optional: absent = nothing counted yet.",
           "type": "array",
           "maxItems": 7,
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["day", "fields"],
-            "properties": {
-              "day": { "type": "integer", "minimum": 0 },
-              "fields": { "type": "array", "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/VocabId" } }
-            }
-          }
+          "items": { "$ref": "common.schema.json#/$defs/DayRecord" }
         },
         "events": {
           "description": "The day's events, oldest first (as for memory and dream).",
