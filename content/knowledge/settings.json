@@ -61,8 +61,8 @@
     "guessed_confidence": 0.4,
     "guesses": [],
     "place_memory_max": 32,
-    "place_memory_max_by_trait": { "trait": "orderliness", "curve": [[0.0, 0.6], [1.0, 1.4]] },
-    "put_down_remembered": { "chance": 0.7, "by_trait": { "trait": "orderliness", "curve": [[0.0, 0.6], [1.0, 1.4]] } }
+    "place_memory_max_by_trait": { "trait": "orderliness", "curve": [[0.0, 0.7], [1.0, 1.3]] },
+    "put_down_remembered": { "chance": 0.7, "by_trait": { "trait": "orderliness", "curve": [[0.0, 0.7], [1.0, 1.3]] } }
   },
   "naming": {
     "action": "introduce",
