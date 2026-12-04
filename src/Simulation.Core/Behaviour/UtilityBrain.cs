@@ -616,7 +616,7 @@ public sealed class UtilityBrain
         c.Weight * curve.At(c.Need is null ? 1.0 : inhabitant.Needs.GetValueOrDefault(c.Need, 1.0)) * TraitFactor(inhabitant, c)
             * novelty.At(Novelty(inhabitant, typeId)) * Calm(inhabitant);
 
-    /// <summary>The trait's value (0 if the inhabitant lacks it), or 1 without a trait.</summary>
+    /// <summary>A2396: the straight distance between two places in metres.</summary>
     private static double Distance(Position a, Position b)
     {
         var dx = a.X - b.X;
@@ -624,6 +624,7 @@ public sealed class UtilityBrain
         return Math.Sqrt((dx * dx) + (dz * dz));
     }
 
+    /// <summary>The trait's value (0 if the inhabitant lacks it), or 1 without a trait; times the data's trait curves (A2049).</summary>
     private static double TraitFactor(Inhabitant inhabitant, Consideration c) =>
         (c.Trait is { } trait ? inhabitant.Traits.GetValueOrDefault(trait, 0.0) : 1.0)
         * Behaviour.TraitFactor.Product(c.ByTrait, inhabitant.Traits); // A2049: how readily, by the data's curves
