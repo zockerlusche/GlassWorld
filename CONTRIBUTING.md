@@ -23,15 +23,18 @@ Thanks for your interest! GlassWorld is an experiment; please keep changes small
 
 ## Checks before a pull request
 
-CI runs the same checks; running them locally saves a round trip.
+CI runs the same checks; running them locally saves a round trip. One command runs them all
+and ends with `CHECK_GREEN` (exit 0) or `CHECK_RED <step>` (exit 1):
 
 ```sh
-dotnet build && dotnet test && dotnet format --verify-no-changes
-uv run ruff check . && uv run ruff format --check .
-uv run pyright
-uv run pytest
-uv run python tools/licenses/check_licenses.py
+tools/check          # every step of the CI's dotnet and python jobs (Git Bash, Linux, macOS)
+tools/check --kurz   # short run, under 5 minutes: whitespace, build, core short suite, ruff, pyright, pytest
+tools\check.cmd      # the same from cmd or PowerShell
+tools/check --list   # print the steps
 ```
+
+The steps mirror `.github/workflows/ci.yml` (a test keeps them in step); the Godot smoke run is
+not among them (`tools/godot-smoke.sh`, needs Godot).
 
 After changing a schema in `contracts/schemas/`, regenerate both sides and commit the result:
 
