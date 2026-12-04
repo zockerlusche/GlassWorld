@@ -10,6 +10,16 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import common_schema
 
 
+class CallingEffect(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    floor: float = Field(..., ge=0.0, le=1.0)
+    learn_factor: float = Field(..., ge=1.0, le=5.0)
+    teach_factor: float = Field(..., ge=1.0, le=5.0)
+    teach_radius_m: float = Field(..., ge=0.0, le=50.0)
+
+
 class Calling(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -36,6 +46,7 @@ class Career(BaseModel):
     top: int = Field(..., ge=1, le=8)
     life_days_max: int = Field(..., ge=1, le=3650)
     calling: Calling
+    effect: CallingEffect | None = None
 
 
 class ActivityField(BaseModel):

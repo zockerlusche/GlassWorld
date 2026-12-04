@@ -116,6 +116,67 @@ public sealed class ActivitiesTests
         }
     }
 
+    [Fact]
+    public void TheJoyForACallingIsTheMeanWhilePractisingNotTheMoodAtTheDaysEnd()
+    {
+        // A2410 (review #617): glad while gathering, asleep and flat at the day's end - the calling is found anyway.
+        var (world, inhabitants, activities, _) = Bare();
+        var who = inhabitants.Get("inh-000001");
+        var career = Content.Value.ActivityFields!.Career!;
+        var mood = career.Calling.Mood!;
+        var dig = FieldAction("gathering");
+        world.Run(1);
+        for (var day = 0; day < career.Calling.WindowDays; day++)
+        {
+            who.Moods[mood] = 0.8;
+            for (var i = 0; i < 5; i++)
+            {
+                Finished(inhabitants, world, who, dig, ActionOutcomes.Done);
+            }
+
+            who.Moods[mood] = 0;
+            world.Run(world.Calendar.TicksPerDay);
+        }
+
+        Assert.Equal(0.8, activities.MoodOf(who.Id), 9);
+        Assert.Equal(["gathering"], activities.CallingsOf(who.Id));
+    }
+
+    [Fact]
+    public void ACallingRaisesTheBaseLevelAndLearningInItsSkillAndAMasterNearLetsOthersLearnFaster()
+    {
+        // A2410 (B2707): only how well and how fast - in the skill the calling's field names.
+        var content = Content.Value;
+        var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
+        var host = SimulationHost.Assemble(content, settings, new World(5, content.Calendar), new SilentPort(), "de");
+        host.Inhabitants.SpawnStartInhabitants(host.World, [new(0, 0), new(30, 0), new(60, 60), new(-60, -60)]);
+        var (master, plain, apprentice) = (host.Inhabitants.Get("inh-000001"), host.Inhabitants.Get("inh-000003"), host.Inhabitants.Get("inh-000004"));
+        var skills = host.SkillLevels;
+        var effect = content.ActivityFields!.Career!.Effect!;
+        var field = content.ActivityFields.Fields.First(f => f.Skill is not null && f.Calling != false);
+        var skill = field.Skill!;
+        var action = content.SkillPractice.Practice.First(p => p.Skill == skill).Action;
+
+        // The calling as the activities would have found it; the master stands next to the apprentice.
+        skills.HasCalling = (id, s) => id == master.Id && s == skill;
+        skills.MasterNear = (id, s, radius) => id == apprentice.Id && s == skill;
+        Assert.True(skills.Level(master.Id, skill) >= effect.Floor);
+
+        // The practised gain itself (the level of the master is held up by the base, so it is not the measure here).
+        double Gain(Inhabitant who) => skills.Capture().FirstOrDefault(g => g.InhabitantId == who.Id && g.SkillId == skill)?.Gain ?? 0;
+        double Learned(Inhabitant who)
+        {
+            var before = Gain(who);
+            host.Inhabitants.Report(new WorldEvent(InhabitantsSystem.ActionFinished, host.World.Tick, who.Id, action, null) { Outcome = ActionOutcomes.Done });
+            return (Gain(who) - before) / skills.Talent(who.Id, skill);
+        }
+
+        var plainStep = Learned(plain);
+        Assert.True(plainStep > 0);
+        Assert.Equal(plainStep * effect.LearnFactor, Learned(master), 9);
+        Assert.Equal(plainStep * effect.TeachFactor, Learned(apprentice), 9);
+    }
+
     /// <summary>The first action of a field in the data.</summary>
     private static string FieldAction(string field) => Content.Value.ActivityFields!.Fields.Single(f => f.Field == field).Actions.First();
 
