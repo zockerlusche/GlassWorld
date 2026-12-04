@@ -154,7 +154,7 @@ type FeltTemperatureC = Annotated[
 ]
 
 
-class RecentDay(BaseModel):
+class DayRecord(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -660,7 +660,7 @@ class InhabitantState(BaseModel):
         description="A2405: the activity fields that became the inhabitant's callings (vocabulary activity_field), in the order found; its name comes from the AI later (A1651). Optional: absent = none.",
         max_length=8,
     )
-    recent_days: list[RecentDay] | None = Field(
+    recent_days: list[DayRecord] | None = Field(
         None,
         description="A2405: the last days of the inhabitant's life record - per game day the fields it did most, most first. Optional: absent = nothing counted yet.",
         max_length=7,

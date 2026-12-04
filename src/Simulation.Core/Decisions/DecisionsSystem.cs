@@ -753,7 +753,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
 
         if (life.Life.Count > 0)
         {
-            state.RecentDays = [.. life.Life.TakeLast(7).Select(d => new Recent_days { Day = (int)Math.Min(int.MaxValue, d.Day), Fields = [.. d.Fields.Take(8)] })];
+            state.RecentDays = [.. life.Life.TakeLast(7).Select(d => new DayRecord { Day = (int)Math.Min(int.MaxValue, d.Day), Fields = [.. d.Fields.Take(8)] })];
         }
 
         return state;

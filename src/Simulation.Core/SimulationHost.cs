@@ -842,6 +842,7 @@ public sealed class SimulationHost
             world.Add(activities);
             var counted = activities;
             decisions.LifeOf = id => (counted.CallingsOf(id), counted.LifeOf(id));
+            nightJobs.Activities = counted;
 
             // A2410: what a calling does - in the skill its field names: a base level, learning faster, and a master near
             // lets others learn faster (positions as the core has them now).
