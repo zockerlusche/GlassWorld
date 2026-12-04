@@ -412,16 +412,28 @@ public sealed class NightJobsSystem : IWorldSystem, IOptionalWorldState
     /// what the inhabitant believes (its Fundbuch: experienced and heard first, newest first, at most knowledge_max),
     /// its ideas, needs, character and the actions an intention may name (all data).
     /// </summary>
+    /// <summary>A1652: called for each belief the nightly look back works on (set by the host to the forgetting); null = none.</summary>
+    public Action<Inhabitant, string, string, long>? Consolidated { get; set; }
+
     private void SubmitReview(World world, Inhabitant inhabitant, KnowledgeMemory memory, KnowledgeReview review, List<MemoryEntry> batch)
     {
-        var fundbuch = inhabitant.Beliefs.All
+        var chosen = inhabitant.Beliefs.All
             .OrderBy(b => b.Belief.Source == KnowledgeSources.Seen ? 1 : 0)
             .ThenByDescending(b => b.Belief.Tick)
             .ThenBy(b => b.TypeId, StringComparer.Ordinal)
             .ThenBy(b => b.PropertyId, StringComparer.Ordinal)
             .Take(review.KnowledgeMax)
+            .ToList();
+        var fundbuch = chosen
             .Select(b => InhabitantStates.Entry(inhabitant, b.TypeId, b.PropertyId, b.Belief, _inhabitants.TypeLabelOf, _inhabitants.UnsureOf))
             .ToList();
+
+        // A1652 (D1017 'die Nacht festigt'): what the look back works on counts as used tonight (after the request is built,
+        // so it reads the beliefs as they were).
+        foreach (var b in chosen)
+        {
+            Consolidated?.Invoke(inhabitant, b.TypeId, b.PropertyId, world.Tick);
+        }
         var job = NewJob(world, inhabitant, JobKind.Review, "/review", review.JobPriority);
         job.Payload = new JobPayload
         {
