@@ -204,6 +204,14 @@
     { "properties_near": ["encloses_fire"], "reach_m": 1.5, "raises_to": "strong_heat" },
     { "properties_near": ["encloses_fire", "draws_air"], "reach_m": 1.5, "raises_to": "melting_heat" }
   ],
+  "cooling": {
+    "property": "hot",
+    "hours": 2,
+    "by_property": [
+      { "property": "stone", "hours": 4 }
+    ],
+    "in_water_hours": 0.25
+  },
   "rules": [
     {
       "id": "fell_tree",

@@ -34,6 +34,9 @@ public sealed class ProcessRuleSet
     private readonly IReadOnlyList<string> _techLevels;
     private readonly int _worldTech;
 
+    /// <summary>A2403: how what a process made hot cools down (data cooling); null = nothing cools.</summary>
+    public Cooling? Cooling { get; private init; }
+
     private ProcessRuleSet(IReadOnlyList<ProcessRule> rules, IReadOnlyList<string> techLevels, string worldTechLevel, IReadOnlyList<string> heatLevels)
     {
         HeatLevels = heatLevels;
@@ -168,6 +171,7 @@ public sealed class ProcessRuleSet
         return new ProcessRuleSet([.. data.Rules.OrderBy(r => r, Specificity.Instance)], techLevels, worldTechLevel, [.. data.HeatLevels])
         {
             HeatRaise = [.. data.HeatRaise ?? []],
+            Cooling = data.Cooling,
             _processes = [.. processes.Order(StringComparer.Ordinal)],
             _physics = data.Physics,
         };

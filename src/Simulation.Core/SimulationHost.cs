@@ -791,6 +791,12 @@ public sealed class SimulationHost
                 InWater = at => map.CellOf(at) is { } at2 && map.Map.Cell(at2.X, at2.Z) is { Water: not WaterKind.None } water
                     && (water.Water != WaterKind.Salt || map.Tides is not { Active: true } tides || water.WaterDepth + tides.LevelUnitsAt(world.Tick) > 0),
             };
+
+            // A2403: a hot thing lying in water cools fast - the same water as for the body.
+            if (processes is not null)
+            {
+                processes.InWater = body.InWater;
+            }
             inhabitants.BodyTenthC = body.FeltTenthC;
             inhabitants.Sheltered = inhabitant => body.Sheltered(inhabitant.Position);
             if (bodyData.Climbing is { } climbing)
