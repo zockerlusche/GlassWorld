@@ -973,6 +973,128 @@
           1
         ]
       }
+    },
+    {
+      "id": "fire_harden_wood",
+      "was": ["harden_stick_in_fire"],
+      "process": "fire",
+      "inputs": [
+        {
+          "properties_all": [
+            "burnable",
+            "building_material",
+            "portable"
+          ],
+          "properties_none": [
+            "hard"
+          ]
+        }
+      ],
+      "tool": null,
+      "heat_min": "glowing",
+      "duration_ticks": 60,
+      "tech_level": "gathering",
+      "result": {
+        "add_properties": [
+          "hard"
+        ],
+        "remove_properties": [],
+        "produces": null,
+        "consumes": []
+      }
+    },
+    {
+      "id": "dry_edible_over_glowing",
+      "was": ["smoke_food"],
+      "process": "dry",
+      "inputs": [
+        {
+          "properties_all": [
+            "edible"
+          ],
+          "properties_none": [
+            "long_lasting",
+            "cooked"
+          ]
+        }
+      ],
+      "tool": null,
+      "heat_min": "glowing",
+      "duration_ticks": 360,
+      "tech_level": "shaping",
+      "result": {
+        "add_properties": [
+          "long_lasting"
+        ],
+        "remove_properties": [],
+        "produces": null,
+        "consumes": []
+      }
+    },
+    {
+      "id": "mix_malleable_with_alkaline",
+      "was": ["mix_clay_mortar"],
+      "process": "mix",
+      "inputs": [
+        {
+          "properties_all": [
+            "malleable",
+            "building_material"
+          ],
+          "properties_none": [
+            "sticky"
+          ]
+        },
+        {
+          "properties_all": [
+            "alkaline",
+            "fine_grained"
+          ],
+          "properties_none": []
+        }
+      ],
+      "tool": null,
+      "heat_min": null,
+      "duration_ticks": 30,
+      "tech_level": "building",
+      "result": {
+        "add_properties": [
+          "sticky"
+        ],
+        "remove_properties": [],
+        "produces": null,
+        "consumes": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "warm_stone_by_fire",
+      "process": "heat",
+      "inputs": [
+        {
+          "properties_all": [
+            "stone",
+            "hard",
+            "portable"
+          ],
+          "properties_none": [
+            "hot"
+          ]
+        }
+      ],
+      "tool": null,
+      "heat_min": "glowing",
+      "duration_ticks": 60,
+      "tech_level": "gathering",
+      "result": {
+        "add_properties": [
+          "hot"
+        ],
+        "remove_properties": [],
+        "produces": null,
+        "consumes": []
+      }
     }
   ]
 }
