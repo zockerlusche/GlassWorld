@@ -154,6 +154,16 @@ class Consideration(BaseModel):
         ..., description='Need whose value is the curve input; null = constant input 1.'
     )
     weight: float = Field(..., ge=0.0, le=100.0)
+    to_own_place: bool | None = Field(
+        None,
+        description="A2396 (B2540): the action takes the held thing as its target and happens at the inhabitant's own place - offered only while it holds something and is farther than own_place_radius_m from that place. The first time it is chosen, the spot where the inhabitant stands becomes its own place. Absent = an ordinary consideration.",
+    )
+    own_place_radius_m: float | None = Field(
+        None,
+        description='A2396: within this distance of its own place the inhabitant counts as there (to_own_place).',
+        ge=0.0,
+        le=100.0,
+    )
     by_trait: list[common_schema.TraitCurve] | None = Field(
         None,
         description='A2049 (Invariant 18, B2728): the weight is multiplied by each of these trait factors - how readily, never what. Absent = 1.',

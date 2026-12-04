@@ -185,6 +185,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     private readonly InhabitantModel _model;
     private readonly ActionRules _actions;
     private readonly UtilityBrain _brain;
+    private readonly HashSet<string> _putAway;
     private readonly GaitTable _gaits;
     private readonly WorldObjects _objects;
     private readonly int _ticksPerHour;
@@ -200,6 +201,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         _model = model;
         _actions = actions;
         _brain = brain;
+        _putAway = [.. brain.Weights.Considerations.Where(c => c.ToOwnPlace == true).Select(c => c.Action)];
         _gaits = gaits;
         _objects = objects;
         _ticksPerHour = ticksPerHour;
@@ -1535,7 +1537,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         if (activity.RemainingTicks is null)
         {
             var timing = _actions.Timing(activity.Action);
-            var destination = target?.Position ?? activity.Destination;
+            // A2396: a held thing being put away goes along to the activity's place (its own place), not where the thing is.
+            var destination = target is not null && !(target.Id == inhabitant.Held && PutsAway(activity.Action)) ? target.Position : activity.Destination;
             var from = inhabitant.Position;
             world.Probe?.Enter(PartWalk);
             var there = MoveTowards(world, inhabitant, destination, ReachOf(activity.Action, listener));
@@ -1625,6 +1628,13 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, null) { Detail = KeptAwakeBy + "/" + pressing });
                 inhabitant.Activity = null;
                 return;
+            }
+
+            if (target is not null && target.Id == inhabitant.Held && PutsAway(activity.Action))
+            {
+                // A2396: the thing carried to the own place is in the hand where the action starts (it follows the holder
+                // only at the end of the step otherwise).
+                _objects.Move(target.Id, inhabitant.Position);
             }
 
             inhabitant.Activity = activity with { RemainingTicks = timing.DurationTicks, Route = null };
@@ -2102,6 +2112,13 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         if (best.SearchFor is { } search)
         {
             inhabitant.SearchSince.TryAdd(search, world.Tick);
+        }
+
+        if (best.TargetId is not null && best.TargetId == inhabitant.Held && PutsAway(best.Action))
+        {
+            // A2396 (B2540): putting away - to its own place; the first time, where it stands becomes that place.
+            inhabitant.OwnPlace ??= inhabitant.Position;
+            return new Activity(best.Action, best.TargetId, inhabitant.OwnPlace.Value, null);
         }
 
         if (best.TargetId is not null && ResolveTarget(best.TargetId) is { } target)
@@ -2637,6 +2654,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         inhabitant.RememberPlace(target.Id, new PlaceMemory(typeId, target.Position, world.Tick), PlaceMemoryMax(looking, inhabitant));
     }
+
+    /// <summary>A2396: whether an action puts the held thing away at the own place (a consideration with to_own_place).</summary>
+    private bool PutsAway(string action) => _putAway.Contains(action);
 
     /// <summary>A2049 (B2540): how many places the inhabitant keeps in mind - the data's number times its trait factor, at least 1.</summary>
     private static int PlaceMemoryMax(KnowledgeLooking looking, Inhabitant inhabitant) =>

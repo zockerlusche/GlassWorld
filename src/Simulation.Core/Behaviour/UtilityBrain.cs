@@ -411,6 +411,18 @@ public sealed class UtilityBrain
                 continue;
             }
 
+            if (c.ToOwnPlace == true)
+            {
+                // A2396 (B2540): putting away - the held thing, while it is away from its own place (or has none yet).
+                if (inhabitant.Held is { } held && urgency > 0
+                    && (inhabitant.OwnPlace is not { } own || Distance(own, inhabitant.Position) > (c.OwnPlaceRadiusM ?? 0)))
+                {
+                    options.Add(new Candidate(c.Action, held, urgency));
+                }
+
+                continue;
+            }
+
             if (c.TargetProperty is null)
             {
                 options.Add(new Candidate(c.Action, null, urgency));
@@ -604,7 +616,15 @@ public sealed class UtilityBrain
         c.Weight * curve.At(c.Need is null ? 1.0 : inhabitant.Needs.GetValueOrDefault(c.Need, 1.0)) * TraitFactor(inhabitant, c)
             * novelty.At(Novelty(inhabitant, typeId)) * Calm(inhabitant);
 
-    /// <summary>The trait's value (0 if the inhabitant lacks it), or 1 without a trait.</summary>
+    /// <summary>A2396: the straight distance between two places in metres.</summary>
+    private static double Distance(Position a, Position b)
+    {
+        var dx = a.X - b.X;
+        var dz = a.Z - b.Z;
+        return Math.Sqrt((dx * dx) + (dz * dz));
+    }
+
+    /// <summary>The trait's value (0 if the inhabitant lacks it), or 1 without a trait; times the data's trait curves (A2049).</summary>
     private static double TraitFactor(Inhabitant inhabitant, Consideration c) =>
         (c.Trait is { } trait ? inhabitant.Traits.GetValueOrDefault(trait, 0.0) : 1.0)
         * Behaviour.TraitFactor.Product(c.ByTrait, inhabitant.Traits); // A2049: how readily, by the data's curves
