@@ -38,6 +38,13 @@ public partial class Main : Node3D
     private const string IslandArgument = "--island";
     private const string LoadSaveArgument = "--load-save=";
     private const string LookAtArgument = "--look-at=";
+    private const string NewWorldArgument = "--new-world=";
+    private const string RunSecondsArgument = "--run-s=";
+    private const string FilmFireArgument = "--film-fire"; // A1543: check runs only - a burning fire beside the first inhabitant
+    private const string SpeedArgument = "--speed=";
+
+    // A1749 (Marcel W2271): the speed a world starts with, from the command line only (the menu has no such option).
+    private double? _speedArgument;
     private const string IslandScene = "res://world/island.tscn";
     private string? _shotsFolder;
 
@@ -46,11 +53,18 @@ public partial class Main : Node3D
 
     // Where a check run's camera looks (x, z, distance in m; debug builds only, A1375).
     private (double X, double Z, double Distance)? _lookAt;
+    // A run like a player's (B2768): a new world made as the menu's form makes it, and how long it runs at the
+    // fastest speed before it quits saved (0 = until the window is closed).
+    private NewWorldChoice? _newWorld;
+    private double _runS;
+    private bool _filmFire;
+    private bool _quitting;
     private bool _tour;
     private double _tourRunS;
     private bool _nightShots;
     private double _nightLimitS = 900;
     private string _contentDirectory = string.Empty;
+    private GlassWorld.Presentation.World.MadeObjectStore? _collection;
     private int _smokeFrames;
     private int _frame;
     private ulong _seed = 1;
@@ -106,22 +120,34 @@ public partial class Main : Node3D
         var audioLoaded = RetroAudio.Load() & MurmurAudio.Load();
         _baseStyle = UiSetup.Load();
         _mix = ContractSerializer.Deserialize<SoundMix>(System.IO.File.ReadAllText(System.IO.Path.Combine(_contentDirectory, "sound", "mix.json")));
-        _library = new WorldLibrary(ProjectSettings.GlobalizePath("user://worlds"));
+        _library = new WorldLibrary(GameData.At("worlds"));
+        ArchiveGoneWorldLogs(_library.Root);
         if (_baseStyle is not null)
         {
             _menuData = LoadMenuData(_library);
-            _limits = new SettingsLimits(_baseStyle.Tokens, TextCatalogs.SupportedLocales, _mix.PlayerVolumeDb, _menuData.Options.PlayerNameMaxLength, _menuData.Guard, _mix.DefaultsVersion);
+            // A1815: the camera and time keys exist from the start - the settings lay them anew also in the main menu.
+            InputDefaults.Ensure(ScreenModel.TimeChoices(Simulation.Time.WorldCalendar.FromJson(System.IO.File.ReadAllText(System.IO.Path.Combine(_contentDirectory, "world", "time.json"))).Settings).Count);
+            var quality = ContractSerializer.Deserialize<LookQuality>(System.IO.File.ReadAllText(System.IO.Path.Combine(_contentDirectory, "look", "quality.json")));
+            _limits = new SettingsLimits(_baseStyle.Tokens, TextCatalogs.SupportedLocales, _mix.PlayerVolumeDb, _menuData.Options.PlayerNameMaxLength, _menuData.Guard, _mix.DefaultsVersion)
+            {
+                QualityLevels = [.. quality.Levels.Select(l => l.Id)],
+                QualityDefault = quality.DefaultLevel,
+                KeyActions = [.. SettingsWindow.KeyActions()],
+            };
 
             // Check runs use the defaults, so a player's settings file never changes a smoke result.
             _settingsPath = SettingsStore.DefaultPath;
             _settings = _smokeFrames > 0 || _shotsFolder is not null ? PlayerSettings.Parse(null, _limits) : SettingsStore.Load(_settingsPath, _limits);
 
-            // The smoke's screen checks were written for the old layout; the corners (the standard, A1682) have their
-            // own check, CheckCornersAsync, until step 3 removes the old layout.
-            if (_smokeFrames > 0)
+            // A1789 (B2826): a moved window is kept in the settings (written with them when the game quits or settings close).
+            GwWindow.PlaceChosen += (key, place) =>
             {
-                _settings = _settings with { ClassicLayout = true };
-            }
+                if (_limits is not null)
+                {
+                    _settings = (_settings with { WindowPlaces = new Dictionary<string, string>(_settings.WindowPlaces, StringComparer.Ordinal) { [key] = WindowPlacement.Format((place.X, place.Y)) } }).Clamp(_limits);
+                    _settingsDirty = true;
+                }
+            };
 
             ApplySettings(_settings);
         }
@@ -131,6 +157,14 @@ public partial class Main : Node3D
         {
             GD.PushError($"LOAD_SAVE_FAIL no save game at '{missing}'");
             GetTree().Quit(1);
+            return;
+        }
+
+        // B2768: a night run with a window, as Marcel plays it (new world from the menu, save after every day,
+        // learning log), but without anyone at the menu.
+        if (_newWorld is { } choice && _smokeFrames == 0 && _shotsFolder is null && _loadSave is null)
+        {
+            StartNewWorldRun(choice);
             return;
         }
 
@@ -144,7 +178,7 @@ public partial class Main : Node3D
 
             if (_shotsFolder is not null && _style is not null)
             {
-                _ = _nightShots ? NightShotsAsync() : _actionShots ? ActionShotsAsync() : _tour ? TourAsync(_style) : TakeShotsAsync(_style);
+                _ = _nightShots ? NightShotsAsync() : _actionShots ? ActionShotsAsync() : _coverShots ? CoverShotsAsync() : _expressShots ? ExpressShotsAsync() : _tour ? TourAsync(_style) : TakeShotsAsync(_style);
             }
             else if (_tour || _nightShots)
             {
@@ -215,6 +249,18 @@ public partial class Main : Node3D
                 continue;
             }
 
+            // Pictures of a figure showing an expression (A1542 knock, A1732 cheer), check runs only.
+            if (OS.IsDebugBuild() && ReadExpressShotsArgument(arg))
+            {
+                continue;
+            }
+
+            // Pictures of a figure behind a rock (A1712), check runs only.
+            if (OS.IsDebugBuild() && ReadCoverShotsArgument(arg))
+            {
+                continue;
+            }
+
             // The full tour (TL #24631): after the normal tour, one step deeper into every window.
             if (ReadTourFullArgument(arg))
             {
@@ -255,6 +301,28 @@ public partial class Main : Node3D
                 _loadSave = arg[LoadSaveArgument.Length..];
             }
 
+            if (arg.StartsWith(NewWorldArgument, StringComparison.Ordinal))
+            {
+                _newWorld = ParseNewWorld(arg[NewWorldArgument.Length..]);
+            }
+
+            if (arg == FilmFireArgument)
+            {
+                _filmFire = true;
+            }
+
+            if (arg.StartsWith(RunSecondsArgument, StringComparison.Ordinal)
+                && double.TryParse(arg[RunSecondsArgument.Length..], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var runS) && runS > 0)
+            {
+                _runS = runS;
+            }
+
+            if (arg.StartsWith(SpeedArgument, StringComparison.Ordinal)
+                && double.TryParse(arg[SpeedArgument.Length..], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var speedArg) && speedArg >= 0)
+            {
+                _speedArgument = speedArg;
+            }
+
             if (arg == DebugArgument)
             {
                 _debugCommands = true;
@@ -283,6 +351,32 @@ public partial class Main : Node3D
         }
         _screen?.ApplySettings(settings, _style);
         WorldAudio.ApplyVolumes(_mix, settings.BusVolumesDb);
+
+        // A1748: the graphics - window, V-Sync, frame rate now; the quality level when the next world is built.
+        DisplaySettings.Apply(settings);
+        WorldPresenter.QualityChoice = settings.Quality;
+
+        // A1749: when the world saves itself.
+        WorldPresenter.AutoSaveMode = settings.AutoSave;
+
+        // A1815: the player's keys.
+        if (_limits is not null)
+        {
+            InputDefaults.Apply(_limits.KeyActions, settings.KeyBindings);
+        }
+
+        // A1789 (B2826): where the player put the windows.
+        GwWindow.Remembered.Clear();
+        foreach (var (key, text) in settings.WindowPlaces)
+        {
+            if (WindowPlacement.Parse(text) is { } place)
+            {
+                GwWindow.Remembered[key] = new Vector2(place.X, place.Y);
+            }
+        }
+
+        // A1749 (B2825): the mouse axes of the camera.
+        GlassWorld.Game.World.CameraRig.Axes = settings.ToMouseAxes();
     }
 
     /// <summary>
@@ -291,7 +385,7 @@ public partial class Main : Node3D
     /// </summary>
     private static string CheckCopy(string save)
     {
-        var copy = System.IO.Path.Combine(ProjectSettings.GlobalizePath("user://"), "check-load.db");
+        var copy = GameData.At("check-load.db");
         System.IO.File.Copy(save, copy, overwrite: true);
         GD.Print($"LOAD_SAVE {save} -> {copy}");
         return copy;
@@ -307,10 +401,13 @@ public partial class Main : Node3D
         _menu = new MainMenu { Name = "MainMenu" };
         AddChild(_menu);
         _menu.Setup(LoadMenuData(_library), _style);
-        _menu.NewWorldRequested += choice =>
+        _menu.NewWorldRequested += (choice, shown) =>
         {
             var meta = _library.Create(choice, DateTimeOffset.UtcNow);
-            Enter(presenter => presenter.CreateWorld(_contentDirectory, choice.Seed, choice.StartFavor, _library.SavePath(meta.Id), choice.Climate), meta, created: true);
+
+            // A1771 (B2805): the start takes over the island the preview showed; the host checks that it is still this
+            // choice's island (seed, preset, grid, resources, pairs) and generates otherwise.
+            Enter(presenter => presenter.CreateWorld(_contentDirectory, choice.Seed, choice.StartFavor, _library.SavePath(meta.Id), choice.Climate, SpecOf(choice), shown?.Island), meta, created: true);
         };
         _menu.LoadRequested += meta => Enter(presenter => presenter.Load(_contentDirectory, _library.SavePath(meta.Id)), meta);
         _menu.SettingsRequested += () => OpenSettings(_menu.ShowWindow);
@@ -322,7 +419,7 @@ public partial class Main : Node3D
     }
 
     /// <summary>
-    /// Saves and writes the world as one shareable local file (F5234 C) into user://shared; the hint names
+    /// Saves and writes the world as one shareable local file (F5234 C) into the data folder's shared/ (GameData, A1787); the hint names
     /// the folder and says the file holds the whole world, conversations and names included.
     /// </summary>
     private void ShareWorld()
@@ -337,7 +434,7 @@ public partial class Main : Node3D
         {
             var sharing = ContractSerializer.Deserialize<WorldSharing>(System.IO.File.ReadAllText(System.IO.Path.Combine(_contentDirectory, "player", "sharing.json")));
             var meta = _library.List().FirstOrDefault(w => w.Id == _meta.Id) ?? _meta;
-            var folder = ProjectSettings.GlobalizePath("user://shared");
+            var folder = GameData.At("shared");
             var file = WorldShare.Export(_library, meta, _screen.ChronicleHtml(), folder, sharing, DateTimeOffset.UtcNow);
             _screen.ShowHint(new ToastMessage("msg.share.saved", new Dictionary<string, string> { ["folder"] = folder, ["file"] = System.IO.Path.GetFileName(file) }, null));
         }
@@ -358,7 +455,28 @@ public partial class Main : Node3D
             TextGuard.FromJson(System.IO.File.ReadAllText(System.IO.Path.Combine(_contentDirectory, "safety", "rules.json"))))
         {
             Sharing = ContractSerializer.Deserialize<WorldSharing>(System.IO.File.ReadAllText(System.IO.Path.Combine(player, "sharing.json"))),
+            Preview = PreviewMaker(),
+            Traits = [.. ContractSerializer.Deserialize<InhabitantModel>(System.IO.File.ReadAllText(System.IO.Path.Combine(_contentDirectory, "inhabitants", "model.json"))).Start.Traits.Select(t => t.Id)],
         };
+    }
+
+    /// <summary>
+    /// A1771 (B2805): the new-world window's preview - the content is loaded once, on the first preview (off the main
+    /// thread), and every preview generates exactly the island the start would.
+    /// </summary>
+    private Func<NewWorldChoice, (Simulation.Map.PreviewIsland Island, Presentation.World.PreviewImage Image)> PreviewMaker()
+    {
+        var directory = _contentDirectory;
+        var maker = new Lazy<Presentation.World.NewWorldPreview>(
+            () =>
+            {
+                var content = Simulation.Content.ContentSet.Load(directory);
+                T Read<T>(string file)
+                    where T : class => ContractSerializer.Deserialize<T>(System.IO.File.ReadAllText(System.IO.Path.Combine(directory, "look", file)));
+                return new Presentation.World.NewWorldPreview(content.WorldGen, content.Objects, Read<LookWorld>("world.json").IslandPreset, Read<LookTerrain>("terrain.json"), Read<LookPalette>("palette.json"));
+            },
+            System.Threading.LazyThreadSafetyMode.ExecutionAndPublication);
+        return choice => maker.Value.Make(choice.Seed, SpecOf(choice));
     }
 
     /// <summary>Leaves the menu for a world; if the world cannot be built, the menu stays with a message.</summary>
@@ -398,11 +516,160 @@ public partial class Main : Node3D
                 var message = new GwWindow();
                 message.Setup("ui.worlds.title", _style);
                 message.Content.AddChild(new Label { Text = "msg.load.failed", AutowrapMode = TextServer.AutowrapMode.WordSmart });
-                message.AddAction("ui.common.close").Pressed += message.Close;
                 _menu.Rebuild();
                 _menu.ShowWindow(message);
             }
         }
+    }
+
+    /// <summary>
+    /// <c>--new-world=SEED[,SIZE[,CLIMATE[,FAVOR]]]</c>; a missing size or climate is the data's default (empty here,
+    /// filled and checked in <see cref="StartNewWorldRun"/>), a missing favour 50. Null with a warning when the seed is
+    /// no number.
+    /// </summary>
+    private static NewWorldChoice? ParseNewWorld(string value)
+    {
+        var parts = value.Split(',');
+        if (!ulong.TryParse(parts[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var seed))
+        {
+            GD.PushWarning($"NEW_WORLD ignored '{value}' (expected --new-world=SEED[,SIZE[,CLIMATE[,FAVOR[,RESOURCES[,PAIRS[,TERRAIN[,DISTRIBUTION]]]]]]])");
+            return null;
+        }
+
+        var favor = parts.Length > 3 && int.TryParse(parts[3], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var f) ? f : 50;
+        return new NewWorldChoice(
+            string.Create(System.Globalization.CultureInfo.InvariantCulture, $"run-{seed}"),
+            seed,
+            parts.Length > 1 ? parts[1] : string.Empty,
+            parts.Length > 2 ? parts[2] : string.Empty,
+            favor,
+            parts.Length > 4 && parts[4].Length > 0 ? parts[4] : null,
+            parts.Length > 5 && parts[5].Length > 0
+                ? (int.TryParse(parts[5], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var pairs) ? pairs : 0)
+                : null,
+            parts.Length > 6 && parts[6].Length > 0 ? parts[6] : null,
+            parts.Length > 7 && parts[7].Length > 0 ? parts[7] : null);
+    }
+
+    /// <summary>
+    /// A run like a player's (B2768): creates the world in the world list exactly as the menu's "new world" does
+    /// (saved at once and after every game day, learning log beside it) and enters it; with <c>--run-s</c> it runs
+    /// at the fastest speed of the data (or the one of <c>--speed=</c>, A1588) for that many real seconds, prints the frame
+    /// rate of the run (<c>RUN_FPS</c>) and then quits saved, as closing the window does.
+    /// </summary>
+    private void StartNewWorldRun(NewWorldChoice choice)
+    {
+        if (_library is null)
+        {
+            GD.PushError("NEW_WORLD_FAIL no world list");
+            GetTree().Quit(1);
+            return;
+        }
+
+        // Size, climate, resources and pairs are options of the data (review GW3 #442, #578): a typo fails here, clearly,
+        // not mid-start and not as a silent default.
+        if (_menuData?.Options is { } options)
+        {
+            choice = choice with
+            {
+                Size = choice.Size.Length > 0 ? choice.Size : options.DefaultSize,
+                Climate = choice.Climate.Length > 0 ? choice.Climate : options.DefaultClimate,
+                Resources = choice.Resources ?? options.DefaultResources,
+                StartPairs = choice.StartPairs ?? options.DefaultStartPairs,
+                Terrain = choice.Terrain ?? options.DefaultTerrain,
+                Distribution = choice.Distribution ?? options.DefaultDistribution,
+            };
+            var terrainOk = choice.Terrain is null || (options.Terrains?.Any(o => o.Id == choice.Terrain) ?? false);
+            var distributionOk = choice.Distribution is null || (options.Distributions?.Any(o => o.Id == choice.Distribution) ?? false);
+            var resourcesOk = choice.Resources is null || (options.Resources?.Any(o => o.Id == choice.Resources) ?? false);
+            var pairsOk = choice.StartPairs is null || (options.StartPairs?.Contains(choice.StartPairs.Value) ?? false);
+            if (!options.Sizes.Any(o => o.Id == choice.Size) || !options.Climates.Any(o => o.Id == choice.Climate) || !resourcesOk || !pairsOk || !terrainOk || !distributionOk)
+            {
+                GD.PushError($"NEW_WORLD_FAIL size '{choice.Size}', climate '{choice.Climate}', resources '{choice.Resources}', pairs '{choice.StartPairs}', terrain '{choice.Terrain}' or distribution '{choice.Distribution}' is not an option of content/player/world_options.json");
+                GetTree().Quit(1);
+                return;
+            }
+        }
+
+        var meta = _library.Create(choice, DateTimeOffset.UtcNow);
+        GD.Print($"NEW_WORLD id={meta.Id} seed={choice.Seed} size={choice.Size} climate={choice.Climate} favor={choice.StartFavor} resources={choice.Resources} pairs={choice.StartPairs} terrain={choice.Terrain} distribution={choice.Distribution} save={_library.SavePath(meta.Id)}");
+        EnterNow(presenter => presenter.CreateWorld(_contentDirectory, choice.Seed, choice.StartFavor, _library.SavePath(meta.Id), choice.Climate, SpecOf(choice)), meta, created: true);
+        if (_world?.Host is null)
+        {
+            GD.PushError("NEW_WORLD_FAIL the world did not start");
+            GetTree().Quit(1);
+            return;
+        }
+
+        if (_filmFire && _world.Host.Inhabitants.All.FirstOrDefault() is { } near)
+        {
+            // A1543 (check runs only, hearing sample): a burning fire one and a half metres from the first inhabitant,
+            // which the camera follows - so the film has a fire to hear. The game itself never does this.
+            var fire = _world.Host.Objects.Spawn("fire", new Simulation.Objects.Position(near.Position.X + 1.5, near.Position.Z));
+            _world.ChooseFigure(near.Id);
+            GD.Print($"FILM_FIRE {fire.Id} beside {near.Id}");
+        }
+
+        if (_runS > 0)
+        {
+            _ = RunThenQuitAsync(_runS);
+        }
+    }
+
+    /// <summary>A1768 (B2805): the world specification of a filled-in form, with the grid size of its size option (none known = the preset's grid).</summary>
+    private Simulation.State.WorldSpec SpecOf(NewWorldChoice choice) =>
+        new(
+            choice.Size,
+            _menuData?.Options?.Sizes.FirstOrDefault(o => string.Equals(o.Id, choice.Size, StringComparison.Ordinal)) is { } option ? option.GridCells : null,
+            choice.Climate,
+            choice.StartFavor,
+            choice.Resources,
+            _menuData?.Options?.Resources?.FirstOrDefault(r => string.Equals(r.Id, choice.Resources, StringComparison.Ordinal)) is { } resources ? resources.Factor : null,
+            choice.StartPairs,
+            choice.Terrain,
+            _menuData?.Options?.Terrains?.FirstOrDefault(t => string.Equals(t.Id, choice.Terrain, StringComparison.Ordinal)) is { } terrain ? terrain.HeightFactor : null,
+            choice.Distribution,
+            _menuData?.Options?.Distributions?.FirstOrDefault(t => string.Equals(t.Id, choice.Distribution, StringComparison.Ordinal)) is { } distribution ? distribution.ClusterFactor : null,
+            Inhabitants: choice.Inhabitants);
+
+    private async Task RunThenQuitAsync(double seconds)
+    {
+        // A1588 (B7 M1): --speed= picks one of the data's time choices for the run, else the fastest as before.
+        var choices = ScreenModel.TimeChoices(_world!.Host!.World.Calendar.Settings);
+        var speed = _speedArgument is { } chosen && choices.Any(c => c.Speed == chosen) ? chosen : choices.Max(c => c.Speed);
+        _world.Speed = speed;
+        GD.Print($"RUN_START speed={speed.ToString(System.Globalization.CultureInfo.InvariantCulture)} seconds={seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+        var until = Time.GetTicksMsec() + (ulong)(seconds * 1000);
+
+        // The frame times after a short settling (the first seconds load the world's looks), for RUN_FPS.
+        var settle = Time.GetTicksMsec() + (ulong)(Math.Min(15, seconds / 4) * 1000);
+        var frames = new List<double>();
+        var last = Time.GetTicksUsec();
+        while (Time.GetTicksMsec() < until && _world is not null && !_quitting)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            var now = Time.GetTicksUsec();
+            if (Time.GetTicksMsec() >= settle && now > last)
+            {
+                frames.Add((now - last) / 1000.0);
+            }
+
+            last = now;
+        }
+
+        GD.Print($"RUN_END tick={_world?.Host?.World.Tick.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-"}");
+        GD.Print(RunFpsLine(speed, frames));
+        SaveAndQuit();
+    }
+
+    /// <summary>A1588: mean frame rate, nearest-rank p95 and longest frame of a run (after its settling).</summary>
+    private static string RunFpsLine(double speed, List<double> frames)
+    {
+        var sorted = frames.Order().ToList();
+        var mean = frames.Count > 0 ? 1000.0 * frames.Count / frames.Sum() : 0;
+        var p95 = sorted.Count > 0 ? sorted[Math.Max(0, (int)Math.Ceiling(0.95 * sorted.Count) - 1)] : 0;
+        var max = sorted.Count > 0 ? sorted[^1] : 0;
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"RUN_FPS speed={speed} frames={frames.Count} mean_fps={mean:0.0} p95_ms={p95:0.00} max_ms={max:0.00}");
     }
 
     /// <summary>Builds presenter, audio and screen around a world; returns whether spatial audio is ready.</summary>
@@ -424,6 +691,8 @@ public partial class Main : Node3D
         }
 
         _audio = new WorldAudio { Name = "WorldAudio" };
+        var presenter = _world;
+        _audio.Trace = () => presenter?.Trace;
         AddChild(_audio);
         if (_world.Mode == WorldLookMode.Island)
         {
@@ -431,7 +700,8 @@ public partial class Main : Node3D
             _audio.Hearing = _world.Hearing;
         }
 
-        var spatialReady = _audio.Setup(host, host.World.Seed, GlassWorld.Presentation.Audio.InventionSounds.DefaultFolder(_contentDirectory, OS.GetEnvironment("GW_AI_SOUND_OUTPUT_DIR"), OS.GetEnvironment("GLASSWORLD_AI_ROOT")));
+        var soundFolder = GlassWorld.Presentation.Audio.InventionSounds.DefaultFolder(_contentDirectory, System.Environment.GetEnvironmentVariable("GW_AI_SOUND_OUTPUT_DIR"), OS.GetEnvironment("GLASSWORLD_AI_ROOT"));
+        var spatialReady = _audio.Setup(host, host.World.Seed, soundFolder);
         if (_mix is not null)
         {
             WorldAudio.ApplyVolumes(_mix, _settings.BusVolumesDb);
@@ -454,6 +724,8 @@ public partial class Main : Node3D
                 _meta = _meta with { Day = (host.World.Tick / host.World.Calendar.TicksPerDay) + 1, LastPlayedUtc = DateTimeOffset.UtcNow };
                 _library.Write(_meta);
             }
+
+            CollectObjects(host, soundFolder);
         };
 
         if (_style is not null)
@@ -472,6 +744,14 @@ public partial class Main : Node3D
             _world.SaveFailed += _ => _screen?.ShowHint(SaveFailedHint());
             _world.Faulted += (_, _) => _screen?.ShowHint(new ToastMessage("msg.world.faulted", new Dictionary<string, string>(), null));
             _screen.PauseRequested += OpenPause;
+
+            // A1749 (Marcel W2270/W2271): a world always starts at normal speed - only the command line may choose another
+            // (--speed=N, one of the time choices), e.g. for long runs with a window.
+            if (_speedArgument is { } speed && ScreenModel.TimeChoices(host.World.Calendar.Settings).Any(c => c.Speed == speed))
+            {
+                _world.Speed = speed;
+                GD.Print($"START_SPEED {speed.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+            }
         }
 
         return spatialReady;
@@ -540,9 +820,16 @@ public partial class Main : Node3D
         window.Changed += settings =>
         {
             // Applied at once (also audible for volumes); written when the window closes or the game quits.
+            var before = _settings;
             _settings = settings.Clamp(_limits);
             _settingsDirty = true;
             ApplySettings(_settings);
+
+            // A1748: a new window mode or size asks 'Behalten?' and falls back without an answer (D957 v4 section 10).
+            if (DisplayChoices.NeedsKeep(before, _settings))
+            {
+                AskKeep(window, before);
+            }
 
             // UI and text size change the logical screen; fit the window again after the change.
             Callable.From(() =>
@@ -562,12 +849,104 @@ public partial class Main : Node3D
             setup is null ? null : () => setup.DiagnosticsAsync(),
             DiagnosticsFolder(),
             _world?.Host is null ? null : () => _world?.Host?.Decisions.LearnByDay == true,
-            _world?.Host is null ? null : SetLearnByDay);
+            _world?.Host is null ? null : SetLearnByDay,
+            _world?.Host is null ? null : () => _world?.Host?.NightQueue.NightOnly != true,
+            _world?.Host is null ? null : SetAiByDay);
         show(window);
     }
 
+    /// <summary>
+    /// A1748 (D957 v4 section 10): after a change of window mode or size, 'Behalten?' with the seconds left; 'Behalten' keeps
+    /// it, 'Zurück' or no answer within the data's seconds puts the window part of <paramref name="before"/> back.
+    /// </summary>
+    private void AskKeep(SettingsWindow settingsWindow, PlayerSettings before)
+    {
+        if (_style is null || _limits is null)
+        {
+            return;
+        }
+
+        var countdown = new KeepCountdown(_style.Tokens.Graphics.KeepSeconds);
+        var ask = new GwWindow { Name = "KeepDisplay" };
+        ask.Setup("ui.settings.keep.title", _style);
+        var line = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, AutoTranslateMode = AutoTranslateModeEnum.Disabled };
+        void Show() => line.Text = TextFill.Fill(Tr("ui.settings.keep.text"), new Dictionary<string, string> { ["seconds"] = countdown.SecondsLeft.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+        Show();
+        ask.Content.AddChild(line);
+        var done = false;
+        void FallBack()
+        {
+            if (done)
+            {
+                return;
+            }
+
+            done = true;
+            _settings = DisplayChoices.FallBack(_settings, before).Clamp(_limits);
+            ApplySettings(_settings);
+            if (IsInstanceValid(settingsWindow))
+            {
+                settingsWindow.Show(_settings);
+            }
+
+            ask.Close();
+        }
+
+        ask.AddAction("ui.settings.keep.back").Pressed += FallBack;
+        ask.AddAction("ui.settings.keep.keep").Pressed += () =>
+        {
+            done = true;
+            ask.Close();
+        };
+        var timer = new Godot.Timer { WaitTime = 0.25, Autostart = true };
+        timer.Timeout += () =>
+        {
+            if (done)
+            {
+                timer.QueueFree();
+                return;
+            }
+
+            if (countdown.Tick(timer.WaitTime))
+            {
+                FallBack();
+                return;
+            }
+
+            Show();
+        };
+        ask.AddChild(timer);
+        if (_screen is not null)
+        {
+            _screen.ShowWindow(ask, modal: true);
+        }
+        else
+        {
+            _menu?.ShowWindow(ask);
+        }
+    }
+
     /// <summary>Where the player's copies of diagnostics reports lie (W1703): the game's own folder, which it can open.</summary>
-    private static string DiagnosticsFolder() => System.IO.Path.Combine(OS.GetUserDataDir(), "diagnostics");
+    private static string DiagnosticsFolder() => GameData.At("diagnostics");
+
+    /// <summary>
+    /// A1787 part 2 (Marcel W2246): the logs of worlds that are gone (a world folder removed by hand) move to the log
+    /// folder's archive - never deleted. A failure here is no reason not to start: it is tried again next time.
+    /// </summary>
+    private static void ArchiveGoneWorldLogs(string worldsRoot)
+    {
+        try
+        {
+            foreach (var moved in WorldLogArchive.ArchiveOrphans(worldsRoot, GameData.Logs, DateTimeOffset.Now))
+            {
+                GD.Print($"WORLD_LOGS_ARCHIVED {moved}");
+            }
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+        {
+            GD.PushWarning($"WORLD_LOGS_ARCHIVE_FAILED {e.GetType().Name}: {e.Message}");
+        }
+    }
 
     /// <summary>
     /// Once per world (W1703 rule 2): if an AI needs the player, one calm hint that points to the settings.
@@ -600,6 +979,13 @@ public partial class Main : Node3D
         _world?.Host?.Decisions.Submit(new Simulation.Decisions.PlayerCommand(Simulation.Decisions.DecisionsSystem.SetLearnByDay, null)
         {
             Text = on ? Simulation.Decisions.DecisionsSystem.LearnByDayOn : Simulation.Decisions.DecisionsSystem.LearnByDayOff,
+        });
+
+    /// <summary>A1568 (B2757): the AI by day on (day mode ai) or off (night_only: a day without AI) - the logged command.</summary>
+    private void SetAiByDay(bool on) =>
+        _world?.Host?.Decisions.Submit(new Simulation.Decisions.PlayerCommand(Simulation.Night.NightQueueSystem.DayModeCommand, null)
+        {
+            Text = on ? Simulation.Night.NightQueueSystem.DayModeAi : Simulation.Night.NightQueueSystem.DayModeNightOnly,
         });
 
     private void SaveSettings()
@@ -644,9 +1030,16 @@ public partial class Main : Node3D
     /// <summary>Quitting saves on every path (menu, window close, Alt+F4); a failed save keeps the game open.</summary>
     private void SaveAndQuit()
     {
+        // Once is enough (review GW3 #442): a run that ends while the window is being closed must not save twice.
+        if (_quitting)
+        {
+            return;
+        }
+
         SaveSettings();
         if (TrySave())
         {
+            _quitting = true;
             // Like the smoke: silence all sounds and quit a moment later, so the audio server lets go of
             // every playback first (no stream left at exit, #142).
             _audio?.Silence();
@@ -685,4 +1078,31 @@ public partial class Main : Node3D
     }
 
     private static ToastMessage SaveFailedHint() => new("msg.save.failed", new Dictionary<string, string>(), null);
+
+    /// <summary>
+    /// A1776 (B2811, D1168 stage 0): after each save, what the AI made in this world - descriptions, building plans,
+    /// icons, sounds - goes into the local collection beside the saves (<c>collection/</c> in the game's data folder),
+    /// each once by its content hash. A failure to write it never stops the game; it is only logged.
+    /// </summary>
+    private void CollectObjects(SimulationHost host, string soundFolder)
+    {
+        try
+        {
+            _collection ??= new GlassWorld.Presentation.World.MadeObjectStore(GameData.At("collection"));
+            var pictures = System.Environment.GetEnvironmentVariable("GW_AI_IMAGE_OUTPUT_DIR") is { Length: > 0 } images
+                ? System.IO.Path.GetFullPath(images)
+                : System.IO.Path.Combine(System.IO.Path.GetDirectoryName(soundFolder) ?? string.Empty, "images");
+            var world = GlassWorld.Presentation.World.MadeObjectStore.WorldOf(_meta?.Id ?? "world", host.World.Seed);
+            var added = _collection.CollectFrom(host.Inventions, world, host.World.Calendar.TicksPerDay, pictures, soundFolder);
+            if (added > 0)
+            {
+                GD.Print($"COLLECTION added={added} root={_collection.Root}");
+            }
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+        {
+            GD.PushWarning($"Object collection not written: {e.Message}");
+        }
+    }
 }
+

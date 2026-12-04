@@ -11,10 +11,23 @@
     "takt_minutes": { "description": "Game minutes of one nature takt; season and weather are read at its start and hold for the whole takt.", "type": "integer", "minimum": 1, "maximum": 1440 },
     "groups": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "#/$defs/NatureGroup" } },
     "types": { "description": "Which object types belong to which growth group; a regrowing type without a group grows by the clock.", "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/NatureType" } },
+    "overuse": { "description": "A1380 N2 (R15): more than bare_after harvests (places eaten or picked) within window_hours in one field cell of cell_m make it bare; while bare its places regrow with bare_growth_permille of their growth (only for the time it is bare). It is green again once all its places have grown back, at the earliest after bare_min_hours. Omitted = no overuse.", "$ref": "#/$defs/NatureOveruse" },
     "influences": { "description": "The influence sums for durability (R51); omitted = none kept.", "$ref": "#/$defs/NatureInfluences" },
     "snow": { "description": "The island's snow cover (TL #25357): each takt that opens with precipitation below 0 °C adds to it, each takt above 0 °C melts it by the degree; omitted = no snow cover kept. Needs influences (the weather reading).", "$ref": "#/$defs/NatureSnowCover" }
   },
   "$defs": {
+    "NatureOveruse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cell_m", "window_hours", "bare_after", "bare_growth_permille", "bare_min_hours"],
+      "properties": {
+        "cell_m": { "type": "integer", "minimum": 1, "maximum": 64 },
+        "window_hours": { "type": "integer", "minimum": 1, "maximum": 8760 },
+        "bare_after": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "bare_growth_permille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "bare_min_hours": { "type": "integer", "minimum": 0, "maximum": 8760 }
+      }
+    },
     "NatureGroup": {
       "type": "object",
       "additionalProperties": false,
@@ -22,7 +35,17 @@
       "properties": {
         "id": { "$ref": "common.schema.json#/$defs/VocabId" },
         "seasons": { "description": "Growth in permille per season of the calendar (1000 = as by the clock, 0 = nothing grows); a season not listed counts 1000.", "type": "array", "maxItems": 12, "items": { "$ref": "#/$defs/SeasonGrowth" } },
-        "drought_permille": { "description": "Growth during a drought, in permille of the season's growth; omitted = 1000 (the drought does not matter).", "type": "integer", "minimum": 0, "maximum": 1000 }
+        "drought_permille": { "description": "Growth during a drought, in permille of the season's growth; omitted = 1000 (the drought does not matter).", "type": "integer", "minimum": 0, "maximum": 1000 },
+        "spread": { "description": "A1380 N2b (R15): every grown place of a type of this group sows with this chance per day into a neighbouring field cell (overuse cell_m) - a cell whose biome the spawn table lists the type in, not bare, without a place there yet and with fewer than max_per_cell places of the type. The new place grows like any other. Fruits on a plant (grows_on) never spread. Omitted = the group does not spread. Placeholder values.", "$ref": "#/$defs/NatureSpread" }
+      }
+    },
+    "NatureSpread": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chance_per_day_permille", "max_per_cell"],
+      "properties": {
+        "chance_per_day_permille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "max_per_cell": { "type": "integer", "minimum": 1, "maximum": 64 }
       }
     },
     "SeasonGrowth": {

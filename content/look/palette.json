@@ -94,6 +94,10 @@
       "color": "#bca65e"
     },
     {
+      "id": "ore_rust",
+      "color": "#8a4f35"
+    },
+    {
       "id": "straw",
       "color": "#dcc67e"
     },
@@ -132,6 +136,10 @@
     {
       "id": "sandstone",
       "color": "#dcbf90"
+    },
+    {
+      "id": "birch_bark",
+      "color": "#e6e1d6"
     },
     {
       "id": "clay",

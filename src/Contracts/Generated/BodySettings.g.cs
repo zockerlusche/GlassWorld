@@ -13,6 +13,207 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class BodyStores
+    {
+
+        /// <summary>
+        /// The switch of the new body layer (D1203 v3 section 5, stage 2). Off: nothing of this block is in the world.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("enabled")]
+        public bool Enabled { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("stamina")]
+        public StaminaRules Stamina { get; set; } = new StaminaRules();
+
+        [System.Text.Json.Serialization.JsonPropertyName("health")]
+        public HealthRules Health { get; set; } = new HealthRules();
+
+        /// <summary>
+        /// Carrying strength by life phase (content/life/aging.json phase ids), in kg (E10).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("carry_kg")]
+        public System.Collections.Generic.IDictionary<string, double> CarryKg { get; set; } = new System.Collections.Generic.Dictionary<string, double>();
+
+        /// <summary>
+        /// Carrying strength without a life phase, in kg.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("default_carry_kg")]
+        public double DefaultCarryKg { get; set; } = default!;
+
+        /// <summary>
+        /// A1816 E10: an action that takes a thing into the hand fails (too_heavy) when its weight is more than this share of the carrying strength. Absent = no limit.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("lift_max_share")]
+        public double? LiftMaxShare { get; set; } = default!;
+
+        /// <summary>
+        /// A1816 step 2 (B5 R23, A1381): complaints (vocabulary condition) - how they begin, run, cost health and heal. Chances are rolled from the seed. Absent = none. Placeholder values (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("conditions")]
+        public System.Collections.Generic.ICollection<BodyCondition>? Conditions { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class BodyCondition
+    {
+
+        /// <summary>
+        /// Condition id (vocabulary condition).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("id")]
+        public string Id { get; set; } = default!;
+
+        /// <summary>
+        /// How long its course runs at normal pace, in game hours.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("hours")]
+        public int Hours { get; set; } = default!;
+
+        /// <summary>
+        /// Health change per hour while it lasts, permille (negative = it costs).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("health_per_hour")]
+        public int HealthPerHour { get; set; } = default!;
+
+        /// <summary>
+        /// How strongly it is felt (FeltCondition.severity).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("severity")]
+        public double Severity { get; set; } = default!;
+
+        /// <summary>
+        /// It may begin after an event of the inhabitant: the event kind, optionally the action and a property of the target's type (world truth), with a chance in permille.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("on_events")]
+        public System.Collections.Generic.ICollection<On_events>? OnEvents { get; set; } = default!;
+
+        /// <summary>
+        /// It may begin while a need stays below a level (cold and wet), with a chance per game hour in permille.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("on_need")]
+        public System.Collections.Generic.ICollection<On_need>? OnNeed { get; set; } = default!;
+
+        /// <summary>
+        /// It may grow out of another complaint held for at least after_hours, with a chance per game hour (a cold becomes a fever).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("grows_from")]
+        public GrowsFrom? GrowsFrom { get; set; } = default!;
+
+        /// <summary>
+        /// It may pass to someone within radius_cm of one who has it, with a chance per game hour and person.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("contagion")]
+        public Contagion? Contagion { get; set; } = default!;
+
+        /// <summary>
+        /// What speeds the course (truth the inhabitants find out themselves): resting or asleep, and a thing with near_property within near_radius_cm. Each adds permille to the pace (1000 = twice as fast).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("heal")]
+        public Heal? Heal { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class StaminaRules
+    {
+
+        /// <summary>
+        /// Stamina used per hour of walking by gait id (behaviour/gaits.json), permille of full. A gait not named uses none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("gait_per_hour")]
+        public System.Collections.Generic.IDictionary<string, int> GaitPerHour { get; set; } = new System.Collections.Generic.Dictionary<string, int>();
+
+        /// <summary>
+        /// Added per hour of walking at a full load (load share 1), scaled by the load share squared.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("load_per_hour")]
+        public int LoadPerHour { get; set; } = default!;
+
+        /// <summary>
+        /// Comes back per hour while not walking and awake.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("recover_rest_per_hour")]
+        public int RecoverRestPerHour { get; set; } = default!;
+
+        /// <summary>
+        /// Comes back per hour asleep.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("recover_sleep_per_hour")]
+        public int RecoverSleepPerHour { get; set; } = default!;
+
+        /// <summary>
+        /// The need whose level lowers the cap (inhabitants/model.json).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("sleep_need")]
+        public string SleepNeed { get; set; } = default!;
+
+        /// <summary>
+        /// Cap = 1000 - this x (1 - sleep need) - cap_health_permille x (1 - health).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("cap_sleep_permille")]
+        public int CapSleepPermille { get; set; } = default!;
+
+        /// <summary>
+        /// See cap_sleep_permille.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("cap_health_permille")]
+        public int CapHealthPermille { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class HealthRules
+    {
+
+        /// <summary>
+        /// Health that comes back per hour, permille of full.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("recover_per_hour")]
+        public int RecoverPerHour { get; set; } = default!;
+
+        /// <summary>
+        /// Change of health by an event of the inhabitant (vocabulary events), permille; e.g. slipped (a fall, D1105 H3b). Complaints come with A1381 (GW4).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("events")]
+        public System.Collections.Generic.IDictionary<string, int>? Events { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class BodyWorn
+    {
+
+        /// <summary>
+        /// True property of the worn thing that keeps warm.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("property")]
+        public string Property { get; set; } = default!;
+
+        /// <summary>
+        /// Tenths of a degree the wearer feels warmer.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("warm_tenth_c")]
+        public int WarmTenthC { get; set; } = default!;
+
+        /// <summary>
+        /// Review GW1 #436: the worn thing keeps warm only while the air and sun its wearer feels without it are below this (tenths of a degree) - on a hot day it adds nothing. Omitted = always.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("up_to_tenth_c")]
+        public int? UpToTenthC { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class BodyWetness
     {
 
@@ -21,6 +222,13 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("rain_per_hour")]
         public int RainPerHour { get; set; } = default!;
+
+        /// <summary>
+        /// How fast standing or wading in water (a map cell with water: lake, stream, shallow sea) wets an inhabitant, in permille of fully wet per game hour; sheltering does not help (A1793, Marcel 15a). Omitted = water does not wet. Placeholder value.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("in_water_per_hour")]
+        public int? InWaterPerHour { get; set; } = default!;
 
         /// <summary>
         /// How fast a wet inhabitant dries, by the air temperature: the first band whose below_tenth_c is above the temperature; the last (below_tenth_c null) takes the rest.
@@ -58,6 +266,13 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("shelter_radius_cm")]
         public int ShelterRadiusCm { get; set; } = default!;
+
+        /// <summary>
+        /// How much warmer it feels under such a shelter, where the air stands still, in tenths of a degree (A1793, B2840). Omitted = no difference.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("shelter_still_air_tenth_c")]
+        public int? ShelterStillAirTenthC { get; set; } = default!;
 
     }
 
@@ -226,6 +441,48 @@ namespace GlassWorld.Contracts
         public BodySun Sun { get; set; } = new BodySun();
 
         /// <summary>
+        /// B5 R4: wind feels colder (at full wind cool_tenth_c), less where a thing with wind_block_permille stands within block_radius_cm. Absent = wind is not felt.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("wind")]
+        public Wind? Wind { get; set; } = default!;
+
+        /// <summary>
+        /// D1105 H3b: climbing what gives grip (a thing with grip_permille and shade_height_cm). The action climbs the thing itself or, aimed at a thing up high, the nearest plant of the kind it grows on (spawn data). Below min_grip_permille the try fails honestly (out_of_reach, too_smooth). The height reached comes from height_by_grip (linear between its points), at most the thing's height; while the climber stays within stay_within_m of it (up_minutes at most) its reach grows by that height, for that thing and what grows on it. Above the reach height every metre adds slip_permille_per_m to the chance of slipping (stream body/&lt;inhabitant&gt;): it slides gently down (event slipped) with a fright (mood + delta), never hurt. Absent = nobody climbs.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("climbing")]
+        public Climbing? Climbing { get; set; } = default!;
+
+        /// <summary>
+        /// A1816 (D1203 v3 layer 2, E10, E13; A1799 D1236): the body's stores behind a switch. Stamina falls while walking (by gait, and by the load carried: weight over the carrying strength of the life phase, squared) and comes back at rest and asleep up to a cap that sinks with the sleep need and with health (D1202). Health changes by the events named in the data and comes back slowly. enabled false = the stores are not in the world (hashes unchanged). Placeholder values (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("stores")]
+        public BodyStores? Stores { get; set; } = default!;
+
+        /// <summary>
+        /// A1731 (B2716 1): a reflex from the world, without AI - an inhabitant closer than radius_cm to something that gives off heat (a burning fire, a spark) steps back at once to step_back_cm from it, reports flinched (for the gesture), feels fear by the data and knows at once that the thing is hot (the experience of the warmth, without waiting). Gentle: no injury is shown (B2466). Absent = no reflex. Placeholder values.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("reflex")]
+        public Reflex? Reflex { get; set; } = default!;
+
+        /// <summary>
+        /// A1744 (B2790 b): whoever is under a shelter (wetness.shelter_property within shelter_radius_cm) while precipitation falls there (in_precipitation) or while it feels one of at_levels (comfort levels) weighs what leads out of the shelter by leaving_factor_permille - a thing, a person or a walk outside; what stays inside keeps its weight. A weight, never a ban. Absent = no difference.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("stay_sheltered")]
+        public StaySheltered? StaySheltered { get; set; } = default!;
+
+        /// <summary>
+        /// B5 R4: the body warmth of other inhabitants near, each warming by tenth_c at its place, falling off linearly to nothing at radius_cm. Absent = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("others_warmth")]
+        public OthersWarmth? OthersWarmth { get; set; } = default!;
+
+        /// <summary>
         /// B5 R37: what an inhabitant finds out from what it feels near a thing - a belief with source experienced about the thing's TRUE property, by the one path of experience (B2672 F8). Nowhere a rule like 'cold -&gt; seek fire': only what was felt near what.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -247,11 +504,105 @@ namespace GlassWorld.Contracts
         public int? ExperienceEveryMinutes { get; set; } = default!;
 
         /// <summary>
+        /// K4 (B2752): a worn thing with this true property adds warmth to the air its wearer feels (tenths of a degree). Warmth only through the material, never through the function.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("worn")]
+        public BodyWorn? Worn { get; set; } = default!;
+
+        /// <summary>
         /// How much a shade caster covers, by type and season (TL #25357: a broad-leaved tree in winter little): it dims the sun in its shade and the rain under its crown. A caster or season not listed covers fully (1000).
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("cover")]
         public System.Collections.Generic.ICollection<BodyCover>? Cover { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class On_events
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("event")]
+        public string Event { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("action")]
+        public string? Action { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("target_property")]
+        public string? TargetProperty { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("chance_permille")]
+        public int ChancePermille { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class On_need
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("need")]
+        public string Need { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("below")]
+        public double Below { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("chance_per_hour_permille")]
+        public int ChancePerHourPermille { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class GrowsFrom
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("condition")]
+        public string Condition { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("after_hours")]
+        public int AfterHours { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("chance_per_hour_permille")]
+        public int ChancePerHourPermille { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Contagion
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("radius_cm")]
+        public int RadiusCm { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("chance_per_hour_permille")]
+        public int ChancePerHourPermille { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Heal
+    {
+
+        /// <summary>
+        /// Added while resting: asleep, doing nothing, or doing one of rest_actions (review GW4 #597).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("rest_permille")]
+        public int RestPermille { get; set; } = default!;
+
+        /// <summary>
+        /// Actions that count as rest (e.g. idle); absent = only asleep or doing nothing.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("rest_actions")]
+        public System.Collections.Generic.ICollection<string>? RestActions { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("near_property")]
+        public string? NearProperty { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("near_radius_cm")]
+        public int? NearRadiusCm { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("near_permille")]
+        public int? NearPermille { get; set; } = default!;
 
     }
 
@@ -293,6 +644,141 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("permille")]
         public int Permille { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Wind
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("cool_tenth_c")]
+        public int CoolTenthC { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("block_radius_cm")]
+        public int BlockRadiusCm { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Climbing
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("action")]
+        public string Action { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("min_grip_permille")]
+        public int MinGripPermille { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("height_by_grip")]
+        public System.Collections.Generic.ICollection<Height_by_grip> HeightByGrip { get; set; } = new System.Collections.ObjectModel.Collection<Height_by_grip>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("slip_permille_per_m")]
+        public int SlipPermillePerM { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("up_minutes")]
+        public int UpMinutes { get; set; } = default!;
+
+        /// <summary>
+        /// Farther than this from what it climbed, the climber is down again.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("stay_within_m")]
+        public double StayWithinM { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("fright_mood")]
+        public string? FrightMood { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("fright_delta")]
+        public double? FrightDelta { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Reflex
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("radius_cm")]
+        public int RadiusCm { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("step_back_cm")]
+        public int StepBackCm { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("fear")]
+        public double? Fear { get; set; } = default!;
+
+        /// <summary>
+        /// The property the inhabitant learns from it; omitted = hot.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("property")]
+        public string? Property { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class StaySheltered
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("leaving_factor_permille")]
+        public int LeavingFactorPermille { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("in_precipitation")]
+        public bool? InPrecipitation { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("at_levels")]
+        public System.Collections.Generic.ICollection<string>? AtLevels { get; set; } = default!;
+
+        /// <summary>
+        /// A1793 (D1192 #7): this action on a thing under a shelter, done under the shelter, does not end while the rain or the cold of in_precipitation/at_levels lasts there, or while the need of hold_while is still below its line - one action instead of short pieces (no new start, no repetition count, one diary line). Absent = it ends after its duration as any action.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("holds_action")]
+        public string? HoldsAction { get; set; } = default!;
+
+        /// <summary>
+        /// A need the shelter is taken for and its line: while the need is below it, the shelter holds too (feeling cool is not yet cold). Placeholder value.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("hold_while")]
+        public HoldWhile? HoldWhile { get; set; } = default!;
+
+        /// <summary>
+        /// It ends anyway once a need it does not serve falls below this value (hunger, thirst, sleep): then the inhabitant chooses again, and the leaving factor still weighs going out. Placeholder value.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("hold_while_needs_above")]
+        public double? HoldWhileNeedsAbove { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class OthersWarmth
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("tenth_c")]
+        public int TenthC { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("radius_cm")]
+        public int RadiusCm { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Height_by_grip
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("grip_permille")]
+        public int GripPermille { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("height_cm")]
+        public int HeightCm { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class HoldWhile
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("need")]
+        public string Need { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("below")]
+        public double Below { get; set; } = default!;
 
     }
 }

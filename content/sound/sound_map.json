@@ -8,17 +8,26 @@
     {
       "action": "wander",
       "sound": "action.rustle",
-      "group": "moving"
+      "group": "moving",
+      "only_on": [
+        "grass"
+      ]
     },
     {
       "action": "explore",
       "sound": "action.rustle",
-      "group": "moving"
+      "group": "moving",
+      "only_on": [
+        "grass"
+      ]
     },
     {
       "action": "move_to",
       "sound": "action.rustle",
-      "group": "moving"
+      "group": "moving",
+      "only_on": [
+        "grass"
+      ]
     },
     {
       "action": "inspect",
@@ -47,7 +56,10 @@
     {
       "action": "approach",
       "sound": "action.rustle",
-      "group": "moving"
+      "group": "moving",
+      "only_on": [
+        "grass"
+      ]
     },
     {
       "action": "talk_to",
@@ -60,12 +72,37 @@
       "group": "joining"
     },
     {
+      "action": "climb",
+      "sound": "action.rustle",
+      "group": "moving"
+    },
+    {
       "action": "add_fuel",
       "sound": "action.combine",
       "group": "joining"
     },
     {
       "action": "use",
+      "sound": "action.use",
+      "group": "using"
+    },
+    {
+      "action": "write",
+      "sound": "action.use",
+      "group": "using"
+    },
+    {
+      "action": "read",
+      "sound": "action.use",
+      "group": "using"
+    },
+    {
+      "action": "put_on",
+      "sound": "action.use",
+      "group": "using"
+    },
+    {
+      "action": "take_off",
       "sound": "action.use",
       "group": "using"
     },
@@ -81,6 +118,11 @@
     },
     {
       "action": "build_smaller",
+      "sound": "action.build_step",
+      "group": "building"
+    },
+    {
+      "action": "build_here",
       "sound": "action.build_step",
       "group": "building"
     },
@@ -112,6 +154,103 @@
       "action": "teach",
       "sound": "action.talk_to",
       "group": "speaking"
+    },
+    {
+      "action": "court",
+      "sound": null
+    },
+    {
+      "action": "propose_partnership",
+      "sound": null
+    },
+    {
+      "action": "end_partnership",
+      "sound": null
+    },
+    {
+      "action": "wish_child",
+      "sound": null
+    },
+    {
+      "action": "care",
+      "sound": null
+    },
+    {
+      "action": "play",
+      "sound": null
+    },
+    {
+      "action": "carve",
+      "sound": null
+    },
+    {
+      "action": "sing",
+      "sound": null
+    },
+    {
+      "action": "paint",
+      "sound": null
+    },
+    {
+      "action": "dance",
+      "sound": null
+    },
+    {
+      "action": "quarrel",
+      "sound": null
+    },
+    {
+      "action": "apologize",
+      "sound": null
+    },
+    {
+      "action": "reconcile",
+      "sound": null
+    },
+    {
+      "action": "gossip",
+      "sound": null
+    },
+    {
+      "action": "wake",
+      "sound": null
+    },
+    {
+      "action": "cover",
+      "sound": null
+    },
+    {
+      "action": "bury",
+      "sound": null
+    },
+    {
+      "action": "set_stone",
+      "sound": null
+    },
+    {
+      "action": "visit_grave",
+      "sound": null
+    },
+    {
+      "action": "name_person",
+      "sound": null
+    },
+    {
+      "action": "perform_custom",
+      "sound": null
+    },
+    {
+      "action": "found_settlement",
+      "sound": null
+    },
+    {
+      "action": "sail",
+      "sound": null
+    },
+    {
+      "action": "dig",
+      "sound": "action.build_step",
+      "group": "building"
     }
   ],
   "surfaces": [
@@ -438,6 +577,44 @@
       "per_hour": 3
     }
   ],
+  "underfoot": {
+    "biomes": [
+      {
+        "biome": "beach_sea",
+        "surface": "sand"
+      },
+      {
+        "biome": "meadow",
+        "surface": "grass"
+      },
+      {
+        "biome": "field",
+        "surface": "grass"
+      },
+      {
+        "biome": "forest",
+        "surface": "grass"
+      },
+      {
+        "biome": "freshwater",
+        "surface": "water"
+      },
+      {
+        "biome": "rocks_hills",
+        "surface": "rock"
+      },
+      {
+        "biome": "swamp",
+        "surface": "grass"
+      }
+    ],
+    "snow_from_mm": 20,
+    "snow_surface": "snow",
+    "snow_not_on": [
+      "water"
+    ]
+  },
+  "burning": { "sound": "object.fire", "most": 2, "embers_gain": 0.35 },
   "signals": [
     {
       "signal": "knock",

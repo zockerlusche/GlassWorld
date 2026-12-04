@@ -100,12 +100,62 @@ if ! BENCH_HEADLESS=1 BENCH_PASS_LIMIT=1 BENCH_TIMEOUT_S=180 bash "$ROOT/tools/b
 fi
 grep -E '^BENCH_ENV' "$BENCH_DIR/out.log" || true
 # Start script with the local AI service (test package): the service runs from this repository.
+# A1787 (B2824): the game keeps its data in daten/ next to itself; Godot's own log goes there too - also when the
+# game falls back to Documents/GlassWorld because the folder is protected (then Godot cannot write this log; review GW5 #503).
+LOG_ARG='--log-file "%%~dp0log\godot.log"'
 WORLD_LINE=""
 if [[ -n "$WORLD" ]]; then
   WORLD_LINE="set GLASSWORLD_WORLD=$WORLD"$'\r\n'
 fi
-printf '@echo off\r\nrem GlassWorld mit lokaler KI starten (Testpaket). Der KI-Dienst laeuft aus dem Repository.\r\nset GLASSWORLD_AI=live\r\nset GLASSWORLD_AI_ROOT=%s\r\n%sstart "" "%%~dp0GlassWorld.exe"\r\n' "$ROOT" "$WORLD_LINE" > "$OUT/Start-mit-KI.cmd"
-printf '@echo off\r\nrem GlassWorld ohne KI starten (Routine-Modus, zum Vergleich).\r\n%sstart "" "%%~dp0GlassWorld.exe"\r\n' "$WORLD_LINE" > "$OUT/Start-ohne-KI.cmd"
+printf '@echo off\r\nrem GlassWorld mit lokaler KI starten (Testpaket). Der KI-Dienst laeuft aus dem Repository.\r\nset GLASSWORLD_AI=live\r\nset GLASSWORLD_AI_ROOT=%s\r\n%sstart "" "%%~dp0GlassWorld.exe" '"$LOG_ARG"'\r\n' "$ROOT" "$WORLD_LINE" > "$OUT/Start-mit-KI.cmd"
+printf '@echo off\r\nrem GlassWorld ohne KI starten (Routine-Modus, zum Vergleich).\r\n%sstart "" "%%~dp0GlassWorld.exe" '"$LOG_ARG"'\r\n' "$WORLD_LINE" > "$OUT/Start-ohne-KI.cmd"
+# A1743 (B2787): a world runs without graphics as fast as the computer can, then it is in the menu's world list.
+cat > "$OUT/Schnelldurchlauf.cmd" <<'CMD'
+@echo off
+rem Schnelldurchlauf (B2787): eine Welt ohne Grafik so schnell wie der Rechner kann, mit oder ohne KI.
+rem Danach im Spiel: Hauptmenue - Welten - die Welt laden. Ohne KI rechnet nur der Prozessor.
+set TAGE=
+set /p TAGE=Wie viele Spieltage? [10]
+if "%TAGE%"=="" set TAGE=10
+set KI=
+set /p KI=Mit KI? (j/n) [n]
+set AI=off
+if /i "%KI%"=="j" set AI=on
+set SEED=
+set /p SEED=Seed (leer = zufaellig):
+set SEEDARG=
+if not "%SEED%"=="" set SEEDARG=--seed %SEED%
+rem A1787: the worlds go where this game keeps its data (daten next to it).
+set GLASSWORLD_DATA=%~dp0daten
+cd /d "@ROOT@"
+uv run python tools/schnelldurchlauf/run.py --days %TAGE% --ai %AI% %SEEDARG%
+pause
+CMD
+sed -i -e "s|@ROOT@|$ROOT|" -e 's/$/\r/' "$OUT/Schnelldurchlauf.cmd"
+cat > "$OUT/Schnelldurchlauf-LIESMICH.txt" <<'TXT'
+Schnelldurchlauf (B2787)
+
+Doppelklick auf Schnelldurchlauf.cmd. Es fragt:
+- Wie viele Spieltage (Vorgabe 10),
+- Mit KI? j/n (Vorgabe n),
+- Seed (leer = zufaellig).
+
+Die Welt laeuft ohne Grafik, so schnell der Rechner kann. Sie speichert nach jedem Spieltag und am
+Ende und schreibt Lern-Protokoll und Ablauf-Protokoll nach log\welten\<Welt> neben dem Spiel.
+Ohne KI rechnet nur der Prozessor (gemessen 16.11.2026: etwa 5 bis 10 Spieltage je Minute, je nach Last des Rechners; dazu etwa 20 s Start). Mit KI arbeitet die
+Grafikkarte fuer die KI (etwa 1 Spieltag je Minute).
+
+Danach: Spiel starten (Start-mit-KI.cmd oder Start-ohne-KI.cmd) -> Hauptmenue -> Welten -> die Welt
+"Schnell <Seed>" laden und mit Grafik weiterspielen. Eine vorhandene Welt wird nie ueberschrieben.
+Waehrend eines Laufs mit KI bitte kein Spiel mit KI offen haben (beide brauchen den KI-Dienst).
+
+Tempo per Befehlszeile (Marcel W2271): Das Spiel startet eine Welt immer mit normalem Tempo; im Menue gibt es
+dafuer keine Einstellung. Fuer lange Laeufe mit Fenster kann die Befehlszeile ein Tempo setzen:
+  GlassWorld.exe -- --speed=16        (Tempo x16; erlaubt sind 0 = Pause, 1 = normal und die schnellen Stufen)
+  GlassWorld.exe -- --run-s=600       (10 Minuten im schnellsten Tempo, dann speichern und beenden)
+Der Schnelldurchlauf oben rechnet ohne Fenster immer so schnell er kann.
+TXT
+sed -i -e 's/$/\r/' "$OUT/Schnelldurchlauf-LIESMICH.txt"
 # The AI service's environment is made now, not at the first start (TL #24536): uv would build it there in
 # minutes while the game waits 60 s, and the first start "with AI" would run without AI. SKIP_UV_SYNC=1 skips it.
 if [[ "${SKIP_UV_SYNC:-}" != "1" ]]; then

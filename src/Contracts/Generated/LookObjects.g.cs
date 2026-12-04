@@ -12,6 +12,56 @@ namespace GlassWorld.Contracts
 {
     #pragma warning disable // Disable all warnings
 
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class LookFocus
+    {
+
+        /// <summary>
+        /// How long the ring takes to fade (real seconds).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("seconds")]
+        public double Seconds { get; set; } = default!;
+
+        /// <summary>
+        /// Least ring radius; a drawn invention gets half its extent plus the margin if that is more.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("radius_m")]
+        public double RadiusM { get; set; } = default!;
+
+        /// <summary>
+        /// Room between a drawn thing and its ring.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("margin_m")]
+        public double MarginM { get; set; } = default!;
+
+        /// <summary>
+        /// Width of the ring.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("width_m")]
+        public double WidthM { get; set; } = default!;
+
+        /// <summary>
+        /// Palette colour id of the ring - dark, so it stands out from every ground by brightness, not by hue alone (Marcel, TL #25522; review GW5 #450).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("color")]
+        public string Color { get; set; } = default!;
+
+        /// <summary>
+        /// A1796 (D1114, Marcel 15a): events whose thing (the event's target, if it is in the world) gets the same calm ring where it is, without moving the camera - so one finds a thing just built. Omitted = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("mark_events")]
+        public System.Collections.Generic.ICollection<string>? MarkEvents { get; set; } = default!;
+
+        /// <summary>
+        /// A1796: how long such a place mark takes to fade (real seconds); omitted = seconds. Placeholder value (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("mark_seconds")]
+        public double? MarkSeconds { get; set; } = default!;
+
+    }
+
     /// <summary>
     /// Shape builder of the game (simple low-poly meshes of the look prototype); none draws nothing (for example sea water, the sea is drawn already); spring is a small heap of stones a stream comes out of (W1724), pool a small pond; rock_niche is a shelter in a rock wall (TL #20750): a dark opening under a lintel between side rocks, its measures in the visual's niche.
     /// </summary>
@@ -485,6 +535,41 @@ namespace GlassWorld.Contracts
         public double Flicker { get; set; } = default!;
 
         /// <summary>
+        /// A1823 (B2736): the size (and light) of the glowing thing at its weakest - it grows with the core's strength to full size; absent = always full.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("min_scale")]
+        public double? MinScale { get; set; } = default!;
+
+        /// <summary>
+        /// A1823: the size of the thing while it lies as embers (no flame); absent = min_scale.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("embers_scale")]
+        public double? EmbersScale { get; set; } = default!;
+
+        /// <summary>
+        /// A1823: palette colour of the light while it lies as embers; absent = light_color.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("embers_light_color")]
+        public string? EmbersLightColor { get; set; } = default!;
+
+        /// <summary>
+        /// A1823 (review GW4 #572): share of the flicker while it lies as embers (calmer); absent = as a flame.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("embers_flicker")]
+        public double? EmbersFlicker { get; set; } = default!;
+
+        /// <summary>
+        /// A1823: share of light_energy while it lies as embers (0..1); absent = the strength's share.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("embers_energy")]
+        public double? EmbersEnergy { get; set; } = default!;
+
+        /// <summary>
         /// How fast it wavers; at most 3 times a second (photosensitivity, WCAG 2.3.1: no more than three flashes per second).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("flicker_hz")]
@@ -531,6 +616,20 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("turn_tries")]
         public int TurnTries { get; set; } = default!;
+
+        /// <summary>
+        /// A1684/D1114: when the player is taken to a thing (log line, hint), a calm ring on the ground marks it and fades. Omitted = no ring.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("focus")]
+        public LookFocus? Focus { get; set; } = default!;
+
+        /// <summary>
+        /// A1715 (D1112 #6): a built invention whose largest extent is below this is drawn uniformly larger up to it, so a cup of 8 cm can be seen at all. Look only - the core keeps its true size. Omitted = true size. Placeholder value (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("invention_min_shown_m")]
+        public double? InventionMinShownM { get; set; } = default!;
 
         /// <summary>
         /// Smallest footprint radius (metres) over which a lying object samples the ground, so even a tiny one finds the slope. Placeholder value.

@@ -31,7 +31,7 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Euler, Vector
 
 SKIN, TOP, BOTTOM, SHOES, HAIR, SHIN, FOREARM, THIGH, EYES, LOWER_THIGH = (
     1,
@@ -138,6 +138,27 @@ def capsule(a, b, ra, rb, segments=14, steps=8, cap_steps=4):
     return loft(rings, segments)
 
 
+# A1802: brow poses as blend shapes - the whole brow up (its inner end a little more:
+# surprise, worry), or its inner end down (anger, frustration). Fractions of the head radius.
+BROWS = {
+    "neutral": (0.0, 0.0),
+    "raise": (0.06, 0.02),
+    "frown": (-0.015, -0.05),
+}
+
+
+def brow_shape(at, side, r, brow="neutral"):
+    """One brow: a flat ellipsoid, lifted and tilted by its pose (same vertices in every pose)."""
+    bm = ellipsoid(at, r * 0.12, r * 0.035, r * 0.03, 8, 6)
+    lift, inner = BROWS[brow]
+    outward = LEFT * side
+    for vert in bm.verts:
+        # t is -1 at the inner end (towards the nose), +1 at the outer end
+        t = max(-1.0, min(1.0, (vert.co - at).dot(outward) / (r * 0.12)))
+        vert.co = vert.co + UP * (r * (lift + inner * (1 - t) / 2))
+    return bm
+
+
 def ellipsoid(centre, rx, ry, rz, u=20, v=14, right=LEFT, fwd=FWD, up=UP):
     bm = bmesh.new()
     bmesh.ops.create_uvsphere(bm, u_segments=u, v_segments=v, radius=1.0)
@@ -210,6 +231,134 @@ def reshape_rig(armature, spec):
         bones[name].head = move(name, h)
         bones[name].tail = move(name, tl)
     bpy.ops.object.mode_set(mode="OBJECT")
+
+
+# A1634 (D958 D3, handed over by GW1 #28720): two clips of our own, made from the CC0 clips'
+# poses and baked with IK. 'Stoop_PickUp': crouch, back bent, one wrist to the ground in front of
+# the feet, up again. 'Lift_Heavy': squat, both wrists to the ground, rise holding at the hips.
+# Legs and hips come from Crouch_Idle_Loop, so the feet stay planted; the IK chain runs from the
+# forearm over the shoulder into the spine, so the back bends with the reach. Targets in metres
+# for the UAL1 body (hips 0.877 m above the soles), scaled by each body's hip height; -Y is forward.
+UAL_HIPS_Z = 0.877
+GROUND_CLIPS = {
+    "Stoop_PickUp": (
+        ["DEF-hand.R"],
+        [
+            (0, "stand", None, 0, {}),
+            (10, "reach", "crouch", 35, {"DEF-hand.R": (-0.12, -0.46, 0.11)}),
+            (16, "reach", "crouch", 35, {"DEF-hand.R": (-0.12, -0.46, 0.11)}),
+            (30, "stand", None, 0, {}),
+        ],
+    ),
+    "Lift_Heavy": (
+        ["DEF-hand.R", "DEF-hand.L"],
+        [
+            (0, "stand", None, 0, {}),
+            (
+                12,
+                "crouch",
+                "crouch",
+                30,
+                {"DEF-hand.R": (-0.17, -0.42, 0.16), "DEF-hand.L": (0.17, -0.42, 0.16)},
+            ),
+            (
+                20,
+                "crouch",
+                "crouch",
+                30,
+                {"DEF-hand.R": (-0.17, -0.42, 0.16), "DEF-hand.L": (0.17, -0.42, 0.16)},
+            ),
+            (
+                36,
+                "stand",
+                None,
+                5,
+                {"DEF-hand.R": (-0.17, -0.30, 0.86), "DEF-hand.L": (0.17, -0.30, 0.86)},
+            ),
+            (44, "stand", None, 0, {}),
+        ],
+    ),
+}
+CLIP_POSES = {
+    "stand": ("Idle_Loop", 0),
+    "crouch": ("Crouch_Idle_Loop", 0),
+    "reach": ("PickUp_Table", 10),
+}
+LOWER_BODY = ("thigh", "shin", "foot", "toe")
+
+
+def sampled_pose(armature, action_name, frame):
+    """Every pose bone's local matrix in a CC0 clip at a frame."""
+    action = next(a for a in bpy.data.actions if a.name.split("|")[-1].split(".")[0] == action_name)
+    armature.animation_data.action = action
+    bpy.context.scene.frame_set(int(frame))
+    return {b.name: b.matrix_basis.copy() for b in armature.pose.bones}
+
+
+def set_pose(armature, base, lower, spine_deg):
+    """The base pose, hips and legs from 'lower', the spine bent forward by spine_deg."""
+    for bone in armature.pose.bones:
+        # Keyed as location + quaternion below: every bone in quaternion mode (review GW1 #606).
+        bone.rotation_mode = "QUATERNION"
+        use_lower = lower is not None and (
+            bone.name in ("DEF-hips", "root") or any(k in bone.name for k in LOWER_BODY)
+        )
+        bone.matrix_basis = (lower if use_lower else base)[bone.name]
+    for name in ("DEF-spine.001", "DEF-spine.002", "DEF-spine.003"):
+        bone = armature.pose.bones[name]
+        bone.rotation_mode = "QUATERNION"
+        bend = Euler((math.radians(spine_deg / 3), 0, 0)).to_quaternion()
+        bone.rotation_quaternion = bone.rotation_quaternion @ bend
+
+
+def add_ground_clips(armature):
+    """Bakes GROUND_CLIPS into this body's rig (after reshape_rig: the reach fits its size)."""
+    armature.animation_data_create()
+    poses = {key: sampled_pose(armature, name, frame) for key, (name, frame) in CLIP_POSES.items()}
+    hips = armature.matrix_world @ armature.data.bones["DEF-hips"].head_local
+    scale = hips.z / UAL_HIPS_Z
+    for clip, (hands, keys) in GROUND_CLIPS.items():
+        raw = bpy.data.actions.new(clip + "_raw")
+        armature.animation_data.action = raw
+        targets = {}
+        for hand in hands:
+            empty = bpy.data.objects.new(f"target_{clip}_{hand}", None)
+            bpy.context.scene.collection.objects.link(empty)
+            ik = armature.pose.bones[hand.replace("hand", "forearm")].constraints.new("IK")
+            ik.target = empty
+            ik.chain_count = 5
+            targets[hand] = (empty, ik)
+        for frame, base, lower, spine, where in keys:
+            set_pose(armature, poses[base], poses[lower] if lower else None, spine)
+            for bone in armature.pose.bones:
+                bone.keyframe_insert("location", frame=frame)
+                bone.keyframe_insert("rotation_quaternion", frame=frame)
+            for hand, (empty, ik) in targets.items():
+                ik.influence = 1.0 if hand in where else 0.0
+                ik.keyframe_insert("influence", frame=frame)
+                if hand in where:
+                    # World coordinates: right while the armature sits at the origin unrotated,
+                    # as the import leaves it (review GW1 #606); a moved rig moves the reach.
+                    empty.location = Vector(where[hand]) * scale
+                    empty.keyframe_insert("location", frame=frame)
+        bpy.context.view_layer.objects.active = armature
+        armature.select_set(True)
+        bpy.ops.object.mode_set(mode="POSE")
+        bpy.ops.pose.select_all(action="SELECT")
+        bpy.ops.nla.bake(
+            frame_start=0,
+            frame_end=keys[-1][0],
+            only_selected=False,
+            visual_keying=True,
+            clear_constraints=True,
+            bake_types={"POSE"},
+        )
+        bpy.ops.object.mode_set(mode="OBJECT")
+        armature.animation_data.action.name = clip
+        bpy.data.actions.remove(raw)
+        for empty, _ in targets.values():
+            bpy.data.objects.remove(empty, do_unlink=True)
+    armature.animation_data.action = None
 
 
 class Rig:
@@ -473,7 +622,7 @@ def mitten(palm, d, hw, ht, hl, bone, curl=MITTEN_CURL, steps=8, cap_steps=3):
     return [Part(plate, SKIN, bone), Part(thumb, SKIN, bone)]
 
 
-def build_body(rig, spec, expression="neutral", blink=False):
+def build_body(rig, spec, expression="neutral", blink=False, brow="neutral"):
     parts = []
     hips_z = rig.h("DEF-hips").z
     sh = spec
@@ -511,8 +660,8 @@ def build_body(rig, spec, expression="neutral", blink=False):
         eye = centre + FWD * (r * 0.9) + LEFT * (side * r * 0.34) + UP * (r * 0.02)
         eye_height = r * (0.012 if blink else 0.115)
         parts.append(Part(ellipsoid(eye, r * 0.085, r * 0.05, eye_height, 10, 8), EYES, "DEF-head"))
-        brow = centre + FWD * (r * 0.87) + LEFT * (side * r * 0.34) + UP * (r * 0.27)
-        parts.append(Part(ellipsoid(brow, r * 0.12, r * 0.035, r * 0.03, 8, 6), HAIR, "DEF-head"))
+        brow_at = centre + FWD * (r * 0.87) + LEFT * (side * r * 0.34) + UP * (r * 0.27)
+        parts.append(Part(brow_shape(brow_at, side, r, brow), HAIR, "DEF-head"))
         ear = centre + LEFT * (side * r * 0.96) + UP * (r * 0.0)
         parts.append(Part(ellipsoid(ear, r * 0.07, r * 0.11, r * 0.15, 8, 6), SKIN, "DEF-head"))
     parts.append(
@@ -1007,13 +1156,16 @@ def shape_variants(spec, forms):
 
 
 def add_shape_keys(body, rig, spec, forms):
-    """Blend shapes of the body: shapes and forms, mouth expressions and blink."""
-    variants = [((name, s), "neutral", False) for name, s in shape_variants(spec, forms)]
-    variants += [((f"mouth_{m}", spec), m, False) for m in MOUTHS if m != "neutral"]
-    variants.append((("blink", spec), "neutral", True))
+    """Blend shapes of the body: shapes and forms, mouth expressions, blink and brows."""
+    variants = [((name, s), "neutral", False, "neutral") for name, s in shape_variants(spec, forms)]
+    variants += [((f"mouth_{m}", spec), m, False, "neutral") for m in MOUTHS if m != "neutral"]
+    variants.append((("blink", spec), "neutral", True, "neutral"))
+    # A1802 (GW3 #27958): brows for the face by mood -
+    # raised (surprise, worry), frowning (anger, frustration).
+    variants += [((f"brow_{b}", spec), "neutral", False, b) for b in BROWS if b != "neutral"]
     body.shape_key_add(name="Basis", from_mix=False)
-    for (name, variant_spec), expression, blink in variants:
-        parts, _, _ = build_body(rig, variant_spec, expression, blink)
+    for (name, variant_spec), expression, blink, brow in variants:
+        parts, _, _ = build_body(rig, variant_spec, expression, blink, brow)
         coords = []
         for part in parts:
             part.bm.verts.ensure_lookup_table()
@@ -1040,6 +1192,7 @@ def main():
         for obj in [o for o in bpy.data.objects if o.type == "MESH"]:
             bpy.data.objects.remove(obj, do_unlink=True)
         reshape_rig(armature, spec)
+        add_ground_clips(armature)
         rig = Rig(armature)
         body_parts, centre, r = build_body(rig, spec)
         body = make_object("Body", body_parts, armature)

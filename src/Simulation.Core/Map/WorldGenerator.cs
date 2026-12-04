@@ -89,7 +89,20 @@ public static partial class WorldGenerator
     private static readonly (int Dx, int Dz)[] Neighbours4 = [(1, 0), (0, -1), (-1, 0), (0, 1)];
 
     /// <summary>Generates the start island; retries with derived seeds until the check passes.</summary>
-    public static GeneratedIsland Generate(WorldGenContent content, ObjectCatalog catalog, string presetId, ulong seed)
+    /// <param name="content">World generation content.</param>
+    /// <param name="catalog">Object catalog.</param>
+    /// <param name="presetId">The world preset.</param>
+    /// <param name="seed">World seed.</param>
+    /// <param name="gridCells">
+    /// A1768 (B2805): width and depth of the island's grid in cells, the size the player chose (content/player/world_options.json);
+    /// null = the preset's grid. Everything else stays the preset's - noise, coast and rules scale with the area.
+    /// </param>
+    /// <exception cref="ArgumentException">Unknown preset, or a grid size that is not a multiple of the preset's chunk size.</exception>
+    /// <param name="resourceFactor">A1770 (B2805 'Einfach'): factor on every spawn rule's density and upper limit (poor/normal/rich).</param>
+    /// <param name="startPairs">A1770 (B2805): pairs of start places; null = the preset's.</param>
+    /// <param name="terrainFactor">A1833 (B2805 'Erweitert'): factor on the height noise (flat below 1, mountainous above).</param>
+    /// <param name="clusterFactor">A1833 (B2805 'Erweitert'): factor on every spawn rule's group size (scattered below 1, clustered above).</param>
+    public static GeneratedIsland Generate(WorldGenContent content, ObjectCatalog catalog, string presetId, ulong seed, int? gridCells = null, double resourceFactor = 1.0, int? startPairs = null, double terrainFactor = 1.0, double clusterFactor = 1.0)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(catalog);
@@ -98,11 +111,14 @@ public static partial class WorldGenerator
             throw new ArgumentException($"unknown world preset '{presetId}'", nameof(presetId));
         }
 
+        preset = Shaped(Paired(Sized(preset, gridCells), startPairs), terrainFactor);
+        var spawns = Grouped(Rich(content.Spawns, resourceFactor), clusterFactor);
+
         GeneratedIsland? last = null;
         for (var attempt = 1; attempt <= preset.Start.MaxAttempts; attempt++)
         {
             var attemptSeed = attempt == 1 ? seed : Mix(seed ^ Mix((ulong)attempt));
-            last = Attempt(content, catalog, preset, seed, attemptSeed, attempt);
+            last = Attempt(content, spawns, catalog, preset, seed, attemptSeed, attempt);
             if (last.Passed)
             {
                 return last;
@@ -112,7 +128,110 @@ public static partial class WorldGenerator
         return last!;
     }
 
-    private static GeneratedIsland Attempt(WorldGenContent content, ObjectCatalog catalog, WorldPreset preset, ulong seed, ulong attemptSeed, int attempt)
+    /// <summary>The preset with another grid size (a copy; the content's preset stays as it is), or the preset itself.</summary>
+    /// <exception cref="ArgumentException">The size is not a positive multiple of the preset's chunk size.</exception>
+    public static WorldPreset Sized(WorldPreset preset, int? gridCells)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        if (gridCells is not { } cells || (cells == preset.Grid.WidthCells && cells == preset.Grid.DepthCells))
+        {
+            return preset;
+        }
+
+        if (cells <= 0 || cells % preset.Grid.ChunkCells != 0)
+        {
+            throw new ArgumentException($"grid size {cells} is not a multiple of the preset's chunk size {preset.Grid.ChunkCells}", nameof(gridCells));
+        }
+
+        // A deep copy of loaded content, not a message: plain System.Text.Json (ContractSerializer.Serialize in the core
+        // stands for a request to the AI and goes through the switch of ADR-0009, RequestValidationTests).
+        var copy = System.Text.Json.JsonSerializer.Deserialize<WorldPreset>(System.Text.Json.JsonSerializer.Serialize(preset))!;
+        copy.Grid.WidthCells = cells;
+        copy.Grid.DepthCells = cells;
+        return copy;
+    }
+
+    /// <summary>
+    /// A1833 (B2805 'Erweitert', terrain flat/hilly/mountainous): the preset with every height-noise amplitude times the
+    /// factor (a copy); the sea level and the highest height stay, so a mountainous island is cut at the same top.
+    /// </summary>
+    public static WorldPreset Shaped(WorldPreset preset, double factor)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        if (Math.Abs(factor - 1.0) < 1e-9)
+        {
+            return preset;
+        }
+
+        var copy = System.Text.Json.JsonSerializer.Deserialize<WorldPreset>(System.Text.Json.JsonSerializer.Serialize(preset))!;
+        foreach (var octave in copy.Terrain.Noise)
+        {
+            octave.Amplitude = (int)Math.Round(octave.Amplitude * factor);
+        }
+
+        return copy;
+    }
+
+    /// <summary>
+    /// A1833 (B2805 'Erweitert', distribution scattered/clustered): every spawn rule's group size times the factor (a
+    /// copy; at least one per group). The density and upper limit stay, so the same amount lies in fewer or more places.
+    /// </summary>
+    public static SpawnTable Grouped(SpawnTable spawns, double factor)
+    {
+        ArgumentNullException.ThrowIfNull(spawns);
+        if (Math.Abs(factor - 1.0) < 1e-9)
+        {
+            return spawns;
+        }
+
+        var copy = System.Text.Json.JsonSerializer.Deserialize<SpawnTable>(System.Text.Json.JsonSerializer.Serialize(spawns))!;
+        foreach (var rule in copy.Spawns)
+        {
+            rule.Cluster.Min = Math.Max(1, (int)Math.Round(rule.Cluster.Min * factor));
+            rule.Cluster.Max = Math.Max(rule.Cluster.Min, (int)Math.Round(rule.Cluster.Max * factor));
+        }
+
+        return copy;
+    }
+
+    /// <summary>A1770: the preset with another number of start pairs (a copy), or the preset itself.</summary>
+    public static WorldPreset Paired(WorldPreset preset, int? startPairs)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        if (startPairs is not { } pairs || pairs == preset.Start.Pairs)
+        {
+            return preset;
+        }
+
+        var copy = System.Text.Json.JsonSerializer.Deserialize<WorldPreset>(System.Text.Json.JsonSerializer.Serialize(preset))!;
+        copy.Start.Pairs = Math.Max(1, pairs);
+        return copy;
+    }
+
+    /// <summary>
+    /// A1770 (B2805 'Einfach', resources poor/normal/rich): the spawn table with every rule's density and upper limit times the
+    /// factor (a copy; at least one where the data has one). The start supplies and the mandatory checks stay as they are,
+    /// so a poor island still gives every start what it needs (B2808).
+    /// </summary>
+    public static SpawnTable Rich(SpawnTable spawns, double factor)
+    {
+        ArgumentNullException.ThrowIfNull(spawns);
+        if (Math.Abs(factor - 1.0) < 1e-9)
+        {
+            return spawns;
+        }
+
+        var copy = System.Text.Json.JsonSerializer.Deserialize<SpawnTable>(System.Text.Json.JsonSerializer.Serialize(spawns))!;
+        foreach (var rule in copy.Spawns)
+        {
+            rule.Per1000Cells = rule.Per1000Cells > 0 ? Math.Max(1, (int)Math.Round(rule.Per1000Cells * factor)) : 0;
+            rule.MaxTotal = rule.MaxTotal > 0 ? Math.Max(1, (int)Math.Round(rule.MaxTotal * factor)) : 0;
+        }
+
+        return copy;
+    }
+
+    private static GeneratedIsland Attempt(WorldGenContent content, SpawnTable spawns, ObjectCatalog catalog, WorldPreset preset, ulong seed, ulong attemptSeed, int attempt)
     {
         var grid = preset.Grid;
         int w = grid.WidthCells, d = grid.DepthCells;
@@ -161,19 +280,19 @@ public static partial class WorldGenerator
         var objects = new List<IslandObject>();
         Caves(preset, map, objects, Stream(attemptSeed, "worldgen/caves"));
         DrinkSpots(preset, map, objects, Stream(attemptSeed, "worldgen/drink"));
-        Spawn(content.Spawns, map, objects, Stream(attemptSeed, "worldgen/spawns"));
+        Spawn(spawns, map, objects, Stream(attemptSeed, "worldgen/spawns"), Stream(attemptSeed, "worldgen/outcrops"), Stream(attemptSeed, "worldgen/shallows"));
         var supply = preset.Start.Supply;
-        var feasible = SupplyFeasible(supply, content.Spawns, catalog, map, objects);
+        var feasible = SupplyFeasible(supply, spawns, catalog, map, objects);
 
         // Close to the springs first (TL #19722): the mandatory resources within the smaller radius.
         var near = supply.PreferRadiusCells is { } prefer
-            ? SupplyFeasible(new StartSupply { RadiusCells = prefer, Resources = [.. supply.Resources.Where(r => r.Mandatory == true)] }, content.Spawns, catalog, map, objects)
+            ? SupplyFeasible(new StartSupply { RadiusCells = prefer, Resources = [.. supply.Resources.Where(r => r.Mandatory == true)] }, spawns, catalog, map, objects)
             : null;
         var starts = Starts(preset, map, feasible, near, content.StartSeparationCm, Stream(attemptSeed, "worldgen/start"));
-        StartSupply(preset.Start.Supply, content.Spawns, catalog, map, objects, starts, Stream(attemptSeed, "worldgen/supply"));
-        QuietStarts(preset, catalog, content.Spawns.Spawns.Where(r => r.GrowsOn is not null).Select(r => r.GrowsOn!.ObjectType).ToHashSet(StringComparer.Ordinal), objects, starts, Stream(attemptSeed, "worldgen/quiet"));
+        StartSupply(preset.Start.Supply, spawns, catalog, map, objects, starts, Stream(attemptSeed, "worldgen/supply"), preset.Water.DrinkSpots);
+        QuietStarts(preset, catalog, spawns.Spawns.Where(r => r.GrowsOn is not null).Select(r => r.GrowsOn!.ObjectType).ToHashSet(StringComparer.Ordinal), objects, starts, Stream(attemptSeed, "worldgen/quiet"));
         var neighbours = Neighbour(preset, w, d, Stream(attemptSeed, "worldgen/neighbours"));
-        var check = Check(content.Spawns, catalog, map, objects, starts);
+        var check = Check(spawns, catalog, map, objects, starts);
         var present = new bool[biomeIds.Count];
         foreach (var b in biomeOf)
         {
@@ -771,17 +890,19 @@ public static partial class WorldGenerator
     /// to, chosen by the generator stream. Where nothing fits within the radius it stays missing and the
     /// mandatory check reports it.
     /// </summary>
-    private static void StartSupply(StartSupply supply, SpawnTable spawns, ObjectCatalog catalog, WorldMap map, List<IslandObject> objects, List<StartPosition> starts, Pcg32 rng)
+    private static void StartSupply(StartSupply supply, SpawnTable spawns, ObjectCatalog catalog, WorldMap map, List<IslandObject> objects, List<StartPosition> starts, Pcg32 rng, IEnumerable<WorldPresetDrinkSpot>? drinkSpots = null)
     {
         var areas = PathFinder.WalkableAreas(map);
         var w = map.WidthCells;
-        var cellsOf = SpawnCells(map);
+        var cellsOf = SpawnCells(map, out var waterOf);
+        // A1842: a rule in the shallow water places only on its biome's water cells.
+        List<(int X, int Z)>? CellsFor(SpawnRule rule) => (rule.InWater is not null ? waterOf : cellsOf).GetValueOrDefault(rule.Biome);
         var rules = spawns.Spawns.ToList();
 
         // Room left in each rule: its max_total minus the objects of its type already on its cells.
         var room = rules.Select(rule =>
         {
-            var cells = cellsOf.GetValueOrDefault(rule.Biome) ?? [];
+            var cells = CellsFor(rule) ?? [];
             var on = cells.ToHashSet();
             return rule.MaxTotal - objects.Count(o => o.TypeId == rule.ObjectType && on.Contains((o.X, o.Z)));
         }).ToArray();
@@ -807,7 +928,7 @@ public static partial class WorldGenerator
                 var options = new List<(int Rule, int X, int Z)>();
                 for (var r = 0; r < rules.Count; r++)
                 {
-                    if (room[r] <= 0 || !Matches(rules[r].ObjectType) || cellsOf.GetValueOrDefault(rules[r].Biome) is not { } cells)
+                    if (room[r] <= 0 || !Matches(rules[r].ObjectType) || CellsFor(rules[r]) is not { } cells)
                     {
                         continue;
                     }
@@ -840,7 +961,7 @@ public static partial class WorldGenerator
                 have = objects.Count(o => Near(o.X, o.Z) && Reachable(o.X, o.Z) && Matches(o.TypeId));
                 for (var k = have; k < resource.Min; k++)
                 {
-                    var pairs = PlantAndFruit(rules, room, cellsOf, objects, (start.X, start.Z), Near, Reachable, Matches);
+                    var pairs = PlantAndFruit(rules, room, CellsFor, objects, (start.X, start.Z), Near, Reachable, Matches);
                     if (pairs.Count == 0)
                     {
                         break;
@@ -852,6 +973,45 @@ public static partial class WorldGenerator
                     room[plantRule]--;
                     room[fruitRule]--;
                 }
+
+                // A1833 (B2808 step 4, the generator always builds): still short and a drink-spot type would serve (the
+                // drink spots have fixed upper limits, so many starts on a large island can run dry) - a spring in reach,
+                // beside fresh water where there is any, else on dry walkable ground. Only islands that would fail change.
+                have = objects.Count(o => Near(o.X, o.Z) && Reachable(o.X, o.Z) && Matches(o.TypeId));
+                if (have < resource.Min && drinkSpots?.FirstOrDefault(d => Matches(d.ObjectType)) is { } spring)
+                {
+                    var used = objects.Select(o => (o.X, o.Z)).ToHashSet();
+                    var dry = new List<(int X, int Z)>();
+                    var shore = new List<(int X, int Z)>();
+                    var reach = supply.RadiusCells;
+                    for (var z = Math.Max(0, start.Z - reach); z <= Math.Min(map.DepthCells - 1, start.Z + reach); z++)
+                    {
+                        for (var x = Math.Max(0, start.X - reach); x <= Math.Min(w - 1, start.X + reach); x++)
+                        {
+                            if (!Near(x, z) || !Reachable(x, z) || (x, z) == (start.X, start.Z) || used.Contains((x, z)) || map.Cell(x, z).Water != WaterKind.None)
+                            {
+                                continue;
+                            }
+
+                            dry.Add((x, z));
+                            if (Neighbours4.Any(n => map.Contains(x + n.Dx, z + n.Dz) && map.Cell(x + n.Dx, z + n.Dz).Water == WaterKind.Fresh))
+                            {
+                                shore.Add((x, z));
+                            }
+                        }
+                    }
+
+                    // On dry ground a spring wells up low, not on a hill (review GW2 #590): the lowest quarter of the cells.
+                    var place = shore.Count > 0
+                        ? shore
+                        : [.. dry.OrderBy(c => map.Cell(c.X, c.Z).Height).ThenBy(c => c.Z).ThenBy(c => c.X).Take(Math.Max(1, dry.Count / 4))];
+                    for (var k = have; k < resource.Min && place.Count > 0; k++)
+                    {
+                        var at = place[rng.NextInt(0, place.Count)];
+                        objects.Add(new IslandObject(spring.ObjectType, at.X, at.Z));
+                        place.Remove(at);
+                    }
+                }
             }
         }
     }
@@ -862,14 +1022,14 @@ public static partial class WorldGenerator
     /// the radius; reachable pairs first, then any. Data order of rules and cells (deterministic).
     /// </summary>
     private static List<(int FruitRule, int PlantRule, (int X, int Z) Plant, (int X, int Z) Fruit)> PlantAndFruit(
-        List<SpawnRule> rules, int[] room, Dictionary<string, List<(int X, int Z)>> cellsOf, List<IslandObject> objects, (int X, int Z) start,
+        List<SpawnRule> rules, int[] room, Func<SpawnRule, List<(int X, int Z)>?> cellsOf, List<IslandObject> objects, (int X, int Z) start,
         Func<int, int, bool> near, Func<int, int, bool> reachable, Func<string, bool> matches)
     {
         var taken = objects.Select(o => (o.X, o.Z)).ToHashSet();
         var all = new List<(int, int, (int X, int Z), (int X, int Z))>();
         for (var r = 0; r < rules.Count; r++)
         {
-            if (room[r] <= 0 || rules[r].GrowsOn is not { } grows || !matches(rules[r].ObjectType) || cellsOf.GetValueOrDefault(rules[r].Biome) is not { } fruitCells)
+            if (room[r] <= 0 || rules[r].GrowsOn is not { } grows || !matches(rules[r].ObjectType) || cellsOf(rules[r]) is not { } fruitCells)
             {
                 continue;
             }
@@ -877,7 +1037,7 @@ public static partial class WorldGenerator
             var fruitAllowed = fruitCells.ToHashSet();
             for (var pr = 0; pr < rules.Count; pr++)
             {
-                if (room[pr] <= 0 || rules[pr].GrowsOn is not null || rules[pr].ObjectType != grows.ObjectType || cellsOf.GetValueOrDefault(rules[pr].Biome) is not { } plantCells)
+                if (room[pr] <= 0 || rules[pr].GrowsOn is not null || rules[pr].ObjectType != grows.ObjectType || cellsOf(rules[pr]) is not { } plantCells)
                 {
                     continue;
                 }
@@ -1099,17 +1259,35 @@ public static partial class WorldGenerator
     /// are its dry walkable cells; a water biome (stream, lake, swamp) uses its banks, and if it has
     /// none, its shallow water (reed in the swamp, clay at the stream).
     /// </summary>
-    private static void Spawn(SpawnTable spawns, WorldMap map, List<IslandObject> objects, Pcg32 rng)
+    private static void Spawn(SpawnTable spawns, WorldMap map, List<IslandObject> objects, Pcg32 rng, Pcg32 outcrops, Pcg32 shallows)
     {
-        var byBiome = SpawnCells(map);
+        var byBiome = SpawnCells(map, out var waterOf);
         var taken = new HashSet<(int, int)>(objects.Select(o => (o.X, o.Z)));
 
-        // W1936: what grows on a plant comes after all plants, each in data order.
-        foreach (var rule in spawns.Spawns.Where(r => r.GrowsOn is null).Concat(spawns.Spawns.Where(r => r.GrowsOn is not null)))
+        // W1936: what grows on a plant comes after all plants, each in data order. A1578 (B2827): outcrops (rules with
+        // min_ore_permille) come last with their own random stream, so adding one moves nothing else on the island.
+        // A1842 (R43): rules in the shallow water come after those with their own stream too.
+        var main = spawns.Spawns.Where(r => r.MinOrePermille is null && r.InWater is null).ToList();
+        var ordered = main.Where(r => r.GrowsOn is null).Concat(main.Where(r => r.GrowsOn is not null)).Select(r => (Rule: r, Draw: rng))
+            .Concat(spawns.Spawns.Where(r => r.MinOrePermille is not null && r.InWater is null).Select(r => (Rule: r, Draw: outcrops)))
+            .Concat(spawns.Spawns.Where(r => r.InWater is not null).Select(r => (Rule: r, Draw: shallows)));
+        foreach (var (rule, draw) in ordered)
         {
-            if (!byBiome.TryGetValue(rule.Biome, out var biomeCells) || biomeCells.Count == 0)
+            var source = rule.InWater is not null ? waterOf : byBiome;
+            if (!source.TryGetValue(rule.Biome, out var biomeCells) || biomeCells.Count == 0)
             {
                 continue;
+            }
+
+            // A1578 (B2827): an outcrop rule only takes cells whose underground holds enough ore (none without an underground).
+            if (rule.MinOrePermille is { } least)
+            {
+                var underground = map.Underground;
+                biomeCells = underground is null ? [] : [.. biomeCells.Where(c => underground.Cell(c.X, c.Z).OrePermille >= least)];
+                if (biomeCells.Count == 0)
+                {
+                    continue;
+                }
             }
 
             // A fruit's centres are the cells of its plants (cluster around one plant, within its reach).
@@ -1126,11 +1304,11 @@ public static partial class WorldGenerator
             var placed = 0;
             for (var guard = 0; placed < target && guard < target * 20; guard++)
             {
-                var (cx, cz) = cells[rng.NextInt(0, cells.Count)];
-                var size = rng.NextInt(rule.Cluster.Min, rule.Cluster.Max + 1);
+                var (cx, cz) = cells[draw.NextInt(0, cells.Count)];
+                var size = draw.NextInt(rule.Cluster.Min, rule.Cluster.Max + 1);
                 for (var k = 0; k < size && placed < target; k++)
                 {
-                    int x = cx + rng.NextInt(-scatter, scatter + 1), z = cz + rng.NextInt(-scatter, scatter + 1);
+                    int x = cx + draw.NextInt(-scatter, scatter + 1), z = cz + draw.NextInt(-scatter, scatter + 1);
                     if (!map.Contains(x, z) || taken.Contains((x, z)))
                     {
                         continue;
@@ -1151,9 +1329,10 @@ public static partial class WorldGenerator
 
     /// <summary>
     /// The cells each biome spawns on: a land biome its dry walkable cells; a water biome (stream, lake,
-    /// swamp) its banks, and if it has none, its shallow water.
+    /// swamp) its banks, and if it has none, its shallow water. <paramref name="water"/>: each biome's walkable
+    /// water cells (A1842, rules with in_water).
     /// </summary>
-    private static Dictionary<string, List<(int X, int Z)>> SpawnCells(WorldMap map)
+    private static Dictionary<string, List<(int X, int Z)>> SpawnCells(WorldMap map, out Dictionary<string, List<(int X, int Z)>> water)
     {
         var dry = new Dictionary<string, List<(int X, int Z)>>(StringComparer.Ordinal);
         var bank = new Dictionary<string, List<(int X, int Z)>>(StringComparer.Ordinal);
@@ -1200,6 +1379,8 @@ public static partial class WorldGenerator
             }
         }
 
+        // A1842 (R43): every biome's walkable water cells, for rules in the shallow water.
+        water = shallow;
         var byBiome = new Dictionary<string, List<(int X, int Z)>>(StringComparer.Ordinal);
         foreach (var biome in map.BiomeIds)
         {
@@ -1321,7 +1502,9 @@ public static partial class WorldGenerator
     {
         int w = map.WidthCells, d = map.DepthCells;
         var areas = PathFinder.WalkableAreas(map);
-        var cellsOf = SpawnCells(map);
+        var cellsOf = SpawnCells(map, out var waterOf);
+        // A1842: a rule in the shallow water places only on its biome's water cells.
+        List<(int X, int Z)>? CellsFor(SpawnRule rule) => (rule.InWater is not null ? waterOf : cellsOf).GetValueOrDefault(rule.Biome);
         var taken = objects.Select(o => (o.X, o.Z)).ToHashSet();
         var rules = spawns.Spawns.ToList();
 
@@ -1336,9 +1519,9 @@ public static partial class WorldGenerator
                 offer[(o.Z * w) + o.X]++;
             }
 
-            foreach (var rule in rules.Where(r => Matches(r.ObjectType) && cellsOf.ContainsKey(r.Biome)))
+            foreach (var rule in rules.Where(r => Matches(r.ObjectType) && CellsFor(r) is not null))
             {
-                var cells = cellsOf[rule.Biome];
+                var cells = CellsFor(rule)!;
                 var on = cells.ToHashSet();
                 if (rule.MaxTotal - objects.Count(o => o.TypeId == rule.ObjectType && on.Contains((o.X, o.Z))) <= 0)
                 {

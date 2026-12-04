@@ -12,6 +12,39 @@ namespace GlassWorld.Contracts
 {
     #pragma warning disable // Disable all warnings
 
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class FigureComfort
+    {
+
+        /// <summary>
+        /// Comfort level (vocabulary comfort_level).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("level")]
+        public string Level { get; set; } = default!;
+
+        /// <summary>
+        /// Id of a gesture of gestures; missing = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("gesture")]
+        public string? Gesture { get; set; } = default!;
+
+        /// <summary>
+        /// Amplitude of the shiver of the body, metres for a figure of size 1; missing or 0 = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("shiver_m")]
+        public double? ShiverM { get; set; } = default!;
+
+        /// <summary>
+        /// How fast it shivers.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("shiver_hz")]
+        public double? ShiverHz { get; set; } = default!;
+
+    }
+
     /// <summary>
     /// One arm gesture: a calm cycle of reach out (rise), stay at the start point (dip), move to the head (lift), hold, lower and rest. Points are in the figure's own frame in metres for a figure of size 1 (x towards the arm's own side, y up, z forward), so one set of numbers serves both arms.
     /// </summary>
@@ -26,7 +59,7 @@ namespace GlassWorld.Contracts
         public string Id { get; set; } = default!;
 
         /// <summary>
-        /// Core actions the gesture shows (vocabulary actions).
+        /// Core actions the gesture shows (vocabulary actions). Empty = it shows only through comfort (A1729), never for an action.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("actions")]
         public System.Collections.Generic.ICollection<string> Actions { get; set; } = new System.Collections.ObjectModel.Collection<string>();
@@ -63,6 +96,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("lift_s")]
         public double? LiftS { get; set; } = default!;
+
+        /// <summary>
+        /// A1785: once risen the gesture holds as long as it is shown (carrying) - no lowering, no rest; missing = it cycles.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("steady")]
+        public bool? Steady { get; set; } = default!;
 
         /// <summary>
         /// Real seconds the hand stays at the head (mouth).
@@ -106,6 +146,20 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("pole")]
         public System.Collections.Generic.ICollection<double> Pole { get; set; } = new System.Collections.ObjectModel.Collection<double>();
+
+        /// <summary>
+        /// A1542: while it holds, the hand taps (knocking at the glass) about this often per second - rounded to whole taps over hold_s, so it ends where it began; missing = it holds still.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("tap_hz")]
+        public double? TapHz { get; set; } = default!;
+
+        /// <summary>
+        /// How far the hand draws back for a tap (metres for a figure of size 1, along the facing).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("tap_m")]
+        public double? TapM { get; set; } = default!;
 
     }
 
@@ -561,6 +615,20 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("not_understood_expression")]
         public string? NotUnderstoodExpression { get; set; } = default!;
 
+        /// <summary>
+        /// A1802 (Marcel W2245): the mouth moves this long per character of a spoken sentence, at least talk_s and at most talk_max_s. Omitted = always talk_s. Placeholder value (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("talk_per_char_s")]
+        public double? TalkPerCharS { get; set; } = default!;
+
+        /// <summary>
+        /// A1802: the longest the mouth moves for one sentence (seconds). Omitted = no limit beyond the sentence.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("talk_max_s")]
+        public double? TalkMaxS { get; set; } = default!;
+
     }
 
     /// <summary>
@@ -650,6 +718,48 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
+    /// A1802: one mood's resting face.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class FigureMoodFace
+    {
+
+        /// <summary>
+        /// Mood id (vocabulary moods).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("mood")]
+        public string Mood { get; set; } = default!;
+
+        /// <summary>
+        /// Mouth shape of the figure model.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("face")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<FigureMoodFaceFace>))]
+        public FigureMoodFaceFace Face { get; set; } = default!;
+
+        /// <summary>
+        /// How strongly the shape shows (0..1): a resting face, not a grimace.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("weight")]
+        public double Weight { get; set; } = default!;
+
+        /// <summary>
+        /// The mood shows from this value (0..1).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("shows_from")]
+        public double ShowsFrom { get; set; } = default!;
+
+        /// <summary>
+        /// A1802 (GW1 #553): the brows that go with this mood - raise (surprise, worry) or frown (anger, frustration), at the same weight as the mouth. Omitted = brows stay.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("brow")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<FigureMoodFaceBrow>))]
+        public FigureMoodFaceBrow? Brow { get; set; } = default!;
+
+    }
+
+    /// <summary>
     /// Data file content/look/figures.json: how the appearance record of an inhabitant (core, B2 R27) becomes a figure: body model per age stage and sex, hair mesh per hair style, sleeves and leg length per clothing style, shoe colour and the model heights for scaling. Presentation only, not part of the hash. Values are placeholders.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -696,17 +806,17 @@ namespace GlassWorld.Contracts
         public double WalkMinStepM { get; set; } = default!;
 
         /// <summary>
+        /// A1385 (B5-8): how dark the clothes and hair of a fully wet figure look (1 = as dry); between dry and fully wet in steps of the wetness. Skin and eyes stay. Omitted = wetness does not show. Placeholder value (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("wet_shade")]
+        public double? WetShade { get; set; } = default!;
+
+        /// <summary>
         /// How fast a figure turns towards where it walks, in degrees per real second.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("turn_rate_deg_s")]
         public double TurnRateDegS { get; set; } = default!;
-
-        /// <summary>
-        /// A walking figure whose step points backwards (more than 90 degrees from its facing, e.g. when it gives way on a narrow path, W1726) turns round only from this many such steps in a row; a step forward in between resets the count, a first step after standing turns at once. Absent = 1 (every step turns the figure).
-        /// </summary>
-        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        [System.Text.Json.Serialization.JsonPropertyName("turn_back_after_steps")]
-        public int? TurnBackAfterSteps { get; set; } = default!;
 
         /// <summary>
         /// Range of the gait playback factor: the gait clips play faster or slower so the feet roughly match the on-screen speed, but never beyond this range (calm world, B2466).
@@ -740,6 +850,13 @@ namespace GlassWorld.Contracts
         public System.Collections.Generic.ICollection<FigureGesture>? Gestures { get; set; } = default!;
 
         /// <summary>
+        /// A1729 (A1379 rest): how a comfort level shows on the figure while it stands idle or walks - a gesture of gestures (arms to the body when cold, a hand to the forehead when hot) and a slight shiver. Never over an action's own gesture, never while it works or lies. Calm values (B2466); absent = nothing.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("comfort")]
+        public System.Collections.Generic.ICollection<FigureComfort>? Comfort { get; set; } = default!;
+
+        /// <summary>
         /// Seated clips only sit on something (W1688): on a seat object near the figure the hips go to its seat height; elsewhere the figure sits on the ground with straightened legs, never in the air.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("sitting")]
@@ -768,6 +885,20 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("crown_fade")]
         public FigureCrownFade CrownFade { get; set; } = new FigureCrownFade();
+
+        /// <summary>
+        /// A1802 (Marcel W2245): the resting face by mood - the mood furthest above its 'shows_from' shows its mouth shape ('smile', 'sad', 'surprised') at 'weight' (0..1) while no expression or talking shows and the figure is awake. Omitted = a neutral face. Placeholder values (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("mood_faces")]
+        public System.Collections.Generic.ICollection<FigureMoodFace>? MoodFaces { get; set; } = default!;
+
+        /// <summary>
+        /// A1802 (review GW5 #547): a resting face once shown holds until its mood falls this far below its shows_from, so a mood hovering at the threshold does not switch it on and off. Omitted = 0. Placeholder value (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("mood_face_hold")]
+        public double? MoodFaceHold { get; set; } = default!;
 
     }
 
@@ -803,6 +934,38 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("skin")]
         Skin = 3,
+
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public enum FigureMoodFaceFace
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("smile")]
+        Smile = 0,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("sad")]
+        Sad = 1,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("surprised")]
+        Surprised = 2,
+
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public enum FigureMoodFaceBrow
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("raise")]
+        Raise = 0,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("frown")]
+        Frown = 1,
 
 
     }

@@ -48,6 +48,12 @@ class PerceivedObject(BaseModel):
     )
     distance_m: float = Field(..., ge=0.0)
     known_properties: list[common_schema.KnownProperty]
+    above_m: float | None = Field(
+        None,
+        description="D1105 H2: how high the thing is above the ground, in metres (a fruit in a tree's crown); absent = on the ground. What one sees; whether it can be reached is the core's (H3).",
+        ge=0.0,
+        le=100.0,
+    )
     label: common_schema.LocalizedName | None = Field(
         None,
         description="What THIS inhabitant calls this kind of thing (type), by its own knowledge only: the inhabitants' name of an invention it believes anything about (it invented it, built it, tried it, looked at it, was told about it). Absent when it knows nothing of it, and for things the data name (the id is the vocabulary key, i18n key vocab.object.<id>). Never a truth the inhabitant does not know; resolved when the message is built. Optional (absent also from an older core).",
@@ -199,6 +205,47 @@ class RememberedInhabitant(BaseModel):
     )
 
 
+class FailedAction(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    action: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    target_type: str | None = Field(
+        None,
+        description='Object type of the target, or absent (an action without a thing, or aimed at another inhabitant).',
+    )
+    reason: str = Field(
+        ...,
+        description="The core's reason code (without the part after a '/').",
+        max_length=64,
+        min_length=1,
+    )
+    x: float | None = Field(None, description='Where it failed (m), rounded to 0.1.')
+    z: float | None = Field(None, description='Where it failed (m), rounded to 0.1.')
+
+
+class BuildPlace(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    x: float = Field(..., description='Where (m), rounded to 0.1.')
+    z: float = Field(..., description='Where (m), rounded to 0.1.')
+    distance_m: float = Field(
+        ...,
+        description='How far from the builder (m), rounded to whole metres.',
+        ge=0.0,
+    )
+    near: common_schema.LocalizedName | None = Field(
+        None,
+        description='The name the builder knows for a thing near the place, or absent.',
+    )
+
+
 class Option(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -225,6 +272,10 @@ class Option(BaseModel):
     topic: OptionTopic | None = Field(
         None,
         description="For actions that pass knowledge on to the target inhabitant (show, teach, warn; B4a R4, D625): WHAT the asker would pass on. This is the asker's own belief that the core would pass, never the world's truth. Optional (absent = the action passes nothing on, or an older core).",
+    )
+    place: BuildPlace | None = Field(
+        None,
+        description="Only for occasion 'build_site' (A1373, D827 R15): the place this option would build at - where, how far from the builder, and the name the builder knows for a thing near it (its own name, never a type id; absent when it knows none there). Absent otherwise.",
     )
 
 
@@ -322,11 +373,15 @@ class DecisionRequest(BaseModel):
     )
     occasion: str | None = Field(
         None,
-        description="Why the core asks, when it is not something new or a stuck building (B2663): today only 'leisure' - the inhabitant is awake, no need presses and it is bored. A prompt may say so in a line of its own; it never tells which option to take. Absent otherwise, and from an older core.",
+        description="Why the core asks, when it is not something new or a stuck building (B2663): 'leisure' (the inhabitant is awake, no need presses and it is bored), 'intention' (its morning intention, offered in such a free moment), 'action_failed' (an action failed, A1778) or 'build_site' (where to build, A1373; review GW2 #526). A prompt may say so in a line of its own; it never tells which option to take. Absent otherwise, and from an older core.",
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
     intention: MorningIntention | None = Field(
         None,
         description="Only with occasion 'intention' (B2687, A1584): what the inhabitant meant to do this morning (from its nightly look back) - an action, what it is about, and the morning thought it had. The core makes sure that action on a thing of that kind is among the options; the AI may take it up or do something else (PR2). Absent otherwise, and from an older core.",
+    )
+    failure: FailedAction | None = Field(
+        None,
+        description="Only with occasion 'action_failed' (A1778, B2814): what failed - the action, the kind of thing it was aimed at, the core's reason code (vocabulary-like id, e.g. too_high, too_smooth, no_walkable_step) and where. The options are the core's as always; nothing says what would work (PR2). Absent otherwise, and from an older core.",
     )

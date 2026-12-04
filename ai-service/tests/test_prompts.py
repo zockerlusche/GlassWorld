@@ -18,6 +18,7 @@ from glassworld_ai.decider.context import build_values
 from glassworld_ai.prompts import PromptError, load_prompt
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.vocabulary import Vocabulary
+from glassworld_ai.words import source_words
 from glassworld_contracts import DecisionRequest
 
 REPO = Path(__file__).resolve().parents[2]
@@ -209,6 +210,9 @@ def test_every_knowledge_source_has_words_in_the_prompts_that_name_sources() -> 
         "decider/decide.v12",
         "decider/decide.v13",
         "decider/decide.v14",
+        "decider/decide.v15",
+        "decider/decide.v16",
+        "decider/decide.v17",
         "question/ask.v1",
         "question/ask.v2",
         "question/ask.v3",
@@ -216,7 +220,8 @@ def test_every_knowledge_source_has_words_in_the_prompts_that_name_sources() -> 
         "question/ask.v5",
     ):
         settings = tomllib.loads((PROMPTS / f"{name}.toml").read_text(encoding="utf-8"))
-        words = settings["settings"]["source_words"]
+        # Review GW2 #579: a source that came after the release is named once in the shared words.
+        words = source_words(settings["settings"])
         assert sources <= set(words), (name, sorted(sources - set(words)))
 
 
@@ -550,6 +555,26 @@ def test_v14_names_trying_as_possible_without_a_value() -> None:
     assert plain13 == _render(_leisure(None), version=14).split("=== user ===")[1]
 
 
+def test_v15_the_thought_adds_what_the_action_does_not_show() -> None:
+    """A1734 (B2782, D1119 #4): with v14, 39 % of the thoughts in the 30-day night run told the
+    chosen action ('Ich gehe zu dir und rede mit dir'). v15 says the game shows the action, so the
+    thought is a feeling, a wish, a wonder or a remark - and what one SAYS when turning to someone.
+    Nothing else changes."""
+    v14 = _render(_leisure(), version=14)
+    v15 = _render(_leisure(), version=15)
+    assert "The game already shows what this person does." in v15
+    assert "the thought is what\n    you SAY to them" in v15
+    assert "never what you do." in v15
+    assert "The game already shows" not in v14
+    # The user part (situation, options) is word for word v14's.
+    assert (
+        v14.split("=== user ===")[1].replace(
+            "10 words.", "10 words - what\nyou feel, wish, wonder or say, never what you do."
+        )
+        == v15.split("=== user ===")[1]
+    )
+
+
 def test_no_prompt_in_use_names_a_season() -> None:
     """B5 R2 (Spec Bogen 30 v2, GW4 #22461): the seasons are no knowledge of the inhabitants -
     no prompt in use names one (the ids of content/world/time.json and their DE/EN names), so
@@ -607,3 +632,101 @@ def test_v12_says_the_intention_in_its_own_morning_words() -> None:
     data.pop("intention")
     plain = _render(DecisionRequest.model_validate(data), version=12).split("=== user ===")[1]
     assert "This morning you meant to" not in plain
+
+
+def test_v16_says_there_is_no_word_for_things_from_elsewhere() -> None:
+    """A1797 (Marcel W2243 'Kaffee'): the frame - nothing from elsewhere; the user part is v15's."""
+    v15 = _render(_leisure(), version=15)
+    v16 = _render(_leisure(), version=16)
+    assert "no word for anything they did not meet" in v16
+    assert "no word for anything" not in v15
+    assert v15.split("=== user ===")[1] == v16.split("=== user ===")[1]
+
+
+def test_v16_says_what_failed_and_why_never_what_would_work() -> None:
+    """A1778 (B2814): the occasion action_failed shows the action, the thing and the reason in
+    plain words (data); an unknown reason code is shown as words; nothing about a fix (PR2)."""
+    data = json.loads((EXAMPLES / "decision-request.hungry-berries.json").read_text("utf-8"))
+    data["occasion"] = "action_failed"
+    data["failure"] = {"action": "pick_up", "target_type": "apple_tree", "reason": "too_high"}
+    user = _render(DecisionRequest.model_validate(data), version=16).split("=== user ===")[1]
+    block = user.split("## Right now")[1].split("## Options")[0]
+    assert (
+        "You just tried to pick up the apple tree, and it did not work: it is too high up" in block
+    )
+    data["failure"] = {"action": "talk_to", "reason": "voice_lost"}
+    user = _render(DecisionRequest.model_validate(data), version=16).split("=== user ===")[1]
+    assert "You just tried to talk to, and it did not work: voice lost." in user
+    assert "## Right now" not in _render(_leisure(None), version=16).split("=== user ===")[1]
+
+
+def test_v16_says_when_the_person_is_wet_or_stands_in_water() -> None:
+    """A1793 (Marcel 15a): the core sends environment.wet and in_water; v15 never showed them."""
+    data = json.loads((EXAMPLES / "decision-request.hungry-berries.json").read_text("utf-8"))
+    data["environment"]["wet"] = True
+    data["environment"]["in_water"] = "shallow"
+    request = DecisionRequest.model_validate(data)
+    v16 = _render(request, version=16).split("=== user ===")[1]
+    assert "- You stand knee-deep in something wet." in v16 and "- You are wet." in v16
+    assert "You are wet." not in _render(request, version=15)
+    dry = _render(_leisure(None), version=16).split("=== user ===")[1]
+    body = dry.split("## Your body")[1].split("##")[0]
+    assert "You are wet." not in dry and "deep in" not in body
+
+
+def test_v17_says_where_one_could_build_without_saying_which_place_is_better() -> None:
+    """A1373 (GW1 #526): the occasion build_site and each option's place - how far and near what
+    the builder knows by its own name; nothing says which to take (PR2). The rest is v16's."""
+    data = json.loads((EXAMPLES / "decision-request.hungry-berries.json").read_text("utf-8"))
+    data["occasion"] = "build_site"
+    data["options"] = [
+        {
+            "option_id": "o1",
+            "action": "build_here",
+            "target": None,
+            "partners": [],
+            "place": {
+                "x": 3.0,
+                "z": 4.0,
+                "distance_m": 5,
+                "near": {"de": '"Felsnische"', "en": "Rock nook"},
+            },
+        },
+        {
+            "option_id": "o2",
+            "action": "build_here",
+            "target": None,
+            "partners": [],
+            "place": {"x": 9.0, "z": 1.0, "distance_m": 11},
+        },
+    ]
+    user = _render(DecisionRequest.model_validate(data), version=17).split("=== user ===")[1]
+    assert "Each option is a place where it could stand" in user
+    assert '(about 5 m from you, near "Felsnische")' in user
+    assert "o2: " in user and "(about 11 m from you)" in user
+    assert "better" not in user.split("## Right now")[1].split("## Possible")[0]
+    plain = _render(_leisure(), version=17).split("=== user ===")[1]
+    assert plain == _render(_leisure(), version=16).split("=== user ===")[1]
+
+
+def test_a_source_after_the_release_is_named_by_the_shared_words_a_version_keeps_its_own() -> None:
+    """Review GW2 #579: the player's voice (A1536) came after decide v17 was released - the
+    released version stays as measured and still names the source in words, not as a raw id."""
+    import tomllib
+
+    from glassworld_ai.words import knowledge_line
+
+    v17 = tomllib.loads((PROMPTS / "decider/decide.v17.toml").read_text(encoding="utf-8"))
+    assert "voice" not in v17["settings"]["source_words"]  # the released file is untouched
+
+    class _Subject:
+        kind, id = "type", "red_berry"
+
+    class _Entry:
+        subject, property, value, confidence = _Subject(), "edible", True, 0.3
+        source, told_by, sure = "voice", None, None
+
+    line = knowledge_line(_Entry(), v17["settings"])
+    assert "a voice from outside said so" in line and "; voice)" not in line
+    own = {"source_words": {"voice": "the voice told you"}, "subject_kinds": {"type": "thing"}}
+    assert "the voice told you" in knowledge_line(_Entry(), own)

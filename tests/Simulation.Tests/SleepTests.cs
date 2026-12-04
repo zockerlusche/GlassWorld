@@ -16,6 +16,7 @@ public sealed class SleepTests
     private static readonly ContentSet Content = ContentSet.Load(ContentDirectory);
     private static readonly string SleepAction = Content.InhabitantModel.Togetherness!.SleepAction;
     private static readonly double SleepNeglect = Content.InhabitantModel.Needs.Single(n => n.Id == "sleep").NeglectBelow;
+    private static readonly string[] NightThoughts = ["Morgen ist viel zu tun.", "Noch einer."];
 
     [Fact]
     public void SleepRisesWhileSleepingAndAWholeNightFillsIt()
@@ -29,9 +30,67 @@ public sealed class SleepTests
         Assert.True(host.Inhabitants.IsAsleep(sleeper));
         Assert.True(sleeper.Needs["sleep"] > 0.6, $"half a night: sleep {sleeper.Needs["sleep"]:0.000}");
 
+        // It wakes by the end of the night at the latest (B2778: rested by day it may wake earlier); what it slept stays.
+        double? atWaking = null;
+        host.Inhabitants.Reported += e =>
+        {
+            if (e.InhabitantId == sleeper.Id && e.Action == SleepAction && e.Kind is InhabitantsSystem.ActionFinished or InhabitantsSystem.ActionCancelled)
+            {
+                atWaking ??= sleeper.Needs["sleep"];
+            }
+        };
         host.World.Run((duration / 2) + 2);
         Assert.False(host.Inhabitants.IsAsleep(sleeper));
-        Assert.True(sleeper.Needs["sleep"] >= 0.95, $"a night: sleep {sleeper.Needs["sleep"]:0.000}");
+
+        // Woken by the day once rested (B2828: the day's line, 0.8) or at the night's end - rested either way.
+        var rested = Content.InhabitantModel.Togetherness!.WakeRested!.At;
+        Assert.True(atWaking >= rested, $"a night: sleep {atWaking:0.000}");
+    }
+
+    [Fact]
+    public void ASleeperNeitherSpeaksNorThinksAloudButAWakeOneDoes()
+    {
+        // A1710 (D1112 #8): a late answer or the night look-back must not put words over a sleeping figure.
+        var (host, sleeper) = Alone();
+        sleeper.Needs["sleep"] = 0.4;
+        Start(host, sleeper);
+        host.World.Run(2);
+        Assert.True(host.Inhabitants.IsAsleep(sleeper));
+        var events = new List<WorldEvent>();
+        host.Inhabitants.Reported += events.Add;
+        var tick = host.World.Tick;
+        host.Inhabitants.Report(new WorldEvent("thought", tick, sleeper.Id, null, null) { Text = "Morgen ist viel zu tun." });
+        host.Inhabitants.Report(new WorldEvent("said", tick, sleeper.Id, null, null) { Text = "Hallo." });
+        host.Inhabitants.Report(new WorldEvent("action_finished", tick, sleeper.Id, "idle", null));
+        Assert.Equal(["action_finished"], events.Select(e => e.Kind));
+
+        // The night's thoughts wait for the morning (data: the latest thoughts_on_waking), the words are gone.
+        var keep = host.Content.InhabitantModel.Togetherness!.ThoughtsOnWaking!.Value;
+        host.Inhabitants.Report(new WorldEvent("thought", tick, sleeper.Id, null, null) { Text = "Noch einer." });
+        sleeper.Activity = null;
+        events.Clear();
+        host.World.Step();
+        var morning = events.Where(e => e.Kind == "thought" && e.InhabitantId == sleeper.Id).Select(e => e.Text).ToList();
+        Assert.Equal(NightThoughts.TakeLast(keep), morning);
+        Assert.DoesNotContain(events, e => e.Kind == "said");
+    }
+
+    [Fact]
+    public void ThePlayersWordWakesASleeperSoItsAnswerIsShown()
+    {
+        // A1710 (GW3/GW2 #455): talking to a sleeper wakes it; it answers awake, nothing hangs.
+        var (host, sleeper) = Alone();
+        sleeper.Needs["sleep"] = 0.4;
+        Start(host, sleeper);
+        host.World.Run(2);
+        Assert.True(host.Inhabitants.IsAsleep(sleeper));
+        var events = new List<WorldEvent>();
+        host.Inhabitants.Reported += events.Add;
+        host.Inhabitants.WakeForPlayer(host.World, sleeper);
+        Assert.False(host.Inhabitants.IsAsleep(sleeper));
+        Assert.Contains(events, e => e.Kind == InhabitantsSystem.ActionCancelled && e.Detail == InhabitantsSystem.WokenByPlayer);
+        host.Inhabitants.Report(new WorldEvent("said", host.World.Tick, sleeper.Id, null, null) { Text = "Ich habe geschlafen." });
+        Assert.Equal("said", events[^1].Kind);
     }
 
     [Fact]
@@ -120,6 +179,69 @@ public sealed class SleepTests
         Assert.Empty(violations.Take(5));
         Assert.NotEmpty(sleepStarts);
         Assert.All(sleepStarts, s => Assert.True(s <= 0.5, $"a sleep started at sleep {s:0.000}"));
+    }
+
+    [Fact]
+    public void NobodyLiesDownInTheWaterOneOnAWetCellGoesToDryGroundFirst()
+    {
+        // A1498 (B2828, Marcel 15a: one lay in the stream).
+        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 23, new MockDecisionPort(), "de", "start_island");
+        var map = host.Map!;
+        var within = Content.InhabitantModel.Togetherness!.DryGroundWithinM!.Value;
+        var sleeper = host.Inhabitants.All.First();
+        Position? wet = null;
+        for (var z = 0; z < map.Map.DepthCells && wet is null; z++)
+        {
+            for (var x = 0; x < map.Map.WidthCells && wet is null; x++)
+            {
+                var cell = map.Map.Cell(x, z);
+                if (cell.Water == Map.WaterKind.Fresh && cell.WalkCost != Map.MapCell.Blocked && map.DryGroundNear(map.CentreOf(x, z), within) is { } dry && dry != map.CentreOf(x, z))
+                {
+                    wet = map.CentreOf(x, z);
+                }
+            }
+        }
+
+        Assert.NotNull(wet);
+        sleeper.Position = wet!.Value;
+        foreach (var need in sleeper.Needs.Keys.ToList())
+        {
+            sleeper.Needs[need] = 1.0;
+        }
+
+        sleeper.Needs["sleep"] = 0.3;
+        sleeper.Activity = new Activity(SleepAction, null, sleeper.Position, null);
+        sleeper.Planned = null;
+        Position? where = null;
+        host.Inhabitants.Reported += e =>
+        {
+            if (e.InhabitantId == sleeper.Id && e.Kind == InhabitantsSystem.ActionStarted && e.Action == SleepAction)
+            {
+                where ??= sleeper.Position;
+            }
+        };
+        host.World.Run(host.World.Calendar.Settings.TicksPerHour);
+
+        Assert.NotNull(where);
+        var at = map.CellOf(where!.Value)!.Value;
+        Assert.Equal(Map.WaterKind.None, map.Map.Cell(at.X, at.Z).Water);
+
+        // Review GW3 #507: the dry ground lies in the walker's own area (reachable, not across deep water) ...
+        var start = map.CellOf(wet!.Value)!.Value;
+        Assert.Equal(map.AreaOf(start.X, start.Z), map.AreaOf(at.X, at.Z));
+
+        // ... and on ground nobody can walk there is none: it sleeps where it stands instead of trying a walk again and again.
+        for (var z = 0; z < map.Map.DepthCells; z++)
+        {
+            for (var x = 0; x < map.Map.WidthCells; x++)
+            {
+                if (map.Map.Cell(x, z).Water != Map.WaterKind.None && map.AreaOf(x, z) == 0)
+                {
+                    Assert.Null(map.DryGroundNear(map.CentreOf(x, z), within));
+                    return;
+                }
+            }
+        }
     }
 
     private static (SimulationHost Host, Inhabitant Sleeper) Alone()

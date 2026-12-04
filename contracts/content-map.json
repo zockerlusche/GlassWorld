@@ -7,6 +7,14 @@
       "schema": "vocabulary"
     },
     {
+      "pattern": "look/carried.json",
+      "schema": "look-carried"
+    },
+    {
+      "pattern": "look/writing.json",
+      "schema": "look-writing"
+    },
+    {
       "pattern": "world/time.json",
       "schema": "world-time-settings"
     },
@@ -65,6 +73,10 @@
     {
       "pattern": "ui/tokens.json",
       "schema": "ui-tokens"
+    },
+    {
+      "pattern": "ui/settings.json",
+      "schema": "settings-layout"
     },
     {
       "pattern": "ui/frames.json",
@@ -133,6 +145,22 @@
     {
       "pattern": "durability/*.json",
       "schema": "durability-settings"
+    },
+    {
+      "pattern": "family/*.json",
+      "schema": "family-settings"
+    },
+    {
+      "pattern": "culture/*.json",
+      "schema": "culture-settings"
+    },
+    {
+      "pattern": "world/population.json",
+      "schema": "population-settings"
+    },
+    {
+      "pattern": "life/*.json",
+      "schema": "life-aging"
     },
     {
       "pattern": "body/*.json",
@@ -287,6 +315,10 @@
       "schema": "look-figures"
     },
     {
+      "pattern": "look/expressions.json",
+      "schema": "look-expressions"
+    },
+    {
       "pattern": "look/world.json",
       "schema": "look-world"
     },
@@ -311,8 +343,20 @@
       "schema": "mock-weights"
     },
     {
+      "pattern": "trace/settings.json",
+      "schema": "trace-settings"
+    },
+    {
       "pattern": "learning/log.json",
       "schema": "learning-log-settings"
+    },
+    {
+      "pattern": "world/digging.json",
+      "schema": "digging-settings"
+    },
+    {
+      "pattern": "fauna/ambient.json",
+      "schema": "fauna-ambient"
     }
   ]
 }

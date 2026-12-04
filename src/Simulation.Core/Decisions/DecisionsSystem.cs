@@ -51,6 +51,9 @@ public sealed record PlayerCommand(string Kind, string? InhabitantId)
 
     /// <summary>What the player says to an inhabitant (send_text, B6 R13).</summary>
     public string? Text { get; init; }
+
+    /// <summary>The thing a command is about (move_object, B6 R22).</summary>
+    public string? ObjectId { get; init; }
 }
 
 /// <summary>Result of a player command.</summary>
@@ -65,7 +68,7 @@ public sealed record CommandResult(bool Accepted, string? ReasonKey);
 /// options that were offered, and turn into the inhabitant's next activity; until then the routine layer
 /// keeps the inhabitant living (B2487). Every request and answer is logged for replays.
 /// </summary>
-public sealed class DecisionsSystem : IWorldSystem
+public sealed partial class DecisionsSystem : IWorldSystem
 {
     /// <summary>The world's weather for the decider's environment (B2 R13); null = fallback values from the settings.</summary>
     public Weather.WeatherSystem? WeatherSource { get; init; }
@@ -91,6 +94,19 @@ public sealed class DecisionsSystem : IWorldSystem
     /// the logged command <see cref="SetLearnByDay"/> (and on restore from the log).
     /// </summary>
     public bool LearnByDay { get; internal set; }
+
+    /// <summary>
+    /// A1587 (B7 R24, R28): the day requests per game hour the data allow at the game's speed, shared with the talks;
+    /// null = no limit (tests, as before). Also sets the service's time budget of a request by the speed.
+    /// </summary>
+    public AiBudget? Budget { get; init; }
+
+    /// <summary>
+    /// A1568 (B2757, Marcel W2134 'Tag ohne KI'): true while the decider is asked nothing - by day in the day mode
+    /// night_only (<see cref="Night.NightQueueSystem.HoldsNow"/>). A question keeps its mark and goes with the compute
+    /// night (A1587 S4), a free moment is not asked; the day runs on the core alone. Null = never.
+    /// </summary>
+    public Func<bool>? Quiet { get; set; }
 
     /// <summary>
     /// Whether the compute night can answer questions of a trigger at all: it guesses about object types, so
@@ -173,8 +189,23 @@ public sealed class DecisionsSystem : IWorldSystem
     /// <summary>Question kind: a building is stuck and the builder asks what to do (A1373 step 2, D850); subject = invention type.</summary>
     public const string BuildStuck = "build_stuck";
 
+    /// <summary>Question kind and occasion: where to build an approved invention (A1373, D827 R15).</summary>
+    public const string BuildSite = "build_site";
+
+    /// <summary>A1373: the options of a build site question (one per place, data order) for (inhabitant, invention type); set by the host.</summary>
+    public Func<string, string, IReadOnlyList<(string Action, string? TargetId)>>? SiteOptions { get; set; }
+
+    /// <summary>A1373: the places of those options, in the same order; set by the host.</summary>
+    public Func<string, string, IReadOnlyList<BuildPlace>>? SitePlaces { get; set; }
+
+    /// <summary>A1373: the answer - (inhabitant, invention type, index of the chosen place in data order); set by the host.</summary>
+    public Action<string, string, int>? SiteAnswered { get; set; }
+
     /// <summary>A1373 step 2 (set by the host): the options of a stuck building (inhabitant, invention type), fresh each time a request is built.</summary>
     public Func<string, string, IReadOnlyList<(string Action, string? TargetId)>>? StuckOptions { get; set; }
+
+    /// <summary>Whether the asker's life phase allows an action (B9 R1, data); null = every action.</summary>
+    public Func<Inhabitant, string, bool>? ActionAllowed { get; set; }
 
     /// <summary>A1373 step 2 (set by the host): what a stuck building's request tells the decider (inhabitant, invention type).</summary>
     public Func<string, string, StuckBuilding?>? StuckContext { get; set; }
@@ -502,6 +533,12 @@ public sealed class DecisionsSystem : IWorldSystem
                 break;
             }
 
+            // Over the game hour's budget (A1587) it stays due as well; what the player raised still goes.
+            if (!HasBudget(world, due.InhabitantId, due.Kind))
+            {
+                continue;
+            }
+
             Resend(world, due);
         }
 
@@ -511,12 +548,19 @@ public sealed class DecisionsSystem : IWorldSystem
         {
             // A1487: questions that were held back go out once their inhabitant is free again, oldest first
             // (each one sent keeps the next back in turn).
-            foreach (var held in _open.Values.Where(q => q.RequestId.Length == 0 && !WaitsForNight(q.Kind)).ToList())
+            // A1587 S3 (R23): the higher rank first (the followed inhabitant, then what is new), each rank oldest first.
+            foreach (var held in _open.Values.Where(q => q.RequestId.Length == 0 && !WaitsForNight(q.Kind)).OrderBy(q => RankOf(q.InhabitantId, q.Kind)).ToList())
             {
                 // Over the step's limit the rest waits on as it is, in the same order, for the next step.
                 if (!MaySend(world))
                 {
                     break;
+                }
+
+                // Over the game hour's budget (A1587) a question keeps its question mark and waits on (R25).
+                if (!HasBudget(world, held.InhabitantId, held.Kind))
+                {
+                    continue;
                 }
 
                 AskHeld(world, held);
@@ -618,17 +662,28 @@ public sealed class DecisionsSystem : IWorldSystem
     /// any question without a subject; the AI chooses and thinks. Before this, once everything in reach was known,
     /// nobody asked any more and the days went silent.
     /// </summary>
+    // A1794: what a free moment leaves out of its options - set by Send for every leisure request, also one held back and
+    // sent later or sent again (review GW3 #531).
+    private ICollection<string>? _notOffered;
+
     private void AskAtLeisure(World world, LeisureSettings leisure)
     {
         foreach (var inhabitant in _inhabitants.Ordered)
         {
             // D1086 (B2728): drive makes free moments come more often and with less strength - how often, never what.
             var every = (long)(leisure.EveryHours / Math.Max(0.01, TraitFactor.Of(leisure.EveryHoursByTrait, inhabitant.Traits)) * world.Calendar.Settings.TicksPerHour);
+
+            // A1794 (D1212): one who stands idle is asked again sooner - three idle actions are a free moment, not hours.
+            if (leisure.WhenIdle is { } idle && inhabitant.Activity?.Action == idle.Action)
+            {
+                every = Math.Min(every, Math.Max(1, (long)idle.EveryMinutes * world.Calendar.Settings.TicksPerHour / 60));
+            }
+
             var needsAtLeast = leisure.NeedsAtLeast * TraitFactor.Of(leisure.NeedsAtLeastByTrait, inhabitant.Traits);
             // Busy is no free moment (review GW2 #309): something planned, a choice of the decider under way, or an
             // action only the core plans (decider_option false, e.g. a building step).
             if (_openOf.GetValueOrDefault(inhabitant.Id) is { Count: > 0 } || _inhabitants.IsAsleep(inhabitant)
-                || inhabitant.Planned is not null || HeldBack(world, inhabitant, Leisure)
+                || inhabitant.Planned is not null || HeldBack(world, inhabitant, Leisure) || !HasBudget(world, inhabitant.Id, Leisure)
                 || (inhabitant.Activity is { } doing && !_actions.Timing(doing.Action).Offered)
                 || (_lastAsked.TryGetValue(inhabitant.Id + "|" + LeisureSubject, out var last) && world.Tick - last < every)
                 || (leisure.Mood is { } moodId && (!inhabitant.Moods.TryGetValue(moodId, out var mood) || mood < (leisure.MoodAtLeast ?? 0))))
@@ -666,6 +721,19 @@ public sealed class DecisionsSystem : IWorldSystem
                 }
             }
         }
+    }
+
+    /// <summary>A1816 step 2: how an inhabitant feels (complaints, contract FeltCondition), set by the host; null = nothing felt.</summary>
+    public Func<string, IReadOnlyList<FeltCondition>>? FeltOf { get; set; }
+
+    private InhabitantState WithFelt(InhabitantState state, string inhabitantId)
+    {
+        if (FeltOf?.Invoke(inhabitantId) is { Count: > 0 } felt)
+        {
+            state.Conditions = [.. felt.Take(8)];
+        }
+
+        return state;
     }
 
     /// <inheritdoc/>
@@ -941,6 +1009,12 @@ public sealed class DecisionsSystem : IWorldSystem
         inSight.Clear();
         for (var i = 0; i < all.Count; i++)
         {
+            // AK1a: what it holds is in its hand (distance 0); what another holds is no thing for it.
+            if (_objects.HeldBy(all[i].Id) is { } holder && holder != inhabitant.Id)
+            {
+                continue;
+            }
+
             var distance = Distance(position, all[i].Position);
             if (distance <= radius)
             {
@@ -1017,7 +1091,10 @@ public sealed class DecisionsSystem : IWorldSystem
     /// <summary>Whether the inhabitant asked about the subject less than ask_cooldown_hours ago.</summary>
     private bool CoolingDown(World world, Inhabitant inhabitant, string subject)
     {
-        var cooldown = (long)_settings.AskCooldownHours * world.Calendar.Settings.TicksPerHour;
+        // A1778: a failure is asked about again only after the data's own hours (once per kind of failure).
+        var cooldown = subject.StartsWith(FailedSubject, StringComparison.Ordinal) && _settings.Failures is { } failures
+            ? (long)Math.Round(failures.AskAgainAfterHours * world.Calendar.Settings.TicksPerHour)
+            : (long)_settings.AskCooldownHours * world.Calendar.Settings.TicksPerHour;
         return _lastAsked.TryGetValue(inhabitant.Id + "|" + subject, out var last) && world.Tick - last < cooldown;
     }
 
@@ -1126,7 +1203,7 @@ public sealed class DecisionsSystem : IWorldSystem
         // held back (A1487) opens the same way and is asked once its inhabitant is free again (AskHeld).
         // Over the step's limit (max_requests_per_step) a question waits the same way and goes out in a
         // later step as one that was held back.
-        var held = !WaitsForNight(kind) && (HeldBack(world, inhabitant, kind) || !MaySend(world));
+        var held = !WaitsForNight(kind) && (HeldBack(world, inhabitant, kind) || !MaySend(world) || !HasBudget(world, inhabitant.Id, kind));
         var question = held || WaitsForNight(kind)
             ? new OpenQuestion(questionId, inhabitant.Id, kind, subject, string.Empty, world.Tick, [])
             : Send(world, inhabitant, questionId, kind, subject, target);
@@ -1159,6 +1236,31 @@ public sealed class DecisionsSystem : IWorldSystem
         return _sentTick != world.Tick || _sentInStep < most;
     }
 
+    /// <summary>
+    /// A1587 (B7 R23, R24, R26): whether a request of this inhabitant and kind may go now - its rank is allowed at the
+    /// game's speed and the hour's budget has room. What the player raised (being noticed) always goes; without a
+    /// budget everything does.
+    /// </summary>
+    private bool HasBudget(World world, string inhabitantId, string kind)
+    {
+        if (Quiet?.Invoke() == true)
+        {
+            return false;
+        }
+
+        if (Budget is null)
+        {
+            return true;
+        }
+
+        var rank = RankOf(inhabitantId, kind);
+        return rank <= AiBudget.RankPlayer || (Budget.Allows(rank) && Budget.HasRoom(world.Tick));
+    }
+
+    /// <summary>The rank of a day request (A1587 S3); every request ranks alike without a budget.</summary>
+    private int RankOf(string inhabitantId, string kind) =>
+        Budget?.RankOf(inhabitantId, kind, id => _inhabitants.TryGet(id, out var who) ? who.Position : null) ?? AiBudget.RankOther;
+
     private OpenQuestion Send(World world, Inhabitant inhabitant, string questionId, string kind, string subject, WorldObject? target)
     {
         if (_sentTick != world.Tick)
@@ -1168,6 +1270,11 @@ public sealed class DecisionsSystem : IWorldSystem
         }
 
         _sentInStep++;
+        if (kind != NoticedPlayer)
+        {
+            Budget?.Note(world.Tick);
+        }
+
         var probe = world.Probe;
         probe?.Enter(PartRequest);
         var requestId = DecisionIds.RequestId(world.Seed, world.Tick, inhabitant.Id, _counter);
@@ -1182,13 +1289,38 @@ public sealed class DecisionsSystem : IWorldSystem
         IReadOnlyDictionary<string, IReadOnlyList<string>>? partners = null;
         var options = kind == BuildStuck && StuckOptions is { } stuck
             ? Shuffled(stuck(inhabitant.Id, subject), OrderSeed(world.Seed, questionId))
-            : BuildOptions(inhabitant, target, world.Tick, others, things, OrderSeed(world.Seed, questionId), out partners);
+            : kind == BuildSite && SiteOptions is { } sites
+            ? Shuffled(sites(inhabitant.Id, subject), OrderSeed(world.Seed, questionId))
+            : BuildOptionsFor(kind, inhabitant, target, world.Tick, others, things, OrderSeed(world.Seed, questionId), out partners);
         probe?.Leave(PartRequestOptions);
         probe?.Enter(PartRequestBuild);
         var request = BuildRequest(world, inhabitant, requestId, options, others, things, partners);
         if (kind == BuildStuck)
         {
             request.Building = StuckContext?.Invoke(inhabitant.Id, subject);
+        }
+
+        // A1373: where to build - each option carries its place (how far, near what the builder knows), never a value (PR2).
+        if (kind == BuildSite && SitePlaces?.Invoke(inhabitant.Id, subject) is { } places)
+        {
+            request.Occasion = BuildSite;
+            // The places follow the options through the same shuffle (review GW2 #526): Shuffled cuts to MaxOptions first and
+            // then shuffles exactly options.Count items with this seed, so shuffling their positions alike gives each sent
+            // option its place - the same coupling InDataOrder undoes (D1025). A changed Shuffled must change both.
+            var order = Enumerable.Range(0, options.Count).ToList();
+            Shuffle(order, OrderSeed(world.Seed, questionId));
+            var sentOptions = request.Options.ToList();
+            for (var sent = 0; sent < sentOptions.Count && sent < order.Count; sent++)
+            {
+                sentOptions[sent].Place = order[sent] < places.Count ? places[order[sent]] : null;
+            }
+        }
+
+        // A1778: a failed action says what failed and why (never what would work, PR2).
+        if (kind == ActionFailed)
+        {
+            request.Occasion = ActionFailed;
+            request.Failure = FailureOf(subject);
         }
 
         // Why the core asks (B2663, GW2 #308): a free moment says so, so the prompt can name it (v10 'Right now').
@@ -1244,7 +1376,7 @@ public sealed class DecisionsSystem : IWorldSystem
     public bool AskBuildStuck(World world, string inhabitantId, string typeId)
     {
         ArgumentNullException.ThrowIfNull(world);
-        if (!MaySend(world) || StuckOptions is null || _openOf.GetValueOrDefault(inhabitantId)?.Any(q => q.Kind == BuildStuck && q.Subject == typeId) == true)
+        if (!MaySend(world) || !HasBudget(world, inhabitantId, BuildStuck) || StuckOptions is null || _openOf.GetValueOrDefault(inhabitantId)?.Any(q => q.Kind == BuildStuck && q.Subject == typeId) == true)
         {
             return false;
         }
@@ -1255,6 +1387,28 @@ public sealed class DecisionsSystem : IWorldSystem
         var question = Send(world, inhabitant, questionId, BuildStuck, typeId, null);
         AddOpen(question);
         _inhabitants.Report(new WorldEvent("question_opened", world.Tick, inhabitant.Id, null, question.Id));
+        return true;
+    }
+
+    /// <summary>
+    /// A1373 (D827 R15): asks the decider where to build an approved invention, with the places the core found
+    /// (<see cref="SiteOptions"/>, <see cref="SitePlaces"/>). Within the step's limit like any day decision; false if
+    /// it did not go out now. Answered, the choice moves the site (<see cref="SiteAnswered"/>) - no walk.
+    /// </summary>
+    public bool AskBuildSite(World world, string inhabitantId, string typeId)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        // A1587 S2 (review GW2 #526): the hour's budget holds for where to build as for a stuck building; without room the nearest place stays.
+        if (!MaySend(world) || !HasBudget(world, inhabitantId, BuildSite) || SiteOptions is null || _openOf.GetValueOrDefault(inhabitantId)?.Any(q => q.Kind == BuildSite && q.Subject == typeId) == true)
+        {
+            return false;
+        }
+
+        _counter++;
+        var questionId = string.Create(CultureInfo.InvariantCulture, $"q-{_counter:000000}");
+        var question = Send(world, _inhabitants.Get(inhabitantId), questionId, BuildSite, typeId, null);
+        AddOpen(question);
+        _inhabitants.Report(new WorldEvent("question_opened", world.Tick, inhabitantId, null, question.Id));
         return true;
     }
 
@@ -1270,6 +1424,20 @@ public sealed class DecisionsSystem : IWorldSystem
     /// kind from the action vocabulary), each only while the asker's needs suggest it (<see cref="Behaviour.UtilityBrain.NeedSuggests"/>)
     /// and it does not rest after repeats without effect (W1696).
     /// </summary>
+    /// <summary>The options of a question of this kind: a free moment leaves out the data's not_offered (A1794).</summary>
+    private List<(string OptionId, string Action, string? TargetId)> BuildOptionsFor(string kind, Inhabitant asker, WorldObject? target, long tick, List<Inhabitant> others, List<WorldObject> things, int orderSeed, out IReadOnlyDictionary<string, IReadOnlyList<string>>? partners)
+    {
+        _notOffered = kind == Leisure ? _settings.Leisure?.NotOffered : null;
+        try
+        {
+            return BuildOptions(asker, target, tick, others, things, orderSeed, out partners);
+        }
+        finally
+        {
+            _notOffered = null;
+        }
+    }
+
     private List<(string OptionId, string Action, string? TargetId)> BuildOptions(Inhabitant asker, WorldObject? target, long tick, List<Inhabitant> others, List<WorldObject> things, int orderSeed, out IReadOnlyDictionary<string, IReadOnlyList<string>>? partners)
     {
         List<Inhabitant>? awake = null;
@@ -1283,19 +1451,37 @@ public sealed class DecisionsSystem : IWorldSystem
         var first = new List<(string Action, string? TargetId, string? Partner)>();
         foreach (var action in _actions.OfferedActions)
         {
+            // A1794 (D1212): a free moment does not offer what the data leave out (standing idle).
+            if (_notOffered?.Contains(action) == true)
+            {
+                continue;
+            }
+
             // The intention bypasses the needs, not the rule for made things (review GW2 #358): no 'use' on clay.
             var isIntended = action == intended && (target is null || _brain.BelievesMadeFor(asker, action, target.TypeId));
 
             // Only what the asker's needs suggest (F5275 A): no sleep offered to someone wide awake, so a
             // queued answer cannot chain sleeps while thirsty.
-            if (!isIntended && !_brain.NeedSuggests(asker, action, target?.TypeId))
+            // B9 R1: only what its life phase allows (data) - checked by the core, not the prompt.
+            if (ActionAllowed?.Invoke(asker, action) == false)
+            {
+                continue;
+            }
+
+            // A meeting option without a need of its own (approach a stranger) is offered whatever the needs say, as
+            // before A1726 gave approach a consideration (cold); options with a need (talk_to) still yield to the
+            // considerations as before (review GW2 #479).
+            if (!isIntended && !_brain.NeedSuggests(asker, action, target?.TypeId)
+                && (Knowledge is not { } meets || InhabitantsSystem.MeetingOptionsOf(meets, action)?.Any(o => o.Need is null) != true))
             {
                 continue;
             }
 
             switch (_actionTargets.GetValueOrDefault(action, VocabularyEntryTarget.None))
             {
-                case VocabularyEntryTarget.Object when target is not null && !Rests(asker, action, target.Id, tick):
+                case VocabularyEntryTarget.Object when target is not null && !Rests(asker, action, target.Id, tick)
+                    && Fits(asker, _actions.Timing(action), target.Id) && OffersOn?.Invoke(action, target) != false
+                    && OffersFor?.Invoke(asker, action, target) != false:
                     if (_actions.Timing(action) is { PartnerOptions: > 0 } withOthers)
                     {
                         // A1379: fuel only for a burning thing that takes fuel (the data of its type).
@@ -1339,7 +1525,7 @@ public sealed class DecisionsSystem : IWorldSystem
 
                     // What kind of action it is, is looked up once for all the others; what a passing action
                     // would carry to each of them is kept for the request, which names it (TopicOf).
-                    var meetingOption = InhabitantsSystem.MeetingOptionOf(knowledge, action);
+                    var meetingOption = InhabitantsSystem.MeetingOptionsOf(knowledge, action);
                     foreach (var other in awake)
                     {
                         var purpose = InhabitantsSystem.HasPurpose(knowledge, asker, other, action, meetingOption, out var passable);
@@ -1428,6 +1614,11 @@ public sealed class DecisionsSystem : IWorldSystem
         return [.. cut.Select((o, i) => (string.Create(CultureInfo.InvariantCulture, $"o{i + 1}"), o.Action, o.TargetId))];
     }
 
+    /// <summary>AK1a: taking into the hand only with a free hand, putting down only the held thing; K4 the same for the body.</summary>
+    private static bool Fits(Inhabitant asker, Behaviour.ActionTimingInfo timing, string targetId) =>
+        (!timing.Holds || asker.Held is null) && (!timing.Releases || asker.Held == targetId)
+        && (!timing.Wears || asker.Worn is null) && (!timing.Unwears || asker.Worn == targetId);
+
     /// <summary>A question's options in the data's order: the shuffle of <see cref="BuildOptions"/> or <see cref="Shuffled"/> undone (D1025).</summary>
     private static (string OptionId, string Action, string? TargetId)[] InDataOrder(OpenQuestion question, ulong worldSeed)
     {
@@ -1472,6 +1663,24 @@ public sealed class DecisionsSystem : IWorldSystem
     /// <summary>Whether a thing is burning and takes fuel (A1379; set by the host from the fires), or null = never.</summary>
     public Func<WorldObject, bool>? TakesFuel { get; set; }
 
+    /// <summary>
+    /// D1105 H3b: whether an action is offered on a thing at all by its sizes (climb: only on something that gives a
+    /// hold, or towards a thing up high under such a thing); null = every action on every thing. Never by whether it works.
+    /// </summary>
+    public Func<string, WorldObject, bool>? OffersOn { get; set; }
+
+    /// <summary>
+    /// A1357 part 2: whether an action is offered to this asker on a thing by what the asker can do there (write only on a
+    /// carrier it can write on, read only a text it can read); null = no such rule.
+    /// </summary>
+    public Func<Inhabitant, string, WorldObject, bool>? OffersFor { get; set; }
+
+    /// <summary>A1357 part 2: what a write option would put down, shown as its topic (like teaching); null = none.</summary>
+    public Func<Inhabitant, string, (string TypeId, string PropertyId, bool Value)?>? WriteTopic { get; set; }
+
+    /// <summary>D1105 H2: how high a thing hangs above the ground in centimetres (0 = on it); null = all on the ground.</summary>
+    public Func<string, int>? AboveCm { get; set; }
+
     /// <summary>B5 R30: whether an inhabitant is wet (environment.wet); null = not stated. Set by the host.</summary>
     public Func<Inhabitant, bool>? IsWet { get; set; }
 
@@ -1496,9 +1705,9 @@ public sealed class DecisionsSystem : IWorldSystem
             RequestId = requestId,
             Tick = world.Tick,
             Seed = seed,
-            DeadlineMs = _settings.DeadlineMs,
+            DeadlineMs = Budget?.DeadlineMs(_settings.DeadlineMs) ?? _settings.DeadlineMs,
             DisplayLocale = Enum.Parse<Locale>(_displayLocale, ignoreCase: true),
-            Inhabitant = InhabitantStates.Of(inhabitant, Knowledge, things.Select(o => o.TypeId), others.Select(i => i.Id), _inhabitants.LabelOf, _inhabitants.TypeLabelOf, _inhabitants.NeedLabelOf, _inhabitants.UnsureOf),
+            Inhabitant = WithFelt(InhabitantStates.Of(inhabitant, Knowledge, things.Select(o => o.TypeId), others.Select(i => i.Id), _inhabitants.LabelOf, _inhabitants.TypeLabelOf, _inhabitants.NeedLabelOf, _inhabitants.UnsureOf), inhabitant.Id),
             Environment = new EnvironmentState
             {
                 TimeOfDay = world.Now.Phase.ToString().ToLowerInvariant(),
@@ -1526,6 +1735,7 @@ public sealed class DecisionsSystem : IWorldSystem
                         Id = i.Id,
                         DistanceM = Distance(inhabitant.Position, i.Position),
                         Called = i.Name is { } name && inhabitant.KnownNames.Contains(i.Id) ? new CalledAs { Name = name, Label = null } : null,
+                        LifeStage = i.LifeStage,
                     })],
             },
             Options = [.. options.Select(o => new Option
@@ -1580,6 +1790,7 @@ public sealed class DecisionsSystem : IWorldSystem
                 DistanceM = Distance(inhabitant.Position, thing.Position),
                 KnownProperties = type.Known,
                 Label = type.Label,
+                AboveM = AboveCm?.Invoke(thing.Id) is > 0 and var above ? Math.Round(above / 100.0, 1) : null,
             });
         }
 
@@ -1594,6 +1805,12 @@ public sealed class DecisionsSystem : IWorldSystem
     /// </summary>
     private OptionTopic? TopicOf(Inhabitant asker, string action, string? targetId)
     {
+        // A1357 part 2: a write option names what would be written (the writer's own belief, never the truth).
+        if (targetId is not null && WriteTopic?.Invoke(asker, action) is { } written)
+        {
+            return new OptionTopic { ObjectType = written.TypeId, Name = InventedName?.Invoke(written.TypeId), Property = written.PropertyId, Value = written.Value };
+        }
+
         if (Knowledge is not { } knowledge
             || targetId is null
             || _actionTargets.GetValueOrDefault(action, VocabularyEntryTarget.None) != VocabularyEntryTarget.Inhabitant
@@ -1660,6 +1877,31 @@ public sealed class DecisionsSystem : IWorldSystem
 
         var inhabitant = _inhabitants.Get(question.InhabitantId);
         var (_, action, targetId) = chosen[0];
+
+        // A1373: a chosen build site is a choice of the mind - it moves the site, nobody walks for it.
+        if (question.Kind == BuildSite)
+        {
+            var order = Enumerable.Range(0, question.Options.Count).ToList();
+            Shuffle(order, OrderSeed(world.Seed, question.Id));
+            var sent = question.Options.ToList().FindIndex(o => o.OptionId == response.OptionId);
+            if (sent < 0 || sent >= order.Count)
+            {
+                // Review GW2 #526: an option the question did not have moves nothing - closed, the nearest place stays.
+                Log.Add(new DecisionLogEntry(DecisionLogKind.Discarded, message.RequestId, world.Tick, message.Json, ReplayNotes.UnknownOption));
+                Close(world, question, "question_failed", ReplayNotes.UnknownOption);
+                return;
+            }
+
+            Log.Add(new DecisionLogEntry(DecisionLogKind.Response, message.RequestId, world.Tick, message.Json, null));
+            Close(world, question, "question_answered");
+            SiteAnswered?.Invoke(question.InhabitantId, question.Subject, order[sent]);
+            if (response.Thought is { } siteThought && _guard.Check(siteThought.Text).Allowed)
+            {
+                _inhabitants.Report(new WorldEvent("thought", world.Tick, inhabitant.Id, action, targetId) { Text = siteThought.Text });
+            }
+
+            return;
+        }
         // A stuck building's options are the core's own (asking another for help passes no knowledge, A1376).
         if (question.Kind != BuildStuck && resolved?.Inhabitant is { } listener && (Knowledge is not { } knowledge || !InhabitantsSystem.HasPurpose(knowledge, inhabitant, listener, action)))
         {

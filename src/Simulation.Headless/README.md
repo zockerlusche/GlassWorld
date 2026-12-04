@@ -26,6 +26,7 @@ dotnet run --project src/Simulation.Headless -c Release -- perf [--inhabitants N
 | `--until KIND[:COUNT]` | Stop after the tick in which the COUNT-th (default first) core event of KIND happened. A tick is never cut short, so the line `UNTIL kind=.. count=n/COUNT ..` may show more than COUNT. |
 | `--events KIND,...` or `all` | One line per core event of those kinds, plus one line per new chronicle entry. |
 | `--log-json FILE` | Decision log and job log as JSON lines, written as the entries appear. |
+| `--run-trace DIR` | A1719: the run trace (JSON lines per game day, hourly snapshots), whatever the data switch says. DIR is the world folder: the day files go to DIR/trace/ (the folder of `content/trace/settings.json`), as in the game next to the save. Ask it with `tools/trace/query.py DIR ...` (DIR or DIR/trace). |
 
 Kinds are the ids of `content/vocabulary/events.json`; unknown kinds are refused.
 
@@ -106,6 +107,10 @@ real time per tick is chosen differently:
   `content/world/time.json`, x16 = 52 ms per tick). So a run never races through days while answers are on
   their way, and a live game day takes at most about 75 s of real time. With the mock nothing is
   ever out, so mock runs are exactly as fast and as deterministic as before.
+- `--speed N` (A1587, B2804): the game speed the run plays (1 or a fast-forward factor of `time.json`). The
+  core gets it as the game's logged command `set_speed` (it paces the AI by it), and while a question or job is
+  out ticks pass at that speed (`--speed 1`: 833 ms per tick, `--speed 16`: 52 ms). Without it the core stays at
+  normal speed and busy ticks pass at the fastest speed, as before.
 
 A live run is not reproducible from the seed alone; record it with `--save` and replay it.
 

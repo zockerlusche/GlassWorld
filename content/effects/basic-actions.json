@@ -5,13 +5,19 @@
     { "action": "drink", "destination": "here", "duration_minutes": 5, "reach_m": 1.5 },
     { "action": "sleep", "destination": "here", "duration_minutes": 480, "reach_m": 0, "gradual": true, "wake_after_minutes": 60 },
     { "action": "inspect", "destination": "here", "duration_minutes": 5, "reach_m": 2 },
+    { "action": "pick_up", "destination": "here", "duration_minutes": 1, "reach_m": 1.0, "holds": true },
+    { "action": "drop", "destination": "here", "duration_minutes": 1, "reach_m": 0, "releases": true },
     { "action": "idle", "destination": "here", "duration_minutes": 15, "reach_m": 0 },
     { "action": "use", "destination": "here", "duration_minutes": 10, "reach_m": 1.5 },
+    { "action": "write", "destination": "here", "duration_minutes": 30, "reach_m": 1.0 },
+    { "action": "read", "destination": "here", "duration_minutes": 10, "reach_m": 1.5 },
     { "action": "build_step", "destination": "here", "duration_minutes": 30, "reach_m": 1.5, "decider_option": false },
+    { "action": "dig", "destination": "here", "duration_minutes": 30, "reach_m": 0 },
     { "action": "use_instead", "destination": "here", "duration_minutes": 10, "reach_m": 1.5, "decider_option": false },
     { "action": "build_smaller", "destination": "here", "duration_minutes": 10, "reach_m": 0, "decider_option": false },
     { "action": "ask_for_help", "destination": "here", "duration_minutes": 5, "reach_m": 2, "decider_option": false },
     { "action": "give_up", "destination": "here", "duration_minutes": 5, "reach_m": 0, "decider_option": false },
+    { "action": "build_here", "destination": "here", "duration_minutes": 1, "reach_m": 0, "decider_option": false },
     { "action": "wander", "destination": "random_nearby", "duration_minutes": 30, "reach_m": 0 },
     { "action": "explore", "destination": "frontier", "duration_minutes": 10, "reach_m": 1 },
     { "action": "warn", "destination": "here", "duration_minutes": 5, "reach_m": 2 },
@@ -19,9 +25,12 @@
     { "action": "teach", "destination": "here", "duration_minutes": 5, "reach_m": 2 },
     { "action": "introduce", "destination": "here", "duration_minutes": 2, "reach_m": 2 },
     { "action": "approach", "destination": "here", "duration_minutes": 1, "reach_m": 2 },
+    { "action": "climb", "destination": "here", "duration_minutes": 3, "reach_m": 1.5 },
     { "action": "talk_to", "destination": "here", "duration_minutes": 10, "reach_m": 2 },
     { "action": "combine", "destination": "here", "duration_minutes": 10, "reach_m": 1.5, "partners": { "reach_m": 2.0, "max_options": 4, "known_only": true } },
-    { "action": "add_fuel", "destination": "here", "duration_minutes": 2, "reach_m": 1.5, "partners": { "reach_m": 2.0, "max_options": 4, "feeds": true } }
+    { "action": "add_fuel", "destination": "here", "duration_minutes": 2, "reach_m": 1.5, "partners": { "reach_m": 2.0, "max_options": 4, "feeds": true } },
+    { "action": "put_on", "destination": "here", "duration_minutes": 2, "reach_m": 1.5, "wears": true },
+    { "action": "take_off", "destination": "here", "duration_minutes": 1, "reach_m": 0, "unwears": true }
   ],
   "rules": [
     { "action": "eat", "requires_property": "edible", "consumes_target": true, "effects": [
@@ -43,6 +52,8 @@
     { "action": "sleep", "requires_property": null, "consumes_target": false, "effects": [
       { "kind": "need", "id": "sleep", "delta": 0.9 }
     ] },
+    { "action": "pick_up", "requires_property": "portable", "consumes_target": false, "effects": [] },
+    { "action": "drop", "requires_property": null, "consumes_target": false, "effects": [] },
     { "action": "inspect", "requires_property": null, "consumes_target": false, "effects": [
       { "kind": "need", "id": "fun", "delta": 0.05 },
       { "kind": "mood", "id": "boredom", "delta": -0.05 }
@@ -69,6 +80,9 @@
     { "action": "use", "requires_property": "hot", "requires_also": "crafted", "consumes_target": false, "effects": [
       { "kind": "need", "id": "warmth", "delta": 0.2 }
     ] },
+    { "action": "dig", "requires_property": null, "consumes_target": false, "effects": [] },
+    { "action": "write", "requires_property": null, "consumes_target": false, "effects": [] },
+    { "action": "read", "requires_property": null, "consumes_target": false, "effects": [] },
     { "action": "build_step", "requires_property": null, "consumes_target": true, "effects": [
       { "kind": "need", "id": "purpose", "delta": 0.05 }
     ] },
@@ -90,7 +104,9 @@
     { "action": "talk_to", "requires_property": null, "consumes_target": false, "effects": [
       { "kind": "need", "id": "company", "delta": 0.06, "listener_share": 1 },
       { "kind": "need", "id": "fun", "delta": 0.02, "listener_share": 1 }
-    ] }
+    ] },
+    { "action": "put_on", "requires_property": "wearable", "consumes_target": false, "effects": [] },
+    { "action": "take_off", "requires_property": null, "consumes_target": false, "effects": [] }
   ],
   "event_effects": [
     { "event": "built", "effects": [{ "kind": "trait", "id": "drive", "delta": 0.02 }] },

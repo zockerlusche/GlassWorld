@@ -15,6 +15,9 @@ namespace GlassWorld.Game.Ui;
 /// </summary>
 public static class UiLayoutCheck
 {
+    // The card's bars: will to live and the needs under their card words (B2642).
+    private static readonly string[] CardBarKeys = ["ui.card.will_to_live", "ui.card.need.hunger", "ui.card.need.thirst", "ui.card.need.sleep", "ui.card.need.warmth", "ui.card.need.safety", "ui.card.need.company", "ui.card.need.fun", "ui.card.need.purpose"];
+
     private static readonly (int Width, int Height)[] Resolutions = [(1920, 1080), (3840, 1600)];
     private static readonly double[] UiScales = [0.75, 1.0, 2.0];
     private static readonly double[] TextScales = [1.0, 2.0];
@@ -51,7 +54,9 @@ public static class UiLayoutCheck
                             var style = baseStyle.With(baseStyle.Settings with { UiScale = uiScale, TextScale = textScale });
                             var (w, h) = UiScaling.LogicalSize(width, height, style.Tokens, style.ContentScaleFactor);
                             var label = $"{locale} {width}x{height} ui {uiScale:P0} text {textScale:P0}";
-                            problems.AddRange((await CheckOne(host, style, new Vector2((float)w, (float)h), timeChoices, windows)).Select(p => $"{label}: {p}"));
+                            // B2791: at the normal sizes (UI up to 100 %, normal text) the settings never scroll.
+                            var strict = uiScale <= 1.0 && textScale <= 1.0;
+                            problems.AddRange((await CheckOne(host, style, new Vector2((float)w, (float)h), timeChoices, windows, strict)).Select(p => $"{label}: {p}"));
                         }
                     }
                 }
@@ -78,13 +83,13 @@ public static class UiLayoutCheck
         return problems;
     }
 
-    private static async Task<IReadOnlyList<string>> CheckOne(Node host, UiStyle style, Vector2 area, IReadOnlyList<TimeChoice> timeChoices, Func<UiStyle, IReadOnlyList<(string Name, GwWindow Window)>>? windows)
+    private static async Task<IReadOnlyList<string>> CheckOne(Node host, UiStyle style, Vector2 area, IReadOnlyList<TimeChoice> timeChoices, Func<UiStyle, IReadOnlyList<(string Name, GwWindow Window)>>? windows, bool strict)
     {
         var stage = new Control { Size = area, Theme = UiTheme.Build(style) };
         host.AddChild(stage);
         var window = new GwWindow();
         window.Setup("ui.settings.title", style);
-        foreach (var key in new[] { "ui.card.need.hunger", "ui.card.need.thirst", "ui.card.need.sleep", "ui.card.need.warmth", "ui.card.need.safety", "ui.card.need.company", "ui.card.need.fun", "ui.card.need.purpose" })
+        foreach (var key in CardBarKeys.Skip(1))
         {
             window.Content.AddChild(new Label { Text = key });
         }
@@ -115,20 +120,20 @@ public static class UiLayoutCheck
         window.QueueFree();
         if (windows is not null)
         {
-            problems.AddRange(await CheckWindows(host, stage, area, windows(style)));
+            problems.AddRange(await CheckWindows(host, stage, area, windows(style), strict));
         }
 
         problems.AddRange(await CheckComponents(host, stage, style, area));
-        problems.AddRange(await CheckTopBar(host, stage, style, area, timeChoices));
         stage.QueueFree();
         return problems;
     }
 
     /// <summary>
     /// Real windows (main menu forms, settings, pause; GW1 review #50 K1) fit inside the safe area with a
-    /// readable header in this case; long content scrolls.
+    /// readable header in this case; long content scrolls. The settings keep one size in all their tabs and, at the
+    /// normal sizes (<paramref name="strict"/>), show every tab without scrolling (B2791).
     /// </summary>
-    private static async Task<IReadOnlyList<string>> CheckWindows(Node host, Control stage, Vector2 area, IReadOnlyList<(string Name, GwWindow Window)> windows)
+    private static async Task<IReadOnlyList<string>> CheckWindows(Node host, Control stage, Vector2 area, IReadOnlyList<(string Name, GwWindow Window)> windows, bool strict)
     {
         var problems = new List<string>();
         var tabsWalked = false;
@@ -157,6 +162,7 @@ public static class UiLayoutCheck
             // per case is enough and keeps the check within the smoke run's frame budget.
             var tabs = window is SettingsWindow settings && !tabsWalked ? settings.TabKeys : [];
             tabsWalked |= tabs.Count > 0;
+            var sizes = new List<(string Tab, Vector2 Size)>();
             foreach (var tab in tabs)
             {
                 ((SettingsWindow)window).ShowTab(tab);
@@ -167,6 +173,18 @@ public static class UiLayoutCheck
                 {
                     problems.Add($"{name} tab {tab}: {hidden}");
                 }
+                else if (strict && window.HiddenContent() > 1)
+                {
+                    problems.Add($"{name} tab {tab}: scrolls ({window.HiddenContent():0} px hidden in a window of height {window.Size.Y:0})");
+                }
+
+                sizes.Add((tab, window.Size));
+            }
+
+            // B2791: the window does not jump when the player changes tabs.
+            if (sizes.Count > 1 && sizes.Any(s => (s.Size - sizes[0].Size).Abs().Length() > 0.5f))
+            {
+                problems.Add($"{name}: size changes between tabs ({string.Join(", ", sizes.Select(s => $"{s.Tab.Replace("ui.settings.tab.", string.Empty, StringComparison.Ordinal)} {s.Size.X:0}x{s.Size.Y:0}"))})");
             }
 
             if (tabs.Count == 0)
@@ -197,12 +215,25 @@ public static class UiLayoutCheck
     {
         var stage = new Control { Size = area, Theme = UiTheme.Build(style) };
         host.AddChild(stage);
-        var date = TextFill.Fill(host.Tr("ui.clock.date"), new Dictionary<string, string> { ["season"] = host.Tr("time.season.autumn"), ["day"] = "28", ["year"] = "120" });
-        var favor = TextFill.Fill(host.Tr("ui.favor.value"), new Dictionary<string, string> { ["value"] = "100", ["max"] = "100" });
-        var corner = GameScreen.CornerSample(style, choices, date, "23:59", favor);
+        var date = DateSample(host);
+        var corner = GameScreen.CornerSample(style, choices, date, "23:59", host.Tr("ui.favor.name"));
         var portraits = new GwPortraitList();
         var log = new GwSidePanel();
         log.Setup("ui.log.title");
+
+        // A1684: the opened log with its filter (every category) and search over its lines; it must not widen the log
+        // into the free middle at any size.
+        var logTools = new HBoxContainer();
+        var logFilter = new OptionButton();
+        logFilter.AddItem("ui.log.category.all");
+        foreach (var category in style.Tokens.Log.Categories)
+        {
+            logFilter.AddItem(LogModel.CategoryKey(category.Id));
+        }
+
+        logTools.AddChild(logFilter);
+        logTools.AddChild(new LineEdit { PlaceholderText = "ui.log.search", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
+        log.Content.AddChild(logTools);
         var window = new GwSidePanel();
         window.Setup("ui.inhabitants.title");
         for (var i = 0; i < 26; i++)
@@ -211,10 +242,29 @@ public static class UiLayoutCheck
             log.Content.AddChild(new Label { Text = "ui.log.no_answer", AutowrapMode = TextServer.AutowrapMode.WordSmart });
         }
 
+        // The parts on the world take the world theme as in the game (S1b).
+        var world = UiTheme.BuildWorld(style);
+        portraits.Theme = world;
+        log.ThemeTypeVariation = UiTheme.WorldPanel;
+        log.Theme = world;
+        // The card (A1683) with long texts: a long name, a long question, the hint of the talk field in the form for the inhabitant.
+        var longName = TextFill.Fill(host.Tr("ui.inhabitant.unnamed"), new Dictionary<string, string> { ["number"] = "12" }) + " Maximiliane-Friederike";
+        var ask = TextFill.Fill(host.Tr(QuestionKeys.CardAsk("unknown_object")), new Dictionary<string, string> { ["thing"] = host.Tr("vocab.object.dry_wood") });
+        var talkLine = TextFill.Fill(host.Tr("ui.card.talk_them"), new Dictionary<string, string> { ["name"] = longName, ["text"] = host.Tr("ui.question.reason.unknown_inhabitant.female") });
+        var (card, talkField) = GameScreen.CardSample(style, longName, host.Tr("ui.activity.show.inhabitant_topic"), ask, talkLine, new[] { host.Tr("ui.card.talk_hint"), host.Tr("ui.card.whisper_hint") }.MaxBy(h => h.Length)!, [.. CardBarKeys]);
+
+        // A1736 (TL #26282): the window and the card on the right stand on the world's dark ground as in the game.
+        var windowTheme = UiTheme.BuildWindowOnWorld(style);
+        foreach (var onWorld in new[] { window, card })
+        {
+            onWorld.ThemeTypeVariation = UiTheme.WorldPanel;
+            onWorld.Theme = windowTheme;
+        }
         stage.AddChild(corner);
         stage.AddChild(portraits);
         stage.AddChild(log);
         stage.AddChild(window);
+        stage.AddChild(card);
         portraits.Setup(style);
         var problems = new List<string>();
         var margin = style.Tokens.Window.SafeMargin;
@@ -222,13 +272,18 @@ public static class UiLayoutCheck
         var (mx, my, mw, mh) = CornerModel.Middle(area.X, area.Y, style.Tokens.Zones.MiddleShare);
         var middle = new Rect2((float)mx, (float)my, (float)mw, (float)mh);
         var activity = host.Tr("ui.activity.show.inhabitant_topic");
-        foreach (var count in new[] { 2, style.Tokens.Zones.PortraitsCompactFrom + 4 })
+        // B2749: a few (full rows), some (portraits only), many (the important ones and +N).
+        var zones = style.Tokens.Zones;
+        foreach (var (count, right, rightName) in new (int, GwSidePanel, string)[] { (2, window, "window"), (zones.PortraitsCompactFrom + 1, window, "window"), (50, window, "window"), (2, card, "card") })
         {
-            portraits.SetRows([.. Enumerable.Range(1, count).Select(i => new PortraitEntry($"inh-{i}", TextFill.Fill(host.Tr("ui.inhabitant.unnamed"), new Dictionary<string, string> { ["number"] = $"{i}" }) + " Maximiliane-Friederike", activity, i % 2 == 0))]);
+            window.Visible = right == window;
+            card.Visible = right == card;
+            var showing = count >= zones.PortraitsImportantFrom ? zones.PortraitsImportantMax : count;
+            portraits.SetRows([.. Enumerable.Range(1, showing).Select(i => new PortraitEntry($"inh-{i}", TextFill.Fill(host.Tr("ui.inhabitant.unnamed"), new Dictionary<string, string> { ["number"] = $"{i}" }) + " Maximiliane-Friederike", activity, (PortraitState)(i % 5)))], count - showing);
             for (var pass = 0; pass < 2; pass++)
             {
                 await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-                GameScreen.PlaceCorners(area, style, corner, portraits, log, [(window, 0f)]);
+                GameScreen.PlaceCorners(area, style, corner, portraits, log, [(right, 0f, right == card)]);
             }
 
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -237,7 +292,7 @@ public static class UiLayoutCheck
                 ("time block", new Rect2(corner.Position, corner.Size)),
                 ($"{count} portraits", new Rect2(portraits.Position, portraits.Size)),
                 ("log", new Rect2(log.Position, log.Size)),
-                ("window", new Rect2(window.Position, window.Size)),
+                (rightName, new Rect2(right.Position, right.Size)),
             };
             foreach (var (name, box) in parts)
             {
@@ -260,9 +315,37 @@ public static class UiLayoutCheck
                 }
             }
 
+            // TL #25715: the text on the world reads over snow, sand and light grass (the grounds of the data).
+            if (!portraits.Compact)
+            {
+                // Compact rows show the portraits only, no names.
+                problems.AddRange(WorldTextProblems(style, "portraits", portraits));
+            }
+
+            problems.AddRange(WorldTextProblems(style, "log", log));
+            problems.AddRange(WorldTextProblems(style, rightName, right));
+            problems.AddRange(FramedLabelProblems(rightName, right));
+            problems.AddRange(WorldTextProblems(style, "time block", corner));
+
+            // The talk field shows its whole hint (D1060 find 7: 'Was mö…' in a card too narrow).
+            if (right == card && talkField.GetThemeFont("font") is { } font)
+            {
+                var hint = font.GetStringSize(talkField.PlaceholderText, HorizontalAlignment.Left, -1, talkField.GetThemeFontSize("font_size")).X;
+                var inner = talkField.Size.X - (talkField.GetThemeStylebox("normal")?.GetMinimumSize().X ?? 0);
+                if (hint > inner + 0.5f)
+                {
+                    problems.Add($"card: the talk field shows {inner:0} of {hint:0} px of its hint");
+                }
+            }
+
             if (portraits.Compact != (count >= style.Tokens.Zones.PortraitsCompactFrom))
             {
                 problems.Add($"{count} portraits: compact is {portraits.Compact}");
+            }
+
+            if (portraits.MoreButton.Visible != (count > showing))
+            {
+                problems.Add($"{count} portraits: '+N' shown is {portraits.MoreButton.Visible}");
             }
         }
 
@@ -270,42 +353,74 @@ public static class UiLayoutCheck
         return problems;
     }
 
-    /// <summary>The top bar (clock and time control) fits next to the side bar buttons.</summary>
-    private static async Task<IReadOnlyList<string>> CheckTopBar(Node host, Control stage, UiStyle style, Vector2 area, IReadOnlyList<TimeChoice> choices)
+    /// <summary>
+    /// A1736 (review GW3 #470): the window theme makes every label light. A label that stands inside a light framed part
+    /// (a panel with its own opaque fill) would be light on light - each visible label is measured against the fill of
+    /// the nearest framed parent it really stands on, not against the window's dark ground.
+    /// </summary>
+    private static IEnumerable<string> FramedLabelProblems(string name, Control window)
     {
-        var (bar, date, time) = GameScreen.CreateTopBar(style, choices, _ => { });
-        date.Text = TextFill.Fill(host.Tr("ui.clock.date"), new Dictionary<string, string> { ["season"] = host.Tr("time.season.autumn"), ["day"] = "28", ["year"] = "120" });
-        time.Text = "23:59";
-        var side = new GwSideBar();
-        side.Add("inhabitants", "ui.inhabitants.title");
-        side.Add("questions", "ui.questions.title");
-        stage.AddChild(bar);
-        stage.AddChild(side);
-        await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-        var margin = style.Tokens.Window.SafeMargin;
-        var room = area.X - (2 * margin) - side.GetCombinedMinimumSize().X - style.Tokens.Window.Gap;
-        bar.Size = new Vector2(room, 0);
-        await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-        bar.Size = new Vector2(room, 0);
-        await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-        var problems = new List<string>();
-        // The bar flows into more lines at large UI and text sizes (up to 4x on 1080p); it must keep its
-        // room next to the side bar and leave at least half of the height to the world (D366 section 2).
-        if (bar.GetCombinedMinimumSize().X > room + 0.5f || bar.Size.Y > area.Y / 2)
+        static RgbaColor Rgba(Color c) => new(c.R, c.G, c.B, c.A);
+        foreach (var label in window.FindChildren("*", nameof(Label), true, false).OfType<Label>().Where(l => l.IsVisibleInTree() && l.Text.Length > 0))
         {
-            problems.Add($"top bar {bar.Size} (minimum {bar.GetCombinedMinimumSize()}) does not fit room {room:0} px or takes more than half the height");
-        }
+            for (var parent = label.GetParent() as Control; parent is not null && parent != window; parent = parent.GetParent() as Control)
+            {
+                if (parent is PanelContainer panel && panel.GetThemeStylebox("panel") is StyleBoxFlat { BgColor.A: > 0.5f } fill)
+                {
+                    var ratio = RgbaColor.Contrast(Rgba(label.GetThemeColor("font_color")), Rgba(fill.BgColor with { A = 1 }));
+                    if (ratio < UiStandardRules.TextContrast)
+                    {
+                        yield return $"{name}: label '{label.Text}' on the fill of {parent.Name} has contrast {ratio:0.00}, needs {UiStandardRules.TextContrast:0.0}";
+                    }
 
-        bar.QueueFree();
-        foreach (var panel in side.Panels)
-        {
-            // The side bar creates its panels; here they never joined the tree, so free them directly.
-            panel.Free();
+                    break;
+                }
+            }
         }
-
-        side.QueueFree();
-        return problems;
     }
+
+    /// <summary>
+    /// Text that stands on the world (S1b, TL #25715): its outline is thick enough, and its colour against the outline
+    /// over every light ground of the data (snow, sand, light grass, sky) reaches the text contrast. Headless renders
+    /// nothing, so the check reads the colours the part really draws with from its theme.
+    /// </summary>
+    private static IEnumerable<string> WorldTextProblems(UiStyle style, string name, Control part)
+    {
+        var label = part.FindChildren("*", nameof(Label), true, false).OfType<Label>().FirstOrDefault(l => l.IsVisibleInTree() && l.Text.Length > 0);
+        if (label is null)
+        {
+            yield return $"{name}: no text on the world found";
+            yield break;
+        }
+
+        var size = label.GetThemeConstant("outline_size");
+        if (size < UiStandardRules.MinWorldOutlinePx)
+        {
+            yield return $"{name}: text outline {size} px, needs {UiStandardRules.MinWorldOutlinePx}";
+        }
+
+        static RgbaColor Rgba(Color c) => new(c.R, c.G, c.B, c.A);
+        var text = Rgba(label.GetThemeColor("font_color"));
+        var outline = Rgba(label.GetThemeColor("font_outline_color"));
+        var white = new RgbaColor(1, 1, 1, 1);
+        foreach (var ground in style.Tokens.Window.WorldCheckGrounds.Select(RgbaColor.Parse))
+        {
+            var ring = outline.Over(ground.Over(white));
+            var ratio = RgbaColor.Contrast(text.Over(ring), ring);
+            if (ratio < UiStandardRules.TextContrast)
+            {
+                yield return $"{name}: text in its outline over the ground {ground} has contrast {ratio:0.00}, needs {UiStandardRules.TextContrast:0.0}";
+            }
+        }
+    }
+
+    /// <summary>A long date (B2759): late in a season, many game days, a high year.</summary>
+    private static Dictionary<string, string> DateValues(Node host) =>
+        new() { ["season"] = host.Tr("time.season.autumn"), ["day"] = "28", ["days"] = "28", ["game_day"] = "9999", ["year"] = "120" };
+
+    /// <summary>Season and game day as the time block shows them side by side.</summary>
+    private static string DateSample(Node host) =>
+        TextFill.Fill(host.Tr("ui.clock.date"), DateValues(host)) + "  " + TextFill.Fill(host.Tr("ui.clock.day_year"), DateValues(host));
 
     /// <summary>Side panel with table, hint stack and a long speech bubble in the same case.</summary>
     private static async Task<IReadOnlyList<string>> CheckComponents(Node host, Control stage, UiStyle style, Vector2 area)
@@ -322,6 +437,29 @@ public static class UiLayoutCheck
         table.SetRows([.. Enumerable.Range(1, 100).Select(i => new GwRow($"inh-{i}", [TextFill.Fill(host.Tr("ui.inhabitant.unnamed"), new Dictionary<string, string> { ["number"] = $"{i}" }), host.Tr("ui.activity.show.inhabitant_topic"), $"{i % 100}", $"{i % 3}"], [i, 0, i % 100, i % 3]))]);
         panel.Content.AddChild(table);
         stage.AddChild(panel);
+
+        // A1338 (B6-6, KR5): 100 inhabitants in the list without stutter - the game refills the table on every refresh; the
+        // table (a Tree) draws only the visible rows, so refilling 100 must stay well inside one frame (a quarter of 16.7 ms).
+        var hundred = Enumerable.Range(1, 100).Select(i => new GwRow($"inh-{i}", [$"Name {i}", "…", $"{(i * 7) % 100}", $"{i % 3}"], [i, 0, (i * 7) % 100, i % 3])).ToList();
+        // The median of five blocks of ten refills, so one busy moment of the machine does not decide (review GW2 #596).
+        var blocks = new List<double>();
+        for (var block = 0; block < 5; block++)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (var i = 0; i < 10; i++)
+            {
+                table.SetRows(hundred);
+            }
+
+            blocks.Add(clock.Elapsed.TotalMilliseconds / 10);
+        }
+
+        var refillMs = blocks.Order().ElementAt(blocks.Count / 2);
+        GD.Print(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"UI_TABLE rows=100 refill_ms={refillMs:0.00}"));
+        if (refillMs > 16.7 / 4)
+        {
+            problems.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"table: refilling 100 rows takes {refillMs:0.00} ms (more than a quarter frame)"));
+        }
 
         var board = new ToastBoard(style.Tokens.Toast, new ToastSettings(1, UntilDismissed: true));
         board.Push(new ToastMessage("ui.inhabitants.empty", new Dictionary<string, string>(), null), fastForward: false);
@@ -422,7 +560,8 @@ public static class UiLayoutCheck
             problems.Add($"table header needs {table.HeaderMinimumWidth():0} px, panel offers {inner:0} px");
         }
 
-        if (board.Visible.Count != style.Tokens.Toast.MaxVisible - 1 || board.Visible[1].Count != 13)
+        // One plain hint and thirteen knocks bundled into one (A1684: the box shows at most two).
+        if (board.Visible.Count != Math.Min(2, style.Tokens.Toast.MaxVisible) || board.Visible[^1].Count != 13)
         {
             problems.Add("hint bundling does not match the board");
         }

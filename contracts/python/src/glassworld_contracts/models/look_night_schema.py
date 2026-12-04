@@ -66,6 +66,16 @@ class NightDreams(BaseModel):
         ge=1.0,
         le=10.0,
     )
+    show_dreams: bool | None = Field(
+        None,
+        description="A1716 (B2683, B2776): the dream of a done look back (night items 'dream', checked by the service) appears as a calm text 'Elin dreams: ...' among the images, with the same limit. Absent or false = no dreams.",
+    )
+    dream_hold_s: float | None = Field(
+        None,
+        description='How long a dream text stands (real seconds) - a sentence needs longer than an image. Absent = hold_s.',
+        gt=0.0,
+        le=60.0,
+    )
     show_learned: bool | None = Field(
         None,
         description="A1618 (B2683): what an inhabitant learned in the night (night items 'learned') appears as a short text among the images, with the same timing and limit. Absent or false = no texts.",
@@ -98,6 +108,10 @@ class LookNight(BaseModel):
         description='B2680: the scene begins when every inhabitant sleeps, at the latest this many game hours after the night phase began (then the core lets those still awake lie down). Absent = the scene begins at nightfall, as before.',
         ge=0.0,
         le=12.0,
+    )
+    pass_night: bool | None = Field(
+        None,
+        description="A1798 (Marcel W2243, B2680 'the scene ends when the service is done or in the morning'): once the service is done, the scene lets the rest of the night pass behind the shade at the fastest speed and the morning fades in at dawn - instead of showing the same night again. Omitted = false: the scene fades in as soon as the service is done.",
     )
     min_scene_s: float = Field(
         ...,

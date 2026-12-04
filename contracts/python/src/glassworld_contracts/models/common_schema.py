@@ -104,6 +104,7 @@ class KnowledgeSource(StrEnum):
     guessed = 'guessed'
     read = 'read'
     seen = 'seen'
+    voice = 'voice'
 
 
 class Kind(StrEnum):
@@ -187,6 +188,7 @@ class JobKind(StrEnum):
     model3d = 'model3d'
     review = 'review'
     milestone = 'milestone'
+    dialogue = 'dialogue'
 
 
 class JobState(StrEnum):
@@ -723,7 +725,7 @@ class Invention(BaseModel):
     steps: list[InventionStep] = Field(..., max_length=8, min_length=2)
     introduces: list[VocabId] = Field(
         ...,
-        description='True properties of the new thing (property vocabulary only).',
+        description='What the inventor expects the new thing to be (property vocabulary only). Not the truth: the core derives the true properties from the materials and the steps (D1096 #1, D1097); the builder gets these as guesses.',
         max_length=6,
         min_length=0,
     )
@@ -778,6 +780,11 @@ class ProcessRule(BaseModel):
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
     result: ProcessOutcome
+    was: list[VocabId] | None = Field(
+        None,
+        description='Earlier ids of this data rule, oldest first (GW1 #25742). A renamed rule keeps its process variants: their type id is hashed with the first (oldest) id, so a save from before keeps one type per thing. Append-only: on a further rename the current id is added at the end, an id is never removed or reordered (the first one names the variants). Optional; absent = the rule never had another id. Never on a world rule.',
+        max_length=8,
+    )
 
 
 class ObservedThing(BaseModel):

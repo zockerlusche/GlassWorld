@@ -33,7 +33,16 @@ public partial class WorldPresenter
 
     // The inventions drawn from their building plans (A1375): built things and building sites.
     private Build.InventionsView? _inventionsView;
+    private double _thingFocusM = 10;
+    private Contracts.LookFocus? _focusLook;
+    private Color _focusColor = Colors.White;
+    private MeshInstance3D? _focusRing;
+    // A1796: calm place marks at things just built, one per thing (the camera stays where it is).
+    private readonly Dictionary<string, MeshInstance3D> _marks = new(StringComparer.Ordinal);
     private GrassView? _grassView;
+    private AmbientFaunaView? _faunaView;
+    private Presentation.Audio.HourTime? _livingAt;
+    private IReadOnlyList<SoundForAnimal>? _living;
     private CloudCover? _cover;
     private NatureLook? _nature;
     private string _seasonSeen = string.Empty;
@@ -48,6 +57,12 @@ public partial class WorldPresenter
     private Func<double, double, double> _ground = (_, _) => 0;
     private double _seaLevelM = double.NegativeInfinity;
     private float _cellM = 1;
+    private long _bareSeen = -1; // A1385: the core's BareVersion last shown
+    private GlassWorld.Game.World.WritingView? _writingView; // A1356: marks above written things
+
+    /// <summary>A1356: the look of written things (thresholds of the legibility words), null before an island.</summary>
+    public LookWriting? WritingLookData { get; private set; }
+    private Color _bareColor = Colors.Tan;
     private readonly List<int> _groups = [];
     private readonly Dictionary<int, List<Node3D>> _groupMembers = [];
     private int? _observedGroup;
@@ -72,11 +87,36 @@ public partial class WorldPresenter
     public int ObjectsDrawn => _objectsView?.Drawn ?? 0;
 
     /// <summary>
+    /// A1791 (review GW3 #527): how far a click may lie from a thing to mean it, or null when it cannot be picked - a type
+    /// the island does not draw (sea water, shape none) or a thing carried in a hand (drawn by the figure). A drawn
+    /// invention reaches to half its shown extent, at least <paramref name="leastM"/>.
+    /// </summary>
+    public double? PickRadius(GlassWorld.Simulation.Objects.WorldObject thing, double leastM, IReadOnlySet<string> carried)
+    {
+        ArgumentNullException.ThrowIfNull(thing);
+        ArgumentNullException.ThrowIfNull(carried);
+        if (carried.Contains(thing.Id))
+        {
+            return null;
+        }
+
+        if (_inventionsView?.ShownExtent(thing.Id) is > 0 and var extent)
+        {
+            return Math.Max(leastM, extent / 2);
+        }
+
+        return _objectsView is { } view && view.Looks.For(thing.TypeId).Shape == GlassWorld.Contracts.ObjectLookShape.None ? null : leastM;
+    }
+
+    /// <summary>
     /// Mesh and material of an object type as the world draws it (for the dream images of the night scene,
     /// B2579: "das vorhandene Symbol des Objekt-Typs"); null in the placeholder world or for a type without a shape.
     /// </summary>
     public (Mesh Mesh, Material Material)? ShapeOfType(string typeId) =>
         _objectsView is { } view ? view.LayerOf(view.Looks.For(typeId).VisualId) : null;
+
+    /// <summary>The inhabitant the player chose (the camera follows it), or null - for the debug view's knowledge (A1402).</summary>
+    public string? ChosenInhabitant => _observer?.Chosen;
 
     /// <summary>Island mode: number of figures with the real figure model.</summary>
     public int FigureViews => _islandFigures.Count;
@@ -230,6 +270,141 @@ public partial class WorldPresenter
     }
 
     /// <summary>
+    /// A1684 (D1114): the camera goes to a thing by its object id and a calm ring on the ground marks it, fading over
+    /// the look's seconds. False when the thing is gone or there is no island camera.
+    /// </summary>
+    public bool FocusThing(string objectId)
+    {
+        if (_host is null || !_host.Objects.TryGet(objectId, out var thing) || !LookAtThing(thing.Position.X, thing.Position.Z))
+        {
+            return false;
+        }
+
+        _focusRing?.QueueFree();
+        _focusRing = null;
+        if (_focusLook is not { } look)
+        {
+            return true;
+        }
+
+        MeshInstance3D? ring = null;
+        ring = Ring(objectId, thing.Position.X, thing.Position.Z, look, look.Seconds, () =>
+        {
+            if (_focusRing == ring)
+            {
+                _focusRing = null;
+            }
+        });
+        _focusRing = ring;
+        return true;
+    }
+
+    /// <summary>
+    /// A1796 (D1114, Marcel 15a): an event of the look's mark kinds leaves the calm ring at its thing, where it is, for
+    /// the look's mark seconds - the camera stays. False when the event is no such kind or its thing is not in the world.
+    /// </summary>
+    public bool MarkThing(Simulation.Inhabitants.WorldEvent e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        if (_host is null || _focusLook is not { MarkEvents: { } kinds } look || !kinds.Contains(e.Kind)
+            || e.TargetId is not { Length: > 0 } id || !_host.Objects.TryGet(id, out var thing))
+        {
+            return false;
+        }
+
+        if (_marks.Remove(id, out var old) && IsInstanceValid(old))
+        {
+            old.QueueFree();
+        }
+
+        MeshInstance3D? mark = null;
+        mark = Ring(id, thing.Position.X, thing.Position.Z, look, look.MarkSeconds ?? look.Seconds, () =>
+        {
+            if (_marks.TryGetValue(id, out var now) && now == mark)
+            {
+                _marks.Remove(id);
+            }
+        });
+        _marks[id] = mark;
+        return true;
+    }
+
+    /// <summary>The calm ring on the ground around a thing, fading over <paramref name="seconds"/>; <paramref name="gone"/> runs when it is gone.</summary>
+    private MeshInstance3D Ring(string objectId, double x, double z, Contracts.LookFocus look, double seconds, Action gone)
+    {
+        var radius = (float)InventionLooks.FocusRadiusM(_inventionsView?.ShownExtent(objectId) ?? 0, look.RadiusM, look.MarginM);
+        var material = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            AlbedoColor = _focusColor,
+        };
+        var ring = new MeshInstance3D
+        {
+            Name = "FocusRing",
+            Mesh = new TorusMesh { InnerRadius = Math.Max(0.01f, radius - (float)look.WidthM), OuterRadius = radius },
+            MaterialOverride = material,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Position = new Vector3((float)x, (float)_ground(x, z) + 0.05f, (float)z),
+        };
+        AddChild(ring);
+        var fade = CreateTween();
+        fade.TweenProperty(material, "albedo_color:a", 0f, seconds);
+        fade.TweenCallback(Callable.From(() =>
+        {
+            if (IsInstanceValid(ring))
+            {
+                gone();
+                ring.QueueFree();
+            }
+        }));
+        return ring;
+    }
+
+    /// <summary>
+    /// A1385 (A1380 N2): overused field cells show bare ground; rebuilt only when the core's BareVersion moved (review
+    /// GW3 #533), so a world without overuse costs nothing here.
+    /// </summary>
+    private void ShowBareGround()
+    {
+        if (_host?.Map is not { Overuse: { } overuse } map || _islandView is null || _nature?.Data.Bare is not { } bare || map.BareVersion == _bareSeen)
+        {
+            return;
+        }
+
+        _bareSeen = map.BareVersion;
+        var width = (int)Math.Ceiling(map.Map.WidthCells * _cellM / overuse.CellM);
+        var depth = (int)Math.Ceiling(map.Map.DepthCells * _cellM / overuse.CellM);
+        _islandView.ShowBare(BareGround.Mask(width, depth, map.BareCells), width, depth, overuse.CellM, _bareColor, bare.Strength);
+    }
+
+    /// <summary>A1356 (B8-11): the written things of the world, with their marks (redrawn only when they changed).</summary>
+    private void ShowWriting()
+    {
+        if (_host is null || _writingView is null)
+        {
+            return;
+        }
+
+        var texts = new List<(string, string, double, double, double)>();
+        foreach (var text in _host.Writing.Capture())
+        {
+            if (_host.Objects.TryGet(text.ObjectId, out var carrier))
+            {
+                texts.Add((text.ObjectId, text.MediumId, text.Legibility, carrier.Position.X, carrier.Position.Z));
+            }
+        }
+
+        _writingView.Refresh(texts);
+    }
+
+    /// <summary>A1715: the camera goes to a thing at (x, z), at the look's distance for things.</summary>
+    public bool LookAtThing(double x, double z) => LookAt(x, z, _thingFocusM);
+
+    /// <summary>Check runs only (A1578): the cloud cover shows at least this share of the island as seen (permille).</summary>
+    public void ShowCoverForShots(int permille) => _cover?.ShowShare(permille);
+
+    /// <summary>
     /// Check runs (A1375): the camera looks at a spot of the island from <paramref name="distanceM"/>, as if the
     /// player had taken it (the observer stands back). False on the placeholder.
     /// </summary>
@@ -246,6 +421,28 @@ public partial class WorldPresenter
         _rig.Apply();
         return true;
     }
+
+    /// <summary>
+    /// Check runs only (A1712; the game itself never calls it): the camera looks at a spot from a given direction, distance and pitch, as if the player had
+    /// taken it - for pictures across a cover. False on the placeholder.
+    /// </summary>
+    public bool LookFrom(double x, double z, double yawDeg, double distanceM, double pitchDeg)
+    {
+        if (_rig is null || _observer is null)
+        {
+            return false;
+        }
+
+        _observer.PlayerTookCamera(_clock);
+        _rig.Model.StopFollowing();
+        _rig.Model.Set(x, z, yawDeg, distanceM, pitchDeg);
+        _rig.Apply();
+        return true;
+    }
+
+    /// <summary>Check runs (A1542): hands an event straight to one figure's expression layer (presentation only); the shown expression's id, else null.</summary>
+    public string? ExpressFor(string inhabitantId, string kind, string? detail) =>
+        _islandFigures.TryGetValue(inhabitantId, out var figure) ? figure.Express(kind, detail)?.Id : null;
 
     /// <summary>Screenshot runs: a close view of one inhabitant (island: the rig follows it near). False on the placeholder.</summary>
     public bool CloseLook(string inhabitantId, double distanceM)
@@ -312,8 +509,11 @@ public partial class WorldPresenter
     private static T Read<T>(string content, string folder, string file)
         where T : class => ContractSerializer.Deserialize<T>(System.IO.File.ReadAllText(System.IO.Path.Combine(content, folder, file)));
 
-    /// <summary>The plan of the default quality level (content/look/quality.json).</summary>
-    private static QualityPlan ReadQuality(string contentDirectory) => QualityPlan.From(Read<LookQuality>(contentDirectory, "look", "quality.json"));
+    /// <summary>A1748: the player's quality level (settings 'Grafik'), null = the data's default; read when a world is built.</summary>
+    public static string? QualityChoice { get; set; }
+
+    /// <summary>The plan of the player's quality level, else the data's default (content/look/quality.json).</summary>
+    private static QualityPlan ReadQuality(string contentDirectory) => QualityPlan.From(Read<LookQuality>(contentDirectory, "look", "quality.json"), QualityChoice);
 
     /// <summary>Reads the world-look switch (content/look/world.json).</summary>
     private static LookWorld ReadLook(string contentDirectory) => Read<LookWorld>(contentDirectory, "look", "world.json");
@@ -327,6 +527,7 @@ public partial class WorldPresenter
         _look = ReadLook(content);
         var preset = host.Content.WorldGen.Presets[map.Island.PresetId];
         _islandView = IslandView.Create(map, preset, content);
+        _bareSeen = -1; // A1385 (review GW4 #541): each world counts BareVersion from 0 - a new ground shows its bare cells anew
         AddChild(_islandView);
         var terrain = _islandView.Look!;
         var ground = map.Map;
@@ -339,6 +540,15 @@ public partial class WorldPresenter
         var objectLooks = Read<LookObjects>(content, "look", "objects.json");
         var palette = Read<LookPalette>(content, "look", "palette.json");
         _nature = NatureLook.Create(content, palette);
+        _writingView?.QueueFree();
+        WritingLookData = Read<LookWriting>(content, "look", "writing.json");
+        _writingView = GlassWorld.Game.World.WritingView.Create(WritingLookData, palette, _ground);
+        AddChild(_writingView);
+        if (_nature.Data.Bare is { } bareLook && palette.Colors.FirstOrDefault(c => c.Id == bareLook.Color) is { } bareColor)
+        {
+            _bareColor = Color.FromHtml(bareColor.Color);
+        }
+
         var (grass, otherDecor) = GrassPlan.Split(Decor.Plan(objectLooks.Decor, map.Island, terrain.CellM), _nature.Data.Grass);
 
         // The default quality level (B2-7 R30; which level a hardware tier uses is decided in B7).
@@ -346,10 +556,27 @@ public partial class WorldPresenter
         _objectsView = ObjectsView.Create(objectLooks, palette, _ground, otherDecor, _nature.Season.Slots, TerrainMesher.StreamSources(ground, terrain), quality.HullOutline);
         _objectsView.Looks.RootOf = typeId => _host?.Processes?.RootOf(typeId);
         AddChild(_objectsView);
-        _inventionsView = Build.InventionsView.Create(Read<BuildKit>(content, "build", "kit.json"), _ground);
+        _focusLook = objectLooks.Focus;
+        if (_focusLook is { } focus && palette.Colors.FirstOrDefault(c => c.Id == focus.Color) is { } ringColor)
+        {
+            _focusColor = Color.FromHtml(ringColor.Color);
+        }
+
+        var kit = Read<BuildKit>(content, "build", "kit.json");
+        _inventionsView = Build.InventionsView.Create(kit, _ground, objectLooks.InventionMinShownM);
         AddChild(_inventionsView);
         _grassView = GrassView.Create(_objectsView, grass, _ground, _nature.Data.Grass, quality.Level);
         AddChild(_grassView);
+        // A1383 (B5-6 R16, B2608): ambient animals near the camera - the ones the sound map says live here now.
+        var soundMap = Read<SoundMap>(content, "sound", "sound_map.json");
+        _faunaView = AmbientFaunaView.Create(
+            Read<FaunaAmbient>(content, "fauna", "ambient.json"),
+            host.World.Seed,
+            () => _rig is { } rig ? rig.Model.Target : null,
+            () => _host is { } h ? LivingAnimals(soundMap, h) : [],
+            (x, z) => Presentation.Ui.DebugOverlayModel.BiomeAt(_host?.Map, x, z),
+            SurfaceFor(terrain.UnitM));
+        AddChild(_faunaView);
         AddChild(_nature);
 
         // Cloud cover over what the player has not seen yet (B2-6 R25); the land a new or loaded world
@@ -367,10 +594,35 @@ public partial class WorldPresenter
         _appearanceLook = Read<LookAppearance>(content, "look", "appearance.json");
         var library = Read<AnimationLibrary>(content, "animation", "library.json");
         var looks = _objectsView.Looks;
+        var wornColors = new Dictionary<string, string?>(StringComparer.Ordinal);
         _figureShared = new FigureShared(library, _figuresLook, host.World.Calendar.Settings, Speed)
         {
+            Expressions = Read<LookExpressions>(content, "look", "expressions.json"),
+            Carried = Read<LookCarried>(content, "look", "carried.json"),
+            PropertiesOf = type => host.Types.Contains(type) ? host.Types.TrueProperties(type) : new HashSet<string>(),
             HullOutline = quality.HullOutline,
             ReachOf = type => looks.Knows(type) && Enum.TryParse<AnimationMappingReach>(looks.For(type).Reach, ignoreCase: true, out var reach) ? reach : null,
+            // Review GW1 #459: a finished plan does not change - its colour is worked out once per type, not every frame.
+            WornColor = id =>
+            {
+                if (!host.Objects.TryGet(id, out var thing))
+                {
+                    return null;
+                }
+
+                if (!wornColors.TryGetValue(thing.TypeId, out var color))
+                {
+                    color = host.Inventions.Builds.FirstOrDefault(b => b.TypeId == thing.TypeId && b.PlanJson is not null) is { PlanJson: { } plan }
+                        ? InventionLooks.MainColor(plan, kit)
+                        : null;
+                    if (color is not null)
+                    {
+                        wornColors[thing.TypeId] = color;
+                    }
+                }
+
+                return color;
+            },
         };
         _speedSeen = Speed;
         ApplyIsland(1, place: true);
@@ -379,6 +631,7 @@ public partial class WorldPresenter
         var depth = map.Map.DepthCells * terrain.CellM;
         var seaLevel = (float)_seaLevelM;
         var camera = Read<LookCamera>(content, "look", "camera.json");
+        _thingFocusM = camera.ThingFocusDistanceM ?? camera.FollowDistanceM;
         AttachRig(
             camera,
             CameraRig.Create(camera, width, depth, () => _islandNodes.Select(f => (f.Key, f.Value.Position)), (x, z) => Math.Max(seaLevel, IslandView.GroundHeight(ground, terrain, x, z))),
@@ -446,7 +699,9 @@ public partial class WorldPresenter
         _islandView = null;
         _objectsView = null;
         _inventionsView = null;
+        _focusRing = null;
         _grassView = null;
+        _faunaView = null;
         _cover = null;
         _nature = null;
         _rig = null;
@@ -618,6 +873,11 @@ public partial class WorldPresenter
             {
                 figure.SetFrozen(_freeze.Frozen);
             }
+
+            if (_faunaView is not null)
+            {
+                _faunaView.Frozen = _freeze.Frozen;
+            }
         }
 
         if (ticks > 0)
@@ -642,6 +902,9 @@ public partial class WorldPresenter
             _cover?.Take(exploration, snapshot.ExploredVersion);
         }
 
+        ShowBareGround();
+        ShowWriting();
+
         // Inventions with a building plan are drawn from it (A1375): their objects are not the object view's.
         // A world without a building plan (most of the time) costs nothing here.
         IReadOnlyList<Simulation.Objects.WorldObject> objects = snapshot.Objects;
@@ -653,8 +916,18 @@ public partial class WorldPresenter
             objects = planned.Count == 0 ? snapshot.Objects : [.. snapshot.Objects.Where(o => !planned.Contains(o.TypeId))];
         }
 
+        // A1785 (B2823): a carried thing is drawn in its carrier's hands, not where the core keeps it (at the feet).
+        var carried = snapshot.Inhabitants.Select(i => i.Held).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        if (carried.Count > 0)
+        {
+            objects = [.. objects.Where(o => !carried.Contains(o.Id))];
+        }
+
         // Seats (W1688) are taken from the objects only when they changed.
-        if (_objectsView?.Refresh(objects) != false || _seats is null)
+        // A1823 (B2736): fires look as strong as they burn, embers lie low - every tick, after the objects are placed.
+        var redrawn = _objectsView?.Refresh(objects) != false;
+        _objectsView?.UpdateGlows(id => _host?.Fire is { } fire ? (fire.StrengthPermille(id), fire.IsEmbers(id)) : null);
+        if (redrawn || _seats is null)
         {
             _seats = SeatChoice.Seats(_figuresLook!.Sitting, snapshot.Objects);
         }
@@ -705,6 +978,8 @@ public partial class WorldPresenter
 
             var spec = FigureSpec.From(appearance, inhabitant.Sex, _figuresLook!, _appearanceLook!);
             var figure = FigureView.Create(inhabitant, spec, _figureShared!, (x, z) => (float)_ground(x, z), () => _seats ?? []);
+            // A1785: the carried thing has the shape and size the object view gives its type.
+            figure.ShapeOf = type => _objectsView is { } view && view.LayerOf(view.Looks.For(type).VisualId) is { } layer ? (layer.Mesh, layer.Material, view.Looks.For(type).SizeM) : null;
             figure.SetFrozen(_freeze.Frozen);
             _islandFigures[inhabitant.Id] = figure;
             node = figure;
@@ -784,7 +1059,7 @@ public partial class WorldPresenter
     /// </summary>
     private void React(Simulation.Inhabitants.WorldEvent e)
     {
-        if (_figuresLook is null || GreetingReaction.For(_figuresLook.Greeting, e.Kind, e.Detail, e.Text is { Length: > 0 }) is not { } reaction)
+        if (_figuresLook is null || GreetingReaction.For(_figuresLook.Greeting, e.Kind, e.Detail, e.Text is { Length: > 0 }, e.Text?.Length ?? 0) is not { } reaction)
         {
             return;
         }
@@ -934,4 +1209,51 @@ public partial class WorldPresenter
 
         return (x / members.Count, z / members.Count);
     }
+
+    /// <summary>A1733 (B2716 (3)): the awake figures near one that shows a moment look over and may join in (look expressions join_in).</summary>
+    private void JoinInAround(string id, FigureView figure, string expressionId)
+    {
+        if (_figureShared?.Expressions?.JoinIn is not { } join)
+        {
+            return;
+        }
+
+        var at = figure.GlobalPosition;
+        var onlookers = _islandFigures.Select(f => new Onlooker(f.Key, f.Value.GlobalPosition.X, f.Value.GlobalPosition.Z, !f.Value.Lying));
+        foreach (var other in JoinIn.Who(join, expressionId, id, at.X, at.Z, onlookers))
+        {
+            _islandFigures[other].Watch(figure.HeadAnchor, join.LookS, join.Expression);
+        }
+    }
+
+    /// <summary>
+    /// A1383: the sound map's animals that live at this season and time of day (the biome is checked at each home) -
+    /// worked out again only when the hour turns (review GW4 #504: not every frame).
+    /// </summary>
+    private IReadOnlyList<SoundForAnimal> LivingAnimals(SoundMap map, Simulation.SimulationHost host)
+    {
+        var now = Presentation.Audio.HourTime.Of(host.World.Now);
+        if (_livingAt != now || _living is null)
+        {
+            _livingAt = now;
+            _living = [.. map.Animals.Where(a => a.Seasons.Contains(now.Season, StringComparer.Ordinal) && a.TimesOfDay.Contains(now.TimeOfDay, StringComparer.Ordinal))];
+        }
+
+        return _living;
+    }
+
+    /// <summary>
+    /// A1383 (review GW4 #504): the height ambient animals live above - the ground, or the surface of a lake, stream or the sea
+    /// over its bed, so a fish leaps out of the water and a gull flies over the waves.
+    /// </summary>
+    private Func<double, double, double> SurfaceFor(double unitM) => (x, z) =>
+    {
+        var ground = _ground(x, z);
+        if (_host?.Map is { } map && map.CellOf(new Simulation.Objects.Position(x, z)) is { } at && map.Map.Cell(at.X, at.Z) is { Water: not Simulation.Map.WaterKind.None } cell)
+        {
+            return Math.Max(ground, (cell.Height + cell.WaterDepth) * unitM);
+        }
+
+        return Math.Max(ground, _seaLevelM);
+    };
 }

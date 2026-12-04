@@ -65,6 +65,10 @@ class RepetitionLimit(BaseModel):
         description="Actions that never rest (doing nothing, e.g. idle): resting them would only send the inhabitant off on strolls away from water and food; their calm look is the presentation's task (pose_cadence).",
         max_length=64,
     )
+    repeats_by_trait: common_schema.TraitCurve | None = Field(
+        None,
+        description='A2049 (Invariant 18): max_repeats_without_effect is multiplied by this trait factor (rounded, at least 1) - a patient one tries more often before it rests. Absent = 1.',
+    )
 
 
 class Relation(StrEnum):
@@ -119,6 +123,10 @@ class Consideration(BaseModel):
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
     target_property: common_schema.VocabId | None
+    known_only: bool | None = Field(
+        None,
+        description='A1726: only things the inhabitant believes have the target property count - an unknown one gets no unknown-target belief and does not suggest the action (e.g. the cold draws only to what one knows shelters). Omitted = false.',
+    )
     requires_also: common_schema.VocabId | None = Field(
         None,
         description='B2668: a second true property the target must have as well (e.g. crafted: only made things); omitted or null = none.',
@@ -136,10 +144,21 @@ class Consideration(BaseModel):
         None,
         description='Another inhabitant as the target (W1744): the action (vocabulary target inhabitant) is offered on every other inhabitant in sight that the inhabitant has met, that stands in this relation to it and that is not asleep, scored urgency x the distance factor (distance_falloff). The inhabitant acts on its own relationships only. Needs target_property null, no avoid_properties and no novelty_curve. Absent or null = no inhabitant target.',
     )
+    when_felt: str | None = Field(
+        None,
+        description='K4 (review GW1 #436): offered only while the inhabitant feels this sensation (vocabulary sensation, e.g. too_cold); omitted = always.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
     need: common_schema.VocabId | None = Field(
         ..., description='Need whose value is the curve input; null = constant input 1.'
     )
     weight: float = Field(..., ge=0.0, le=100.0)
+    by_trait: list[common_schema.TraitCurve] | None = Field(
+        None,
+        description='A2049 (Invariant 18, B2728): the weight is multiplied by each of these trait factors - how readily, never what. Absent = 1.',
+        max_length=8,
+    )
     trait: common_schema.VocabId | None = Field(
         None,
         description='Character trait whose value (0..1) scales the score, e.g. curiosity. Absent or null = no trait.',

@@ -78,6 +78,7 @@ internal sealed class RunCommand
         SimulationHost? host = null;
         var finalPrinted = false;
         JsonLogWriter? json = null;
+        GlassWorld.Simulation.Data.RunTraceWriter? trace = null;
         try
         {
             var created = options.Preset is null
@@ -88,6 +89,7 @@ internal sealed class RunCommand
             // From here on the run counts: FINAL is printed even if it ends with an exception.
             host = created;
             json = options.LogJsonPath is null ? null : new JsonLogWriter(options.LogJsonPath);
+            trace = options.RunTraceFolder is null ? null : GlassWorld.Simulation.Data.RunTraceWriter.Start(host, options.RunTraceFolder, options.ContentDirectory, force: true);
             var result = Loop(options, host, connection, json, output, stop);
             json?.WriteNew(host.Decisions.Log, host.Inventions.Log);
             output.WriteLine(Final(host));
@@ -96,6 +98,7 @@ internal sealed class RunCommand
         }
         finally
         {
+            trace?.Dispose();
             json?.Dispose();
             connection.Dispose();
             if (host is not null && !finalPrinted)
@@ -155,9 +158,17 @@ internal sealed class RunCommand
 
         var calendar = host.World.Calendar;
         var fastest = calendar.Settings.FastForwardFactors.DefaultIfEmpty(1).Max();
+
+        // A1587 (B2804): the speed the run plays reaches the core as the game's logged command, and AI calls take
+        // the real time they would take at that speed.
+        if (options.Speed is { } speed && !host.Decisions.Submit(new PlayerCommand(AiPace.SetSpeed, null) { Amount = speed }).Accepted)
+        {
+            throw new ArgumentException($"--speed must be 1 or a fast-forward factor of time.json ({string.Join(", ", calendar.Settings.FastForwardFactors)}), not {speed}.");
+        }
+
         var pacer = new Pacer(
             TimeSpan.FromMilliseconds(options.TickMs),
-            BusyTickInterval ?? TimeSpan.FromSeconds(calendar.RealSecondsPerTickAtNormalSpeed / Math.Max(1, fastest)),
+            BusyTickInterval ?? TimeSpan.FromSeconds(calendar.RealSecondsPerTickAtNormalSpeed / Math.Max(1, options.Speed ?? fastest)),
             Clock,
             Sleep);
 

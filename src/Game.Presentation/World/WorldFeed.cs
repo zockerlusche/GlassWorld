@@ -15,7 +15,8 @@ namespace GlassWorld.Presentation.World;
 /// <param name="PuzzlingQuestions">Open questions that still puzzle the inhabitant, for the mark over its head (TL #19921: not those about a thing it has looked at since, where only the effect is open).</param>
 /// <param name="Name">The inhabitant's own name (W1698), or null while it has none.</param>
 /// <param name="Favourite">Whether the player marked it as a favourite (B6 R19); the player's own mark.</param>
-public sealed record InhabitantRow(string Id, int Number, int WillToLivePercent, bool Fading, string? ActionKey, int OpenQuestions, int PuzzlingQuestions = 0, string? Name = null, bool Favourite = false);
+/// <param name="NeglectHours">How long a need has been below its neglect line, in game hours (A1752: the worry mark).</param>
+public sealed record InhabitantRow(string Id, int Number, int WillToLivePercent, bool Fading, string? ActionKey, int OpenQuestions, int PuzzlingQuestions = 0, string? Name = null, bool Favourite = false, double NeglectHours = 0);
 
 /// <summary>An open question of an inhabitant, as the questions window shows it (Marcel W1696: which question, and why).</summary>
 /// <param name="Id">Question id.</param>
@@ -61,6 +62,12 @@ public static class QuestionKeys
     /// <summary>What brings the inhabitant to it.</summary>
     public static string Reason(string kind) => "ui.question.reason." + kind;
 
+    /// <summary>The question as one short line on the card, without the name the card already shows (D1060 find 14, A1683).</summary>
+    public static string CardAsk(string kind) => "ui.card.ask." + kind;
+
+    /// <summary>The short card line for a kind without own text.</summary>
+    public const string CardAskOther = "ui.card.ask.other";
+
     /// <summary>The general question for a kind without own text.</summary>
     public const string AskOther = "ui.question.ask.other";
 
@@ -102,7 +109,11 @@ public sealed record InhabitantCard(InhabitantRow Row, IReadOnlyList<CardValue> 
 /// <param name="Year">Year since founding, from 1.</param>
 /// <param name="Day">Day of the season, from 1.</param>
 /// <param name="Time">hh:mm.</param>
-public sealed record ClockView(string SeasonKey, string PhaseKey, long Year, int Day, string Time);
+/// <param name="GameDay">Running game day since the founding, from 1 (B2759).</param>
+/// <param name="DaysPerSeason">Days of a season (<c>time.json</c>).</param>
+/// <param name="DaysPerYear">Days of a year: days of a season times the seasons.</param>
+/// <param name="AirC">Air temperature on the island now in whole degrees Celsius, null without a weather system (A1800).</param>
+public sealed record ClockView(string SeasonKey, string PhaseKey, long Year, int Day, string Time, long GameDay, int DaysPerSeason, int DaysPerYear, int? AirC = null);
 
 /// <summary>A mailbox message as the screen shows it.</summary>
 /// <param name="Id">Message id.</param>
@@ -254,6 +265,14 @@ public sealed class WorldFeed
     public IReadOnlyList<HelpRow> HelpCalls() =>
         [.. _host.Player.Open.Select(c => new HelpRow(c.InhabitantId, NumberOf(c.InhabitantId), c.Need, c.Tick))];
 
+    /// <summary>The name (DE, EN) of an invented thing by its object id, or null (A1715: the log names what was built).</summary>
+    public (string De, string En)? InventionNameOf(string objectId) =>
+        _host.Objects.TryGet(objectId, out var thing) && _host.Inventions.Invention(thing.TypeId) is { } invention ? (invention.Name.De, invention.Name.En) : null;
+
+    /// <summary>Where a thing stands now (x, z in metres), or null when it is gone (A1715: the camera goes there).</summary>
+    public (double X, double Z)? PlaceOf(string objectId) =>
+        _host.Objects.TryGet(objectId, out var thing) ? (thing.Position.X, thing.Position.Z) : null;
+
     /// <summary>Open mailbox messages (most urgent first) and the newest read ones (B6 R11).</summary>
     public (IReadOnlyList<MailRow> Open, IReadOnlyList<MailRow> History) Mail(int historyCount)
     {
@@ -267,16 +286,25 @@ public sealed class WorldFeed
         return ([.. _host.Mailbox.Open.Select(Row)], [.. _host.Mailbox.History.Take(historyCount).Select(Row)]);
     }
 
+    /// <summary>An air temperature in tenths of a degree as whole degrees (rounded half away from zero), or null without weather.</summary>
+    public static int? AirOf(int? tenthC) =>
+        tenthC is { } t ? (int)Math.Round(t / 10.0, MidpointRounding.AwayFromZero) : null;
+
     /// <summary>The world clock.</summary>
     public ClockView Clock()
     {
         var time = Snapshot.Time;
+        var settings = _host.World.Calendar.Settings;
         return new ClockView(
             $"time.season.{time.SeasonId}",
             $"time.phase.{Phase(time.Phase)}",
             time.Year,
             time.DayOfSeason,
-            string.Create(CultureInfo.InvariantCulture, $"{time.Hour:00}:{time.Minute:00}"));
+            string.Create(CultureInfo.InvariantCulture, $"{time.Hour:00}:{time.Minute:00}"),
+            time.Day,
+            settings.DaysPerSeason,
+            settings.DaysPerSeason * settings.Seasons.Count,
+            AirOf(Snapshot.Weather?.TemperatureTenthC));
     }
 
     /// <summary>Neutral number from an id such as <c>inh-000004</c> (the UI shows "Inhabitant 4").</summary>
@@ -288,7 +316,7 @@ public sealed class WorldFeed
     }
 
     private InhabitantRow Row(InhabitantSnapshot i) =>
-        new(i.Id, NumberOf(i.Id), Percent(i.WillToLive), i.Fading, i.Action is null ? null : $"vocab.action.{i.Action}", i.OpenQuestionIds.Count, i.PuzzlingQuestionIds.Count, i.Name, _host.Favourites.IsFavourite(i.Id));
+        new(i.Id, NumberOf(i.Id), Percent(i.WillToLive), i.Fading, i.Action is null ? null : $"vocab.action.{i.Action}", i.OpenQuestionIds.Count, i.PuzzlingQuestionIds.Count, i.Name, _host.Favourites.IsFavourite(i.Id), i.NeglectHours);
 
     /// <summary>
     /// The card's needs (A1595): needs an invention brought carry their names from the need register (they have no

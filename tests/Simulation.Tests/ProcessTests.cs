@@ -6,6 +6,7 @@ using GlassWorld.Simulation.Content;
 using GlassWorld.Simulation.Data;
 using GlassWorld.Simulation.Decisions;
 using GlassWorld.Simulation.Inhabitants;
+using GlassWorld.Simulation.Inventions;
 using GlassWorld.Simulation.Objects;
 using GlassWorld.Simulation.State;
 
@@ -56,7 +57,7 @@ public sealed class ProcessTests
         // + sharp, + crafted (B2700: what was processed is made).
         Assert.Equal(host.Types.TrueProperties("pyrite").Count + 2, host.Types.TrueProperties(changed.TypeId).Count);
         Assert.Contains("crafted", (IReadOnlySet<string>)host.Types.TrueProperties(changed.TypeId));
-        Assert.Equal("strike_hard_stone_to_edge", Assert.Single(events, e => e.Kind == InhabitantsSystem.Combined).Detail);
+        Assert.Equal("strike_hard_stone", Assert.Single(events, e => e.Kind == InhabitantsSystem.Combined).Detail);
         Assert.True(host.Inhabitants.Get(Actor).Beliefs.TryGet(changed.TypeId, "sharp", out var sharp) && sharp.Value);
 
         // The same change of the same type is one variant: a second stone becomes the same type.
@@ -79,7 +80,50 @@ public sealed class ProcessTests
         Assert.Equal("reed", host.Processes!.RootOf(cord.TypeId));
         Assert.Contains("long_lasting", (IReadOnlySet<string>)host.Types.TrueProperties(cord.TypeId));
         Assert.False(host.Objects.TryGet(other.Id, out _));
-        Assert.Equal("braid_two_fibres_to_cord", Assert.Single(events, e => e.Kind == InhabitantsSystem.Combined).Detail);
+        Assert.Equal("braid_two_fibres", Assert.Single(events, e => e.Kind == InhabitantsSystem.Combined).Detail);
+
+        // GW1 #25742: the variant id is hashed with the rule's first id (data 'was'), so the rename of D1096 #2/#3 keeps
+        // the type a save from before knows: reed + braid_two_fibres_to_cord.
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("reed|braid_two_fibres_to_cord"));
+        Assert.Equal("reed_v" + Convert.ToHexStringLower(hash.AsSpan(0, 6)), cord.TypeId);
+    }
+
+    [Fact]
+    public void AnEnclosingHollowMakesAFireAnOvenAndDrawnAirAFurnaceWhereOreSmelts()
+    {
+        // A1579 (B4b K6, D1228): no rule names a thing - a fire gives flame; a thing that encloses fire within reach raises
+        // it to strong heat, one that draws air too to melting heat; there ore with charcoal smelts to something metallic.
+        var (host, _, _) = World(port: null, silent: true);
+        var table = Content.Value.Processes!;
+        var fire = host.Objects.Spawn("fire", new Position(1, 0));
+        host.World.Run(1);
+        Assert.Equal(table.HeatIndex("flame"), host.Fire.HeatLevelOf(fire, table.HeatLevels));
+
+        host.Types.Register("test_oven", ["encloses_fire", "building_material"]);
+        host.Objects.Spawn("test_oven", new Position(1.5, 0));
+        Assert.Equal(table.HeatIndex("strong_heat"), host.Fire.HeatLevelOf(fire, table.HeatLevels));
+
+        // Air drawn through it: melting heat. Out of reach it adds nothing.
+        host.Types.Register("test_bellows", ["draws_air", "portable"]);
+        var far = host.Objects.Spawn("test_bellows", new Position(9, 0));
+        Assert.Equal(table.HeatIndex("strong_heat"), host.Fire.HeatLevelOf(fire, table.HeatLevels));
+        host.Objects.Remove(far.Id);
+        host.Objects.Spawn("test_bellows", new Position(0.5, 0));
+        var melting = host.Fire.HeatLevelOf(fire, table.HeatLevels);
+        Assert.Equal(table.HeatIndex("melting_heat"), melting);
+
+        // Ore and charcoal at melting heat: smelt_ore - the ore becomes metallic and malleable, the charcoal is used up.
+        host.Types.Register("test_charcoal", ["smoulders", "portable"]);
+        var truth = new List<System.Collections.Frozen.FrozenSet<string>> { host.Types.TrueProperties("ore_chunk"), host.Types.TrueProperties("test_charcoal") };
+        // A world that has reached smelting (the tech gate is the world's, not this rule's - R12).
+        const int Reached = 99;
+        var match = table.Match(truth, Reached, melting);
+        Assert.Equal("smelt_ore", match?.Rule.Id);
+        Assert.Contains("metallic", match!.Rule.Result.AddProperties);
+        Assert.Contains("ore_bearing", match.Rule.Result.RemoveProperties);
+
+        // Without the drawn air there is no melting heat, so the ore does not smelt.
+        Assert.Null(table.Match(truth, Reached, table.HeatIndex("strong_heat")));
     }
 
     [Fact]
@@ -305,6 +349,51 @@ public sealed class ProcessTests
             Assert.Equal("pyrite", loaded.Processes!.RootOf(changed.TypeId));
             Assert.Equal(host.Types.TrueProperties(changed.TypeId).Order(), loaded.Types.TrueProperties(changed.TypeId).Order());
             Assert.Single(loaded.Processes.Rules);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void AnInventionMadeOfAProcessedMaterialKeepsItsPropertiesAcrossSavingAndLoading()
+    {
+        // GW2 #28573 (B4b runs 1 and 7): the variants of processing must be known before the inventions are restored,
+        // else an invention of a processed material loses what the variant passes on and the hash after a load differs.
+        var port = new ScriptedJobPort();
+        var (host, _, _) = World(port);
+        var stone = host.Objects.Spawn("pyrite", new Position(1, 0));
+        var hammer = host.Objects.Spawn("pyrite", new Position(1.5, 0));
+        RunCombine(host, stone, hammer);
+        Assert.True(host.Objects.TryGet(stone.Id, out var changed));
+        Assert.NotEqual("pyrite", changed.TypeId);
+
+        // An invention record of the contract example, made of the variant only.
+        var example = File.ReadAllText(Path.Combine(TestData.Root, "contracts", "examples", "valid", "job-status.invention-approved.json"));
+        var invention = ContractSerializer.Deserialize<JobStatus>(example).Result!.Invention!.Invention!;
+        invention.Materials = [changed.TypeId];
+        foreach (var step in invention.Steps)
+        {
+            step.Materials = [changed.TypeId];
+        }
+
+        var rules = host.Content.Inventions;
+        IEnumerable<string> Truth(string t) => host.Types.Contains(t) ? host.Types.TrueProperties(t) : [];
+        var expected = rules.PropertiesOf(invention, Truth).Order(StringComparer.Ordinal).ToList();
+        Assert.NotEqual(expected, rules.PropertiesOf(invention, _ => []).Order(StringComparer.Ordinal).ToList());
+
+        var typeId = InventionSystem.TypeIdFor("req-variant-invention");
+        var captured = StateCodec.Capture(host);
+        var record = new InventionRecord(typeId, "req-variant-invention", host.Inhabitants.All.First().Id, host.World.Tick, JsonSerializer.Serialize(invention), null);
+        var state = captured with { Inventions = captured.Inventions! with { Inventions = [.. captured.Inventions!.Inventions, record] } };
+
+        var path = Path.Combine(Path.GetTempPath(), "gw-process-" + Guid.NewGuid().ToString("N") + ".sqlite");
+        try
+        {
+            SaveGameStore.Save(path, state);
+            var loaded = StateCodec.Restore(Factory(new ReplayJobPort(host.Inventions.Log)), SaveGameStore.Load(path));
+            Assert.Equal(expected, loaded.Types.TrueProperties(typeId).Order(StringComparer.Ordinal).ToList());
         }
         finally
         {

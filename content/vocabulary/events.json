@@ -103,6 +103,14 @@
       "description": "A builder tried a thing of another kind for the missing material, but it lacks what was missing; the builder learned that."
     },
     {
+      "id": "build_interrupted",
+      "description": "A builder left a building step it was on for something else (detail: the pressing need, or the action that came first); the building waits for it."
+    },
+    {
+      "id": "build_resumed",
+      "description": "A builder takes up an interrupted building again (detail: the type built)."
+    },
+    {
       "id": "asked_for_help",
       "description": "A stuck builder asked another to help (target: the helper, detail: the missing properties); the helper builds along."
     },
@@ -145,6 +153,38 @@
     {
       "id": "mail_repeated",
       "description": "An unread message knocks again (Detail = message kind)."
+    },
+    {
+      "id": "text_written",
+      "description": "An inhabitant wrote what it knows on a thing (B8 R13-R15, A1357; target = the carrier, Detail = the knowledge ref)."
+    },
+    {
+      "id": "text_read",
+      "description": "An inhabitant who can read read a text in passing and learned what it says (B8 R15, A1357; target = the carrier, Detail = the knowledge ref)."
+    },
+    {
+      "id": "condition_began",
+      "description": "A complaint began (A1816, R23; target = the condition). Its cause is the world's; the inhabitant only feels it."
+    },
+    {
+      "id": "condition_ended",
+      "description": "A complaint is over (A1816, R23; target = the condition)."
+    },
+    {
+      "id": "cannot_lift",
+      "description": "An inhabitant could not lift a thing - heavier than its carrying strength (A1816 E10; target = the thing, Detail = too_heavy)."
+    },
+    {
+      "id": "voice_tested",
+      "description": "An inhabitant's own doing tested a tip of the voice (B6 R20, A1536; target = the type, Detail = property/proven or property/failed). Its trust in the player follows."
+    },
+    {
+      "id": "voice_believed",
+      "description": "An inhabitant took what the player's voice said about a thing as a weak belief (B6 R20, A1536; target = the type, Detail = property|value)."
+    },
+    {
+      "id": "object_moved",
+      "description": "The player's hand moved a thing (B6 R22, A1539; target = the thing, Detail = its type). Inhabitants may notice it."
     },
     {
       "id": "writing_found",
@@ -199,6 +239,26 @@
       "description": "An inhabitant moved to live somewhere else (B8 R9; reported by the core once settlements exist)."
     },
     {
+      "id": "picked_up",
+      "description": "An inhabitant took a thing into its hand (AK1a): target = the thing, target type = its type."
+    },
+    {
+      "id": "dropped",
+      "description": "An inhabitant put down the thing it held (AK1a): target = the thing, target type = its type."
+    },
+    {
+      "id": "stage_changed",
+      "description": "An inhabitant entered a new life phase (B9 R1): detail = the phase (vocabulary life_stage)."
+    },
+    {
+      "id": "worn",
+      "description": "An inhabitant put a thing on its body (K4): target = the thing, target type = its type."
+    },
+    {
+      "id": "taken_off",
+      "description": "An inhabitant took off what it wore and put it down (K4): target = the thing, target type = its type."
+    },
+    {
       "id": "combined",
       "description": "Something came of using things together (combine, B2687): target = the new thing, target type = its type, detail = the rule."
     },
@@ -209,6 +269,22 @@
     {
       "id": "put_out",
       "description": "Rain put out a fire the inhabitant could see (A1379): target type = the fire's type, the thing is gone."
+    },
+    {
+      "id": "slipped",
+      "description": "D1105 H3b: an inhabitant slid gently down while climbing (target = what it climbed, target type = its type). A fright, no harm."
+    },
+    {
+      "id": "spoiled",
+      "description": "A1576 (D1008 H2): a made or carried thing spoiled and is gone (target = the thing, target type = its type; inhabitant = who held it, if anyone)."
+    },
+    {
+      "id": "broke",
+      "description": "A1576 (D1008 H2): a made or carried thing wore out by time or use and broke; it is gone (target = the thing, target type = its type)."
+    },
+    {
+      "id": "out_of_reach",
+      "description": "D1105 H3: an inhabitant could not get its hands on a thing (target = the thing, target type = its type, detail = why: too_high). Only the reason, never a way."
     },
     {
       "id": "caught_fire",
@@ -265,6 +341,58 @@
     {
       "id": "milestone_reached",
       "description": "The world reached a milestone of the data for the first time (B2598); detail the milestone id, target type the made thing's type."
+    },
+    {
+      "id": "partnership_ended",
+      "description": "Two partners parted (B9 R29): inhabitant = one, target = the other."
+    },
+    {
+      "id": "child_expected",
+      "description": "A child is expected (B9 R29, private - not in the chronicle): inhabitant = a parent, target = the other."
+    },
+    {
+      "id": "named",
+      "description": "An inhabitant was given a name (B9 R29): inhabitant = who named, target = who was named, detail = the name."
+    },
+    {
+      "id": "burial",
+      "description": "Someone was laid into the ground (B9 R29): inhabitant = who buried, target = who was buried."
+    },
+    {
+      "id": "custom_created",
+      "description": "A custom came about (B9 R29): detail = its kind (vocabulary)."
+    },
+    {
+      "id": "settlement_founded",
+      "description": "A settlement was founded (B9 R29): target = its id."
+    },
+    {
+      "id": "land_revealed",
+      "description": "New land became reachable (B9 R29)."
+    },
+    {
+      "id": "voyage",
+      "description": "Inhabitants set out across the water (B9 R29)."
+    },
+    {
+      "id": "arrival",
+      "description": "Inhabitants arrived from across the water (B9 R29)."
+    },
+    {
+      "id": "flinched",
+      "description": "A1731 (B2716 1): an inhabitant came too close to something hot and stepped back at once (target = the hot thing, detail = heat) - for the short gesture; no injury is shown."
+    },
+    {
+      "id": "dug",
+      "description": "A1578 (K5): an inhabitant dug where it stood (target = the pit, detail = the material it brought up, if any)."
+    },
+    {
+      "id": "dig_failed",
+      "description": "A1578 (K5): digging gave nothing (detail = why: no_tool for ground too hard for bare hands, water_reached at the groundwater)."
+    },
+    {
+      "id": "well_dug",
+      "description": "A1578 (K5): the hole reached the groundwater - water stands in it now (target = the well)."
     }
   ]
 }

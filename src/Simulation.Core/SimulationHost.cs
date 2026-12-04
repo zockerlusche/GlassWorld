@@ -32,6 +32,34 @@ public sealed record SimulationHostOptions(bool DebugCommands = false)
     /// world: the host keeps it and the save game carries it.
     /// </summary>
     public string? Climate { get; init; }
+
+    /// <summary>
+    /// A1768 (B2805): the island's grid size the player chose (cells per side, content/player/world_options.json); null = the
+    /// preset's grid. Only a new world is generated with it - a save game carries its island.
+    /// </summary>
+    public int? GridCells { get; init; }
+
+    /// <summary>A1770 (B2805): factor on spawn density and limits (resources poor/normal/rich); null = the data as written.</summary>
+    public double? ResourceFactor { get; init; }
+
+    /// <summary>A1770 (B2805): pairs of start inhabitants (each pair its start place); null = the preset's pairs.</summary>
+    public int? StartPairs { get; init; }
+
+    /// <summary>A1833 (B2805): factor on the height noise (terrain flat/hilly/mountainous); null = the preset as written.</summary>
+    public double? TerrainFactor { get; init; }
+
+    /// <summary>A1833 (B2805): factor on the spawn group sizes (scattered/clustered); null = the data as written.</summary>
+    public double? ClusterFactor { get; init; }
+
+    /// <summary>
+    /// A1769 (B2805): the island the new-world window's preview generated, taken over as it is instead of generating it
+    /// again (the start shows exactly the island the player saw) - but only when seed, preset, grid, resource factor and
+    /// pairs are this world's (review GW2 #584); otherwise, or null, the island is generated.
+    /// </summary>
+    public Map.PreviewIsland? Island { get; init; }
+
+    /// <summary>A1768 (B2805): the world specification of the new-world form, kept in the save game; null = none (older saves, tests).</summary>
+    public State.WorldSpec? Spec { get; init; }
 }
 
 /// <summary>
@@ -125,6 +153,12 @@ public sealed class SimulationHost
         return Assemble(content, settings, new World(seed, content.Calendar), port, displayLocale, null, jobPort, null, options);
     }
 
+    /// <summary>A1830: the catalog's leaves_behind per type (a felled tree leaves its stump).</summary>
+    private static Dictionary<string, string> LeavesBehindOf(ContentSet content) =>
+        content.Objects.TypeIds
+            .Where(t => content.Objects.Params(t).LeavesBehind is not null)
+            .ToDictionary(t => t, t => content.Objects.Params(t).LeavesBehind!, StringComparer.Ordinal);
+
     /// <summary>Assembles the systems around a given world (new or restored) in the fixed order.</summary>
     public static SimulationHost Assemble(ContentSet content, DeciderSettings settings, World world, IDecisionPort port, string displayLocale) =>
         Assemble(content, settings, world, port, displayLocale, null, null);
@@ -157,6 +191,7 @@ public sealed class SimulationHost
         var actions = content.Actions.WithTruth(types);
         var objects = new WorldObjects(types);
         WorldMapSystem? map = null;
+        var heightUnitMm = 100;
         Weather.WeatherSystem? weather = null;
         string? climate = null;
         var seaLevel = 0;
@@ -171,7 +206,8 @@ public sealed class SimulationHost
             }
 
             // A saved island is used as it is, so later changes of generator or data keep existing worlds.
-            var island = savedIsland?.Island ?? WorldGenerator.Generate(content.WorldGen, content.Objects, worldPreset, world.Seed);
+            var shown = options.Island is { } preview && preview.Fits(world.Seed, worldPreset, options.GridCells, options.ResourceFactor ?? 1.0, options.StartPairs, options.TerrainFactor ?? 1.0, options.ClusterFactor ?? 1.0) ? preview.Island : null;
+            var island = savedIsland?.Island ?? shown ?? WorldGenerator.Generate(content.WorldGen, content.Objects, worldPreset, world.Seed, options.GridCells, options.ResourceFactor ?? 1.0, options.StartPairs, options.TerrainFactor ?? 1.0, options.ClusterFactor ?? 1.0);
             if (!island.Passed)
             {
                 throw new InvalidDataException($"World preset '{worldPreset}' with seed {world.Seed} gives no island that passes the check after {island.Attempts} attempts.");
@@ -187,9 +223,63 @@ public sealed class SimulationHost
             // Tides (B2-5 R15): the level follows from the tick; with amplitude 0 no layer exists and walking
             // reads the base grid as before.
             var tides = new Tides(preset.Tides);
+            heightUnitMm = preset.Grid.HeightUnitMm;
             map = new WorldMapSystem(island, savedIsland?.CellSizeCm ?? preset.Grid.CellSizeCm, objects, regrow)
             {
+                // D1105 H3b: the plant a hanging thing grows on (for climbing towards it).
+                GrowsOn = content.WorldGen.Spawns.Spawns
+                    .Where(r => r.GrowsOn?.Hangs is not null)
+                    .GroupBy(r => r.ObjectType, StringComparer.Ordinal)
+                    .ToDictionary(g => g.Key, g => (g.First().GrowsOn!.ObjectType, g.First().GrowsOn!.WithinCells), StringComparer.Ordinal),
+
+                // D1105 H2: what hangs in a crown, from the spawn data and the plant's height.
+                // A1380 N2: overuse of field cells (nature data).
+                Overuse = content.Nature?.Overuse,
+
+                // A1380 N2b (R15): the types that spread - a group's spread from the nature data, the biomes that list
+                // the type in the spawn table as a regrowing place of its own (never a fruit on a plant).
+                Spreads = content.Nature is { } spreading
+                    ? spreading.Types
+                        .Where(t => spreading.Groups.FirstOrDefault(g => g.Id == t.Group)?.Spread is { } s && s.ChancePerDayPermille > 0)
+                        .ToDictionary(
+                            t => t.Type,
+                            t =>
+                            {
+                                var s = spreading.Groups.First(g => g.Id == t.Group).Spread!;
+                                IReadOnlySet<int> biomes = content.WorldGen.Spawns.Spawns
+                                    .Where(r => r.ObjectType == t.Type && r.RegrowHours is not null && r.GrowsOn is null)
+                                    .Select(r => island.Map.BiomeIds.ToList().IndexOf(r.Biome))
+                                    .Where(i => i >= 0)
+                                    .ToHashSet();
+                                return (s.ChancePerDayPermille, s.MaxPerCell, biomes);
+                            },
+                            StringComparer.Ordinal)
+                        .Where(kv => kv.Value.biomes.Count > 0)
+                        .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal)
+                    : new Dictionary<string, (int, int, IReadOnlySet<int>)>(StringComparer.Ordinal),
+
+                Hangs = content.WorldGen.Spawns.Spawns
+                    .Where(r => r.GrowsOn?.Hangs is not null)
+                    .GroupBy(r => r.ObjectType, StringComparer.Ordinal)
+                    .ToDictionary(
+                        g => g.Key,
+                        g =>
+                        {
+                            var grows = g.First().GrowsOn!;
+                            var height = content.Objects.Contains(grows.ObjectType) ? content.Objects.Params(grows.ObjectType).ShadeHeightCm ?? 0 : 0;
+                            return (grows.Hangs!.MinPermille, grows.Hangs.MaxPermille, grows.Hangs.FallsPerDayPermille, height);
+                        },
+                        StringComparer.Ordinal),
                 NodeBudget = preset.Pathfinding.NodeBudget,
+
+                // A1830: what a used-up thing leaves behind (a stump) goes again when it grows back there.
+                LeavesBehind = LeavesBehindOf(content),
+
+                // A1790: trunks and rocks nobody walks through, from the catalogue; a walker keeps half the spacing from them.
+                ObstacleRadiusCm = content.Objects.TypeIds
+                    .Where(t => content.Objects.Params(t).ObstacleRadiusCm is > 0)
+                    .ToDictionary(t => t, t => content.Objects.Params(t).ObstacleRadiusCm!.Value, StringComparer.Ordinal),
+                BodyRadiusM = (content.Gaits.Data.Spacing?.MinSeparationM ?? 0) / 2,
                 Tides = tides,
                 TideWalk = tides.Active
                     ? new TideWalkLayer(
@@ -235,6 +325,7 @@ public sealed class SimulationHost
         {
             nature = new Nature.NatureSystem(natureData, world.Calendar.Settings.TicksPerHour, weather);
             map.Grown = nature.Grown;
+            map.GrowthBetween = nature.GrowthBetween;
             world.Add(nature);
         }
 
@@ -322,6 +413,11 @@ public sealed class SimulationHost
                 milestonesRef?.TechLevel ?? content.Inventions.Settings.TechLevel),
         };
         CheckNightTriggers(settings, content.Knowledge);
+
+        // A1587 (B2804, D1161): the game's speed, the followed inhabitant and the AI's job time (logged commands) and
+        // the day requests they allow per game hour (data: decider throughput), shared by the decider and the talks.
+        var pace = new AiPace(world.Calendar.Settings.FastForwardFactors);
+        var budget = new AiBudget(settings.Throughput, pace, world.Calendar);
         var decisions = new DecisionsSystem(settings, inhabitants, objects, actions, content.Brain, content.Vocabularies[VocabularyKind.Action], port, content.Inventions.Guard, displayLocale)
         {
             WeatherSource = weather,
@@ -330,6 +426,7 @@ public sealed class SimulationHost
             // A1487: questions wait for the night only where the night can answer them (a job port).
             NightAnswers = jobPort is not null && content.Knowledge.NightQuestions is not null,
             ValidateRequests = options.ValidateRequests,
+            Budget = budget,
         };
         inhabitants.QuestionOpen = decisions.IsAskingAbout;
 
@@ -350,6 +447,13 @@ public sealed class SimulationHost
 
         var player = new Simulation.Player.PlayerSystem(content.GiftRules, content.Favor, content.Brain.Weights, content.Brain, inhabitants, objects, world.Calendar.Settings.TicksPerHour);
         decisions.RegisterCommand(Simulation.Player.PlayerSystem.PlaceGift, player.Check, player.Apply);
+        decisions.RegisterCommand(Simulation.Player.PlayerSystem.MoveObject, player.CheckMove, player.ApplyMove);
+
+        // Review GW3 #577: gifts and moved things land only where some inhabitant can walk.
+        if (map is not null)
+        {
+            player.Reachable = to => inhabitants.All.Any(i => map.Connected(i.Position, to));
+        }
         decisions.RegisterCommand(Simulation.Player.PlayerSystem.StartFavorCommand, player.CheckStartFavor, player.ApplyStartFavor);
 
         // The player's weather (B2-5 R13): a logged command that costs favour; start and end of storm and
@@ -372,6 +476,10 @@ public sealed class SimulationHost
         var jobs = jobPort is null ? null : new JobRouter(jobPort);
         var inventions = new InventionSystem(content.Inventions, inhabitants, objects, types, content.Brain.Weights.PerceptionRadiusM, jobs?.Rest, displayLocale) { ValidateRequests = options.ValidateRequests, Knowledge = content.Knowledge };
         decisions.InventedName = typeId => inventions.Invention(typeId)?.Name;
+        // A1750 (B2768): an old request keeps only its fingerprint (the save and the memory stay small).
+        var fullRequestTicks = settings.RequestLogFullHours is { } fullHours ? (long)fullHours * world.Calendar.Settings.TicksPerHour : (long?)null;
+        decisions.Log.FullRequestTicks = fullRequestTicks;
+        inventions.Log.FullRequestTicks = fullRequestTicks;
         inhabitants.InventionNameKnownTo = inventions.NameKnownTo;
 
         // Memory (B4a R5): what the inhabitants remember comes from the core's events, by data; the compute
@@ -385,6 +493,7 @@ public sealed class SimulationHost
             {
                 ValidateRequests = options.ValidateRequests,
                 Implied = [.. content.Inventions.Settings.ImpliedProperties],
+                LeavesBehind = LeavesBehindOf(content),
             }
             : null;
         if (processes is not null)
@@ -411,6 +520,7 @@ public sealed class SimulationHost
             Settings = map is null ? null : content.Fire,
             Nature = nature,
             WindAt = weather is null ? null : weather.WindAt,
+            HeatRaise = content.Processes?.HeatRaise is { Count: > 0 } raise ? [.. raise] : null,
         };
         inhabitants.HeatAt = fire.HeatAt;
 
@@ -420,6 +530,20 @@ public sealed class SimulationHost
         var durability = content.Durability is { } durabilityData && map is not null
             ? new DurabilitySystem(durabilityData, objects, world.Calendar.Settings.TicksPerHour, world.Seed, nature) { GrowsInPlace = map is null ? null : map.GrowsInPlace }
             : null;
+        if (durability is not null && map is not null)
+        {
+            // AK1a: a picked fruit ages from the pick, the same in a loaded world.
+            map.LeftPlace += durability.LeftPlace;
+
+            // A1576 (D1008 H2): use wears things, quality stretches a made thing's life, its end is told.
+            durability.QualityOf = inventions.QualityOfBuilt;
+
+            // A1382 S2: a storm wears what was built.
+            durability.WeatherNow = weather is null ? null : () => weather.Current;
+            durability.MakerOf = typeId => inventions.Builds.FirstOrDefault(b => string.Equals(b.TypeId, typeId, StringComparison.Ordinal))?.InhabitantId ?? inventions.Invention(typeId)?.InhabitantId;
+            durability.Report = inhabitants.Report;
+            inhabitants.Reported += durability.Observe;
+        }
 
         // B2700: a burning thing's heat level for processing - put together with it, or within the action's partner reach.
         if (processes is not null && content.Processes is { } heatTable)
@@ -469,6 +593,10 @@ public sealed class SimulationHost
         };
 
         var nightJobs = new Night.NightJobsSystem(content.Knowledge, content.Inventions.Build.NightPhases, types.PropertyVocabulary, content.Inventions.Guard, inhabitants, decisions, jobs, inventions.Log, displayLocale) { ValidateRequests = options.ValidateRequests, Truth = types };
+
+        // A1766 (B2789): the night queue of the day mode night_only - holds the data's job kinds by day at the job
+        // router and sends them when the compute night begins.
+        var nightQueue = new Night.NightQueueSystem(content.NightQueue, jobs, world, nightJobs.IsNightNow, nightJobs.NightBegins);
         var chronicle = new ChronicleSystem(content.Chronicle);
         inhabitants.Reported += chronicle.Observe;
 
@@ -502,6 +630,24 @@ public sealed class SimulationHost
 
         // A stuck building asks the decider what to do (A1373 step 2, D850): the core offers, the decider chooses.
         inventions.Escalate = (w, inhabitantId, typeId, _) => decisions.AskBuildStuck(w, inhabitantId, typeId);
+
+        // A1373 (D827 R15): where to build - the map finds free places, the decider chooses among them.
+        if (map is not null)
+        {
+            inventions.FindSites = map.FreeSites;
+        }
+
+        inventions.AskSite = decisions.AskBuildSite;
+        decisions.SiteOptions = inventions.SiteOptionsOf;
+        decisions.SitePlaces = inventions.SitePlacesOf;
+        decisions.SiteAnswered = inventions.SiteAnswered;
+
+        // A1498 (B2828): nobody lies down in the water - the map knows where dry ground is.
+        if (map is not null)
+        {
+            inhabitants.DryGroundNear = map.DryGroundNear;
+        }
+
         inventions.EscalationOpen = decisions.IsAskingAboutBuilding;
         decisions.StuckOptions = inventions.EscalationOptionsOf;
         decisions.StuckContext = inventions.StuckOf;
@@ -541,7 +687,18 @@ public sealed class SimulationHost
         {
             Inhabitants = inhabitants,
             PerceptionRadiusM = content.Brain.Weights.PerceptionRadiusM,
+
+            // A1357: who can read learns in passing; an author it keeps no relationship with counts as the knowledge start.
+            Skills = skillLevels,
+            Held = new Writing.HeldByInhabitants(inhabitants, objects),
+            AuthorStart = new Relation(content.Knowledge.RelationshipStart.Affection, content.Knowledge.RelationshipStart.Trust, content.Knowledge.RelationshipStart.Respect),
         };
+
+        // A1357 part 2: write and read are offered where they can work, show what would be written, and end in the
+        // writing system (after the inhabitants, in the same tick).
+        inhabitants.Reported += writing.Observe;
+        decisions.OffersFor = writing.Offers;
+        decisions.WriteTopic = (asker, action) => action == writing.WriteAction ? writing.BeliefToWrite(asker) : null;
         var mailbox = new Simulation.Player.MailboxSystem(content.MessageKinds, inhabitants, player, world.Calendar.Settings.TicksPerHour)
         {
             // A builder's knock calms down once it is no longer stuck (A1602).
@@ -563,19 +720,35 @@ public sealed class SimulationHost
         // Talking with an inhabitant (B6 R13): the AI port is set by the game, the core decides.
         var expressions = content.Vocabularies[VocabularyKind.Expression].Entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
         var conversation = new Simulation.Player.ConversationSystem(content.Conversation, content.Knowledge, inhabitants, player, decisions, content.Inventions.Guard, expressions, displayLocale, world.Calendar.Settings.TicksPerHour) { Diary = diary, ValidateRequests = options.ValidateRequests };
+        conversation.PropertyKnown = objects.Catalog.PropertyVocabulary.Contains;
+        inhabitants.Reported += conversation.Observe;
         decisions.RegisterCommand(Simulation.Player.ConversationSystem.SendText, conversation.Check, conversation.Apply);
+
+        // A1735 (B2782): a talk between two inhabitants - one dialogue job when a talking action starts, its turns
+        // become said events; no effect on the world. Dormant without a job port or without the data's block.
+        // A1568 (B2757): by day in night_only the decider is asked nothing either - the day runs on the core alone.
+        decisions.Quiet = () => nightQueue.HoldsNow;
+
+        var dialogue = new DialogueSystem(content.Conversation.Dialogue, content.Knowledge, inhabitants, content.Inventions.Guard, expressions, jobs, inventions.Log, world.Seed, world.Calendar.Settings.TicksPerHour, displayLocale)
+        {
+            ValidateRequests = options.ValidateRequests,
+            PerceivedTypes = decisions.PerceivedTypes,
+            Budget = budget,
+            // D1119 §5: by day in night_only a talk has no words (it belongs to its moment, it is not queued).
+            Quiet = () => nightQueue.HoldsNow,
+        };
 
         // The mailbox after the chronicle (agreed order): help_needed is reported by the player system earlier in the tick.
         // The look epoch last: it stays out of the hash while the world is in its first epoch.
         // Exploration right after the inhabitants: who has moved in a tick looks around in the same tick.
-        world.Add(objects).Add(decisions).Add(inhabitants);
+        world.Add(objects).Add(budget).Add(decisions).Add(inhabitants);
         if (exploration is not null)
         {
             world.Add(exploration);
         }
 
         // The night jobs right after the inventions: both stay out of the hash while they hold nothing.
-        world.Add(player).Add(inventions).Add(nightJobs);
+        world.Add(player).Add(inventions).Add(nightJobs).Add(nightQueue);
         if (processes is not null)
         {
             // Out of the hash while it holds nothing (worlds that never process keep their hashes).
@@ -584,6 +757,18 @@ public sealed class SimulationHost
 
         // Out of the hash while nothing burns.
         world.Add(fire);
+
+        // A1578 (B4b K5): digging into the island's underground; after the inhabitants, so a dig ends and applies in one tick.
+        DiggingSystem? digging = null;
+        if (content.Digging is { } diggingData && map is not null)
+        {
+            digging = new DiggingSystem(diggingData, objects, map, heightUnitMm, world.Seed,
+                id => inhabitants.TryGet(id, out var who) ? (who.Position, who.Held is { } held && objects.TryGet(held, out var thing) ? thing.TypeId : null) : null,
+                inhabitants.Report);
+            inhabitants.Reported += digging.Observe;
+            digging.TicksPerHour = world.Calendar.Settings.TicksPerHour; // A1460: overgrowing on the full hour
+            world.Add(digging);
+        }
 
         // B5-11 (R29/R30): rain wets, wet cools, the sun warms where no shade falls - islands only (weather and map).
         BodySystem? body = null;
@@ -596,17 +781,85 @@ public sealed class SimulationHost
                 CloudPermille = w => bodyWeather.Read(w).CloudPermille,
                 WindAt = bodyWeather.WindAt,
                 HeatFrom = fire.HeatFrom,
+
+                // A1731: the reflex steps back only where one can walk.
+                Walkable = map.Connected,
+
+                // A1793: a cell with water wets who stands in it - a sea cell only while the tide covers it (review GW2
+                // #518: the flats the ebb leaves dry do not wet; the same rule as the tide's walk layer).
+                InWater = at => map.CellOf(at) is { } at2 && map.Map.Cell(at2.X, at2.Z) is { Water: not WaterKind.None } water
+                    && (water.Water != WaterKind.Salt || map.Tides is not { Active: true } tides || water.WaterDepth + tides.LevelUnitsAt(world.Tick) > 0),
             };
             inhabitants.BodyTenthC = body.FeltTenthC;
+            inhabitants.Sheltered = inhabitant => body.Sheltered(inhabitant.Position);
+            if (bodyData.Climbing is { } climbing)
+            {
+                // D1105 H3b: climbing what gives grip; the decider is offered it only where it can mean something.
+                body.AboveCm = map.AboveCm;
+                body.PlantOf = map.PlantOf;
+                body.ReachCm = content.InhabitantModel.Reach?.HeightCm ?? 0;
+                inhabitants.ClimbRefusal = body.ClimbRefusal;
+                inhabitants.UpCm = body.UpCm;
+                decisions.OffersOn = (action, thing) => !string.Equals(action, climbing.Action, StringComparison.Ordinal) || body.CarrierOf(thing) is not null;
+            }
+
+            inhabitants.ShelteredAt = body.Sheltered;
+            inhabitants.StaySheltered = bodyData.StaySheltered;
+            inhabitants.ShelterProperty = bodyData.Wetness.ShelterProperty;
             var wetFrom = bodyData.Wetness.WetFromPermille ?? 1;
             var wetBody = body;
             decisions.IsWet = inhabitant => wetBody.WetPermille(inhabitant.Id) >= wetFrom;
             world.Add(body);
         }
 
+        if (map is not null)
+        {
+            // D1105 H2: the decider sees how high a thing hangs (a fruit in the crown); H3: the core checks the reach.
+            decisions.AboveCm = map.AboveCm;
+            inhabitants.AboveCm = map.AboveCm;
+        }
+
         // D1017 G1: knowledge fades when it is not used (data: knowledge forgetting); out of the hash while nothing faded.
         var forgetting = new ForgettingSystem(content.Knowledge.Forgetting, inhabitants, objects, world.Calendar.TicksPerDay);
         world.Add(forgetting);
+
+        AgingSystem? agingSystem = null;
+        // B9 R1: inhabitants age (data: life/aging.json) - after the core systems; the phase decides which actions the
+        // decider may offer.
+        if (content.Aging is { } agingData)
+        {
+            var aging = new AgingSystem(agingData, inhabitants, world.Seed, world.Calendar.TicksPerDay, world.Calendar.TicksPerSeason * world.Calendar.Settings.Seasons.Count / (double)world.Calendar.TicksPerDay);
+            world.Add(aging);
+            agingSystem = aging;
+            decisions.ActionAllowed = aging.Allows;
+        }
+        // A1816 (D1203 v3 layer 2): the body's stores - only with the switch on; off, the world and its hashes stay as they were.
+        StoresSystem? stores = null;
+        ConditionsSystem? conditions = null;
+        if (content.Body?.Stores is { Enabled: true } storesData)
+        {
+            stores = new StoresSystem(storesData, inhabitants, objects, content.Objects, content.Gaits, world.Calendar.Settings.TicksPerHour)
+            {
+                RootOf = typeId => processes?.RootOf(typeId),
+                Holds = action => content.Actions.HasTiming(action) && content.Actions.Timing(action).Holds,
+            };
+            world.Add(stores);
+            inhabitants.LiftRefusal = stores.LiftRefusal;
+
+            // A1816 step 2 (R23): complaints of the data, after the stores (they cost health there).
+            if (storesData.Conditions is { Count: > 0 } conditionRules)
+            {
+                conditions = new ConditionsSystem([.. conditionRules], inhabitants, objects, stores, world.Seed, world.Calendar.Settings.TicksPerHour)
+                {
+                    HasProperty = objects.Catalog.HasProperty,
+                };
+                world.Add(conditions);
+                var felt = conditions;
+                decisions.FeltOf = felt.Felt;
+                stores.Ill = id => felt.Of(id).Count > 0;
+            }
+        }
+
         memory.Remembered = forgetting.Remembered;
         inhabitants.UnsureOf = forgetting.IsUnsure;
         if (durability is not null)
@@ -619,7 +872,20 @@ public sealed class SimulationHost
         world.Add(milestones);
 
         // The chronicle's night right after the chronicle; out of the hash while it has told nothing.
-        world.Add(chronicle).Add(chronicleNight).Add(writing).Add(skills).Add(needs).Add(skillLevels).Add(mailbox).Add(favourites).Add(conversation).Add(lookEpoch);
+        world.Add(chronicle).Add(chronicleNight).Add(writing).Add(skills).Add(needs).Add(skillLevels).Add(mailbox).Add(favourites).Add(conversation).Add(dialogue).Add(lookEpoch);
+
+        // A1581 (Marcel W2243): material handled by day may let an idea sprout, in the inhabitant's own ideas.
+        if (content.Knowledge.MaterialIdeas is { } materialData && content.Knowledge.Review is { } review)
+        {
+            var materialIdeas = new MaterialIdeasSystem(materialData, review, inhabitants, objects);
+            inhabitants.Reported += materialIdeas.Observe;
+            world.Add(materialIdeas);
+        }
+
+        // A1778 (B2814): every failed action becomes an open question - collected from the events, asked at the end of the
+        // tick by the last system, so nothing waits across a save.
+        inhabitants.Reported += decisions.ObserveFailure;
+        world.Add(new FailureQuestionsSystem(decisions));
         var host = new SimulationHost(content, world, map, types, objects, decisions, inhabitants, player, inventions, chronicle, settings, writing, skills, mailbox)
         {
             WeatherSystem = weather,
@@ -631,17 +897,26 @@ public sealed class SimulationHost
             NightJobs = nightJobs,
             Processes = processes,
             Fire = fire,
+            Digging = digging,
+            Aging = agingSystem,
+            FamilyView = new Family.FirstGenerationView(inhabitants, world.Calendar.TicksPerDay),
             Forgetting = forgetting,
             Durability = durability,
             Body = body,
+            Stores = stores,
+            Conditions = conditions,
             Milestones = milestones,
             Nature = nature,
             Animals = animals,
             ChronicleNight = chronicleNight,
             Conversation = conversation,
+            Dialogue = dialogue,
+            NightQueue = nightQueue,
             Diary = diary,
             LearningLog = learningLog,
             Favourites = favourites,
+            Pace = pace,
+            Budget = budget,
         };
 
         // The player's language (#20043): a logged command, so replays ask in the same language at the same tick.
@@ -649,6 +924,15 @@ public sealed class SimulationHost
 
         // Learning by day as well (B2652, A1568): a logged command, so a replay switches at the same tick.
         decisions.RegisterCommand(DecisionsSystem.SetLearnByDay, CheckLearnByDay, (_, command) => decisions.LearnByDay = command.Text == DecisionsSystem.LearnByDayOn);
+
+        // The game's speed, whom the camera follows and how long an AI job takes (A1587, B2804): logged commands,
+        // so a replay paces the AI the same way at the same ticks.
+        decisions.RegisterCommand(AiPace.SetSpeed, host.Pace.CheckSpeed, (_, command) => host.Pace.Apply(command));
+        decisions.RegisterCommand(AiPace.SetFollowed, command => CheckFollowed(inhabitants, command), (_, command) => host.Pace.Apply(command));
+        decisions.RegisterCommand(AiPace.SetAiRate, AiPace.CheckAiRate, (_, command) => host.Pace.Apply(command));
+
+        // The day mode (A1568, A1766): a logged command, so a replay holds and sends at the same ticks.
+        decisions.RegisterCommand(Night.NightQueueSystem.DayModeCommand, CheckDayMode, (_, command) => nightQueue.NightOnly = command.Text == Night.NightQueueSystem.DayModeNightOnly);
         return host;
     }
 
@@ -689,6 +973,22 @@ public sealed class SimulationHost
         }
 
         Decisions.LearnByDay = learnByDay;
+
+        // Speed, followed inhabitant and AI job time the same way (A1587): the last logged one of each.
+        Pace.FromLog(Decisions.Log);
+
+        // The day mode the same way (A1766): the last logged one counts, ai without any.
+        var nightOnly = false;
+        foreach (var entry in Decisions.Log.Entries)
+        {
+            if (entry.Kind == DecisionLogKind.Command && entry.Json.Contains(Night.NightQueueSystem.DayModeCommand, StringComparison.Ordinal)
+                && System.Text.Json.JsonSerializer.Deserialize<PlayerCommand>(entry.Json) is { Kind: Night.NightQueueSystem.DayModeCommand, Text: { } text })
+            {
+                nightOnly = text == Night.NightQueueSystem.DayModeNightOnly;
+            }
+        }
+
+        NightQueue.NightOnly = nightOnly;
     }
 
     /// <summary>
@@ -710,6 +1010,17 @@ public sealed class SimulationHost
         }
     }
 
+    /// <summary>A <see cref="AiPace.SetFollowed"/> names nobody or an inhabitant of the world.</summary>
+    private static CommandResult CheckFollowed(InhabitantsSystem inhabitants, PlayerCommand command) =>
+        command.InhabitantId is null || inhabitants.TryGet(command.InhabitantId, out _)
+            ? new CommandResult(true, null)
+            : new CommandResult(false, DecisionsSystem.ReasonNoInhabitant);
+
+    private static CommandResult CheckDayMode(PlayerCommand command) =>
+        command.Text is Night.NightQueueSystem.DayModeAi or Night.NightQueueSystem.DayModeNightOnly
+            ? new CommandResult(true, null)
+            : new CommandResult(false, DecisionsSystem.ReasonUnknownCommand);
+
     private static CommandResult CheckLearnByDay(PlayerCommand command) =>
         command.Text is DecisionsSystem.LearnByDayOn or DecisionsSystem.LearnByDayOff
             ? new CommandResult(true, null)
@@ -727,6 +1038,7 @@ public sealed class SimulationHost
         NightJobs.DisplayLocale = locale;
         ChronicleNight.DisplayLocale = locale;
         Conversation.DisplayLocale = locale;
+        Dialogue.DisplayLocale = locale;
     }
 
     /// <summary>
@@ -803,6 +1115,9 @@ public sealed class SimulationHost
         var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(contentDirectory, "decider", "settings.json")));
         var host = Assemble(content, settings, new World(seed, content.Calendar), port, displayLocale, worldPreset, jobPort, null, options);
         var map = host.Map!;
+
+        // A1770 (B2805): the chosen pairs bring two inhabitants each (a measurement's own count wins).
+        inhabitants ??= options?.StartPairs * 2;
         var free = map.Island.Starts.GroupBy(s => s.Pair).ToDictionary(g => g.Key + 1, g => new Queue<StartPosition>(g));
         var listedGroups = content.InhabitantModel.Start.Inhabitants.Select(s => s.Group).DefaultIfEmpty(0).Max();
         var further = new Dictionary<int, IEnumerator<(int X, int Z)>>();
@@ -836,7 +1151,7 @@ public sealed class SimulationHost
             positions.Add(map.CentreOf(cells.Current.X, cells.Current.Z));
         }
 
-        host.Inhabitants.SpawnStartInhabitants(host.World, positions, inhabitants);
+        host.Inhabitants.SpawnStartInhabitants(host.World, positions, inhabitants, options?.Spec?.Inhabitants);
         host.Exploration?.Look();
         foreach (var obj in map.Island.Objects)
         {
@@ -901,7 +1216,7 @@ public sealed class SimulationHost
             .OrderBy(r => r.Tick)];
 
     /// <summary>Read-only snapshot for the UI.</summary>
-    public WorldSnapshot Snapshot() => WorldView.Snapshot(World, Inhabitants, Objects, Decisions) with { Weather = WeatherSystem?.Read(World), LookEpoch = LookEpoch.Current, Tide = Map?.TideAt(World.Tick), ExploredVersion = Exploration?.Version, ComputeNight = Inventions.IsComputeNight };
+    public WorldSnapshot Snapshot() => WorldView.Snapshot(World, Inhabitants, Objects, Decisions, Body) with { Weather = WeatherSystem?.Read(World), LookEpoch = LookEpoch.Current, Tide = Map?.TideAt(World.Tick), ExploredVersion = Exploration?.Version, ComputeNight = Inventions.IsComputeNight };
 
     /// <summary>
     /// Cloud cover and exploring (B2-6 R14): the cells every inhabitant has seen and the player's view, the
@@ -924,6 +1239,12 @@ public sealed class SimulationHost
     /// <summary>The player's favourites (B6 R19, B2518).</summary>
     public Player.FavouritesSystem Favourites { get; private init; } = null!;
 
+    /// <summary>The game's speed, whom the camera follows and how long an AI job takes, from logged commands (A1587, B2804).</summary>
+    public AiPace Pace { get; private init; } = null!;
+
+    /// <summary>How many day requests may go to the AI per game hour (A1587; data: decider throughput).</summary>
+    public AiBudget Budget { get; private init; } = null!;
+
     /// <summary>Skill levels per inhabitant (start level, talent, practice; B5 part).</summary>
     public SkillLevelsSystem SkillLevels { get; private init; } = null!;
 
@@ -933,8 +1254,17 @@ public sealed class SimulationHost
     /// <summary>Processing of things put together (B2687 K2); null without processing rules.</summary>
     public ProcessSystem? Processes { get; private init; }
 
+    /// <summary>Digging into the underground (A1578, B4b K5); null without the data or on a world without a map.</summary>
+    public DiggingSystem? Digging { get; private init; }
+
     /// <summary>Burning things and the warmth around them (B2687 K3).</summary>
     public FireSystem Fire { get; private init; } = null!;
+
+    /// <summary>The read-only family view (B9 R29): kinship, tree, reputation, settlement, culture.</summary>
+    public Family.IFamilyView FamilyView { get; private init; } = null!;
+
+    /// <summary>How inhabitants age (B9 R1), or null without aging data.</summary>
+    public AgingSystem? Aging { get; private init; }
 
     /// <summary>
     /// The snow on the ground at a place in millimetres (TL #25357, #25397): the island's cover of the nature
@@ -951,6 +1281,12 @@ public sealed class SimulationHost
     /// <summary>Rain, drying and sun on the inhabitants' bodies (B5-11); null without body data or off islands.</summary>
     public BodySystem? Body { get; private init; }
 
+    /// <summary>A1816: the body's stores (stamina, health); null while the switch body.stores.enabled is off.</summary>
+    public StoresSystem? Stores { get; private init; }
+
+    /// <summary>A1816 step 2: complaints (R23); null while the switch is off or the data name none.</summary>
+    public ConditionsSystem? Conditions { get; private init; }
+
     /// <summary>The world's milestones and reached tech level (B2598, A1625).</summary>
     public MilestoneSystem Milestones { get; private init; } = null!;
 
@@ -959,6 +1295,7 @@ public sealed class SimulationHost
 
     /// <summary>The animal stocks (B4b K4); null without animal data or nature takt.</summary>
     public Nature.AnimalStockSystem? Animals { get; private init; }
+
 
     /// <summary>The biomes the island really has (a stock of a species lives only there).</summary>
     private static HashSet<string> BiomesOn(Map.WorldMap map)
@@ -977,6 +1314,12 @@ public sealed class SimulationHost
 
     /// <summary>The chronicle's day narratives (B8 R10, A1355).</summary>
     public Night.ChronicleNightSystem ChronicleNight { get; private init; } = null!;
+
+    /// <summary>Talks between two inhabitants (A1735): open dialogue jobs and the last talk per pair.</summary>
+    public DialogueSystem Dialogue { get; private init; } = null!;
+
+    /// <summary>The night queue of the day mode night_only (A1766): jobs held by day, sent at night.</summary>
+    public Night.NightQueueSystem NightQueue { get; private init; } = null!;
 
     private static Position Scatter(Random.Pcg32 rng, Position centre, double radius) =>
         new(centre.X + (((rng.NextDouble() * 2.0) - 1.0) * radius), centre.Z + (((rng.NextDouble() * 2.0) - 1.0) * radius));

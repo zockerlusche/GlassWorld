@@ -300,16 +300,18 @@ public partial class Main
                 return window;
             }
 
-            settings.ShowTab("ui.settings.section.player");
+            settings.ShowTab("ui.settings.tab.game");
             return
             [
-                ("new world", MainMenu.NewWorldWindow(data, style, _ => { })),
+                ("new world", MainMenu.NewWorldWindow(data, style, (_, _) => { })),
                 ("worlds", MainMenu.WorldsWindow(data, style, _ => { })),
                 ("settings", settings),
-                ("settings display", Tab("ui.settings.section.display")),
-                ("settings hints", Tab("ui.settings.section.hints")),
-                ("settings audio", Tab("ui.settings.section.audio")),
-                ("settings ai", Tab("ui.settings.section.ai")),
+                ("settings graphics", Tab("ui.settings.tab.graphics")),
+                ("settings audio", Tab("ui.settings.tab.audio")),
+                ("settings interface", Tab("ui.settings.tab.interface")),
+                ("settings controls", Tab("ui.settings.tab.controls")),
+                ("settings accessibility", Tab("ui.settings.tab.accessibility")),
+                ("settings ai", Tab("ui.settings.tab.ai")),
                 ("pause", PauseMenu.Create(style, new PauseActions(() => { }, () => { }, () => { }, () => { }, () => { }) { Help = () => { } })),
             ];
         };
@@ -681,8 +683,8 @@ public partial class Main
                 await Frames(2);
             }
 
-            // 2. The game screen in both layouts: every side window, the card, the pause menu.
-            foreach (var (zones, tag) in new[] { (false, "alt"), (true, "neu") })
+            // 2. The game screen (the corners, the only layout since S3b): every side window, the card, the pause menu.
+            foreach (var (zones, tag) in new[] { (true, "neu") })
             {
                 _screen!.ShowZonesForShots(zones);
                 await Take($"10_{tag}_spiel");
@@ -716,19 +718,18 @@ public partial class Main
             }
 
             // 3. The settings, every tab (opened from the game, as the pause menu does).
-            _screen!.ShowZonesForShots(false);
             SettingsWindow? settings = null;
             OpenSettings(window =>
             {
                 settings = window as SettingsWindow;
-                _screen.ShowWindow(window, modal: true);
+                _screen!.ShowWindow(window, modal: true);
             });
             if (settings is not null)
             {
-                foreach (var tab in new[] { "player", "language", "display", "hints", "audio", "ai" })
+                foreach (var tab in settings.TabKeys)
                 {
-                    settings.ShowTab("ui.settings.section." + tab);
-                    await Take($"20_einstellungen_{tab}");
+                    settings.ShowTab(tab);
+                    await Take($"20_einstellungen_{tab.Replace("ui.settings.tab.", string.Empty, StringComparison.Ordinal)}");
                 }
 
                 settings.Close();
@@ -947,6 +948,17 @@ public partial class Main
             else
             {
                 GD.Print("SCREEN_OK");
+            }
+
+            // A1832 (B6-16): the hand - the move button only where the core lets the hand take a thing, its answer in words.
+            var handCheck = _screen?.CheckHand() ?? "game screen missing";
+            if (handCheck.Length > 0)
+            {
+                problems = [.. problems, "hand: " + handCheck];
+            }
+            else
+            {
+                GD.Print("HAND_OK");
             }
 
             // The dream images of the night scene (B7, D637 A8): shown from a made-up night list, none from an empty one.

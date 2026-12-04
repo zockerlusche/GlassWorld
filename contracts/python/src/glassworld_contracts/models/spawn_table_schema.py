@@ -11,21 +11,21 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import common_schema
 
 
-class SpawnGrowsOn(BaseModel):
+class InWater(StrEnum):
+    shallow = 'shallow'
+
+
+class SpawnHangs(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    object_type: str = Field(
+    min_permille: int = Field(..., ge=0, le=1000)
+    max_permille: int = Field(..., ge=0, le=1000)
+    falls_per_day_permille: int = Field(
         ...,
-        description='The plant the thing grows on (a type another spawn rule places).',
-        max_length=64,
-        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
-    )
-    within_cells: int = Field(
-        ...,
-        description='Largest distance from the plant in cells, each axis (the crown of a tree, the reach of a bush).',
-        ge=1,
-        le=8,
+        description='Chance per game day that it falls (checked hourly).',
+        ge=0,
+        le=1000,
     )
 
 
@@ -82,6 +82,25 @@ class MandatoryResource(BaseModel):
     )
 
 
+class SpawnGrowsOn(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    object_type: str = Field(
+        ...,
+        description='The plant the thing grows on (a type another spawn rule places).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    within_cells: int = Field(
+        ...,
+        description='Largest distance from the plant in cells, each axis (the crown of a tree, the reach of a bush).',
+        ge=1,
+        le=8,
+    )
+    hangs: SpawnHangs | None = None
+
+
 class SpawnRule(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -118,6 +137,16 @@ class SpawnRule(BaseModel):
         le=100000,
     )
     grows_on: SpawnGrowsOn | None = None
+    in_water: InWater | None = Field(
+        None,
+        description='A1842 (R43, D1250): shallow = the rule takes the walkable water cells of its biome (the shallow sea of the beach) instead of its dry cells; such rules come after all others with a random stream of their own (worldgen/shallows), so adding one moves nothing else on the island. Absent = dry cells as before.',
+    )
+    min_ore_permille: int | None = Field(
+        None,
+        description='A1578 (B2827, Marcel W2245): only cells whose underground holds at least this much ore (0..1000) - an outcrop: the things lie at the surface where the ground has ore, and who digs there finds more. Absent = every cell of the biome.',
+        ge=1,
+        le=1000,
+    )
 
 
 class SpawnTable(BaseModel):

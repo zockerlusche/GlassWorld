@@ -18,7 +18,7 @@ public sealed record WetInhabitant(string Id, int Permille);
 /// inhabitant does about rain or sun stays with the decider (B2584). Deterministic: inhabitants in id order,
 /// whole permille, rates spread over the hour without remainders.
 /// </summary>
-public sealed class BodySystem : IWorldSystem, IOptionalWorldState
+public sealed partial class BodySystem : IWorldSystem, IOptionalWorldState
 {
     private readonly BodySettings _data;
     private readonly InhabitantsSystem _inhabitants;
@@ -45,6 +45,14 @@ public sealed class BodySystem : IWorldSystem, IOptionalWorldState
         _content = content;
         _ticksPerHour = ticksPerHour;
 
+        // D1105 H3b: a finished climb takes the climber up in the next body step.
+        _inhabitants.Reported += OnReported;
+
+        // What shelters where is remembered within a tick; a thing that comes, goes or changes makes it ask anew.
+        _objects.Spawned += _ => _shelteredAt.Clear();
+        _objects.Removed += _ => _shelteredAt.Clear();
+        _objects.TypeChanged += (_, _) => _shelteredAt.Clear();
+
         // The tallest shade caster and the widest crown bound how far a shade can fall.
         var tallest = 0L;
         var widest = 0L;
@@ -70,6 +78,84 @@ public sealed class BodySystem : IWorldSystem, IOptionalWorldState
     /// <summary>Wind 0..1 at a tick (dries faster); null = calm.</summary>
     public Func<long, double>? WindAt { get; init; }
 
+    /// <summary>A1793: whether a position stands in water (a map cell with water); null = nothing wets but rain.</summary>
+    public Func<Position, bool>? InWater { get; init; }
+
+    /// <summary>A1731: whether one can step from a place to another on foot (the map's walkable areas); null = always.</summary>
+    public Func<Position, Position, bool>? Walkable { get; init; }
+
+    /// <summary>A1731 (B2716 1): event - an inhabitant came too close to something hot and stepped back (target = the thing).</summary>
+    public const string Flinched = "flinched";
+
+    /// <summary>
+    /// A1731 (B2716 1): the reflex of the data - closer than its radius to something that gives off heat, the inhabitant
+    /// steps back at once to the data's distance (away from it, else the first walkable of eight directions), reports
+    /// flinched, feels the data's fear and knows the thing is hot without waiting for the experience step. A walk on
+    /// its way searches its route anew (the fire may be new on it). No AI, no injury shown.
+    /// </summary>
+    private void Reflex(World world, Inhabitant inhabitant)
+    {
+        // Review GW3 #573: a sleeper does not flinch in its sleep (a sleeping place by the fire keeps it warm).
+        if (_data.Reflex is not { } reflex || HeatFrom is not { } heatFrom || _inhabitants.IsAsleep(inhabitant))
+        {
+            return;
+        }
+
+        var radius = reflex.RadiusCm / 100.0;
+        foreach (var (thing, _) in heatFrom(inhabitant.Position))
+        {
+            // Review GW3 #573: the thing its own action is on (tending the fire, warming at it) is no surprise - it walked
+            // there on purpose, and would flinch at every arrival and walk back again.
+            if (string.Equals(inhabitant.Activity?.TargetId, thing.Id, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var (dx, dz) = (inhabitant.Position.X - thing.Position.X, inhabitant.Position.Z - thing.Position.Z);
+            var distance = Math.Sqrt((dx * dx) + (dz * dz));
+            if (distance >= radius)
+            {
+                continue;
+            }
+
+            var back = reflex.StepBackCm / 100.0;
+            // Away from the thing as a unit vector, turned by an eighth each try (only + * and sqrt: the same on every platform).
+            var (ux, uz) = distance < 1e-6 ? (1.0, 0.0) : (dx / distance, dz / distance);
+            var eighth = Math.Sqrt(0.5);
+            var stepped = false;
+            for (var k = 0; k < 8 && !stepped; k++)
+            {
+                var to = new Position(thing.Position.X + (ux * back), thing.Position.Z + (uz * back));
+                (ux, uz) = ((ux * eighth) - (uz * eighth), (ux * eighth) + (uz * eighth));
+                if (Walkable?.Invoke(inhabitant.Position, to) ?? true)
+                {
+                    inhabitant.Position = to;
+                    if (inhabitant.Activity is { Route: not null } walking)
+                    {
+                        inhabitant.Activity = walking with { Route = null };
+                    }
+
+                    stepped = true;
+                }
+            }
+
+            // Review GW3 #573: with no way back there is no reflex at all - else it would flinch (and fear) every tick.
+            if (!stepped)
+            {
+                return;
+            }
+
+            if (reflex.Fear is > 0 and var fear && inhabitant.Moods.TryGetValue("fear", out var now))
+            {
+                inhabitant.Moods["fear"] = Math.Min(1.0, now + fear);
+            }
+
+            _inhabitants.Experience(world.Tick, inhabitant, inhabitant.Activity?.Action, thing.TypeId, [reflex.Property ?? "hot"]);
+            _inhabitants.Report(new WorldEvent(Flinched, world.Tick, inhabitant.Id, inhabitant.Activity?.Action, thing.Id) { TargetType = thing.TypeId, Detail = "heat" });
+            return;
+        }
+    }
+
     /// <summary>B5 R37: the things that warm a place and by how much (the fire); null = none.</summary>
     public Func<Position, IEnumerable<(WorldObject Thing, int TenthC)>>? HeatFrom { get; init; }
 
@@ -77,21 +163,93 @@ public sealed class BodySystem : IWorldSystem, IOptionalWorldState
     public string Name => "body";
 
     /// <inheritdoc/>
-    public bool HasState => _wet.Count > 0;
+    public bool HasState => _wet.Count > 0 || _up.Count > 0;
 
     /// <summary>How wet an inhabitant is, in permille of fully wet.</summary>
     public int WetPermille(string inhabitantId) => _wet.GetValueOrDefault(inhabitantId);
 
     /// <summary>
     /// What the body adds to the air an inhabitant feels, in tenths of a degree: the sun's warmth where no shade
-    /// falls (less with clouds), minus the cooling of being wet.
+    /// falls (less with clouds), minus the cooling of being wet, plus what a worn thing keeps warm when it truly has the
+    /// data's property (K4, B2752: through the material, never through the function) - only while it is not warm already
+    /// (the data's up_to, review GW1 #436).
     /// </summary>
     public int FeltTenthC(World world, Inhabitant inhabitant)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(inhabitant);
+        // B5 R4: sun, wetness, wind (with shelter) and the warmth of others near; A1793: the still air under a shelter.
         var cool = (int)((long)_data.Wetness.CoolTenthC * WetPermille(inhabitant.Id) / 1000);
-        return SunTenthC(world, inhabitant.Position) - cool;
+        var bare = SunTenthC(world, inhabitant.Position) - cool - WindTenthC(world, inhabitant.Position) + OthersWarmthTenthC(inhabitant)
+            + StillAirTenthC(inhabitant.Position);
+        var worn = _data.Worn is { } keeps && inhabitant.Worn is { } id && _objects.TryGet(id, out var thing) && _objects.Catalog.HasProperty(thing.TypeId, keeps.Property)
+            && (keeps.UpToTenthC is not { } upTo || (AirAt?.Invoke(world, inhabitant.Position)?.TemperatureTenthC ?? 0) + bare < upTo)
+            ? keeps.WarmTenthC
+            : 0;
+        return bare + worn;
+    }
+
+    /// <summary>A1793 (B2840): how much warmer it feels under a shelter, where the air stands still (tenths of a degree; 0 in the open).</summary>
+    public int StillAirTenthC(Position at) => _data.Wetness.ShelterStillAirTenthC is > 0 and var still && Sheltered(at) ? still : 0;
+
+    /// <summary>
+    /// B5 R4: how much colder the wind makes it at a place, in tenths of a degree - its strength times the data's
+    /// cooling, less by the best wind shelter near (things with wind_block_permille).
+    /// </summary>
+    public int WindTenthC(World world, Position at)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        if (_data.Wind is not { } wind || WindAt is null)
+        {
+            return 0;
+        }
+
+        var strength = (long)Math.Round(Math.Clamp(WindAt(world.Tick), 0, 1) * 1000);
+        var block = 0;
+        if (strength > 0 && wind.BlockRadiusCm > 0)
+        {
+            _near.Clear();
+            _objects.Within(at, wind.BlockRadiusCm / 100.0, _near);
+            foreach (var thing in _near)
+            {
+                if (_content.Contains(thing.TypeId) && _content.Params(thing.TypeId).WindBlockPermille is { } blocks)
+                {
+                    block = Math.Max(block, blocks);
+                }
+            }
+        }
+
+        return (int)((long)wind.CoolTenthC * strength / 1000 * (1000 - block) / 1000);
+    }
+
+    /// <summary>B5 R4: the body warmth of the other inhabitants near, in tenths of a degree (linear to nothing at the radius).</summary>
+    public int OthersWarmthTenthC(Inhabitant inhabitant)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        if (_data.OthersWarmth is not { RadiusCm: > 0 } others)
+        {
+            return 0;
+        }
+
+        var radius = others.RadiusCm / 100.0;
+        var total = 0.0;
+        foreach (var other in _inhabitants.All)
+        {
+            if (ReferenceEquals(other, inhabitant))
+            {
+                continue;
+            }
+
+            var dx = other.Position.X - inhabitant.Position.X;
+            var dz = other.Position.Z - inhabitant.Position.Z;
+            var distance = Math.Sqrt((dx * dx) + (dz * dz));
+            if (distance < radius)
+            {
+                total += others.TenthC * (1.0 - (distance / radius));
+            }
+        }
+
+        return (int)Math.Round(total, MidpointRounding.AwayFromZero);
     }
 
     /// <summary>
@@ -130,6 +288,7 @@ public sealed class BodySystem : IWorldSystem, IOptionalWorldState
     public void Advance(World world)
     {
         ArgumentNullException.ThrowIfNull(world);
+        _shelteredAt.Clear();
         if (AirAt is null)
         {
             return;
@@ -137,13 +296,19 @@ public sealed class BodySystem : IWorldSystem, IOptionalWorldState
 
         foreach (var inhabitant in _inhabitants.All.OrderBy(i => i.Id, StringComparer.Ordinal))
         {
+            Reflex(world, inhabitant);
             if (AirAt(world, inhabitant.Position) is not { } air)
             {
                 continue;
             }
 
             var wet = _wet.GetValueOrDefault(inhabitant.Id);
-            if (air.Precipitation && !Sheltered(inhabitant.Position))
+            if (_data.Wetness.InWaterPerHour is > 0 && InWater?.Invoke(inhabitant.Position) == true)
+            {
+                // A1793 (Marcel 15a): wading through a stream or standing in the sea wets - no roof keeps that off.
+                wet = Math.Min(1000, wet + Step(world.Tick, _data.Wetness.InWaterPerHour.Value));
+            }
+            else if (air.Precipitation && !Sheltered(inhabitant.Position))
             {
                 // Under a crown less rain comes through, by how much the tree covers now (GW1 #409, TL #25357).
                 var crown = CrownPermille(inhabitant.Position, world.Now.SeasonId);
@@ -169,6 +334,7 @@ public sealed class BodySystem : IWorldSystem, IOptionalWorldState
         }
 
         TakeIn(world);
+        Climb(world);
     }
 
     /// <summary>
@@ -218,6 +384,16 @@ public sealed class BodySystem : IWorldSystem, IOptionalWorldState
         foreach (var (id, permille) in _wet)
         {
             hasher.Write(id).Write(permille);
+        }
+
+        // D1105 H3b: who is up in a crown - only while somebody is (golden hashes of worlds nobody climbs stay).
+        if (_up.Count > 0)
+        {
+            hasher.Write(_up.Count);
+            foreach (var (id, up) in _up)
+            {
+                hasher.Write(id).Write(up.CarrierId).Write(up.HeightCm).Write(up.UntilTick);
+            }
         }
     }
 
@@ -284,8 +460,39 @@ public sealed class BodySystem : IWorldSystem, IOptionalWorldState
         inhabitant.RememberFelt(place, new FeltPlace(felt, world.Tick), places.Max, (long)places.ForgetHours * _ticksPerHour);
     }
 
-    /// <summary>Whether a thing with the shelter property is near (it keeps the rain off).</summary>
-    private bool Sheltered(Position at) => ShelterOf(at) is not null;
+    /// <summary>Whether a thing with the shelter property is near (it keeps the rain off; B2773: and makes one feel safe).</summary>
+    public bool Sheltered(Position at)
+    {
+        // Core speed (TL #27936): asked by the felt temperature, the stay and the wetness for every inhabitant every tick -
+        // once per place and tick, and without sorting (only whether one is near). Derived, never state.
+        if (_shelteredAt.TryGetValue(at, out var known))
+        {
+            return known;
+        }
+
+        _near.Clear();
+        _objects.Within(at, _data.Wetness.ShelterRadiusCm / 100.0, _near);
+        var any = false;
+        foreach (var thing in _near)
+        {
+            if (_objects.Catalog.Contains(thing.TypeId) && _objects.Catalog.HasProperty(thing.TypeId, _data.Wetness.ShelterProperty))
+            {
+                any = true;
+                break;
+            }
+        }
+
+        if (_shelteredAt.Count >= MostRememberedPlaces)
+        {
+            _shelteredAt.Clear();
+        }
+
+        _shelteredAt[at] = any;
+        return any;
+    }
+
+    private const int MostRememberedPlaces = 4096;
+    private readonly Dictionary<Position, bool> _shelteredAt = [];
 
     /// <summary>The nearest thing with the shelter property within the shelter radius (ties by id), or null.</summary>
     private WorldObject? ShelterOf(Position at)

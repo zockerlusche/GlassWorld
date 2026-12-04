@@ -7,15 +7,27 @@
   "max_requests_per_step": 4,
   "unknown_inhabitant_max_asks": 4,
   "retry_after_minutes": 30,
+  "throughput": { "day_share": 0.5, "fallback_job_ms": 2000, "min_per_hour": 1, "answer_within_minutes": 60, "levels_by_speed": [{ "speed": 1, "up_to_level": 4 }, { "speed": 4, "up_to_level": 3 }, { "speed": 16, "up_to_level": 2 }], "near_followed_m": 15, "first_kinds": ["unknown_object", "unknown_inhabitant", "build_stuck"] },
+  "request_log_full_hours": 24,
   "triggers": [
     { "kind": "unknown_object", "enabled": true },
     { "kind": "noticed_player", "enabled": true, "interrupts": true },
     { "kind": "unknown_inhabitant", "enabled": true },
-    { "kind": "leisure", "enabled": true }
+    { "kind": "leisure", "enabled": true },
+    { "kind": "action_failed", "enabled": true }
   ],
+  "failures": {
+    "event_kinds": ["action_cancelled", "out_of_reach", "dig_failed"],
+    "transient_reasons": ["woken_rested", "woken_by_player", "woken_by_need", "kept_awake_by", "resting", "held_by_other"],
+    "rest_only_reasons": ["blocked"],
+    "rest_hours": 6,
+    "ask_again_after_hours": 72
+  },
   "leisure": {
     "needs_at_least": 0.3,
-    "every_hours": 6,
+    "every_hours": 3,
+    "when_idle": { "action": "idle", "every_minutes": 45 },
+    "not_offered": ["idle"],
     "every_hours_by_trait": { "trait": "drive", "curve": [[0.2, 0.75], [0.55, 1.0], [0.9, 1.5]] },
     "needs_at_least_by_trait": { "trait": "drive", "curve": [[0.2, 1.15], [0.55, 1.0], [0.9, 0.85]] }
   },

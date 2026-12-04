@@ -17,7 +17,8 @@
         "poisonous",
         "salty"
       ],
-      "value": true
+      "value": true,
+      "confidence_by_trait": { "trait": "kindness", "curve": [[0.0, 1.2], [1.0, 0.8]] }
     },
     {
       "action": "show",
@@ -25,12 +26,14 @@
         "edible",
         "drinkable"
       ],
-      "value": true
+      "value": true,
+      "confidence_by_trait": { "trait": "kindness", "curve": [[0.0, 1.2], [1.0, 0.8]] }
     },
     {
       "action": "teach",
       "properties": [],
-      "value": null
+      "value": null,
+      "confidence_by_trait": { "trait": "kindness", "curve": [[0.0, 1.2], [1.0, 0.8]] }
     }
   ],
   "wait_while_question_open": [
@@ -57,7 +60,9 @@
     "inspect_confidence": 0.8,
     "guessed_confidence": 0.4,
     "guesses": [],
-    "place_memory_max": 32
+    "place_memory_max": 32,
+    "place_memory_max_by_trait": { "trait": "orderliness", "curve": [[0.0, 0.7], [1.0, 1.3]] },
+    "put_down_remembered": { "chance": 0.7, "by_trait": { "trait": "orderliness", "curve": [[0.0, 0.7], [1.0, 1.3]] } }
   },
   "naming": {
     "action": "introduce",
@@ -86,6 +91,7 @@
   "meeting": {
     "options": [
       { "action": "approach", "min_distance_m": 4.0, "max_trust": 0.5 },
+      { "action": "approach", "need": "warmth", "need_below": 0.5, "min_distance_m": 2.0 },
       { "action": "talk_to", "need": "company", "need_below": 0.7 }
     ]
   },
@@ -126,7 +132,9 @@
       { "event": "invented", "formative": "always" },
       { "event": "built", "formative": "always" },
       { "event": "first_use", "formative": "always" },
-      { "event": "help_needed", "formative": "first" }
+      { "event": "help_needed", "formative": "first" },
+      { "event": "out_of_reach", "formative": "first" },
+      { "event": "slipped", "formative": "first" }
     ]
   },
   "night_questions": {
@@ -135,6 +143,18 @@
     "questions": [
       { "trigger": "unknown_object", "question": "what_is" }
     ]
+  },
+  "material_ideas": {
+    "actions": ["inspect", "pick_up", "use", "combine"],
+    "properties": ["building_material", "splittable", "fibrous", "sharp", "hard"],
+    "chance": 0.25,
+    "chance_by_trait": [
+      { "trait": "curiosity", "curve": [[0.2, 0.5], [0.55, 1.0], [0.9, 1.6]] },
+      { "trait": "drive", "curve": [[0.2, 0.6], [0.55, 1.0], [0.9, 1.4]] },
+      { "trait": "creativity", "curve": [[0.0, 0.7], [1.0, 1.3]] }
+    ],
+    "max_per_day": 1,
+    "text": "What could I make from {type}?"
   },
   "review": {
     "enabled": true,

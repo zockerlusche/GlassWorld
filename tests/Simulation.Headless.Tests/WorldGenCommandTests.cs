@@ -13,7 +13,7 @@ namespace GlassWorld.Simulation.Headless.Tests;
 /// </summary>
 public sealed class WorldGenCommandTests : IDisposable
 {
-    private const string Seed7Hash = "8ee0a29fa9f44ab10a05be02b80a8909bde8fc5f942efedac99169ee20c0701c";
+    private const string Seed7Hash = "e8989b45d62df75a8e67051a5498a875b3eafa9f20f3832abb0923752b5b7c41";
     private static readonly string Content = ContentFolder.Find();
     private static readonly string[] Biomes = ["land"];
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "gw-worldgen-" + Guid.NewGuid().ToString("N"));

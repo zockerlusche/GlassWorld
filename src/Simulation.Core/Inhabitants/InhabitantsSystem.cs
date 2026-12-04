@@ -4,6 +4,7 @@ using GlassWorld.Simulation.Behaviour;
 using GlassWorld.Simulation.Objects;
 using GlassWorld.Simulation.Random;
 using GlassWorld.Simulation.State;
+using GlassWorld.Simulation.Time;
 
 namespace GlassWorld.Simulation.Inhabitants;
 
@@ -35,6 +36,18 @@ public sealed record WorldEvent(string Kind, long Tick, string InhabitantId, str
     /// (W1696); null for every other event.
     /// </summary>
     public string? Outcome { get; init; }
+
+    /// <summary>
+    /// A1735: the talk between two inhabitants a said event belongs to (the id of its dialogue job), so the
+    /// game groups its turns and the listener looks at the speaker; null for every other event.
+    /// </summary>
+    public string? Conversation { get; init; }
+
+    /// <summary>A1735: the number of this turn in its talk (1 = the first), with <see cref="Turns"/>; null outside a talk.</summary>
+    public int? Turn { get; init; }
+
+    /// <summary>A1735: how many turns the talk has (all that passed the core's checks); null outside a talk.</summary>
+    public int? Turns { get; init; }
 }
 
 /// <summary>
@@ -91,18 +104,63 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <summary>Event: an action finished and its effects applied.</summary>
     public const string ActionFinished = "action_finished";
 
+    /// <summary>D1105 H3: an inhabitant could not get its hands on a thing (detail: why).</summary>
+    public const string OutOfReach = "out_of_reach";
+
+    /// <summary>Detail of <see cref="OutOfReach"/>: the thing hangs above one's reach.</summary>
+    public const string TooHigh = "too_high";
+
+    /// <summary>D1105 H3: how high a thing hangs above the ground in centimetres (the map); null = all on the ground.</summary>
+    public Func<string, int>? AboveCm { get; set; }
+
+    /// <summary>Detail of <see cref="OutOfReach"/>: what one tried to climb gives no grip (D1105 H3b).</summary>
+    public const string TooSmooth = "too_smooth";
+
+    /// <summary>A1816 E10: why an action on a thing cannot start for its weight (the body stores), or null; null hook = never.</summary>
+    public Func<Inhabitant, string, WorldObject, string?>? LiftRefusal { get; set; }
+
+    /// <summary>A1816 E10: event - an inhabitant could not lift a thing (target = the thing, detail = why).</summary>
+    public const string CannotLift = "cannot_lift";
+
+    /// <summary>D1105 H3b: why an action on a thing cannot start (the body's climbing check), or null; null hook = never.</summary>
+    public Func<Inhabitant, string, WorldObject, string?>? ClimbRefusal { get; set; }
+
+    /// <summary>D1105 H3b: how much higher an inhabitant reaches a thing because it is up in that thing's crown; null = never.</summary>
+    public Func<Inhabitant, WorldObject, int>? UpCm { get; set; }
+
+    /// <summary>An inhabitant took a thing into its hand (AK1a).</summary>
+    public const string PickedUp = "picked_up";
+
+    /// <summary>An inhabitant put down the thing it held (AK1a).</summary>
+    public const string Dropped = "dropped";
+
+    /// <summary>An inhabitant put a thing on its body (K4).</summary>
+    public const string PutOn = "worn";
+
+    /// <summary>An inhabitant took off what it wore (K4).</summary>
+    public const string TakenOff = "taken_off";
+
     /// <summary>Event: an action was cancelled (target gone, or the action rests after repeats without effect).</summary>
     public const string ActionCancelled = "action_cancelled";
 
     /// <summary>Detail of <see cref="ActionFinished"/> when the run without effect reached the limit and the action now rests (W1696).</summary>
     public const string RepeatLimit = "repeat_limit";
 
+    /// <summary>A1727: detail of <see cref="ActionCancelled"/> - the target is in someone else's hand (AK1a); transient by the decider data.</summary>
+    public const string HeldByOther = "held_by_other";
+
     /// <summary>Detail of <see cref="ActionCancelled"/> for an action that rests after repeats without effect (W1696).</summary>
     public const string Resting = "resting";
 
     // The inhabitants by id for the look-up and in id order for every pass of a tick, hash and save.
     private readonly Dictionary<string, Inhabitant> _inhabitants = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _gaveWay = new(StringComparer.Ordinal); // A1795: who gave way this tick (view only)
     private readonly List<Inhabitant> _ordered = [];
+
+    // A1710: thoughts that came while their inhabitant slept, shown when it wakes (presentation, not state).
+    private readonly Dictionary<string, List<WorldEvent>> _heldThoughts = new(StringComparer.Ordinal);
+
+    private const string ThoughtKind = "thought";
 
     // Where everybody stood when the tick began, side by side in id order (not state): the passes over all
     // pairs at the start of a tick (being together, meeting, bonding) read these instead of every object.
@@ -145,6 +203,23 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         _gaits = gaits;
         _objects = objects;
         _ticksPerHour = ticksPerHour;
+
+        // A held or worn thing that is used up (eaten from the hand) or otherwise gone leaves the hand / the body free (AK1a, K4).
+        _objects.Removed += gone =>
+        {
+            foreach (var holder in _ordered)
+            {
+                if (holder.Held == gone.Id)
+                {
+                    holder.Held = null;
+                }
+
+                if (holder.Worn == gone.Id)
+                {
+                    holder.Worn = null;
+                }
+            }
+        };
         _isInhabitant = _inhabitants.ContainsKey;
         _needs = [.. model.Needs];
         _moods = [.. model.Moods];
@@ -202,6 +277,25 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             throw new InvalidDataException($"Event kind '{worldEvent.Kind}' is not in the event vocabulary (content/vocabulary/events.json).");
         }
 
+        // A1710 (D1112 #8): a sleeper neither speaks nor thinks aloud - the one gate for every source (a late
+        // answer, the night look-back, a conversation). What it decided stands; only the words are left out.
+        if (_model.Togetherness?.SilentWhileAsleep is { Count: > 0 } silent && silent.Contains(worldEvent.Kind)
+            && TryGet(worldEvent.InhabitantId, out var speaker) && IsAsleep(speaker))
+        {
+            // GW2 #455: the night look-back's thoughts are morning thoughts - the latest few wait for the waking.
+            if (worldEvent.Kind == ThoughtKind && _model.Togetherness.ThoughtsOnWaking is > 0 and var keep)
+            {
+                var held = _heldThoughts.TryGetValue(speaker.Id, out var list) ? list : _heldThoughts[speaker.Id] = [];
+                held.Add(worldEvent);
+                if (held.Count > keep)
+                {
+                    held.RemoveRange(0, held.Count - keep);
+                }
+            }
+
+            return;
+        }
+
         if (worldEvent.Tick != _eventsTick)
         {
             _events.Clear();
@@ -237,7 +331,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <param name="count">
     /// How many inhabitants the world starts with; null = those the data lists. See <see cref="StartersFor"/>.
     /// </param>
-    public void SpawnStartInhabitants(World world, IReadOnlyList<Position> positions, int? count = null)
+    /// <param name="design">
+    /// A1774: the start inhabitants the player designed, in start order (null = all drawn). The draws of traits, needs,
+    /// sex and appearance stay as without a design; names are drawn for the undesigned from the names not yet taken, so a
+    /// designed name can change which names the others get (review GW3 #598).
+    /// </param>
+    public void SpawnStartInhabitants(World world, IReadOnlyList<Position> positions, int? count = null, IReadOnlyList<State.StartInhabitantSpec>? design = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(positions);
@@ -260,12 +359,36 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
             var moods = _model.Moods.ToDictionary(m => m.Id, m => m.Baseline, StringComparer.Ordinal);
             var sex = starters[i].Sex == StartInhabitantSex.Female ? "female" : "male";
+
+            // A1774 (B2805): what the player designed replaces what was drawn (the draws stay, so the others keep theirs);
+            // character values as a share of the data's range, so they stay within the frame.
+            var own = design is not null && i < design.Count ? design[i] : null;
+            if (own?.Sex is "female" or "male")
+            {
+                sex = own.Sex;
+            }
+
+            foreach (var range in _model.Start.Traits)
+            {
+                if (own?.Traits is { } shares && shares.TryGetValue(range.Id, out var share))
+                {
+                    traits[range.Id] = range.Min + ((range.Max - range.Min) * Math.Clamp(share, 0.0, 1.0));
+                }
+            }
+
             var inhabitant = new Inhabitant(id, sex, starters[i].Group, positions[i], needs, moods, traits, _model.WillToLive.Start);
             if (Looks is { } looks)
             {
                 // Own stream, not kept among the world's streams: the record is drawn once and saved.
                 var place = ClothingAt?.Invoke(world, positions[i]) ?? ClothingContext.Unknown;
                 inhabitant.Appearance = Appearance.Draw(looks, RandomStreams.Create(world.Seed, $"inhabitant/{id}/appearance"), looks.StartAgeDays, sex, place);
+            }
+
+            // A designed name only in the shape of the name data (review GW3 #598: it reaches the AI prompts; a save or a
+            // later command line could carry anything) - otherwise one is drawn.
+            if (own?.Name?.Trim() is { } designedName && Content.ContentSet.IsProperName(designedName))
+            {
+                inhabitant.Name = designedName;
             }
 
             Add(inhabitant);
@@ -378,6 +501,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
     /// <summary>Routes on the island map (B2 R10); null on worlds without a map, where walking is straight.</summary>
     public Map.IRouteFinder? Routes { get; init; }
+
+    /// <summary>
+    /// A1498 (B2828): the nearest dry ground to a position within a distance - the position itself when it is dry, null when
+    /// there is none (or no map); set by the host from the map.
+    /// </summary>
+    public Func<Position, double, Position?>? DryGroundNear { get; set; }
 
     /// <summary>
     /// How far the inhabitants see right now (B2594: the weather lowers it; B5 adds the light); full sight
@@ -572,6 +701,17 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         return inhabitant.Activity is { RemainingTicks: null } activity ? _gaits.GaitFor(inhabitant, activity.Action) : null;
     }
 
+    /// <summary>
+    /// A1795 (Marcel W2242): whether the inhabitant stepped back this tick to give way on a narrow path (W1726). The
+    /// figure keeps facing the way it goes only then; any other walk backwards turns it round. A view of this tick,
+    /// not state: not saved, not hashed.
+    /// </summary>
+    public bool GaveWay(Inhabitant inhabitant)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        return _gaveWay.Contains(inhabitant.Id);
+    }
+
     /// <summary>Step part (<see cref="IStepProbe"/>): being together, first meetings and bonds of the tick.</summary>
     public const string PartMeeting = "inhabitants/meeting";
 
@@ -605,6 +745,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             _zs = new double[_ordered.Count];
         }
 
+        _gaveWay.Clear();
         for (var i = 0; i < _ordered.Count; i++)
         {
             var at = _ordered[i].Position;
@@ -613,6 +754,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             _zs[i] = at.Z;
         }
 
+        ReleaseHeldThoughts(world);
         var together = Together();
         Meet(world);
         Bond();
@@ -621,8 +763,16 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         {
             probe?.Enter(PartState);
             FadeImprints(world, inhabitant);
-            DecayNeeds(inhabitant);
+
+            // B5 R5/R6: how warm it feels now, for this tick's need rates and pace (derived from the state, no lag);
+            // the felt temperature is computed once for the level and the warmth need (review GW3 #435).
+            _keepFelt = true;
+            _feltOnce = null;
+            _levelNow = (inhabitant.Id, ComfortLevelOf(world, inhabitant));
+            DecayNeeds(world, inhabitant);
             FeelTheAir(world, inhabitant);
+            _keepFelt = false;
+            _feltOnce = null;
             if (together.Contains(inhabitant.Id))
             {
                 FillTogether(inhabitant, _model.Togetherness!);
@@ -655,6 +805,22 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
                 Separate(inhabitant);
                 probe?.Leave(PartSpacing);
+            }
+
+            GiveUpStuckWalk(world, inhabitant, planned, before);
+        }
+
+        // AK1a, K4: what an inhabitant holds or wears goes where it goes (the hand's height and the body are the look's).
+        foreach (var holder in _ordered)
+        {
+            if (holder.Held is { } held && !_objects.Move(held, holder.Position))
+            {
+                holder.Held = null;
+            }
+
+            if (holder.Worn is { } worn && !_objects.Move(worn, holder.Position))
+            {
+                holder.Worn = null;
             }
         }
     }
@@ -714,10 +880,91 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             && Walkable(from, back) && PathClear(mover, from, back))
         {
             mover.Position = back;
+            _gaveWay.Add(mover.Id);
             return;
         }
 
         mover.Position = part;
+    }
+
+    /// <summary>Detail of <see cref="ActionCancelled"/>: the walk came no closer for the data's minutes (A1751).</summary>
+    public const string Blocked = "blocked";
+
+    /// <summary>
+    /// A1751 (D1159): a walk that has come no closer to its destination for the data's stall_minutes is given up, so the
+    /// routine or the decider chooses anew. Four walkers jammed on a narrow way waited for each other seven days before:
+    /// keeping apart left none of them a step, and nothing ended a walk that did not get on. Only while stuck is anything
+    /// kept (the tick and the distance it stopped getting on at); getting stall_gain_m closer clears it.
+    /// </summary>
+    private void GiveUpStuckWalk(World world, Inhabitant inhabitant, Activity? planned, Position before)
+    {
+        if (Space is not { StallMinutes: > 0 } space || inhabitant.Activity is not { RemainingTicks: null } walk || planned is null
+            || walk.Action != planned.Action || walk.TargetId != planned.TargetId)
+        {
+            return;
+        }
+
+        // Along the route where there is one (review GW1 #485): a detour round a lake or a cliff gets on although it
+        // leads away from the destination for a while.
+        // A route found or searched anew this tick changes the measure: the count starts afresh (the first ticks of a
+        // walk on a map have no route yet, its route is longer than the straight line).
+        if ((planned.Route is null) != (walk.Route is null) || (walk.Route?.Count ?? 0) > (planned.Route?.Count ?? 0))
+        {
+            if (walk.StallSinceTick is not null)
+            {
+                inhabitant.Activity = walk with { StallSinceTick = null, StallFromM = null };
+            }
+
+            return;
+        }
+
+        var now = RemainingM(inhabitant.Position, walk.Route, walk.Destination);
+        var limit = (long)space.StallMinutes.Value * _ticksPerHour / 60;
+        var gain = space.StallGainM ?? 0;
+        if (walk.StallSinceTick is not { } since)
+        {
+            // A tick slower than the pace the data ask for (stall_gain_m over stall_minutes) starts the count; a
+            // walk that gets on as usual keeps nothing.
+            var was = RemainingM(before, planned.Route, walk.Destination);
+            if (was - now < gain / Math.Max(1, limit) && now > 1e-9)
+            {
+                inhabitant.Activity = walk with { StallSinceTick = world.Tick, StallFromM = was };
+            }
+
+            return;
+        }
+
+        if (now < (walk.StallFromM ?? now) - gain)
+        {
+            inhabitant.Activity = walk with { StallSinceTick = null, StallFromM = null };
+            return;
+        }
+
+        if (world.Tick - since >= limit)
+        {
+            Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, walk.Action, walk.TargetId) { Detail = Blocked });
+            inhabitant.Activity = null;
+        }
+    }
+
+    /// <summary>
+    /// A1751: the way still to go from a position - along the route's waypoints to the destination where there is a
+    /// route, else straight.
+    /// </summary>
+    internal static double RemainingM(Position from, IReadOnlyList<Position>? route, Position destination)
+    {
+        if (route is not { Count: > 0 })
+        {
+            return Distance(from, destination);
+        }
+
+        var total = Distance(from, route[0]);
+        for (var i = 1; i < route.Count; i++)
+        {
+            total += Distance(route[i - 1], route[i]);
+        }
+
+        return total + Distance(route[^1], destination);
     }
 
     /// <summary>Whether the inhabitant is on its way somewhere (an action without a running duration and a destination elsewhere).</summary>
@@ -874,7 +1121,10 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     {
         ArgumentNullException.ThrowIfNull(world);
         // Only in a night that began in this world: a new world starts at midnight, and nobody is sent to bed at once.
+        // A1711 (D1112 #4): only within the data's window from bedtime - after a whole night one wakes rested and
+        // is not sent back to bed; then only tiredness lies it down.
         return _model.Togetherness?.BedtimeAfterNightfallHours is { } hours && world.Calendar.MinutesSinceNightfall(world.Tick) is { } since && since >= hours * 60
+            && (_model.Togetherness.BedtimeWindowHours is not { } window || since < (hours + window) * 60)
             && world.Calendar.NightBeganInWorld(world.Tick);
     }
 
@@ -916,6 +1166,52 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     private static bool Asleep(Inhabitant inhabitant, Togetherness data) =>
         inhabitant.Activity is { RemainingTicks: not null } activity && string.Equals(activity.Action, data.SleepAction, StringComparison.Ordinal);
 
+    /// <summary>
+    /// A1710 (GW3 #455): the player's word wakes a sleeper - it answers awake. What it slept stays; the sleep ends
+    /// as when a need wakes it (action_cancelled, detail woken_by_player).
+    /// </summary>
+    public void WakeForPlayer(World world, Inhabitant inhabitant)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        if (!IsAsleep(inhabitant))
+        {
+            return;
+        }
+
+        Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, inhabitant.Activity!.Action, null) { Detail = WokenByPlayer });
+        inhabitant.Activity = null;
+    }
+
+    /// <summary>Detail of the action_cancelled event when the player's word wakes a sleeper (A1710).</summary>
+    public const string WokenByPlayer = "woken_by_player";
+
+    // In inhabitant order: the thoughts held for one that is awake now come, oldest first, at this tick.
+    private void ReleaseHeldThoughts(World world)
+    {
+        if (_heldThoughts.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var inhabitant in _ordered)
+        {
+            if (_heldThoughts.TryGetValue(inhabitant.Id, out var held) && !IsAsleep(inhabitant))
+            {
+                _heldThoughts.Remove(inhabitant.Id);
+                foreach (var thought in held)
+                {
+                    Report(thought with { Tick = world.Tick });
+                }
+            }
+        }
+
+        foreach (var gone in _heldThoughts.Keys.Where(id => !TryGet(id, out _)).ToList())
+        {
+            _heldThoughts.Remove(gone);
+        }
+    }
+
     /// <summary>Togetherness fills its need by the data's rate per hour, never above the cap (TL #20190).</summary>
     private void FillTogether(Inhabitant inhabitant, Togetherness data)
     {
@@ -925,13 +1221,66 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         }
     }
 
-    private void DecayNeeds(Inhabitant inhabitant)
+    /// <summary>
+    /// B2773 (GW1 #26014): whether all conditions of a need's decay_when hold for an inhabitant now - the day phase,
+    /// nobody else within alone_m (inhabitants in their fixed order), no shelter near (<see cref="Sheltered"/>).
+    /// </summary>
+    // The day phases of each decay_when, read once (review GW5 #451: no text compare per inhabitant and tick).
+    private readonly Dictionary<NeedDecayWhen, HashSet<DayPhase>> _phasesOf = [];
+
+    private HashSet<DayPhase> PhasesOf(NeedDecayWhen when)
+    {
+        if (!_phasesOf.TryGetValue(when, out var phases))
+        {
+            phases = [.. Enum.GetValues<DayPhase>().Where(p => when.DayPhases!.Contains(p.ToString().ToLowerInvariant(), StringComparer.Ordinal))];
+            _phasesOf[when] = phases;
+        }
+
+        return phases;
+    }
+
+    private bool Holds(World world, Inhabitant inhabitant, NeedDecayWhen when)
+    {
+        ArgumentNullException.ThrowIfNull(when);
+        if (when.DayPhases is { Count: > 0 } && !PhasesOf(when).Contains(world.Now.Phase))
+        {
+            return false;
+        }
+
+        if (when.AloneM is { } alone)
+        {
+            foreach (var other in _ordered)
+            {
+                if (!ReferenceEquals(other, inhabitant) && DistanceSquared(other.Position, inhabitant.Position) <= alone * alone)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return when.Unsheltered != true || Sheltered?.Invoke(inhabitant) != true;
+    }
+
+    private void DecayNeeds(World world, Inhabitant inhabitant)
     {
         foreach (var need in _needs)
         {
             if (inhabitant.Needs.TryGetValue(need.Id, out var value))
             {
-                inhabitant.Needs[need.Id] = Math.Clamp(value - PerTick(need.DecayPerHour), 0.0, 1.0);
+                // B2773: under the data's conditions the need falls by its own rate instead (safety alone at night);
+                // where they do not hold it may recover (by day, in company, under shelter).
+                if (need.DecayWhen is { } when)
+                {
+                    var holds = Holds(world, inhabitant, when);
+                    inhabitant.Needs[need.Id] = holds
+                        ? Math.Clamp(value - PerTick(when.PerHour * NeedFactor(inhabitant, need.Id)), 0.0, 1.0)
+                        : when.RecoverPerHour is { } recover
+                            ? Math.Clamp(value + PerTick(recover), 0.0, 1.0)
+                            : Math.Clamp(value - PerTick(need.DecayPerHour * NeedFactor(inhabitant, need.Id)), 0.0, 1.0);
+                    continue;
+                }
+
+                inhabitant.Needs[need.Id] = Math.Clamp(value - PerTick(need.DecayPerHour * NeedFactor(inhabitant, need.Id)), 0.0, 1.0);
             }
         }
 
@@ -1001,7 +1350,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 : driver.Need is { } needId && inhabitant.Needs.TryGetValue(needId, out var need) && need < (driver.Below ?? 0);
             if (acts && inhabitant.Moods.TryGetValue(driver.Mood, out var mood))
             {
-                inhabitant.Moods[driver.Mood] = Math.Clamp(mood + PerTick(driver.DeltaPerHour), 0.0, 1.0);
+                // A2049: a trait scales how strongly (a brave one fears less, a patient one is frustrated less).
+                inhabitant.Moods[driver.Mood] = Math.Clamp(mood + PerTick(driver.DeltaPerHour * TraitFactor.Product(driver.ByTrait, inhabitant.Traits)), 0.0, 1.0);
             }
         }
     }
@@ -1044,6 +1394,18 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
     /// <summary>Reason of a sleep cut short because a pressing need fell below its neglect threshold (B2681, W1938).</summary>
     public const string WokenByNeed = "woken_by_need";
+
+    /// <summary>Reason of a sleep ended by day because the sleeper is rested (B2778, A1711).</summary>
+    public const string WokenRested = "woken_rested";
+
+    /// <summary>Event: its own doing tested a tip of the voice (target = type, detail = property/proven|failed; A1536).</summary>
+    public const string VoiceTested = "voice_tested";
+
+    /// <summary>Detail of <see cref="VoiceTested"/>: the tip was true.</summary>
+    public const string VoiceProven = "proven";
+
+    /// <summary>Detail of <see cref="VoiceTested"/>: the tip was false.</summary>
+    public const string VoiceFailed = "failed";
 
     /// <summary>
     /// Whether an answer of the decider has gone stale by neglect (the one definition, F5275 B): a need of the
@@ -1138,6 +1500,14 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
             target = resolved.Thing;
             listener = resolved.Inhabitant;
+
+            // AK1a: a thing in someone else's hand is no target (others see it, but cannot act on it).
+            if (target is not null && _objects.HeldBy(target.Id) is { } holder && holder != inhabitant.Id)
+            {
+                Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = HeldByOther });
+                inhabitant.Activity = null;
+                return;
+            }
         }
 
         if (listener is not null && activity.RemainingTicks is null && IsAsleep(listener))
@@ -1180,6 +1550,15 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 return;
             }
 
+            // A1498 (B2828): nobody lies down in the water - one about to sleep on a wet cell goes to dry ground first.
+            if (target is null && listener is null && string.Equals(activity.Action, _model.Togetherness?.SleepAction, StringComparison.Ordinal)
+                && _model.Togetherness?.DryGroundWithinM is { } within && DryGroundNear?.Invoke(inhabitant.Position, within) is { } dry
+                && dry != inhabitant.Position)
+            {
+                inhabitant.Activity = activity with { Destination = dry, Route = null };
+                return;
+            }
+
             if (listener is not null && !seen)
             {
                 // Arrived where it last saw the other, who is not there any more: nothing to say to nobody.
@@ -1192,6 +1571,45 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             {
                 // B2687: the rule checker at the start - the partner thing must still lie within reach.
                 Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = PartnerGone });
+                inhabitant.Activity = null;
+                return;
+            }
+
+            // D1105 H3: hands on a thing that hangs above one's reach - the rule checker says why, never how.
+            // D1105 H3b: climbing what is too smooth fails honestly as well (why, never how).
+            // A1816 E10: a thing heavier than the inhabitant can lift - a cancelled try with its reason, counted like a use without
+            // effect (the action rests on that thing after repeats); what it makes of it is its own.
+            if (target is not null && LiftRefusal?.Invoke(inhabitant, activity.Action, target) is { } heavy)
+            {
+                Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, target.Id) { Detail = heavy });
+                Report(new WorldEvent(CannotLift, world.Tick, inhabitant.Id, activity.Action, target.Id) { TargetType = target.TypeId, Detail = heavy });
+                CountRepeat(world, inhabitant, activity, changed: false);
+                inhabitant.Activity = null;
+                return;
+            }
+
+            if (target is not null && ClimbRefusal?.Invoke(inhabitant, activity.Action, target) is { } refused)
+            {
+                Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, target.Id) { Detail = refused });
+                Report(new WorldEvent(OutOfReach, world.Tick, inhabitant.Id, activity.Action, target.Id) { TargetType = target.TypeId, Detail = refused });
+                CountRepeat(world, inhabitant, activity, changed: false);
+                inhabitant.Activity = null;
+                return;
+            }
+
+            // Up in a crown (H3b) the reach grows by the height climbed, for the things of that crown.
+            if (target is not null && _model.Reach is { } reach && AboveCm?.Invoke(target.Id) is { } above
+                && above > reach.HeightCm + (UpCm?.Invoke(inhabitant, target) ?? 0)
+                && reach.Actions.Contains(activity.Action, StringComparer.Ordinal))
+            {
+                // A cancelled try as every other (review GW3 #471: building frees its pending thing, the repeat rest
+                // counts it), and the reason as its own event for memory and ideas.
+                Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, target.Id) { Detail = TooHigh });
+                Report(new WorldEvent(OutOfReach, world.Tick, inhabitant.Id, activity.Action, target.Id) { TargetType = target.TypeId, Detail = TooHigh });
+
+                // A try out of reach changes nothing, like a use without effect (W1696): tried again and again, the
+                // action rests on that thing for the data's hours - the routine chose the same high apple every minute.
+                CountRepeat(world, inhabitant, activity, changed: false);
                 inhabitant.Activity = null;
                 return;
             }
@@ -1237,9 +1655,37 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 inhabitant.Activity = null;
                 return;
             }
+
+            // B2778 (A1711): by day a sleeper wakes once rested - a nap is not the whole night's sleep; and after the
+            // data's nap hours at most, rested or not (A1498, B2828: Kira slept six hours of the afternoon at 81 %) - only a
+            // sleep that began by day is a nap: the night's sleep is not cut at dawn (A1798's earlier sunrise showed it).
+            var sleptTicks = timingNow.DurationTicks - activity.RemainingTicks.Value;
+            if (IsAsleep(inhabitant) && sleptTicks >= timingNow.WakeAfterTicks
+                && _model.Togetherness?.WakeRested is { } rested && world.Calendar.MinutesSinceNightfall(world.Tick) is null
+                && ((inhabitant.Needs.TryGetValue(rested.Need, out var slept) && slept >= rested.At)
+                    || (rested.MaxNapHours is { } nap && sleptTicks >= (long)Math.Round(nap * _ticksPerHour)
+                    && world.Calendar.MinutesSinceNightfall(Math.Max(0, world.Tick - sleptTicks)) is null)))
+            {
+                Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, null) { Detail = WokenRested });
+                inhabitant.Activity = null;
+                return;
+            }
         }
 
         var remaining = activity.RemainingTicks.Value - 1;
+        if (remaining <= 0 && _model.Togetherness is { SleepThroughNight: true } && IsAsleep(inhabitant)
+            && world.Calendar.MinutesSinceNightfall(world.Tick) is not null)
+        {
+            // B2778 (A1711): the night's sleep lasts until morning - the day wakes it (or a pressing need).
+            remaining = 1;
+        }
+
+        if (remaining <= 0 && KeepsSheltering(world, inhabitant, activity, target))
+        {
+            // A1793 (D1192 #7): taking shelter lasts while the rain or the cold lasts - one action, not short pieces.
+            remaining = timingNow.DurationTicks;
+        }
+
         if (remaining > 0)
         {
             inhabitant.Activity = activity with { RemainingTicks = remaining };
@@ -1298,7 +1744,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             && Distance(r.Place, inhabitant.Position) <= repetition.SamePlaceM
             ? r with { Count = r.Count + 1 }
             : new RepeatRun(activity.Action, activity.TargetId, inhabitant.Position, 1);
-        if (run.Count < repetition.MaxRepeatsWithoutEffect)
+        // A2049: a patient one tries more often before the action rests (the data's curve; at least once).
+        var most = Math.Max(1, (int)Math.Round(repetition.MaxRepeatsWithoutEffect * TraitFactor.Of(repetition.RepeatsByTrait, inhabitant.Traits)));
+        if (run.Count < most)
         {
             inhabitant.Repeat = run;
             return false;
@@ -1569,12 +2017,16 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         // The options as the brain makes them, not sorted: the best one that the rules below let through is
         // looked for (UtilityBrain.Compare is the order a sorted list would have), and a rule is asked only
         // about an option that would be the best so far.
+        _scoring.Feels = Feels;
         var options = _brain.Candidates(inhabitant, perceived, givenUp, searching, _brain.AimsAtInhabitants ? InSight(inhabitant) : null, _scoring);
         if (RuntimeNeeds is { Added.Count: > 0 } runtime)
         {
             // A1372: the needs inventions brought, for the things of their type in sight (data: runtime_need).
             _brain.AddRuntimeNeeds(inhabitant, perceived, runtime.Added, options);
         }
+
+        // A1744: under a shelter in rain or cold, what leads out of it weighs less (body data).
+        WeighLeavingShelter(world, inhabitant, options);
 
 
         // W1696: an action resting after repeats without effect is not chosen, and nothing is done in its
@@ -1731,6 +2183,14 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     }
 
     /// <summary>
+    /// A1790: how far short of a route's last point the walker may stop - so that it is still within reach of the
+    /// destination. The last point is the destination itself (the full reach), or a point in front of a trunk or a rock
+    /// the walk goes to (less by how far that point lies from it).
+    /// </summary>
+    private static double LastStop(IReadOnlyList<Position> route, Position destination, double reach) =>
+        route.Count > 0 ? Math.Max(0, reach - Distance(route[^1], destination)) : reach;
+
+    /// <summary>
     /// Walks along the route to the destination (B2 R10): the route is searched once when the walk starts
     /// and kept in the activity (saved and hashed, so a loaded game walks on identically); speed follows
     /// the ground (shallow water, slopes). No route: the action is cancelled with the reason.
@@ -1760,7 +2220,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         }
 
         var budget = StepOf(inhabitant) * routes.SpeedFactor(from);
-        var (position, ahead, arrived) = Step(inhabitant, from, route, budget, reach, routes);
+        var (position, ahead, arrived) = Step(inhabitant, from, route, budget, LastStop(route, destination, reach), routes);
         if (OnWalkableGround(routes, from) && !routes.Connected(from, position))
         {
             if (kept)
@@ -1770,7 +2230,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                     return false;
                 }
 
-                (position, ahead, arrived) = Step(inhabitant, from, route, budget, reach, routes);
+                (position, ahead, arrived) = Step(inhabitant, from, route, budget, LastStop(route, destination, reach), routes);
             }
 
             if (!routes.Connected(from, position))
@@ -1912,7 +2372,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     }
 
     /// <summary>Metres the inhabitant walks this tick on flat ground, by its gait (data, F5264).</summary>
-    private double StepOf(Inhabitant inhabitant) => _gaits.MetresPerTick(GaitOf(inhabitant) ?? _gaits.Data.DefaultGait);
+    // B5 R6: the comfort pace applies to the inhabitant being updated in this tick (Act runs in that loop); asked for
+    // anyone else (planning a route budget outside the loop) the pace factor is 1 (review GW3 #435).
+    private double StepOf(Inhabitant inhabitant) => _gaits.MetresPerTick(GaitOf(inhabitant) ?? _gaits.Data.DefaultGait) * PaceFactor(inhabitant);
 
     private static double Distance(Position a, Position b) => Math.Sqrt(((b.X - a.X) * (b.X - a.X)) + ((b.Z - a.Z) * (b.Z - a.Z)));
 
@@ -1948,8 +2410,11 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             {
                 // B2594: a thing the inhabitant has used and that is still there is a place it knows, like
                 // one it has looked at: it finds its way back to it when the weather hides it.
-                inhabitant.RememberPlace(target.Id, new PlaceMemory(target.TypeId, target.Position, world.Tick), memory.PlaceMemoryMax);
+                inhabitant.RememberPlace(target.Id, new PlaceMemory(target.TypeId, target.Position, world.Tick), PlaceMemoryMax(memory, inhabitant));
             }
+
+            // Only a thing the data let it take (a rule of the action fits its truth, e.g. portable) goes into the hand.
+            changed |= (applying.Count > 0 || _actions.Timing(activity.Action) is { Releases: true } or { Unwears: true }) && HoldOrRelease(world, inhabitant, activity.Action, target);
 
             if (activity.Partners is { Count: > 0 })
             {
@@ -1961,6 +2426,62 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         }
 
         return changed;
+    }
+
+    /// <summary>
+    /// AK1a (D1046 v2): an action whose timing holds takes its target into the free hand - a thing nobody holds that is
+    /// still there; one whose timing releases puts the held thing down at the inhabitant's feet. The data say which action
+    /// does what; the code names none.
+    /// </summary>
+    private bool HoldOrRelease(World world, Inhabitant inhabitant, string action, WorldObject target)
+    {
+        var timing = _actions.Timing(action);
+        if (timing.Holds && inhabitant.Held is null && _objects.HeldBy(target.Id) is null && _objects.TryGet(target.Id, out _))
+        {
+            inhabitant.Held = target.Id;
+            _objects.SetHeld(target.Id, inhabitant.Id);
+            _objects.Move(target.Id, inhabitant.Position);
+            Report(new WorldEvent(PickedUp, world.Tick, inhabitant.Id, action, target.Id) { TargetType = target.TypeId });
+            return true;
+        }
+
+        // K4 (B2752): wearing works like holding - one thing on the body, nobody else's; a thing in its own hand may go on.
+        var on = _objects.HeldBy(target.Id);
+        if (timing.Wears && inhabitant.Worn is null && (on is null || (on == inhabitant.Id && inhabitant.Held == target.Id))
+            && _objects.TryGet(target.Id, out _))
+        {
+            if (inhabitant.Held == target.Id)
+            {
+                inhabitant.Held = null;
+            }
+
+            inhabitant.Worn = target.Id;
+            _objects.SetHeld(target.Id, inhabitant.Id);
+            _objects.Move(target.Id, inhabitant.Position);
+            Report(new WorldEvent(PutOn, world.Tick, inhabitant.Id, action, target.Id) { TargetType = target.TypeId });
+            return true;
+        }
+
+        if (timing.Unwears && inhabitant.Worn == target.Id)
+        {
+            inhabitant.Worn = null;
+            _objects.SetHeld(target.Id, null);
+            _objects.Move(target.Id, inhabitant.Position);
+            Report(new WorldEvent(TakenOff, world.Tick, inhabitant.Id, action, target.Id) { TargetType = target.TypeId });
+            return true;
+        }
+
+        if (timing.Releases && inhabitant.Held == target.Id)
+        {
+            inhabitant.Held = null;
+            _objects.SetHeld(target.Id, null);
+            _objects.Move(target.Id, inhabitant.Position);
+            RememberPutDown(world, inhabitant, target);
+            Report(new WorldEvent(Dropped, world.Tick, inhabitant.Id, action, target.Id) { TargetType = target.TypeId });
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -2045,6 +2566,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 BondByProof(inhabitant, teller, old.Value == truth);
             }
 
+            // A1536 (B6 R20): a tip of the voice that its own doing tested - proven or not; the conversation weighs it.
+            if (known && old.Source == KnowledgeSources.Voice)
+            {
+                Report(new WorldEvent(VoiceTested, tick, inhabitant.Id, action, typeId) { Detail = property + "/" + (old.Value == truth ? VoiceProven : VoiceFailed) });
+            }
+
             var confidence = Math.Max(knowledge.ExperiencedConfidence, known && old.Value == truth && old.Source == KnowledgeSources.Experienced ? old.Confidence : 0);
             inhabitant.Beliefs.Set(typeId, property, truth, confidence, KnowledgeSources.Experienced, null, tick);
             if (!known || old.Value != truth || old.Source != KnowledgeSources.Experienced)
@@ -2108,7 +2635,44 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             }
         }
 
-        inhabitant.RememberPlace(target.Id, new PlaceMemory(typeId, target.Position, world.Tick), looking.PlaceMemoryMax);
+        inhabitant.RememberPlace(target.Id, new PlaceMemory(typeId, target.Position, world.Tick), PlaceMemoryMax(looking, inhabitant));
+    }
+
+    /// <summary>A2049 (B2540): how many places the inhabitant keeps in mind - the data's number times its trait factor, at least 1.</summary>
+    private static int PlaceMemoryMax(KnowledgeLooking looking, Inhabitant inhabitant) =>
+        Math.Max(1, (int)Math.Round(looking.PlaceMemoryMax * TraitFactor.Of(looking.PlaceMemoryMaxByTrait, inhabitant.Traits)));
+
+    /// <summary>
+    /// A2049 (B2540): where it put a thing down it remembers - with the data's chance times its trait factor, rolled from the
+    /// seed, the inhabitant and the tick (no stream). An untidy one may lose track of what it laid down; it finds it again
+    /// only by seeing it.
+    /// </summary>
+    private void RememberPutDown(World world, Inhabitant inhabitant, WorldObject thing)
+    {
+        if (Knowledge?.Looking is not { PutDownRemembered: { } rule } looking)
+        {
+            return;
+        }
+
+        var chance = Math.Clamp(rule.Chance * TraitFactor.Of(rule.ByTrait, inhabitant.Traits), 0, 1);
+        if (Roll(world.Seed, "put_down|" + inhabitant.Id + "|" + thing.Id, world.Tick) < chance)
+        {
+            inhabitant.RememberPlace(thing.Id, new PlaceMemory(thing.TypeId, inhabitant.Position, world.Tick), PlaceMemoryMax(looking, inhabitant));
+        }
+    }
+
+    /// <summary>A number in 0..1 from the world seed, a key and a tick (FNV-1a; no random stream used).</summary>
+    private static double Roll(ulong seed, string key, long tick)
+    {
+        var text = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{seed}|{key}|{tick}");
+        var hash = 14695981039346656037UL;
+        foreach (var c in text)
+        {
+            hash ^= c;
+            hash *= 1099511628211UL;
+        }
+
+        return (hash >> 11) * (1.0 / (1UL << 53));
     }
 
     /// <summary>Whether the inhabitant has looked at a type: it believes something about a visible property of it.</summary>
@@ -2136,9 +2700,10 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     }
 
     /// <summary>
-    /// Learning names on a first meeting (W1698, data: knowledge.naming): the listener learns the asker's
-    /// name; the asker learns the listener's unless the listener is busy with an urgent need (a need below
-    /// busy_need_below). One name_learned event per learner.
+    /// Learning names on a first meeting (W1698, data: knowledge.naming): each side learns the other's name unless
+    /// the one who would tell it is busy with an urgent need - one rule for both, the levels are data
+    /// (A1532, D763 F2: the listener by busy_need_below, the asker by asker_busy_need_below, omitted = never busy).
+    /// One name_learned event per learner.
     /// </summary>
     private void Introduce(World world, Inhabitant asker, Inhabitant listener, string action)
     {
@@ -2147,8 +2712,13 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             return;
         }
 
-        Learn(world, listener, asker, action);
-        if (!listener.Needs.Values.Any(v => v < naming.BusyNeedBelow))
+        static bool Busy(Inhabitant teller, double? below) => below is { } level && teller.Needs.Values.Any(v => v < level);
+        if (!Busy(asker, naming.AskerBusyNeedBelow))
+        {
+            Learn(world, listener, asker, action);
+        }
+
+        if (!Busy(listener, naming.BusyNeedBelow))
         {
             Learn(world, asker, listener, action);
         }
@@ -2170,20 +2740,23 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     public static bool HasPurpose(KnowledgeSettings knowledge, Inhabitant asker, Inhabitant other, string action)
     {
         ArgumentNullException.ThrowIfNull(knowledge);
-        return HasPurpose(knowledge, asker, other, action, MeetingOptionOf(knowledge, action), out _);
+        return HasPurpose(knowledge, asker, other, action, MeetingOptionsOf(knowledge, action), out _);
     }
 
-    /// <summary>The meeting option of the knowledge data for an action, or null when it is none.</summary>
-    internal static KnowledgeMeetingOption? MeetingOptionOf(KnowledgeSettings knowledge, string action) =>
-        knowledge.Meeting?.Options.FirstOrDefault(o => string.Equals(o.Action, action, StringComparison.Ordinal));
+    /// <summary>
+    /// The meeting options of the knowledge data for an action, or null when it has none. An action may have several
+    /// (A1726: approach a stranger, or someone when cold); it is offered while any of them holds.
+    /// </summary>
+    internal static IReadOnlyList<KnowledgeMeetingOption>? MeetingOptionsOf(KnowledgeSettings knowledge, string action) =>
+        knowledge.Meeting?.Options.Where(o => string.Equals(o.Action, action, StringComparison.Ordinal)).ToList() is { Count: > 0 } of ? of : null;
 
     /// <summary>
     /// <see cref="HasPurpose(KnowledgeSettings, Inhabitant, Inhabitant, string)"/> for whoever asks about one
     /// action towards several others (the options of a request): the action's meeting option is looked up
-    /// once by the caller (<see cref="MeetingOptionOf"/>), and the belief a passing action would carry is
+    /// once by the caller (<see cref="MeetingOptionsOf"/>), and the belief a passing action would carry is
     /// handed back, so it need not be looked for a second time.
     /// </summary>
-    internal static bool HasPurpose(KnowledgeSettings knowledge, Inhabitant asker, Inhabitant other, string action, KnowledgeMeetingOption? meeting, out (string TypeId, string PropertyId, Belief Belief)? passable)
+    internal static bool HasPurpose(KnowledgeSettings knowledge, Inhabitant asker, Inhabitant other, string action, IReadOnlyList<KnowledgeMeetingOption>? meeting, out (string TypeId, string PropertyId, Belief Belief)? passable)
     {
         ArgumentNullException.ThrowIfNull(knowledge);
         ArgumentNullException.ThrowIfNull(asker);
@@ -2191,7 +2764,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         passable = null;
         if (meeting is not null)
         {
-            return Offered(knowledge, meeting, asker, other);
+            return meeting.Any(option => Offered(knowledge, option, asker, other));
         }
 
         if (knowledge.Naming is { } naming && string.Equals(naming.Action, action, StringComparison.Ordinal))
@@ -2224,11 +2797,14 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         var trust = listener.Relationships.Get(teller.Id, Start(knowledge)).Trust;
         (string TypeId, string PropertyId, Belief Belief)? best = null;
+
+        // A2049: a kind teller passes on what it is less sure of (the data's curve for this action; how readily, not what).
+        var least = knowledge.MinTellerConfidence * TraitFactor.Of(rule.ConfidenceByTrait, teller.Traits);
         var beliefs = teller.Beliefs.Ordered;
         for (var i = 0; i < beliefs.Count; i++)
         {
             var b = beliefs[i];
-            if (b.Belief.Confidence < knowledge.MinTellerConfidence
+            if (b.Belief.Confidence < least
                 || (rule.Properties.Count > 0 && !rule.Properties.Contains(b.PropertyId))
                 || (rule.Value is { } value && b.Belief.Value != value)
                 || (listener.Beliefs.TryGet(b.TypeId, b.PropertyId, out var own)

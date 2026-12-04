@@ -10,6 +10,33 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import common_schema
 
+
+class FigureComfort(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    level: str = Field(
+        ...,
+        description='Comfort level (vocabulary comfort_level).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    gesture: str | None = Field(
+        None,
+        description='Id of a gesture of gestures; missing = none.',
+        pattern='^[a-z][a-z0-9_]*$',
+    )
+    shiver_m: float | None = Field(
+        None,
+        description='Amplitude of the shiver of the body, metres for a figure of size 1; missing or 0 = none.',
+        ge=0.0,
+        le=0.02,
+    )
+    shiver_hz: float | None = Field(
+        None, description='How fast it shivers.', ge=1.0, le=20.0
+    )
+
+
 type Action = Annotated[str, Field(..., pattern='^[a-z][a-z0-9_]*$')]
 
 
@@ -37,9 +64,9 @@ class FigureGesture(BaseModel):
     )
     actions: list[Action] = Field(
         ...,
-        description='Core actions the gesture shows (vocabulary actions).',
+        description='Core actions the gesture shows (vocabulary actions). Empty = it shows only through comfort (A1729), never for an action.',
         max_length=16,
-        min_length=1,
+        min_length=0,
     )
     reach: list[ReachItem] | None = Field(
         None,
@@ -67,6 +94,10 @@ class FigureGesture(BaseModel):
         description='Real seconds from the start point to the head.',
         ge=0.0,
         le=10.0,
+    )
+    steady: bool | None = Field(
+        None,
+        description='A1785: once risen the gesture holds as long as it is shown (carrying) - no lowering, no rest; missing = it cycles.',
     )
     hold_s: float = Field(
         ...,
@@ -106,6 +137,18 @@ class FigureGesture(BaseModel):
         description="Where the elbow points, relative to the figure's root (metres, figure frame), for the right arm.",
         max_length=3,
         min_length=3,
+    )
+    tap_hz: float | None = Field(
+        None,
+        description='A1542: while it holds, the hand taps (knocking at the glass) about this often per second - rounded to whole taps over hold_s, so it ends where it began; missing = it holds still.',
+        gt=0.0,
+        le=8.0,
+    )
+    tap_m: float | None = Field(
+        None,
+        description='How far the hand draws back for a tap (metres for a figure of size 1, along the facing).',
+        ge=0.0,
+        le=0.1,
     )
 
 
@@ -430,6 +473,18 @@ class FigureGreeting(BaseModel):
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
+    talk_per_char_s: float | None = Field(
+        None,
+        description='A1802 (Marcel W2245): the mouth moves this long per character of a spoken sentence, at least talk_s and at most talk_max_s. Omitted = always talk_s. Placeholder value (TL).',
+        gt=0.0,
+        le=1.0,
+    )
+    talk_max_s: float | None = Field(
+        None,
+        description='A1802: the longest the mouth moves for one sentence (seconds). Omitted = no limit beyond the sentence.',
+        gt=0.0,
+        le=30.0,
+    )
 
 
 class Color1(StrEnum):
@@ -502,6 +557,43 @@ class FigureCrownFade(BaseModel):
         description='While the camera is at most this far from what it looks at (following, a spot the player looks at), crowns between it and that spot on the ground fade too, so a thing under a tree is seen (A1599, finding D855). Omitted = only figures keep crowns faded; the wide view keeps its trees.',
         ge=0.0,
         le=200.0,
+    )
+
+
+class Face(StrEnum):
+    smile = 'smile'
+    sad = 'sad'
+    surprised = 'surprised'
+
+
+class Brow(StrEnum):
+    raise_ = 'raise'
+    frown = 'frown'
+
+
+class FigureMoodFace(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    mood: str = Field(
+        ...,
+        description='Mood id (vocabulary moods).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    face: Face = Field(..., description='Mouth shape of the figure model.')
+    weight: float = Field(
+        ...,
+        description='How strongly the shape shows (0..1): a resting face, not a grimace.',
+        ge=0.0,
+        le=1.0,
+    )
+    shows_from: float = Field(
+        ..., description='The mood shows from this value (0..1).', ge=0.0, le=1.0
+    )
+    brow: Brow | None = Field(
+        None,
+        description='A1802 (GW1 #553): the brows that go with this mood - raise (surprise, worry) or frown (anger, frustration), at the same weight as the mouth. Omitted = brows stay.',
     )
 
 
@@ -633,17 +725,17 @@ class LookFigures(BaseModel):
         gt=0.0,
         le=5.0,
     )
+    wet_shade: float | None = Field(
+        None,
+        description='A1385 (B5-8): how dark the clothes and hair of a fully wet figure look (1 = as dry); between dry and fully wet in steps of the wetness. Skin and eyes stay. Omitted = wetness does not show. Placeholder value (TL).',
+        ge=0.3,
+        le=1.0,
+    )
     turn_rate_deg_s: float = Field(
         ...,
         description='How fast a figure turns towards where it walks, in degrees per real second.',
         gt=0.0,
         le=3600.0,
-    )
-    turn_back_after_steps: int | None = Field(
-        None,
-        description='A walking figure whose step points backwards (more than 90 degrees from its facing, e.g. when it gives way on a narrow path, W1726) turns round only from this many such steps in a row; a step forward in between resets the count, a first step after standing turns at once. Absent = 1 (every step turns the figure).',
-        ge=1,
-        le=1000,
     )
     gait_time_scale: GaitTimeScale = Field(
         ...,
@@ -670,6 +762,11 @@ class LookFigures(BaseModel):
         description='Arm gestures over the running pose (D958 D2): the first gesture whose action and reach fit the shown action clip moves the arms by two-bone IK. Frame, not outcome: the core says what is done, this only shows it.',
         max_length=32,
     )
+    comfort: list[FigureComfort] | None = Field(
+        None,
+        description="A1729 (A1379 rest): how a comfort level shows on the figure while it stands idle or walks - a gesture of gestures (arms to the body when cold, a hand to the forehead when hot) and a slight shiver. Never over an action's own gesture, never while it works or lies. Calm values (B2466); absent = nothing.",
+        max_length=8,
+    )
     sitting: FigureSitting = Field(
         ...,
         description='Seated clips only sit on something (W1688): on a seat object near the figure the hips go to its seat height; elsewhere the figure sits on the ground with straightened legs, never in the air.',
@@ -689,4 +786,15 @@ class LookFigures(BaseModel):
     crown_fade: FigureCrownFade = Field(
         ...,
         description='Tree crowns between the camera and the followed inhabitant fade semi-transparent (W1689).',
+    )
+    mood_faces: list[FigureMoodFace] | None = Field(
+        None,
+        description="A1802 (Marcel W2245): the resting face by mood - the mood furthest above its 'shows_from' shows its mouth shape ('smile', 'sad', 'surprised') at 'weight' (0..1) while no expression or talking shows and the figure is awake. Omitted = a neutral face. Placeholder values (TL).",
+        max_length=10,
+    )
+    mood_face_hold: float | None = Field(
+        None,
+        description='A1802 (review GW5 #547): a resting face once shown holds until its mood falls this far below its shows_from, so a mood hovering at the threshold does not switch it on and off. Omitted = 0. Placeholder value (TL).',
+        ge=0.0,
+        le=0.5,
     )

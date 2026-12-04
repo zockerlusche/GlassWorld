@@ -41,6 +41,12 @@ public sealed record InhabitantSnapshot(
     public string? Gait { get; init; }
 
     /// <summary>
+    /// A1795: the inhabitant stepped back this tick to give way on a narrow path (W1726); its figure keeps facing the
+    /// way it goes. Any other step backwards turns the figure round. Read-only view, not part of the state hash.
+    /// </summary>
+    public bool GivingWay { get; init; }
+
+    /// <summary>
     /// What an action aimed at another inhabitant is about (object type id of the belief it would pass on),
     /// null otherwise; the inhabitant list says "shows Toma the spring water" with it (W1687).
     /// </summary>
@@ -60,6 +66,34 @@ public sealed record InhabitantSnapshot(
     /// (W1698); null only if it has none. Read-only copy for the presentation, not part of the state hash.
     /// </summary>
     public string? Name { get; init; }
+
+    /// <summary>The thing it holds in its hand (AK1a), or null - for the look (hand point, carrying while walking).</summary>
+    public string? Held { get; init; }
+
+    /// <summary>Its life phase (B9 R1, vocabulary life_stage), or null.</summary>
+    public string? LifeStage { get; init; }
+
+    /// <summary>Its age in life years (B9 R1), or null.</summary>
+    public int? AgeYears { get; init; }
+
+    /// <summary>The thing it wears on its body (K4), or null - for the look.</summary>
+    public string? Worn { get; init; }
+
+    /// <summary>How warm it feels now (A1730, vocabulary comfort_level: cold .. hot), or null without comfort data - for the look (A1729).</summary>
+    public string? ComfortLevel { get; init; }
+
+    /// <summary>How wet it is (B5-11, 0..1000), or null without a body system (no weather or map) - for the look (A1385).</summary>
+    public int? WetPermille { get; init; }
+
+    /// <summary>How high it is up in what it climbed (D1105 H3b, centimetres; 0 = on the ground), or null without a body system - for the look (A1385).</summary>
+    public int? ClimbedCm { get; init; }
+
+    /// <summary>
+    /// How long a need of it has been below its neglect line, in game hours (Inhabitant.NeglectTicks; A1752, GW1 #27065):
+    /// the portrait's worry mark reads it against its own threshold. A read-only copy for the presentation, not part of
+    /// the state hash.
+    /// </summary>
+    public double NeglectHours { get; init; }
 }
 
 /// <summary>Read-only picture of the world at one tick.</summary>
@@ -107,7 +141,7 @@ public sealed record WorldSnapshot(WorldTime Time, IReadOnlyList<InhabitantSnaps
 public static class WorldView
 {
     /// <summary>Takes a snapshot.</summary>
-    public static WorldSnapshot Snapshot(World world, InhabitantsSystem inhabitants, WorldObjects objects, DecisionsSystem decisions)
+    public static WorldSnapshot Snapshot(World world, InhabitantsSystem inhabitants, WorldObjects objects, DecisionsSystem decisions, BodySystem? body = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(inhabitants);
@@ -130,10 +164,21 @@ public static class WorldView
             {
                 Appearance = i.Appearance,
                 Gait = inhabitants.GaitOf(i),
+                GivingWay = inhabitants.GaveWay(i),
                 Topic = inhabitants.TopicOf(i),
                 Facing = inhabitants.FacingOf(i),
                 PuzzlingQuestionIds = decisions.PuzzlingQuestionIds(i),
                 Name = i.Name,
+                Held = i.Held,
+                LifeStage = i.LifeStage,
+                AgeYears = i.AgeYears,
+                Worn = i.Worn,
+                // A1730 (review GW4): fresh per tick, not from the felt cache of the inhabitant loop (#435), and once per tick (#467).
+                ComfortLevel = inhabitants.ComfortLevelForView(world, i),
+                // A1385 (GW3): wet look and the height when up in a tree, from the body (islands only).
+                WetPermille = body?.WetPermille(i.Id),
+                ClimbedCm = body?.ClimbedCm(i.Id),
+                NeglectHours = (double)i.NeglectTicks / world.Calendar.Settings.TicksPerHour,
             })],
             [.. objects.All],
             [.. inhabitants.Events]);

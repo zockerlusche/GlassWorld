@@ -80,6 +80,12 @@ namespace GlassWorld.Contracts
         public int PickRadiusPx { get; set; } = default!;
 
         /// <summary>
+        /// A1791: a click on the ground within this distance (metres) of a thing opens its info (when no figure was hit).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("thing_pick_m")]
+        public double ThingPickM { get; set; } = default!;
+
+        /// <summary>
         /// Width of a docked side panel (mailbox, inhabitants, chronicle, open questions).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("side_panel_width")]
@@ -187,6 +193,84 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("field_max_share")]
         public double FieldMaxShare { get; set; } = default!;
+
+        /// <summary>
+        /// Soft shadow around windows (S1b, D1076 section 6: lifted from the world instead of a hard box).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("shadow_px")]
+        public int ShadowPx { get; set; } = default!;
+
+        /// <summary>
+        /// Opacity of that shadow.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("shadow_alpha")]
+        public double ShadowAlpha { get; set; } = default!;
+
+        /// <summary>
+        /// Corner radius of buttons and fields: a shape of their own, apart from the rounder windows.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("button_radius")]
+        public int ButtonRadius { get; set; } = default!;
+
+        /// <summary>
+        /// Outline of text that stands on the world without a box (the corners top left and bottom left, D795).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("world_outline_px")]
+        public int WorldOutlinePx { get; set; } = default!;
+
+        /// <summary>
+        /// Opacity of the soft dark ground behind the corners that stand on the world (S1b, TL #25715: light text must read over sand and snow too).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("scrim_alpha")]
+        public double ScrimAlpha { get; set; } = default!;
+
+        /// <summary>
+        /// Opacity of the dark ground of a window (settings, pause, forms, messages; B2791): nearly opaque, so the world or a menu behind it shows at most faintly through its text (1 = fully opaque).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("window_ground_alpha")]
+        public double WindowGroundAlpha { get; set; } = default!;
+
+        /// <summary>
+        /// How far that dark ground fades out at its edges (a soft gradient, no box).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("scrim_soft_px")]
+        public int ScrimSoftPx { get; set; } = default!;
+
+        /// <summary>
+        /// Light grounds of the world (snow, sand, light grass, sky) the text on the world is checked against: its colour against its outline over each must reach the text contrast (UI standard, layout check).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("world_check_grounds")]
+        public System.Collections.Generic.ICollection<string> WorldCheckGrounds { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        /// <summary>
+        /// Diary entries the card shows at once (B2603: the last ones on top, more on a click).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("card_diary_lines")]
+        public int CardDiaryLines { get; set; } = default!;
+
+        /// <summary>
+        /// Last sentences of the conversation the card shows above the talk field (B2603: one conversation).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("card_talk_lines")]
+        public int CardTalkLines { get; set; } = default!;
+
+        /// <summary>
+        /// A1771 (B2805): side of the island preview in the new-world window (pixels before UI scale).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("preview_px")]
+        public int PreviewPx { get; set; } = default!;
+
+        /// <summary>
+        /// A1771 (B2805): the preview is generated this long after the last change of a control.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("preview_debounce_ms")]
+        public int PreviewDebounceMs { get; set; } = default!;
+
+        /// <summary>
+        /// A1771 (B2805): a quiet progress bar shows when the preview takes longer than this.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("preview_progress_after_ms")]
+        public int PreviewProgressAfterMs { get; set; } = default!;
 
     }
 
@@ -407,6 +491,142 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
+    /// Whether a feeling uplifts or burdens (for the bar rule B2642).
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class UiBarMood
+    {
+
+        /// <summary>
+        /// Mood id of the vocabulary.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("id")]
+        public string Id { get; set; } = default!;
+
+        /// <summary>
+        /// uplift: much is good; burden: much is bad.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("kind")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<UiBarMoodKind>))]
+        public UiBarMoodKind Kind { get; set; } = default!;
+
+    }
+
+    /// <summary>
+    /// A category of log lines (B2607): its id (text key ui.log.category.&lt;id&gt;), the line kinds in it, and whether its lines stand out.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class UiLogCategory
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("id")]
+        public string Id { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("kinds")]
+        public System.Collections.Generic.ICollection<string> Kinds { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("highlight")]
+        public bool Highlight { get; set; } = default!;
+
+    }
+
+    /// <summary>
+    /// A1748 (D957 v4 section 10): the choices of the settings tab 'Grafik' - frame rate limits, window sizes - and how long a change that rebuilds the window waits for 'Behalten?' before it falls back.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class UiGraphics
+    {
+
+        /// <summary>
+        /// Frame rate limits the player can choose; 0 = no limit.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("fps_choices")]
+        public System.Collections.Generic.ICollection<int> FpsChoices { get; set; } = new System.Collections.ObjectModel.Collection<int>();
+
+        /// <summary>
+        /// Window sizes 'WIDTHxHEIGHT' offered in window mode (only those that fit the screen are shown).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("resolutions")]
+        public System.Collections.Generic.ICollection<string> Resolutions { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        /// <summary>
+        /// Seconds the question 'Behalten?' waits after a change of window mode or size; without an answer it falls back.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("keep_seconds")]
+        public double KeepSeconds { get; set; } = default!;
+
+    }
+
+    /// <summary>
+    /// A1752 (B2792, Marcel W2166/W2167): the states of a portrait in the inhabitants corner - knock, worry, aha, question - told apart by shape and motion, never by colour alone; at most one shows, the most important (knock &gt; worry &gt; aha &gt; question). Calm: only the knock moves, and with reduced motion it stands still.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class UiPortraitStates
+    {
+
+        /// <summary>
+        /// Pulses of the ring per knock (B2792: twice short, then a pause).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("knock_taps")]
+        public int KnockTaps { get; set; } = default!;
+
+        /// <summary>
+        /// How long one pulse of the knock ring lasts (real seconds).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("knock_tap_s")]
+        public double KnockTapS { get; set; } = default!;
+
+        /// <summary>
+        /// The pause between two pulses of one knock (real seconds).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("knock_gap_s")]
+        public double KnockGapS { get; set; } = default!;
+
+        /// <summary>
+        /// The pause after a knock before the next one (real seconds).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("knock_pause_s")]
+        public double KnockPauseS { get; set; } = default!;
+
+        /// <summary>
+        /// Thickness of a state's ring as a share of the portrait's diameter.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("ring_share")]
+        public double RingShare { get; set; } = default!;
+
+        /// <summary>
+        /// The aha ring lights up once this long (real seconds), then stays calmly bright without pulsing.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("aha_flash_s")]
+        public double AhaFlashS { get; set; } = default!;
+
+        /// <summary>
+        /// How long an aha stays (game hours, B2792: about one game day) unless the portrait is clicked.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("aha_hours")]
+        public double AhaHours { get; set; } = default!;
+
+        /// <summary>
+        /// The inhabitant's own events that are an aha (GW1 #27065: invented, built, word_heard); vocabulary event ids.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("aha_events")]
+        public System.Collections.Generic.ICollection<string> AhaEvents { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        /// <summary>
+        /// A need below its neglect line this long (game hours, the snapshot's NeglectHours) shows the worry mark; a fading inhabitant shows it too.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("worry_after_hours")]
+        public double WorryAfterHours { get; set; } = default!;
+
+        /// <summary>
+        /// Diameter of the badge on the portrait's edge as a share of the portrait's diameter.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("badge_share")]
+        public double BadgeShare { get; set; } = default!;
+
+    }
+
+    /// <summary>
     /// Design tokens of the UI standard D366 (KR6): sizes in logical pixels at the base resolution and 100 %, colours per palette, timings. The game builds its theme from this file; no UI value lives in code.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -467,6 +687,12 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("table")]
         public UiTableTokens Table { get; set; } = new UiTableTokens();
 
+        /// <summary>
+        /// The log in the corner bottom left (A1684, B2607): its newest lines, and the categories its lines belong to, by kind - the conversation's kinds (said, thought, ...), the hints that became lines (question, help, note) and the chronicle's kinds. A category marked highlight stands out (bold) and is easy to find again.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("log")]
+        public Log Log { get; set; } = new Log();
+
         [System.Text.Json.Serialization.JsonPropertyName("toast")]
         public UiToastTokens Toast { get; set; } = new UiToastTokens();
 
@@ -496,6 +722,18 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("zones")]
         public Zones Zones { get; set; } = new Zones();
+
+        /// <summary>
+        /// One rule for all value bars (B2642, D772): the bar shows how much of what its label names is there. Whether that is good or bad is said by colour and a thumb, from these thresholds (percent).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("bars")]
+        public Bars Bars { get; set; } = new Bars();
+
+        [System.Text.Json.Serialization.JsonPropertyName("portrait_states")]
+        public UiPortraitStates PortraitStates { get; set; } = new UiPortraitStates();
+
+        [System.Text.Json.Serialization.JsonPropertyName("graphics")]
+        public UiGraphics Graphics { get; set; } = new UiGraphics();
 
     }
 
@@ -575,6 +813,26 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("bubble_player")]
         Bubble_player = 11,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("field")]
+        Field = 12,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("world_text")]
+        World_text = 13,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("world_outline")]
+        World_outline = 14,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("bar_fill")]
+        Bar_fill = 15,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("bar_bad")]
+        Bar_bad = 16,
 
 
     }
@@ -663,9 +921,52 @@ namespace GlassWorld.Contracts
         Drought = 19,
 
 
-        [System.Text.Json.Serialization.JsonStringEnumMemberName("unknown")]
-        Unknown = 20,
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("thumb_up")]
+        Thumb_up = 20,
 
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("thumb_down")]
+        Thumb_down = 21,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("unknown")]
+        Unknown = 22,
+
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public enum UiBarMoodKind
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("uplift")]
+        Uplift = 0,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("burden")]
+        Burden = 1,
+
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Log
+    {
+
+        /// <summary>
+        /// Lines the closed log shows (newest first); more on a click.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("corner_lines")]
+        public int CornerLines { get; set; } = default!;
+
+        /// <summary>
+        /// Hints that stay in the hint box and never become log lines (B2712, review GW3 #463): failures the player must notice (saving, a faulted world, sharing, an export) and the AI self-check. Knocks and calls for help stay there as well.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("box_keys")]
+        public System.Collections.Generic.ICollection<string> BoxKeys { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("categories")]
+        public System.Collections.Generic.ICollection<UiLogCategory> Categories { get; set; } = new System.Collections.ObjectModel.Collection<UiLogCategory>();
 
     }
 
@@ -746,6 +1047,18 @@ namespace GlassWorld.Contracts
         public int PortraitsCompactFrom { get; set; } = default!;
 
         /// <summary>
+        /// From this number of inhabitants on, the corner shows only the important ones (pinned, knocking or asking, the one followed) and +N; all of them are in the inhabitants window (B2749).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("portraits_important_from")]
+        public int PortraitsImportantFrom { get; set; } = default!;
+
+        /// <summary>
+        /// At most this many important inhabitants in the corner (B2749).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("portraits_important_max")]
+        public int PortraitsImportantMax { get; set; } = default!;
+
+        /// <summary>
         /// Largest share of the free height the portrait list takes; more scrolls.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("portrait_list_height_share")]
@@ -764,6 +1077,12 @@ namespace GlassWorld.Contracts
         public int FavorBarWidth { get; set; } = default!;
 
         /// <summary>
+        /// A1800 (B2839): width of the short bar after the season name in the time block - how far the season has come; 'day x of y' in its tooltip.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("season_bar_width")]
+        public int SeasonBarWidth { get; set; } = default!;
+
+        /// <summary>
         /// Width and height share of the rectangle in the middle of the picture that no control may cover (layout check).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("middle_share")]
@@ -780,6 +1099,42 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("weather_icons")]
         public System.Collections.Generic.ICollection<UiIconChoice> WeatherIcons { get; set; } = new System.Collections.ObjectModel.Collection<UiIconChoice>();
+
+        /// <summary>
+        /// Width of the inhabitant card on the right (D957 section 2, D1060 find 7: fields and questions need room); narrowed when the middle needs it.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("card_width")]
+        public int CardWidth { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Bars
+    {
+
+        /// <summary>
+        /// A state value (needs, will to live, favour) below this is in the bad range: warning colour and thumb down.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("state_bad_below")]
+        public int StateBadBelow { get; set; } = default!;
+
+        /// <summary>
+        /// A state value or an uplifting feeling from this on shows a thumb up.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("state_good_from")]
+        public int StateGoodFrom { get; set; } = default!;
+
+        /// <summary>
+        /// A burdening feeling (fear, sadness ...) from this on is in the bad range.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("burden_bad_from")]
+        public int BurdenBadFrom { get; set; } = default!;
+
+        /// <summary>
+        /// Which feelings uplift and which burden (mood ids of the vocabulary); a feeling not listed is shown neutral.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("moods")]
+        public System.Collections.Generic.ICollection<UiBarMood> Moods { get; set; } = new System.Collections.ObjectModel.Collection<UiBarMood>();
 
     }
 }

@@ -12,6 +12,12 @@ The model never sees an id: it names the things it knows and the day's things by
 prompt lists them (measurement L1287: with neutral keys k1, k2 ... it mixed them up), its ideas by
 keys i1, i2, .... The service maps names back and checks before anything goes out:
 - the summary keeps the budget and names every formative event (as memory; else ask again);
+- from review v2 on (A1721, Marcel's test 14.11.: "Tick 8453 showed me an egg", "Driftwood t2 and
+  t3") the prompt shows no tick, the service keeps the formative events itself, and the summary,
+  the dream and the thoughts may name no tick, no number and no key (else ask again, saying why);
+- from v3 on (A1728, 'I met another person named Lena') other people appear by the name the
+  inhabitant learned (the events' labels) or as 'someone', and a summary that calls someone by a
+  name it never learned is refused;
 - roots of an idea and the subject of an intention come only from the input - only its own
   knowledge, its own ideas (R29 "can it come up with it"); an idea or intention that names
   anything else is dropped, the rest stays;
@@ -32,10 +38,10 @@ from jsonschema import Draft202012Validator
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.grounding import (
     checks_nouns,
+    judged_things,
     request_words,
     settings_words,
     unknown_nouns,
-    world_things,
 )
 from glassworld_ai.jobs import JobOutcome
 from glassworld_ai.llm.jobcall import (
@@ -63,6 +69,61 @@ from glassworld_contracts import GenerationJob
 
 ROLE = "review"
 _ID_LIKE = re.compile(r"[a-z0-9]+(?:[_-][a-z0-9]+)+")
+# A1721: what a plain text never holds - a tick ('Tick 8453', 'ticks 1, 2'), a key of the prompt
+# ('t2', 'k1', 'i3') or a long number (a tick written without the word). Any number of 3+ digits
+# counts, also an innocent '100' - an island day needs none (review GW1 #445).
+_NOT_PLAIN = re.compile(r"\bticks?\b\s*\d|\b[tki]\d{1,3}\b|\d{3,}", re.IGNORECASE)
+
+
+def _flag(settings: dict[str, Any] | None, key: str, default: bool) -> bool:
+    """A switch of the prompt version (A1721): v1 keeps its ticks and its 'kept'."""
+    value = (settings or {}).get(key, default)
+    return value if isinstance(value, bool) else default
+
+
+# A1728: a person called by a name - English ('named Lena', 'called Lena', 'her name is Lena') and
+# German ('namens Lena', 'sie heißt Lena', 'hieß', 'genannt Lena'; review GW1 #462).
+_CALLED = re.compile(
+    r"(?P<before>\b\w+\s+)?\b(?:named|called|name is|name was|namens"
+    r"|heißt|heisst|hieß|hiess|genannt)"
+    r"\s+(?P<name>[A-ZÄÖÜ][\w'-]+)",
+    re.UNICODE,
+)
+# Speaking of itself ('my name is Elin', 'I am called Elin', 'ich heiße Elin'): its own name is not
+# in the job, and naming itself invents nobody (review GW1 #462).
+_SELF = {"my", "i", "am", "ich", "mein", "meine"}
+
+
+def person_names(job: GenerationJob) -> dict[str, str]:
+    """A1728: the inhabitants' names this inhabitant learned, by id - from the events' labels
+    (the core resolves them by its knowledge only), in the player's language."""
+    locale = plain_id(job.display_locale)
+    names: dict[str, str] = {}
+    for event in review_payload(job).events:
+        about, label = event.about, getattr(event, "label", None)
+        if about is None or label is None or plain_id(about.kind) != "inhabitant":
+            continue
+        text = getattr(label, locale, None) or getattr(label, "en", None)
+        if isinstance(text, str) and text.strip():
+            names[plain_id(about.id)] = text.strip()
+    return names
+
+
+def made_up_name(text: str, known_names: set[str]) -> str | None:
+    """A1728: a name the text calls someone by that is not one it learned, or None."""
+    for found in _CALLED.finditer(text):
+        before = (found.group("before") or "").strip().lower()
+        if before in _SELF:
+            continue
+        if found.group("name") not in known_names:
+            return found.group("name")
+    return None
+
+
+def not_plain(text: str) -> str | None:
+    """The first tick, key or long number in a text, or None (A1721)."""
+    found = _NOT_PLAIN.search(text)
+    return found.group(0) if found else None
 
 
 @dataclass(frozen=True)
@@ -88,8 +149,9 @@ def _keyed(
     """Subjects by the name the prompt shows (player's language); a name two subjects share, or
     none, falls back to a neutral key (prefix + number), so every key names exactly one subject."""
     locale = plain_id(job.display_locale)
+    persons = person_names(job) if _flag(settings, "person_names", False) else None
     named = [
-        (_name(k, i, settings, texts, locale) if settings is not None else "", k, i)
+        (_name(k, i, settings, texts, locale, persons) if settings is not None else "", k, i)
         for k, i in pairs
     ]
     counts: dict[str, int] = {}
@@ -140,10 +202,17 @@ def _table(settings: dict[str, Any], key: str) -> dict[str, str]:
 
 
 def _name(
-    kind: str, ident: str, settings: dict[str, Any] | None, texts: TextCatalog | None, locale: str
+    kind: str,
+    ident: str,
+    settings: dict[str, Any] | None,
+    texts: TextCatalog | None,
+    locale: str,
+    persons: dict[str, str] | None = None,
 ) -> str:
     settings = settings or {}
     if kind == "inhabitant":
+        if persons and ident in persons:
+            return persons[ident]
         return _table(settings, "subject_kinds").get("inhabitant", "another person")
     found = texts.thing(locale, ident) if texts is not None and kind == "type" else None
     if found:
@@ -167,8 +236,10 @@ def build_values(
     if language is None:
         raise ContextError(f"no language name for {locale}")
 
+    persons = person_names(job) if _flag(settings, "person_names", False) else None
+
     def name(raw: Any) -> str:
-        return _name(plain_id(raw.kind), plain_id(raw.id), settings, texts, locale)
+        return _name(plain_id(raw.kind), plain_id(raw.id), settings, texts, locale, persons)
 
     events = []
     formative = sorted({e.tick for e in payload.events if e.formative})
@@ -177,7 +248,8 @@ def build_values(
         outcome = getattr(event, "outcome", None)
         came = f", {humanize(plain_id(outcome))}" if outcome is not None else ""
         mark = " - FORMATIVE, keep it" if event.formative else ""
-        events.append(f"- [tick {event.tick}] {humanize(plain_id(event.kind))}{about}{came}{mark}")
+        when = f"[tick {event.tick}] " if _flag(settings, "event_ticks", True) else ""
+        events.append(f"- {when}{humanize(plain_id(event.kind))}{about}{came}{mark}")
     keys = known(job, texts, settings)
     beliefs: dict[str, list[str]] = {}
     for entry in payload.knowledge:
@@ -250,17 +322,22 @@ def output_schema(
     root_items: dict[str, Any] = (
         {"type": "string", "enum": roots} if roots else {"type": "string", "enum": ["none"]}
     )
+    by_service = _flag(settings, "kept_by_service", False)
     return {
         "type": "object",
         "additionalProperties": False,
-        "required": ["summary", "kept", "dream", "ideas", "intentions", "morning_mood"],
+        "required": [
+            k
+            for k in ["summary", "kept", "dream", "ideas", "intentions", "morning_mood"]
+            if not (by_service and k == "kept")
+        ],
         "properties": {
             "summary": {
                 "type": "string",
                 "minLength": 1,
                 "maxLength": int(payload.memory_max_chars),
             },
-            "kept": kept,
+            **({} if by_service else {"kept": kept}),
             "dream": {
                 "type": "object",
                 "additionalProperties": False,
@@ -331,12 +408,13 @@ class Shown:
         settings: dict[str, Any],
     ) -> None:
         self._job, self._guard = job, guard
+        self._plain = _flag(settings, "plain_texts", False)
         self._locale = plain_id(job.display_locale)
         self._ids = {s["id"] for s in known(job).values()} | {
             s["id"] for s in day_things(job).values()
         }
         self._words: set[str] | None = None
-        self._world: set[str] = set()
+        self._world: set[str] | None = set()
         if checks_nouns(settings, self._locale):
             self._words = request_words(
                 job.model_dump(mode="json"),
@@ -344,13 +422,15 @@ class Shown:
                 self._locale,
                 settings_words(settings, "general_words", self._locale),
             )
-            self._world = world_things(texts, self._locale)
+            self._world = judged_things(settings, texts, self._locale)
 
     def problem(self, text: str) -> str | None:
         if not self._guard.check(text).allowed:
             return "content guard"
         if any(_ID_LIKE.fullmatch(i) and i in text.lower() for i in self._ids):
             return "raw id"
+        if self._plain and (found := not_plain(text)) is not None:
+            return f"a number or key ({found})"
         if self._words is not None:
             unknown = unknown_nouns(text, self._words, heads=True, only=self._world)
             if unknown:
@@ -386,9 +466,22 @@ def parse_review(
         raise InvalidOutputError("summary is empty")
     payload = review_payload(job)
     formative = sorted({e.tick for e in payload.events if e.formative})
-    kept = sorted(int(t) for t in values["kept"])
-    if kept != formative:
-        raise InvalidOutputError(f"kept {kept} must name all formative events {formative}")
+    if _flag(settings, "kept_by_service", False):
+        kept = formative
+    else:
+        kept = sorted(int(t) for t in values["kept"])
+        if kept != formative:
+            raise InvalidOutputError(f"kept {kept} must name all formative events {formative}")
+    if _flag(settings, "plain_texts", False) and (found := not_plain(summary)) is not None:
+        raise InvalidOutputError(
+            f"the summary names a tick, a number or a key ('{found}') - use names and words only"
+        )
+    if _flag(settings, "person_names", False) and (
+        invented := made_up_name(summary, set(person_names(job).values()))
+    ):
+        raise InvalidOutputError(
+            f"the summary calls someone '{invented}', a name it never learned - say 'someone'"
+        )
     locale = plain_id(job.display_locale)
     shown = Shown(job, guard, texts, settings or {})
     notes: list[str] = []
@@ -461,6 +554,15 @@ def parse_review(
     return result, notes
 
 
+def _feedback(settings: dict[str, Any]) -> str | None:
+    """The prompt's sentence for a refused answer (A1721), or None (v1: ask again, other seed)."""
+    retry: object = settings.get("retry")
+    if not isinstance(retry, dict):
+        return None
+    value: object = cast(dict[str, object], retry).get("feedback")
+    return value if isinstance(value, str) else None
+
+
 class OllamaReviews:
     """The nightly look back with the language model (night kind, background priority)."""
 
@@ -495,6 +597,7 @@ class OllamaReviews:
             queue=self._queue,
             settings=self._settings,
             log=self._log,
+            feedback=_feedback(settings),
         )
         result, _ = answer.value
         return JobOutcome(

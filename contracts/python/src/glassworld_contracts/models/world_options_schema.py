@@ -3,9 +3,11 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+type StartPair = Annotated[int, Field(..., ge=1, le=8)]
 
 
 class SizeOption(BaseModel):
@@ -18,7 +20,12 @@ class SizeOption(BaseModel):
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
-    island_radius_m: float = Field(..., ge=10.0, le=10000.0)
+    grid_cells: int = Field(
+        ...,
+        description="A1768 (B2805): width and depth of the island's grid in cells - the generator builds the island in this area (a multiple of the preset's chunk_cells). Placeholder (TL).",
+        ge=64,
+        le=1024,
+    )
 
 
 class ClimateOption(BaseModel):
@@ -30,6 +37,57 @@ class ClimateOption(BaseModel):
         description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+
+
+class ResourceOption(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(
+        ...,
+        description='Option id (text key ui.new_world.resources.<id>).',
+        pattern='^[a-z][a-z0-9_]*$',
+    )
+    factor: float = Field(
+        ...,
+        description='Factor on spawn density and upper limits (1.0 = the data as written).',
+        ge=0.2,
+        le=3.0,
+    )
+
+
+class TerrainOption(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(
+        ...,
+        description='Option id (text key ui.new_world.terrain.<id>).',
+        pattern='^[a-z][a-z0-9_]*$',
+    )
+    height_factor: float = Field(
+        ...,
+        description='Factor on the height noise (1.0 = the preset as written).',
+        ge=0.75,
+        le=1.5,
+    )
+
+
+class DistributionOption(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(
+        ...,
+        description='Option id (text key ui.new_world.distribution.<id>).',
+        pattern='^[a-z][a-z0-9_]*$',
+    )
+    cluster_factor: float = Field(
+        ...,
+        description="Factor on every spawn rule's group size (1.0 = the data as written).",
+        ge=0.25,
+        le=4.0,
     )
 
 
@@ -61,4 +119,36 @@ class WorldOptions(BaseModel):
         description='Longest player name in the settings (B2535: used only outside the aquarium; inhabitants learn it only when the player tells them).',
         ge=1,
         le=64,
+    )
+    resources: list[ResourceOption] | None = Field(
+        None,
+        description="A1770 (B2805 'Einfach'): how much grows and lies on the island - a factor on every spawn rule's density and upper limit (start supplies stay guaranteed). Missing = normal (1.0).",
+        min_length=1,
+    )
+    default_resources: str | None = Field(
+        None, description='A1770: id of the preselected resources option.'
+    )
+    start_pairs: list[StartPair] | None = Field(
+        None,
+        description='A1770 (B2805): how many pairs of inhabitants a new world starts with (each pair gets its start place).',
+        min_length=1,
+    )
+    default_start_pairs: int | None = Field(
+        None, description='A1770: the preselected number of start pairs.', ge=1, le=8
+    )
+    terrains: list[TerrainOption] | None = Field(
+        None,
+        description="A1833 (B2805 'Erweitert'): terrain flat/hilly/mountainous - a factor on the island's height noise. The range is what the generator test matrix proves to build (B2808); flatter islands lack the rock edges shelters need.",
+        min_length=1,
+    )
+    default_terrain: str | None = Field(
+        None, description='A1833: id of the preselected terrain option.'
+    )
+    distributions: list[DistributionOption] | None = Field(
+        None,
+        description="A1833 (B2805 'Erweitert'): how things lie - a factor on every spawn rule's group size (scattered below 1, clustered above); the amount stays.",
+        min_length=1,
+    )
+    default_distribution: str | None = Field(
+        None, description='A1833: id of the preselected distribution option.'
     )

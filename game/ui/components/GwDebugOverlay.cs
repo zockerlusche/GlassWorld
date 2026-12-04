@@ -80,7 +80,7 @@ public partial class GwDebugOverlay : PanelContainer
         (double X, double Z)? pointer = viewport?.GetCamera3D() is { } camera && _presenter.GroundPoint(camera, viewport.GetMousePosition()) is { } point
             ? (point.X, point.Z)
             : null;
-        var data = DebugOverlayModel.Read(host, _stateHash, _hashTick, Engine.GetFramesPerSecond(), pointer, (KeyName(DebugOverlayModel.EpochBackAction), KeyName(DebugOverlayModel.EpochForwardAction)));
+        var data = DebugOverlayModel.Read(host, _stateHash, _hashTick, Engine.GetFramesPerSecond(), pointer, (KeyName(DebugOverlayModel.EpochBackAction), KeyName(DebugOverlayModel.EpochForwardAction)), _presenter.ChosenInhabitant);
         Lines = DebugOverlayModel.Lines(data, key => Tr(key));
         _label.Text = string.Join('\n', Lines);
         _sinceLines = 0;
@@ -154,7 +154,8 @@ public partial class GwDebugOverlay : PanelContainer
     private static string KeyName(string action) =>
         InputMap.ActionGetEvents(action).OfType<InputEventKey>().FirstOrDefault()?.AsTextPhysicalKeycode() ?? DebugOverlayModel.None;
 
-    private static void EnsureDefaultInput()
+    /// <summary>A1815: the debug view's keys (F12 ...), made at the start too, so the settings know them as fixed keys.</summary>
+    public static void EnsureDefaultInput()
     {
         static void Add(string action, Key key)
         {

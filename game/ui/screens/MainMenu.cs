@@ -17,6 +17,15 @@ public sealed record MenuData(WorldLibrary Worlds, WorldOptions Options, FavorSe
 {
     /// <summary>Sharing a world as one file (content/player/sharing.json); null hides "Open a world".</summary>
     public WorldSharing? Sharing { get; init; }
+
+    /// <summary>
+    /// A1771 (B2805): generates the island of a choice and its picture (called off the main thread); null = no preview
+    /// (the layout check).
+    /// </summary>
+    public Func<NewWorldChoice, (GlassWorld.Simulation.Map.PreviewIsland Island, PreviewImage Image)>? Preview { get; init; }
+
+    /// <summary>A1774: the character value ids a start inhabitant can be designed with (content/inhabitants/model.json).</summary>
+    public IReadOnlyList<string> Traits { get; init; } = [];
 }
 
 /// <summary>
@@ -32,9 +41,10 @@ public partial class MainMenu : CanvasLayer
     private UiStyle? _style;
     private GwWindow? _window;
     private PanelContainer? _loading;
+    private PanelContainer? _menuBox;
 
     /// <summary>The player wants a new world.</summary>
-    public event Action<NewWorldChoice>? NewWorldRequested;
+    public event Action<NewWorldChoice, PreviewShown?>? NewWorldRequested;
 
     /// <summary>The player wants to play a saved world.</summary>
     public event Action<WorldMeta>? LoadRequested;
@@ -58,7 +68,9 @@ public partial class MainMenu : CanvasLayer
         AddChild(_root);
         UiSetup.Bind(_root);
 
-        var panel = new PanelContainer { ThemeTypeVariation = UiTheme.WindowPanel };
+        // B2791: the menu's box on the same dark ground as every window.
+        var panel = new PanelContainer { ThemeTypeVariation = UiTheme.WindowGround, Theme = UiTheme.BuildWindowOnWorld(style) };
+        _menuBox = panel;
         panel.SetAnchorsPreset(Control.LayoutPreset.Center);
         panel.GrowHorizontal = Control.GrowDirection.Both;
         panel.GrowVertical = Control.GrowDirection.Both;
@@ -133,7 +145,7 @@ public partial class MainMenu : CanvasLayer
         }
 
         _loading?.QueueFree();
-        _loading = new PanelContainer { ThemeTypeVariation = UiTheme.WindowPanel };
+        _loading = new PanelContainer { ThemeTypeVariation = UiTheme.WindowGround, Theme = UiTheme.BuildWindowOnWorld(_style) };
         _loading.SetAnchorsPreset(Control.LayoutPreset.Center);
         _loading.GrowHorizontal = Control.GrowDirection.Both;
         _loading.GrowVertical = Control.GrowDirection.Both;
@@ -168,7 +180,7 @@ public partial class MainMenu : CanvasLayer
     {
         if (_data is not null && _style is not null)
         {
-            ShowWindow(NewWorldWindow(_data, _style, choice => NewWorldRequested?.Invoke(choice)));
+            ShowWindow(NewWorldWindow(_data, _style, (choice, shown) => NewWorldRequested?.Invoke(choice, shown)));
         }
     }
 
@@ -239,7 +251,6 @@ public partial class MainMenu : CanvasLayer
             AutoTranslateMode = AutoTranslateModeEnum.Disabled,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         });
-        message.AddAction("ui.common.close").Pressed += message.Close;
         ShowWindow(message);
     }
 
@@ -253,7 +264,7 @@ public partial class MainMenu : CanvasLayer
     }
 
     /// <summary>Builds the new-world form (also for the layout check in all reference sizes).</summary>
-    public static GwWindow NewWorldWindow(MenuData data, UiStyle style, Action<NewWorldChoice> create)
+    public static GwWindow NewWorldWindow(MenuData data, UiStyle style, Action<NewWorldChoice, PreviewShown?> create)
     {
         ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(style);
@@ -273,6 +284,14 @@ public partial class MainMenu : CanvasLayer
         var copy = new Button { Text = "ui.common.copy" };
         var size = Options(data.Options.Sizes.Select(s => s.Id), "ui.new_world.size.", data.Options.DefaultSize);
         var climate = Options(data.Options.Climates.Select(c => c.Id), "ui.new_world.climate.", data.Options.DefaultClimate);
+
+        // A1770 (B2805 'Einfach'): how much grows and lies on the island, and how many pairs start; from the data.
+        var resources = Options((data.Options.Resources ?? []).Select(r => r.Id), "ui.new_world.resources.", data.Options.DefaultResources ?? "normal");
+
+        // A1833 (B2805 'Erweitert'): the island's terrain and how things lie on it.
+        var terrain = Options((data.Options.Terrains ?? []).Select(t => t.Id), "ui.new_world.terrain.", data.Options.DefaultTerrain ?? "hilly");
+        var distribution = Options((data.Options.Distributions ?? []).Select(t => t.Id), "ui.new_world.distribution.", data.Options.DefaultDistribution ?? "normal");
+        var pairs = Options((data.Options.StartPairs ?? []).Select(p => "pairs_" + p.ToString(CultureInfo.InvariantCulture)), "ui.new_world.start_pairs.", "pairs_" + (data.Options.DefaultStartPairs ?? 2).ToString(CultureInfo.InvariantCulture));
         var favor = new OptionButton();
         foreach (var option in data.Favor.StartOptions)
         {
@@ -295,7 +314,7 @@ public partial class MainMenu : CanvasLayer
             var (ok, value) = NewWorldModel.ParseSeed(seed.Text);
             updating = true;
             code.Text = ok && value is { } s
-                ? WorldCode.Encode(new WorldStart(s, size.GetItemMetadata(size.Selected).AsString(), climate.GetItemMetadata(climate.Selected).AsString(), favor.GetItemMetadata(favor.Selected).AsInt32()), data.Options, data.Favor)
+                ? WorldCode.Encode(new WorldStart(s, size.GetItemMetadata(size.Selected).AsString(), climate.GetItemMetadata(climate.Selected).AsString(), favor.GetItemMetadata(favor.Selected).AsInt32(), SelectedId(resources), SelectedPairs(pairs), SelectedId(terrain), SelectedId(distribution)), data.Options, data.Favor)
                 : string.Empty;
             updating = false;
         }
@@ -313,6 +332,26 @@ public partial class MainMenu : CanvasLayer
             Select(size, start.Size);
             Select(climate, start.Climate);
             Select(favor, start.StartFavor);
+            if (start.Resources is { } r)
+            {
+                Select(resources, r);
+            }
+
+            if (start.StartPairs is { } p)
+            {
+                Select(pairs, "pairs_" + p.ToString(CultureInfo.InvariantCulture));
+            }
+
+            if (start.Terrain is { } t)
+            {
+                Select(terrain, t);
+            }
+
+            if (start.Distribution is { } d)
+            {
+                Select(distribution, d);
+            }
+
             updating = false;
             ShowCode();
         }
@@ -328,13 +367,169 @@ public partial class MainMenu : CanvasLayer
         code.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         codeRow.AddChild(code);
         codeRow.AddChild(copy);
-        Row(window, "ui.new_world.name", name);
-        Row(window, "ui.new_world.code", codeRow);
-        Row(window, "ui.new_world.seed", seed);
-        Row(window, "ui.new_world.size", size);
-        Row(window, "ui.new_world.climate", climate);
-        Row(window, "ui.new_world.start_favor", favor);
+        // A1771 (B2805): 'Einfach' - the few choices most players make - and the island they give; 'Erweitert' (folded)
+        // holds seed, world code and start favour (later also the terrain controls, A1833, and the start inhabitants, A1774).
+        Row(window.Content, "ui.new_world.name", name);
+        Row(window.Content, "ui.new_world.size", size);
+        Row(window.Content, "ui.new_world.climate", climate);
+        if (resources.ItemCount > 0)
+        {
+            Row(window.Content, "ui.new_world.resources", resources);
+        }
+
+        if (pairs.ItemCount > 0)
+        {
+            Row(window.Content, "ui.new_world.start_pairs", pairs);
+        }
+
+        var preview = new TextureRect
+        {
+            Name = "IslandPreview",
+            CustomMinimumSize = new Vector2(style.Tokens.Window.PreviewPx, style.Tokens.Window.PreviewPx),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+        };
+        var busy = new ProgressBar { Name = "PreviewBusy", ShowPercentage = false, Indeterminate = true, Visible = false };
+        var previewBox = new VBoxContainer();
+        previewBox.AddChild(preview);
+        previewBox.AddChild(busy);
+        if (data.Preview is not null)
+        {
+            Row(window.Content, "ui.new_world.preview", previewBox);
+        }
+
+        var advanced = new FoldableContainer { Name = "Advanced", Title = "ui.new_world.advanced", Folded = true };
+        var advancedRows = new VBoxContainer();
+        advanced.AddChild(advancedRows);
+        if (terrain.ItemCount > 0)
+        {
+            Row(advancedRows, "ui.new_world.terrain", terrain);
+        }
+
+        if (distribution.ItemCount > 0)
+        {
+            Row(advancedRows, "ui.new_world.distribution", distribution);
+        }
+
+        // A1774 (B2805): design the start inhabitants or leave them to the seed - in a window of its own.
+        IReadOnlyList<GlassWorld.Simulation.State.StartInhabitantSpec>? designed = null;
+        var designButton = new Button { Text = "ui.new_world.inhabitants_random" };
+        designButton.Pressed += () =>
+        {
+            var count = (pairs.ItemCount > 0 ? int.Parse(pairs.GetItemMetadata(pairs.Selected).AsString()["pairs_".Length..], CultureInfo.InvariantCulture) : 2) * 2;
+            var design = DesignWindow(data, style, count, designed, chosen =>
+            {
+                designed = chosen;
+                designButton.Text = chosen is null ? "ui.new_world.inhabitants_random" : "ui.new_world.inhabitants_designed";
+            });
+            window.GetParent().AddChild(design);
+            design.FitInto(window.GetViewport().GetVisibleRect().Size);
+        };
+        if (data.Traits.Count > 0)
+        {
+            Row(advancedRows, "ui.new_world.inhabitants", designButton);
+        }
+
+        Row(advancedRows, "ui.new_world.code", codeRow);
+        Row(advancedRows, "ui.new_world.seed", seed);
+        Row(advancedRows, "ui.new_world.start_favor", favor);
+        window.Content.AddChild(advanced);
         window.Content.AddChild(problem);
+
+        // The preview: the real generator off the main thread, some time after the last change; an older island that is
+        // still being made when the player changes again is dropped. A quiet bar shows only when it takes a while.
+        PreviewShown? shown = null;
+        var latest = new LatestOnly<(GlassWorld.Simulation.Map.PreviewIsland Island, PreviewImage Image)>();
+        var running = false;
+        var again = false;
+        var debounce = new Godot.Timer { OneShot = true, WaitTime = style.Tokens.Window.PreviewDebounceMs / 1000.0, Autostart = data.Preview is not null };
+        var slow = new Godot.Timer { OneShot = true, WaitTime = Math.Max(0.01, style.Tokens.Window.PreviewProgressAfterMs / 1000.0) };
+        window.AddChild(debounce);
+        window.AddChild(slow);
+        slow.Timeout += () => busy.Visible = running;
+        async Task RefreshAsync()
+        {
+            // At most one island is generated at a time (review GW3 #586): a change during a run only marks that one more
+            // run is due, which starts with the newest choice when the running one ends.
+            if (running)
+            {
+                again = true;
+                return;
+            }
+
+            var (ok, value) = NewWorldModel.ParseSeed(seed.Text);
+            if (data.Preview is not { } make || !ok || value is not { } s)
+            {
+                return;
+            }
+
+            var asked = Chosen(s);
+            running = true;
+            again = false;
+            slow.Start();
+            try
+            {
+                var (isLatest, made) = await latest.RunAsync(() => make(asked));
+                if (!isLatest || !GodotObject.IsInstanceValid(preview))
+                {
+                    return;
+                }
+
+                shown = new PreviewShown(asked, made.Island);
+                preview.Texture = ImageTexture.CreateFromImage(Image.CreateFromData(made.Image.Width, made.Image.Height, false, Image.Format.Rgb8, made.Image.Rgb));
+            }
+            catch (InvalidOperationException e)
+            {
+                GD.PushWarning($"NEW_WORLD_PREVIEW failed: {e.Message}");
+            }
+            catch (InvalidDataException e)
+            {
+                GD.PushWarning($"NEW_WORLD_PREVIEW failed: {e.Message}");
+            }
+            catch (ArgumentException e)
+            {
+                GD.PushWarning($"NEW_WORLD_PREVIEW failed: {e.Message}");
+            }
+            catch (Contracts.Validation.ContractViolationException e)
+            {
+                // Also the first content load inside the preview maker (its Lazy keeps the failure: no preview then).
+                GD.PushWarning($"NEW_WORLD_PREVIEW failed: {e.Message}");
+            }
+            finally
+            {
+                running = false;
+                if (GodotObject.IsInstanceValid(busy))
+                {
+                    busy.Visible = again;
+                    if (again)
+                    {
+                        _ = RefreshAsync();
+                    }
+                }
+            }
+        }
+
+        debounce.Timeout += () => _ = RefreshAsync();
+        void Changed()
+        {
+            if (data.Preview is not null && debounce.IsInsideTree())
+            {
+                debounce.Start();
+            }
+        }
+
+        resources.ItemSelected += _ => ShowCode();
+        pairs.ItemSelected += _ => ShowCode();
+        terrain.ItemSelected += _ => ShowCode();
+        distribution.ItemSelected += _ => ShowCode();
+        seed.TextChanged += _ => Changed();
+        code.TextChanged += _ => Changed();
+        size.ItemSelected += _ => Changed();
+        resources.ItemSelected += _ => Changed();
+        pairs.ItemSelected += _ => Changed();
+        terrain.ItemSelected += _ => Changed();
+        distribution.ItemSelected += _ => Changed();
         window.AddAction("ui.common.cancel").Pressed += window.Close;
         window.AddAction("ui.new_world.create").Pressed += () =>
         {
@@ -349,18 +544,145 @@ public partial class MainMenu : CanvasLayer
                 return;
             }
 
-            var choice = new NewWorldChoice(
+            var choice = Chosen(seedValue ?? NewWorldModel.DrawSeed(DateTimeOffset.UtcNow));
+            window.Close();
+            create(choice, shown);
+        };
+
+        NewWorldChoice Chosen(ulong seedValue) =>
+            new(
                 name.Text.Trim(),
-                seedValue ?? NewWorldModel.DrawSeed(DateTimeOffset.UtcNow),
+                seedValue,
                 size.GetItemMetadata(size.Selected).AsString(),
                 climate.GetItemMetadata(climate.Selected).AsString(),
-                favor.GetItemMetadata(favor.Selected).AsInt32());
-            window.Close();
-            create(choice);
-        };
+                favor.GetItemMetadata(favor.Selected).AsInt32(),
+                resources.ItemCount > 0 ? resources.GetItemMetadata(resources.Selected).AsString() : null,
+                pairs.ItemCount > 0 ? int.Parse(pairs.GetItemMetadata(pairs.Selected).AsString()["pairs_".Length..], CultureInfo.InvariantCulture) : null,
+                terrain.ItemCount > 0 ? terrain.GetItemMetadata(terrain.Selected).AsString() : null,
+                distribution.ItemCount > 0 ? distribution.GetItemMetadata(distribution.Selected).AsString() : null,
+                designed);
         name.CallDeferred(Control.MethodName.GrabFocus);
         return window;
     }
+
+    /// <summary>
+    /// A1774 (B2805 'Erweitert'): the start inhabitants to design - per inhabitant whether to design it, its name, sex and
+    /// character values (a share of the data's range, 0..1); what is not designed is drawn from the seed. Names go through
+    /// the content guard (R13). <paramref name="done"/> gets the design, or null for "all random".
+    /// </summary>
+    public static GwWindow DesignWindow(MenuData data, UiStyle style, int count, IReadOnlyList<GlassWorld.Simulation.State.StartInhabitantSpec>? current, Action<IReadOnlyList<GlassWorld.Simulation.State.StartInhabitantSpec>?> done)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(style);
+        ArgumentNullException.ThrowIfNull(done);
+        var window = new GwWindow();
+        window.Setup("ui.new_world.design_title", style);
+        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, style.Tokens.Window.TableMinHeight), SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        var list = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        scroll.AddChild(list);
+        window.Content.AddChild(scroll);
+        var rows = new List<(CheckBox Design, LineEdit Name, OptionButton Sex, List<(string Id, HSlider Slider)> Traits)>();
+        for (var i = 0; i < count; i++)
+        {
+            var had = current is not null && i < current.Count ? current[i] : null;
+            var designedBefore = had is not null && (had.Name is not null || had.Sex is not null || had.Traits is not null);
+            var section = new FoldableContainer
+            {
+                Title = TextFill.Fill(TranslationServer.Translate("ui.new_world.inhabitant_n"), new Dictionary<string, string> { ["n"] = (i + 1).ToString(CultureInfo.InvariantCulture) }),
+                Folded = i > 0 && !designedBefore,
+                AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled,
+            };
+            var body = new VBoxContainer();
+            section.AddChild(body);
+            var design = new CheckBox { Text = "ui.new_world.design_this", ButtonPressed = designedBefore };
+            body.AddChild(design);
+            var name = new LineEdit { MaxLength = data.Options.PlayerNameMaxLength, PlaceholderText = "ui.new_world.name_random", Text = had?.Name ?? string.Empty };
+            Row(body, "ui.new_world.inhabitant_name", name);
+            var sex = new OptionButton();
+            sex.AddItem("ui.new_world.sex_random");
+            sex.SetItemMetadata(0, string.Empty);
+            sex.AddItem("ui.new_world.sex_female");
+            sex.SetItemMetadata(1, "female");
+            sex.AddItem("ui.new_world.sex_male");
+            sex.SetItemMetadata(2, "male");
+            sex.Selected = had?.Sex switch { "female" => 1, "male" => 2, _ => 0 };
+            Row(body, "ui.new_world.inhabitant_sex", sex);
+            var traits = new List<(string Id, HSlider Slider)>();
+            foreach (var id in data.Traits)
+            {
+                var slider = new HSlider { MinValue = 0, MaxValue = 1, Step = 0.05, Value = had?.Traits is { } t && t.TryGetValue(id, out var v) ? v : 0.5 };
+                Row(body, VocabKeys.Trait(id), slider);
+                traits.Add((id, slider));
+            }
+
+            void Enable()
+            {
+                name.Editable = design.ButtonPressed;
+                sex.Disabled = !design.ButtonPressed;
+                foreach (var (_, slider) in traits)
+                {
+                    slider.Editable = design.ButtonPressed;
+                }
+            }
+
+            design.Toggled += _ => Enable();
+            Enable();
+            list.AddChild(section);
+            rows.Add((design, name, sex, traits));
+        }
+
+        var problem = new Label { Visible = false, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        window.Content.AddChild(problem);
+        window.AddAction("ui.common.cancel").Pressed += window.Close;
+        window.AddAction("ui.new_world.design_all_random").Pressed += () =>
+        {
+            window.Close();
+            done(null);
+        };
+        window.AddAction("ui.new_world.design_apply").Pressed += () =>
+        {
+            var chosen = new List<GlassWorld.Simulation.State.StartInhabitantSpec>();
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (design, name, sex, traits) in rows)
+            {
+                if (!design.ButtonPressed)
+                {
+                    chosen.Add(new GlassWorld.Simulation.State.StartInhabitantSpec());
+                    continue;
+                }
+
+                var text = name.Text.Trim();
+                // The shape of the name data (2-16 letters, capital first) and the content guard; each name once (review GW3 #598).
+                var bad = text.Length > 0
+                    && (NewWorldModel.InputProblem(text, data.Options.PlayerNameMaxLength, data.Guard) is not null
+                        || !GlassWorld.Simulation.Content.ContentSet.IsProperName(text) || !names.Add(text));
+                if (bad)
+                {
+                    problem.Text = "ui.new_world.problem.inhabitant_name";
+                    problem.Visible = true;
+                    window.FitInto(window.GetViewport().GetVisibleRect().Size);
+                    return;
+                }
+
+                var sexId = sex.GetItemMetadata(sex.Selected).AsString();
+                chosen.Add(new GlassWorld.Simulation.State.StartInhabitantSpec(
+                    text.Length > 0 ? text : null,
+                    sexId.Length > 0 ? sexId : null,
+                    traits.ToDictionary(t => t.Id, t => t.Slider.Value, StringComparer.Ordinal)));
+            }
+
+            window.Close();
+            done(chosen.Any(c => c.Name is not null || c.Sex is not null || c.Traits is not null) ? chosen : null);
+        };
+        return window;
+    }
+
+    /// <summary>A1854: the selected option id, or null when the data has no such options.</summary>
+    private static string? SelectedId(OptionButton options) => options.ItemCount > 0 ? options.GetItemMetadata(options.Selected).AsString() : null;
+
+    /// <summary>A1854: the selected number of start pairs (items carry "pairs_N"), or null.</summary>
+    private static int? SelectedPairs(OptionButton pairs) =>
+        pairs.ItemCount > 0 ? int.Parse(pairs.GetItemMetadata(pairs.Selected).AsString()["pairs_".Length..], CultureInfo.InvariantCulture) : null;
 
     /// <summary>Builds the list of saved worlds (also for the layout check).</summary>
     public static GwWindow WorldsWindow(MenuData data, UiStyle style, Action<WorldMeta> load)
@@ -396,8 +718,11 @@ public partial class MainMenu : CanvasLayer
             // Unknown values (older worlds, edited files) give a calm message instead of nothing.
             try
             {
-                var seed = Simulation.Data.SaveGameStore.Load(data.Worlds.SavePath(world.Id)).Seed;
-                DisplayServer.ClipboardSet(WorldCode.Encode(new WorldStart(seed, world.Size, world.Climate, world.StartFavor), data.Options, data.Favor));
+                var state = Simulation.Data.SaveGameStore.Load(data.Worlds.SavePath(world.Id));
+
+                // A1854 (review GW2 #605): the world's own resources, pairs, terrain and distribution from its specification.
+                var spec = state.Spec;
+                DisplayServer.ClipboardSet(WorldCode.Encode(new WorldStart(state.Seed, world.Size, world.Climate, world.StartFavor, spec?.Resources, spec?.StartPairs, spec?.Terrain, spec?.Distribution), data.Options, data.Favor));
                 copyProblem.Visible = false;
             }
             catch (Exception e) when (e is ArgumentException or InvalidDataException or IOException or Microsoft.Data.Sqlite.SqliteException)
@@ -454,12 +779,27 @@ public partial class MainMenu : CanvasLayer
         }
     }
 
-    private static void Row(GwWindow window, string key, Control control)
+    private static void Row(GwWindow window, string key, Control control) => Row(window.Content, key, control);
+
+    private static void Row(Container parent, string key, Control control)
     {
         var row = new HBoxContainer();
         row.AddChild(new Label { Text = key, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
         control.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         row.AddChild(control);
-        window.Content.AddChild(row);
+        parent.AddChild(row);
+    }
+
+    public override void _EnterTree() => UiSetup.ThemeApplied += OnThemeApplied;
+
+    public override void _ExitTree() => UiSetup.ThemeApplied -= OnThemeApplied;
+
+    // A new style (text size, high contrast) reaches the menu's dark box too (B2791).
+    private void OnThemeApplied(Theme theme)
+    {
+        if (_menuBox is not null && UiSetup.Current is { } style)
+        {
+            _menuBox.Theme = UiTheme.BuildWindowOnWorld(style);
+        }
     }
 }

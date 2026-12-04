@@ -95,7 +95,7 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
-    /// How the inhabitant came to know it (concept): experienced = tried it, sure; heard = as sure as the trust in the teller; guessed = a guess (AI, or from what one has seen); read = as sure as the source seems; seen = looked at it closely, only what can be seen (TL #19921, added in 0.2 without breaking older readers).
+    /// How the inhabitant came to know it (concept): experienced = tried it, sure; heard = as sure as the trust in the teller; guessed = a guess (AI, or from what one has seen); read = as sure as the source seems; seen = looked at it closely, only what can be seen (TL #19921, added in 0.2 without breaking older readers); voice = the player's voice said it, weak (B6 R20, A1536).
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public enum KnowledgeSource
@@ -119,6 +119,10 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("seen")]
         Seen = 4,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("voice")]
+        Voice = 5,
 
 
     }
@@ -571,6 +575,10 @@ namespace GlassWorld.Contracts
         Milestone = 11,
 
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("dialogue")]
+        Dialogue = 12,
+
+
     }
 
     /// <summary>
@@ -685,7 +693,7 @@ namespace GlassWorld.Contracts
         public System.Collections.Generic.ICollection<InventionStep> Steps { get; set; } = new System.Collections.ObjectModel.Collection<InventionStep>();
 
         /// <summary>
-        /// True properties of the new thing (property vocabulary only).
+        /// What the inventor expects the new thing to be (property vocabulary only). Not the truth: the core derives the true properties from the materials and the steps (D1096 #1, D1097); the builder gets these as guesses.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("introduces")]
         public System.Collections.Generic.ICollection<string> Introduces { get; set; } = new System.Collections.ObjectModel.Collection<string>();
@@ -794,6 +802,13 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("result")]
         public ProcessOutcome Result { get; set; } = new ProcessOutcome();
+
+        /// <summary>
+        /// Earlier ids of this data rule, oldest first (GW1 #25742). A renamed rule keeps its process variants: their type id is hashed with the first (oldest) id, so a save from before keeps one type per thing. Append-only: on a further rename the current id is added at the end, an id is never removed or reordered (the first one names the variants). Optional; absent = the rule never had another id. Never on a world rule.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("was")]
+        public System.Collections.Generic.ICollection<string>? Was { get; set; } = default!;
 
     }
 

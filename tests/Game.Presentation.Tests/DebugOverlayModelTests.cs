@@ -38,7 +38,7 @@ public sealed class DebugOverlayModelTests
         var data = DebugOverlayModel.Read(host, hash, host.World.Tick, 59.6, SomeCell(host), ("PageDown", "PageUp"));
         var lines = DebugOverlayModel.Lines(data, Texts(locale));
 
-        Assert.Equal(11, lines.Count);
+        Assert.Equal(11 + JobLines(data), lines.Count); // A1801: the AI's jobs follow
         Assert.All(lines, line => Assert.False(string.IsNullOrWhiteSpace(line)));
         Assert.Empty(DebugOverlayModel.RawKeys(lines));
         Assert.EndsWith(" 7", lines[0], StringComparison.Ordinal);
@@ -54,6 +54,29 @@ public sealed class DebugOverlayModelTests
         Assert.Contains("PageDown", lines[10], StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("de")]
+    [InlineData("en")]
+    public void TheChosenInhabitantsKnowledgeShowsWhereItCameFrom(string locale)
+    {
+        // A1402 (B4a-S7): the origin of what an inhabitant believes, in the debug view - who told it, how sure it is.
+        var host = Island();
+        var who = host.Inhabitants.All.First();
+        var teller = host.Inhabitants.All.Skip(1).First();
+        who.Beliefs.Set("berry_bush", "edible", true, 0.7, Simulation.Objects.KnowledgeSources.Heard, teller.Id, host.World.Tick + 1);
+        var texts = Texts(locale);
+
+        var none = DebugOverlayModel.Lines(DebugOverlayModel.Read(host, "0", 0, 60, null), texts);
+        var lines = DebugOverlayModel.Lines(DebugOverlayModel.Read(host, "0", 0, 60, null, chosen: who.Id), texts);
+        Assert.Empty(DebugOverlayModel.RawKeys(lines));
+        Assert.Equal(none.Count + 1 + Math.Min(who.Beliefs.Count, DebugOverlayModel.MaxBeliefs), lines.Count);
+        var name = host.Snapshot().Inhabitants.Single(i => i.Id == teller.Id).Name!;
+        var newest = lines[none.Count + 1];
+        Assert.Contains("(berry_bush)", newest, StringComparison.Ordinal);
+        Assert.Contains(name, newest, StringComparison.Ordinal);
+        Assert.EndsWith("70 %", newest, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void TheJumpsLineNeedsDebugCommands()
     {
@@ -61,7 +84,7 @@ public sealed class DebugOverlayModelTests
         var data = DebugOverlayModel.Read(host, host.World.StateHash(), host.World.Tick, 60, null, ("PageDown", "PageUp"));
 
         Assert.Null(data.EpochKeys);
-        Assert.Equal(10, DebugOverlayModel.Lines(data, Texts("en")).Count);
+        Assert.Equal(10 + JobLines(data), DebugOverlayModel.Lines(data, Texts("en")).Count);
     }
 
     [Fact]
@@ -120,4 +143,7 @@ public sealed class DebugOverlayModelTests
         Assert.NotNull(next);
         Assert.Equal(debug, host.Decisions.Submit(new PlayerCommand(LookEpochSystem.DebugSetLookEpoch, null) { TypeId = next }).Accepted);
     }
+
+    /// <summary>A1801: the lines of the AI's jobs - a count line and one per open job, at most the view's number.</summary>
+    private static int JobLines(DebugOverlayData data) => data.Jobs is { } jobs ? 1 + Math.Min(jobs.Count, DebugOverlayModel.MaxJobs) : 0;
 }

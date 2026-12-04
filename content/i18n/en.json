@@ -159,6 +159,94 @@
       "text": "{name} – favourite"
     },
     {
+      "key": "ui.thing.title",
+      "text": "Thing"
+    },
+    {
+      "key": "ui.thing.built_by",
+      "text": "Built by {name}"
+    },
+    {
+      "key": "ui.thing.invented_by",
+      "text": "Invented by {name}"
+    },
+    {
+      "key": "ui.thing.known",
+      "text": "What the inhabitants know about it"
+    },
+    {
+      "key": "ui.thing.nobody_knows",
+      "text": "Nobody knows anything about it yet."
+    },
+    {
+      "key": "ui.thing.knows",
+      "text": "{name}: {facts}"
+    },
+    {
+      "key": "ui.thing.fact",
+      "text": "{fact} ({source})"
+    },
+    {
+      "key": "ui.thing.fact_not",
+      "text": "not {property}"
+    },
+    {
+      "key": "ui.thing.source.experienced",
+      "text": "own experience"
+    },
+    {
+      "key": "ui.thing.source.seen",
+      "text": "seen"
+    },
+    {
+      "key": "ui.thing.source.heard",
+      "text": "heard"
+    },
+    {
+      "key": "ui.thing.source.read",
+      "text": "read"
+    },
+    {
+      "key": "ui.thing.source.guessed",
+      "text": "guessed"
+    },
+    {
+      "key": "ui.thing.ground",
+      "text": "Ground: {ground}"
+    },
+    {
+      "key": "ui.thing.ground_slow",
+      "text": "Ground: {ground} - walking is slower ({percent} %)"
+    },
+    {
+      "key": "ui.writing.says",
+      "text": "{thing}: {property}"
+    },
+    {
+      "key": "ui.writing.says_not",
+      "text": "{thing}: not {property}"
+    },
+    {
+      "key": "ui.writing.on",
+      "text": "Written here: “{text}” – by {author}, {legibility}."
+    },
+    {
+      "key": "ui.writing.legible",
+      "text": "easy to read"
+    },
+    {
+      "key": "ui.writing.faint",
+      "text": "faded"
+    },
+    {
+      "key": "ui.writing.hard",
+      "text": "hardly readable"
+    },
+    {
+      "key": "ui.writing.unknown",
+      "text": "signs nobody can make out"
+    },
+    {
       "key": "ui.memory.title",
       "text": "Memories of {name}"
     },
@@ -181,6 +269,10 @@
     {
       "key": "ui.memory.export",
       "text": "Export"
+    },
+    {
+      "key": "ui.memory.go_to_thing",
+      "text": "Look where it is"
     },
     {
       "key": "ui.card.memory",
@@ -252,7 +344,23 @@
     },
     {
       "key": "ui.clock.date",
-      "text": "{season}, day {day}, year {year}"
+      "text": "{season}"
+    },
+    {
+      "key": "ui.clock.date_tooltip",
+      "text": "{season}: day {day} of {days}. A season has {days} days, a year {year_days}.\nDay {game_day} since the founding, in year {year}."
+    },
+    {
+      "key": "ui.clock.day_year",
+      "text": "day {game_day} · year {year}"
+    },
+    {
+      "key": "ui.clock.air",
+      "text": "{temp} °C"
+    },
+    {
+      "key": "ui.clock.air_tooltip",
+      "text": "Air temperature on the island"
     },
     {
       "key": "ui.common.cancel",
@@ -285,6 +393,38 @@
     {
       "key": "ui.inhabitants.empty",
       "text": "Nobody lives here yet."
+    },
+    {
+      "key": "ui.inhabitants.column.pinned",
+      "text": "Favourite"
+    },
+    {
+      "key": "ui.inhabitants.search",
+      "text": "Search a name …"
+    },
+    {
+      "key": "ui.inhabitants.filter_tooltip",
+      "text": "Which inhabitants the list shows"
+    },
+    {
+      "key": "ui.inhabitants.filter.all",
+      "text": "All"
+    },
+    {
+      "key": "ui.inhabitants.filter.pinned",
+      "text": "Favourites"
+    },
+    {
+      "key": "ui.inhabitants.filter.asking",
+      "text": "With a question"
+    },
+    {
+      "key": "ui.inhabitants.filter.knocking",
+      "text": "Knocking"
+    },
+    {
+      "key": "ui.inhabitants.filter.weak",
+      "text": "Weak"
     },
     {
       "key": "ui.inhabitants.title",
@@ -325,6 +465,146 @@
     {
       "key": "ui.new_world.climate.temperate",
       "text": "Temperate"
+    },
+    {
+      "key": "ui.new_world.climate.cool",
+      "text": "Cool"
+    },
+    {
+      "key": "ui.new_world.resources",
+      "text": "Resources"
+    },
+    {
+      "key": "ui.new_world.resources.poor",
+      "text": "Sparse"
+    },
+    {
+      "key": "ui.new_world.resources.normal",
+      "text": "Normal"
+    },
+    {
+      "key": "ui.new_world.resources.rich",
+      "text": "Rich"
+    },
+    {
+      "key": "ui.new_world.start_pairs",
+      "text": "Inhabitants at the start"
+    },
+    {
+      "key": "ui.new_world.start_pairs.pairs_1",
+      "text": "2 (one pair)"
+    },
+    {
+      "key": "ui.new_world.start_pairs.pairs_2",
+      "text": "4 (two pairs)"
+    },
+    {
+      "key": "ui.new_world.start_pairs.pairs_3",
+      "text": "6 (three pairs)"
+    },
+    {
+      "key": "ui.new_world.start_pairs.pairs_4",
+      "text": "8 (four pairs)"
+    },
+    {
+      "key": "ui.new_world.preview",
+      "text": "Preview"
+    },
+    {
+      "key": "ui.new_world.advanced",
+      "text": "Advanced"
+    },
+    {
+      "key": "ui.new_world.terrain",
+      "text": "Terrain"
+    },
+    {
+      "key": "ui.new_world.terrain.flat",
+      "text": "Flat"
+    },
+    {
+      "key": "ui.new_world.terrain.hilly",
+      "text": "Hilly"
+    },
+    {
+      "key": "ui.new_world.terrain.mountainous",
+      "text": "Mountainous"
+    },
+    {
+      "key": "ui.new_world.distribution",
+      "text": "Distribution"
+    },
+    {
+      "key": "ui.new_world.distribution.scattered",
+      "text": "Scattered"
+    },
+    {
+      "key": "ui.new_world.distribution.normal",
+      "text": "Normal"
+    },
+    {
+      "key": "ui.new_world.distribution.clustered",
+      "text": "Clustered"
+    },
+    {
+      "key": "ui.new_world.inhabitants",
+      "text": "Start inhabitants"
+    },
+    {
+      "key": "ui.new_world.inhabitants_random",
+      "text": "Random - design …"
+    },
+    {
+      "key": "ui.new_world.inhabitants_designed",
+      "text": "Designed - change …"
+    },
+    {
+      "key": "ui.new_world.design_title",
+      "text": "Design the start inhabitants"
+    },
+    {
+      "key": "ui.new_world.inhabitant_n",
+      "text": "Inhabitant {n}"
+    },
+    {
+      "key": "ui.new_world.design_this",
+      "text": "Design myself (else random)"
+    },
+    {
+      "key": "ui.new_world.inhabitant_name",
+      "text": "Name"
+    },
+    {
+      "key": "ui.new_world.name_random",
+      "text": "empty = random name"
+    },
+    {
+      "key": "ui.new_world.inhabitant_sex",
+      "text": "Sex"
+    },
+    {
+      "key": "ui.new_world.sex_random",
+      "text": "Random"
+    },
+    {
+      "key": "ui.new_world.sex_female",
+      "text": "female"
+    },
+    {
+      "key": "ui.new_world.sex_male",
+      "text": "male"
+    },
+    {
+      "key": "ui.new_world.design_all_random",
+      "text": "All random"
+    },
+    {
+      "key": "ui.new_world.design_apply",
+      "text": "Apply"
+    },
+    {
+      "key": "ui.new_world.problem.inhabitant_name",
+      "text": "A name does not fit: 2 to 16 plain letters without spaces, a capital first, each name only once."
     },
     {
       "key": "ui.new_world.climate.warm",
@@ -443,6 +723,270 @@
       "text": "Hints stay until I close them"
     },
     {
+      "key": "ui.settings.data_folder",
+      "text": "Data folder"
+    },
+    {
+      "key": "ui.settings.data_folder.desc",
+      "text": "This game's worlds and settings are kept here."
+    },
+    {
+      "key": "ui.settings.data_folder.open",
+      "text": "Open"
+    },
+    {
+      "key": "ui.settings.window_mode",
+      "text": "Window mode"
+    },
+    {
+      "key": "ui.settings.window_mode.desc",
+      "text": "In a window, full screen (the game alone) or borderless across the whole screen. After a change the game asks whether to keep it."
+    },
+    {
+      "key": "ui.settings.window_mode.start",
+      "text": "As at start"
+    },
+    {
+      "key": "ui.settings.window_mode.windowed",
+      "text": "Window"
+    },
+    {
+      "key": "ui.settings.window_mode.fullscreen",
+      "text": "Full screen"
+    },
+    {
+      "key": "ui.settings.window_mode.borderless",
+      "text": "Borderless"
+    },
+    {
+      "key": "ui.settings.resolution",
+      "text": "Window size"
+    },
+    {
+      "key": "ui.settings.resolution.desc",
+      "text": "How large the window is in window mode. Full screen uses the screen's size."
+    },
+    {
+      "key": "ui.settings.resolution.start",
+      "text": "As at start"
+    },
+    {
+      "key": "ui.settings.vsync",
+      "text": "V-Sync"
+    },
+    {
+      "key": "ui.settings.vsync.desc",
+      "text": "Waits for the screen so the picture does not tear. Off can be smoother but less steady."
+    },
+    {
+      "key": "ui.settings.max_fps",
+      "text": "Frame rate limit"
+    },
+    {
+      "key": "ui.settings.max_fps.desc",
+      "text": "At most this many frames per second. A limit spares the computer and its fans."
+    },
+    {
+      "key": "ui.settings.max_fps.none",
+      "text": "No limit"
+    },
+    {
+      "key": "ui.settings.quality",
+      "text": "Quality"
+    },
+    {
+      "key": "ui.settings.quality.desc",
+      "text": "Shadows, grass and view distance. Takes effect when a world is next loaded."
+    },
+    {
+      "key": "ui.settings.quality.low",
+      "text": "Low"
+    },
+    {
+      "key": "ui.settings.quality.medium",
+      "text": "Medium"
+    },
+    {
+      "key": "ui.settings.quality.high",
+      "text": "High"
+    },
+    {
+      "key": "ui.settings.keep.title",
+      "text": "Keep?"
+    },
+    {
+      "key": "ui.settings.keep.text",
+      "text": "Does the picture look right? Without an answer it goes back in {seconds} s."
+    },
+    {
+      "key": "ui.settings.keep.keep",
+      "text": "Keep"
+    },
+    {
+      "key": "ui.settings.keep.back",
+      "text": "Back"
+    },
+    {
+      "key": "ui.settings.log_folder",
+      "text": "Log folder"
+    },
+    {
+      "key": "ui.settings.log_folder.desc",
+      "text": "The game writes down here what happens in the worlds and with the AI. Useful when you report a bug."
+    },
+    {
+      "key": "ui.settings.log_folder.open",
+      "text": "Open"
+    },
+    {
+      "key": "ui.settings.invert_turn_x",
+      "text": "Invert turning"
+    },
+    {
+      "key": "ui.settings.invert_turn_x.desc",
+      "text": "Holding the right mouse button turns the view the other way."
+    },
+    {
+      "key": "ui.settings.invert_turn_y",
+      "text": "Invert tilting"
+    },
+    {
+      "key": "ui.settings.invert_turn_y.desc",
+      "text": "Holding the right mouse button tilts the view up and down the other way."
+    },
+    {
+      "key": "ui.settings.invert_pan_x",
+      "text": "Invert moving across"
+    },
+    {
+      "key": "ui.settings.invert_pan_x.desc",
+      "text": "Dragging with the mouse moves the island left and right the other way."
+    },
+    {
+      "key": "ui.settings.invert_pan_y",
+      "text": "Invert moving up and down"
+    },
+    {
+      "key": "ui.settings.invert_pan_y.desc",
+      "text": "Dragging with the mouse moves the island up and down the other way."
+    },
+    {
+      "key": "ui.settings.autosave",
+      "text": "Save automatically"
+    },
+    {
+      "key": "ui.settings.autosave.desc",
+      "text": "When the world saves itself. Without it nothing is lost when you quit, only after a crash."
+    },
+    {
+      "key": "ui.settings.autosave.off",
+      "text": "Off"
+    },
+    {
+      "key": "ui.settings.autosave.day",
+      "text": "Every game day"
+    },
+    {
+      "key": "ui.settings.autosave.night",
+      "text": "Every compute night"
+    },
+    {
+      "key": "ui.settings.pause_on_knock",
+      "text": "Pause when someone knocks"
+    },
+    {
+      "key": "ui.settings.pause_on_knock.desc",
+      "text": "When an inhabitant knocks at the glass, the world pauses until you go on."
+    },
+    {
+      "key": "ui.settings.keys",
+      "text": "Key bindings"
+    },
+    {
+      "key": "ui.settings.key.desc",
+      "text": "Click the key, then press the new one. Esc cancels. Mouse buttons and the wheel stay."
+    },
+    {
+      "key": "ui.settings.key.fixed",
+      "text": "{key} is taken by the game and stays as it is."
+    },
+    {
+      "key": "ui.settings.key.press",
+      "text": "Press a key …"
+    },
+    {
+      "key": "ui.settings.key.tooltip",
+      "text": "Click, then press the new key"
+    },
+    {
+      "key": "ui.settings.key.conflict",
+      "text": "Used twice: {key} – {actions}"
+    },
+    {
+      "key": "ui.settings.key.gw_camera_pan_forward",
+      "text": "Move view forward"
+    },
+    {
+      "key": "ui.settings.key.gw_camera_pan_back",
+      "text": "Move view back"
+    },
+    {
+      "key": "ui.settings.key.gw_camera_pan_left",
+      "text": "Move view left"
+    },
+    {
+      "key": "ui.settings.key.gw_camera_pan_right",
+      "text": "Move view right"
+    },
+    {
+      "key": "ui.settings.key.gw_camera_turn_left",
+      "text": "Turn left"
+    },
+    {
+      "key": "ui.settings.key.gw_camera_turn_right",
+      "text": "Turn right"
+    },
+    {
+      "key": "ui.settings.key.gw_camera_zoom_in",
+      "text": "Zoom in"
+    },
+    {
+      "key": "ui.settings.key.gw_camera_zoom_out",
+      "text": "Zoom out"
+    },
+    {
+      "key": "ui.settings.key.gw_camera_reset",
+      "text": "Back to the start view"
+    },
+    {
+      "key": "ui.settings.key.gw_camera_leave",
+      "text": "Stop following"
+    },
+    {
+      "key": "ui.settings.key.gw_time_pause",
+      "text": "Pause"
+    },
+    {
+      "key": "ui.settings.key.gw_time_normal",
+      "text": "Normal speed"
+    },
+    {
+      "key": "ui.settings.key.gw_time_fast_1",
+      "text": "Fast (first step)"
+    },
+    {
+      "key": "ui.settings.key.gw_time_fast_2",
+      "text": "Fast (second step)"
+    },
+    {
+      "key": "ui.card.favourite_tooltip",
+      "text": "Favourites stand at the top of the corner, and you hear from them sooner."
+    },
+    {
+      "key": "ui.memory.export_tooltip",
+      "text": "Saves the memories as a page to read and as text into the data folder."
+    },
+    {
       "key": "ui.settings.language",
       "text": "Game language"
     },
@@ -457,10 +1001,6 @@
     {
       "key": "ui.settings.player_name",
       "text": "Your name"
-    },
-    {
-      "key": "ui.settings.player_name_hint",
-      "text": "Only for the chronicle and hints"
     },
     {
       "key": "ui.settings.problem.name_blocked",
@@ -483,32 +1023,96 @@
       "text": "Reduce motion"
     },
     {
-      "key": "ui.settings.section.audio",
-      "text": "Sound"
-    },
-    {
-      "key": "ui.settings.section.display",
-      "text": "Display"
-    },
-    {
-      "key": "ui.settings.section.hints",
-      "text": "Hints"
-    },
-    {
-      "key": "ui.settings.section.language",
-      "text": "Language"
-    },
-    {
-      "key": "ui.settings.section.player",
-      "text": "Player"
-    },
-    {
       "key": "ui.settings.text_scale",
       "text": "Text size"
     },
     {
       "key": "ui.settings.title",
       "text": "Settings"
+    },
+    {
+      "key": "ui.settings.tab.game",
+      "text": "Game"
+    },
+    {
+      "key": "ui.settings.tab.graphics",
+      "text": "Graphics"
+    },
+    {
+      "key": "ui.settings.tab.audio",
+      "text": "Sound"
+    },
+    {
+      "key": "ui.settings.tab.interface",
+      "text": "Interface"
+    },
+    {
+      "key": "ui.settings.tab.controls",
+      "text": "Controls"
+    },
+    {
+      "key": "ui.settings.tab.accessibility",
+      "text": "Accessibility"
+    },
+    {
+      "key": "ui.settings.tab.ai",
+      "text": "AI"
+    },
+    {
+      "key": "ui.settings.coming",
+      "text": "These settings come with a later step."
+    },
+    {
+      "key": "ui.settings.restore",
+      "text": "Restore defaults"
+    },
+    {
+      "key": "ui.settings.desc_hint",
+      "text": "Point at a setting to read what it does."
+    },
+    {
+      "key": "ui.settings.language.desc",
+      "text": "The language of all texts in the game. The inhabitants speak it too."
+    },
+    {
+      "key": "ui.settings.player_name.desc",
+      "text": "Only for the chronicle and hints. You may leave it empty."
+    },
+    {
+      "key": "ui.settings.ui_scale.desc",
+      "text": "How large windows, buttons and text are together."
+    },
+    {
+      "key": "ui.settings.text_scale.desc",
+      "text": "Only the text larger or smaller; the windows grow with it."
+    },
+    {
+      "key": "ui.settings.feeling_symbols.desc",
+      "text": "Small signs above the heads show what an inhabitant feels."
+    },
+    {
+      "key": "ui.settings.hint_duration.desc",
+      "text": "How long a hint stays, as a multiple of the shortest time."
+    },
+    {
+      "key": "ui.settings.hints_until_dismissed.desc",
+      "text": "Hints stay until you close them."
+    },
+    {
+      "key": "ui.settings.hide_ui.desc",
+      "text": "Hides everything you cannot use, to watch only the world."
+    },
+    {
+      "key": "ui.settings.high_contrast.desc",
+      "text": "Stronger difference between text and background."
+    },
+    {
+      "key": "ui.settings.reduce_motion.desc",
+      "text": "Less motion: no trembling glass, calmer transitions."
+    },
+    {
+      "key": "ui.settings.volume.desc",
+      "text": "The volume of each channel; locked channels are grey."
     },
     {
       "key": "ui.settings.ui_scale",
@@ -607,6 +1211,10 @@
       "text": "Ask for help"
     },
     {
+      "key": "vocab.action.build_here",
+      "text": "Build here"
+    },
+    {
       "key": "vocab.action.give_up",
       "text": "Give up"
     },
@@ -667,6 +1275,22 @@
       "text": "Explore"
     },
     {
+      "key": "vocab.action.put_on",
+      "text": "Put on"
+    },
+    {
+      "key": "vocab.action.take_off",
+      "text": "Take off"
+    },
+    {
+      "key": "vocab.action.write",
+      "text": "write"
+    },
+    {
+      "key": "vocab.action.read",
+      "text": "read"
+    },
+    {
       "key": "vocab.action.use",
       "text": "Use"
     },
@@ -677,6 +1301,10 @@
     {
       "key": "vocab.action.introduce",
       "text": "Introduce"
+    },
+    {
+      "key": "vocab.action.climb",
+      "text": "Climb up"
     },
     {
       "key": "vocab.action.add_fuel",
@@ -855,6 +1483,10 @@
       "text": "Warmth"
     },
     {
+      "key": "vocab.base_function.worn",
+      "text": "Worn on the body"
+    },
+    {
       "key": "vocab.base_function.container",
       "text": "Container"
     },
@@ -885,6 +1517,14 @@
     {
       "key": "vocab.base_function.closure",
       "text": "Closure"
+    },
+    {
+      "key": "vocab.base_function.enclose_fire",
+      "text": "Keep heat in"
+    },
+    {
+      "key": "vocab.base_function.blow_air",
+      "text": "Blow air"
     },
     {
       "key": "vocab.property.braidable",
@@ -955,8 +1595,32 @@
       "text": "Poisonous"
     },
     {
+      "key": "vocab.property.wearable",
+      "text": "Wearable"
+    },
+    {
+      "key": "msg.command.too_far",
+      "text": "The hand does not reach that far."
+    },
+    {
+      "key": "msg.command.unreachable",
+      "text": "Nobody can get there."
+    },
+    {
+      "key": "msg.command.place_taken",
+      "text": "There is no free place there."
+    },
+    {
+      "key": "msg.command.not_movable",
+      "text": "That cannot be moved."
+    },
+    {
       "key": "vocab.property.portable",
       "text": "Portable"
+    },
+    {
+      "key": "vocab.property.rooted",
+      "text": "Rooted"
     },
     {
       "key": "vocab.property.salty",
@@ -1041,10 +1705,6 @@
     {
       "key": "vocab.trait.curiosity",
       "text": "Curiosity"
-    },
-    {
-      "key": "vocab.trait.diligence",
-      "text": "Diligence"
     },
     {
       "key": "vocab.trait.drive",
@@ -1133,6 +1793,10 @@
     {
       "key": "vocab.process.split",
       "text": "Split"
+    },
+    {
+      "key": "vocab.process.fell",
+      "text": "Fell"
     },
     {
       "key": "vocab.process.bind",
@@ -1267,6 +1931,10 @@
       "text": "Praise"
     },
     {
+      "key": "vocab.voice_kind.tip",
+      "text": "tip"
+    },
+    {
       "key": "vocab.voice_kind.other",
       "text": "Other"
     },
@@ -1359,6 +2027,14 @@
       "text": "Dry wood"
     },
     {
+      "key": "vocab.object.tree_stump",
+      "text": "Tree stump"
+    },
+    {
+      "key": "vocab.object.felled_trunk",
+      "text": "Felled trunk"
+    },
+    {
       "key": "vocab.object.dry_grass",
       "text": "Dry grass"
     },
@@ -1419,6 +2095,10 @@
       "text": "Reed"
     },
     {
+      "key": "vocab.object.seaweed",
+      "text": "Seaweed"
+    },
+    {
       "key": "vocab.object.flax",
       "text": "Flax"
     },
@@ -1441,6 +2121,14 @@
     {
       "key": "vocab.object.ash",
       "text": "Ash"
+    },
+    {
+      "key": "vocab.object.birch_tree",
+      "text": "Birch"
+    },
+    {
+      "key": "vocab.object.young_tree",
+      "text": "Young tree"
     },
     {
       "key": "vocab.object.fieldstone",
@@ -1491,6 +2179,10 @@
       "text": "Wild grain"
     },
     {
+      "key": "msg.hint.knock",
+      "text": "{name} knocks at the glass."
+    },
+    {
       "key": "msg.hint.help_needed",
       "text": "{name} finds nothing for {need}."
     },
@@ -1499,8 +2191,32 @@
       "text": "Click in the world where the gift should lie (Esc cancels)."
     },
     {
+      "key": "ui.thing.move",
+      "text": "Move it with the hand ({cost} favour)"
+    },
+    {
+      "key": "ui.hand.here",
+      "text": "Put it here ({cost} favour)"
+    },
+    {
+      "key": "msg.hint.move_object",
+      "text": "Point where it should go and click (Esc lets go)."
+    },
+    {
+      "key": "msg.hint.object_moved",
+      "text": "The hand puts it there with the next tick."
+    },
+    {
       "key": "msg.hint.gift_placed",
       "text": "The gift now lies in the world. It belongs to nobody."
+    },
+    {
+      "key": "ui.help.weather",
+      "text": "Wish for a weather (costs {cost} favour; afterwards the weather goes its own way):"
+    },
+    {
+      "key": "msg.hint.weather_wished",
+      "text": "The weather turns: {weather}."
     },
     {
       "key": "ui.help.title",
@@ -1743,6 +2459,14 @@
       "text": "Building plan refused"
     },
     {
+      "key": "vocab.event.build_interrupted",
+      "text": "Building interrupted"
+    },
+    {
+      "key": "vocab.event.build_resumed",
+      "text": "Building taken up again"
+    },
+    {
       "key": "vocab.event.build_step",
       "text": "Building step done"
     },
@@ -1823,6 +2547,10 @@
       "text": "guessed"
     },
     {
+      "key": "vocab.knowledge_source.voice",
+      "text": "the voice"
+    },
+    {
       "key": "vocab.knowledge_source.read",
       "text": "read"
     },
@@ -1845,6 +2573,38 @@
     {
       "key": "vocab.event.mail_repeated",
       "text": "Message knocks again"
+    },
+    {
+      "key": "vocab.event.text_written",
+      "text": "Wrote something down"
+    },
+    {
+      "key": "vocab.event.text_read",
+      "text": "Read some writing"
+    },
+    {
+      "key": "vocab.event.condition_began",
+      "text": "Feels ill"
+    },
+    {
+      "key": "vocab.event.condition_ended",
+      "text": "Feels well again"
+    },
+    {
+      "key": "vocab.event.cannot_lift",
+      "text": "Could not lift something"
+    },
+    {
+      "key": "vocab.event.voice_tested",
+      "text": "Tried a tip of the voice"
+    },
+    {
+      "key": "vocab.event.voice_believed",
+      "text": "Believed the voice"
+    },
+    {
+      "key": "vocab.event.object_moved",
+      "text": "The hand moved something"
     },
     {
       "key": "vocab.event.writing_found",
@@ -1915,6 +2675,22 @@
       "text": "someone"
     },
     {
+      "key": "vocab.event.picked_up",
+      "text": "Picked up"
+    },
+    {
+      "key": "vocab.event.dropped",
+      "text": "Put down"
+    },
+    {
+      "key": "vocab.event.worn",
+      "text": "Put on"
+    },
+    {
+      "key": "vocab.event.taken_off",
+      "text": "Taken off"
+    },
+    {
       "key": "vocab.event.combined",
       "text": "Something came of it"
     },
@@ -1972,7 +2748,11 @@
     },
     {
       "key": "ui.card.talk_hint",
-      "text": "What would you like to say?"
+      "text": "Say something …"
+    },
+    {
+      "key": "ui.card.whisper_hint",
+      "text": "Whisper …"
     },
     {
       "key": "ui.card.talk_send",
@@ -1989,6 +2769,10 @@
     {
       "key": "ui.top.menu_tooltip",
       "text": "Save, load, settings, quit (Esc)"
+    },
+    {
+      "key": "msg.hint.answers_at_night",
+      "text": "A day without AI: the inhabitants notice you and answer at night."
     },
     {
       "key": "msg.hint.autosaved",
@@ -2091,8 +2875,28 @@
       "text": "Fire burnt down"
     },
     {
+      "key": "vocab.event.spoiled",
+      "text": "Something spoiled"
+    },
+    {
+      "key": "vocab.event.broke",
+      "text": "Something broke"
+    },
+    {
       "key": "vocab.event.put_out",
       "text": "Fire put out by rain"
+    },
+    {
+      "key": "vocab.event.slipped",
+      "text": "Slipped"
+    },
+    {
+      "key": "vocab.event.flinched",
+      "text": "Flinched back"
+    },
+    {
+      "key": "vocab.event.out_of_reach",
+      "text": "Out of reach"
     },
     {
       "key": "vocab.event.caught_fire",
@@ -2319,6 +3123,10 @@
       "text": "is thinking"
     },
     {
+      "key": "ui.activity.carrying",
+      "text": "{activity} · carrying {thing}"
+    },
+    {
       "key": "ui.activity.idle",
       "text": "is resting"
     },
@@ -2477,6 +3285,58 @@
     {
       "key": "ui.log.title",
       "text": "Log"
+    },
+    {
+      "key": "ui.log.more",
+      "text": "Show more"
+    },
+    {
+      "key": "ui.log.less",
+      "text": "Show less"
+    },
+    {
+      "key": "ui.log.search",
+      "text": "Search …"
+    },
+    {
+      "key": "ui.log.filter_tooltip",
+      "text": "Which entries the log shows"
+    },
+    {
+      "key": "ui.log.empty_filter",
+      "text": "Nothing in this selection."
+    },
+    {
+      "key": "ui.log.category.all",
+      "text": "Everything"
+    },
+    {
+      "key": "ui.log.category.talk",
+      "text": "Talk"
+    },
+    {
+      "key": "ui.log.category.thought",
+      "text": "Thoughts"
+    },
+    {
+      "key": "ui.log.category.discovery",
+      "text": "Discoveries"
+    },
+    {
+      "key": "ui.log.category.idea",
+      "text": "Ideas"
+    },
+    {
+      "key": "ui.log.category.built",
+      "text": "Built"
+    },
+    {
+      "key": "ui.log.category.important",
+      "text": "Important"
+    },
+    {
+      "key": "ui.log.category.note",
+      "text": "Notes"
     },
     {
       "key": "ui.log.empty",
@@ -2723,16 +3583,24 @@
       "text": "Switched on, the inhabitants talk new things over with the AI during the day as well - it then uses computing power while you play. Switched off, everything happens in the computing night and the inhabitants learn more slowly."
     },
     {
+      "key": "ui.settings.ai_by_day",
+      "text": "AI by day"
+    },
+    {
+      "key": "ui.settings.ai_by_day_switch",
+      "text": "The AI thinks along by day too"
+    },
+    {
+      "key": "ui.settings.ai_by_day_hint",
+      "text": "Off: no AI computes by day, the inhabitants live by their habits. All thinking, inventing and dreaming happens at night, in the computing night. Good for weaker computers. Applies to this world."
+    },
+    {
       "key": "ui.settings.learn_by_day",
       "text": "Learning by day"
     },
     {
       "key": "ui.settings.learn_by_day_switch",
       "text": "Learn by day as well"
-    },
-    {
-      "key": "ui.settings.section.ai",
-      "text": "AI"
     },
     {
       "key": "ui.selfcheck.checking",
@@ -2815,6 +3683,10 @@
       "text": "An AI needs you. The settings say under \"AI\" what to do."
     },
     {
+      "key": "ui.log.built",
+      "text": "{name} built {thing}."
+    },
+    {
       "key": "ui.log.knock",
       "text": "{name} knocks at the glass."
     },
@@ -2825,10 +3697,6 @@
     {
       "key": "ui.log.no_answer",
       "text": "{name} did not answer."
-    },
-    {
-      "key": "ui.settings.classic_layout",
-      "text": "Old screen layout (fallback)"
     },
     {
       "key": "ui.zone.people",
@@ -2851,12 +3719,32 @@
       "text": "Help and gifts"
     },
     {
+      "key": "ui.corner.knocking",
+      "text": "Knocking at the glass"
+    },
+    {
+      "key": "ui.corner.worry",
+      "text": "Something has been missing for a long time"
+    },
+    {
+      "key": "ui.corner.aha",
+      "text": "Just managed something - click, and the star goes"
+    },
+    {
       "key": "ui.corner.brooding",
       "text": "Puzzling over a question"
     },
     {
       "key": "ui.corner.portrait_tip",
       "text": "{name}: {activity}"
+    },
+    {
+      "key": "ui.corner.more",
+      "text": "+{count}"
+    },
+    {
+      "key": "ui.corner.more_tooltip",
+      "text": "Show all {count} inhabitants"
     },
     {
       "key": "ui.corner.weather",
@@ -2911,8 +3799,132 @@
       "text": "Biome under the pointer: {biome}"
     },
     {
+      "key": "ui.debug.knowledge",
+      "text": "What {name} knows: {count} entries (newest first)"
+    },
+    {
+      "key": "ui.debug.belief",
+      "text": "{thing} · {property}: {value} · {source} · {percent} %"
+    },
+    {
+      "key": "ui.debug.yes",
+      "text": "yes"
+    },
+    {
+      "key": "ui.debug.no",
+      "text": "no"
+    },
+    {
+      "key": "ui.debug.source.experienced",
+      "text": "experienced"
+    },
+    {
+      "key": "ui.debug.source.heard",
+      "text": "heard"
+    },
+    {
+      "key": "ui.debug.source.heard.by",
+      "text": "heard from {name}"
+    },
+    {
+      "key": "ui.debug.source.guessed",
+      "text": "guessed"
+    },
+    {
+      "key": "ui.debug.source.read",
+      "text": "read"
+    },
+    {
+      "key": "ui.debug.source.read.by",
+      "text": "read from {name}"
+    },
+    {
+      "key": "ui.debug.source.seen",
+      "text": "seen"
+    },
+    {
+      "key": "ui.debug.source.seen.by",
+      "text": "seen with {name}"
+    },
+    {
+      "key": "ui.debug.source.experienced.by",
+      "text": "experienced"
+    },
+    {
+      "key": "ui.debug.source.guessed.by",
+      "text": "guessed"
+    },
+    {
       "key": "ui.debug.jumps",
       "text": "Debug jumps: {back} and {forward} change the epoch"
+    },
+    {
+      "key": "ui.debug.jobs",
+      "text": "AI jobs: {running} running, {waiting} waiting for the night"
+    },
+    {
+      "key": "ui.debug.job",
+      "text": "  · {kind} – {name} – for {minutes} game minutes"
+    },
+    {
+      "key": "ui.debug.job_waiting",
+      "text": "  · {kind} – {name} – waiting for {minutes} game minutes"
+    },
+    {
+      "key": "ui.debug.job_kind.decide",
+      "text": "decision"
+    },
+    {
+      "key": "ui.debug.job_kind.question",
+      "text": "question"
+    },
+    {
+      "key": "ui.debug.job_kind.memory",
+      "text": "memory"
+    },
+    {
+      "key": "ui.debug.job_kind.invention",
+      "text": "invention"
+    },
+    {
+      "key": "ui.debug.job_kind.build_plan",
+      "text": "building plan"
+    },
+    {
+      "key": "ui.debug.job_kind.process",
+      "text": "process"
+    },
+    {
+      "key": "ui.debug.job_kind.dream",
+      "text": "dream"
+    },
+    {
+      "key": "ui.debug.job_kind.chronicle",
+      "text": "chronicle"
+    },
+    {
+      "key": "ui.debug.job_kind.image",
+      "text": "picture"
+    },
+    {
+      "key": "ui.debug.job_kind.sound",
+      "text": "sound"
+    },
+    {
+      "key": "ui.debug.job_kind.model3d",
+      "text": "3D model"
+    },
+    {
+      "key": "ui.debug.job_kind.review",
+      "text": "review"
+    },
+    {
+      "key": "ui.debug.job_kind.milestone",
+      "text": "milestone"
+    },
+    {
+      "key": "ui.debug.job_kind.dialogue",
+      "text": "talk"
     },
     {
       "key": "ui.question.settled",
@@ -2935,12 +3947,64 @@
       "text": "Day {day}, {time} - {text}"
     },
     {
+      "key": "ui.card.trying",
+      "text": "Trying it for the first time."
+    },
+    {
+      "key": "ui.card.ask.unknown_object",
+      "text": "Wondering: What is that? ({thing})"
+    },
+    {
+      "key": "ui.card.ask.unknown_inhabitant",
+      "text": "Wondering: Who is that?"
+    },
+    {
+      "key": "ui.card.ask.noticed_player",
+      "text": "Wondering: Who is there?"
+    },
+    {
+      "key": "ui.card.ask.other",
+      "text": "Pondering something."
+    },
+    {
+      "key": "ui.card.more_questions",
+      "text": "More questions ({count})"
+    },
+    {
+      "key": "ui.card.talk_you",
+      "text": "You: {text}"
+    },
+    {
+      "key": "ui.card.talk_them",
+      "text": "{name}: {text}"
+    },
+    {
+      "key": "ui.card.diary_more",
+      "text": "Show more"
+    },
+    {
+      "key": "ui.card.diary_less",
+      "text": "Show less"
+    },
+    {
+      "key": "ui.favor.name",
+      "text": "Favour"
+    },
+    {
+      "key": "ui.favor.bar_tooltip",
+      "text": "Favour {value} of {max}. It grows back slowly; gifts cost favour."
+    },
+    {
       "key": "ui.timeline.title",
       "text": "Timeline"
     },
     {
       "key": "ui.timeline.empty",
       "text": "Nothing has happened yet. Later this lists the seasons with their events - a click turns the chronicle to that page."
+    },
+    {
+      "key": "ui.night.dream",
+      "text": "{name} dreams: {text}"
     },
     {
       "key": "ui.night.learned.true",
@@ -3195,6 +4259,22 @@
       "text": "{time} has an idea"
     },
     {
+      "key": "msg.learnlog.changed",
+      "text": "{thing} (processed)"
+    },
+    {
+      "key": "msg.learnlog.and",
+      "text": " and "
+    },
+    {
+      "key": "msg.learnlog.but",
+      "text": ", but "
+    },
+    {
+      "key": "msg.learnlog.idea.about",
+      "text": "{time} has an idea about: {about}"
+    },
+    {
       "key": "msg.learnlog.dreamed",
       "text": "{time} dreams"
     },
@@ -3229,6 +4309,306 @@
     {
       "key": "msg.milestone.first_melting",
       "text": "First melting"
+    },
+    {
+      "key": "vocab.life_stage.child",
+      "text": "Child"
+    },
+    {
+      "key": "vocab.life_stage.youth",
+      "text": "Youth"
+    },
+    {
+      "key": "vocab.life_stage.adult",
+      "text": "Adult"
+    },
+    {
+      "key": "vocab.life_stage.elder",
+      "text": "Elder"
+    },
+    {
+      "key": "vocab.event.stage_changed",
+      "text": "New stage of life"
+    },
+    {
+      "key": "vocab.action.court",
+      "text": "Court"
+    },
+    {
+      "key": "ui.activity.court",
+      "text": "courting someone"
+    },
+    {
+      "key": "vocab.action.propose_partnership",
+      "text": "Propose partnership"
+    },
+    {
+      "key": "ui.activity.propose_partnership",
+      "text": "asking to stay together"
+    },
+    {
+      "key": "vocab.action.end_partnership",
+      "text": "End partnership"
+    },
+    {
+      "key": "ui.activity.end_partnership",
+      "text": "parting"
+    },
+    {
+      "key": "vocab.action.wish_child",
+      "text": "Wish for a child"
+    },
+    {
+      "key": "ui.activity.wish_child",
+      "text": "wishing for a child"
+    },
+    {
+      "key": "vocab.action.care",
+      "text": "Care for"
+    },
+    {
+      "key": "ui.activity.care",
+      "text": "caring for someone"
+    },
+    {
+      "key": "vocab.action.play",
+      "text": "Play"
+    },
+    {
+      "key": "ui.activity.play",
+      "text": "playing"
+    },
+    {
+      "key": "vocab.action.carve",
+      "text": "Carve"
+    },
+    {
+      "key": "ui.activity.carve",
+      "text": "carving"
+    },
+    {
+      "key": "vocab.action.sing",
+      "text": "Sing"
+    },
+    {
+      "key": "ui.activity.sing",
+      "text": "singing"
+    },
+    {
+      "key": "vocab.action.paint",
+      "text": "Paint"
+    },
+    {
+      "key": "ui.activity.paint",
+      "text": "painting"
+    },
+    {
+      "key": "vocab.action.dance",
+      "text": "Dance"
+    },
+    {
+      "key": "ui.activity.dance",
+      "text": "dancing"
+    },
+    {
+      "key": "vocab.action.quarrel",
+      "text": "Quarrel"
+    },
+    {
+      "key": "ui.activity.quarrel",
+      "text": "quarrelling"
+    },
+    {
+      "key": "vocab.action.apologize",
+      "text": "Apologize"
+    },
+    {
+      "key": "ui.activity.apologize",
+      "text": "apologizing"
+    },
+    {
+      "key": "vocab.action.reconcile",
+      "text": "Reconcile"
+    },
+    {
+      "key": "ui.activity.reconcile",
+      "text": "making up"
+    },
+    {
+      "key": "vocab.action.gossip",
+      "text": "Gossip"
+    },
+    {
+      "key": "ui.activity.gossip",
+      "text": "talking about someone"
+    },
+    {
+      "key": "vocab.action.wake",
+      "text": "Keep watch"
+    },
+    {
+      "key": "ui.activity.wake",
+      "text": "keeping watch"
+    },
+    {
+      "key": "vocab.action.cover",
+      "text": "Cover"
+    },
+    {
+      "key": "ui.activity.cover",
+      "text": "covering"
+    },
+    {
+      "key": "vocab.action.bury",
+      "text": "Bury"
+    },
+    {
+      "key": "ui.activity.bury",
+      "text": "burying"
+    },
+    {
+      "key": "vocab.action.set_stone",
+      "text": "Set a stone"
+    },
+    {
+      "key": "ui.activity.set_stone",
+      "text": "setting a stone"
+    },
+    {
+      "key": "vocab.action.visit_grave",
+      "text": "Visit a grave"
+    },
+    {
+      "key": "ui.activity.visit_grave",
+      "text": "visiting a grave"
+    },
+    {
+      "key": "vocab.action.name_person",
+      "text": "Give a name"
+    },
+    {
+      "key": "ui.activity.name_person",
+      "text": "giving a name"
+    },
+    {
+      "key": "vocab.action.perform_custom",
+      "text": "Keep a custom"
+    },
+    {
+      "key": "ui.activity.perform_custom",
+      "text": "keeping a custom"
+    },
+    {
+      "key": "vocab.action.found_settlement",
+      "text": "Found a settlement"
+    },
+    {
+      "key": "ui.activity.found_settlement",
+      "text": "founding a settlement"
+    },
+    {
+      "key": "vocab.action.sail",
+      "text": "Cross the water"
+    },
+    {
+      "key": "ui.activity.sail",
+      "text": "crossing the water"
+    },
+    {
+      "key": "vocab.event.partnership_ended",
+      "text": "Parted"
+    },
+    {
+      "key": "vocab.event.child_expected",
+      "text": "A child is expected"
+    },
+    {
+      "key": "vocab.event.named",
+      "text": "Named"
+    },
+    {
+      "key": "vocab.event.burial",
+      "text": "Buried"
+    },
+    {
+      "key": "vocab.event.custom_created",
+      "text": "A custom came about"
+    },
+    {
+      "key": "vocab.event.settlement_founded",
+      "text": "Settlement founded"
+    },
+    {
+      "key": "vocab.event.land_revealed",
+      "text": "New land"
+    },
+    {
+      "key": "vocab.event.voyage",
+      "text": "Set out across the water"
+    },
+    {
+      "key": "vocab.event.arrival",
+      "text": "Arrived"
+    },
+    {
+      "key": "vocab.action.dig",
+      "text": "dig"
+    },
+    {
+      "key": "vocab.property.digs",
+      "text": "bites into the ground"
+    },
+    {
+      "key": "vocab.property.ore_bearing",
+      "text": "ore-bearing"
+    },
+    {
+      "key": "vocab.property.dug",
+      "text": "dug"
+    },
+    {
+      "key": "vocab.property.encloses_fire",
+      "text": "Enclosing"
+    },
+    {
+      "key": "vocab.property.draws_air",
+      "text": "Air-drawing"
+    },
+    {
+      "key": "vocab.property.metallic",
+      "text": "Metallic"
+    },
+    {
+      "key": "vocab.event.dug",
+      "text": "Dug"
+    },
+    {
+      "key": "vocab.event.dig_failed",
+      "text": "Digging did not work"
+    },
+    {
+      "key": "vocab.event.well_dug",
+      "text": "Water in the hole"
+    },
+    {
+      "key": "vocab.object.pit",
+      "text": "pit"
+    },
+    {
+      "key": "vocab.object.waterhole",
+      "text": "waterhole"
+    },
+    {
+      "key": "vocab.object.earth",
+      "text": "earth"
+    },
+    {
+      "key": "vocab.object.sand",
+      "text": "sand"
+    },
+    {
+      "key": "vocab.object.ore_chunk",
+      "text": "ore lump"
     }
   ]
 }
