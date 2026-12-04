@@ -12,6 +12,27 @@ namespace GlassWorld.Contracts
 {
     #pragma warning disable // Disable all warnings
 
+    /// <summary>
+    /// A2410 (B2707, TH171): what a calling does in the skill its field names - level never below floor (a higher base), practice counts learn_factor times, and another inhabitant practising that skill within teach_radius_m of one with the calling learns teach_factor times. Only how well and how fast (PR2). The mood of the threshold is the mean of the mood at each try within the window (A2410, review #617), not the mood at the day's end. Absent = a calling changes nothing. Placeholders (TL).
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class CallingEffect
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("floor")]
+        public double Floor { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("learn_factor")]
+        public double LearnFactor { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("teach_factor")]
+        public double TeachFactor { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("teach_radius_m")]
+        public double TeachRadiusM { get; set; } = default!;
+
+    }
+
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class ActivityField
     {
@@ -91,6 +112,9 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("calling")]
         public Calling Calling { get; set; } = new Calling();
+
+        [System.Text.Json.Serialization.JsonPropertyName("effect")]
+        public CallingEffect? Effect { get; set; } = default!;
 
     }
 

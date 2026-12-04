@@ -15,13 +15,15 @@ public sealed record LifeDay(long Day, IReadOnlyList<string> Fields);
 /// <param name="Successes">Successes per field per day of the window, newest last (same length as the record's window).</param>
 /// <param name="Life">The life record, oldest first, at most the data's days.</param>
 /// <param name="Callings">The callings found, in the order they were found.</param>
+/// <param name="Mood">A2410: per day of the window the sum and count of the mood at each try (today last); null in older saves.</param>
 public sealed record CountedLife(
     string Id,
     IReadOnlyDictionary<string, int[]> Today,
     IReadOnlyDictionary<string, double> Gliding,
     IReadOnlyList<IReadOnlyDictionary<string, int>> Successes,
     IReadOnlyList<LifeDay> Life,
-    IReadOnlyList<string> Callings);
+    IReadOnlyList<string> Callings,
+    IReadOnlyList<double[]>? Mood = null);
 
 /// <summary>
 /// A2405 (D1077 G3, TH171, B2707): what an inhabitant does, counted per activity field (content/skills/fields.json) and game
@@ -46,6 +48,7 @@ public sealed class ActivitiesSystem : IWorldSystem, IOptionalWorldState
     private readonly Dictionary<string, string> _fieldOfAction = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _fieldOfProcess = new(StringComparer.Ordinal);
     private readonly HashSet<string> _callingFields = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _skillOfField = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, Counting> _lives = new(StringComparer.Ordinal);
 
     /// <summary>Creates the system from the fields data; it listens to the inhabitants' events.</summary>
@@ -71,6 +74,11 @@ public sealed class ActivitiesSystem : IWorldSystem, IOptionalWorldState
             {
                 _callingFields.Add(field.Field);
             }
+
+            if (field.Skill is { } skill)
+            {
+                _skillOfField[field.Field] = skill;
+            }
         }
 
         _inhabitants.Reported += Observe;
@@ -90,6 +98,26 @@ public sealed class ActivitiesSystem : IWorldSystem, IOptionalWorldState
 
     /// <summary>The callings of an inhabitant, in the order found.</summary>
     public IReadOnlyList<string> CallingsOf(string inhabitantId) => _lives.TryGetValue(inhabitantId, out var l) ? l.Callings : [];
+
+    /// <summary>A2410: what a calling does (data career.effect); null = nothing.</summary>
+    public CallingEffect? Effect => _career.Effect;
+
+    /// <summary>A2410: whether one of the inhabitant's callings is a field that names this skill.</summary>
+    public bool HasCallingFor(string inhabitantId, string skillId) =>
+        _lives.TryGetValue(inhabitantId, out var life) && life.Callings.Any(f => _skillOfField.TryGetValue(f, out var s) && s == skillId);
+
+    /// <summary>A2410: the mean of the threshold's mood over the window, sampled at each try (0 without samples).</summary>
+    public double MoodOf(string inhabitantId)
+    {
+        if (!_lives.TryGetValue(inhabitantId, out var life))
+        {
+            return 0;
+        }
+
+        var sum = life.Mood.Sum(d => d[0]) + life.TodayMood[0];
+        var count = life.Mood.Sum(d => d[1]) + life.TodayMood[1];
+        return count > 0 ? sum / count : 0;
+    }
 
     /// <summary>The gliding value of a field for an inhabitant (0 if never done).</summary>
     public double GlidingOf(string inhabitantId, string field) => _lives.TryGetValue(inhabitantId, out var l) ? l.Gliding.GetValueOrDefault(field) : 0;
@@ -146,6 +174,16 @@ public sealed class ActivitiesSystem : IWorldSystem, IOptionalWorldState
             }
 
             hasher.Write(string.Join(',', life.Callings));
+
+            // A2410: the mood samples - only once there are any, so worlds counted without them keep their hashes.
+            if (life.Mood.Count > 0 || life.TodayMood[1] > 0)
+            {
+                hasher.Write("mood").Write(life.TodayMood[0]).Write(life.TodayMood[1]).Write(life.Mood.Count);
+                foreach (var day in life.Mood)
+                {
+                    hasher.Write(day[0]).Write(day[1]);
+                }
+            }
         }
     }
 
@@ -157,7 +195,8 @@ public sealed class ActivitiesSystem : IWorldSystem, IOptionalWorldState
             new Dictionary<string, double>(l.Value.Gliding, StringComparer.Ordinal),
             [.. l.Value.Successes.Select(d => (IReadOnlyDictionary<string, int>)new Dictionary<string, int>(d, StringComparer.Ordinal))],
             [.. l.Value.Life],
-            [.. l.Value.Callings]))];
+            [.. l.Value.Callings],
+            l.Value.Mood.Count > 0 || l.Value.TodayMood[1] > 0 ? [.. l.Value.Mood.Select(d => d.ToArray()), l.Value.TodayMood.ToArray()] : null))];
 
     /// <summary>Restores the counting of a save game (absent = nothing counted yet).</summary>
     public void Restore(IReadOnlyList<CountedLife>? lives)
@@ -179,6 +218,14 @@ public sealed class ActivitiesSystem : IWorldSystem, IOptionalWorldState
             life.Successes.AddRange(saved.Successes.Select(d => new SortedDictionary<string, int>(d.ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), StringComparer.Ordinal)));
             life.Life.AddRange(saved.Life);
             life.Callings.AddRange(saved.Callings);
+            if (saved.Mood is { Count: > 0 } mood)
+            {
+                // The last entry is today's samples; the others are the closed days of the window.
+                life.Mood.AddRange(mood.Take(mood.Count - 1).Select(d => new[] { d.ElementAtOrDefault(0), d.ElementAtOrDefault(1) }));
+                life.TodayMood[0] = mood[^1].ElementAtOrDefault(0);
+                life.TodayMood[1] = mood[^1].ElementAtOrDefault(1);
+            }
+
             _lives[saved.Id] = life;
         }
     }
@@ -220,6 +267,13 @@ public sealed class ActivitiesSystem : IWorldSystem, IOptionalWorldState
         {
             n[1]++;
         }
+
+        // A2410 (review #617): the threshold's mood as the mean while practising, not at the day's end (mostly asleep).
+        if (_callingFields.Contains(field) && _career.Calling.Mood is { } mood && _inhabitants.TryGet(inhabitantId, out var who))
+        {
+            life.TodayMood[0] += who.Moods.GetValueOrDefault(mood);
+            life.TodayMood[1] += 1;
+        }
     }
 
     private void CloseDay(World world, string id, Counting life, long day)
@@ -243,6 +297,17 @@ public sealed class ActivitiesSystem : IWorldSystem, IOptionalWorldState
         }
 
         life.Today.Clear();
+        if (life.TodayMood[1] > 0 || life.Mood.Count > 0)
+        {
+            life.Mood.Add([life.TodayMood[0], life.TodayMood[1]]);
+            life.TodayMood[0] = 0;
+            life.TodayMood[1] = 0;
+            while (life.Mood.Count > Math.Max(1, calling.WindowDays))
+            {
+                life.Mood.RemoveAt(0);
+            }
+        }
+
         if (top.Count > 0)
         {
             life.Life.Add(new LifeDay(day, top));
@@ -271,7 +336,7 @@ public sealed class ActivitiesSystem : IWorldSystem, IOptionalWorldState
             var inTop = window.Count(d => d.Fields.Contains(field, StringComparer.Ordinal));
             var first = window.Count(d => d.Fields.Count > 0 && d.Fields[0] == field);
             var successes = life.Successes.Sum(d => d.GetValueOrDefault(field));
-            var mood = calling.Mood is { } m ? inhabitant.Moods.GetValueOrDefault(m) : 1.0;
+            var mood = calling.Mood is not null ? MoodOf(id) : 1.0;
             if (inTop >= calling.MinDaysInTop && first >= inTop * calling.MinShareFirst && successes >= calling.MinSuccesses && mood >= (calling.MoodAtLeast ?? 0))
             {
                 life.Callings.Add(field);
@@ -295,5 +360,9 @@ public sealed class ActivitiesSystem : IWorldSystem, IOptionalWorldState
         public List<LifeDay> Life { get; } = [];
 
         public List<string> Callings { get; } = [];
+
+        public List<double[]> Mood { get; } = [];
+
+        public double[] TodayMood { get; } = new double[2];
     }
 }
