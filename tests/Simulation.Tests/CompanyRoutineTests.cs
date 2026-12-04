@@ -51,7 +51,7 @@ public sealed class CompanyRoutineTests
         var options = Content.Brain.Score(a, [], Nothing, null, [b, c]);
         var talk = Assert.Single(options, o => o.TargetId is not null);
         Assert.Equal((Company.Action, b.Id), (talk.Action, talk.TargetId));
-        Assert.Equal(Urgency(0.1) * DistanceFactor(10), talk.Score, 9);
+        Assert.Equal(Urgency(0.1, a) * DistanceFactor(10), talk.Score, 9);
         Assert.DoesNotContain(options, o => o.SearchFor is not null);
 
         // Nearer scores higher, and the more it lacks company the more it wants it.
@@ -81,7 +81,7 @@ public sealed class CompanyRoutineTests
             Assert.DoesNotContain(options, o => o.TargetId is not null);
             var search = Assert.Single(options, o => o.SearchFor is not null);
             Assert.Equal((Company.SearchAction, key), (search.Action, search.SearchFor));
-            Assert.Equal(Urgency(0.1) * Weights.SearchWeight, search.Score, 9);
+            Assert.Equal(Urgency(0.1, a) * Weights.SearchWeight, search.Score, 9);
             Assert.Contains(key, searching);
         }
 
@@ -487,8 +487,9 @@ public sealed class CompanyRoutineTests
         }
     }
 
-    /// <summary>Urgency of the shipped consideration at a company value while no other need presses (calm 1).</summary>
-    private static double Urgency(double company) => Company.Weight * new Curve(Company.Curve).At(company);
+    /// <summary>Urgency of the shipped consideration at a company value while no other need presses (calm 1), with the inhabitant's trait factors (A2049).</summary>
+    private static double Urgency(double company, Inhabitant who) =>
+        Company.Weight * new Curve(Company.Curve).At(company) * GlassWorld.Simulation.Behaviour.TraitFactor.Product(Company.ByTrait, who.Traits);
 
     private static double DistanceFactor(double metres) => 1.0 - (Weights.DistanceFalloff * Math.Min(1.0, metres / Weights.PerceptionRadiusM));
 

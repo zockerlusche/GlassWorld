@@ -1350,7 +1350,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 : driver.Need is { } needId && inhabitant.Needs.TryGetValue(needId, out var need) && need < (driver.Below ?? 0);
             if (acts && inhabitant.Moods.TryGetValue(driver.Mood, out var mood))
             {
-                inhabitant.Moods[driver.Mood] = Math.Clamp(mood + PerTick(driver.DeltaPerHour), 0.0, 1.0);
+                // A2049: a trait scales how strongly (a brave one fears less, a patient one is frustrated less).
+                inhabitant.Moods[driver.Mood] = Math.Clamp(mood + PerTick(driver.DeltaPerHour * TraitFactor.Product(driver.ByTrait, inhabitant.Traits)), 0.0, 1.0);
             }
         }
     }
@@ -1743,7 +1744,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             && Distance(r.Place, inhabitant.Position) <= repetition.SamePlaceM
             ? r with { Count = r.Count + 1 }
             : new RepeatRun(activity.Action, activity.TargetId, inhabitant.Position, 1);
-        if (run.Count < repetition.MaxRepeatsWithoutEffect)
+        // A2049: a patient one tries more often before the action rests (the data's curve; at least once).
+        var most = Math.Max(1, (int)Math.Round(repetition.MaxRepeatsWithoutEffect * TraitFactor.Of(repetition.RepeatsByTrait, inhabitant.Traits)));
+        if (run.Count < most)
         {
             inhabitant.Repeat = run;
             return false;
@@ -2407,7 +2410,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             {
                 // B2594: a thing the inhabitant has used and that is still there is a place it knows, like
                 // one it has looked at: it finds its way back to it when the weather hides it.
-                inhabitant.RememberPlace(target.Id, new PlaceMemory(target.TypeId, target.Position, world.Tick), memory.PlaceMemoryMax);
+                inhabitant.RememberPlace(target.Id, new PlaceMemory(target.TypeId, target.Position, world.Tick), PlaceMemoryMax(memory, inhabitant));
             }
 
             // Only a thing the data let it take (a rule of the action fits its truth, e.g. portable) goes into the hand.
@@ -2473,6 +2476,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             inhabitant.Held = null;
             _objects.SetHeld(target.Id, null);
             _objects.Move(target.Id, inhabitant.Position);
+            RememberPutDown(world, inhabitant, target);
             Report(new WorldEvent(Dropped, world.Tick, inhabitant.Id, action, target.Id) { TargetType = target.TypeId });
             return true;
         }
@@ -2631,7 +2635,44 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             }
         }
 
-        inhabitant.RememberPlace(target.Id, new PlaceMemory(typeId, target.Position, world.Tick), looking.PlaceMemoryMax);
+        inhabitant.RememberPlace(target.Id, new PlaceMemory(typeId, target.Position, world.Tick), PlaceMemoryMax(looking, inhabitant));
+    }
+
+    /// <summary>A2049 (B2540): how many places the inhabitant keeps in mind - the data's number times its trait factor, at least 1.</summary>
+    private static int PlaceMemoryMax(KnowledgeLooking looking, Inhabitant inhabitant) =>
+        Math.Max(1, (int)Math.Round(looking.PlaceMemoryMax * TraitFactor.Of(looking.PlaceMemoryMaxByTrait, inhabitant.Traits)));
+
+    /// <summary>
+    /// A2049 (B2540): where it put a thing down it remembers - with the data's chance times its trait factor, rolled from the
+    /// seed, the inhabitant and the tick (no stream). An untidy one may lose track of what it laid down; it finds it again
+    /// only by seeing it.
+    /// </summary>
+    private void RememberPutDown(World world, Inhabitant inhabitant, WorldObject thing)
+    {
+        if (Knowledge?.Looking is not { PutDownRemembered: { } rule } looking)
+        {
+            return;
+        }
+
+        var chance = Math.Clamp(rule.Chance * TraitFactor.Of(rule.ByTrait, inhabitant.Traits), 0, 1);
+        if (Roll(world.Seed, "put_down|" + inhabitant.Id + "|" + thing.Id, world.Tick) < chance)
+        {
+            inhabitant.RememberPlace(thing.Id, new PlaceMemory(thing.TypeId, inhabitant.Position, world.Tick), PlaceMemoryMax(looking, inhabitant));
+        }
+    }
+
+    /// <summary>A number in 0..1 from the world seed, a key and a tick (FNV-1a; no random stream used).</summary>
+    private static double Roll(ulong seed, string key, long tick)
+    {
+        var text = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{seed}|{key}|{tick}");
+        var hash = 14695981039346656037UL;
+        foreach (var c in text)
+        {
+            hash ^= c;
+            hash *= 1099511628211UL;
+        }
+
+        return (hash >> 11) * (1.0 / (1UL << 53));
     }
 
     /// <summary>Whether the inhabitant has looked at a type: it believes something about a visible property of it.</summary>
@@ -2756,11 +2797,14 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         var trust = listener.Relationships.Get(teller.Id, Start(knowledge)).Trust;
         (string TypeId, string PropertyId, Belief Belief)? best = null;
+
+        // A2049: a kind teller passes on what it is less sure of (the data's curve for this action; how readily, not what).
+        var least = knowledge.MinTellerConfidence * TraitFactor.Of(rule.ConfidenceByTrait, teller.Traits);
         var beliefs = teller.Beliefs.Ordered;
         for (var i = 0; i < beliefs.Count; i++)
         {
             var b = beliefs[i];
-            if (b.Belief.Confidence < knowledge.MinTellerConfidence
+            if (b.Belief.Confidence < least
                 || (rule.Properties.Count > 0 && !rule.Properties.Contains(b.PropertyId))
                 || (rule.Value is { } value && b.Belief.Value != value)
                 || (listener.Beliefs.TryGet(b.TypeId, b.PropertyId, out var own)

@@ -704,6 +704,20 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 256
+        },
+        "place_memory_max_by_trait": {
+          "description": "A2049 (B2540): place_memory_max is multiplied by this trait factor (rounded, at least 1) - an orderly one keeps more places in mind. Absent = 1.",
+          "$ref": "common.schema.json#/$defs/TraitCurve"
+        },
+        "put_down_remembered": {
+          "description": "A2049 (B2540): where it puts a thing down it remembers, with this chance times the trait factor (rolled from the seed) - an untidy one may lose track of what it laid down. Absent = not remembered at the put-down (as before).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["chance"],
+          "properties": {
+            "chance": { "type": "number", "minimum": 0, "maximum": 1 },
+            "by_trait": { "$ref": "common.schema.json#/$defs/TraitCurve" }
+          }
         }
       }
     },
@@ -758,6 +772,10 @@
             "boolean",
             "null"
           ]
+        },
+        "confidence_by_trait": {
+          "description": "A2049 (Invariant 18): min_teller_confidence is multiplied by this trait factor of the teller for this action - a kind one passes on what it is less sure of. Absent = 1.",
+          "$ref": "common.schema.json#/$defs/TraitCurve"
         }
       }
     },

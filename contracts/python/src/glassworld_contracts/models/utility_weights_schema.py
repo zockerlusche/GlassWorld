@@ -65,6 +65,10 @@ class RepetitionLimit(BaseModel):
         description="Actions that never rest (doing nothing, e.g. idle): resting them would only send the inhabitant off on strolls away from water and food; their calm look is the presentation's task (pose_cadence).",
         max_length=64,
     )
+    repeats_by_trait: common_schema.TraitCurve | None = Field(
+        None,
+        description='A2049 (Invariant 18): max_repeats_without_effect is multiplied by this trait factor (rounded, at least 1) - a patient one tries more often before it rests. Absent = 1.',
+    )
 
 
 class Relation(StrEnum):
@@ -150,6 +154,11 @@ class Consideration(BaseModel):
         ..., description='Need whose value is the curve input; null = constant input 1.'
     )
     weight: float = Field(..., ge=0.0, le=100.0)
+    by_trait: list[common_schema.TraitCurve] | None = Field(
+        None,
+        description='A2049 (Invariant 18, B2728): the weight is multiplied by each of these trait factors - how readily, never what. Absent = 1.',
+        max_length=8,
+    )
     trait: common_schema.VocabId | None = Field(
         None,
         description='Character trait whose value (0..1) scales the score, e.g. curiosity. Absent or null = no trait.',
