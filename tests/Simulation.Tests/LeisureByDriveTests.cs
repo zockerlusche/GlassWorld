@@ -138,9 +138,10 @@ public sealed class LeisureByDriveTests
             a.Needs[need] = 1.0;
         }
 
+        // Bored enough for a free moment: a little above the data's mood threshold (review GWTL #612).
         if (Leisure.Mood is { } mood)
         {
-            a.Moods[mood] = 0.6;
+            a.Moods[mood] = Math.Min(1.0, (Leisure.MoodAtLeast ?? 0) + 0.1);
         }
     }
 
