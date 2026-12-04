@@ -545,6 +545,20 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("place_memory_max")]
         public int PlaceMemoryMax { get; set; } = default!;
 
+        /// <summary>
+        /// A2049 (B2540): place_memory_max is multiplied by this trait factor (rounded, at least 1) - an orderly one keeps more places in mind. Absent = 1.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("place_memory_max_by_trait")]
+        public TraitCurve? PlaceMemoryMaxByTrait { get; set; } = default!;
+
+        /// <summary>
+        /// A2049 (B2540): where it puts a thing down it remembers, with this chance times the trait factor (rolled from the seed) - an untidy one may lose track of what it laid down. Absent = not remembered at the put-down (as before).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("put_down_remembered")]
+        public PutDownRemembered? PutDownRemembered { get; set; } = default!;
+
     }
 
     /// <summary>
@@ -592,6 +606,13 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("value")]
         public bool? Value { get; set; } = default!;
+
+        /// <summary>
+        /// A2049 (Invariant 18): min_teller_confidence is multiplied by this trait factor of the teller for this action - a kind one passes on what it is less sure of. Absent = 1.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("confidence_by_trait")]
+        public TraitCurve? ConfidenceByTrait { get; set; } = default!;
 
     }
 
@@ -947,6 +968,18 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonStringEnumMemberName("why")]
         Why = 4,
 
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class PutDownRemembered
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("chance")]
+        public double Chance { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("by_trait")]
+        public TraitCurve? ByTrait { get; set; } = default!;
 
     }
 

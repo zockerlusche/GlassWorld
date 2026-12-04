@@ -216,6 +216,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("delta_per_hour")]
         public double DeltaPerHour { get; set; } = default!;
 
+        /// <summary>
+        /// A2049 (Invariant 18): delta_per_hour is multiplied by each of these trait factors (a brave one fears less, a patient one is frustrated less). Absent = 1.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("by_trait")]
+        public System.Collections.Generic.ICollection<TraitCurve>? ByTrait { get; set; } = default!;
+
     }
 
     /// <summary>

@@ -46,7 +46,8 @@
           "maxItems": 64,
           "uniqueItems": true,
           "items": { "$ref": "common.schema.json#/$defs/VocabId" }
-        }
+        },
+        "repeats_by_trait": { "description": "A2049 (Invariant 18): max_repeats_without_effect is multiplied by this trait factor (rounded, at least 1) - a patient one tries more often before it rests. Absent = 1.", "$ref": "common.schema.json#/$defs/TraitCurve" }
       }
     },
     "InhabitantTarget": {
@@ -87,6 +88,9 @@
         "when_felt": { "description": "K4 (review GW1 #436): offered only while the inhabitant feels this sensation (vocabulary sensation, e.g. too_cold); omitted = always.", "$ref": "common.schema.json#/$defs/VocabId" },
         "need": { "description": "Need whose value is the curve input; null = constant input 1.", "anyOf": [{ "$ref": "common.schema.json#/$defs/VocabId" }, { "type": "null" }] },
         "weight": { "type": "number", "minimum": 0, "maximum": 100 },
+        "to_own_place": { "description": "A2396 (B2540): the action takes the held thing as its target and happens at the inhabitant's own place - offered only while it holds something and is farther than own_place_radius_m from that place. The first time it is chosen, the spot where the inhabitant stands becomes its own place. Absent = an ordinary consideration.", "type": "boolean" },
+        "own_place_radius_m": { "description": "A2396: within this distance of its own place the inhabitant counts as there (to_own_place).", "type": "number", "minimum": 0, "maximum": 100 },
+        "by_trait": { "description": "A2049 (Invariant 18, B2728): the weight is multiplied by each of these trait factors - how readily, never what. Absent = 1.", "type": "array", "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/TraitCurve" } },
         "trait": { "description": "Character trait whose value (0..1) scales the score, e.g. curiosity. Absent or null = no trait.", "anyOf": [{ "$ref": "common.schema.json#/$defs/VocabId" }, { "type": "null" }] },
         "yields_to_needs": { "description": "The score yields to pressing needs, as exploring with a novelty_curve does (B2-6 R14): scaled by 1 - the highest urgency of the needs that can be neglected, and 0 while one is below its neglect threshold. Absent or false = no scaling.", "type": "boolean" },
         "novelty_curve": {

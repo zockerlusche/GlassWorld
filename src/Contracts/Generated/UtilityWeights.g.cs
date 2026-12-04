@@ -75,6 +75,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("exempt_actions")]
         public System.Collections.Generic.ICollection<string>? ExemptActions { get; set; } = default!;
 
+        /// <summary>
+        /// A2049 (Invariant 18): max_repeats_without_effect is multiplied by this trait factor (rounded, at least 1) - a patient one tries more often before it rests. Absent = 1.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("repeats_by_trait")]
+        public TraitCurve? RepeatsByTrait { get; set; } = default!;
+
     }
 
     /// <summary>
@@ -155,6 +162,27 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("weight")]
         public double Weight { get; set; } = default!;
+
+        /// <summary>
+        /// A2396 (B2540): the action takes the held thing as its target and happens at the inhabitant's own place - offered only while it holds something and is farther than own_place_radius_m from that place. The first time it is chosen, the spot where the inhabitant stands becomes its own place. Absent = an ordinary consideration.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("to_own_place")]
+        public bool? ToOwnPlace { get; set; } = default!;
+
+        /// <summary>
+        /// A2396: within this distance of its own place the inhabitant counts as there (to_own_place).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("own_place_radius_m")]
+        public double? OwnPlaceRadiusM { get; set; } = default!;
+
+        /// <summary>
+        /// A2049 (Invariant 18, B2728): the weight is multiplied by each of these trait factors - how readily, never what. Absent = 1.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("by_trait")]
+        public System.Collections.Generic.ICollection<TraitCurve>? ByTrait { get; set; } = default!;
 
         /// <summary>
         /// Character trait whose value (0..1) scales the score, e.g. curiosity. Absent or null = no trait.

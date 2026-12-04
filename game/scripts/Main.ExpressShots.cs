@@ -77,6 +77,40 @@ public partial class Main
                     continue;
                 }
 
+                if (parts[0] == "clip" && parts.Length == 2 && who is not null)
+                {
+                    // A1634 (check runs only): the figure shows a library clip at once (a stoop, a lift) - clips of actions
+                    // that are rare in a young world can be looked at without waiting for them.
+                    _world.ClipForShots(who.Id, parts[1]);
+                    await Frames(2);
+                    GD.Print($"EXPRESS_SHOT_CLIP {who.Name ?? who.Id} clip={parts[1]}");
+                }
+
+                if (spec == "ground_seat")
+                {
+                    // A1466: sitting on the ground is a rare idle variant - each awake inhabitant in turn is made to show the
+                    // seated clip (check runs only) until one sits on the ground rather than on a stone; that one is followed.
+                    var seated = _world.SeatedClipForShots ?? string.Empty;
+                    who = null;
+                    foreach (var candidate in awake)
+                    {
+                        _world.ClipForShots(candidate.Id, seated);
+                        await Frames(120);
+                        if (_world.GroundSeatClearance(candidate.Id) is not null)
+                        {
+                            who = candidate;
+                            break;
+                        }
+
+                        _world.ClipForShots(candidate.Id, null);
+                    }
+
+                    _world.Speed = 1;
+                    await Frames(60); // settled on the ground
+                    var gap = who is null ? null : _world.GroundSeatClearance(who.Id);
+                    GD.Print(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"EXPRESS_SHOT_GROUND_SEAT {(who is null ? "nobody" : $"{who.Name ?? who.Id} clearance_m={gap:0.000}")}"));
+                }
+
                 if (spec is "wet" or "up")
                 {
                     // A1385: wait (fast) until someone awake is soaked (rain, wading) or up in a tree, then follow that one.
@@ -160,6 +194,14 @@ public partial class Main
                 var label = who?.Name ?? who?.Id ?? "island";
                 var shown = spec is "mark" or "ore" or "written" || who is null ? null : _world.ExpressFor(who.Id, parts[0], parts.Length > 1 ? parts[1] : null);
                 GD.Print($"EXPRESS_SHOT_EVENT {number} {spec} {label} shown={shown ?? "-"}");
+                if (parts[0] == "clip" && parts.Length == 2 && who is not null)
+                {
+                    // A1634: a short clip starts again now, with the camera in place, so the pictures catch its middle.
+                    _world.ClipForShots(who.Id, null);
+                    await Frames(1);
+                    _world.ClipForShots(who.Id, parts[1]);
+                }
+
                 var waited = 0.0;
                 foreach (var at in ExpressShotTimes)
                 {

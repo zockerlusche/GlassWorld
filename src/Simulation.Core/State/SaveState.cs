@@ -56,7 +56,8 @@ public sealed record SavedInhabitant(
     IReadOnlyList<SavedFeltPlace>? FeltPlaces = null,
     string? Held = null,
     long? BornTick = null,
-    string? Worn = null);
+    string? Worn = null,
+    Position? OwnPlace = null);
 
 /// <summary>An inhabitant's ideas and intentions as saved (A1584): the running number and both lists.</summary>
 public sealed record SavedIdeas(long Counter, IReadOnlyList<Idea> Ideas, IReadOnlyList<Intention> Intentions);
@@ -192,6 +193,12 @@ public sealed record SaveState(
     /// <summary>A1576: things worn by use (null = none, older saves).</summary>
     public IReadOnlyList<Objects.UsedThing>? Used { get; init; }
 
+    /// <summary>A1816: the body stores that are not full (stamina, health); null = all full or the switch off.</summary>
+    public IReadOnlyList<Inhabitants.StoredBody>? Stores { get; init; }
+
+    /// <summary>A1816 step 2: the complaints the inhabitants have; null = none or the switch off.</summary>
+    public IReadOnlyList<Inhabitants.HeldCondition>? Conditions { get; init; }
+
     /// <summary>How wet the inhabitants are (B5-11); null = nobody.</summary>
     public IReadOnlyList<Inhabitants.WetInhabitant>? Wet { get; init; }
 
@@ -259,7 +266,8 @@ public static class StateCodec
                 i.FeltPlaces.Count > 0 ? [.. i.FeltPlaces.Select(p => new SavedFeltPlace(p.Key, p.Value.Felt, p.Value.Tick))] : null,
                 i.Held,
                 i.BornTick,
-                i.Worn))],
+                i.Worn,
+                i.OwnPlace))],
             counter,
             [.. questions.Select(q => new SavedQuestion(q.Id, q.InhabitantId, q.Kind, q.Subject, q.RequestId, q.AskedTick, [.. q.Options.Select(o => new SavedOption(o.OptionId, o.Action, o.TargetId, q.PartnersOf(o.OptionId) is { Count: > 0 } p ? p : null))], q.RetryAtTick))],
             lastAsked,
@@ -298,6 +306,8 @@ public static class StateCodec
             Dug = host.Digging is { HasState: true } digging ? digging.Capture() : null,
             Used = host.Durability?.CaptureUses() is { Count: > 0 } used ? used : null,
             Wet = host.Body is { HasState: true } body ? body.Capture() : null,
+            Stores = host.Stores is { HasState: true } stores ? stores.Capture() : null,
+            Conditions = host.Conditions is { HasState: true } conditions ? conditions.Capture() : null,
             Overuse = host.Map?.CaptureOveruse() is { Count: > 0 } overuse ? overuse : null,
             Climbed = host.Body is { HasState: true } up ? up.CaptureUp() : null,
             Milestones = host.Milestones.HasState ? host.Milestones.Capture() : null,
@@ -326,7 +336,10 @@ public static class StateCodec
                 $"The island of this save game (preset '{state.WorldPreset}', hash {state.IslandHash[..12]}) differs from the island the current data generate ({host.Map?.IslandHash[..12] ?? "none"}): world data or generator changed since the save.");
         }
 
-        // Runtime types first: objects of invented types are restored right after.
+        // Runtime types first: objects of invented types are restored right after. The variants of processing come before
+        // the inventions (GW2 #28573): an invention made of a processed material takes the variant's properties, and they
+        // are only known once the variant is registered - otherwise a loaded invention lost them (B4b runs 1 and 7).
+        host.Processes?.Restore(state.Processes);
         if (state.Inventions is not null)
         {
             host.Inventions.Restore(state.Inventions);
@@ -355,7 +368,8 @@ public static class StateCodec
                 saved.Position,
                 new Dictionary<string, double>(saved.Needs, StringComparer.Ordinal),
                 new Dictionary<string, double>(saved.Moods, StringComparer.Ordinal),
-                new Dictionary<string, double>(saved.Traits, StringComparer.Ordinal),
+                // A2049: a trait the model no longer has (diligence, B2873 E6: gone into drive) is left behind on load.
+                saved.Traits.Where(t => host.Content.InhabitantModel.Start.Traits.Any(r => r.Id == t.Key)).ToDictionary(t => t.Key, t => t.Value, StringComparer.Ordinal),
                 saved.WillToLive)
             {
                 NeglectTicks = saved.NeglectTicks,
@@ -406,6 +420,7 @@ public static class StateCodec
             }
 
             inhabitant.Worn = saved.Worn;
+            inhabitant.OwnPlace = saved.OwnPlace;
             if (saved.Worn is { } worn)
             {
                 host.Objects.SetHeld(worn, inhabitant.Id);
@@ -475,7 +490,6 @@ public static class StateCodec
 
         host.Diary.Restore(state.Diary ?? [], state.DiaryVersion);
         host.NightJobs.Restore(state.NightJobs);
-        host.Processes?.Restore(state.Processes);
         host.Fire.Restore(state.Burning, state.Tick);
         host.Forgetting.Restore(state.Forgetting);
         host.Nature?.Restore(state.Nature);
@@ -483,6 +497,8 @@ public static class StateCodec
         host.Durability?.Restore(state.Placed, state.Tick, state.Used);
         host.Digging?.Restore(state.Dug);
         host.Body?.Restore(state.Wet);
+        host.Stores?.Restore(state.Stores);
+        host.Conditions?.Restore(state.Conditions);
         host.Map?.RestoreOveruse(state.Overuse);
         host.Body?.RestoreUp(state.Climbed);
         host.Milestones.Restore(state.Milestones);
