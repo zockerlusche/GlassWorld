@@ -1,6 +1,6 @@
 using GlassWorld.Simulation.Headless;
 
-// Usage: dotnet run --project src/Simulation.Headless -- [--seed N] [--days N] [--content DIR] [--save FILE] [--preset P] [--climate C] [--quiet]
+// Usage: dotnet run --project src/Simulation.Headless -- [--seed N] [--days N] [--content DIR] [--load FILE] [--save FILE] [--preset P] [--climate C] [--quiet]
 //        [--trace ID] [--trace-days N] [--ai live|mock] [--tick-ms N] [--speed N] [--until KIND[:COUNT]] [--events KIND,...|all] [--log-json FILE]
 //        dotnet run --project src/Simulation.Headless -- replay --save FILE [--content DIR] [--force]
 //        dotnet run --project src/Simulation.Headless -- worldgen ...
@@ -9,6 +9,7 @@ using GlassWorld.Simulation.Headless;
 // with the mock decider (or the live AI service with --ai live) and prints one
 // line per game day: lowest needs, will to live and neglect per inhabitant, and the state hash.
 // --save writes an autosave after every game day and checks at the end that loading gives the same hash.
+// --load FILE continues a save game instead of a new world (A1591); with --save the end state is saved.
 // The last line is always FINAL hash=<state hash> tick=<tick>. Exit codes: 0 done and acceptance OK,
 // 1 bad arguments, 2 acceptance failed, 3 --until not reached within --days, 4 AI service unavailable,
 // 130 stopped with Ctrl+C; replay: 0 REPLAY_OK, 5 REPLAY_DIFF, 6 REPLAY_CONTENT_CHANGED; perf: 0, 7 PERF_OVER_BUDGET.

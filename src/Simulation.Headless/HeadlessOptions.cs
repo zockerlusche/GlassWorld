@@ -70,7 +70,7 @@ internal sealed record EventFilter(bool All, IReadOnlySet<string> Kinds)
 internal sealed record HeadlessOptions(ulong Seed, long Days, string ContentDirectory, string? SavePath, bool Quiet, string? Trace, long TraceDays, string? Preset)
 {
     /// <summary>Usage line for errors.</summary>
-    public const string Usage = "Use --seed N --days N --content DIR --save FILE --preset P --climate C --quiet --trace ID --trace-days N --ai live|mock --tick-ms N --speed N --until KIND[:COUNT] --events KIND,...|all --log-json FILE --learning-log DIR --run-trace DIR.";
+    public const string Usage = "Use --seed N --days N --content DIR --load FILE --save FILE --preset P --climate C --quiet --trace ID --trace-days N --ai live|mock --tick-ms N --speed N --until KIND[:COUNT] --events KIND,...|all --log-json FILE --learning-log DIR --run-trace DIR.";
 
     /// <summary>Decider: mock (default) or the live AI service.</summary>
     public AiMode Ai { get; init; } = AiMode.Mock;
@@ -103,6 +103,12 @@ internal sealed record HeadlessOptions(ulong Seed, long Days, string ContentDire
     /// <summary>A1719 (B2767): world folder for the run trace (JSON lines per day under its trace folder), or null for none.</summary>
     public string? RunTraceFolder { get; init; }
 
+    /// <summary>
+    /// A1591 (B10 K1): a save game to continue instead of a new world - seed, world and tick come from it (so no
+    /// <c>--seed</c>, <c>--preset</c> or <c>--climate</c>); <c>--days</c> counts from the loaded tick. Null = a new world.
+    /// </summary>
+    public string? LoadPath { get; init; }
+
     /// <summary>Parses the arguments; throws <see cref="ArgumentException"/> on unknown or bad arguments.</summary>
     /// <param name="args">Command line arguments.</param>
     /// <param name="findContent">Finds the content folder when <c>--content</c> is missing.</param>
@@ -113,6 +119,8 @@ internal sealed record HeadlessOptions(ulong Seed, long Days, string ContentDire
         long days = 30;
         string? content = null;
         string? save = null;
+        string? load = null;
+        var seedGiven = false;
         string? climate = null;
         string? learningLog = null;
         string? runTrace = null;
@@ -132,12 +140,16 @@ internal sealed record HeadlessOptions(ulong Seed, long Days, string ContentDire
             {
                 case "--seed":
                     seed = ulong.Parse(Value(args, ref i), CultureInfo.InvariantCulture);
+                    seedGiven = true;
                     break;
                 case "--days":
                     days = long.Parse(Value(args, ref i), CultureInfo.InvariantCulture);
                     break;
                 case "--content":
                     content = Value(args, ref i);
+                    break;
+                case "--load":
+                    load = Value(args, ref i);
                     break;
                 case "--save":
                     save = Value(args, ref i);
@@ -196,6 +208,11 @@ internal sealed record HeadlessOptions(ulong Seed, long Days, string ContentDire
             throw new ArgumentException("--days must not be negative.");
         }
 
+        if (load is not null && (seedGiven || preset is not null || climate is not null))
+        {
+            throw new ArgumentException("--load continues a save game: seed, preset and climate come from it (leave out --seed, --preset, --climate).");
+        }
+
         return new HeadlessOptions(seed, days, content ?? (findContent ?? ContentFolder.Find)(), save, quiet, trace, traceDays, preset)
         {
             Ai = ai,
@@ -207,6 +224,7 @@ internal sealed record HeadlessOptions(ulong Seed, long Days, string ContentDire
             Climate = climate,
             LearningLogFolder = learningLog,
             RunTraceFolder = runTrace,
+            LoadPath = load,
         };
     }
 
