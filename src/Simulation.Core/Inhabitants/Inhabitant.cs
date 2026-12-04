@@ -15,7 +15,9 @@ namespace GlassWorld.Simulation.Inhabitants;
 /// Null for everything the routine or another system chose. It stays with the activity while it waits, walks and runs.
 /// </param>
 /// <param name="Partners">The things used together with the target (combine, B2687), in the order of the option; null for all other actions.</param>
-public sealed record Activity(string Action, string? TargetId, Position Destination, long? RemainingTicks, IReadOnlyList<Position>? Route = null, long? DecidedTick = null, IReadOnlyList<string>? Partners = null);
+/// <param name="StallSinceTick">A1751: the tick since which the walk has come no closer to its destination; null while it gets on.</param>
+/// <param name="StallFromM">A1751: the distance to the destination when it stopped getting on; null while it gets on.</param>
+public sealed record Activity(string Action, string? TargetId, Position Destination, long? RemainingTicks, IReadOnlyList<Position>? Route = null, long? DecidedTick = null, IReadOnlyList<string>? Partners = null, long? StallSinceTick = null, double? StallFromM = null);
 
 /// <summary>
 /// The same action done again and again at one spot without any effect (W1696): which action on which
@@ -42,6 +44,11 @@ public sealed record RestingAction(string Action, string? TargetId, Position Pla
 /// <param name="Position">Where it stood.</param>
 /// <param name="Tick">When the inhabitant saw it there.</param>
 public readonly record struct PlaceMemory(string TypeId, Position Position, long Tick);
+
+/// <summary>How a place felt to an inhabitant the last time (B5 R32, D1099): a feeling of the vocabulary felt, when.</summary>
+/// <param name="Felt">Feeling id (vocabulary felt).</param>
+/// <param name="Tick">When it felt so.</param>
+public readonly record struct FeltPlace(string Felt, long Tick);
 
 /// <summary>
 /// What an imprinting counter counts (B4a R6): an action, what it was about (kind <c>type</c> or
@@ -153,6 +160,21 @@ public sealed class Inhabitant
     /// <summary>The current run of one action without effect at one spot (W1696), or null.</summary>
     public RepeatRun? Repeat { get; internal set; }
 
+    /// <summary>The thing it holds in its hand (AK1a, D1046 v2), or null. The thing stays in the world and follows it.</summary>
+    public string? Held { get; internal set; }
+
+    /// <summary>Tick of birth (B9 R1); null until the aging data gave it one. Start inhabitants were born before tick 0.</summary>
+    public long? BornTick { get; internal set; }
+
+    /// <summary>Its life phase now (vocabulary life_stage), from its tick of birth; null without aging. Not state: it follows.</summary>
+    public string? LifeStage { get; internal set; }
+
+    /// <summary>Its age in life years now; null without aging. Not state: it follows from the tick of birth.</summary>
+    public int? AgeYears { get; internal set; }
+
+    /// <summary>The thing it wears on its body (K4, B2752), or null. Like a held thing it stays in the world and follows it.</summary>
+    public string? Worn { get; internal set; }
+
     /// <summary>
     /// Actions that rest after too many repeats without effect (W1696), each for its target or, without a
     /// target, for its place (content/behaviour/utility.json: repetition), in the order they began to rest.
@@ -195,6 +217,37 @@ public sealed class Inhabitant
         {
             var oldest = Places.MinBy(p => (p.Value.Tick, p.Key), PlaceOrder.Instance).Key;
             Places.Remove(oldest);
+        }
+    }
+
+    /// <summary>
+    /// How places felt the last time (B5 R32, D1099): grid square "x/z" (in units of the data's cell size) to the
+    /// latest feeling there; at most the data's max, forgotten after the data's time.
+    /// </summary>
+    public SortedDictionary<string, FeltPlace> FeltPlaces { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Remembers how a place felt (R32): the newest feeling replaces the old one; feelings older than
+    /// <paramref name="forgetTicks"/> are forgotten, and beyond <paramref name="max"/> places the oldest (ties by place).
+    /// </summary>
+    public void RememberFelt(string place, FeltPlace felt, int max, long forgetTicks)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(place);
+        foreach (var old in FeltPlaces.Where(p => felt.Tick - p.Value.Tick >= forgetTicks).Select(p => p.Key).ToList())
+        {
+            FeltPlaces.Remove(old);
+        }
+
+        if (max <= 0)
+        {
+            return;
+        }
+
+        FeltPlaces[place] = felt;
+        while (FeltPlaces.Count > max)
+        {
+            var oldest = FeltPlaces.MinBy(p => (p.Value.Tick, p.Key), PlaceOrder.Instance).Key;
+            FeltPlaces.Remove(oldest);
         }
     }
 
@@ -266,6 +319,34 @@ public sealed class Inhabitant
             {
                 hasher.Write(objectId).Write(place.TypeId).Write(place.Position.X).Write(place.Position.Z).Write(place.Tick);
             }
+        }
+
+        // A held thing only while it holds one (AK1a), so states without carrying keep their hashes.
+        if (Held is { } held)
+        {
+            hasher.Write("held").Write(held);
+        }
+
+        // A worn thing only while it wears one (K4), so states without wearing keep their hashes.
+        if (Worn is { } worn)
+        {
+            hasher.Write("worn").Write(worn);
+        }
+
+        // Felt places only once there are any (B5 R32), so states without them keep their hashes.
+        if (FeltPlaces.Count > 0)
+        {
+            hasher.Write("felt_places").Write(FeltPlaces.Count);
+            foreach (var (place, felt) in FeltPlaces)
+            {
+                hasher.Write(place).Write(felt.Felt).Write(felt.Tick);
+            }
+        }
+
+        // The tick of birth only once there is one (B9 R1), so worlds without aging keep their hashes.
+        if (BornTick is { } born)
+        {
+            hasher.Write("born").Write(born);
         }
 
         // Repeats without effect only while there are any, so states without them keep their hashes.
@@ -347,6 +428,12 @@ public sealed class Inhabitant
             if (a.DecidedTick is { } decided)
             {
                 hasher.Write("decided").Write(decided);
+            }
+
+            // A walk that got stuck (A1751) only while it is: walks that get on keep their hashes.
+            if (a.StallSinceTick is { } stalled)
+            {
+                hasher.Write("stalled").Write(stalled).Write(a.StallFromM ?? 0);
             }
 
             // The things used together with the target (combine, B2687) only where there are any.

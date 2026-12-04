@@ -75,6 +75,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("exempt_actions")]
         public System.Collections.Generic.ICollection<string>? ExemptActions { get; set; } = default!;
 
+        /// <summary>
+        /// A2049 (Invariant 18): max_repeats_without_effect is multiplied by this trait factor (rounded, at least 1) - a patient one tries more often before it rests. Absent = 1.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("repeats_by_trait")]
+        public TraitCurve? RepeatsByTrait { get; set; } = default!;
+
     }
 
     /// <summary>
@@ -107,6 +114,13 @@ namespace GlassWorld.Contracts
         public string? TargetProperty { get; set; } = default!;
 
         /// <summary>
+        /// A1726: only things the inhabitant believes have the target property count - an unknown one gets no unknown-target belief and does not suggest the action (e.g. the cold draws only to what one knows shelters). Omitted = false.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("known_only")]
+        public bool? KnownOnly { get; set; } = default!;
+
+        /// <summary>
         /// B2668: a second true property the target must have as well (e.g. crafted: only made things); omitted or null = none.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -134,6 +148,13 @@ namespace GlassWorld.Contracts
         public InhabitantTarget? TargetInhabitant { get; set; } = default!;
 
         /// <summary>
+        /// K4 (review GW1 #436): offered only while the inhabitant feels this sensation (vocabulary sensation, e.g. too_cold); omitted = always.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("when_felt")]
+        public string? WhenFelt { get; set; } = default!;
+
+        /// <summary>
         /// Need whose value is the curve input; null = constant input 1.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("need")]
@@ -141,6 +162,13 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("weight")]
         public double Weight { get; set; } = default!;
+
+        /// <summary>
+        /// A2049 (Invariant 18, B2728): the weight is multiplied by each of these trait factors - how readily, never what. Absent = 1.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("by_trait")]
+        public System.Collections.Generic.ICollection<TraitCurve>? ByTrait { get; set; } = default!;
 
         /// <summary>
         /// Character trait whose value (0..1) scales the score, e.g. curiosity. Absent or null = no trait.

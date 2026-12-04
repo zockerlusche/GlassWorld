@@ -40,6 +40,7 @@ public partial class CameraRig : Node3D
     public const string SelectAction = "gw_select";
 
     private Camera3D _camera = null!;
+    private string? _followedId;
     private float _pickRadiusM;
     private Func<IEnumerable<(string Id, Vector3 Position)>> _figures = () => [];
     private ClickGate _select = null!;
@@ -74,6 +75,9 @@ public partial class CameraRig : Node3D
     /// <summary>Picture runs: the rig neither reads input nor moves the camera (the run places it).</summary>
     public bool Held { get; set; }
 
+    /// <summary>A1749 (B2825): the mouse axes from the settings; the default turns nothing round.</summary>
+    public static GlassWorld.Presentation.Ui.MouseAxes Axes { get; set; } = new();
+
     /// <summary>The camera logic (tested in Game.Presentation).</summary>
     public CameraModel Model { get; private set; } = null!;
 
@@ -105,16 +109,23 @@ public partial class CameraRig : Node3D
     /// <summary>Godot camera of the rig.</summary>
     public Camera3D Camera => _camera;
 
+    /// <summary>The figure the camera follows, or null when it follows nobody (A1587: the core paces the AI by it).</summary>
+    public string? FollowedId => Model.Following ? _followedId : null;
+
     /// <summary>Follows the figure with this id (its position is read every frame), at the follow distance or <paramref name="distanceM"/>.</summary>
     public void FollowFigure(string id, double? distanceM = null)
     {
+        // A1803 (Marcel W2245): each sentence in the chat starts a talk, and the talk chooses its figure; when the
+        // camera already follows that figure, the player's zoom stays instead of jumping back to the follow distance.
+        var same = Model.Following && _followedId == id;
+        _followedId = id;
         if (FindFigure is { } find)
         {
-            Model.Follow(() => find(id) is { } p ? (p.X, p.Z) : Model.Target, distanceM);
+            Model.Follow(() => find(id) is { } p ? (p.X, p.Z) : Model.Target, distanceM, keepZoom: same);
             return;
         }
 
-        Model.Follow(() => _figures().Where(f => f.Id == id).Select(f => ((double)f.Position.X, (double)f.Position.Z)).DefaultIfEmpty(Model.Target).First(), distanceM);
+        Model.Follow(() => _figures().Where(f => f.Id == id).Select(f => ((double)f.Position.X, (double)f.Position.Z)).DefaultIfEmpty(Model.Target).First(), distanceM, keepZoom: same);
     }
 
     /// <inheritdoc/>
@@ -205,7 +216,8 @@ public partial class CameraRig : Node3D
                 }
                 else
                 {
-                    Model.Drag(motion.Relative.X, motion.Relative.Y);
+                    var (dx, dy) = Axes.Turn(motion.Relative.X, motion.Relative.Y);
+                    Model.Drag(dx, dy);
                     _pointer = motion.Position;
                 }
             }
@@ -306,7 +318,7 @@ public partial class CameraRig : Node3D
         var (fx, fy, aspect) = Ndc(_pointer);
         var (tx, ty, _) = Ndc(screen);
         _pointer = screen;
-        if (Model.Grab((fx, fy), (tx, ty), aspect))
+        if (Model.Grab((fx, fy), Axes.PanTo((fx, fy), (tx, ty)), aspect))
         {
             Panned?.Invoke();
         }
@@ -346,7 +358,8 @@ public partial class CameraRig : Node3D
         FigureClicked?.Invoke(best);
     }
 
-    private static void EnsureDefaultInput()
+    /// <summary>A1815: the camera actions with their default keys (once), also before a world exists (the settings need them).</summary>
+    public static void EnsureDefaultInput()
     {
         void Add(string action, params InputEvent[] events)
         {

@@ -40,6 +40,10 @@
       "minimum": 0,
       "maximum": 12
     },
+    "pass_night": {
+      "description": "A1798 (Marcel W2243, B2680 'the scene ends when the service is done or in the morning'): once the service is done, the scene lets the rest of the night pass behind the shade at the fastest speed and the morning fades in at dawn - instead of showing the same night again. Omitted = false: the scene fades in as soon as the service is done.",
+      "type": "boolean"
+    },
     "min_scene_s": {
       "description": "The dream scene stays at least this long (real seconds), also when the service has nothing to do - short, but without a jolt.",
       "type": "number",
@@ -158,6 +162,16 @@
           "type": "number",
           "minimum": 1,
           "maximum": 10
+        },
+        "show_dreams": {
+          "description": "A1716 (B2683, B2776): the dream of a done look back (night items 'dream', checked by the service) appears as a calm text 'Elin dreams: ...' among the images, with the same limit. Absent or false = no dreams.",
+          "type": "boolean"
+        },
+        "dream_hold_s": {
+          "description": "How long a dream text stands (real seconds) - a sentence needs longer than an image. Absent = hold_s.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 60
         },
         "show_learned": {
           "description": "A1618 (B2683): what an inhabitant learned in the night (night items 'learned') appears as a short text among the images, with the same timing and limit. Absent or false = no texts.",

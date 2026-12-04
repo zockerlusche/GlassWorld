@@ -68,6 +68,20 @@ namespace GlassWorld.Contracts
         public double ReduceMotionFactor { get; set; } = default!;
 
         /// <summary>
+        /// A1716 (B2683, B2776): the dream of a done look back (night items 'dream', checked by the service) appears as a calm text 'Elin dreams: ...' among the images, with the same limit. Absent or false = no dreams.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("show_dreams")]
+        public bool? ShowDreams { get; set; } = default!;
+
+        /// <summary>
+        /// How long a dream text stands (real seconds) - a sentence needs longer than an image. Absent = hold_s.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("dream_hold_s")]
+        public double? DreamHoldS { get; set; } = default!;
+
+        /// <summary>
         /// A1618 (B2683): what an inhabitant learned in the night (night items 'learned') appears as a short text among the images, with the same timing and limit. Absent or false = no texts.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -124,6 +138,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("wait_for_sleepers_max_h")]
         public double? WaitForSleepersMaxH { get; set; } = default!;
+
+        /// <summary>
+        /// A1798 (Marcel W2243, B2680 'the scene ends when the service is done or in the morning'): once the service is done, the scene lets the rest of the night pass behind the shade at the fastest speed and the morning fades in at dawn - instead of showing the same night again. Omitted = false: the scene fades in as soon as the service is done.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("pass_night")]
+        public bool? PassNight { get; set; } = default!;
 
         /// <summary>
         /// The dream scene stays at least this long (real seconds), also when the service has nothing to do - short, but without a jolt.

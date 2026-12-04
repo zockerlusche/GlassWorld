@@ -38,6 +38,18 @@ class ObjectParams(BaseModel):
         ge=0,
         le=2000,
     )
+    leaves_behind: str | None = Field(
+        None,
+        description='A1830: the object type that stays at its place when a process uses this thing up (a felled tree leaves its stump); it goes again when the thing grows back there. Omitted = nothing stays.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    obstacle_radius_cm: int | None = Field(
+        None,
+        description='Radius of the solid part on the ground that nobody walks through (a trunk, a rock), in centimetres (A1790): the path search goes around the cells it covers, and a walk to the thing itself ends in front of it. Omitted or 0 = no obstacle. Placeholder values.',
+        ge=0,
+        le=500,
+    )
     burn_minutes: int | None = Field(
         None,
         description='How long a thing of this type burns on its own once it is in the world, in game minutes; then it is gone (a fire, a spark; B2687 K3, R7, B2690).',
@@ -95,6 +107,40 @@ class ObjectParams(BaseModel):
         description='How good it is as a tool, in permille; an input of the build quality (B5-7, D634 R38).',
         ge=0,
         le=1000,
+    )
+    grip_permille: int | None = Field(
+        None,
+        description='How well one holds on to it, in permille (D1105: climbing, standing on it); a smooth trunk is low.',
+        ge=0,
+        le=1000,
+    )
+    nest_possible: bool | None = Field(
+        None,
+        description='Whether birds may nest in it (D1105 H4: nests only from the animal stock, never placed for a purpose).',
+    )
+    length_cm: int | None = Field(
+        None,
+        description='How long a thing is, in centimetres (D1105: leaning it against something, reach).',
+        ge=0,
+        le=5000,
+    )
+    density_permille: int | None = Field(
+        None,
+        description='Density against water, in permille (D1105 W1: below 1000 it floats).',
+        ge=0,
+        le=20000,
+    )
+    load_kg: int | None = Field(
+        None,
+        description='What it carries before it gives way, in kilograms (D1105 S1: stacking, stepping on it).',
+        ge=0,
+        le=10000,
+    )
+    weight_kg: float | None = Field(
+        None,
+        description='How heavy it is, in kilograms (D1105: carrying, stacking).',
+        ge=0.0,
+        le=10000.0,
     )
 
 

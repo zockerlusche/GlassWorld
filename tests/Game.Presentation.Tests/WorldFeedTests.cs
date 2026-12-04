@@ -89,6 +89,34 @@ public sealed class WorldFeedTests
     }
 
     [Fact]
+    public void ClockCountsTheGameDaysOnAndKnowsTheLengths()
+    {
+        // B2759: "Herbst 5/7, Tag 19, Jahr 1" - the running day goes on across seasons; the lengths come from time.json.
+        var host = NewWorld();
+        var calendar = host.World.Calendar;
+        var clock = new WorldFeed(host).Clock();
+        Assert.Equal(calendar.Settings.DaysPerSeason, clock.DaysPerSeason);
+        Assert.Equal(calendar.Settings.DaysPerSeason * calendar.Settings.Seasons.Count, clock.DaysPerYear);
+        Assert.Equal(calendar.At(host.World.Tick).Day, clock.GameDay);
+        Assert.InRange(clock.Day, 1, clock.DaysPerSeason);
+        Assert.True(clock.GameDay >= clock.Day);
+    }
+
+    [Fact]
+    public void ClockShowsTheAirTemperatureInWholeDegrees()
+    {
+        // A1800 (Marcel D1192 #19): the time block shows the air temperature of the island now.
+        var host = NewWorld();
+        var feed = new WorldFeed(host);
+        Assert.Equal(WorldFeed.AirOf(feed.Snapshot.Weather?.TemperatureTenthC), feed.Clock().AirC);
+        Assert.Equal(12, WorldFeed.AirOf(124));
+        Assert.Equal(-3, WorldFeed.AirOf(-26));
+        Assert.Equal(13, WorldFeed.AirOf(125));
+        Assert.Equal(-13, WorldFeed.AirOf(-125));
+        Assert.Null(WorldFeed.AirOf(null));
+    }
+
+    [Fact]
     public void SnapshotIsReusedWithinOneTick()
     {
         var host = NewWorld();

@@ -5,6 +5,29 @@
   "spawns": [
     {
       "biome": "beach_sea",
+      "object_type": "seaweed",
+      "in_water": "shallow",
+      "per_1000_cells": 12,
+      "cluster": {
+        "min": 2,
+        "max": 4
+      },
+      "max_total": 60,
+      "regrow_hours": 120
+    },
+    {
+      "biome": "beach_sea",
+      "object_type": "shell",
+      "in_water": "shallow",
+      "per_1000_cells": 4,
+      "cluster": {
+        "min": 1,
+        "max": 2
+      },
+      "max_total": 30
+    },
+    {
+      "biome": "beach_sea",
       "object_type": "shell",
       "per_1000_cells": 9,
       "cluster": {
@@ -172,7 +195,8 @@
         "min": 2,
         "max": 7
       },
-      "max_total": 140
+      "max_total": 140,
+      "regrow_hours": 1344
     },
     {
       "biome": "forest",
@@ -182,7 +206,8 @@
         "min": 2,
         "max": 7
       },
-      "max_total": 120
+      "max_total": 120,
+      "regrow_hours": 1344
     },
     {
       "biome": "forest",
@@ -206,7 +231,12 @@
       "regrow_hours": 72,
       "grows_on": {
         "object_type": "fruit_tree",
-        "within_cells": 2
+        "within_cells": 2,
+        "hangs": {
+          "min_permille": 300,
+          "max_permille": 800,
+          "falls_per_day_permille": 150
+        }
       }
     },
     {
@@ -375,6 +405,17 @@
     },
     {
       "biome": "rocks_hills",
+      "object_type": "ore_chunk",
+      "per_1000_cells": 120,
+      "cluster": {
+        "min": 2,
+        "max": 4
+      },
+      "max_total": 14,
+      "min_ore_permille": 150
+    },
+    {
+      "biome": "rocks_hills",
       "object_type": "fieldstone",
       "per_1000_cells": 7,
       "cluster": {
@@ -532,6 +573,39 @@
       },
       "max_total": 16,
       "regrow_hours": 72
+    },
+    {
+      "biome": "forest",
+      "object_type": "birch_tree",
+      "per_1000_cells": 8,
+      "cluster": {
+        "min": 2,
+        "max": 5
+      },
+      "max_total": 60,
+      "regrow_hours": 1344
+    },
+    {
+      "biome": "forest",
+      "object_type": "young_tree",
+      "per_1000_cells": 4,
+      "cluster": {
+        "min": 1,
+        "max": 3
+      },
+      "max_total": 30,
+      "regrow_hours": 336
+    },
+    {
+      "biome": "meadow",
+      "object_type": "young_tree",
+      "per_1000_cells": 2,
+      "cluster": {
+        "min": 1,
+        "max": 2
+      },
+      "max_total": 20,
+      "regrow_hours": 336
     }
   ],
   "mandatory": [

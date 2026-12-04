@@ -14,15 +14,19 @@
     "min_font_px",
     "font_sizes",
     "spacing",
+    "bars",
     "window",
     "button",
     "table",
+    "log",
     "toast",
     "durations_ms",
     "palettes",
     "knock",
     "head_symbol",
-    "zones"
+    "zones",
+    "portrait_states",
+    "graphics"
   ],
   "properties": {
     "contract_version": {
@@ -78,6 +82,40 @@
     },
     "table": {
       "$ref": "#/$defs/UiTableTokens"
+    },
+    "log": {
+      "description": "The log in the corner bottom left (A1684, B2607): its newest lines, and the categories its lines belong to, by kind - the conversation's kinds (said, thought, ...), the hints that became lines (question, help, note) and the chronicle's kinds. A category marked highlight stands out (bold) and is easy to find again.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "corner_lines",
+        "box_keys",
+        "categories"
+      ],
+      "properties": {
+        "corner_lines": {
+          "description": "Lines the closed log shows (newest first); more on a click.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "box_keys": {
+          "description": "Hints that stay in the hint box and never become log lines (B2712, review GW3 #463): failures the player must notice (saving, a faulted world, sharing, an export) and the AI self-check. Knocks and calls for help stay there as well.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
+          }
+        },
+        "categories": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/UiLogCategory"
+          }
+        }
+      }
     },
     "toast": {
       "$ref": "#/$defs/UiToastTokens"
@@ -144,12 +182,16 @@
         "compact_portrait_px",
         "portrait_list_width",
         "portraits_compact_from",
+        "portraits_important_from",
+        "portraits_important_max",
         "portrait_list_height_share",
         "round_button_px",
         "favor_bar_width",
+        "season_bar_width",
         "middle_share",
         "season_icons",
-        "weather_icons"
+        "weather_icons",
+        "card_width"
       ],
       "properties": {
         "side_panel_width": {
@@ -200,6 +242,18 @@
           "minimum": 2,
           "maximum": 1000
         },
+        "portraits_important_from": {
+          "description": "From this number of inhabitants on, the corner shows only the important ones (pinned, knocking or asking, the one followed) and +N; all of them are in the inhabitants window (B2749).",
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 1000
+        },
+        "portraits_important_max": {
+          "description": "At most this many important inhabitants in the corner (B2749).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
         "portrait_list_height_share": {
           "description": "Largest share of the free height the portrait list takes; more scrolls.",
           "type": "number",
@@ -217,6 +271,12 @@
           "type": "integer",
           "minimum": 60,
           "maximum": 1200
+        },
+        "season_bar_width": {
+          "description": "A1800 (B2839): width of the short bar after the season name in the time block - how far the season has come; 'day x of y' in its tooltip.",
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 400
         },
         "middle_share": {
           "description": "Width and height share of the rectangle in the middle of the picture that no control may cover (layout check).",
@@ -237,8 +297,58 @@
           "items": {
             "$ref": "#/$defs/UiIconChoice"
           }
+        },
+        "card_width": {
+          "description": "Width of the inhabitant card on the right (D957 section 2, D1060 find 7: fields and questions need room); narrowed when the middle needs it.",
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 1600
         }
       }
+    },
+    "bars": {
+      "description": "One rule for all value bars (B2642, D772): the bar shows how much of what its label names is there. Whether that is good or bad is said by colour and a thumb, from these thresholds (percent).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state_bad_below",
+        "state_good_from",
+        "burden_bad_from",
+        "moods"
+      ],
+      "properties": {
+        "state_bad_below": {
+          "description": "A state value (needs, will to live, favour) below this is in the bad range: warning colour and thumb down.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "state_good_from": {
+          "description": "A state value or an uplifting feeling from this on shows a thumb up.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "burden_bad_from": {
+          "description": "A burdening feeling (fear, sadness ...) from this on is in the bad range.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "moods": {
+          "description": "Which feelings uplift and which burden (mood ids of the vocabulary); a feeling not listed is shown neutral.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UiBarMood"
+          }
+        }
+      }
+    },
+    "portrait_states": {
+      "$ref": "#/$defs/UiPortraitStates"
+    },
+    "graphics": {
+      "$ref": "#/$defs/UiGraphics"
     }
   },
   "$defs": {
@@ -290,6 +400,7 @@
         "bubble_max_chars",
         "list_refresh_ms",
         "pick_radius_px",
+        "thing_pick_m",
         "table_min_height",
         "card_bar_width",
         "mark_height_m",
@@ -301,7 +412,20 @@
         "diary_lines",
         "field_min_width",
         "settings_label_width",
-        "field_max_share"
+        "field_max_share",
+        "shadow_px",
+        "shadow_alpha",
+        "button_radius",
+        "world_outline_px",
+        "scrim_alpha",
+        "window_ground_alpha",
+        "scrim_soft_px",
+        "world_check_grounds",
+        "card_diary_lines",
+        "card_talk_lines",
+        "preview_px",
+        "preview_debounce_ms",
+        "preview_progress_after_ms"
       ],
       "properties": {
         "settings_apply_ms": {
@@ -345,6 +469,12 @@
           "type": "integer",
           "minimum": 8,
           "maximum": 200
+        },
+        "thing_pick_m": {
+          "description": "A1791: a click on the ground within this distance (metres) of a thing opens its info (when no figure was hit).",
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 10
         },
         "side_panel_width": {
           "description": "Width of a docked side panel (mailbox, inhabitants, chronicle, open questions).",
@@ -460,6 +590,87 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "maximum": 1
+        },
+        "shadow_px": {
+          "description": "Soft shadow around windows (S1b, D1076 section 6: lifted from the world instead of a hard box).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64
+        },
+        "shadow_alpha": {
+          "description": "Opacity of that shadow.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "button_radius": {
+          "description": "Corner radius of buttons and fields: a shape of their own, apart from the rounder windows.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64
+        },
+        "world_outline_px": {
+          "description": "Outline of text that stands on the world without a box (the corners top left and bottom left, D795).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 32
+        },
+        "scrim_alpha": {
+          "description": "Opacity of the soft dark ground behind the corners that stand on the world (S1b, TL #25715: light text must read over sand and snow too).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "window_ground_alpha": {
+          "description": "Opacity of the dark ground of a window (settings, pause, forms, messages; B2791): nearly opaque, so the world or a menu behind it shows at most faintly through its text (1 = fully opaque).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "scrim_soft_px": {
+          "description": "How far that dark ground fades out at its edges (a soft gradient, no box).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 128
+        },
+        "world_check_grounds": {
+          "description": "Light grounds of the world (snow, sand, light grass, sky) the text on the world is checked against: its colour against its outline over each must reach the text contrast (UI standard, layout check).",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+          }
+        },
+        "card_diary_lines": {
+          "description": "Diary entries the card shows at once (B2603: the last ones on top, more on a click).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "card_talk_lines": {
+          "description": "Last sentences of the conversation the card shows above the talk field (B2603: one conversation).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50
+        },
+        "preview_px": {
+          "description": "A1771 (B2805): side of the island preview in the new-world window (pixels before UI scale).",
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 512
+        },
+        "preview_debounce_ms": {
+          "description": "A1771 (B2805): the preview is generated this long after the last change of a control.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "preview_progress_after_ms": {
+          "description": "A1771 (B2805): a quiet progress bar shows when the preview takes longer than this.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000
         }
       }
     },
@@ -670,7 +881,12 @@
             "positive",
             "attention",
             "bubble_inhabitant",
-            "bubble_player"
+            "bubble_player",
+            "field",
+            "world_text",
+            "world_outline",
+            "bar_fill",
+            "bar_bad"
           ]
         },
         "rgba": {
@@ -776,8 +992,179 @@
             "frost",
             "heat",
             "drought",
+            "thumb_up",
+            "thumb_down",
             "unknown"
           ]
+        }
+      }
+    },
+    "UiBarMood": {
+      "description": "Whether a feeling uplifts or burdens (for the bar rule B2642).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind"
+      ],
+      "properties": {
+        "id": {
+          "description": "Mood id of the vocabulary.",
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "description": "uplift: much is good; burden: much is bad.",
+          "type": "string",
+          "enum": [
+            "uplift",
+            "burden"
+          ]
+        }
+      }
+    },
+    "UiLogCategory": {
+      "description": "A category of log lines (B2607): its id (text key ui.log.category.<id>), the line kinds in it, and whether its lines stand out.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kinds",
+        "highlight"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "kinds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
+        },
+        "highlight": {
+          "type": "boolean"
+        }
+      }
+    },
+    "UiGraphics": {
+      "description": "A1748 (D957 v4 section 10): the choices of the settings tab 'Grafik' - frame rate limits, window sizes - and how long a change that rebuilds the window waits for 'Behalten?' before it falls back.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fps_choices",
+        "resolutions",
+        "keep_seconds"
+      ],
+      "properties": {
+        "fps_choices": {
+          "description": "Frame rate limits the player can choose; 0 = no limit.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          }
+        },
+        "resolutions": {
+          "description": "Window sizes 'WIDTHxHEIGHT' offered in window mode (only those that fit the screen are shown).",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{2,4}x[1-9][0-9]{2,4}$"
+          }
+        },
+        "keep_seconds": {
+          "description": "Seconds the question 'Behalten?' waits after a change of window mode or size; without an answer it falls back.",
+          "type": "number",
+          "minimum": 3,
+          "maximum": 60
+        }
+      }
+    },
+    "UiPortraitStates": {
+      "description": "A1752 (B2792, Marcel W2166/W2167): the states of a portrait in the inhabitants corner - knock, worry, aha, question - told apart by shape and motion, never by colour alone; at most one shows, the most important (knock > worry > aha > question). Calm: only the knock moves, and with reduced motion it stands still.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "knock_taps",
+        "knock_tap_s",
+        "knock_gap_s",
+        "knock_pause_s",
+        "ring_share",
+        "aha_flash_s",
+        "aha_hours",
+        "aha_events",
+        "worry_after_hours",
+        "badge_share"
+      ],
+      "properties": {
+        "knock_taps": {
+          "description": "Pulses of the ring per knock (B2792: twice short, then a pause).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "knock_tap_s": {
+          "description": "How long one pulse of the knock ring lasts (real seconds).",
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 2
+        },
+        "knock_gap_s": {
+          "description": "The pause between two pulses of one knock (real seconds).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "knock_pause_s": {
+          "description": "The pause after a knock before the next one (real seconds).",
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 10
+        },
+        "ring_share": {
+          "description": "Thickness of a state's ring as a share of the portrait's diameter.",
+          "type": "number",
+          "minimum": 0.02,
+          "maximum": 0.3
+        },
+        "aha_flash_s": {
+          "description": "The aha ring lights up once this long (real seconds), then stays calmly bright without pulsing.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "aha_hours": {
+          "description": "How long an aha stays (game hours, B2792: about one game day) unless the portrait is clicked.",
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 240
+        },
+        "aha_events": {
+          "description": "The inhabitant's own events that are an aha (GW1 #27065: invented, built, word_heard); vocabulary event ids.",
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 16,
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
+        },
+        "worry_after_hours": {
+          "description": "A need below its neglect line this long (game hours, the snapshot's NeglectHours) shows the worry mark; a fading inhabitant shows it too.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 240
+        },
+        "badge_share": {
+          "description": "Diameter of the badge on the portrait's edge as a share of the portrait's diameter.",
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 0.7
         }
       }
     }

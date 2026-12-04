@@ -129,14 +129,15 @@
       }
     },
     "KnowledgeSource": {
-      "description": "How the inhabitant came to know it (concept): experienced = tried it, sure; heard = as sure as the trust in the teller; guessed = a guess (AI, or from what one has seen); read = as sure as the source seems; seen = looked at it closely, only what can be seen (TL #19921, added in 0.2 without breaking older readers).",
+      "description": "How the inhabitant came to know it (concept): experienced = tried it, sure; heard = as sure as the trust in the teller; guessed = a guess (AI, or from what one has seen); read = as sure as the source seems; seen = looked at it closely, only what can be seen (TL #19921, added in 0.2 without breaking older readers); voice = the player's voice said it, weak (B6 R20, A1536).",
       "type": "string",
       "enum": [
         "experienced",
         "heard",
         "guessed",
         "read",
-        "seen"
+        "seen",
+        "voice"
       ]
     },
     "Subject": {
@@ -630,7 +631,8 @@
         "sound",
         "model3d",
         "review",
-        "milestone"
+        "milestone",
+        "dialogue"
       ]
     },
     "JobState": {
@@ -732,7 +734,7 @@
           }
         },
         "introduces": {
-          "description": "True properties of the new thing (property vocabulary only).",
+          "description": "What the inventor expects the new thing to be (property vocabulary only). Not the truth: the core derives the true properties from the materials and the steps (D1096 #1, D1097); the builder gets these as guesses.",
           "type": "array",
           "minItems": 0,
           "maxItems": 6,
@@ -883,6 +885,15 @@
         },
         "result": {
           "$ref": "#/$defs/ProcessOutcome"
+        },
+        "was": {
+          "description": "Earlier ids of this data rule, oldest first (GW1 #25742). A renamed rule keeps its process variants: their type id is hashed with the first (oldest) id, so a save from before keeps one type per thing. Append-only: on a further rename the current id is added at the end, an id is never removed or reordered (the first one names the variants). Optional; absent = the rule never had another id. Never on a world rule.",
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/VocabId"
+          }
         }
       }
     },

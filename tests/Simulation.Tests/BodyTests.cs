@@ -26,17 +26,101 @@ public sealed class BodyTests
         var body = host.Body!;
         var hour = host.World.Calendar.Settings.TicksPerHour;
 
+        // It stays where it stands: since A1793 wading wets too, so a walk through a stream would keep it wet (A1578: the
+        // ore on the island changed where it walked). This test is about rain and drying alone.
+        inhabitant.Activity = new Activity("idle", null, inhabitant.Position, 1_000_000);
         weather.Force("rain", host.World.Tick);
         host.World.Run(hour);
         Assert.Equal(1000, body.WetPermille(inhabitant.Id));
+        Assert.True(host.Decisions.IsWet!(inhabitant));
         var cool = Content.Value.Body!.Wetness.CoolTenthC;
-        Assert.Equal(body.SunTenthC(host.World, inhabitant.Position) - cool, body.FeltTenthC(host.World, inhabitant));
+        var expected = body.SunTenthC(host.World, inhabitant.Position) - cool - body.WindTenthC(host.World, inhabitant.Position) + body.OthersWarmthTenthC(inhabitant);
+        Assert.Equal(expected, body.FeltTenthC(host.World, inhabitant));
 
         weather.Force("clear", host.World.Tick);
         host.World.Run(hour);
         Assert.InRange(body.WetPermille(inhabitant.Id), 0, 999);
         host.World.Run(12 * hour);
         Assert.Equal(0, body.WetPermille(inhabitant.Id));
+    }
+
+    [Fact]
+    public void WaterWetsWhoStandsInItEvenUnderAClearSkyAndTheWetCools()
+    {
+        // A1793 (Marcel 15a): wading through cold water made nobody colder - only rain wetted.
+        var (host, inhabitant) = Island();
+        var body = host.Body!;
+        var map = host.Map!;
+        host.WeatherSystem!.Force("clear", host.World.Tick);
+        Assert.Equal(0, body.WetPermille(inhabitant.Id));
+
+        // The nearest cell with water one can stand in.
+        var at = map.CellOf(inhabitant.Position)!.Value;
+        var water = Enumerable.Range(0, map.Map.WidthCells * map.Map.DepthCells)
+            .Select(i => (X: i % map.Map.WidthCells, Z: i / map.Map.WidthCells))
+            .Where(c => map.Map.Cell(c.X, c.Z) is { Water: not Map.WaterKind.None } cell && cell.WalkCost != Map.MapCell.Blocked)
+            .OrderBy(c => Math.Abs(c.X - at.X) + Math.Abs(c.Z - at.Z)).ThenBy(c => c.Z).ThenBy(c => c.X)
+            .First();
+        var hour = host.World.Calendar.Settings.TicksPerHour;
+        // The body alone, a quarter of an hour of its steps: the inhabitant's own walking cannot carry it out of the water.
+        inhabitant.Position = map.CentreOf(water.X, water.Z);
+        for (var t = 0; t < hour / 4; t++)
+        {
+            body.Advance(host.World);
+        }
+
+        // Soaked through, and the wet cools exactly as after rain.
+        Assert.Equal(1000, body.WetPermille(inhabitant.Id));
+        var cool = Content.Value.Body!.Wetness.CoolTenthC;
+        var expected = body.SunTenthC(host.World, inhabitant.Position) - cool - body.WindTenthC(host.World, inhabitant.Position) + body.OthersWarmthTenthC(inhabitant)
+            + body.StillAirTenthC(inhabitant.Position);
+        Assert.Equal(expected, body.FeltTenthC(host.World, inhabitant));
+    }
+
+    [Fact]
+    public void UnderAShelterTheStillAirFeelsWarmer()
+    {
+        // A1793 (B2840): under a shelter the air stands still - it feels the data's degrees warmer than in the open.
+        var (host, inhabitant) = Island();
+        var body = host.Body!;
+        host.WeatherSystem!.Force("clear", host.World.Tick);
+        var still = Content.Value.Body!.Wetness.ShelterStillAirTenthC!.Value;
+        Assert.True(still > 0);
+        Assert.Equal(0, body.StillAirTenthC(inhabitant.Position));
+
+        host.Objects.Spawn("rock_niche", new Position(inhabitant.Position.X + 1, inhabitant.Position.Z));
+        Assert.Equal(still, body.StillAirTenthC(inhabitant.Position));
+        var expected = body.SunTenthC(host.World, inhabitant.Position) - body.WindTenthC(host.World, inhabitant.Position) + body.OthersWarmthTenthC(inhabitant) + still;
+        Assert.Equal(expected, body.FeltTenthC(host.World, inhabitant));
+    }
+
+    [Fact]
+    public void TheFlatsTheEbbLeavesDryDoNotWet()
+    {
+        // Review GW2 #518: a sea cell wets only while the tide covers it.
+        var (host, _) = Island();
+        var body = host.Body!;
+        var map = host.Map!;
+        var tides = map.Tides!;
+        Assert.True(tides.Active);
+        var lowest = Enumerable.Range(0, tides.PeriodTicks).Min(t => tides.LevelUnitsAt(host.World.Tick + t));
+        var flat = Enumerable.Range(0, map.Map.WidthCells * map.Map.DepthCells)
+            .Select(i => (X: i % map.Map.WidthCells, Z: i / map.Map.WidthCells))
+            .First(c => map.Map.Cell(c.X, c.Z) is { Water: Map.WaterKind.Salt } cell && cell.WalkCost != Map.MapCell.Blocked && cell.WaterDepth + lowest <= 0);
+        var at = map.CentreOf(flat.X, flat.Z);
+        var depth = map.Map.Cell(flat.X, flat.Z).WaterDepth;
+
+        // Over one tide period: wet exactly while the water stands over it.
+        var (dry, wet) = (false, false);
+        for (var t = 0; t < tides.PeriodTicks && !(dry && wet); t++)
+        {
+            var covered = depth + tides.LevelUnitsAt(host.World.Tick) > 0;
+            Assert.Equal(covered, body.InWater!(at));
+            (dry, wet) = (dry || !covered, wet || covered);
+            host.World.Step();
+        }
+
+        Assert.True(dry && wet, "the period has both");
     }
 
     [Fact]
@@ -118,6 +202,140 @@ public sealed class BodyTests
     }
 
     [Fact]
+    public void NearAFireAnInhabitantFindsOutThatItIsHot()
+    {
+        // B5 R37: what it felt near what becomes a belief with source experienced (no rule what to do about it).
+        var (host, inhabitant) = Island();
+        host.Objects.Spawn("fire", new Position(inhabitant.Position.X + 0.5, inhabitant.Position.Z));
+        host.World.Run(Content.Value.Body!.ExperienceEveryMinutes!.Value * host.World.Calendar.Settings.TicksPerHour / 60 + 1);
+
+        Assert.True(inhabitant.Beliefs.TryGet("fire", "hot", out var hot));
+        Assert.True(hot.Value);
+        Assert.Equal(KnowledgeSources.Experienced, hot.Source);
+    }
+
+    [Fact]
+    public void TooCloseToAFireAnInhabitantStepsBackAtOnceAndKnowsItIsHot()
+    {
+        // A1731 (B2716 1): a reflex from the world, without AI - step back, flinch, know it is hot; nothing shown hurt.
+        var (host, inhabitant) = Island();
+        var reflex = Content.Value.Body!.Reflex!;
+        var flinched = new List<WorldEvent>();
+        host.Inhabitants.Reported += e =>
+        {
+            if (e.Kind == BodySystem.Flinched && e.InhabitantId == inhabitant.Id)
+            {
+                flinched.Add(e);
+            }
+        };
+
+        inhabitant.Activity = new Activity("idle", null, inhabitant.Position, 100_000_000); // stands still: only the reflex moves it
+        var fire = host.Objects.Spawn("fire", new Position(inhabitant.Position.X + 0.2, inhabitant.Position.Z));
+        host.World.Step();
+
+        var e = Assert.Single(flinched);
+        Assert.Equal(fire.Id, e.TargetId);
+        var distance = Math.Sqrt(Math.Pow(inhabitant.Position.X - fire.Position.X, 2) + Math.Pow(inhabitant.Position.Z - fire.Position.Z, 2));
+        Assert.True(distance >= (reflex.StepBackCm / 100.0) - 0.05, $"stepped back to {distance:0.00} m");
+        Assert.True(inhabitant.Beliefs.TryGet("fire", reflex.Property ?? "hot", out var hot) && hot.Value, "it knows at once that the fire is hot");
+    }
+
+    [Fact]
+    public void ASleeperAndOneWhoseActionIsOnTheFireDoNotFlinch()
+    {
+        // Review GW3 #573: no flinch in sleep, and none at the fire one went to on purpose (no arrive-flinch-return loop).
+        var (host, inhabitant) = Island();
+        var flinches = 0;
+        host.Inhabitants.Reported += e => flinches += e.Kind == BodySystem.Flinched ? 1 : 0;
+        var fire = host.Objects.Spawn("fire", new Position(inhabitant.Position.X + 0.2, inhabitant.Position.Z));
+        var at = inhabitant.Position;
+
+        inhabitant.Activity = new Activity("sleep", null, at, 100_000_000);
+        host.World.Step();
+        Assert.Equal(0, flinches);
+        Assert.Equal(at, inhabitant.Position);
+
+        inhabitant.Activity = new Activity("inspect", fire.Id, at, 100_000_000);
+        host.World.Step();
+        Assert.Equal(0, flinches);
+        Assert.Equal(at, inhabitant.Position);
+    }
+
+    [Fact]
+    public void BeyondTheReflexRadiusNobodyFlinches()
+    {
+        var (host, inhabitant) = Island();
+        var flinches = 0;
+        host.Inhabitants.Reported += e => flinches += e.Kind == BodySystem.Flinched ? 1 : 0;
+        inhabitant.Activity = new Activity("idle", null, inhabitant.Position, 100_000_000); // stands still: only the reflex moves it
+        host.Objects.Spawn("fire", new Position(inhabitant.Position.X + 1.0, inhabitant.Position.Z));
+        host.World.Step();
+        Assert.Equal(0, flinches);
+    }
+
+    [Fact]
+    public void InTheRainAnInhabitantFindsOutThatARockNicheKeepsItDry()
+    {
+        var (host, inhabitant) = Island();
+        host.Objects.Spawn("rock_niche", new Position(inhabitant.Position.X + 1, inhabitant.Position.Z));
+        host.WeatherSystem!.Force("rain", host.World.Tick);
+        host.World.Run(Content.Value.Body!.ExperienceEveryMinutes!.Value * host.World.Calendar.Settings.TicksPerHour / 60 + 1);
+
+        Assert.True(inhabitant.Beliefs.TryGet("rock_niche", "sheltering", out var sheltering));
+        Assert.True(sheltering.Value);
+        Assert.Equal(KnowledgeSources.Experienced, sheltering.Source);
+    }
+
+    [Fact]
+    public void TooColdAndTooWarmFollowTheComfortLevel()
+    {
+        // B5 R31: the comfort sensations of the data are felt exactly at their levels.
+        var (host, inhabitant) = Island();
+        var felt = Content.Value.InhabitantModel.ComfortZone!.Felt!;
+        for (var hour = 0; hour < 24; hour++)
+        {
+            var level = host.Inhabitants.ComfortLevelOf(host.World, inhabitant);
+            foreach (var sensation in felt)
+            {
+                Assert.Equal(level is not null && sensation.Levels.Contains(level), host.Inhabitants.FeelsComfort(host.World, inhabitant, sensation.Sensation));
+            }
+
+            host.World.Run(host.World.Calendar.Settings.TicksPerHour);
+        }
+    }
+
+    [Fact]
+    public void AnInhabitantRemembersHowItsPlaceFeltAndForgetsItLater()
+    {
+        // B5 R32 (D1099): the latest feeling per grid square, bounded and forgotten after the data's time.
+        var (host, inhabitant) = Island();
+        var places = Content.Value.Body!.FeltPlaces!;
+        host.Objects.Spawn("rock_niche", new Position(inhabitant.Position.X + 1, inhabitant.Position.Z));
+        host.WeatherSystem!.Force("rain", host.World.Tick);
+        host.World.Run(Content.Value.Body!.ExperienceEveryMinutes!.Value * host.World.Calendar.Settings.TicksPerHour / 60 + 1);
+
+        var place = $"{(long)Math.Floor(inhabitant.Position.X / places.CellM)}/{(long)Math.Floor(inhabitant.Position.Z / places.CellM)}";
+        Assert.Equal(places.KeptDry, inhabitant.FeltPlaces[place].Felt);
+
+        inhabitant.RememberFelt("far/away", new FeltPlace("cold", host.World.Tick), places.Max, (long)places.ForgetHours * host.World.Calendar.Settings.TicksPerHour);
+        inhabitant.RememberFelt("later/on", new FeltPlace("warm", host.World.Tick + ((long)places.ForgetHours * host.World.Calendar.Settings.TicksPerHour)), places.Max, (long)places.ForgetHours * host.World.Calendar.Settings.TicksPerHour);
+        Assert.DoesNotContain("far/away", inhabitant.FeltPlaces.Keys);
+        Assert.Contains("later/on", inhabitant.FeltPlaces.Keys);
+    }
+
+    [Fact]
+    public void FeltPlacesAreBoundedPerInhabitant()
+    {
+        var (_, inhabitant) = Island();
+        for (var i = 0; i < 10; i++)
+        {
+            inhabitant.RememberFelt($"{i}/0", new FeltPlace("mild", 100 + i), 3, 1_000_000);
+        }
+
+        Assert.Equal(["7/0", "8/0", "9/0"], inhabitant.FeltPlaces.Keys);
+    }
+
+    [Fact]
     public void AWetInhabitantStaysWetAcrossSavingAndLoading()
     {
         var (host, inhabitant) = Island();
@@ -134,6 +352,7 @@ public sealed class BodyTests
             var loaded = StateCodec.Restore(new SimulationHostFactory(ContentSet.Load(ContentDirectory), settings, new SilentPort(), "de"), SaveGameStore.Load(path));
             Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
             Assert.Equal(wet, loaded.Body!.WetPermille(inhabitant.Id));
+            Assert.Equal(inhabitant.FeltPlaces, loaded.Inhabitants.Get(inhabitant.Id).FeltPlaces);
         }
         finally
         {

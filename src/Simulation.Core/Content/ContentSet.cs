@@ -118,6 +118,9 @@ public sealed class ContentSet
     /// <summary>Talking with an inhabitant: limits and changes by outcome (content/player/conversation.json, B6 R13).</summary>
     public ConversationSettings Conversation { get; init; } = new();
 
+    /// <summary>A1766 (B2789): which jobs the night queue holds by day in night_only, and how many a night sends (content/jobs/phases.json); null = none held.</summary>
+    public NightQueue? NightQueue { get; init; }
+
     /// <summary>The basic processing rules (content/processes/rules.json, B2537) as a combine trial applies them (B2687 K2); null without the file.</summary>
     public ProcessRuleSet? Processes { get; init; }
 
@@ -130,8 +133,14 @@ public sealed class ContentSet
     /// <summary>How long things last by material class (content/durability/settings.json, D711 section 5); null without the file.</summary>
     public DurabilitySettings? Durability { get; init; }
 
+    /// <summary>A1578 (B4b K5): digging into the island's underground (content/world/digging.json), or null.</summary>
+    public DiggingSettings? Digging { get; init; }
+
     /// <summary>Rain, drying and sun on the body (B5-11, D1084); null = only the air is felt.</summary>
     public BodySettings? Body { get; init; }
+
+    /// <summary>How inhabitants age (B9 R1, content/life/aging.json); null = they do not.</summary>
+    public LifeAging? Aging { get; init; }
 
     /// <summary>Drying, spreading and remains of fire (B5-10, D1084); null = fires only burn down or go out.</summary>
     public FireSettings? Fire { get; init; }
@@ -159,6 +168,12 @@ public sealed class ContentSet
         var model = ContractSerializer.Deserialize<InhabitantModel>(File.ReadAllText(Path.Combine(contentDirectory, "inhabitants", "model.json")));
         var needs = Ids(vocabularies, VocabularyKind.Need);
         var moods = Ids(vocabularies, VocabularyKind.Mood);
+        // D1105 H3: the reach names known actions.
+        if (model.Reach?.Actions.Where(a => !Ids(vocabularies, VocabularyKind.Action).Contains(a)).ToList() is { Count: > 0 } unknownReach)
+        {
+            throw new InvalidDataException($"Inhabitant model: reach names unknown actions [{string.Join(", ", unknownReach)}].");
+        }
+
         CheckModel(model, needs, moods, Ids(vocabularies, VocabularyKind.Trait),
             vocabularies.TryGetValue(VocabularyKind.Sensation, out var sensations) ? sensations.Entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal) : []);
         var conversation = ContractSerializer.Deserialize<ConversationSettings>(File.ReadAllText(Path.Combine(contentDirectory, "player", "conversation.json")));
@@ -166,6 +181,13 @@ public sealed class ContentSet
         {
             // A1538 (review GW2 #345): a typo would silently skip the mood.
             throw new InvalidDataException($"conversation praise names unknown mood '{praise.Mood}'");
+        }
+
+        // A1735: a talk begins with an action aimed at another inhabitant; a typo would silently never talk.
+        var towardsInhabitant = Required(vocabularies, VocabularyKind.Action).Entries.Where(e => e.Target == VocabularyEntryTarget.Inhabitant).Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+        if (conversation.Dialogue?.Actions.FirstOrDefault(a => !towardsInhabitant.Contains(a)) is { } notTowards)
+        {
+            throw new InvalidDataException($"conversation dialogue names '{notTowards}', which is no action aimed at an inhabitant");
         }
 
         var actionIds = Ids(vocabularies, VocabularyKind.Action);
@@ -205,12 +227,20 @@ public sealed class ContentSet
         var gaits = ContractSerializer.Deserialize<GaitSettings>(File.ReadAllText(Path.Combine(contentDirectory, "behaviour", "gaits.json")));
         var worldGen = WorldGenContent.Load(contentDirectory, vocabularies, objects, calendar, gaits.Spacing?.MinSeparationM ?? 0);
         var jobPhases = ContractSerializer.Deserialize<JobPhases>(File.ReadAllText(Path.Combine(contentDirectory, "jobs", "phases.json")));
+        // A1766: a typo in a held kind would silently hold nothing of it.
+        var jobKinds = Enum.GetValues<JobKind>().Select(k => k.ToString().ToLowerInvariant()).ToHashSet(StringComparer.Ordinal);
+        if (jobPhases.NightQueue?.HeldKinds.FirstOrDefault(k => !jobKinds.Contains(k)) is { } unknownKind)
+        {
+            throw new InvalidDataException($"jobs/phases.json night_queue holds '{unknownKind}', which is no job kind");
+        }
+
         var inventionSettings = ContractSerializer.Deserialize<InventionSettings>(File.ReadAllText(Path.Combine(contentDirectory, "invention", "settings.json")));
         var inventions = new InventionRules(
             inventionSettings,
             objects.PropertyVocabulary,
             // An action that exists only in one situation (only_when, e.g. a stuck building) is no invention's purpose.
-            Required(vocabularies, VocabularyKind.Action).Entries.Where(e => e.OnlyWhen is null).Select(e => e.Id).ToFrozenSet(StringComparer.Ordinal),
+            // A reserved word (B9 R26) neither.
+            Required(vocabularies, VocabularyKind.Action).Entries.Where(e => e.OnlyWhen is null && e.Reserved != true).Select(e => e.Id).ToFrozenSet(StringComparer.Ordinal),
             Ids(vocabularies, VocabularyKind.Process).ToFrozenSet(StringComparer.Ordinal),
             [.. Required(vocabularies, VocabularyKind.Tech_level).Entries.Select(e => e.Id)],
             TextGuard.FromJson(File.ReadAllText(Path.Combine(contentDirectory, "safety", "rules.json"))),
@@ -221,13 +251,23 @@ public sealed class ContentSet
                 jobPhases.NightDayPhases.ToFrozenSet(StringComparer.Ordinal),
                 ContractSerializer.Deserialize<SoundGeneration>(File.ReadAllText(Path.Combine(contentDirectory, "sound", "generation.json"))),
                 ContractSerializer.Deserialize<ImageGeneration>(File.ReadAllText(Path.Combine(contentDirectory, "image", "generation.json"))),
-                jobPhases.WaitForSleepersHours))
+                jobPhases.WaitForSleepersHours,
+                jobPhases.NotBeforeMinute))
         {
             BaseFunctions = LoadBaseFunctions(contentDirectory, objects.PropertyVocabulary),
         };
         // GW2 D971: what a thing is by being made is not assumed for a found thing.
         brain.MadeProperties = inventions.Settings.ImpliedProperties.ToFrozenSet(StringComparer.Ordinal);
         CheckInventions(inventions, actions, Ids(vocabularies, VocabularyKind.Shape), Ids(vocabularies, VocabularyKind.Time_of_day));
+        // B9 R26: a reserved word does not exist in the world yet - no timing may offer it.
+        foreach (var entry in Required(vocabularies, VocabularyKind.Action).Entries.Where(e => e.Reserved == true))
+        {
+            if (actions.OfferedActions.Contains(entry.Id, StringComparer.Ordinal))
+            {
+                throw new InvalidDataException($"Action {entry.Id} is reserved (vocabulary) but offered (actions/timing.json).");
+            }
+        }
+
         var chronicle = ContractSerializer.Deserialize<ChronicleKinds>(File.ReadAllText(Path.Combine(contentDirectory, "chronicle", "kinds.json")));
         var events = Ids(vocabularies, VocabularyKind.Event);
         var unknownEvents = chronicle.Kinds.Where(k => !events.Contains(k.Event)).Select(k => $"kind '{k.Id}' names unknown event '{k.Event}'").ToList();
@@ -265,7 +305,7 @@ public sealed class ContentSet
             : null;
         // D1097: what a plan's steps make of its materials, by the same rules as everywhere.
         inventions = inventions with { StepRules = processes };
-        var milestones = LoadMilestones(contentDirectory, Ids(vocabularies, VocabularyKind.Property), [.. combinations.RuleIds, .. processes?.RuleIds ?? []], inventions.TechLevels);
+        var milestones = LoadMilestones(contentDirectory, Ids(vocabularies, VocabularyKind.Property), Ids(vocabularies, VocabularyKind.Process), inventions.TechLevels);
         return new ContentSet(
             calendar,
             objects,
@@ -286,14 +326,15 @@ public sealed class ContentSet
             SkillLevels = LoadSkillLevels(contentDirectory),
             LearningLog = LoadLearningLog(contentDirectory, events),
             Conversation = conversation,
+            NightQueue = jobPhases.NightQueue,
             Processes = processes,
             Milestones = milestones,
             Fire = File.Exists(Path.Combine(contentDirectory, "fire", "settings.json"))
                 ? ContractSerializer.Deserialize<FireSettings>(File.ReadAllText(Path.Combine(contentDirectory, "fire", "settings.json")))
                 : null,
-            Body = File.Exists(Path.Combine(contentDirectory, "body", "settings.json"))
-                ? ContractSerializer.Deserialize<BodySettings>(File.ReadAllText(Path.Combine(contentDirectory, "body", "settings.json")))
-                : null,
+            Body = LoadBody(contentDirectory, vocabularies),
+            Aging = LoadAging(contentDirectory, vocabularies),
+            Digging = LoadDigging(contentDirectory, objects, vocabularies, worldGen.Presets.Values.SelectMany(p => p.Underground.SoilRules.Select(r => r.Soil).Append(p.Underground.FallbackSoil)).ToHashSet(StringComparer.Ordinal)),
             Durability = File.Exists(Path.Combine(contentDirectory, "durability", "settings.json"))
                 ? ContractSerializer.Deserialize<DurabilitySettings>(File.ReadAllText(Path.Combine(contentDirectory, "durability", "settings.json")))
                 : null,
@@ -408,7 +449,11 @@ public sealed class ContentSet
         return (names, bySex);
     }
 
-    private static bool IsProperName(string name) =>
+    /// <summary>
+    /// The shape every inhabitant name has (names.json, and a designed name, A1774): 2 to 16 letters, a capital first,
+    /// then small ones - names reach the AI prompts and the speech, so they stay plain words.
+    /// </summary>
+    public static bool IsProperName(string name) =>
         name.Length is >= 2 and <= 16 && name[0] is >= 'A' and <= 'Z' && name.Skip(1).All(c => c is >= 'a' and <= 'z');
 
     /// <summary>Every carrier of the vocabulary has exactly one entry; all ids it uses are known (B8 R13).</summary>
@@ -853,6 +898,68 @@ public sealed class ContentSet
         }
     }
 
+    /// <summary>The body data (B5-11/B5-12), if the file exists: the feelings of felt_places are in the vocabulary felt.</summary>
+    private static LifeAging? LoadAging(string contentDirectory, Dictionary<VocabularyKind, Vocabulary> vocabularies)
+    {
+        var path = Path.Combine(contentDirectory, "life", "aging.json");
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var aging = ContractSerializer.Deserialize<LifeAging>(File.ReadAllText(path));
+        var stages = Ids(vocabularies, VocabularyKind.Life_stage);
+        var actions = Ids(vocabularies, VocabularyKind.Action);
+        var problems = aging.Phases.Where(p => !stages.Contains(p.Id)).Select(p => $"unknown life stage '{p.Id}'")
+            .Concat(aging.Phases.SelectMany(p => p.Actions.Where(a => a != "*" && !actions.Contains(a)).Select(a => $"phase '{p.Id}' allows unknown action '{a}'")))
+            .ToList();
+        if (aging.Phases.Min(p => p.FromYears) != 0)
+        {
+            problems.Add("the first phase must start at 0 years");
+        }
+
+        if (aging.StartAgeYears.Min > aging.StartAgeYears.Max)
+        {
+            problems.Add("start_age_years min above max");
+        }
+
+        if (problems.Count > 0)
+        {
+            throw new InvalidDataException("Aging: " + string.Join("; ", problems) + ".");
+        }
+
+        return aging;
+    }
+
+    private static BodySettings? LoadBody(string contentDirectory, Dictionary<VocabularyKind, Vocabulary> vocabularies)
+    {
+        var path = Path.Combine(contentDirectory, "body", "settings.json");
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var body = ContractSerializer.Deserialize<BodySettings>(File.ReadAllText(path));
+
+        // A1731 (review GW3 #573): the reflex steps back beyond its own radius, else it would flinch again at once.
+        if (body.Reflex is { } reflex && reflex.StepBackCm <= reflex.RadiusCm)
+        {
+            throw new InvalidDataException($"body/settings.json: reflex step_back_cm {reflex.StepBackCm} must be greater than radius_cm {reflex.RadiusCm}.");
+        }
+
+        if (body.FeltPlaces is { } places)
+        {
+            var felt = vocabularies.TryGetValue(VocabularyKind.Felt, out var known) ? known.Entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal) : [];
+            var unknown = places.FromComfort.Select(f => f.Felt).Append(places.Wet).Append(places.KeptDry).OfType<string>().Where(id => !felt.Contains(id)).ToList();
+            if (unknown.Count > 0)
+            {
+                throw new InvalidDataException($"Body felt_places: unknown feelings [{string.Join(", ", unknown)}].");
+            }
+        }
+
+        return body;
+    }
+
     private static HashSet<string> Ids(Dictionary<VocabularyKind, Vocabulary> vocabularies, VocabularyKind kind) =>
         Required(vocabularies, kind).Entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
 
@@ -860,7 +967,7 @@ public sealed class ContentSet
     /// The milestones (B2598), if the file exists: known properties, rules and tech levels, unique ids, and exactly
     /// one of made_with and rule per milestone.
     /// </summary>
-    private static MilestoneCatalog? LoadMilestones(string contentDirectory, HashSet<string> properties, HashSet<string> rules, IReadOnlyList<string> techLevels)
+    private static MilestoneCatalog? LoadMilestones(string contentDirectory, HashSet<string> properties, HashSet<string> processes, IReadOnlyList<string> techLevels)
     {
         var path = Path.Combine(contentDirectory, "milestones", "catalog.json");
         if (!File.Exists(path))
@@ -873,15 +980,15 @@ public sealed class ContentSet
         foreach (var milestone in catalog.Milestones)
         {
             var made = milestone.MadeWith is { Count: > 0 };
-            if (made == milestone.Rule is not null)
+            if (made == milestone.Process is not null)
             {
-                problems.Add($"'{milestone.Id}' needs exactly one of made_with and rule");
+                problems.Add($"'{milestone.Id}' needs exactly one of made_with and process");
             }
 
             problems.AddRange((milestone.MadeWith ?? []).Where(p => !properties.Contains(p)).Select(p => $"'{milestone.Id}' names unknown property '{p}'"));
-            if (milestone.Rule is { } rule && !rules.Contains(rule))
+            if (milestone.Process is { } process && !processes.Contains(process))
             {
-                problems.Add($"'{milestone.Id}' names unknown rule '{rule}'");
+                problems.Add($"'{milestone.Id}' names unknown process '{process}'");
             }
 
             if (milestone.RaisesTechLevel is { } level && !techLevels.Contains(level, StringComparer.Ordinal))
@@ -899,6 +1006,9 @@ public sealed class ContentSet
         return catalog;
     }
 
+    /// <summary>The day phases a need's decay_when may name (the calendar's phases, B2773).</summary>
+    private static readonly HashSet<string> DayPhaseIds = [.. Enum.GetNames<DayPhase>().Select(n => n.ToLowerInvariant())];
+
     private static void CheckModel(InhabitantModel model, HashSet<string> needs, HashSet<string> moods, HashSet<string> traits, HashSet<string> sensations)
     {
         // A mood driver follows exactly one of: a need below a threshold, a sensation (B5 R47).
@@ -915,6 +1025,9 @@ public sealed class ContentSet
             .Concat(model.MoodDrivers.Select(d => d.Mood).Where(id => !moods.Contains(id)))
             .Concat(model.MoodDrivers.Select(d => d.Need).OfType<string>().Where(id => !needs.Contains(id)))
             .Concat(model.MoodDrivers.Select(d => d.Sensation).OfType<string>().Where(id => !sensations.Contains(id)))
+            .Concat((model.ComfortZone?.Felt ?? []).Select(f => f.Sensation).Where(id => !sensations.Contains(id)))
+            .Concat((model.ComfortZone?.NeedModifiers ?? []).Select(m => m.Need).Where(id => !needs.Contains(id)))
+            .Concat(model.Needs.SelectMany(n => n.DecayWhen?.DayPhases ?? []).Where(id => !DayPhaseIds.Contains(id)))
             .Concat(model.Start.Traits.Select(r => r.Id).Where(id => !traits.Contains(id)))
             .Concat(model.Start.Needs.Select(r => r.Id).Where(id => !needs.Contains(id)))
             .Concat(model.Togetherness is { } together && !needs.Contains(together.Need) ? [together.Need] : [])
@@ -962,4 +1075,45 @@ public sealed class ContentSet
         vocabularies.TryGetValue(kind, out var vocabulary)
             ? vocabulary
             : throw new InvalidDataException($"Vocabulary '{kind}' is missing.");
+
+    /// <summary>A1578: the digging data, checked against the catalog and the vocabularies; null without the file.</summary>
+    private static DiggingSettings? LoadDigging(string contentDirectory, ObjectCatalog catalog, Dictionary<VocabularyKind, Vocabulary> vocabularies, HashSet<string> soils)
+    {
+        var path = Path.Combine(contentDirectory, "world", "digging.json");
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var data = ContractSerializer.Deserialize<DiggingSettings>(File.ReadAllText(path));
+        var types = new[] { data.PitType, data.WellType, data.Ore?.Type }
+            .Concat(data.Layers.Select(l => l.Material))
+            .Concat(data.Layers.SelectMany(l => l.BySoil?.Values ?? []))
+            .OfType<string>()
+            .Where(type => !catalog.Contains(type))
+            .ToList();
+        if (types.Count > 0)
+        {
+            throw new InvalidDataException($"Digging names unknown object types [{string.Join(", ", types.Distinct(StringComparer.Ordinal))}].");
+        }
+
+        if (!Ids(vocabularies, VocabularyKind.Action).Contains(data.Action) || !Ids(vocabularies, VocabularyKind.Property).Contains(data.ToolProperty))
+        {
+            throw new InvalidDataException($"Digging: action '{data.Action}' or tool property '{data.ToolProperty}' is not in the vocabulary.");
+        }
+
+        // Review GW4 #506: a soil the underground never has would fall back to the layer's material in silence.
+        var unknownSoils = data.Layers.SelectMany(l => (l.BySoil?.Keys ?? []).Concat(l.NotByHandOn ?? [])).Where(s => !soils.Contains(s)).Distinct(StringComparer.Ordinal).ToList();
+        if (unknownSoils.Count > 0)
+        {
+            throw new InvalidDataException($"Digging names soils no world preset has [{string.Join(", ", unknownSoils)}].");
+        }
+
+        if (data.Layers.Zip(data.Layers.Skip(1)).Any(p => p.Second.UntilCm <= p.First.UntilCm))
+        {
+            throw new InvalidDataException("Digging: layers must go deeper from top to bottom.");
+        }
+
+        return data;
+    }
 }

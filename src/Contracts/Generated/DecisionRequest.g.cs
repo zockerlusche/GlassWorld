@@ -59,6 +59,13 @@ namespace GlassWorld.Contracts
         public System.Collections.Generic.ICollection<KnownProperty> KnownProperties { get; set; } = new System.Collections.ObjectModel.Collection<KnownProperty>();
 
         /// <summary>
+        /// D1105 H2: how high the thing is above the ground, in metres (a fruit in a tree's crown); absent = on the ground. What one sees; whether it can be reached is the core's (H3).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("above_m")]
+        public double? AboveM { get; set; } = default!;
+
+        /// <summary>
         /// What THIS inhabitant calls this kind of thing (type), by its own knowledge only: the inhabitants' name of an invention it believes anything about (it invented it, built it, tried it, looked at it, was told about it). Absent when it knows nothing of it, and for things the data name (the id is the vocabulary key, i18n key vocab.object.&lt;id&gt;). Never a truth the inhabitant does not know; resolved when the message is built. Optional (absent also from an older core).
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -124,6 +131,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("topic")]
         public OptionTopic? Topic { get; set; } = default!;
+
+        /// <summary>
+        /// Only for occasion 'build_site' (A1373, D827 R15): the place this option would build at - where, how far from the builder, and the name the builder knows for a thing near it (its own name, never a type id; absent when it knows none there). Absent otherwise.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("place")]
+        public BuildPlace? Place { get; set; } = default!;
 
     }
 
@@ -331,6 +345,73 @@ namespace GlassWorld.Contracts
 
     }
 
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class FailedAction
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("action")]
+        public string Action { get; set; } = default!;
+
+        /// <summary>
+        /// Object type of the target, or absent (an action without a thing, or aimed at another inhabitant).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("target_type")]
+        public string? TargetType { get; set; } = default!;
+
+        /// <summary>
+        /// The core's reason code (without the part after a '/').
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("reason")]
+        public string Reason { get; set; } = default!;
+
+        /// <summary>
+        /// Where it failed (m), rounded to 0.1.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("x")]
+        public double? X { get; set; } = default!;
+
+        /// <summary>
+        /// Where it failed (m), rounded to 0.1.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("z")]
+        public double? Z { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class BuildPlace
+    {
+
+        /// <summary>
+        /// Where (m), rounded to 0.1.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("x")]
+        public double X { get; set; } = default!;
+
+        /// <summary>
+        /// Where (m), rounded to 0.1.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("z")]
+        public double Z { get; set; } = default!;
+
+        /// <summary>
+        /// How far from the builder (m), rounded to whole metres.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("distance_m")]
+        public double DistanceM { get; set; } = default!;
+
+        /// <summary>
+        /// The name the builder knows for a thing near the place, or absent.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("near")]
+        public LocalizedName? Near { get; set; } = default!;
+
+    }
+
     /// <summary>
     /// Core -&gt; AI service: one inhabitant asks the decider which of the offered options to take.
     /// </summary>
@@ -386,7 +467,7 @@ namespace GlassWorld.Contracts
         public StuckBuilding? Building { get; set; } = default!;
 
         /// <summary>
-        /// Why the core asks, when it is not something new or a stuck building (B2663): today only 'leisure' - the inhabitant is awake, no need presses and it is bored. A prompt may say so in a line of its own; it never tells which option to take. Absent otherwise, and from an older core.
+        /// Why the core asks, when it is not something new or a stuck building (B2663): 'leisure' (the inhabitant is awake, no need presses and it is bored), 'intention' (its morning intention, offered in such a free moment), 'action_failed' (an action failed, A1778) or 'build_site' (where to build, A1373; review GW2 #526). A prompt may say so in a line of its own; it never tells which option to take. Absent otherwise, and from an older core.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("occasion")]
@@ -398,6 +479,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("intention")]
         public MorningIntention? Intention { get; set; } = default!;
+
+        /// <summary>
+        /// Only with occasion 'action_failed' (A1778, B2814): what failed - the action, the kind of thing it was aimed at, the core's reason code (vocabulary-like id, e.g. too_high, too_smooth, no_walkable_step) and where. The options are the core's as always; nothing says what would work (PR2). Absent otherwise, and from an older core.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("failure")]
+        public FailedAction? Failure { get; set; } = default!;
 
     }
 }

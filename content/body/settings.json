@@ -2,6 +2,7 @@
   "contract_version": "0.2",
   "wetness": {
     "rain_per_hour": 3000,
+    "in_water_per_hour": 12000,
     "drying": [
       {
         "below_tenth_c": 50,
@@ -21,9 +22,11 @@
       }
     ],
     "wind_drying_permille": 1000,
+    "wet_from_permille": 200,
     "cool_tenth_c": 50,
     "shelter_property": "sheltering",
-    "shelter_radius_cm": 300
+    "shelter_radius_cm": 300,
+    "shelter_still_air_tenth_c": 30
   },
   "sun": {
     "warm_tenth_c": 30,
@@ -478,6 +481,161 @@
           "permille": 700
         }
       ]
+    },
+    {
+      "type": "birch_tree",
+      "seasons": [
+        {
+          "season": "spring",
+          "permille": 500
+        },
+        {
+          "season": "summer",
+          "permille": 800
+        },
+        {
+          "season": "autumn",
+          "permille": 400
+        },
+        {
+          "season": "winter",
+          "permille": 100
+        }
+      ]
+    },
+    {
+      "type": "young_tree",
+      "seasons": [
+        {
+          "season": "spring",
+          "permille": 400
+        },
+        {
+          "season": "summer",
+          "permille": 700
+        },
+        {
+          "season": "autumn",
+          "permille": 300
+        },
+        {
+          "season": "winter",
+          "permille": 100
+        }
+      ]
     }
-  ]
+  ],
+  "experiences": [
+    {
+      "felt": "warmth",
+      "property": "hot",
+      "min_tenth_c": 20
+    },
+    {
+      "felt": "kept_dry",
+      "property": "sheltering"
+    }
+  ],
+  "experience_every_minutes": 10,
+  "felt_places": {
+    "cell_m": 8,
+    "max": 32,
+    "forget_hours": 168,
+    "from_comfort": [
+      {
+        "level": "cold",
+        "felt": "cold"
+      },
+      {
+        "level": "cool",
+        "felt": "cool"
+      },
+      {
+        "level": "comfortable",
+        "felt": "mild"
+      },
+      {
+        "level": "warm",
+        "felt": "warm"
+      },
+      {
+        "level": "hot",
+        "felt": "hot"
+      }
+    ],
+    "wet": "wet",
+    "kept_dry": "dry_in_rain"
+  },
+  "wind": {
+    "cool_tenth_c": 40,
+    "block_radius_cm": 300
+  },
+  "climbing": {
+    "action": "climb",
+    "min_grip_permille": 350,
+    "height_by_grip": [
+      { "grip_permille": 350, "height_cm": 200 },
+      { "grip_permille": 600, "height_cm": 600 },
+      { "grip_permille": 900, "height_cm": 10000 }
+    ],
+    "slip_permille_per_m": 50,
+    "up_minutes": 30,
+    "stay_within_m": 6,
+    "fright_mood": "fear",
+    "fright_delta": 0.1
+  },
+  "stores": {
+    "enabled": false,
+    "stamina": {
+      "gait_per_hour": { "stroll": 0, "walk": 120, "hurry": 360, "run": 900 },
+      "load_per_hour": 300,
+      "recover_rest_per_hour": 600,
+      "recover_sleep_per_hour": 1200,
+      "sleep_need": "sleep",
+      "cap_sleep_permille": 500,
+      "cap_health_permille": 500
+    },
+    "health": { "recover_per_hour": 5, "events": { "slipped": -100 } },
+    "carry_kg": { "child": 5, "youth": 15, "adult": 25, "elder": 15 },
+    "default_carry_kg": 25,
+    "lift_max_share": 1.0,
+    "conditions": [
+      {
+        "id": "cold",
+        "hours": 72,
+        "health_per_hour": -2,
+        "severity": 0.3,
+        "on_need": [{ "need": "warmth", "below": 0.2, "chance_per_hour_permille": 20 }],
+        "contagion": { "radius_cm": 200, "chance_per_hour_permille": 10 },
+        "heal": { "rest_permille": 500, "rest_actions": ["idle"], "near_property": "healing", "near_radius_cm": 150, "near_permille": 500 }
+      },
+      {
+        "id": "belly_ache",
+        "hours": 12,
+        "health_per_hour": -4,
+        "severity": 0.5,
+        "on_events": [{ "event": "action_finished", "action": "eat", "target_property": "poisonous", "chance_permille": 800 }],
+        "heal": { "rest_permille": 500, "rest_actions": ["idle"], "near_property": "healing", "near_radius_cm": 150, "near_permille": 500 }
+      },
+      {
+        "id": "fever",
+        "hours": 36,
+        "health_per_hour": -6,
+        "severity": 0.7,
+        "grows_from": { "condition": "cold", "after_hours": 24, "chance_per_hour_permille": 5 },
+        "heal": { "rest_permille": 1000, "rest_actions": ["idle"], "near_property": "healing", "near_radius_cm": 150, "near_permille": 500 }
+      }
+    ]
+  },
+  "reflex": { "radius_cm": 50, "step_back_cm": 150, "fear": 0.1, "property": "hot" },
+  "stay_sheltered": { "leaving_factor_permille": 300, "in_precipitation": true, "at_levels": ["cold"], "holds_action": "use", "hold_while": { "need": "warmth", "below": 0.8 }, "hold_while_needs_above": 0.15 },
+  "others_warmth": {
+    "tenth_c": 15,
+    "radius_cm": 250
+  },
+  "worn": {
+    "property": "insulating",
+    "warm_tenth_c": 60,
+    "up_to_tenth_c": 200
+  }
 }

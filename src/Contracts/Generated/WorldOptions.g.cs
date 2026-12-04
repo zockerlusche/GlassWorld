@@ -19,8 +19,11 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("id")]
         public string Id { get; set; } = default!;
 
-        [System.Text.Json.Serialization.JsonPropertyName("island_radius_m")]
-        public double IslandRadiusM { get; set; } = default!;
+        /// <summary>
+        /// A1768 (B2805): width and depth of the island's grid in cells - the generator builds the island in this area (a multiple of the preset's chunk_cells). Placeholder (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("grid_cells")]
+        public int GridCells { get; set; } = default!;
 
     }
 
@@ -30,6 +33,60 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("id")]
         public string Id { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class ResourceOption
+    {
+
+        /// <summary>
+        /// Option id (text key ui.new_world.resources.&lt;id&gt;).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("id")]
+        public string Id { get; set; } = default!;
+
+        /// <summary>
+        /// Factor on spawn density and upper limits (1.0 = the data as written).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("factor")]
+        public double Factor { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class TerrainOption
+    {
+
+        /// <summary>
+        /// Option id (text key ui.new_world.terrain.&lt;id&gt;).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("id")]
+        public string Id { get; set; } = default!;
+
+        /// <summary>
+        /// Factor on the height noise (1.0 = the preset as written).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("height_factor")]
+        public double HeightFactor { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class DistributionOption
+    {
+
+        /// <summary>
+        /// Option id (text key ui.new_world.distribution.&lt;id&gt;).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("id")]
+        public string Id { get; set; } = default!;
+
+        /// <summary>
+        /// Factor on every spawn rule's group size (1.0 = the data as written).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("cluster_factor")]
+        public double ClusterFactor { get; set; } = default!;
 
     }
 
@@ -63,6 +120,62 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("player_name_max_length")]
         public int PlayerNameMaxLength { get; set; } = default!;
+
+        /// <summary>
+        /// A1770 (B2805 'Einfach'): how much grows and lies on the island - a factor on every spawn rule's density and upper limit (start supplies stay guaranteed). Missing = normal (1.0).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("resources")]
+        public System.Collections.Generic.ICollection<ResourceOption>? Resources { get; set; } = default!;
+
+        /// <summary>
+        /// A1770: id of the preselected resources option.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("default_resources")]
+        public string? DefaultResources { get; set; } = default!;
+
+        /// <summary>
+        /// A1770 (B2805): how many pairs of inhabitants a new world starts with (each pair gets its start place).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("start_pairs")]
+        public System.Collections.Generic.ICollection<int>? StartPairs { get; set; } = default!;
+
+        /// <summary>
+        /// A1770: the preselected number of start pairs.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("default_start_pairs")]
+        public int? DefaultStartPairs { get; set; } = default!;
+
+        /// <summary>
+        /// A1833 (B2805 'Erweitert'): terrain flat/hilly/mountainous - a factor on the island's height noise. The range is what the generator test matrix proves to build (B2808); flatter islands lack the rock edges shelters need.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("terrains")]
+        public System.Collections.Generic.ICollection<TerrainOption>? Terrains { get; set; } = default!;
+
+        /// <summary>
+        /// A1833: id of the preselected terrain option.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("default_terrain")]
+        public string? DefaultTerrain { get; set; } = default!;
+
+        /// <summary>
+        /// A1833 (B2805 'Erweitert'): how things lie - a factor on every spawn rule's group size (scattered below 1, clustered above); the amount stays.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("distributions")]
+        public System.Collections.Generic.ICollection<DistributionOption>? Distributions { get; set; } = default!;
+
+        /// <summary>
+        /// A1833: id of the preselected distribution option.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("default_distribution")]
+        public string? DefaultDistribution { get; set; } = default!;
 
     }
 }

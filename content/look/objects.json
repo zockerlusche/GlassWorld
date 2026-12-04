@@ -6,6 +6,8 @@
   "ground_tolerance_m": 0.06,
   "max_lights": 8,
   "turn_tries": 8,
+  "focus": { "seconds": 3.0, "radius_m": 0.6, "margin_m": 0.2, "width_m": 0.08, "color": "cave_inside", "mark_events": ["built"], "mark_seconds": 30.0 },
+  "invention_min_shown_m": 0.4,
   "min_footprint_m": 0.05,
   "fallback": {
     "shape": "marker",
@@ -33,6 +35,97 @@
       "align": "upright",
       "footprint_m": 0.0,
       "sway_m": 0.22
+    },
+    {
+      "id": "birch", "reach": "mid",
+      "types": [
+        "birch_tree"
+      ],
+      "shape": "broadleaf_tree",
+      "colors": [
+        "foliage",
+        "birch_bark",
+        "foliage_dark"
+      ],
+      "size_m": 1.1,
+      "size_jitter": 0.15,
+      "lift_m": 0.0,
+      "rest": "centre",
+      "align": "upright",
+      "footprint_m": 0.0,
+      "sway_m": 0.26
+    },
+    {
+      "id": "felled_trunk", "reach": "low",
+      "types": [
+        "felled_trunk"
+      ],
+      "shape": "log",
+      "colors": [
+        "bark",
+        "ground"
+      ],
+      "size_m": 4.0,
+      "size_jitter": 0.15,
+      "lift_m": 0.0,
+      "rest": "centre",
+      "align": "ground",
+      "footprint_m": 2.0,
+      "footprint_width_m": 0.35
+    },
+    {
+      "id": "tree_stump", "reach": "low",
+      "types": [
+        "tree_stump"
+      ],
+      "shape": "log",
+      "colors": [
+        "bark",
+        "ground"
+      ],
+      "size_m": 0.4,
+      "size_jitter": 0.2,
+      "lift_m": 0.0,
+      "rest": "centre",
+      "align": "upright",
+      "footprint_m": 0.0
+    },
+    {
+      "id": "seaweed", "reach": "low",
+      "types": [
+        "seaweed"
+      ],
+      "shape": "reeds",
+      "colors": [
+        "foliage_dark",
+        "bark"
+      ],
+      "size_m": 0.5,
+      "size_jitter": 0.25,
+      "lift_m": 0.0,
+      "rest": "centre",
+      "align": "upright",
+      "footprint_m": 0.0,
+      "sway_m": 0.3
+    },
+    {
+      "id": "young_tree", "reach": "mid",
+      "types": [
+        "young_tree"
+      ],
+      "shape": "broadleaf_tree",
+      "colors": [
+        "foliage",
+        "bark",
+        "foliage_dark"
+      ],
+      "size_m": 0.4,
+      "size_jitter": 0.2,
+      "lift_m": 0.0,
+      "rest": "centre",
+      "align": "upright",
+      "footprint_m": 0.0,
+      "sway_m": 0.3
     },
     {
       "id": "conifer", "reach": "mid",
@@ -270,6 +363,90 @@
       "rest": "centre",
       "align": "ground",
       "footprint_m": 0.3
+    },
+    {
+      "id": "pit", "reach": "low",
+      "types": [
+        "pit"
+      ],
+      "shape": "pool",
+      "colors": [
+        "ground",
+        "rock_dark"
+      ],
+      "size_m": 0.8,
+      "size_jitter": 0.15,
+      "lift_m": 0.0,
+      "rest": "centre",
+      "align": "ground_uphill",
+      "footprint_m": 0.75
+    },
+    {
+      "id": "waterhole", "reach": "low",
+      "types": [
+        "waterhole"
+      ],
+      "shape": "pool",
+      "colors": [
+        "fresh_water",
+        "ground",
+        "rock"
+      ],
+      "size_m": 0.8,
+      "size_jitter": 0.15,
+      "lift_m": 0.0,
+      "rest": "centre",
+      "align": "ground_uphill",
+      "footprint_m": 0.75
+    },
+    {
+      "id": "earth", "reach": "low",
+      "types": [
+        "earth"
+      ],
+      "shape": "stone",
+      "colors": [
+        "ground"
+      ],
+      "size_m": 0.6,
+      "size_jitter": 0.15,
+      "lift_m": -0.03,
+      "rest": "centre",
+      "align": "ground",
+      "footprint_m": 0.35
+    },
+    {
+      "id": "sand_heap", "reach": "low",
+      "types": [
+        "sand"
+      ],
+      "shape": "stone",
+      "colors": [
+        "sand"
+      ],
+      "size_m": 0.5,
+      "size_jitter": 0.15,
+      "lift_m": -0.03,
+      "rest": "centre",
+      "align": "ground",
+      "footprint_m": 0.35
+    },
+    {
+      "id": "ore_chunk", "reach": "low",
+      "types": [
+        "ore_chunk"
+      ],
+      "shape": "stone",
+      "colors": [
+        "ore_rust",
+        "pyrite"
+      ],
+      "size_m": 0.7,
+      "size_jitter": 0.15,
+      "lift_m": -0.03,
+      "rest": "centre",
+      "align": "ground",
+      "footprint_m": 0.35
     },
     {
       "id": "clay", "reach": "low",
@@ -675,6 +852,11 @@
       "footprint_m": 0.35,
       "sway_m": 0.04,
       "glow": {
+        "min_scale": 0.45,
+        "embers_scale": 0.35,
+        "embers_light_color": "ember",
+        "embers_energy": 0.25,
+        "embers_flicker": 0.4,
         "light_color": "flame",
         "light_energy": 2.5,
         "light_range_m": 7.0,

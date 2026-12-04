@@ -24,7 +24,7 @@ public static class SaveGameStore
     public const string ContentFingerprintKey = "content_fingerprint";
 
     /// <summary>Schema version written by this code.</summary>
-    public const int SchemaVersion = 11;
+    public const int SchemaVersion = 12;
 
     private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
 
@@ -122,6 +122,17 @@ public static class SaveGameStore
         CREATE TABLE IF NOT EXISTS memories(inhabitant TEXT PRIMARY KEY, summary TEXT NOT NULL, last_seq INTEGER NOT NULL, firsts TEXT NOT NULL, sealed_seq INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS memory_events(inhabitant TEXT NOT NULL, seq INTEGER NOT NULL, tick INTEGER NOT NULL, kind TEXT NOT NULL, about_kind TEXT, about_id TEXT,
           formative INTEGER NOT NULL, condensed INTEGER NOT NULL, times INTEGER NOT NULL DEFAULT 1, since INTEGER, outcome TEXT, PRIMARY KEY(inhabitant, seq));
+        """,
+
+        // 12 (B2744/B2746, D1096 #4): neutral stage names - the look epoch, the tech level of saved inventions and the
+        // ids of reached milestones get their new names. Logs keep what was written (history).
+        """
+        UPDATE meta SET value = CASE value WHEN 'wilderness' THEN 'gathering' WHEN 'tools' THEN 'shaping' WHEN 'hut' THEN 'building' WHEN 'workshop' THEN 'processing' WHEN 'metal' THEN 'smelting' ELSE value END WHERE key = 'look_epoch';
+        UPDATE inventions SET invention = json_set(invention, '$.tech_level', CASE json_extract(invention, '$.tech_level') WHEN 'wilderness' THEN 'gathering' WHEN 'tool' THEN 'shaping' WHEN 'hut' THEN 'building' WHEN 'workshop' THEN 'processing' WHEN 'metal' THEN 'smelting' ELSE json_extract(invention, '$.tech_level') END) WHERE json_extract(invention, '$.tech_level') IS NOT NULL;
+        UPDATE meta SET value = (
+          SELECT json_group_array(json(json_set(e.value, '$.Id', CASE json_extract(e.value, '$.Id') WHEN 'first_edge' THEN 'first_sharp' WHEN 'first_cord' THEN 'first_braid' WHEN 'fired_clay' THEN 'first_firing' WHEN 'charcoal' THEN 'first_charring' WHEN 'glass' THEN 'first_transparent' WHEN 'first_metal' THEN 'first_melting' ELSE json_extract(e.value, '$.Id') END)))
+          FROM json_each(meta.value) AS e)
+        WHERE key = 'milestones';
         """,
     ];
 
@@ -426,6 +437,34 @@ public static class SaveGameStore
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("ideas", JsonSerializer.Serialize(ideas, Json)));
         }
 
+        // What inhabitants hold (AK1a); older saves have no entry.
+        var held = s.Inhabitants.Where(i => i.Held is not null).ToDictionary(i => i.Id, i => i.Held!, StringComparer.Ordinal);
+        if (held.Count > 0)
+        {
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("held", JsonSerializer.Serialize(held, Json)));
+        }
+
+        // What inhabitants wear (K4); older saves have no entry.
+        var worn = s.Inhabitants.Where(i => i.Worn is not null).ToDictionary(i => i.Id, i => i.Worn!, StringComparer.Ordinal);
+        if (worn.Count > 0)
+        {
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("worn", JsonSerializer.Serialize(worn, Json)));
+        }
+
+        // Ticks of birth (B9 R1); older saves have no entry.
+        var born = s.Inhabitants.Where(i => i.BornTick is not null).ToDictionary(i => i.Id, i => i.BornTick!.Value, StringComparer.Ordinal);
+        if (born.Count > 0)
+        {
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("born", JsonSerializer.Serialize(born, Json)));
+        }
+
+        // How places felt (B5 R32) by inhabitant id; older saves have no entry.
+        var felt = s.Inhabitants.Where(i => i.FeltPlaces is not null).ToDictionary(i => i.Id, i => i.FeltPlaces!, StringComparer.Ordinal);
+        if (felt.Count > 0)
+        {
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("felt_places", JsonSerializer.Serialize(felt, Json)));
+        }
+
         var places = s.Inhabitants.Where(i => i.Places is { Count: > 0 }).ToDictionary(i => i.Id, i => i.Places!, StringComparer.Ordinal);
         if (places.Count > 0)
         {
@@ -471,6 +510,12 @@ public static class SaveGameStore
         {
             // The chosen climate (B5 R1, B2676): no entry = the preset's climate, as in every older save.
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("climate", s.Climate));
+        }
+
+        if (s.Spec is not null)
+        {
+            // A1768 (B2805): the world specification (every value of the new-world form); no entry in older saves.
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("world_spec", JsonSerializer.Serialize(s.Spec, Json)));
         }
 
         if (s.Exploration is { } explored)
@@ -558,10 +603,46 @@ public static class SaveGameStore
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("placed", JsonSerializer.Serialize(s.Placed, Json)));
         }
 
+        if (s.Dug is not null)
+        {
+            // A1578: dug cells; no entry = none.
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("dug", JsonSerializer.Serialize(s.Dug, Json)));
+        }
+
+        if (s.Used is not null)
+        {
+            // A1576: things worn by use; no entry = none.
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("used", JsonSerializer.Serialize(s.Used, Json)));
+        }
+
         if (s.Wet is not null)
         {
             // How wet the inhabitants are (B5-11); no entry = nobody.
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("wet", JsonSerializer.Serialize(s.Wet, Json)));
+        }
+
+        if (s.Stores is { Count: > 0 })
+        {
+            // A1816: the body stores that are not full (stamina, health); no entry = all full or the switch off.
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("stores", JsonSerializer.Serialize(s.Stores, Json)));
+        }
+
+        if (s.Conditions is { Count: > 0 })
+        {
+            // A1816 step 2: the complaints the inhabitants have; no entry = none.
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("conditions", JsonSerializer.Serialize(s.Conditions, Json)));
+        }
+
+        if (s.Overuse is { Count: > 0 })
+        {
+            // Overuse of field cells (A1380 N2); no entry = none.
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("overuse", JsonSerializer.Serialize(s.Overuse, Json)));
+        }
+
+        if (s.Climbed is { Count: > 0 })
+        {
+            // Who is up in a crown (D1105 H3b); no entry = nobody.
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("climbed", JsonSerializer.Serialize(s.Climbed, Json)));
         }
 
         if (s.Milestones is not null)
@@ -574,6 +655,23 @@ public static class SaveGameStore
         {
             // The chronicle's day narratives (B8 R10); no entry = none told yet.
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("chronicle_night", JsonSerializer.Serialize(s.ChronicleNight, Json)));
+        }
+
+        if (s.Dialogue is not null)
+        {
+            // Talks between two inhabitants (A1735); no entry = none yet.
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("dialogue", JsonSerializer.Serialize(s.Dialogue, Json)));
+        }
+
+        if (s.AiBudget is not null)
+        {
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("ai_budget", JsonSerializer.Serialize(s.AiBudget, Json)));
+        }
+
+        if (s.NightQueue is not null)
+        {
+            // Jobs held by day for the night (A1766); no entry = none.
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("night_queue", JsonSerializer.Serialize(s.NightQueue, Json)));
         }
 
         if (s.ContentFingerprint is not null)
@@ -638,9 +736,9 @@ public static class SaveGameStore
             Insert(c, tx, "INSERT INTO last_asked VALUES($a,$b)", (key, tick));
         }
 
-        // The whole log is saved, never trimmed: replays need every entry, and a restore takes the request
-        // language from the last set_display_locale command in it (SimulationHost.UseLoggedPlayerSettings).
-        // Any future trimming or compaction must keep the set_display_locale commands (#20043).
+        // Every entry is saved: replays need every entry, and a restore takes the request language from the last
+        // set_display_locale command in it (SimulationHost.UseLoggedPlayerSettings). Any trimming or compaction must
+        // keep the commands (#20043); A1750 compacts only old requests, to their fingerprint (DecisionLog).
         var seq = 0;
         foreach (var e in s.DecisionLog)
         {
@@ -776,6 +874,18 @@ public static class SaveGameStore
         var ideas = meta.TryGetValue("ideas", out var ideaJson)
             ? JsonSerializer.Deserialize<Dictionary<string, SavedIdeas>>(ideaJson, Json) ?? []
             : [];
+        var wornThings = meta.TryGetValue("worn", out var wornJson)
+            ? JsonSerializer.Deserialize<Dictionary<string, string>>(wornJson, Json) ?? []
+            : [];
+        var heldThings = meta.TryGetValue("held", out var heldJson)
+            ? JsonSerializer.Deserialize<Dictionary<string, string>>(heldJson, Json) ?? []
+            : [];
+        var bornTicks = meta.TryGetValue("born", out var bornJson)
+            ? JsonSerializer.Deserialize<Dictionary<string, long>>(bornJson, Json) ?? []
+            : [];
+        var feltPlaces = meta.TryGetValue("felt_places", out var feltJson)
+            ? JsonSerializer.Deserialize<Dictionary<string, List<SavedFeltPlace>>>(feltJson, Json) ?? []
+            : [];
         var names = meta.TryGetValue("names", out var nameJson)
             ? JsonSerializer.Deserialize<Dictionary<string, SavedNames>>(nameJson, Json) ?? []
             : [];
@@ -811,7 +921,11 @@ public static class SaveGameStore
                     met[r.GetString(0)].ToList() is { Count: > 0 } metList ? metList : null,
                     imprints[r.GetString(0)].ToList() is { Count: > 0 } imprintList ? imprintList : null,
                     memories.GetValueOrDefault(r.GetString(0)),
-                    ideas.GetValueOrDefault(r.GetString(0)))),
+                    ideas.GetValueOrDefault(r.GetString(0)),
+                    feltPlaces.GetValueOrDefault(r.GetString(0)),
+                    heldThings.GetValueOrDefault(r.GetString(0)),
+                    bornTicks.TryGetValue(r.GetString(0), out var bornTick) ? bornTick : null,
+                    wornThings.GetValueOrDefault(r.GetString(0)))),
             long.Parse(meta["question_counter"], CultureInfo.InvariantCulture),
             Query(c, "SELECT data FROM questions ORDER BY id", r => JsonSerializer.Deserialize<SavedQuestion>(r.GetString(0))!),
             Query(c, "SELECT key, tick FROM last_asked ORDER BY key", r => new KeyValuePair<string, long>(r.GetString(0), r.GetInt64(1))),
@@ -833,6 +947,7 @@ public static class SaveGameStore
             Weather = meta.TryGetValue("weather", out var weather) ? JsonSerializer.Deserialize<Weather.WeatherState>(weather, Json) : null,
             LookEpoch = meta.GetValueOrDefault("look_epoch"),
             Climate = meta.GetValueOrDefault("climate"),
+            Spec = meta.TryGetValue("world_spec", out var spec) ? JsonSerializer.Deserialize<Simulation.State.WorldSpec>(spec, Json) : null,
             Exploration = ReadExploration(c),
             Skills = meta.TryGetValue("skills", out var skills) ? JsonSerializer.Deserialize<Simulation.Inhabitants.SkillRegisterState>(skills, Json) : null,
             Needs = meta.TryGetValue("needs", out var needs) ? JsonSerializer.Deserialize<Simulation.Inhabitants.NeedRegisterState>(needs, Json) : null,
@@ -848,9 +963,18 @@ public static class SaveGameStore
             Nature = meta.TryGetValue("nature", out var nature) ? JsonSerializer.Deserialize<Simulation.Nature.NatureState>(nature, Json) : null,
             Animals = meta.TryGetValue("animals", out var animals) ? JsonSerializer.Deserialize<Simulation.Nature.AnimalStockState>(animals, Json) : null,
             Placed = meta.TryGetValue("placed", out var placed) ? JsonSerializer.Deserialize<List<Simulation.Objects.PlacedThing>>(placed, Json) : null,
+            Dug = meta.TryGetValue("dug", out var dug) ? JsonSerializer.Deserialize<List<Simulation.Objects.DugCell>>(dug, Json) : null,
+            Used = meta.TryGetValue("used", out var used) ? JsonSerializer.Deserialize<List<Simulation.Objects.UsedThing>>(used, Json) : null,
             Wet = meta.TryGetValue("wet", out var wet) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.WetInhabitant>>(wet, Json) : null,
+            Stores = meta.TryGetValue("stores", out var stores) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.StoredBody>>(stores, Json) : null,
+            Conditions = meta.TryGetValue("conditions", out var conditions) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.HeldCondition>>(conditions, Json) : null,
+            Overuse = meta.TryGetValue("overuse", out var overuse) ? JsonSerializer.Deserialize<List<Map.OveruseCell>>(overuse, Json) : null,
+            Climbed = meta.TryGetValue("climbed", out var climbed) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.UpInhabitant>>(climbed, Json) : null,
             Milestones = meta.TryGetValue("milestones", out var milestones) ? JsonSerializer.Deserialize<List<Simulation.Inventions.ReachedMilestone>>(milestones, Json) : null,
             ChronicleNight = meta.TryGetValue("chronicle_night", out var chronicleNight) ? JsonSerializer.Deserialize<Simulation.Night.ChronicleNightState>(chronicleNight, Json) : null,
+            Dialogue = meta.TryGetValue("dialogue", out var dialogue) ? JsonSerializer.Deserialize<Simulation.Inhabitants.DialogueState>(dialogue, Json) : null,
+            AiBudget = meta.TryGetValue("ai_budget", out var aiBudget) ? JsonSerializer.Deserialize<Simulation.Decisions.AiBudgetState>(aiBudget, Json) : null,
+            NightQueue = meta.TryGetValue("night_queue", out var nightQueue) ? JsonSerializer.Deserialize<Simulation.Night.NightQueueState>(nightQueue, Json) : null,
             DiaryVersion = meta.TryGetValue("diary_version", out var diaryVersion) ? long.Parse(diaryVersion, CultureInfo.InvariantCulture) : null,
             Diary = Query(c, "SELECT seq, tick, inhabitant, action, target, target_type, topic FROM diary ORDER BY seq",
                 r => new Simulation.Inhabitants.DiaryEntry(r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4), r.IsDBNull(5) ? null : r.GetString(5), r.IsDBNull(6) ? null : r.GetString(6))),

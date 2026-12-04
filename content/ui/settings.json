@@ -1,0 +1,79 @@
+{
+  "contract_version": "0.2",
+  "tabs": [
+    {
+      "id": "game",
+      "rows": [
+        "language",
+        "player_name",
+        "autosave",
+        "pause_on_knock",
+        "data_folder",
+        "log_folder"
+      ]
+    },
+    {
+      "id": "graphics",
+      "rows": [
+        "window_mode",
+        "resolution",
+        "vsync",
+        "max_fps",
+        "quality"
+      ]
+    },
+    {
+      "id": "audio",
+      "rows": [
+        "volume"
+      ]
+    },
+    {
+      "id": "interface",
+      "rows": [
+        "ui_scale",
+        "text_scale",
+        "feeling_symbols",
+        "hint_duration",
+        "hints_until_dismissed",
+        "hide_ui"
+      ]
+    },
+    {
+      "id": "controls",
+      "rows": [
+        "invert_turn_x",
+        "invert_turn_y",
+        "invert_pan_x",
+        "invert_pan_y",
+        "key.gw_camera_pan_forward",
+        "key.gw_camera_pan_back",
+        "key.gw_camera_pan_left",
+        "key.gw_camera_pan_right",
+        "key.gw_camera_turn_left",
+        "key.gw_camera_turn_right",
+        "key.gw_camera_zoom_in",
+        "key.gw_camera_zoom_out",
+        "key.gw_camera_reset",
+        "key.gw_camera_leave",
+        "key.gw_time_pause",
+        "key.gw_time_normal",
+        "key.gw_time_fast_1",
+        "key.gw_time_fast_2"
+      ]
+    },
+    {
+      "id": "accessibility",
+      "rows": [
+        "high_contrast",
+        "reduce_motion"
+      ]
+    },
+    {
+      "id": "ai",
+      "rows": [
+        "ai"
+      ]
+    }
+  ]
+}

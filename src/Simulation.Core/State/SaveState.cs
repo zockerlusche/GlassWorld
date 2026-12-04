@@ -12,6 +12,9 @@ public sealed record SavedBelief(string TypeId, string PropertyId, bool Value, d
 /// <summary>A remembered place as saved (TL #19921).</summary>
 public sealed record SavedPlace(string ObjectId, string TypeId, Position Position, long Tick);
 
+/// <summary>How a place felt to an inhabitant, as saved (B5 R32).</summary>
+public sealed record SavedFeltPlace(string Place, string Felt, long Tick);
+
 /// <summary>A relationship as saved (B4a R7).</summary>
 public sealed record SavedRelation(string Other, double Affection, double Trust, double Respect);
 
@@ -49,7 +52,11 @@ public sealed record SavedInhabitant(
     IReadOnlyList<string>? Met = null,
     IReadOnlyList<SavedImprint>? Imprints = null,
     SavedMemory? Memory = null,
-    SavedIdeas? Ideas = null);
+    SavedIdeas? Ideas = null,
+    IReadOnlyList<SavedFeltPlace>? FeltPlaces = null,
+    string? Held = null,
+    long? BornTick = null,
+    string? Worn = null);
 
 /// <summary>An inhabitant's ideas and intentions as saved (A1584): the running number and both lists.</summary>
 public sealed record SavedIdeas(long Counter, IReadOnlyList<Idea> Ideas, IReadOnlyList<Intention> Intentions);
@@ -100,6 +107,9 @@ public sealed record SaveState(
     /// The climate the player chose (B5 R1, B2676); null = the preset's climate (also every older save game).
     /// </summary>
     public string? Climate { get; init; }
+
+    /// <summary>A1768 (B2805): every value of the new-world form (size, grid, climate, start favour); null in save games from before.</summary>
+    public WorldSpec? Spec { get; init; }
 
     /// <summary>
     /// The look epoch (B2-5 R16); null while the world is in its first epoch and in save games from before,
@@ -173,17 +183,44 @@ public sealed record SaveState(
     /// <summary>The animal stocks (B4b K4); null = none.</summary>
     public Nature.AnimalStockState? Animals { get; init; }
 
+
     /// <summary>Things that came after the world start, with the tick they came (D711 section 5); null = none.</summary>
     public IReadOnlyList<Objects.PlacedThing>? Placed { get; init; }
 
+    /// <summary>A1578: dug cells (null = none, older saves).</summary>
+    public IReadOnlyList<Objects.DugCell>? Dug { get; init; }
+    /// <summary>A1576: things worn by use (null = none, older saves).</summary>
+    public IReadOnlyList<Objects.UsedThing>? Used { get; init; }
+
+    /// <summary>A1816: the body stores that are not full (stamina, health); null = all full or the switch off.</summary>
+    public IReadOnlyList<Inhabitants.StoredBody>? Stores { get; init; }
+
+    /// <summary>A1816 step 2: the complaints the inhabitants have; null = none or the switch off.</summary>
+    public IReadOnlyList<Inhabitants.HeldCondition>? Conditions { get; init; }
+
     /// <summary>How wet the inhabitants are (B5-11); null = nobody.</summary>
     public IReadOnlyList<Inhabitants.WetInhabitant>? Wet { get; init; }
+
+    /// <summary>Overuse of field cells (A1380 N2); null = none.</summary>
+    public IReadOnlyList<Map.OveruseCell>? Overuse { get; init; }
+
+    /// <summary>Who is up in a crown (D1105 H3b); null = nobody.</summary>
+    public IReadOnlyList<Inhabitants.UpInhabitant>? Climbed { get; init; }
 
     /// <summary>The reached milestones (B2598, A1583); null = none.</summary>
     public IReadOnlyList<Inventions.ReachedMilestone>? Milestones { get; init; }
 
     /// <summary>The chronicle's day narratives and its open night job (B8 R10, A1355); null = none told yet.</summary>
     public Night.ChronicleNightState? ChronicleNight { get; init; }
+
+    /// <summary>Talks between two inhabitants (A1735): open dialogue jobs, last talk per pair; null = none yet.</summary>
+    public Inhabitants.DialogueState? Dialogue { get; init; }
+
+    /// <summary>The day requests of the last game hour (A1587); null = none counted.</summary>
+    public Decisions.AiBudgetState? AiBudget { get; init; }
+
+    /// <summary>The night queue (A1766): jobs held by day for the night; null = none.</summary>
+    public Night.NightQueueState? NightQueue { get; init; }
 }
 
 /// <summary>Captures and restores the complete state of a <see cref="SimulationHost"/>.</summary>
@@ -224,7 +261,11 @@ public static class StateCodec
                 i.Met.Count > 0 ? [.. i.Met] : null,
                 i.Imprints.Count > 0 ? [.. i.Imprints.Select(p => new SavedImprint(p.Key.Action, p.Key.AboutKind, p.Key.AboutId, p.Key.TimeOfDay, p.Value))] : null,
                 i.Memory.HasState ? new SavedMemory(i.Memory.Summary, i.Memory.LastSeq, [.. i.Memory.Events], [.. i.Memory.Firsts], i.Memory.SealedSeq) : null,
-                i.Ideas.HasState ? new SavedIdeas(i.Ideas.Counter, [.. i.Ideas.Ideas], [.. i.Ideas.Intentions]) : null))],
+                i.Ideas.HasState ? new SavedIdeas(i.Ideas.Counter, [.. i.Ideas.Ideas], [.. i.Ideas.Intentions]) : null,
+                i.FeltPlaces.Count > 0 ? [.. i.FeltPlaces.Select(p => new SavedFeltPlace(p.Key, p.Value.Felt, p.Value.Tick))] : null,
+                i.Held,
+                i.BornTick,
+                i.Worn))],
             counter,
             [.. questions.Select(q => new SavedQuestion(q.Id, q.InhabitantId, q.Kind, q.Subject, q.RequestId, q.AskedTick, [.. q.Options.Select(o => new SavedOption(o.OptionId, o.Action, o.TargetId, q.PartnersOf(o.OptionId) is { Count: > 0 } p ? p : null))], q.RetryAtTick))],
             lastAsked,
@@ -241,6 +282,7 @@ public static class StateCodec
             IslandData = host.Map is { } map ? Map.IslandCodec.Encode(map.Island, map.CellSizeCm) : null,
             Weather = host.WeatherSystem?.Capture(),
             Climate = host.Options.Climate,
+            Spec = host.Options.Spec,
             LookEpoch = host.LookEpoch.Capture(),
             Exploration = host.Exploration?.Capture(),
             Skills = host.Skills.HasState ? host.Skills.Capture() : null,
@@ -259,9 +301,18 @@ public static class StateCodec
             Nature = host.Nature is { HasState: true } nature ? nature.Capture() : null,
             Animals = host.Animals is { HasState: true } animals ? animals.Capture() : null,
             Placed = host.Durability is { HasState: true } durability ? durability.Capture() : null,
+            Dug = host.Digging is { HasState: true } digging ? digging.Capture() : null,
+            Used = host.Durability?.CaptureUses() is { Count: > 0 } used ? used : null,
             Wet = host.Body is { HasState: true } body ? body.Capture() : null,
+            Stores = host.Stores is { HasState: true } stores ? stores.Capture() : null,
+            Conditions = host.Conditions is { HasState: true } conditions ? conditions.Capture() : null,
+            Overuse = host.Map?.CaptureOveruse() is { Count: > 0 } overuse ? overuse : null,
+            Climbed = host.Body is { HasState: true } up ? up.CaptureUp() : null,
             Milestones = host.Milestones.HasState ? host.Milestones.Capture() : null,
             ChronicleNight = host.ChronicleNight.HasState ? host.ChronicleNight.Capture() : null,
+            Dialogue = host.Dialogue.HasState ? host.Dialogue.Capture() : null,
+            AiBudget = host.Budget.HasState ? host.Budget.Capture() : null,
+            NightQueue = host.NightQueue.HasState ? host.NightQueue.Capture() : null,
         };
     }
 
@@ -273,7 +324,7 @@ public static class StateCodec
         var world = World.Restore(state.Seed, factory.Content.Calendar, state.Tick, state.Streams);
         // Saves with island data load that island (B2 R11); older saves generate it again and are
         // checked against their island hash below.
-        var host = factory.Assemble(world, state.WorldPreset, state.IslandData is { } data ? Map.IslandCodec.Decode(data) : null, state.Climate);
+        var host = factory.Assemble(world, state.WorldPreset, state.IslandData is { } data ? Map.IslandCodec.Decode(data) : null, state.Climate, state.Spec);
 
         // The island is generated again from the current data; if data or generator changed since the
         // save, the world would differ silently, so such a save is refused (review GW2 #56).
@@ -283,7 +334,10 @@ public static class StateCodec
                 $"The island of this save game (preset '{state.WorldPreset}', hash {state.IslandHash[..12]}) differs from the island the current data generate ({host.Map?.IslandHash[..12] ?? "none"}): world data or generator changed since the save.");
         }
 
-        // Runtime types first: objects of invented types are restored right after.
+        // Runtime types first: objects of invented types are restored right after. The variants of processing come before
+        // the inventions (GW2 #28573): an invention made of a processed material takes the variant's properties, and they
+        // are only known once the variant is registered - otherwise a loaded invention lost them (B4b runs 1 and 7).
+        host.Processes?.Restore(state.Processes);
         if (state.Inventions is not null)
         {
             host.Inventions.Restore(state.Inventions);
@@ -312,7 +366,8 @@ public static class StateCodec
                 saved.Position,
                 new Dictionary<string, double>(saved.Needs, StringComparer.Ordinal),
                 new Dictionary<string, double>(saved.Moods, StringComparer.Ordinal),
-                new Dictionary<string, double>(saved.Traits, StringComparer.Ordinal),
+                // A2049: a trait the model no longer has (diligence, B2873 E6: gone into drive) is left behind on load.
+                saved.Traits.Where(t => host.Content.InhabitantModel.Start.Traits.Any(r => r.Id == t.Key)).ToDictionary(t => t.Key, t => t.Value, StringComparer.Ordinal),
                 saved.WillToLive)
             {
                 NeglectTicks = saved.NeglectTicks,
@@ -355,11 +410,29 @@ public static class StateCodec
             }
 
             inhabitant.Repeat = saved.Repeat;
+            inhabitant.BornTick = saved.BornTick;
+            inhabitant.Held = saved.Held;
+            if (saved.Held is { } held)
+            {
+                host.Objects.SetHeld(held, inhabitant.Id);
+            }
+
+            inhabitant.Worn = saved.Worn;
+            if (saved.Worn is { } worn)
+            {
+                host.Objects.SetHeld(worn, inhabitant.Id);
+            }
+
             inhabitant.Resting.AddRange(saved.Resting ?? []);
 
             foreach (var place in saved.Places ?? [])
             {
                 inhabitant.Places[place.ObjectId] = new PlaceMemory(place.TypeId, place.Position, place.Tick);
+            }
+
+            foreach (var felt in saved.FeltPlaces ?? [])
+            {
+                inhabitant.FeltPlaces[felt.Place] = new FeltPlace(felt.Felt, felt.Tick);
             }
 
             host.Inhabitants.Add(inhabitant);
@@ -368,6 +441,9 @@ public static class StateCodec
         // B4a R8: the members of a start group have always met, also where a state carries no meetings
         // (review GW3 #207), so loading never makes partners meet a second time.
         host.Inhabitants.RememberStartGroups();
+
+        // B9 R1 (review GW3 #437): age and phase follow from the ticks of birth - set at once, not at the first step.
+        host.Aging?.Refresh(state.Tick);
 
         // Save games from before names (W1698): everyone gets an own name from the seed, nobody knows another's.
         if (!state.NamesSaved)
@@ -411,15 +487,22 @@ public static class StateCodec
 
         host.Diary.Restore(state.Diary ?? [], state.DiaryVersion);
         host.NightJobs.Restore(state.NightJobs);
-        host.Processes?.Restore(state.Processes);
-        host.Fire.Restore(state.Burning);
+        host.Fire.Restore(state.Burning, state.Tick);
         host.Forgetting.Restore(state.Forgetting);
         host.Nature?.Restore(state.Nature);
         host.Animals?.Restore(state.Animals);
-        host.Durability?.Restore(state.Placed, state.Tick);
+        host.Durability?.Restore(state.Placed, state.Tick, state.Used);
+        host.Digging?.Restore(state.Dug);
         host.Body?.Restore(state.Wet);
+        host.Stores?.Restore(state.Stores);
+        host.Conditions?.Restore(state.Conditions);
+        host.Map?.RestoreOveruse(state.Overuse);
+        host.Body?.RestoreUp(state.Climbed);
         host.Milestones.Restore(state.Milestones);
         host.ChronicleNight.Restore(state.ChronicleNight);
+        host.Dialogue.Restore(state.Dialogue);
+        host.Budget.Restore(state.AiBudget);
+        host.NightQueue.Restore(state.NightQueue);
         host.UseLoggedPlayerSettings();
         return host;
     }
@@ -443,9 +526,10 @@ public sealed class SimulationHostFactory(Content.ContentSet content, Contracts.
 
     /// <summary>
     /// Assembles the systems around <paramref name="world"/> with exactly the climate of a save game (B5 R1):
-    /// null means the preset's climate, whatever the factory's options say (review GW1 #318).
+    /// null means the preset's climate, whatever the factory's options say (review GW1 #318). The world specification
+    /// (A1768) comes with it, so the next save keeps it.
     /// </summary>
-    public SimulationHost Assemble(World world, string? worldPreset, (Map.GeneratedIsland Island, int CellSizeCm)? savedIsland, string? climate) =>
+    public SimulationHost Assemble(World world, string? worldPreset, (Map.GeneratedIsland Island, int CellSizeCm)? savedIsland, string? climate, WorldSpec? spec = null) =>
         SimulationHost.Assemble(Content, settings, world, port, displayLocale, worldPreset, jobPort, savedIsland,
-            (options ?? new SimulationHostOptions()) with { Climate = climate });
+            (options ?? new SimulationHostOptions()) with { Climate = climate, Spec = spec });
 }

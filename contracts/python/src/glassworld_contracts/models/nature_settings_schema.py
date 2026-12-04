@@ -8,6 +8,25 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class NatureOveruse(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    cell_m: int = Field(..., ge=1, le=64)
+    window_hours: int = Field(..., ge=1, le=8760)
+    bare_after: int = Field(..., ge=1, le=1000)
+    bare_growth_permille: int = Field(..., ge=0, le=1000)
+    bare_min_hours: int = Field(..., ge=0, le=8760)
+
+
+class NatureSpread(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    chance_per_day_permille: int = Field(..., ge=0, le=1000)
+    max_per_cell: int = Field(..., ge=1, le=64)
+
+
 class SeasonGrowth(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -99,6 +118,10 @@ class NatureGroup(BaseModel):
         ge=0,
         le=1000,
     )
+    spread: NatureSpread | None = Field(
+        None,
+        description='A1380 N2b (R15): every grown place of a type of this group sows with this chance per day into a neighbouring field cell (overuse cell_m) - a cell whose biome the spawn table lists the type in, not bare, without a place there yet and with fewer than max_per_cell places of the type. The new place grows like any other. Fruits on a plant (grows_on) never spread. Omitted = the group does not spread. Placeholder values.',
+    )
 
 
 class NatureSettings(BaseModel):
@@ -120,6 +143,10 @@ class NatureSettings(BaseModel):
         ...,
         description='Which object types belong to which growth group; a regrowing type without a group grows by the clock.',
         max_length=256,
+    )
+    overuse: NatureOveruse | None = Field(
+        None,
+        description='A1380 N2 (R15): more than bare_after harvests (places eaten or picked) within window_hours in one field cell of cell_m make it bare; while bare its places regrow with bare_growth_permille of their growth (only for the time it is bare). It is green again once all its places have grown back, at the earliest after bare_min_hours. Omitted = no overuse.',
     )
     influences: NatureInfluences | None = Field(
         None,

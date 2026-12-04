@@ -48,6 +48,58 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 64
+    },
+    "resources": {
+      "description": "A1770 (B2805 'Einfach'): how much grows and lies on the island - a factor on every spawn rule's density and upper limit (start supplies stay guaranteed). Missing = normal (1.0).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/ResourceOption"
+      }
+    },
+    "default_resources": {
+      "description": "A1770: id of the preselected resources option.",
+      "type": "string"
+    },
+    "start_pairs": {
+      "description": "A1770 (B2805): how many pairs of inhabitants a new world starts with (each pair gets its start place).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 8
+      }
+    },
+    "default_start_pairs": {
+      "description": "A1770: the preselected number of start pairs.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8
+    },
+    "terrains": {
+      "description": "A1833 (B2805 'Erweitert'): terrain flat/hilly/mountainous - a factor on the island's height noise. The range is what the generator test matrix proves to build (B2808); flatter islands lack the rock edges shelters need.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/TerrainOption"
+      }
+    },
+    "default_terrain": {
+      "description": "A1833: id of the preselected terrain option.",
+      "type": "string"
+    },
+    "distributions": {
+      "description": "A1833 (B2805 'Erweitert'): how things lie - a factor on every spawn rule's group size (scattered below 1, clustered above); the amount stays.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/DistributionOption"
+      }
+    },
+    "default_distribution": {
+      "description": "A1833: id of the preselected distribution option.",
+      "type": "string"
     }
   },
   "$defs": {
@@ -56,16 +108,17 @@
       "additionalProperties": false,
       "required": [
         "id",
-        "island_radius_m"
+        "grid_cells"
       ],
       "properties": {
         "id": {
           "$ref": "common.schema.json#/$defs/VocabId"
         },
-        "island_radius_m": {
-          "type": "number",
-          "minimum": 10,
-          "maximum": 10000
+        "grid_cells": {
+          "description": "A1768 (B2805): width and depth of the island's grid in cells - the generator builds the island in this area (a multiple of the preset's chunk_cells). Placeholder (TL).",
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 1024
         }
       }
     },
@@ -78,6 +131,69 @@
       "properties": {
         "id": {
           "$ref": "common.schema.json#/$defs/VocabId"
+        }
+      }
+    },
+    "ResourceOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "factor"
+      ],
+      "properties": {
+        "id": {
+          "description": "Option id (text key ui.new_world.resources.<id>).",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "factor": {
+          "description": "Factor on spawn density and upper limits (1.0 = the data as written).",
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 3.0
+        }
+      }
+    },
+    "TerrainOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "height_factor"
+      ],
+      "properties": {
+        "id": {
+          "description": "Option id (text key ui.new_world.terrain.<id>).",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "height_factor": {
+          "description": "Factor on the height noise (1.0 = the preset as written).",
+          "type": "number",
+          "minimum": 0.75,
+          "maximum": 1.5
+        }
+      }
+    },
+    "DistributionOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "cluster_factor"
+      ],
+      "properties": {
+        "id": {
+          "description": "Option id (text key ui.new_world.distribution.<id>).",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "cluster_factor": {
+          "description": "Factor on every spawn rule's group size (1.0 = the data as written).",
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 4
         }
       }
     }

@@ -20,6 +20,9 @@ public static class UiTheme
     /// <summary>Body text over a darkened picture (night scene).</summary>
     public const string OnDarkLabel = "OnDarkLabel";
 
+    /// <summary>A value bar in the bad range (bar rule B2642): its own fill, brighter than a good one (S1b, Marcel sees colours weakly).</summary>
+    public const string BadBar = "GwBadBar";
+
     /// <summary>Theme type variation for big titles.</summary>
     public const string TitleLabel = "TitleLabel";
 
@@ -37,6 +40,18 @@ public static class UiTheme
 
     /// <summary>Panel type for hints and tooltips (Godot's built-in type name).</summary>
     public const string TooltipPanel = "TooltipPanel";
+
+    /// <summary>
+    /// A part that stands on the world without a box (S1b, D795, D1076 section 6: the corners top left and bottom
+    /// left): no frame, only the room around; its text comes from <see cref="BuildWorld"/>.
+    /// </summary>
+    public const string WorldPanel = "GwWorldPanel";
+
+    /// <summary>The dark, nearly opaque ground of a window (B2791): settings, pause, forms, messages.</summary>
+    public const string WindowGround = "GwWindowGround";
+
+    /// <summary>A button without a frame in a window on the world (A1736): light text with the dark outline.</summary>
+    public const string WorldFlatButton = "GwWorldFlatButton";
 
     /// <summary>Theme type variation for speech and thought bubbles.</summary>
     public const string BubblePanel = "GwBubblePanel";
@@ -108,6 +123,23 @@ public static class UiTheme
         theme.SetTypeVariation(CompactPanel, "PanelContainer");
         theme.SetStylebox("panel", CompactPanel, compact);
         theme.SetStylebox("panel", TooltipPanel, Frame(style, UiFrameId.Tooltip, UiColorId.Panel_strong));
+        // A soft dark ground, no box (TL #25715): the outline colour, thin, with a shadow of the same colour that fades
+        // it out at the edges, so light text reads over sand and snow too. No room of its own: the safe margin keeps it
+        // off the edge, and the time block stays clear of the middle at 200 %.
+        var scrim = ToGodot(style.Color(UiColorId.World_outline)) with { A = (float)style.Tokens.Window.ScrimAlpha };
+        var world = new StyleBoxFlat { BgColor = scrim, ShadowColor = scrim, ShadowSize = style.Tokens.Window.ScrimSoftPx };
+        world.SetCornerRadiusAll(style.Tokens.Window.ScrimSoftPx);
+        world.SetContentMarginAll(0);
+        theme.SetTypeVariation(WorldPanel, "PanelContainer");
+        theme.SetStylebox("panel", WorldPanel, world);
+
+        // B2791: a window gets the same dark ground, nearly opaque, with the room of a window around its content:
+        // what lies behind it (the world, the menu under a form) never shows through its text.
+        var windowGround = (StyleBoxFlat)world.Duplicate();
+        windowGround.BgColor = scrim with { A = (float)style.Tokens.Window.WindowGroundAlpha };
+        windowGround.SetContentMarginAll(style.Tokens.Window.Padding);
+        theme.SetTypeVariation(WindowGround, "PanelContainer");
+        theme.SetStylebox("panel", WindowGround, windowGround);
         theme.SetTypeVariation(BubblePanel, "PanelContainer");
         theme.SetStylebox("panel", BubblePanel, Frame(style, UiFrameId.Bubble, UiColorId.Bubble_inhabitant));
 
@@ -121,8 +153,9 @@ public static class UiTheme
 
         // Text fields (new world, talk field): light like the windows, not Godot's dark default, so dark
         // text stays readable; the hint text muted, the focus ring like buttons (B6 R2 UI standard).
-        theme.SetStylebox("normal", "LineEdit", Frame(style, UiFrameId.Button, UiColorId.Panel));
-        theme.SetStylebox("read_only", "LineEdit", Frame(style, UiFrameId.Button, UiColorId.Panel, (UiColorId.Text_muted, button.DisabledTint)));
+        // S1b: a field has a form of its own - a light inset with a line below - so it is not taken for a button.
+        theme.SetStylebox("normal", "LineEdit", Field(style, Frame(style, UiFrameId.Button, UiColorId.Field)));
+        theme.SetStylebox("read_only", "LineEdit", Field(style, Frame(style, UiFrameId.Button, UiColorId.Panel, (UiColorId.Text_muted, button.DisabledTint))));
         theme.SetStylebox("focus", "LineEdit", FocusRing(style));
         theme.SetColor("font_placeholder_color", "LineEdit", ToGodot(style.Color(UiColorId.Text_muted)));
         theme.SetColor("caret_color", "LineEdit", text);
@@ -143,6 +176,9 @@ public static class UiTheme
     }
 
     private static FontFile LoadFont(string file) => GD.Load<FontFile>(FontFolder + file);
+
+    /// <summary>The bold face (A1684: highlighted log lines stand out by shape, not colour).</summary>
+    public static FontFile BoldFont() => LoadFont("AtkinsonHyperlegible-Bold.ttf");
 
     /// <summary>
     /// A frame picture as 9-slice, optionally tinted; or a flat box with the same padding while the
@@ -182,9 +218,117 @@ public static class UiTheme
             BorderColor = tint is { } c ? ToGodot(style.Color(c.Color)) : ToGodot(style.Color(UiColorId.Border)),
         };
         flat.SetBorderWidthAll(style.Tokens.Window.BorderWidth);
-        flat.SetCornerRadiusAll(style.Tokens.Window.CornerRadius);
+
+        // S1b (D1076 section 6): buttons and fields a shape of their own, windows rounder and lifted from the world by
+        // a soft shadow instead of a hard box.
+        flat.SetCornerRadiusAll(id is UiFrameId.Button ? style.Tokens.Window.ButtonRadius : style.Tokens.Window.CornerRadius);
+        if (id is UiFrameId.Window or UiFrameId.Tooltip)
+        {
+            flat.ShadowSize = style.Tokens.Window.ShadowPx;
+            flat.ShadowColor = ToGodot(style.Color(UiColorId.Border)) with { A = (float)style.Tokens.Window.ShadowAlpha };
+        }
+
         flat.SetContentMarginAll(padding);
         return flat;
+    }
+
+    /// <summary>A text field: the frame with a thin border and a thicker line below (a flat frame; a picture frame stays as it is).</summary>
+    private static StyleBox Field(UiStyle style, StyleBox frame)
+    {
+        if (frame is StyleBoxFlat flat)
+        {
+            flat.SetBorderWidthAll(Math.Max(1, style.Tokens.Window.BorderWidth / 2));
+            flat.BorderWidthBottom = style.Tokens.Window.BorderWidth + 1;
+        }
+
+        return frame;
+    }
+
+    /// <summary>
+    /// The theme of the windows on the right on the world's dark ground (A1736): light outlined text and frameless
+    /// buttons (<see cref="WorldFlatButton"/>), the framed parts keep the main theme.
+    /// </summary>
+    public static Theme BuildWindowOnWorld(UiStyle style)
+    {
+        // A1736 (TL #26282, D1121): the card and the windows on the right stand on the same soft dark ground as the
+        // corners. Text there is light with the dark outline (contrast as S1b), and so are buttons without a frame
+        // (WorldFlatButton). Buttons, fields, tables, bars and the sections' titles keep their own light form with dark
+        // text - the three forms of S1b read apart by brightness and shape.
+        ArgumentNullException.ThrowIfNull(style);
+        var world = BuildWorld(style);
+        var theme = new Theme();
+        theme.SetColor("font_color", "Label", world.GetColor("font_color", "Label"));
+        theme.SetColor("font_outline_color", "Label", world.GetColor("font_outline_color", "Label"));
+        theme.SetConstant("outline_size", "Label", world.GetConstant("outline_size", "Label"));
+        theme.SetTypeVariation(WorldFlatButton, "Button");
+        theme.SetColor("font_outline_color", WorldFlatButton, world.GetColor("font_outline_color", "Button"));
+        theme.SetConstant("outline_size", WorldFlatButton, world.GetConstant("outline_size", "Button"));
+        foreach (var name in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color" })
+        {
+            theme.SetColor(name, WorldFlatButton, world.GetColor(name, "Button"));
+        }
+
+        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
+        {
+            theme.SetStylebox(state, WorldFlatButton, new StyleBoxEmpty());
+        }
+
+        foreach (var box in new[] { "scroll", "scroll_focus", "grabber", "grabber_highlight", "grabber_pressed" })
+        {
+            theme.SetStylebox(box, "VScrollBar", world.GetStylebox(box, "VScrollBar"));
+        }
+
+        return theme;
+    }
+
+    /// <summary>
+    /// The theme of the parts that stand on the world without a box (S1b, D795): light text with a dark outline, so it
+    /// reads on grass, water and sky alike; flat buttons (rows of the portrait list and the log) the same. Set on those
+    /// parts only; everything else falls back to the main theme.
+    /// </summary>
+    public static Theme BuildWorld(UiStyle style)
+    {
+        ArgumentNullException.ThrowIfNull(style);
+        var theme = new Theme();
+        var text = ToGodot(style.Color(UiColorId.World_text));
+        var outline = ToGodot(style.Color(UiColorId.World_outline));
+        foreach (var type in new[] { "Label", "Button" })
+        {
+            theme.SetColor("font_outline_color", type, outline);
+            theme.SetConstant("outline_size", type, style.Tokens.Window.WorldOutlinePx);
+        }
+
+        theme.SetColor("font_color", "Label", text);
+        foreach (var name in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color" })
+        {
+            theme.SetColor(name, "Button", text);
+        }
+
+        // Every button on the world is drawn without a fill, so its light text never stands on a light button (review GW3
+        // #25694: a later non-flat button there would have been unreadable); the focus ring stays from the main theme.
+        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
+        {
+            theme.SetStylebox(state, "Button", new StyleBoxEmpty());
+        }
+
+        // A scroll bar on the world: no track, a thin grip in the outline colour (S1b tour: a dark bar stood beside the log).
+        var thin = Math.Max(2, style.Tokens.Window.WorldOutlinePx / 2);
+        StyleBoxFlat Grip(float alpha)
+        {
+            var grip = new StyleBoxFlat { BgColor = outline with { A = outline.A * alpha } };
+            grip.SetCornerRadiusAll(thin);
+            grip.ContentMarginLeft = grip.ContentMarginRight = thin;
+            return grip;
+        }
+
+        var track = new StyleBoxEmpty();
+        track.ContentMarginLeft = track.ContentMarginRight = thin;
+        theme.SetStylebox("scroll", "VScrollBar", track);
+        theme.SetStylebox("scroll_focus", "VScrollBar", track);
+        theme.SetStylebox("grabber", "VScrollBar", Grip(0.5f));
+        theme.SetStylebox("grabber_highlight", "VScrollBar", Grip(0.8f));
+        theme.SetStylebox("grabber_pressed", "VScrollBar", Grip(1f));
+        return theme;
     }
 
     private static ImageTexture? LoadFrameTexture(UiFrame frame, int sourceScale)
@@ -250,10 +394,12 @@ public static class UiTheme
             return box;
         }
 
-        // The fill leans toward the accent so the level stands out from the track, while dark text stays readable (review #104).
-        var panel = ToGodot(style.Color(UiColorId.Panel));
-        theme.SetStylebox("background", "ProgressBar", Box(panel));
-        theme.SetStylebox("fill", "ProgressBar", Box(panel.Lerp(ToGodot(style.Color(UiColorId.Accent)), 0.35f)));
+        // S1b: the track a light field, the fill its own colour (dark text stays readable on both, review #104); a value
+        // in the bad range differs in brightness too (UiStandardRules.BrightnessStep), not only in hue.
+        theme.SetStylebox("background", "ProgressBar", Box(ToGodot(style.Color(UiColorId.Field))));
+        theme.SetStylebox("fill", "ProgressBar", Box(ToGodot(style.Color(UiColorId.Bar_fill))));
+        theme.SetTypeVariation(BadBar, "ProgressBar");
+        theme.SetStylebox("fill", BadBar, Box(ToGodot(style.Color(UiColorId.Bar_bad))));
         theme.SetColor("font_color", "ProgressBar", ToGodot(style.Color(UiColorId.Text)));
         theme.SetColor("font_outline_color", "ProgressBar", ToGodot(style.Color(UiColorId.Panel)));
         theme.SetConstant("outline_size", "ProgressBar", 0);

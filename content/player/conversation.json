@@ -62,5 +62,24 @@
   },
   "naming": {
     "understanding": 0.01
+  },
+  "tip": {
+    "base": 0.05,
+    "trust": 0.2,
+    "awe": 0.05,
+    "fear": 0.05,
+    "max": 0.3,
+    "proven_trust": 0.05,
+    "failed_trust": -0.08
+  },
+  "dialogue": {
+    "actions": [
+      "talk_to"
+    ],
+    "max_turns": 4,
+    "max_words": 14,
+    "per_pair_hours": 1,
+    "job_priority": 5,
+    "answer_within_hours": 4
   }
 }

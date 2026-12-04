@@ -13,6 +13,27 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class NatureOveruse
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("cell_m")]
+        public int CellM { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("window_hours")]
+        public int WindowHours { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("bare_after")]
+        public int BareAfter { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("bare_growth_permille")]
+        public int BareGrowthPermille { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("bare_min_hours")]
+        public int BareMinHours { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class NatureGroup
     {
 
@@ -31,6 +52,25 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("drought_permille")]
         public int? DroughtPermille { get; set; } = default!;
+
+        /// <summary>
+        /// A1380 N2b (R15): every grown place of a type of this group sows with this chance per day into a neighbouring field cell (overuse cell_m) - a cell whose biome the spawn table lists the type in, not bare, without a place there yet and with fewer than max_per_cell places of the type. The new place grows like any other. Fruits on a plant (grows_on) never spread. Omitted = the group does not spread. Placeholder values.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("spread")]
+        public NatureSpread? Spread { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class NatureSpread
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("chance_per_day_permille")]
+        public int ChancePerDayPermille { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("max_per_cell")]
+        public int MaxPerCell { get; set; } = default!;
 
     }
 
@@ -124,6 +164,13 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("types")]
         public System.Collections.Generic.ICollection<NatureType> Types { get; set; } = new System.Collections.ObjectModel.Collection<NatureType>();
+
+        /// <summary>
+        /// A1380 N2 (R15): more than bare_after harvests (places eaten or picked) within window_hours in one field cell of cell_m make it bare; while bare its places regrow with bare_growth_permille of their growth (only for the time it is bare). It is green again once all its places have grown back, at the earliest after bare_min_hours. Omitted = no overuse.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("overuse")]
+        public NatureOveruse? Overuse { get; set; } = default!;
 
         /// <summary>
         /// The influence sums for durability (R51); omitted = none kept.

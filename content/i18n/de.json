@@ -159,6 +159,94 @@
       "text": "{name} – Liebling"
     },
     {
+      "key": "ui.thing.title",
+      "text": "Ding"
+    },
+    {
+      "key": "ui.thing.built_by",
+      "text": "Gebaut von {name}"
+    },
+    {
+      "key": "ui.thing.invented_by",
+      "text": "Erfunden von {name}"
+    },
+    {
+      "key": "ui.thing.known",
+      "text": "Was die Bewohner darüber wissen"
+    },
+    {
+      "key": "ui.thing.nobody_knows",
+      "text": "Noch weiß niemand etwas darüber."
+    },
+    {
+      "key": "ui.thing.knows",
+      "text": "{name}: {facts}"
+    },
+    {
+      "key": "ui.thing.fact",
+      "text": "{fact} ({source})"
+    },
+    {
+      "key": "ui.thing.fact_not",
+      "text": "nicht {property}"
+    },
+    {
+      "key": "ui.thing.source.experienced",
+      "text": "selbst erlebt"
+    },
+    {
+      "key": "ui.thing.source.seen",
+      "text": "gesehen"
+    },
+    {
+      "key": "ui.thing.source.heard",
+      "text": "gehört"
+    },
+    {
+      "key": "ui.thing.source.read",
+      "text": "gelesen"
+    },
+    {
+      "key": "ui.thing.source.guessed",
+      "text": "vermutet"
+    },
+    {
+      "key": "ui.thing.ground",
+      "text": "Boden: {ground}"
+    },
+    {
+      "key": "ui.thing.ground_slow",
+      "text": "Boden: {ground} – man kommt langsamer voran ({percent} %)"
+    },
+    {
+      "key": "ui.writing.says",
+      "text": "{thing}: {property}"
+    },
+    {
+      "key": "ui.writing.says_not",
+      "text": "{thing}: nicht {property}"
+    },
+    {
+      "key": "ui.writing.on",
+      "text": "Hier steht geschrieben: „{text}“ – von {author}, {legibility}."
+    },
+    {
+      "key": "ui.writing.legible",
+      "text": "gut lesbar"
+    },
+    {
+      "key": "ui.writing.faint",
+      "text": "verblasst"
+    },
+    {
+      "key": "ui.writing.hard",
+      "text": "kaum noch lesbar"
+    },
+    {
+      "key": "ui.writing.unknown",
+      "text": "Zeichen, die niemand deuten kann"
+    },
+    {
       "key": "ui.memory.title",
       "text": "Erinnerungen an {name}"
     },
@@ -181,6 +269,10 @@
     {
       "key": "ui.memory.export",
       "text": "Exportieren"
+    },
+    {
+      "key": "ui.memory.go_to_thing",
+      "text": "Hinschauen, wo es ist"
     },
     {
       "key": "ui.card.memory",
@@ -252,7 +344,23 @@
     },
     {
       "key": "ui.clock.date",
-      "text": "{season}, Tag {day}, Jahr {year}"
+      "text": "{season}"
+    },
+    {
+      "key": "ui.clock.date_tooltip",
+      "text": "{season}: Tag {day} von {days}. Eine Jahreszeit hat {days} Tage, ein Jahr {year_days}.\nTag {game_day} seit der Gründung, im Jahr {year}."
+    },
+    {
+      "key": "ui.clock.day_year",
+      "text": "Tag {game_day} · Jahr {year}"
+    },
+    {
+      "key": "ui.clock.air",
+      "text": "{temp} °C"
+    },
+    {
+      "key": "ui.clock.air_tooltip",
+      "text": "Lufttemperatur auf der Insel"
     },
     {
       "key": "ui.common.cancel",
@@ -285,6 +393,38 @@
     {
       "key": "ui.inhabitants.empty",
       "text": "Hier lebt noch niemand."
+    },
+    {
+      "key": "ui.inhabitants.column.pinned",
+      "text": "Liebling"
+    },
+    {
+      "key": "ui.inhabitants.search",
+      "text": "Name suchen …"
+    },
+    {
+      "key": "ui.inhabitants.filter_tooltip",
+      "text": "Welche Bewohner die Liste zeigt"
+    },
+    {
+      "key": "ui.inhabitants.filter.all",
+      "text": "Alle"
+    },
+    {
+      "key": "ui.inhabitants.filter.pinned",
+      "text": "Lieblinge"
+    },
+    {
+      "key": "ui.inhabitants.filter.asking",
+      "text": "Mit Frage"
+    },
+    {
+      "key": "ui.inhabitants.filter.knocking",
+      "text": "Klopft an"
+    },
+    {
+      "key": "ui.inhabitants.filter.weak",
+      "text": "Schwach"
     },
     {
       "key": "ui.inhabitants.title",
@@ -325,6 +465,146 @@
     {
       "key": "ui.new_world.climate.temperate",
       "text": "Gemäßigt"
+    },
+    {
+      "key": "ui.new_world.climate.cool",
+      "text": "Kühl"
+    },
+    {
+      "key": "ui.new_world.resources",
+      "text": "Rohstoffe"
+    },
+    {
+      "key": "ui.new_world.resources.poor",
+      "text": "Karg"
+    },
+    {
+      "key": "ui.new_world.resources.normal",
+      "text": "Normal"
+    },
+    {
+      "key": "ui.new_world.resources.rich",
+      "text": "Reich"
+    },
+    {
+      "key": "ui.new_world.start_pairs",
+      "text": "Bewohner zu Beginn"
+    },
+    {
+      "key": "ui.new_world.start_pairs.pairs_1",
+      "text": "2 (ein Paar)"
+    },
+    {
+      "key": "ui.new_world.start_pairs.pairs_2",
+      "text": "4 (zwei Paare)"
+    },
+    {
+      "key": "ui.new_world.start_pairs.pairs_3",
+      "text": "6 (drei Paare)"
+    },
+    {
+      "key": "ui.new_world.start_pairs.pairs_4",
+      "text": "8 (vier Paare)"
+    },
+    {
+      "key": "ui.new_world.preview",
+      "text": "Voransicht"
+    },
+    {
+      "key": "ui.new_world.advanced",
+      "text": "Erweitert"
+    },
+    {
+      "key": "ui.new_world.terrain",
+      "text": "Gelände"
+    },
+    {
+      "key": "ui.new_world.terrain.flat",
+      "text": "Flach"
+    },
+    {
+      "key": "ui.new_world.terrain.hilly",
+      "text": "Hügelig"
+    },
+    {
+      "key": "ui.new_world.terrain.mountainous",
+      "text": "Bergig"
+    },
+    {
+      "key": "ui.new_world.distribution",
+      "text": "Verteilung"
+    },
+    {
+      "key": "ui.new_world.distribution.scattered",
+      "text": "Verstreut"
+    },
+    {
+      "key": "ui.new_world.distribution.normal",
+      "text": "Normal"
+    },
+    {
+      "key": "ui.new_world.distribution.clustered",
+      "text": "Gehäuft"
+    },
+    {
+      "key": "ui.new_world.inhabitants",
+      "text": "Startbewohner"
+    },
+    {
+      "key": "ui.new_world.inhabitants_random",
+      "text": "Zufällig - gestalten …"
+    },
+    {
+      "key": "ui.new_world.inhabitants_designed",
+      "text": "Gestaltet - ändern …"
+    },
+    {
+      "key": "ui.new_world.design_title",
+      "text": "Startbewohner gestalten"
+    },
+    {
+      "key": "ui.new_world.inhabitant_n",
+      "text": "Bewohner {n}"
+    },
+    {
+      "key": "ui.new_world.design_this",
+      "text": "Selbst gestalten (sonst Zufall)"
+    },
+    {
+      "key": "ui.new_world.inhabitant_name",
+      "text": "Name"
+    },
+    {
+      "key": "ui.new_world.name_random",
+      "text": "leer = zufälliger Name"
+    },
+    {
+      "key": "ui.new_world.inhabitant_sex",
+      "text": "Geschlecht"
+    },
+    {
+      "key": "ui.new_world.sex_random",
+      "text": "Zufall"
+    },
+    {
+      "key": "ui.new_world.sex_female",
+      "text": "weiblich"
+    },
+    {
+      "key": "ui.new_world.sex_male",
+      "text": "männlich"
+    },
+    {
+      "key": "ui.new_world.design_all_random",
+      "text": "Alle zufällig"
+    },
+    {
+      "key": "ui.new_world.design_apply",
+      "text": "Übernehmen"
+    },
+    {
+      "key": "ui.new_world.problem.inhabitant_name",
+      "text": "Ein Name passt nicht: 2 bis 16 Buchstaben ohne Umlaute und Leerzeichen, großer Anfangsbuchstabe, jeder Name nur einmal."
     },
     {
       "key": "ui.new_world.climate.warm",
@@ -443,6 +723,270 @@
       "text": "Hinweise bleiben, bis ich sie schließe"
     },
     {
+      "key": "ui.settings.data_folder",
+      "text": "Datenordner"
+    },
+    {
+      "key": "ui.settings.data_folder.desc",
+      "text": "Hier liegen die Welten und Einstellungen dieses Spiels."
+    },
+    {
+      "key": "ui.settings.data_folder.open",
+      "text": "Öffnen"
+    },
+    {
+      "key": "ui.settings.window_mode",
+      "text": "Fenstermodus"
+    },
+    {
+      "key": "ui.settings.window_mode.desc",
+      "text": "Im Fenster, als Vollbild (das Spiel allein) oder randlos über den ganzen Bildschirm. Nach dem Wechsel fragt das Spiel, ob du ihn behalten willst."
+    },
+    {
+      "key": "ui.settings.window_mode.start",
+      "text": "Wie beim Start"
+    },
+    {
+      "key": "ui.settings.window_mode.windowed",
+      "text": "Fenster"
+    },
+    {
+      "key": "ui.settings.window_mode.fullscreen",
+      "text": "Vollbild"
+    },
+    {
+      "key": "ui.settings.window_mode.borderless",
+      "text": "Randlos"
+    },
+    {
+      "key": "ui.settings.resolution",
+      "text": "Fenstergröße"
+    },
+    {
+      "key": "ui.settings.resolution.desc",
+      "text": "Wie groß das Fenster im Fenstermodus ist. Im Vollbild gilt die Größe des Bildschirms."
+    },
+    {
+      "key": "ui.settings.resolution.start",
+      "text": "Wie beim Start"
+    },
+    {
+      "key": "ui.settings.vsync",
+      "text": "V-Sync"
+    },
+    {
+      "key": "ui.settings.vsync.desc",
+      "text": "Wartet auf den Bildschirm, damit das Bild nicht zerreißt. Aus kann flüssiger, aber unruhiger sein."
+    },
+    {
+      "key": "ui.settings.max_fps",
+      "text": "Bildraten-Grenze"
+    },
+    {
+      "key": "ui.settings.max_fps.desc",
+      "text": "Höchstens so viele Bilder pro Sekunde. Eine Grenze schont Rechner und Lüfter."
+    },
+    {
+      "key": "ui.settings.max_fps.none",
+      "text": "Keine Grenze"
+    },
+    {
+      "key": "ui.settings.quality",
+      "text": "Qualität"
+    },
+    {
+      "key": "ui.settings.quality.desc",
+      "text": "Schatten, Gras und Sichtweite. Gilt ab dem nächsten Laden einer Welt."
+    },
+    {
+      "key": "ui.settings.quality.low",
+      "text": "Niedrig"
+    },
+    {
+      "key": "ui.settings.quality.medium",
+      "text": "Mittel"
+    },
+    {
+      "key": "ui.settings.quality.high",
+      "text": "Hoch"
+    },
+    {
+      "key": "ui.settings.keep.title",
+      "text": "Behalten?"
+    },
+    {
+      "key": "ui.settings.keep.text",
+      "text": "Ist das Bild so in Ordnung? Ohne Antwort geht es in {seconds} s zurück."
+    },
+    {
+      "key": "ui.settings.keep.keep",
+      "text": "Behalten"
+    },
+    {
+      "key": "ui.settings.keep.back",
+      "text": "Zurück"
+    },
+    {
+      "key": "ui.settings.log_folder",
+      "text": "Protokollordner"
+    },
+    {
+      "key": "ui.settings.log_folder.desc",
+      "text": "Hier schreibt das Spiel mit, was in den Welten und bei der KI geschieht. Hilfreich, wenn du einen Fehler meldest."
+    },
+    {
+      "key": "ui.settings.log_folder.open",
+      "text": "Öffnen"
+    },
+    {
+      "key": "ui.settings.invert_turn_x",
+      "text": "Drehen umkehren"
+    },
+    {
+      "key": "ui.settings.invert_turn_x.desc",
+      "text": "Mit gehaltener rechter Maustaste dreht sich die Sicht in die andere Richtung."
+    },
+    {
+      "key": "ui.settings.invert_turn_y",
+      "text": "Neigen umkehren"
+    },
+    {
+      "key": "ui.settings.invert_turn_y.desc",
+      "text": "Mit gehaltener rechter Maustaste neigt sich die Sicht nach oben und unten andersherum."
+    },
+    {
+      "key": "ui.settings.invert_pan_x",
+      "text": "Verschieben waagerecht umkehren"
+    },
+    {
+      "key": "ui.settings.invert_pan_x.desc",
+      "text": "Beim Ziehen mit der Maus wandert die Insel nach links und rechts andersherum."
+    },
+    {
+      "key": "ui.settings.invert_pan_y",
+      "text": "Verschieben senkrecht umkehren"
+    },
+    {
+      "key": "ui.settings.invert_pan_y.desc",
+      "text": "Beim Ziehen mit der Maus wandert die Insel nach oben und unten andersherum."
+    },
+    {
+      "key": "ui.settings.autosave",
+      "text": "Automatisch speichern"
+    },
+    {
+      "key": "ui.settings.autosave.desc",
+      "text": "Wann die Welt sich selbst speichert. Ohne Speichern geht beim Beenden nichts verloren, nur bei einem Absturz."
+    },
+    {
+      "key": "ui.settings.autosave.off",
+      "text": "Aus"
+    },
+    {
+      "key": "ui.settings.autosave.day",
+      "text": "Jeden Spieltag"
+    },
+    {
+      "key": "ui.settings.autosave.night",
+      "text": "Jede Rechennacht"
+    },
+    {
+      "key": "ui.settings.pause_on_knock",
+      "text": "Anhalten, wenn jemand klopft"
+    },
+    {
+      "key": "ui.settings.pause_on_knock.desc",
+      "text": "Klopft ein Bewohner an die Scheibe, hält die Welt an, bis du weitermachst."
+    },
+    {
+      "key": "ui.settings.keys",
+      "text": "Tasten belegen"
+    },
+    {
+      "key": "ui.settings.key.desc",
+      "text": "Klicke auf die Taste und drücke dann die neue. Esc bricht ab. Maustasten und das Mausrad bleiben."
+    },
+    {
+      "key": "ui.settings.key.fixed",
+      "text": "{key} ist fest vergeben und bleibt, wie es ist."
+    },
+    {
+      "key": "ui.settings.key.press",
+      "text": "Taste drücken …"
+    },
+    {
+      "key": "ui.settings.key.tooltip",
+      "text": "Klicken, dann die neue Taste drücken"
+    },
+    {
+      "key": "ui.settings.key.conflict",
+      "text": "Doppelt belegt: {key} – {actions}"
+    },
+    {
+      "key": "ui.settings.key.gw_camera_pan_forward",
+      "text": "Sicht nach vorn"
+    },
+    {
+      "key": "ui.settings.key.gw_camera_pan_back",
+      "text": "Sicht zurück"
+    },
+    {
+      "key": "ui.settings.key.gw_camera_pan_left",
+      "text": "Sicht nach links"
+    },
+    {
+      "key": "ui.settings.key.gw_camera_pan_right",
+      "text": "Sicht nach rechts"
+    },
+    {
+      "key": "ui.settings.key.gw_camera_turn_left",
+      "text": "Links drehen"
+    },
+    {
+      "key": "ui.settings.key.gw_camera_turn_right",
+      "text": "Rechts drehen"
+    },
+    {
+      "key": "ui.settings.key.gw_camera_zoom_in",
+      "text": "Heranzoomen"
+    },
+    {
+      "key": "ui.settings.key.gw_camera_zoom_out",
+      "text": "Herauszoomen"
+    },
+    {
+      "key": "ui.settings.key.gw_camera_reset",
+      "text": "Zurück zur Startansicht"
+    },
+    {
+      "key": "ui.settings.key.gw_camera_leave",
+      "text": "Bewohner nicht mehr folgen"
+    },
+    {
+      "key": "ui.settings.key.gw_time_pause",
+      "text": "Pause"
+    },
+    {
+      "key": "ui.settings.key.gw_time_normal",
+      "text": "Normales Tempo"
+    },
+    {
+      "key": "ui.settings.key.gw_time_fast_1",
+      "text": "Schnell (erste Stufe)"
+    },
+    {
+      "key": "ui.settings.key.gw_time_fast_2",
+      "text": "Schnell (zweite Stufe)"
+    },
+    {
+      "key": "ui.card.favourite_tooltip",
+      "text": "Lieblinge stehen in der Ecke oben, und du hörst eher von ihnen."
+    },
+    {
+      "key": "ui.memory.export_tooltip",
+      "text": "Speichert die Erinnerungen als Seite zum Lesen und als Text in den Datenordner."
+    },
+    {
       "key": "ui.settings.language",
       "text": "Spielsprache"
     },
@@ -457,10 +1001,6 @@
     {
       "key": "ui.settings.player_name",
       "text": "Dein Name"
-    },
-    {
-      "key": "ui.settings.player_name_hint",
-      "text": "Nur für die Chronik und Hinweise"
     },
     {
       "key": "ui.settings.problem.name_blocked",
@@ -483,32 +1023,96 @@
       "text": "Bewegung reduzieren"
     },
     {
-      "key": "ui.settings.section.audio",
-      "text": "Klang"
-    },
-    {
-      "key": "ui.settings.section.display",
-      "text": "Darstellung"
-    },
-    {
-      "key": "ui.settings.section.hints",
-      "text": "Hinweise"
-    },
-    {
-      "key": "ui.settings.section.language",
-      "text": "Sprache"
-    },
-    {
-      "key": "ui.settings.section.player",
-      "text": "Spieler"
-    },
-    {
       "key": "ui.settings.text_scale",
       "text": "Textgröße"
     },
     {
       "key": "ui.settings.title",
       "text": "Einstellungen"
+    },
+    {
+      "key": "ui.settings.tab.game",
+      "text": "Spiel"
+    },
+    {
+      "key": "ui.settings.tab.graphics",
+      "text": "Grafik"
+    },
+    {
+      "key": "ui.settings.tab.audio",
+      "text": "Ton"
+    },
+    {
+      "key": "ui.settings.tab.interface",
+      "text": "Oberfläche"
+    },
+    {
+      "key": "ui.settings.tab.controls",
+      "text": "Steuerung"
+    },
+    {
+      "key": "ui.settings.tab.accessibility",
+      "text": "Zugänglichkeit"
+    },
+    {
+      "key": "ui.settings.tab.ai",
+      "text": "KI"
+    },
+    {
+      "key": "ui.settings.coming",
+      "text": "Diese Einstellungen kommen mit einem späteren Schritt."
+    },
+    {
+      "key": "ui.settings.restore",
+      "text": "Standard wiederherstellen"
+    },
+    {
+      "key": "ui.settings.desc_hint",
+      "text": "Zeige auf eine Einstellung, um zu lesen, was sie tut."
+    },
+    {
+      "key": "ui.settings.language.desc",
+      "text": "Die Sprache aller Texte im Spiel. Die Bewohner sprechen sie auch."
+    },
+    {
+      "key": "ui.settings.player_name.desc",
+      "text": "Nur für die Chronik und Hinweise. Du kannst es leer lassen."
+    },
+    {
+      "key": "ui.settings.ui_scale.desc",
+      "text": "Wie groß Fenster, Knöpfe und Schrift zusammen sind."
+    },
+    {
+      "key": "ui.settings.text_scale.desc",
+      "text": "Nur die Schrift größer oder kleiner; die Fenster wachsen mit."
+    },
+    {
+      "key": "ui.settings.feeling_symbols.desc",
+      "text": "Kleine Zeichen über den Köpfen zeigen, was ein Bewohner gerade fühlt."
+    },
+    {
+      "key": "ui.settings.hint_duration.desc",
+      "text": "Wie lange ein Hinweis stehen bleibt, als Vielfaches der kürzesten Zeit."
+    },
+    {
+      "key": "ui.settings.hints_until_dismissed.desc",
+      "text": "Hinweise bleiben stehen, bis du sie schließt."
+    },
+    {
+      "key": "ui.settings.hide_ui.desc",
+      "text": "Blendet alles aus, was man nicht bedienen kann, um nur die Welt zu sehen."
+    },
+    {
+      "key": "ui.settings.high_contrast.desc",
+      "text": "Stärkere Unterschiede zwischen Schrift und Grund."
+    },
+    {
+      "key": "ui.settings.reduce_motion.desc",
+      "text": "Weniger Bewegung: keine zitternde Scheibe, ruhigere Übergänge."
+    },
+    {
+      "key": "ui.settings.volume.desc",
+      "text": "Die Lautstärke jedes Kanals; gesperrte Kanäle sind grau."
     },
     {
       "key": "ui.settings.ui_scale",
@@ -607,6 +1211,10 @@
       "text": "Um Hilfe bitten"
     },
     {
+      "key": "vocab.action.build_here",
+      "text": "Hier bauen"
+    },
+    {
       "key": "vocab.action.give_up",
       "text": "Aufgeben"
     },
@@ -667,6 +1275,22 @@
       "text": "Erkunden"
     },
     {
+      "key": "vocab.action.put_on",
+      "text": "Anziehen"
+    },
+    {
+      "key": "vocab.action.take_off",
+      "text": "Ablegen"
+    },
+    {
+      "key": "vocab.action.write",
+      "text": "schreiben"
+    },
+    {
+      "key": "vocab.action.read",
+      "text": "lesen"
+    },
+    {
       "key": "vocab.action.use",
       "text": "Benutzen"
     },
@@ -677,6 +1301,10 @@
     {
       "key": "vocab.action.introduce",
       "text": "Vorstellen"
+    },
+    {
+      "key": "vocab.action.climb",
+      "text": "Hinaufklettern"
     },
     {
       "key": "vocab.action.add_fuel",
@@ -711,24 +1339,24 @@
       "text": "Sumpf"
     },
     {
-      "key": "vocab.epoch.hut",
-      "text": "Hütte"
+      "key": "vocab.epoch.building",
+      "text": "Bauen"
     },
     {
-      "key": "vocab.epoch.metal",
-      "text": "Metall"
+      "key": "vocab.epoch.smelting",
+      "text": "Schmelzen"
     },
     {
-      "key": "vocab.epoch.tools",
-      "text": "Werkzeuge"
+      "key": "vocab.epoch.shaping",
+      "text": "Formen"
     },
     {
-      "key": "vocab.epoch.wilderness",
-      "text": "Wildnis"
+      "key": "vocab.epoch.gathering",
+      "text": "Sammeln"
     },
     {
-      "key": "vocab.epoch.workshop",
-      "text": "Werkstatt"
+      "key": "vocab.epoch.processing",
+      "text": "Verarbeiten"
     },
     {
       "key": "vocab.expression.back_away",
@@ -855,6 +1483,10 @@
       "text": "Wärme"
     },
     {
+      "key": "vocab.base_function.worn",
+      "text": "Am Körper getragen"
+    },
+    {
       "key": "vocab.base_function.container",
       "text": "Behälter"
     },
@@ -885,6 +1517,14 @@
     {
       "key": "vocab.base_function.closure",
       "text": "Verschluss"
+    },
+    {
+      "key": "vocab.base_function.enclose_fire",
+      "text": "Hitze halten"
+    },
+    {
+      "key": "vocab.base_function.blow_air",
+      "text": "Luft zuführen"
     },
     {
       "key": "vocab.property.braidable",
@@ -955,8 +1595,32 @@
       "text": "Giftig"
     },
     {
+      "key": "vocab.property.wearable",
+      "text": "Am Körper tragbar"
+    },
+    {
+      "key": "msg.command.too_far",
+      "text": "So weit reicht die Hand nicht."
+    },
+    {
+      "key": "msg.command.unreachable",
+      "text": "Dorthin kommt niemand."
+    },
+    {
+      "key": "msg.command.place_taken",
+      "text": "Dort ist kein Platz frei."
+    },
+    {
+      "key": "msg.command.not_movable",
+      "text": "Das laesst sich nicht verschieben."
+    },
+    {
       "key": "vocab.property.portable",
       "text": "Tragbar"
+    },
+    {
+      "key": "vocab.property.rooted",
+      "text": "Verwurzelt"
     },
     {
       "key": "vocab.property.salty",
@@ -1041,10 +1705,6 @@
     {
       "key": "vocab.trait.curiosity",
       "text": "Neugier"
-    },
-    {
-      "key": "vocab.trait.diligence",
-      "text": "Fleiß"
     },
     {
       "key": "vocab.trait.drive",
@@ -1135,6 +1795,10 @@
       "text": "Spalten"
     },
     {
+      "key": "vocab.process.fell",
+      "text": "Fällen"
+    },
+    {
       "key": "vocab.process.bind",
       "text": "Binden"
     },
@@ -1163,36 +1827,36 @@
       "text": "Warm"
     },
     {
-      "key": "vocab.heat_level.embers",
+      "key": "vocab.heat_level.glowing",
       "text": "Glut"
     },
     {
-      "key": "vocab.heat_level.open_fire",
-      "text": "Offenes Feuer"
+      "key": "vocab.heat_level.flame",
+      "text": "Flamme"
     },
     {
-      "key": "vocab.heat_level.kiln",
-      "text": "Brennofen"
+      "key": "vocab.heat_level.strong_heat",
+      "text": "Starke Hitze"
     },
     {
-      "key": "vocab.heat_level.furnace",
-      "text": "Schmelzofen"
+      "key": "vocab.heat_level.melting_heat",
+      "text": "Schmelzhitze"
     },
     {
-      "key": "vocab.tech_level.tool",
-      "text": "Werkzeug"
+      "key": "vocab.tech_level.shaping",
+      "text": "Formen"
     },
     {
-      "key": "vocab.tech_level.hut",
-      "text": "Hütte"
+      "key": "vocab.tech_level.building",
+      "text": "Bauen"
     },
     {
-      "key": "vocab.tech_level.workshop",
-      "text": "Werkstatt"
+      "key": "vocab.tech_level.processing",
+      "text": "Verarbeiten"
     },
     {
-      "key": "vocab.tech_level.metal",
-      "text": "Metall"
+      "key": "vocab.tech_level.smelting",
+      "text": "Schmelzen"
     },
     {
       "key": "vocab.shape.box",
@@ -1227,8 +1891,8 @@
       "text": "Offene Halbkugel"
     },
     {
-      "key": "vocab.tech_level.wilderness",
-      "text": "Wildnis"
+      "key": "vocab.tech_level.gathering",
+      "text": "Sammeln"
     },
     {
       "key": "vocab.guard_reason.living_being",
@@ -1265,6 +1929,10 @@
     {
       "key": "vocab.voice_kind.praise",
       "text": "Lob"
+    },
+    {
+      "key": "vocab.voice_kind.tip",
+      "text": "Hinweis"
     },
     {
       "key": "vocab.voice_kind.other",
@@ -1359,6 +2027,14 @@
       "text": "Trockenes Holz"
     },
     {
+      "key": "vocab.object.tree_stump",
+      "text": "Baumstumpf"
+    },
+    {
+      "key": "vocab.object.felled_trunk",
+      "text": "Gefällter Stamm"
+    },
+    {
       "key": "vocab.object.dry_grass",
       "text": "Trockenes Gras"
     },
@@ -1419,6 +2095,10 @@
       "text": "Schilf"
     },
     {
+      "key": "vocab.object.seaweed",
+      "text": "Seetang"
+    },
+    {
       "key": "vocab.object.flax",
       "text": "Flachs"
     },
@@ -1441,6 +2121,14 @@
     {
       "key": "vocab.object.ash",
       "text": "Asche"
+    },
+    {
+      "key": "vocab.object.birch_tree",
+      "text": "Birke"
+    },
+    {
+      "key": "vocab.object.young_tree",
+      "text": "Junger Baum"
     },
     {
       "key": "vocab.object.fieldstone",
@@ -1491,6 +2179,10 @@
       "text": "Wildgetreide"
     },
     {
+      "key": "msg.hint.knock",
+      "text": "{name} klopft an die Scheibe."
+    },
+    {
       "key": "msg.hint.help_needed",
       "text": "{name} findet nichts gegen {need}."
     },
@@ -1499,8 +2191,32 @@
       "text": "Klicke in die Welt, wo die Gabe liegen soll (Esc bricht ab)."
     },
     {
+      "key": "ui.thing.move",
+      "text": "Mit der Hand verschieben ({cost} Gunst)"
+    },
+    {
+      "key": "ui.hand.here",
+      "text": "Hier ablegen ({cost} Gunst)"
+    },
+    {
+      "key": "msg.hint.move_object",
+      "text": "Zeige, wohin es soll, und klicke (Esc lässt los)."
+    },
+    {
+      "key": "msg.hint.object_moved",
+      "text": "Die Hand legt es beim nächsten Takt dorthin."
+    },
+    {
       "key": "msg.hint.gift_placed",
       "text": "Die Gabe liegt jetzt in der Welt. Sie gehört niemandem."
+    },
+    {
+      "key": "ui.help.weather",
+      "text": "Wetter wünschen (kostet {cost} Gunst; danach geht das Wetter seinen eigenen Weg):"
+    },
+    {
+      "key": "msg.hint.weather_wished",
+      "text": "Das Wetter wendet sich: {weather}."
     },
     {
       "key": "ui.help.title",
@@ -1679,56 +2395,24 @@
       "text": "Meilenstein erreicht"
     },
     {
-      "key": "msg.milestone.first_edge",
-      "text": "Erste Schneide"
-    },
-    {
-      "key": "msg.milestone.first_cord",
-      "text": "Erste Schnur"
-    },
-    {
-      "key": "msg.milestone.first_handled_tool",
-      "text": "Erstes Werkzeug mit Griff"
-    },
-    {
       "key": "msg.milestone.first_fire",
       "text": "Erstes Feuer"
     },
     {
       "key": "msg.milestone.first_container",
-      "text": "Erstes Gefäß"
+      "text": "Etwas, das hält"
     },
     {
       "key": "msg.milestone.cooked_food",
-      "text": "Gekochtes Essen"
+      "text": "Gegartes"
     },
     {
       "key": "msg.milestone.first_shelter",
-      "text": "Erster Unterstand"
+      "text": "Schutz vor Wetter"
     },
     {
       "key": "msg.milestone.first_warming_thing",
-      "text": "Erstes wärmendes Ding"
-    },
-    {
-      "key": "msg.milestone.fired_clay",
-      "text": "Gebrannter Ton"
-    },
-    {
-      "key": "msg.milestone.charcoal",
-      "text": "Holzkohle"
-    },
-    {
-      "key": "msg.milestone.bread",
-      "text": "Brot"
-    },
-    {
-      "key": "msg.milestone.glass",
-      "text": "Glas"
-    },
-    {
-      "key": "msg.milestone.first_metal",
-      "text": "Erstes Metall"
+      "text": "Etwas Wärmendes"
     },
     {
       "key": "vocab.event.question_failed",
@@ -1773,6 +2457,14 @@
     {
       "key": "vocab.event.build_plan_rejected",
       "text": "Bauplan abgelehnt"
+    },
+    {
+      "key": "vocab.event.build_interrupted",
+      "text": "Bau unterbrochen"
+    },
+    {
+      "key": "vocab.event.build_resumed",
+      "text": "Bau wieder aufgenommen"
     },
     {
       "key": "vocab.event.build_step",
@@ -1855,6 +2547,10 @@
       "text": "vermutet"
     },
     {
+      "key": "vocab.knowledge_source.voice",
+      "text": "die Stimme"
+    },
+    {
       "key": "vocab.knowledge_source.read",
       "text": "gelesen"
     },
@@ -1877,6 +2573,38 @@
     {
       "key": "vocab.event.mail_repeated",
       "text": "Nachricht klopft erneut"
+    },
+    {
+      "key": "vocab.event.text_written",
+      "text": "Etwas aufgeschrieben"
+    },
+    {
+      "key": "vocab.event.text_read",
+      "text": "Geschriebenes gelesen"
+    },
+    {
+      "key": "vocab.event.condition_began",
+      "text": "Fuehlt sich krank"
+    },
+    {
+      "key": "vocab.event.condition_ended",
+      "text": "Ist wieder gesund"
+    },
+    {
+      "key": "vocab.event.cannot_lift",
+      "text": "Konnte etwas nicht anheben"
+    },
+    {
+      "key": "vocab.event.voice_tested",
+      "text": "Hat einen Rat der Stimme ausprobiert"
+    },
+    {
+      "key": "vocab.event.voice_believed",
+      "text": "Hat der Stimme etwas geglaubt"
+    },
+    {
+      "key": "vocab.event.object_moved",
+      "text": "Die Hand hat etwas verschoben"
     },
     {
       "key": "vocab.event.writing_found",
@@ -1947,6 +2675,22 @@
       "text": "jemand"
     },
     {
+      "key": "vocab.event.picked_up",
+      "text": "Aufgehoben"
+    },
+    {
+      "key": "vocab.event.dropped",
+      "text": "Abgelegt"
+    },
+    {
+      "key": "vocab.event.worn",
+      "text": "Angelegt"
+    },
+    {
+      "key": "vocab.event.taken_off",
+      "text": "Abgenommen"
+    },
+    {
       "key": "vocab.event.combined",
       "text": "Etwas entstanden"
     },
@@ -2004,7 +2748,11 @@
     },
     {
       "key": "ui.card.talk_hint",
-      "text": "Was möchtest du sagen?"
+      "text": "Etwas sagen …"
+    },
+    {
+      "key": "ui.card.whisper_hint",
+      "text": "Zuflüstern …"
     },
     {
       "key": "ui.card.talk_send",
@@ -2021,6 +2769,10 @@
     {
       "key": "ui.top.menu_tooltip",
       "text": "Speichern, Laden, Einstellungen, Beenden (Esc)"
+    },
+    {
+      "key": "msg.hint.answers_at_night",
+      "text": "Heute ohne KI: Die Bewohner bemerken dich und antworten in der Nacht."
     },
     {
       "key": "msg.hint.autosaved",
@@ -2123,8 +2875,28 @@
       "text": "Feuer heruntergebrannt"
     },
     {
+      "key": "vocab.event.spoiled",
+      "text": "Etwas ist verdorben"
+    },
+    {
+      "key": "vocab.event.broke",
+      "text": "Etwas ist zerbrochen"
+    },
+    {
       "key": "vocab.event.put_out",
       "text": "Feuer vom Regen gelöscht"
+    },
+    {
+      "key": "vocab.event.slipped",
+      "text": "Abgerutscht"
+    },
+    {
+      "key": "vocab.event.flinched",
+      "text": "Zurückgezuckt"
+    },
+    {
+      "key": "vocab.event.out_of_reach",
+      "text": "Nicht erreichbar"
     },
     {
       "key": "vocab.event.caught_fire",
@@ -2133,6 +2905,42 @@
     {
       "key": "vocab.sensation.near_fire",
       "text": "Brand in der Nähe"
+    },
+    {
+      "key": "vocab.felt.cold",
+      "text": "Kalt"
+    },
+    {
+      "key": "vocab.felt.cool",
+      "text": "Kühl"
+    },
+    {
+      "key": "vocab.felt.mild",
+      "text": "Angenehm"
+    },
+    {
+      "key": "vocab.felt.warm",
+      "text": "Warm"
+    },
+    {
+      "key": "vocab.felt.hot",
+      "text": "Heiß"
+    },
+    {
+      "key": "vocab.felt.wet",
+      "text": "Nass"
+    },
+    {
+      "key": "vocab.felt.dry_in_rain",
+      "text": "Trocken im Regen"
+    },
+    {
+      "key": "vocab.sensation.too_cold",
+      "text": "Zu kalt"
+    },
+    {
+      "key": "vocab.sensation.too_warm",
+      "text": "Zu warm"
     },
     {
       "key": "vocab.soil.loam",
@@ -2315,6 +3123,10 @@
       "text": "denkt nach"
     },
     {
+      "key": "ui.activity.carrying",
+      "text": "{activity} · trägt {thing}"
+    },
+    {
       "key": "ui.activity.idle",
       "text": "ruht sich aus"
     },
@@ -2473,6 +3285,58 @@
     {
       "key": "ui.log.title",
       "text": "Verlauf"
+    },
+    {
+      "key": "ui.log.more",
+      "text": "Mehr anzeigen"
+    },
+    {
+      "key": "ui.log.less",
+      "text": "Weniger anzeigen"
+    },
+    {
+      "key": "ui.log.search",
+      "text": "Suchen …"
+    },
+    {
+      "key": "ui.log.filter_tooltip",
+      "text": "Welche Einträge der Verlauf zeigt"
+    },
+    {
+      "key": "ui.log.empty_filter",
+      "text": "Nichts in dieser Auswahl."
+    },
+    {
+      "key": "ui.log.category.all",
+      "text": "Alles"
+    },
+    {
+      "key": "ui.log.category.talk",
+      "text": "Gespräche"
+    },
+    {
+      "key": "ui.log.category.thought",
+      "text": "Gedanken"
+    },
+    {
+      "key": "ui.log.category.discovery",
+      "text": "Entdeckungen"
+    },
+    {
+      "key": "ui.log.category.idea",
+      "text": "Ideen"
+    },
+    {
+      "key": "ui.log.category.built",
+      "text": "Gebautes"
+    },
+    {
+      "key": "ui.log.category.important",
+      "text": "Wichtiges"
+    },
+    {
+      "key": "ui.log.category.note",
+      "text": "Hinweise"
     },
     {
       "key": "ui.log.empty",
@@ -2719,16 +3583,24 @@
       "text": "Eingeschaltet besprechen die Bewohner Neues schon tagsüber mit der KI – sie nutzt dann während des Spiels Rechenleistung. Ausgeschaltet geschieht alles in der Rechennacht; die Bewohner lernen dann langsamer."
     },
     {
+      "key": "ui.settings.ai_by_day",
+      "text": "KI am Tag"
+    },
+    {
+      "key": "ui.settings.ai_by_day_switch",
+      "text": "KI denkt auch tagsüber mit"
+    },
+    {
+      "key": "ui.settings.ai_by_day_hint",
+      "text": "Aus: Tagsüber rechnet keine KI, die Bewohner leben nach ihren Gewohnheiten. Alles Nachdenken, Erfinden und Träumen passiert nachts in der Rechennacht. Gut für schwächere Rechner. Gilt für diese Welt."
+    },
+    {
       "key": "ui.settings.learn_by_day",
       "text": "Lernen am Tag"
     },
     {
       "key": "ui.settings.learn_by_day_switch",
       "text": "Auch tagsüber lernen"
-    },
-    {
-      "key": "ui.settings.section.ai",
-      "text": "KI"
     },
     {
       "key": "ui.selfcheck.checking",
@@ -2811,6 +3683,10 @@
       "text": "Eine KI braucht dich. In den Einstellungen unter „KI“ steht, was zu tun ist."
     },
     {
+      "key": "ui.log.built",
+      "text": "{name} hat {thing} gebaut."
+    },
+    {
       "key": "ui.log.knock",
       "text": "{name} klopft an die Scheibe."
     },
@@ -2821,10 +3697,6 @@
     {
       "key": "ui.log.no_answer",
       "text": "{name} hat nicht geantwortet."
-    },
-    {
-      "key": "ui.settings.classic_layout",
-      "text": "Alter Bildschirmaufbau (Rückfall)"
     },
     {
       "key": "ui.zone.people",
@@ -2847,12 +3719,32 @@
       "text": "Hilfe und Gaben"
     },
     {
+      "key": "ui.corner.knocking",
+      "text": "Klopft an die Scheibe"
+    },
+    {
+      "key": "ui.corner.worry",
+      "text": "Etwas fehlt schon lange"
+    },
+    {
+      "key": "ui.corner.aha",
+      "text": "Hat gerade etwas geschafft - Klick, und der Stern geht"
+    },
+    {
       "key": "ui.corner.brooding",
       "text": "Grübelt über eine Frage"
     },
     {
       "key": "ui.corner.portrait_tip",
       "text": "{name}: {activity}"
+    },
+    {
+      "key": "ui.corner.more",
+      "text": "+{count}"
+    },
+    {
+      "key": "ui.corner.more_tooltip",
+      "text": "Alle {count} Bewohner zeigen"
     },
     {
       "key": "ui.corner.weather",
@@ -2907,8 +3799,132 @@
       "text": "Biom unter dem Mauszeiger: {biome}"
     },
     {
+      "key": "ui.debug.knowledge",
+      "text": "Wissen von {name}: {count} Einträge (neueste zuerst)"
+    },
+    {
+      "key": "ui.debug.belief",
+      "text": "{thing} · {property}: {value} · {source} · {percent} %"
+    },
+    {
+      "key": "ui.debug.yes",
+      "text": "ja"
+    },
+    {
+      "key": "ui.debug.no",
+      "text": "nein"
+    },
+    {
+      "key": "ui.debug.source.experienced",
+      "text": "selbst erlebt"
+    },
+    {
+      "key": "ui.debug.source.heard",
+      "text": "gehört"
+    },
+    {
+      "key": "ui.debug.source.heard.by",
+      "text": "gehört von {name}"
+    },
+    {
+      "key": "ui.debug.source.guessed",
+      "text": "vermutet"
+    },
+    {
+      "key": "ui.debug.source.read",
+      "text": "gelesen"
+    },
+    {
+      "key": "ui.debug.source.read.by",
+      "text": "gelesen von {name}"
+    },
+    {
+      "key": "ui.debug.source.seen",
+      "text": "gesehen"
+    },
+    {
+      "key": "ui.debug.source.seen.by",
+      "text": "bei {name} gesehen"
+    },
+    {
+      "key": "ui.debug.source.experienced.by",
+      "text": "selbst erlebt"
+    },
+    {
+      "key": "ui.debug.source.guessed.by",
+      "text": "vermutet"
+    },
+    {
       "key": "ui.debug.jumps",
       "text": "Debug-Sprünge: {back} und {forward} wechseln die Epoche"
+    },
+    {
+      "key": "ui.debug.jobs",
+      "text": "KI-Aufträge: {running} laufen, {waiting} warten auf die Nacht"
+    },
+    {
+      "key": "ui.debug.job",
+      "text": "  · {kind} – {name} – seit {minutes} Spielminuten"
+    },
+    {
+      "key": "ui.debug.job_waiting",
+      "text": "  · {kind} – {name} – wartet seit {minutes} Spielminuten"
+    },
+    {
+      "key": "ui.debug.job_kind.decide",
+      "text": "Entscheidung"
+    },
+    {
+      "key": "ui.debug.job_kind.question",
+      "text": "Frage"
+    },
+    {
+      "key": "ui.debug.job_kind.memory",
+      "text": "Erinnerung"
+    },
+    {
+      "key": "ui.debug.job_kind.invention",
+      "text": "Erfindung"
+    },
+    {
+      "key": "ui.debug.job_kind.build_plan",
+      "text": "Bauplan"
+    },
+    {
+      "key": "ui.debug.job_kind.process",
+      "text": "Verarbeiten"
+    },
+    {
+      "key": "ui.debug.job_kind.dream",
+      "text": "Traum"
+    },
+    {
+      "key": "ui.debug.job_kind.chronicle",
+      "text": "Chronik"
+    },
+    {
+      "key": "ui.debug.job_kind.image",
+      "text": "Bild"
+    },
+    {
+      "key": "ui.debug.job_kind.sound",
+      "text": "Klang"
+    },
+    {
+      "key": "ui.debug.job_kind.model3d",
+      "text": "3D-Modell"
+    },
+    {
+      "key": "ui.debug.job_kind.review",
+      "text": "Rückblick"
+    },
+    {
+      "key": "ui.debug.job_kind.milestone",
+      "text": "Meilenstein"
+    },
+    {
+      "key": "ui.debug.job_kind.dialogue",
+      "text": "Gespräch"
     },
     {
       "key": "ui.question.settled",
@@ -2931,12 +3947,64 @@
       "text": "Tag {day}, {time} – {text}"
     },
     {
+      "key": "ui.card.trying",
+      "text": "Probiert es zum ersten Mal aus."
+    },
+    {
+      "key": "ui.card.ask.unknown_object",
+      "text": "Grübelt: Was ist das? ({thing})"
+    },
+    {
+      "key": "ui.card.ask.unknown_inhabitant",
+      "text": "Grübelt: Wer ist das?"
+    },
+    {
+      "key": "ui.card.ask.noticed_player",
+      "text": "Grübelt: Wer ist da?"
+    },
+    {
+      "key": "ui.card.ask.other",
+      "text": "Grübelt über etwas."
+    },
+    {
+      "key": "ui.card.more_questions",
+      "text": "Weitere Fragen ({count})"
+    },
+    {
+      "key": "ui.card.talk_you",
+      "text": "Du: {text}"
+    },
+    {
+      "key": "ui.card.talk_them",
+      "text": "{name}: {text}"
+    },
+    {
+      "key": "ui.card.diary_more",
+      "text": "Mehr anzeigen"
+    },
+    {
+      "key": "ui.card.diary_less",
+      "text": "Weniger anzeigen"
+    },
+    {
+      "key": "ui.favor.name",
+      "text": "Gunst"
+    },
+    {
+      "key": "ui.favor.bar_tooltip",
+      "text": "Gunst {value} von {max}. Sie wächst langsam nach; Gaben kosten Gunst."
+    },
+    {
       "key": "ui.timeline.title",
       "text": "Zeitleiste"
     },
     {
       "key": "ui.timeline.empty",
       "text": "Noch ist nichts geschehen. Hier stehen später die Jahreszeiten mit ihren Ereignissen – ein Klick blättert die Chronik dorthin."
+    },
+    {
+      "key": "ui.night.dream",
+      "text": "{name} träumt: {text}"
     },
     {
       "key": "ui.night.learned.true",
@@ -3191,6 +4259,22 @@
       "text": "{time} hat eine Idee"
     },
     {
+      "key": "msg.learnlog.changed",
+      "text": "{thing} (bearbeitet)"
+    },
+    {
+      "key": "msg.learnlog.and",
+      "text": " und "
+    },
+    {
+      "key": "msg.learnlog.but",
+      "text": ", aber "
+    },
+    {
+      "key": "msg.learnlog.idea.about",
+      "text": "{time} hat eine Idee zu: {about}"
+    },
+    {
       "key": "msg.learnlog.dreamed",
       "text": "{time} träumt"
     },
@@ -3201,6 +4285,330 @@
     {
       "key": "msg.learnlog.word_heard",
       "text": "{time} hört von dir das Wort „{word}“ für {thing}"
+    },
+    {
+      "key": "msg.milestone.first_sharp",
+      "text": "Etwas Scharfes"
+    },
+    {
+      "key": "msg.milestone.first_braid",
+      "text": "Erstes Flechten"
+    },
+    {
+      "key": "msg.milestone.first_firing",
+      "text": "Erstes Brennen"
+    },
+    {
+      "key": "msg.milestone.first_charring",
+      "text": "Erstes Verkohlen"
+    },
+    {
+      "key": "msg.milestone.first_transparent",
+      "text": "Etwas Durchsichtiges"
+    },
+    {
+      "key": "msg.milestone.first_melting",
+      "text": "Erstes Schmelzen"
+    },
+    {
+      "key": "vocab.life_stage.child",
+      "text": "Kind"
+    },
+    {
+      "key": "vocab.life_stage.youth",
+      "text": "Jugend"
+    },
+    {
+      "key": "vocab.life_stage.adult",
+      "text": "Erwachsen"
+    },
+    {
+      "key": "vocab.life_stage.elder",
+      "text": "Alter"
+    },
+    {
+      "key": "vocab.event.stage_changed",
+      "text": "Neue Lebensphase"
+    },
+    {
+      "key": "vocab.action.court",
+      "text": "Umwerben"
+    },
+    {
+      "key": "ui.activity.court",
+      "text": "wirbt um jemanden"
+    },
+    {
+      "key": "vocab.action.propose_partnership",
+      "text": "Partnerschaft vorschlagen"
+    },
+    {
+      "key": "ui.activity.propose_partnership",
+      "text": "fragt, ob sie zusammenbleiben"
+    },
+    {
+      "key": "vocab.action.end_partnership",
+      "text": "Partnerschaft beenden"
+    },
+    {
+      "key": "ui.activity.end_partnership",
+      "text": "trennt sich"
+    },
+    {
+      "key": "vocab.action.wish_child",
+      "text": "Kinderwunsch äußern"
+    },
+    {
+      "key": "ui.activity.wish_child",
+      "text": "wünscht sich ein Kind"
+    },
+    {
+      "key": "vocab.action.care",
+      "text": "Umsorgen"
+    },
+    {
+      "key": "ui.activity.care",
+      "text": "kümmert sich um jemanden"
+    },
+    {
+      "key": "vocab.action.play",
+      "text": "Spielen"
+    },
+    {
+      "key": "ui.activity.play",
+      "text": "spielt"
+    },
+    {
+      "key": "vocab.action.carve",
+      "text": "Schnitzen"
+    },
+    {
+      "key": "ui.activity.carve",
+      "text": "schnitzt"
+    },
+    {
+      "key": "vocab.action.sing",
+      "text": "Singen"
+    },
+    {
+      "key": "ui.activity.sing",
+      "text": "singt"
+    },
+    {
+      "key": "vocab.action.paint",
+      "text": "Malen"
+    },
+    {
+      "key": "ui.activity.paint",
+      "text": "malt"
+    },
+    {
+      "key": "vocab.action.dance",
+      "text": "Tanzen"
+    },
+    {
+      "key": "ui.activity.dance",
+      "text": "tanzt"
+    },
+    {
+      "key": "vocab.action.quarrel",
+      "text": "Streiten"
+    },
+    {
+      "key": "ui.activity.quarrel",
+      "text": "streitet"
+    },
+    {
+      "key": "vocab.action.apologize",
+      "text": "Sich entschuldigen"
+    },
+    {
+      "key": "ui.activity.apologize",
+      "text": "entschuldigt sich"
+    },
+    {
+      "key": "vocab.action.reconcile",
+      "text": "Sich versöhnen"
+    },
+    {
+      "key": "ui.activity.reconcile",
+      "text": "versöhnt sich"
+    },
+    {
+      "key": "vocab.action.gossip",
+      "text": "Tratschen"
+    },
+    {
+      "key": "ui.activity.gossip",
+      "text": "erzählt über jemanden"
+    },
+    {
+      "key": "vocab.action.wake",
+      "text": "Wache halten"
+    },
+    {
+      "key": "ui.activity.wake",
+      "text": "hält Wache"
+    },
+    {
+      "key": "vocab.action.cover",
+      "text": "Zudecken"
+    },
+    {
+      "key": "ui.activity.cover",
+      "text": "deckt zu"
+    },
+    {
+      "key": "vocab.action.bury",
+      "text": "Bestatten"
+    },
+    {
+      "key": "ui.activity.bury",
+      "text": "bestattet"
+    },
+    {
+      "key": "vocab.action.set_stone",
+      "text": "Stein setzen"
+    },
+    {
+      "key": "ui.activity.set_stone",
+      "text": "setzt einen Stein"
+    },
+    {
+      "key": "vocab.action.visit_grave",
+      "text": "Grab besuchen"
+    },
+    {
+      "key": "ui.activity.visit_grave",
+      "text": "besucht ein Grab"
+    },
+    {
+      "key": "vocab.action.name_person",
+      "text": "Namen geben"
+    },
+    {
+      "key": "ui.activity.name_person",
+      "text": "gibt einen Namen"
+    },
+    {
+      "key": "vocab.action.perform_custom",
+      "text": "Brauch ausüben"
+    },
+    {
+      "key": "ui.activity.perform_custom",
+      "text": "übt einen Brauch aus"
+    },
+    {
+      "key": "vocab.action.found_settlement",
+      "text": "Siedlung gründen"
+    },
+    {
+      "key": "ui.activity.found_settlement",
+      "text": "gründet eine Siedlung"
+    },
+    {
+      "key": "vocab.action.sail",
+      "text": "Übersetzen"
+    },
+    {
+      "key": "ui.activity.sail",
+      "text": "fährt übers Wasser"
+    },
+    {
+      "key": "vocab.event.partnership_ended",
+      "text": "Getrennt"
+    },
+    {
+      "key": "vocab.event.child_expected",
+      "text": "Ein Kind wird erwartet"
+    },
+    {
+      "key": "vocab.event.named",
+      "text": "Benannt"
+    },
+    {
+      "key": "vocab.event.burial",
+      "text": "Bestattet"
+    },
+    {
+      "key": "vocab.event.custom_created",
+      "text": "Ein Brauch entstand"
+    },
+    {
+      "key": "vocab.event.settlement_founded",
+      "text": "Siedlung gegründet"
+    },
+    {
+      "key": "vocab.event.land_revealed",
+      "text": "Neues Land"
+    },
+    {
+      "key": "vocab.event.voyage",
+      "text": "Aufbruch übers Wasser"
+    },
+    {
+      "key": "vocab.event.arrival",
+      "text": "Angekommen"
+    },
+    {
+      "key": "vocab.action.dig",
+      "text": "graben"
+    },
+    {
+      "key": "vocab.property.digs",
+      "text": "greift in den Boden"
+    },
+    {
+      "key": "vocab.property.ore_bearing",
+      "text": "erzhaltig"
+    },
+    {
+      "key": "vocab.property.dug",
+      "text": "gegraben"
+    },
+    {
+      "key": "vocab.property.encloses_fire",
+      "text": "Umschließend"
+    },
+    {
+      "key": "vocab.property.draws_air",
+      "text": "Luftführend"
+    },
+    {
+      "key": "vocab.property.metallic",
+      "text": "Metallisch"
+    },
+    {
+      "key": "vocab.event.dug",
+      "text": "Gegraben"
+    },
+    {
+      "key": "vocab.event.dig_failed",
+      "text": "Graben ging nicht"
+    },
+    {
+      "key": "vocab.event.well_dug",
+      "text": "Wasser im Loch"
+    },
+    {
+      "key": "vocab.object.pit",
+      "text": "Grube"
+    },
+    {
+      "key": "vocab.object.waterhole",
+      "text": "Brunnen"
+    },
+    {
+      "key": "vocab.object.earth",
+      "text": "Erde"
+    },
+    {
+      "key": "vocab.object.sand",
+      "text": "Sand"
+    },
+    {
+      "key": "vocab.object.ore_chunk",
+      "text": "Erzbrocken"
     }
   ]
 }

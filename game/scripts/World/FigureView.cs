@@ -42,6 +42,41 @@ public partial class FigureView : Node3D
     private string _shownPose = string.Empty;
     private bool _standsIdle;
     private bool _lying;
+    private ShaderMaterial? _paint;
+    private (string Face, double Weight, string? Brow)? _moodFace; // A1802: the resting face by mood
+    private double _wetShown = 1.0;
+    private string _topColor = "#ffffff";
+    private string? _wornShown;
+
+    /// <summary>A1732: an event of this inhabitant - the expression layer may show it (cheering at an invention); what shows, else null.</summary>
+    public ExpressionShown? Express(string kind, string? detail = null)
+    {
+        var shown = _expressions?.Event(kind, detail);
+        if (shown?.LookS is { } look && look > 0)
+        {
+            // A1542: a knock at the glass - it turns to the player first (as when it hears the voice).
+            React(new Reaction(look, 0, 0));
+        }
+
+        return shown;
+    }
+
+    /// <summary>
+    /// A1733 (B2716 (3)): another figure nearby shows a moment - this one looks over at it (head and upper body) for
+    /// its seconds and may show an expression of its own (joining in), subject to its own calm pause.
+    /// </summary>
+    public void Watch(Node3D at, double seconds, string? joinIn)
+    {
+        _watched = at;
+        _watchLeft = Math.Max(_watchLeft, seconds);
+        if (joinIn is not null)
+        {
+            _expressions?.Show(joinIn);
+        }
+    }
+
+    /// <summary>Whether the figure lies now (asleep): it shows no speech, thought or thinking (D1112 #8).</summary>
+    public bool Lying => _lying;
     private double _lieSeconds;
     private FigureClip _lieClip;
     private LieClip? _lieStage;
@@ -55,6 +90,9 @@ public partial class FigureView : Node3D
     private readonly AnimationNodeAnimation[] _act = new AnimationNodeAnimation[2];
     private readonly Label3D[] _dots = new Label3D[ThinkingDots.Count];
     private Node3D _body = null!;
+    private MeshInstance3D? _carried;
+    private string? _carriedType;
+    private FigureGesture? _carryGesture;
     private Vector3 _bodyScale = Vector3.One;
     private Vector3 _bodyRotation;
     private bool _mirrored;
@@ -73,8 +111,21 @@ public partial class FigureView : Node3D
     private KneeStraightenModifier _knees = null!;
     private GestureLayer? _gestures;
     private FigureGesture? _gestureWanted;
+    private ComfortLook _comfortLook = ComfortLook.None;
+    private ExpressionLayer? _expressions;
+    private ExpressionShown? _expressionShown;
+    private IReadOnlyDictionary<string, double> _moods = new Dictionary<string, double>();
+    private IReadOnlyDictionary<string, double> _needs = new Dictionary<string, double>();
+    private double _shiverSeconds;
+    private bool _shivering;
     private bool _actionShown;
     private Func<IReadOnlyList<Seat>> _seats = () => [];
+    /// <summary>A1466 check runs: sitting on the ground, the smallest gap of its watched bones to the ground (m); null otherwise.</summary>
+    public double? GroundSeatClearance { get; private set; }
+
+    /// <summary>Check runs only (A1466): a library clip the figure shows instead of its own while it stands; null = its own.</summary>
+    public string? ClipForShots { get; set; }
+
     private SeatPose? _seat;
     private SeatPose _lastSeat;
     private double _seatShare;
@@ -86,6 +137,8 @@ public partial class FigureView : Node3D
     private double _expressLeft;
     private double _waveLeft;
     private double _talkLeft;
+    private Node3D? _watched;
+    private double _watchLeft;
 
     /// <summary>Inhabitant id.</summary>
     public string InhabitantId { get; private set; } = string.Empty;
@@ -122,7 +175,7 @@ public partial class FigureView : Node3D
             _ground = groundHeight,
             _groundM = (x, z) => groundHeight(x, z),
             _scale = spec.Scale,
-            _motion = new FigureMotion(start, figures.TurnRateDegS, figures.TurnBackAfterSteps ?? 1),
+            _motion = new FigureMotion(start, figures.TurnRateDegS),
             _cadence = new PoseCadence(figures.PoseCadence, figures.IdleSlotSpread, inhabitant.Id, figures.Lying),
             _seats = seats ?? (() => []),
             _wave = figure.Wave,
@@ -149,6 +202,9 @@ public partial class FigureView : Node3D
             // Where the skeleton is in the figure: the watched bones are read in the skeleton's space.
             view._skeletonInBody = node is Node3D spatial ? spatial.Transform * view._skeletonInBody : view._skeletonInBody;
         }
+        // A1577: the shared paint of body and clothing - a worn thing colours the top (region_top) while it is worn.
+        view._paint = figure.Body.MaterialOverride as ShaderMaterial;
+        view._topColor = spec.Top;
         if (figures.Silhouette.Enabled && figure.Body.MaterialOverride is { } material)
         {
             // Behind a tree, rock or object the figure shows as a calm silhouette in its colour (W1689).
@@ -181,7 +237,9 @@ public partial class FigureView : Node3D
     {
         ArgumentNullException.ThrowIfNull(inhabitant);
         var figures = _shared.Figures;
-        var to = new Point3(inhabitant.Position.X, _ground(inhabitant.Position.X, inhabitant.Position.Z), inhabitant.Position.Z);
+        // A1385 (D1105 H3b): up in a tree the figure is drawn at the height it climbed (the core's ClimbedCm).
+        var up = (inhabitant.ClimbedCm ?? 0) / 100.0;
+        var to = new Point3(inhabitant.Position.X, _ground(inhabitant.Position.X, inhabitant.Position.Z) + up, inhabitant.Position.Z);
         if (place)
         {
             _motion.Place(to);
@@ -189,7 +247,7 @@ public partial class FigureView : Node3D
         }
         else
         {
-            _motion.Retarget(to, Math.Max(1, ticks), _shared.GameSecondsPerTick, _shared.RealSecondsPerTick, figures.WalkMinStepM);
+            _motion.Retarget(to, Math.Max(1, ticks), _shared.GameSecondsPerTick, _shared.RealSecondsPerTick, figures.WalkMinStepM, inhabitant.GivingWay);
         }
 
         var chooser = _shared.Chooser;
@@ -211,11 +269,42 @@ public partial class FigureView : Node3D
             : null;
         _cadence.Want(chooser, inhabitant.Action, moving, _shared.Values, target, conversation, Time.GetTicksMsec() / 1000.0, reach);
         _gestureWanted = GestureCadence.Choose(figures.Gestures, inhabitant.Action, reach);
-        _thinking.Visible = ThinkingDots.Shown(inhabitant.OpenQuestionIds.Count);
+        // A1729 (A1379 rest): how warm it feels shows when no action's gesture does (cold: arms to the body, a shiver).
+        _comfortLook = GestureCadence.ForComfort(figures.Comfort, figures.Gestures, inhabitant.ComfortLevel);
+        // A1785 (B2823): what it carries sits in its hands - drawn here, not on the ground by the object view.
+        Carry(inhabitant.Held is { } held ? objects?.FirstOrDefault(o => o.Id == held)?.TypeId : null, figures);
+        (_moods, _needs) = (inhabitant.Moods, inhabitant.Needs);
         _gait = inhabitant.Gait;
         _to = to;
         _standsIdle = chooser.StandsIdle(inhabitant.Action);
         Show(_cadence.Update(Time.GetTicksMsec() / 1000.0, (long)Engine.GetProcessFrames(), _shared.Gate));
+        // After the pose (D1112 #8): a figure lying asleep shows no thinking dots.
+        // A1788: the dots only while just the effect is open; a puzzling question shows the screen's one "?" (no dots beside it).
+        var mark = ThinkingDots.Mark(inhabitant.OpenQuestionIds.Count, inhabitant.PuzzlingQuestionIds.Count, _lying);
+        _thinking.Visible = mark == HeadMark.Dots;
+        foreach (var dot in _dots)
+        {
+            dot.Visible = mark == HeadMark.Dots;
+        }
+
+
+        // A1577 (K4): what it wears shows in the colour of its top; taken off, the outfit's own colour is back.
+        var worn = inhabitant.Worn is { } wornId ? _shared.WornColor?.Invoke(wornId) : null;
+        _moodFace = GlassWorld.Presentation.World.MoodFace.For(figures.MoodFaces, inhabitant.Moods, _moodFace, figures.MoodFaceHold ?? 0);
+
+        // A1385 (B5-8): wet clothes and hair look darker, in steps of the wetness (BodySystem).
+        var wetShade = GlassWorld.Presentation.World.BareGround.WetShade(figures.WetShade, inhabitant.WetPermille);
+        if (wetShade != _wetShown && _paint is not null)
+        {
+            _paint.SetShaderParameter("wet_shade", (float)wetShade);
+            _wetShown = wetShade;
+        }
+
+        if (worn != _wornShown && _paint is not null)
+        {
+            _paint.SetShaderParameter("region_top", Color.FromHtml(worn ?? _topColor));
+            _wornShown = worn;
+        }
         if (place)
         {
             // Placed (after a warm-up, a load) it lies or stands at once, without the way there.
@@ -373,6 +462,12 @@ public partial class FigureView : Node3D
         if (_shownPose.Length > 0)
         {
             var clip = _cadence.Update(Time.GetTicksMsec() / 1000.0, (long)Engine.GetProcessFrames(), _shared.Gate);
+            if (ClipForShots is { } forced && !clip.Walking)
+            {
+                // Check runs only (A1466): a chosen clip instead of what the cadence shows, standing where it is.
+                clip = new FigureClip(_shared.Chooser.ForClip(forced), Walking: false, clip.Missing);
+            }
+
             if (PoseCadence.PoseKey(clip, _shared.Figures.Lying) != _shownPose)
             {
                 Show(clip);
@@ -406,7 +501,14 @@ public partial class FigureView : Node3D
             _lieSeconds = LyingPose.Advance(lying, _lieSeconds, _lying, delta);
         }
 
-        _knees.Watching = _lying || _lieSeconds > 0;
+        // A1466: sitting on the ground the body is fitted too - its watched bones (hips with their radius) never below it.
+        var groundSeated = !_lying && _lieSeconds <= 0 && !_lastSeat.OnSeat && _seatShare > 0;
+        if (!groundSeated)
+        {
+            GroundSeatClearance = null;
+        }
+
+        _knees.Watching = _lying || _lieSeconds > 0 || groundSeated;
         if (_lieSeconds > 0)
         {
             var stage = LyingPose.Stage(lying, _lieSeconds, _lying);
@@ -428,14 +530,42 @@ public partial class FigureView : Node3D
                 _body.Transform = new Transform3D(BodyBasis(), _bodyPosition);
                 _laid = false;
             }
+
+            if (groundSeated && _knees.Noted)
+            {
+                // A1466 (#196): the ground seat lowers the clip's chair height, which puts the hip joint on the ground and
+                // the seat of the body 10-20 cm into it. Lifted as far as its lowest watched bone needs (the lying fit's
+                // points and radii from the data), so it sits on the ground on any body (A1436) and any slope.
+                var yaw = new Basis(Vector3.Up, (float)_motion.Yaw);
+                WatchedPoints(lying, new Transform3D(yaw * _body.Transform.Basis, yaw * _body.Transform.Origin));
+                y += (float)LyingPose.Lift(_bodyPoints, x, y, z, _groundM);
+                GroundSeatClearance = LyingPose.Clearance(new LyingFit(new Point3(0, 1, 0), y), _bodyPoints, x, z, _groundM);
+            }
         }
 
         Position = new Vector3((float)x, y, (float)z);
         _knees.Share = (float)knees;
         _knees.HipShare = (float)hips;
 
+        // A1732 (B2716): what it feels shows over the action - an event's short expression, else a mood or need.
+        _expressions ??= _shared.Expressions is { } expressionData ? new ExpressionLayer(expressionData, figures.Gestures) : null;
+        _expressionShown = !_lying && _lieSeconds <= 0 ? _expressions?.Update(delta, _moods, _needs) : null;
         HearAndAnswer(delta, figures.Greeting);
-        _gestures?.Update(delta, _actionShown && !_lying && _lieSeconds <= 0 ? _gestureWanted : null);
+        var still = !_lying && _lieSeconds <= 0;
+        var actionGesture = _actionShown && still ? _gestureWanted : null;
+        // A1729: the comfort gesture only while it stands idle or walks - never over an action, never lying.
+        // A1785: carrying holds the arms over every other gesture but an action's own.
+        _gestures?.Update(delta, actionGesture ?? (still && _carryGesture is not null ? _carryGesture : !_actionShown && still ? _expressionShown?.Gesture ?? _comfortLook.Gesture : null));
+
+        // A1729: a slight sideways shiver of the body while it is cold; back in its place once it stops.
+        _shiverSeconds += delta;
+        var shiver = still && !_laid ? GestureCadence.ShiverAt(_comfortLook, _shiverSeconds, _bodyScale.X) : 0;
+        if (shiver != 0 || _shivering)
+        {
+            _body.Position = _bodyPosition + new Vector3((float)shiver, 0, 0);
+            _shivering = shiver != 0;
+        }
+
         Rotation = new Vector3(0, (float)_motion.Yaw, 0);
         if (_thinking.Visible)
         {
@@ -509,6 +639,7 @@ public partial class FigureView : Node3D
         _expressLeft = Math.Max(0, _expressLeft - delta);
         _waveLeft = Math.Max(0, _waveLeft - delta);
         _talkLeft = Math.Max(0, _talkLeft - delta);
+        _watchLeft = Math.Max(0, _watchLeft - delta);
         var ease = greeting.EasePerS;
         var looking = _lookLeft > 0 && GetViewport()?.GetCamera3D() is not null;
         if (looking)
@@ -523,10 +654,69 @@ public partial class FigureView : Node3D
             }
         }
 
+        // A1733: the voice first; otherwise it looks over at another's moment while awake (head and upper body only).
+        var watching = !looking && _watchLeft > 0 && !_lying && _lieSeconds <= 0 && _watched is not null && IsInstanceValid(_watched);
+        if (watching)
+        {
+            _lookAt.Target = _watched!.GlobalPosition;
+        }
+
         // Lying it keeps its arms down: no wave from the ground.
-        _lookAt.Weight = (float)GreetingReaction.Ease(_lookAt.Weight, looking ? 1 : 0, ease, delta);
+        _lookAt.Weight = (float)GreetingReaction.Ease(_lookAt.Weight, looking || watching ? 1 : 0, ease, delta);
         _wave.Weight = (float)GreetingReaction.Ease(_wave.Weight, _waveLeft > 0 && _lieSeconds <= 0 ? 1 : 0, ease, delta);
-        _face.Expression = _talkLeft > 0 ? "talk" : "neutral";
+        _face.Expression = _talkLeft > 0 ? "talk" : _expressionShown?.Face ?? "neutral";
+        // A1802: the face rests by the strongest mood; neutral while it lies asleep.
+        (_face.Rest, _face.RestWeight, _face.RestBrow) = _lieSeconds > 0 || _moodFace is not { } rest ? (null, 0f, null) : (rest.Face, (float)rest.Weight, rest.Brow);
+    }
+
+    /// <summary>A1785: the shape of an object type and its size factor (from the object view), set by the presenter.</summary>
+    public Func<string, (Mesh Mesh, Material Material, double SizeM)?>? ShapeOf { get; set; }
+
+    /// <summary>The type it carries now (checks), or null.</summary>
+    public string? CarriedType => _carriedType;
+
+    /// <summary>
+    /// A1785 (B2823): the carried thing in front of the body at the data's height and lie, turning with the body; the arms
+    /// hold it with a steady carry gesture. Changed only when another thing (or none) is carried.
+    /// </summary>
+    private void Carry(string? typeId, LookFigures figures)
+    {
+        if (string.Equals(typeId, _carriedType, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _carriedType = typeId;
+        _carried?.QueueFree();
+        _carried = null;
+        _carryGesture = null;
+        if (typeId is null || _shared.Carried is not { } data || ShapeOf?.Invoke(typeId) is not { } shape)
+        {
+            return;
+        }
+
+        var look = CarriedPose.For(data, typeId, _shared.PropertiesOf?.Invoke(typeId) ?? new HashSet<string>());
+        var turn = look.Lie switch
+        {
+            CarryWayLie.Across => new Basis(Vector3.Forward, Mathf.Pi / 2),
+            CarryWayLie.Slanted => new Basis(Vector3.Forward, Mathf.Pi / 4) * new Basis(Vector3.Right, -Mathf.Pi / 8),
+            _ => Basis.Identity,
+        };
+        // Under the figure's root, which carries the figure's own scale (review GW1 #500): height and distance are metres
+        // for size 1 times the figure's size, so divided by the root's scale; the thing keeps its size in the world.
+        var root = new Vector3(Math.Abs(_bodyScale.X), _bodyScale.Y, _bodyScale.Z);
+        var size = (float)shape.SizeM;
+        _carried = new MeshInstance3D
+        {
+            Name = "Carried",
+            Mesh = shape.Mesh,
+            MaterialOverride = shape.Material,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Transform = new Transform3D(turn.Scaled(new Vector3(size / root.X, size / root.Y, size / root.Z)), new Vector3(0, (float)(look.HeightM * _scale) / root.Y, (float)(look.ForwardM * _scale) / root.Z)),
+        };
+        _body.AddChild(_carried);
+        var gesture = CarriedPose.GestureOf(look);
+        _carryGesture = figures.Gestures?.FirstOrDefault(g => string.Equals(g.Id, gesture, StringComparison.Ordinal));
     }
 
     /// <summary>The see-through pass: drawn only where something in front hides the figure (W1689).</summary>
@@ -622,6 +812,7 @@ public partial class FigureView : Node3D
             };
             _thinking.AddChild(_dots[i]);
         }
+
     }
 
     private void BuildTree(Node3D root, AnimationPlayer player, AnimationLibrary library, double crossfade)

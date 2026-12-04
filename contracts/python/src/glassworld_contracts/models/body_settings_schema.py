@@ -3,9 +3,69 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from enum import StrEnum
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from . import common_schema
+
+
+class Wind(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    cool_tenth_c: int = Field(..., ge=0, le=300)
+    block_radius_cm: int = Field(..., ge=0, le=2000)
+
+
+class HeightByGripItem(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    grip_permille: int = Field(..., ge=0, le=1000)
+    height_cm: int = Field(..., ge=0, le=10000)
+
+
+class OthersWarmth(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    tenth_c: int = Field(..., ge=0, le=100)
+    radius_cm: int = Field(..., ge=0, le=1000)
+
+
+type CarryKg = Annotated[float, Field(..., gt=0.0, le=500.0)]
+
+
+class Contagion(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    radius_cm: int = Field(..., ge=0, le=5000)
+    chance_per_hour_permille: int = Field(..., ge=0, le=1000)
+
+
+type GaitPerHour = Annotated[int, Field(..., ge=0, le=100000)]
+
+
+type Events = Annotated[int, Field(..., ge=-1000, le=1000)]
+
+
+class HealthRules(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    recover_per_hour: int = Field(
+        ...,
+        description='Health that comes back per hour, permille of full.',
+        ge=0,
+        le=100000,
+    )
+    events: dict[common_schema.VocabId, Events] | None = Field(
+        None,
+        description='Change of health by an event of the inhabitant (vocabulary events), permille; e.g. slipped (a fall, D1105 H3b). Complaints come with A1381 (GW4).',
+    )
 
 
 class BodyDryingBand(BaseModel):
@@ -21,6 +81,269 @@ class BodyDryingBand(BaseModel):
     )
 
 
+class Felt(StrEnum):
+    warmth = 'warmth'
+    kept_dry = 'kept_dry'
+
+
+class Climbing(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    action: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    min_grip_permille: int = Field(..., ge=0, le=1000)
+    height_by_grip: list[HeightByGripItem] = Field(..., max_length=16, min_length=1)
+    slip_permille_per_m: int = Field(..., ge=0, le=1000)
+    up_minutes: int = Field(..., ge=1, le=1440)
+    stay_within_m: float = Field(
+        ...,
+        description='Farther than this from what it climbed, the climber is down again.',
+        ge=0.0,
+        le=100.0,
+    )
+    fright_mood: str | None = Field(
+        None,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    fright_delta: float | None = Field(None, ge=0.0, le=1.0)
+
+
+class Reflex(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    radius_cm: int = Field(..., ge=1, le=500)
+    step_back_cm: int = Field(..., ge=1, le=1000)
+    fear: float | None = Field(None, ge=0.0, le=1.0)
+    property: str | None = Field(
+        None,
+        description='The property the inhabitant learns from it; omitted = hot.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+
+
+class HoldWhile(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    need: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    below: float = Field(..., ge=0.0, le=1.0)
+
+
+class StaySheltered(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    leaving_factor_permille: int = Field(..., ge=0, le=1000)
+    in_precipitation: bool | None = None
+    at_levels: list[common_schema.VocabId] | None = Field(None, max_length=8)
+    holds_action: str | None = Field(
+        None,
+        description='A1793 (D1192 #7): this action on a thing under a shelter, done under the shelter, does not end while the rain or the cold of in_precipitation/at_levels lasts there, or while the need of hold_while is still below its line - one action instead of short pieces (no new start, no repetition count, one diary line). Absent = it ends after its duration as any action.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    hold_while: HoldWhile | None = Field(
+        None,
+        description='A need the shelter is taken for and its line: while the need is below it, the shelter holds too (feeling cool is not yet cold). Placeholder value.',
+    )
+    hold_while_needs_above: float | None = Field(
+        None,
+        description='It ends anyway once a need it does not serve falls below this value (hunger, thirst, sleep): then the inhabitant chooses again, and the leaving factor still weighs going out. Placeholder value.',
+        ge=0.0,
+        le=1.0,
+    )
+
+
+class OnEvent(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    event: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    action: common_schema.VocabId | None = None
+    target_property: common_schema.VocabId | None = None
+    chance_permille: int = Field(..., ge=0, le=1000)
+
+
+class OnNeedItem(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    need: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    below: float = Field(..., ge=0.0, le=1.0)
+    chance_per_hour_permille: int = Field(..., ge=0, le=1000)
+
+
+class GrowsFrom(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    condition: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    after_hours: int = Field(..., ge=0, le=2000)
+    chance_per_hour_permille: int = Field(..., ge=0, le=1000)
+
+
+class Heal(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    rest_permille: int = Field(
+        ...,
+        description='Added while resting: asleep, doing nothing, or doing one of rest_actions (review GW4 #597).',
+        ge=0,
+        le=10000,
+    )
+    rest_actions: list[common_schema.VocabId] | None = Field(
+        None,
+        description='Actions that count as rest (e.g. idle); absent = only asleep or doing nothing.',
+        max_length=16,
+    )
+    near_property: common_schema.VocabId | None = None
+    near_radius_cm: int | None = Field(None, ge=0, le=5000)
+    near_permille: int | None = Field(None, ge=0, le=10000)
+
+
+class BodyCondition(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(
+        ...,
+        description='Condition id (vocabulary condition).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    hours: int = Field(
+        ...,
+        description='How long its course runs at normal pace, in game hours.',
+        ge=1,
+        le=2000,
+    )
+    health_per_hour: int = Field(
+        ...,
+        description='Health change per hour while it lasts, permille (negative = it costs).',
+        ge=-1000,
+        le=1000,
+    )
+    severity: float = Field(
+        ...,
+        description='How strongly it is felt (FeltCondition.severity).',
+        ge=0.0,
+        le=1.0,
+    )
+    on_events: list[OnEvent] | None = Field(
+        None,
+        description="It may begin after an event of the inhabitant: the event kind, optionally the action and a property of the target's type (world truth), with a chance in permille.",
+        max_length=16,
+    )
+    on_need: list[OnNeedItem] | None = Field(
+        None,
+        description='It may begin while a need stays below a level (cold and wet), with a chance per game hour in permille.',
+        max_length=16,
+    )
+    grows_from: GrowsFrom | None = Field(
+        None,
+        description='It may grow out of another complaint held for at least after_hours, with a chance per game hour (a cold becomes a fever).',
+    )
+    contagion: Contagion | None = Field(
+        None,
+        description='It may pass to someone within radius_cm of one who has it, with a chance per game hour and person.',
+    )
+    heal: Heal | None = Field(
+        None,
+        description='What speeds the course (truth the inhabitants find out themselves): resting or asleep, and a thing with near_property within near_radius_cm. Each adds permille to the pace (1000 = twice as fast).',
+    )
+
+
+class StaminaRules(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    gait_per_hour: dict[common_schema.VocabId, GaitPerHour] = Field(
+        ...,
+        description='Stamina used per hour of walking by gait id (behaviour/gaits.json), permille of full. A gait not named uses none.',
+    )
+    load_per_hour: int = Field(
+        ...,
+        description='Added per hour of walking at a full load (load share 1), scaled by the load share squared.',
+        ge=0,
+        le=100000,
+    )
+    recover_rest_per_hour: int = Field(
+        ...,
+        description='Comes back per hour while not walking and awake.',
+        ge=0,
+        le=100000,
+    )
+    recover_sleep_per_hour: int = Field(
+        ..., description='Comes back per hour asleep.', ge=0, le=100000
+    )
+    sleep_need: str = Field(
+        ...,
+        description='The need whose level lowers the cap (inhabitants/model.json).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    cap_sleep_permille: int = Field(
+        ...,
+        description='Cap = 1000 - this x (1 - sleep need) - cap_health_permille x (1 - health).',
+        ge=0,
+        le=1000,
+    )
+    cap_health_permille: int = Field(
+        ..., description='See cap_sleep_permille.', ge=0, le=1000
+    )
+
+
+class BodyWorn(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    property: str = Field(
+        ...,
+        description='True property of the worn thing that keeps warm.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    warm_tenth_c: int = Field(
+        ..., description='Tenths of a degree the wearer feels warmer.', ge=0, le=300
+    )
+    up_to_tenth_c: int | None = Field(
+        None,
+        description='Review GW1 #436: the worn thing keeps warm only while the air and sun its wearer feels without it are below this (tenths of a degree) - on a hot day it adds nothing. Omitted = always.',
+        ge=-500,
+        le=600,
+    )
+
+
 class BodyWetness(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -30,6 +353,12 @@ class BodyWetness(BaseModel):
         description='How fast rain wets an inhabitant out in the open, in permille of fully wet per game hour.',
         ge=0,
         le=100000,
+    )
+    in_water_per_hour: int | None = Field(
+        None,
+        description='How fast standing or wading in water (a map cell with water: lake, stream, shallow sea) wets an inhabitant, in permille of fully wet per game hour; sheltering does not help (A1793, Marcel 15a). Omitted = water does not wet. Placeholder value.',
+        ge=0,
+        le=1000000,
     )
     drying: list[BodyDryingBand] = Field(
         ...,
@@ -42,6 +371,12 @@ class BodyWetness(BaseModel):
         description="Extra drying at full wind, in permille of the band's rate.",
         ge=0,
         le=5000,
+    )
+    wet_from_permille: int | None = Field(
+        None,
+        description='From this wetness on an inhabitant counts as wet in its request to the AI (environment.wet). Omitted = 1.',
+        ge=1,
+        le=1000,
     )
     cool_tenth_c: int = Field(
         ...,
@@ -57,6 +392,93 @@ class BodyWetness(BaseModel):
     )
     shelter_radius_cm: int = Field(
         ..., description='How near such a thing must be.', ge=0, le=2000
+    )
+    shelter_still_air_tenth_c: int | None = Field(
+        None,
+        description='How much warmer it feels under such a shelter, where the air stands still, in tenths of a degree (A1793, B2840). Omitted = no difference.',
+        ge=0,
+        le=200,
+    )
+
+
+class FromComfortItem(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    level: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    felt: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+
+
+class BodyFeltPlaces(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    cell_m: int = Field(
+        ...,
+        description='Size of a place: a grid square of this many metres (floor of the position).',
+        ge=1,
+        le=200,
+    )
+    max: int = Field(
+        ...,
+        description='Places remembered per inhabitant; beyond it the oldest is forgotten (ties by place).',
+        ge=0,
+        le=256,
+    )
+    forget_hours: int = Field(
+        ...,
+        description='A remembered feeling is forgotten after this many game hours.',
+        ge=1,
+        le=100000,
+    )
+    from_comfort: list[FromComfortItem] = Field(
+        ...,
+        description='Which feeling (vocabulary felt) a comfort level gives.',
+        max_length=8,
+    )
+    wet: str | None = Field(
+        None,
+        description='The feeling while it is wet there (before the comfort level); omitted = none.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    kept_dry: str | None = Field(
+        None,
+        description='The feeling when a thing there kept it dry in the rain (before everything else); omitted = none.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+
+
+class BodyExperience(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    felt: Felt = Field(
+        ...,
+        description='warmth: a thing near warms the inhabitant by at least min_tenth_c; kept_dry: in the rain a thing near keeps it dry.',
+    )
+    property: str = Field(
+        ...,
+        description='The property it finds out about the thing (its truth, as the world has it).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    min_tenth_c: int | None = Field(
+        None,
+        description='warmth: how much warmer at least, in tenths of a degree.',
+        ge=0,
+        le=500,
     )
 
 
@@ -119,6 +541,39 @@ class SunPosition(BaseModel):
     )
 
 
+class BodyStores(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    enabled: bool = Field(
+        ...,
+        description='The switch of the new body layer (D1203 v3 section 5, stage 2). Off: nothing of this block is in the world.',
+    )
+    stamina: StaminaRules
+    health: HealthRules
+    carry_kg: dict[common_schema.VocabId, CarryKg] = Field(
+        ...,
+        description='Carrying strength by life phase (content/life/aging.json phase ids), in kg (E10).',
+    )
+    default_carry_kg: float = Field(
+        ...,
+        description='Carrying strength without a life phase, in kg.',
+        gt=0.0,
+        le=500.0,
+    )
+    lift_max_share: float | None = Field(
+        None,
+        description='A1816 E10: an action that takes a thing into the hand fails (too_heavy) when its weight is more than this share of the carrying strength. Absent = no limit.',
+        gt=0.0,
+        le=10.0,
+    )
+    conditions: list[BodyCondition] | None = Field(
+        None,
+        description='A1816 step 2 (B5 R23, A1381): complaints (vocabulary condition) - how they begin, run, cost health and heal. Chances are rolled from the seed. Absent = none. Placeholder values (TL).',
+        max_length=32,
+    )
+
+
 class BodySun(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -146,6 +601,49 @@ class BodySettings(BaseModel):
     )
     wetness: BodyWetness
     sun: BodySun
+    wind: Wind | None = Field(
+        None,
+        description='B5 R4: wind feels colder (at full wind cool_tenth_c), less where a thing with wind_block_permille stands within block_radius_cm. Absent = wind is not felt.',
+    )
+    climbing: Climbing | None = Field(
+        None,
+        description="D1105 H3b: climbing what gives grip (a thing with grip_permille and shade_height_cm). The action climbs the thing itself or, aimed at a thing up high, the nearest plant of the kind it grows on (spawn data). Below min_grip_permille the try fails honestly (out_of_reach, too_smooth). The height reached comes from height_by_grip (linear between its points), at most the thing's height; while the climber stays within stay_within_m of it (up_minutes at most) its reach grows by that height, for that thing and what grows on it. Above the reach height every metre adds slip_permille_per_m to the chance of slipping (stream body/<inhabitant>): it slides gently down (event slipped) with a fright (mood + delta), never hurt. Absent = nobody climbs.",
+    )
+    stores: BodyStores | None = Field(
+        None,
+        description="A1816 (D1203 v3 layer 2, E10, E13; A1799 D1236): the body's stores behind a switch. Stamina falls while walking (by gait, and by the load carried: weight over the carrying strength of the life phase, squared) and comes back at rest and asleep up to a cap that sinks with the sleep need and with health (D1202). Health changes by the events named in the data and comes back slowly. enabled false = the stores are not in the world (hashes unchanged). Placeholder values (TL).",
+    )
+    reflex: Reflex | None = Field(
+        None,
+        description='A1731 (B2716 1): a reflex from the world, without AI - an inhabitant closer than radius_cm to something that gives off heat (a burning fire, a spark) steps back at once to step_back_cm from it, reports flinched (for the gesture), feels fear by the data and knows at once that the thing is hot (the experience of the warmth, without waiting). Gentle: no injury is shown (B2466). Absent = no reflex. Placeholder values.',
+    )
+    stay_sheltered: StaySheltered | None = Field(
+        None,
+        description='A1744 (B2790 b): whoever is under a shelter (wetness.shelter_property within shelter_radius_cm) while precipitation falls there (in_precipitation) or while it feels one of at_levels (comfort levels) weighs what leads out of the shelter by leaving_factor_permille - a thing, a person or a walk outside; what stays inside keeps its weight. A weight, never a ban. Absent = no difference.',
+    )
+    others_warmth: OthersWarmth | None = Field(
+        None,
+        description='B5 R4: the body warmth of other inhabitants near, each warming by tenth_c at its place, falling off linearly to nothing at radius_cm. Absent = none.',
+    )
+    experiences: list[BodyExperience] | None = Field(
+        None,
+        description="B5 R37: what an inhabitant finds out from what it feels near a thing - a belief with source experienced about the thing's TRUE property, by the one path of experience (B2672 F8). Nowhere a rule like 'cold -> seek fire': only what was felt near what.",
+        max_length=16,
+    )
+    felt_places: BodyFeltPlaces | None = Field(
+        None,
+        description='B5 R32 (D1099): the inhabitant remembers how a place felt - the latest feeling per grid square, a few places, forgotten after a while. Absent = no such memory.',
+    )
+    experience_every_minutes: int | None = Field(
+        None,
+        description='How often, in game minutes, what is felt near things is taken in.',
+        ge=1,
+        le=1440,
+    )
+    worn: BodyWorn | None = Field(
+        None,
+        description='K4 (B2752): a worn thing with this true property adds warmth to the air its wearer feels (tenths of a degree). Warmth only through the material, never through the function.',
+    )
     cover: list[BodyCover] | None = Field(
         None,
         description='How much a shade caster covers, by type and season (TL #25357: a broad-leaved tree in winter little): it dims the sun in its shade and the rain under its crown. A caster or season not listed covers fully (1000).',

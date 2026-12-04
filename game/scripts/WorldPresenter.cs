@@ -29,6 +29,12 @@ public partial class WorldPresenter : Node3D
     private readonly Dictionary<string, double> _speechUntil = new(StringComparer.Ordinal);
     private AiServiceProcess? _service;
     private HttpDecisionPort? _livePort;
+
+    // A1719 (B2767): the technical run trace next to the save, or null (data switched off, no save path).
+    private RunTraceWriter? _trace;
+
+    /// <summary>A1719: the run trace of the shown world, or null (e.g. for the sound director's sound lines, Note).</summary>
+    public RunTraceWriter? Trace => _trace;
     private HttpConversationPort? _conversationPort;
     private HttpJobPort? _jobPort;
     private HttpHelpPort? _helpPort;
@@ -41,6 +47,8 @@ public partial class WorldPresenter : Node3D
     private int _objectCount = -1;
     private double _accumulator;
     private string? _askedLocale;
+    private int _sentSpeed = 1;
+    private string? _sentFollowed;
 
     /// <summary>Help suggestions from the AI (A1341); null without the live service (the window uses the data).</summary>
     public HttpHelpPort? HelpPort => _helpPort;
@@ -70,6 +78,9 @@ public partial class WorldPresenter : Node3D
     /// <summary>Save game of the running world (null = not saved, e.g. smoke runs).</summary>
     public string? SavePath { get; private set; }
 
+    /// <summary>A1749: when the world saves itself (settings 'Spiel'); every game day by default.</summary>
+    public static string AutoSaveMode { get; set; } = GlassWorld.Presentation.Ui.GameOptions.AutoSaveDay;
+
     /// <summary>Raised after a successful autosave at the day boundary (a calm notice, test feedback F5287).</summary>
     public event Action? AutoSaved;
 
@@ -97,6 +108,30 @@ public partial class WorldPresenter : Node3D
     /// <summary>State hash right after restoring, before open questions are sent again (save/load check).</summary>
     public string? HashAtLoad { get; private set; }
 
+    /// <summary>
+    /// The start population for tours and measurements (<c>--inhabitants=N</c> after <c>--</c>; B2749: the click tour
+    /// with 50 inhabitants; debug builds only, like <c>--load-save</c>, review GW3 #454); null = the data's start
+    /// inhabitants, as every game starts.
+    /// </summary>
+    private static int? StartInhabitants()
+    {
+        const string prefix = "--inhabitants=";
+        if (!OS.IsDebugBuild())
+        {
+            return null;
+        }
+
+        foreach (var arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg.StartsWith(prefix, StringComparison.Ordinal) && int.TryParse(arg[prefix.Length..], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var count) && count > 0)
+            {
+                return count;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Builds the placeholder start world for a seed and creates the visuals (no save game).</summary>
     public void Start(string contentDirectory, ulong seed) => CreateWorld(contentDirectory, seed, null, null);
 
@@ -111,7 +146,9 @@ public partial class WorldPresenter : Node3D
     /// <param name="startFavor">Start favour chosen in the new-world form (null = default of the data).</param>
     /// <param name="savePath">Save game, or null for an unsaved world.</param>
     /// <param name="climate">Climate chosen in the new-world form (B5 R1, B2676); null = the preset's climate.</param>
-    public void CreateWorld(string contentDirectory, ulong seed, int? startFavor, string? savePath, string? climate = null)
+    /// <param name="spec">A1768 (B2805): every value of the new-world form, kept in the save; its grid size goes to the generator.</param>
+    /// <param name="island">A1771: the island the new-world window's preview showed (taken over if it fits), or null.</param>
+    public void CreateWorld(string contentDirectory, ulong seed, int? startFavor, string? savePath, string? climate = null, Simulation.State.WorldSpec? spec = null, Simulation.Map.PreviewIsland? island = null)
     {
         _contentDirectory = contentDirectory;
         var look = ReadLook(contentDirectory);
@@ -125,7 +162,7 @@ public partial class WorldPresenter : Node3D
         SimulationHost Make(WorldLookMode m)
         {
             var made = m == WorldLookMode.Island
-                ? SimulationHost.CreateGeneratedWorld(contentDirectory, seed, port, UiLocale(), look.IslandPreset, _jobPort, HostOptions() with { Climate = climate })
+                ? SimulationHost.CreateGeneratedWorld(contentDirectory, seed, port, UiLocale(), look.IslandPreset, _jobPort, HostOptions() with { Climate = climate, GridCells = spec?.GridCells, ResourceFactor = spec?.ResourceFactor, StartPairs = spec?.StartPairs, TerrainFactor = spec?.TerrainFactor, ClusterFactor = spec?.ClusterFactor, Spec = spec, Island = island }, StartInhabitants())
                 : SimulationHost.CreatePlaceholderWorld(contentDirectory, seed, port, UiLocale(), _jobPort, HostOptions());
             if (startFavor is { } favor)
             {
@@ -275,40 +312,69 @@ public partial class WorldPresenter : Node3D
         _host = host;
         SavePath = savePath;
         _askedLocale = host.DisplayLocale;
+        _sentSpeed = host.Pace.Speed;
+        _sentFollowed = host.Pace.FollowedId;
 
         // Talking (B6 R13): only the live service answers. Without it (routine mode, or the service
         // failed to start) nothing answers and the core gives the calm "no answer" with the favour back
         // (R16, review GW1 #131) - never made-up mock words in front of the player.
         host.Conversation.Port = _conversationPort;
+        // A1719 (B2767): the run trace reads along; one that cannot start is no reason to stop the game.
+        // A1787 part 2 (Marcel W2246): in the game's log folder, one folder per world - it outlives the world folder.
+        if (savePath is not null && Path.GetDirectoryName(savePath) is { Length: > 0 })
+        {
+            try
+            {
+                _trace = RunTraceWriter.Start(host, GameData.LogsFor(savePath), _contentDirectory);
+                if (_trace is not null)
+                {
+                    _trace.Failed += e => GD.PushWarning($"RUN_TRACE_OFF {e.GetType().Name}: {e.Message}");
+                }
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                GD.PushWarning($"RUN_TRACE_FAILED {e.GetType().Name}: {e.Message}");
+            }
+        }
+
         if (savePath is not null)
         {
-            // Autosave every game day (B2487). Like AutoSaver, but a failure must not escape into
-            // World.Step: it would cost the remaining ticks of the frame and the player would not know.
+            // Autosave every game day (B2487) - or when the compute night begins, or not at all (A1749, the player's
+            // choice). Like AutoSaver, but a failure must not escape into World.Step: it would cost the remaining ticks
+            // of the frame and the player would not know.
+            var wasNight = host.Inventions.IsComputeNight == true;
             host.World.BoundaryReached += (_, boundary) =>
             {
+                var night = host.Inventions.IsComputeNight == true;
+                var nightBegan = night && !wasNight;
+                wasNight = night;
+                if (GlassWorld.Presentation.Ui.GameOptions.SavesNow(AutoSaveMode, boundary == TimeBoundary.Day, nightBegan))
+                {
+                    try
+                    {
+                        Save();
+                        AutoSaved?.Invoke();
+                    }
+                    catch (Exception e) when (e is not OutOfMemoryException)
+                    {
+                        GD.PushWarning($"SAVE_FAILED autosave {e.GetType().Name}: {e.Message}");
+                        SaveFailed?.Invoke(e);
+                    }
+                }
+
+                // The learning log is written at every new game day, whatever the autosave mode (review GW3 #536).
                 if (boundary != TimeBoundary.Day)
                 {
                     return;
                 }
 
-                try
-                {
-                    Save();
-                    AutoSaved?.Invoke();
-                }
-                catch (Exception e) when (e is not OutOfMemoryException)
-                {
-                    GD.PushWarning($"SAVE_FAILED autosave {e.GetType().Name}: {e.Message}");
-                    SaveFailed?.Invoke(e);
-                }
-
-                // A1620 (B2685): the learning log of the finished day, next to the save (GW3 #23238). Its own
+                // A1620 (B2685): the learning log of the finished day, with the world's logs (A1787 part 2). Its own
                 // try (review GW3 #353): a log that cannot be written is no failed save and never reaches World.Step.
                 try
                 {
-                    if (Path.GetDirectoryName(SavePath) is { Length: > 0 } worldFolder)
+                    if (SavePath is { Length: > 0 } save && Path.GetDirectoryName(save) is { Length: > 0 })
                     {
-                        LearningLogWriter.WriteFinishedDays(host, worldFolder, _contentDirectory);
+                        LearningLogWriter.WriteFinishedDays(host, GameData.LogsFor(save), _contentDirectory);
                     }
                 }
                 catch (Exception e) when (e is not OutOfMemoryException)
@@ -376,6 +442,34 @@ public partial class WorldPresenter : Node3D
         _host.Decisions.Submit(new PlayerCommand(DecisionsSystem.SetDisplayLocale, null) { Text = locale });
     }
 
+    /// <summary>
+    /// A1587 (B2804): the core learns the game's speed and whom the camera follows as logged commands, so it can pace
+    /// the AI by them and a replay does the same. Sent when they change; a pause and speeds the data do not offer
+    /// (screenshot runs) are not sent - the core keeps the last speed.
+    /// </summary>
+    private void FollowPace()
+    {
+        if (_host is null)
+        {
+            return;
+        }
+
+        var speed = (int)Math.Round(Speed);
+        if (speed != _sentSpeed && Math.Abs(Speed - speed) < 1e-9
+            && (speed == 1 || _host.World.Calendar.Settings.FastForwardFactors.Contains(speed)))
+        {
+            _sentSpeed = speed;
+            _host.Decisions.Submit(new PlayerCommand(AiPace.SetSpeed, null) { Amount = speed });
+        }
+
+        var followed = _rig?.FollowedId;
+        if (!string.Equals(followed, _sentFollowed, StringComparison.Ordinal))
+        {
+            _sentFollowed = followed;
+            _host.Decisions.Submit(new PlayerCommand(AiPace.SetFollowed, followed));
+        }
+    }
+
     /// <inheritdoc/>
     public override void _Process(double delta)
     {
@@ -385,6 +479,7 @@ public partial class WorldPresenter : Node3D
         }
 
         FollowUiLanguage();
+        FollowPace();
         var calendar = _host.World.Calendar;
         _accumulator += delta * Speed / calendar.RealSecondsPerTickAtNormalSpeed;
         var ticks = Math.Min((long)_accumulator, calendar.Settings.MaxTicksPerFrame);
@@ -421,6 +516,8 @@ public partial class WorldPresenter : Node3D
     public override void _ExitTree()
     {
         RestoreScene();
+        _trace?.Dispose();
+        _trace = null;
         _livePort?.Dispose();
         _conversationPort?.Dispose();
         _jobPort?.Dispose();
@@ -440,7 +537,11 @@ public partial class WorldPresenter : Node3D
 
     private IDecisionPort CreatePort(string contentDirectory)
     {
-        if (!string.Equals(System.Environment.GetEnvironmentVariable("GLASSWORLD_AI"), "live", StringComparison.Ordinal))
+        // A1421 (B10-S2): a release carries the service next to the game (embedded Python); then the AI is live unless
+        // GLASSWORLD_AI says otherwise. Without a package only GLASSWORLD_AI=live starts it (development, test packages).
+        var mode = System.Environment.GetEnvironmentVariable("GLASSWORLD_AI");
+        var package = OS.HasFeature("editor") ? null : LocalAiService.PackagedService(Path.GetDirectoryName(OS.GetExecutablePath()) ?? string.Empty);
+        if (package is null ? !string.Equals(mode, "live", StringComparison.Ordinal) : string.Equals(mode, "mock", StringComparison.Ordinal))
         {
             return MockDecisionPort.FromContent(contentDirectory);
         }
@@ -452,7 +553,22 @@ public partial class WorldPresenter : Node3D
         var repository = LocalAiService.RepositoryRoot(ContentLocator.Variant is null ? contentDirectory : ContentLocator.RealContentDirectory(), System.Environment.GetEnvironmentVariable(LocalAiService.RootVariable));
         try
         {
-            _service = LocalAiService.Start(repository, System.IO.Path.Combine(OS.GetUserDataDir(), "ai-service"));
+            if (package is not null)
+            {
+                // The game looks for the made sounds and pictures where the packaged service writes them.
+                foreach (var (name, folder) in LocalAiService.PackagedFolders(GameData.At("ai-service")))
+                {
+                    System.Environment.SetEnvironmentVariable(name, folder);
+                }
+
+                _service = LocalAiService.StartPackaged(package, GameData.At("ai-service"), Path.Combine(GameData.Logs, "ki"));
+                GD.Print($"AI_SERVICE packaged {package}");
+            }
+            else
+            {
+                _service = LocalAiService.Start(repository, GameData.At("ai-service"), Path.Combine(GameData.Logs, "ki"));
+            }
+
             if (_service.StaleKilled is { } stale)
             {
                 GD.Print($"AI_SERVICE ended leftover service from an earlier session (pid {stale})");
@@ -517,6 +633,26 @@ public partial class WorldPresenter : Node3D
         });
     }
 
+    /// <summary>Whether an inhabitant's figure lies now (island figures; the placeholder world has none lying).</summary>
+    internal bool LiesNow(string inhabitantId) =>
+        _islandNodes.TryGetValue(inhabitantId, out var node) && node is GlassWorld.Game.World.FigureView { Lying: true };
+
+    /// <summary>A1466 check runs: how far a figure sitting on the ground sits above it (m), or null when it does not sit there.</summary>
+    internal double? GroundSeatClearance(string inhabitantId) =>
+        _islandNodes.TryGetValue(inhabitantId, out var node) && node is GlassWorld.Game.World.FigureView figure ? figure.GroundSeatClearance : null;
+
+    /// <summary>A1466 check runs: the first seated clip of the figure data, or null.</summary>
+    internal string? SeatedClipForShots => _figuresLook?.Sitting.SeatedClips.FirstOrDefault();
+
+    /// <summary>A1466 check runs: makes a figure show a library clip instead of its own (null = its own again).</summary>
+    internal void ClipForShots(string inhabitantId, string? clipId)
+    {
+        if (_islandNodes.TryGetValue(inhabitantId, out var node) && node is GlassWorld.Game.World.FigureView figure)
+        {
+            figure.ClipForShots = clipId;
+        }
+    }
+
     private void ShowThoughts()
     {
         if (_host is null)
@@ -528,6 +664,19 @@ public partial class WorldPresenter : Node3D
         {
             _seenEvents = sequenced.Seq;
             var e = sequenced.Event;
+            MarkThing(e); // A1796: a thing just built gets a calm place mark
+            if (LiesNow(e.InhabitantId))
+            {
+                // D1112 #8: a figure lying asleep neither speaks nor thinks on screen (the core keeps sleepers quiet too, A1710).
+                continue;
+            }
+
+            // A1732 (B2716): the inhabitant's own moments may show on its body (cheering at an invention).
+            if (_islandFigures.TryGetValue(e.InhabitantId, out var expressing) && expressing.Express(e.Kind, e.Detail) is { } shown)
+            {
+                JoinInAround(e.InhabitantId, expressing, shown.Id);
+            }
+
             if (TalkBubble.For(e.Kind, e.Text, _look?.Labels.SpeechS ?? (ThoughtSeconds + 2)) is { } talk)
             {
                 // Talking (B6 R13): "..." while it thinks, then the answer or a question mark; the figures

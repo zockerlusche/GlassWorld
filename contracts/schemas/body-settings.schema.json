@@ -10,6 +10,87 @@
     "contract_version": { "$ref": "common.schema.json#/$defs/ContractVersion" },
     "wetness": { "$ref": "#/$defs/BodyWetness" },
     "sun": { "$ref": "#/$defs/BodySun" },
+    "wind": {
+      "description": "B5 R4: wind feels colder (at full wind cool_tenth_c), less where a thing with wind_block_permille stands within block_radius_cm. Absent = wind is not felt.",
+      "type": "object", "additionalProperties": false, "required": ["cool_tenth_c", "block_radius_cm"],
+      "properties": {
+        "cool_tenth_c": { "type": "integer", "minimum": 0, "maximum": 300 },
+        "block_radius_cm": { "type": "integer", "minimum": 0, "maximum": 2000 }
+      }
+    },
+    "climbing": {
+      "description": "D1105 H3b: climbing what gives grip (a thing with grip_permille and shade_height_cm). The action climbs the thing itself or, aimed at a thing up high, the nearest plant of the kind it grows on (spawn data). Below min_grip_permille the try fails honestly (out_of_reach, too_smooth). The height reached comes from height_by_grip (linear between its points), at most the thing's height; while the climber stays within stay_within_m of it (up_minutes at most) its reach grows by that height, for that thing and what grows on it. Above the reach height every metre adds slip_permille_per_m to the chance of slipping (stream body/<inhabitant>): it slides gently down (event slipped) with a fright (mood + delta), never hurt. Absent = nobody climbs.",
+      "type": "object", "additionalProperties": false,
+      "required": ["action", "min_grip_permille", "height_by_grip", "slip_permille_per_m", "up_minutes", "stay_within_m"],
+      "properties": {
+        "action": { "$ref": "common.schema.json#/$defs/VocabId" },
+        "min_grip_permille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "height_by_grip": {
+          "type": "array", "minItems": 1, "maxItems": 16,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["grip_permille", "height_cm"],
+            "properties": {
+              "grip_permille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+              "height_cm": { "type": "integer", "minimum": 0, "maximum": 10000 }
+            }
+          }
+        },
+        "slip_permille_per_m": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "up_minutes": { "type": "integer", "minimum": 1, "maximum": 1440 },
+        "stay_within_m": { "description": "Farther than this from what it climbed, the climber is down again.", "type": "number", "minimum": 0, "maximum": 100 },
+        "fright_mood": { "$ref": "common.schema.json#/$defs/VocabId" },
+        "fright_delta": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "stores": {
+      "description": "A1816 (D1203 v3 layer 2, E10, E13; A1799 D1236): the body's stores behind a switch. Stamina falls while walking (by gait, and by the load carried: weight over the carrying strength of the life phase, squared) and comes back at rest and asleep up to a cap that sinks with the sleep need and with health (D1202). Health changes by the events named in the data and comes back slowly. enabled false = the stores are not in the world (hashes unchanged). Placeholder values (TL).",
+      "$ref": "#/$defs/BodyStores"
+    },
+    "reflex": {
+      "description": "A1731 (B2716 1): a reflex from the world, without AI - an inhabitant closer than radius_cm to something that gives off heat (a burning fire, a spark) steps back at once to step_back_cm from it, reports flinched (for the gesture), feels fear by the data and knows at once that the thing is hot (the experience of the warmth, without waiting). Gentle: no injury is shown (B2466). Absent = no reflex. Placeholder values.",
+      "type": "object", "additionalProperties": false, "required": ["radius_cm", "step_back_cm"],
+      "properties": {
+        "radius_cm": { "type": "integer", "minimum": 1, "maximum": 500 },
+        "step_back_cm": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "fear": { "type": "number", "minimum": 0, "maximum": 1 },
+        "property": { "description": "The property the inhabitant learns from it; omitted = hot.", "$ref": "common.schema.json#/$defs/VocabId" }
+      }
+    },
+    "stay_sheltered": {
+      "description": "A1744 (B2790 b): whoever is under a shelter (wetness.shelter_property within shelter_radius_cm) while precipitation falls there (in_precipitation) or while it feels one of at_levels (comfort levels) weighs what leads out of the shelter by leaving_factor_permille - a thing, a person or a walk outside; what stays inside keeps its weight. A weight, never a ban. Absent = no difference.",
+      "type": "object", "additionalProperties": false, "required": ["leaving_factor_permille"],
+      "properties": {
+        "leaving_factor_permille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "in_precipitation": { "type": "boolean" },
+        "at_levels": { "type": "array", "maxItems": 8, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/VocabId" } },
+        "holds_action": { "description": "A1793 (D1192 #7): this action on a thing under a shelter, done under the shelter, does not end while the rain or the cold of in_precipitation/at_levels lasts there, or while the need of hold_while is still below its line - one action instead of short pieces (no new start, no repetition count, one diary line). Absent = it ends after its duration as any action.", "$ref": "common.schema.json#/$defs/VocabId" },
+        "hold_while": { "description": "A need the shelter is taken for and its line: while the need is below it, the shelter holds too (feeling cool is not yet cold). Placeholder value.", "type": "object", "additionalProperties": false, "required": ["need", "below"], "properties": { "need": { "$ref": "common.schema.json#/$defs/VocabId" }, "below": { "type": "number", "minimum": 0, "maximum": 1 } } },
+        "hold_while_needs_above": { "description": "It ends anyway once a need it does not serve falls below this value (hunger, thirst, sleep): then the inhabitant chooses again, and the leaving factor still weighs going out. Placeholder value.", "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "others_warmth": {
+      "description": "B5 R4: the body warmth of other inhabitants near, each warming by tenth_c at its place, falling off linearly to nothing at radius_cm. Absent = none.",
+      "type": "object", "additionalProperties": false, "required": ["tenth_c", "radius_cm"],
+      "properties": {
+        "tenth_c": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "radius_cm": { "type": "integer", "minimum": 0, "maximum": 1000 }
+      }
+    },
+    "experiences": {
+      "description": "B5 R37: what an inhabitant finds out from what it feels near a thing - a belief with source experienced about the thing's TRUE property, by the one path of experience (B2672 F8). Nowhere a rule like 'cold -> seek fire': only what was felt near what.",
+      "type": "array",
+      "maxItems": 16,
+      "items": { "$ref": "#/$defs/BodyExperience" }
+    },
+    "felt_places": {
+      "description": "B5 R32 (D1099): the inhabitant remembers how a place felt - the latest feeling per grid square, a few places, forgotten after a while. Absent = no such memory.",
+      "$ref": "#/$defs/BodyFeltPlaces"
+    },
+    "experience_every_minutes": { "type": "integer", "minimum": 1, "maximum": 1440, "description": "How often, in game minutes, what is felt near things is taken in." },
+    "worn": {
+      "description": "K4 (B2752): a worn thing with this true property adds warmth to the air its wearer feels (tenths of a degree). Warmth only through the material, never through the function.",
+      "$ref": "#/$defs/BodyWorn"
+    },
     "cover": {
       "description": "How much a shade caster covers, by type and season (TL #25357: a broad-leaved tree in winter little): it dims the sun in its shade and the rain under its crown. A caster or season not listed covers fully (1000).",
       "type": "array",
@@ -18,12 +99,148 @@
     }
   },
   "$defs": {
+    "BodyStores": {
+      "type": "object", "additionalProperties": false, "required": ["enabled", "stamina", "health", "carry_kg", "default_carry_kg"],
+      "properties": {
+        "enabled": { "description": "The switch of the new body layer (D1203 v3 section 5, stage 2). Off: nothing of this block is in the world.", "type": "boolean" },
+        "stamina": { "$ref": "#/$defs/StaminaRules" },
+        "health": { "$ref": "#/$defs/HealthRules" },
+        "carry_kg": {
+          "description": "Carrying strength by life phase (content/life/aging.json phase ids), in kg (E10).",
+          "type": "object", "propertyNames": { "$ref": "common.schema.json#/$defs/VocabId" },
+          "additionalProperties": { "type": "number", "exclusiveMinimum": 0, "maximum": 500 }
+        },
+        "default_carry_kg": { "description": "Carrying strength without a life phase, in kg.", "type": "number", "exclusiveMinimum": 0, "maximum": 500 },
+        "lift_max_share": { "description": "A1816 E10: an action that takes a thing into the hand fails (too_heavy) when its weight is more than this share of the carrying strength. Absent = no limit.", "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+        "conditions": {
+          "description": "A1816 step 2 (B5 R23, A1381): complaints (vocabulary condition) - how they begin, run, cost health and heal. Chances are rolled from the seed. Absent = none. Placeholder values (TL).",
+          "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/BodyCondition" }
+        }
+      }
+    },
+    "BodyCondition": {
+      "type": "object", "additionalProperties": false, "required": ["id", "hours", "health_per_hour", "severity"],
+      "properties": {
+        "id": { "description": "Condition id (vocabulary condition).", "$ref": "common.schema.json#/$defs/VocabId" },
+        "hours": { "description": "How long its course runs at normal pace, in game hours.", "type": "integer", "minimum": 1, "maximum": 2000 },
+        "health_per_hour": { "description": "Health change per hour while it lasts, permille (negative = it costs).", "type": "integer", "minimum": -1000, "maximum": 1000 },
+        "severity": { "description": "How strongly it is felt (FeltCondition.severity).", "type": "number", "minimum": 0, "maximum": 1 },
+        "on_events": {
+          "description": "It may begin after an event of the inhabitant: the event kind, optionally the action and a property of the target's type (world truth), with a chance in permille.",
+          "type": "array", "maxItems": 16,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["event", "chance_permille"],
+            "properties": {
+              "event": { "$ref": "common.schema.json#/$defs/VocabId" },
+              "action": { "anyOf": [{ "$ref": "common.schema.json#/$defs/VocabId" }, { "type": "null" }] },
+              "target_property": { "anyOf": [{ "$ref": "common.schema.json#/$defs/VocabId" }, { "type": "null" }] },
+              "chance_permille": { "type": "integer", "minimum": 0, "maximum": 1000 }
+            }
+          }
+        },
+        "on_need": {
+          "description": "It may begin while a need stays below a level (cold and wet), with a chance per game hour in permille.",
+          "type": "array", "maxItems": 16,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["need", "below", "chance_per_hour_permille"],
+            "properties": {
+              "need": { "$ref": "common.schema.json#/$defs/VocabId" },
+              "below": { "type": "number", "minimum": 0, "maximum": 1 },
+              "chance_per_hour_permille": { "type": "integer", "minimum": 0, "maximum": 1000 }
+            }
+          }
+        },
+        "grows_from": {
+          "description": "It may grow out of another complaint held for at least after_hours, with a chance per game hour (a cold becomes a fever).",
+          "type": "object", "additionalProperties": false, "required": ["condition", "after_hours", "chance_per_hour_permille"],
+          "properties": {
+            "condition": { "$ref": "common.schema.json#/$defs/VocabId" },
+            "after_hours": { "type": "integer", "minimum": 0, "maximum": 2000 },
+            "chance_per_hour_permille": { "type": "integer", "minimum": 0, "maximum": 1000 }
+          }
+        },
+        "contagion": {
+          "description": "It may pass to someone within radius_cm of one who has it, with a chance per game hour and person.",
+          "type": "object", "additionalProperties": false, "required": ["radius_cm", "chance_per_hour_permille"],
+          "properties": {
+            "radius_cm": { "type": "integer", "minimum": 0, "maximum": 5000 },
+            "chance_per_hour_permille": { "type": "integer", "minimum": 0, "maximum": 1000 }
+          }
+        },
+        "heal": {
+          "description": "What speeds the course (truth the inhabitants find out themselves): resting or asleep, and a thing with near_property within near_radius_cm. Each adds permille to the pace (1000 = twice as fast).",
+          "type": "object", "additionalProperties": false, "required": ["rest_permille"],
+          "properties": {
+            "rest_permille": { "description": "Added while resting: asleep, doing nothing, or doing one of rest_actions (review GW4 #597).", "type": "integer", "minimum": 0, "maximum": 10000 },
+            "rest_actions": { "description": "Actions that count as rest (e.g. idle); absent = only asleep or doing nothing.", "type": "array", "maxItems": 16, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/VocabId" } },
+            "near_property": { "anyOf": [{ "$ref": "common.schema.json#/$defs/VocabId" }, { "type": "null" }] },
+            "near_radius_cm": { "type": "integer", "minimum": 0, "maximum": 5000 },
+            "near_permille": { "type": "integer", "minimum": 0, "maximum": 10000 }
+          }
+        }
+      }
+    },
+    "StaminaRules": {
+      "type": "object", "additionalProperties": false,
+      "required": ["gait_per_hour", "load_per_hour", "recover_rest_per_hour", "recover_sleep_per_hour", "sleep_need", "cap_sleep_permille", "cap_health_permille"],
+      "properties": {
+        "gait_per_hour": {
+          "description": "Stamina used per hour of walking by gait id (behaviour/gaits.json), permille of full. A gait not named uses none.",
+          "type": "object", "propertyNames": { "$ref": "common.schema.json#/$defs/VocabId" },
+          "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 100000 }
+        },
+        "load_per_hour": { "description": "Added per hour of walking at a full load (load share 1), scaled by the load share squared.", "type": "integer", "minimum": 0, "maximum": 100000 },
+        "recover_rest_per_hour": { "description": "Comes back per hour while not walking and awake.", "type": "integer", "minimum": 0, "maximum": 100000 },
+        "recover_sleep_per_hour": { "description": "Comes back per hour asleep.", "type": "integer", "minimum": 0, "maximum": 100000 },
+        "sleep_need": { "description": "The need whose level lowers the cap (inhabitants/model.json).", "$ref": "common.schema.json#/$defs/VocabId" },
+        "cap_sleep_permille": { "description": "Cap = 1000 - this x (1 - sleep need) - cap_health_permille x (1 - health).", "type": "integer", "minimum": 0, "maximum": 1000 },
+        "cap_health_permille": { "description": "See cap_sleep_permille.", "type": "integer", "minimum": 0, "maximum": 1000 }
+      }
+    },
+    "HealthRules": {
+      "type": "object", "additionalProperties": false, "required": ["recover_per_hour"],
+      "properties": {
+        "recover_per_hour": { "description": "Health that comes back per hour, permille of full.", "type": "integer", "minimum": 0, "maximum": 100000 },
+        "events": {
+          "description": "Change of health by an event of the inhabitant (vocabulary events), permille; e.g. slipped (a fall, D1105 H3b). Complaints come with A1381 (GW4).",
+          "type": "object", "propertyNames": { "$ref": "common.schema.json#/$defs/VocabId" },
+          "additionalProperties": { "type": "integer", "minimum": -1000, "maximum": 1000 }
+        }
+      }
+    },
+    "BodyWorn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "property",
+        "warm_tenth_c"
+      ],
+      "properties": {
+        "property": {
+          "description": "True property of the worn thing that keeps warm.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "warm_tenth_c": {
+          "description": "Tenths of a degree the wearer feels warmer.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 300
+        },
+        "up_to_tenth_c": {
+          "description": "Review GW1 #436: the worn thing keeps warm only while the air and sun its wearer feels without it are below this (tenths of a degree) - on a hot day it adds nothing. Omitted = always.",
+          "type": "integer",
+          "minimum": -500,
+          "maximum": 600
+        }
+      }
+    },
     "BodyWetness": {
       "type": "object",
       "additionalProperties": false,
       "required": ["rain_per_hour", "drying", "wind_drying_permille", "cool_tenth_c", "shelter_property", "shelter_radius_cm"],
       "properties": {
         "rain_per_hour": { "type": "integer", "minimum": 0, "maximum": 100000, "description": "How fast rain wets an inhabitant out in the open, in permille of fully wet per game hour." },
+        "in_water_per_hour": { "type": "integer", "minimum": 0, "maximum": 1000000, "description": "How fast standing or wading in water (a map cell with water: lake, stream, shallow sea) wets an inhabitant, in permille of fully wet per game hour; sheltering does not help (A1793, Marcel 15a). Omitted = water does not wet. Placeholder value." },
         "drying": {
           "description": "How fast a wet inhabitant dries, by the air temperature: the first band whose below_tenth_c is above the temperature; the last (below_tenth_c null) takes the rest.",
           "type": "array",
@@ -32,9 +249,11 @@
           "items": { "$ref": "#/$defs/BodyDryingBand" }
         },
         "wind_drying_permille": { "type": "integer", "minimum": 0, "maximum": 5000, "description": "Extra drying at full wind, in permille of the band's rate." },
+        "wet_from_permille": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "From this wetness on an inhabitant counts as wet in its request to the AI (environment.wet). Omitted = 1." },
         "cool_tenth_c": { "type": "integer", "minimum": 0, "maximum": 300, "description": "How much colder it feels when fully wet, in tenths of a degree (linear with the wetness)." },
         "shelter_property": { "$ref": "common.schema.json#/$defs/VocabId", "description": "The TRUE property of things that keep the rain off whoever stands at them." },
-        "shelter_radius_cm": { "type": "integer", "minimum": 0, "maximum": 2000, "description": "How near such a thing must be." }
+        "shelter_radius_cm": { "type": "integer", "minimum": 0, "maximum": 2000, "description": "How near such a thing must be." },
+        "shelter_still_air_tenth_c": { "type": "integer", "minimum": 0, "maximum": 200, "description": "How much warmer it feels under such a shelter, where the air stands still, in tenths of a degree (A1793, B2840). Omitted = no difference." }
       }
     },
     "BodyDryingBand": {
@@ -44,6 +263,36 @@
       "properties": {
         "below_tenth_c": { "type": ["integer", "null"], "minimum": -500, "maximum": 600 },
         "per_hour": { "type": "integer", "minimum": 0, "maximum": 100000, "description": "Permille of fully wet that dries per game hour." }
+      }
+    },
+    "BodyFeltPlaces": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cell_m", "max", "forget_hours", "from_comfort"],
+      "properties": {
+        "cell_m": { "type": "integer", "minimum": 1, "maximum": 200, "description": "Size of a place: a grid square of this many metres (floor of the position)." },
+        "max": { "type": "integer", "minimum": 0, "maximum": 256, "description": "Places remembered per inhabitant; beyond it the oldest is forgotten (ties by place)." },
+        "forget_hours": { "type": "integer", "minimum": 1, "maximum": 100000, "description": "A remembered feeling is forgotten after this many game hours." },
+        "from_comfort": {
+          "description": "Which feeling (vocabulary felt) a comfort level gives.",
+          "type": "array", "maxItems": 8,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["level", "felt"],
+            "properties": { "level": { "$ref": "common.schema.json#/$defs/VocabId" }, "felt": { "$ref": "common.schema.json#/$defs/VocabId" } }
+          }
+        },
+        "wet": { "$ref": "common.schema.json#/$defs/VocabId", "description": "The feeling while it is wet there (before the comfort level); omitted = none." },
+        "kept_dry": { "$ref": "common.schema.json#/$defs/VocabId", "description": "The feeling when a thing there kept it dry in the rain (before everything else); omitted = none." }
+      }
+    },
+    "BodyExperience": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["felt", "property"],
+      "properties": {
+        "felt": { "type": "string", "enum": ["warmth", "kept_dry"], "description": "warmth: a thing near warms the inhabitant by at least min_tenth_c; kept_dry: in the rain a thing near keeps it dry." },
+        "property": { "$ref": "common.schema.json#/$defs/VocabId", "description": "The property it finds out about the thing (its truth, as the world has it)." },
+        "min_tenth_c": { "type": "integer", "minimum": 0, "maximum": 500, "description": "warmth: how much warmer at least, in tenths of a degree." }
       }
     },
     "BodyCover": {

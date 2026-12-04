@@ -39,6 +39,8 @@ class Kind(StrEnum):
     vital = 'vital'
     condition = 'condition'
     sensation = 'sensation'
+    felt = 'felt'
+    life_stage = 'life_stage'
 
 
 class Target(StrEnum):
@@ -71,6 +73,10 @@ class VocabularyEntry(BaseModel):
         description="Actions and guard reasons: the entry exists only in one situation the core or a prompt names (e.g. build_stuck, A1373 step 2; want_check, B2668) and is offered or listed only there. A prompt that lists actions in general leaves it out; it is never an invention's purpose. Absent = an action like any other.",
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    reserved: bool | None = Field(
+        None,
+        description="Actions only (B9 R26, GW3 #25889): a word kept for a later step that does not exist in the world yet. The core never offers it (it must have no offered timing), a prompt never lists it and it is never an invention's purpose. The step that makes it executable removes the mark. Absent = false.",
     )
     spoken: bool | None = Field(
         None,

@@ -100,6 +100,9 @@ public static class ScreenModel
         return message.TextKey == QuestionHint && message.LookAt is { } id && rows.FirstOrDefault(r => r.Id == id) is not { OpenQuestions: > 0 };
     }
 
+    /// <summary>Text key of the hint that names who knocks at the glass (A1714).</summary>
+    public const string KnockHint = "msg.hint.knock";
+
     /// <summary>
     /// Calm hints for new events (D366 section 9): an inhabitant has a new open question (B2487: that,
     /// not what). Hints of this kind form one group, so many questions bundle.
@@ -139,6 +142,17 @@ public static class ScreenModel
             }
         }
 
+        // A1714 (D1112 #7): a knock names who knocks and leads there - a builder's knock, or one held while the sender
+        // slept, had only a sound. A call for help in the same batch already named the inhabitant (no second hint).
+        var called = events.Where(e => e.Kind == Simulation.Player.PlayerSystem.HelpNeeded).Select(e => e.InhabitantId).ToHashSet(StringComparer.Ordinal);
+        foreach (var e in events.Where(e => e.Kind == Simulation.Player.MailboxSystem.MailArrived && e.Detail == Simulation.Player.MailboxSystem.KnockKind))
+        {
+            if (!called.Contains(e.InhabitantId) && rows.FirstOrDefault(r => r.Id == e.InhabitantId) is { } row)
+            {
+                yield return new ToastMessage(KnockHint, NameArgs(row, unnamedText), KnockHint + "|" + row.Id, row.Id);
+            }
+        }
+
         // Talking without an answer (service off or too slow, R16): one calm hint, the favour is back.
         if (events.Any(e => e.Kind == "no_answer"))
         {
@@ -168,5 +182,5 @@ public static class ScreenModel
         => freeRightEdge - (2 * safeMargin) >= cardMinWidth ? freeRightEdge : areaWidth;
 
     /// <summary>Question marks over a head: one per open question, at most three (B2487: several at once).</summary>
-    public static string QuestionMarks(int openQuestions) => new('?', Math.Clamp(openQuestions, 0, 3));
+    public static string QuestionMarks(int openQuestions) => openQuestions > 0 ? "?" : string.Empty;
 }

@@ -121,6 +121,8 @@ class Settings(BaseSettings):
     chronicle_prompt_version: int = Field(ge=1)
     review_prompt: str = Field(pattern=r"^[a-z][a-z0-9_]*/[a-z][a-z0-9_-]*$")
     review_prompt_version: int = Field(ge=1)
+    dialogue_prompt: str = Field(pattern=r"^[a-z][a-z0-9_]*/[a-z][a-z0-9_-]*$")
+    dialogue_prompt_version: int = Field(ge=1)
     help_prompt: str = Field(pattern=r"^[a-z][a-z0-9_]*/[a-z][a-z0-9_-]*$")
     help_prompt_version: int = Field(ge=1)
     conversation_prompt: str = Field(pattern=r"^[a-z][a-z0-9_]*/[a-z][a-z0-9_-]*$")
@@ -150,6 +152,16 @@ class Settings(BaseSettings):
     content_dir: Path
     schemas_dir: Path
     log_dir: Path
+    log_max_mb: float = Field(
+        default=20, gt=0, le=10_000, description="A call log rolls to a part beyond this size."
+    )
+    log_keep: int = Field(default=4, ge=1, le=100, description="Rolled parts kept per call log.")
+    sampling_seed_offset: int = Field(
+        default=0,
+        ge=0,
+        le=2_147_483_647,
+        description="Added to every model seed (R27: N runs of one world with other sampling).",
+    )
     lock_dir: Path
     sound_output_dir: Path = Field(description="Made sounds; the game copies them into the world.")
     model3d_image_dir: Path = Field(description="Pictures of image jobs (input of 3D jobs).")

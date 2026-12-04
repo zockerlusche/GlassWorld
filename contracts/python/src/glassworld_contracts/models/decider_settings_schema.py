@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -17,6 +17,81 @@ class FallbackEnvironment(BaseModel):
     )
     temperature_c: float = Field(..., ge=-60.0, le=60.0)
     weather: list[common_schema.VocabId] = Field(..., max_length=4, min_length=1)
+
+
+class LevelsBySpeedItem(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    speed: int = Field(
+        ...,
+        description='Speed factor from which the entry holds (1 = normal).',
+        ge=1,
+        le=1000,
+    )
+    up_to_level: int = Field(
+        ..., description='Highest rank that still goes to the AI (1-4).', ge=1, le=4
+    )
+
+
+type FirstKind = Annotated[str, Field(..., max_length=64, min_length=1)]
+
+
+class ThroughputSettings(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    day_share: float = Field(
+        ...,
+        description="Share of the real time the AI may be busy with day requests (the rest for talks with the player, the night's work and slack).",
+        ge=0.05,
+        le=1.0,
+    )
+    fallback_job_ms: int = Field(
+        ...,
+        description='Milliseconds one AI job is taken to need while the service has not measured yet (no set_ai_rate).',
+        ge=100,
+        le=600000,
+    )
+    min_per_hour: int = Field(
+        ...,
+        description='At least this many requests per game hour whatever the speed, so the followed inhabitant still thinks and talks at the fastest speed (B2804).',
+        ge=0,
+        le=1000,
+    )
+    answer_within_minutes: int = Field(
+        ...,
+        description="Game minutes a decision may take (R28): the request's deadline_ms is the real time of these minutes at the current speed, at most deadline_ms; the service does not begin what cannot finish in time.",
+        ge=1,
+        le=1440,
+    )
+    levels_by_speed: list[LevelsBySpeedItem] | None = Field(
+        None,
+        description="A1587 S3 (B7 R23, R26; B2804): up to which rank a day request may go to the AI at a speed (the entry with the highest speed not above the game's). Ranks: 1 what the player raises (always), 2 the inhabitant the camera follows and those near it, 3 what is new or pressing (first_kinds), 4 everything else. Omitted = every rank at every speed.",
+    )
+    near_followed_m: float | None = Field(
+        None,
+        description='Inhabitants within this many metres of the followed one share its rank 2 (B2804: talks of the followed one at the fastest speed). Omitted = only the followed one.',
+        ge=0.0,
+        le=1000.0,
+    )
+    first_kinds: list[FirstKind] | None = Field(
+        None,
+        description='Question kinds of rank 3 (R23: new or pressing - something unknown for the first time, a stuck building). Omitted = none.',
+    )
+
+
+class WhenIdle(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    action: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    every_minutes: int = Field(..., ge=1, le=1440)
 
 
 class LeisureSettings(BaseModel):
@@ -39,6 +114,15 @@ class LeisureSettings(BaseModel):
         gt=0.0,
         le=240.0,
     )
+    when_idle: WhenIdle | None = Field(
+        None,
+        description="A1794 (D1212, TL #27680): one who stands idle (the routine's idle action) is asked again after these game minutes instead of every_hours - three idle actions in a row (3 x 15 min) are a free moment, not hours of standing about. Omitted = every_hours only.",
+    )
+    not_offered: list[common_schema.VocabId] | None = Field(
+        None,
+        description="A1794 (D1212): actions a free moment does not offer - leisure is for doing something; standing idle stays the routine's fallback. Omitted = all the needs suggest.",
+        max_length=16,
+    )
     every_hours_by_trait: common_schema.TraitCurve | None = Field(
         None,
         description='D1086: every_hours is divided by this trait factor (a higher factor = free moments come more often). Omitted = the same for all.',
@@ -54,6 +138,7 @@ class Kind(StrEnum):
     noticed_player = 'noticed_player'
     unknown_inhabitant = 'unknown_inhabitant'
     leisure = 'leisure'
+    action_failed = 'action_failed'
 
 
 class Ask(StrEnum):
@@ -67,7 +152,7 @@ class Trigger(BaseModel):
     )
     kind: Kind = Field(
         ...,
-        description='unknown_object: a thing of a type without any belief in sight; noticed_player: the player noticed (click); unknown_inhabitant: another inhabitant in sight whose own name it does not know (B4a R8); leisure: nothing presses the inhabitant and it is bored (B2663, conditions in leisure).',
+        description='unknown_object: a thing of a type without any belief in sight; noticed_player: the player noticed (click); unknown_inhabitant: another inhabitant in sight whose own name it does not know (B4a R8); leisure: nothing presses the inhabitant and it is bored (B2663, conditions in leisure). action_failed: an action of the inhabitant failed at the core (A1778, B2814, conditions in failures).',
     )
     enabled: bool
     ask: Ask | None = Field(
@@ -77,6 +162,46 @@ class Trigger(BaseModel):
     interrupts: bool | None = Field(
         None,
         description='Whether a question of this trigger goes to the decider even while its inhabitant is busy with another question or an accepted choice (choice_protection_hours); its answer then replaces that choice, as before. Omitted = false: the question waits.',
+    )
+
+
+type EventKind = Annotated[str, Field(..., min_length=1)]
+
+
+type TransientReason = Annotated[str, Field(..., min_length=1)]
+
+
+type RestOnlyReason = Annotated[str, Field(..., min_length=1)]
+
+
+class Failures(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    event_kinds: list[EventKind] = Field(
+        ...,
+        description='Event kinds that are a failed action (vocabulary events); their detail is the reason code.',
+        min_length=1,
+    )
+    transient_reasons: list[TransientReason] = Field(
+        ...,
+        description='Reason codes that pass by themselves (woken up, kept awake by a need, a way briefly taken): no question, no rest. Matched on the code before a slash. An event without a reason (the thing is gone) asks nothing either.',
+    )
+    rest_only_reasons: list[RestOnlyReason] | None = Field(
+        None,
+        description='Reason codes that rest the action on its target but ask nothing (TL B2821: blocked - a jammed way; the rest turns them to another target, a question per jam would be noise). Omitted = none.',
+    )
+    rest_hours: float = Field(
+        ...,
+        description='Game hours the failed action rests on that target (or here, without one).',
+        ge=0.0,
+        le=168.0,
+    )
+    ask_again_after_hours: float = Field(
+        ...,
+        description='Game hours before the same failure (action, kind of target, reason) is asked about again.',
+        ge=0.0,
+        le=8760.0,
     )
 
 
@@ -106,6 +231,12 @@ class DeciderSettings(BaseModel):
         ge=1,
         le=10080,
     )
+    request_log_full_hours: int | None = Field(
+        None,
+        description='A1750 (B2768): game hours a request stays whole in the decision and job logs; older ones keep only a fingerprint (sha256 and length) - the replay needs only the answers, commands and that fingerprint. Absent = every request stays whole.',
+        ge=1,
+        le=8760,
+    )
     ask_cooldown_hours: int = Field(
         ...,
         description='Game hours before the same inhabitant asks about the same subject again.',
@@ -131,5 +262,10 @@ class DeciderSettings(BaseModel):
         le=1000,
     )
     leisure: LeisureSettings | None = None
+    throughput: ThroughputSettings | None = None
+    failures: Failures | None = Field(
+        None,
+        description='A1778 (B2814, Marcel W2204): an action that fails at the core - whatever the reason (too far, too high, too smooth, no step, the listener asleep, ...) - becomes an open question with its question mark: the situation (action, kind of target, reason code, place) goes to the decider with the usual options (trigger action_failed), and the action rests on that target for rest_hours. Once per action, kind of target and reason within ask_again_after_hours. Omitted = a failure asks nothing.',
+    )
     triggers: list[Trigger] = Field(..., max_length=32)
     fallback_environment: FallbackEnvironment
