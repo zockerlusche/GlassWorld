@@ -279,6 +279,10 @@
       "schema": "skill-practice"
     },
     {
+      "pattern": "skills/fields.json",
+      "schema": "activity-fields"
+    },
+    {
       "pattern": "skills/levels.json",
       "schema": "skill-level-settings"
     },

@@ -1,0 +1,179 @@
+{
+  "contract_version": "0.2",
+  "description": "A1653 (D1017 §3, B2707, TH171): every action and every process belongs to exactly one activity field; the fields come from the processes and rules, no list of professions. A field may name the skill it practises. Proposal, values decided by the TL (B2649).",
+  "fields": [
+    {
+      "field": "everyday",
+      "actions": [
+        "idle",
+        "wander",
+        "move_to",
+        "approach",
+        "eat",
+        "drink",
+        "sleep",
+        "drop",
+        "put_on",
+        "take_off",
+        "use",
+        "play"
+      ],
+      "processes": []
+    },
+    {
+      "field": "exploring",
+      "actions": [
+        "explore",
+        "inspect",
+        "climb",
+        "sail"
+      ],
+      "processes": []
+    },
+    {
+      "field": "gathering",
+      "skill": "gathering",
+      "actions": [
+        "pick_up",
+        "dig"
+      ],
+      "processes": []
+    },
+    {
+      "field": "fire",
+      "actions": [
+        "add_fuel"
+      ],
+      "processes": [
+        "heat",
+        "fire",
+        "char",
+        "melt"
+      ]
+    },
+    {
+      "field": "preparing",
+      "actions": [],
+      "processes": [
+        "soak",
+        "dry",
+        "grind",
+        "mix"
+      ]
+    },
+    {
+      "field": "cutting",
+      "actions": [],
+      "processes": [
+        "cut",
+        "split",
+        "fell",
+        "strike"
+      ]
+    },
+    {
+      "field": "shaping",
+      "actions": [
+        "carve"
+      ],
+      "processes": [
+        "shape"
+      ]
+    },
+    {
+      "field": "fibres",
+      "actions": [],
+      "processes": [
+        "braid",
+        "bind"
+      ]
+    },
+    {
+      "field": "building",
+      "skill": "building",
+      "actions": [
+        "build_step",
+        "build_here",
+        "build_smaller",
+        "use_instead",
+        "give_up"
+      ],
+      "processes": []
+    },
+    {
+      "field": "trying",
+      "skill": "inventing",
+      "actions": [
+        "combine"
+      ],
+      "processes": []
+    },
+    {
+      "field": "teaching",
+      "skill": "teaching",
+      "actions": [
+        "show",
+        "teach",
+        "warn"
+      ],
+      "processes": []
+    },
+    {
+      "field": "writing",
+      "skill": "writing",
+      "actions": [
+        "write",
+        "read"
+      ],
+      "processes": []
+    },
+    {
+      "field": "togetherness",
+      "actions": [
+        "talk_to",
+        "introduce",
+        "ask_for_help",
+        "court",
+        "propose_partnership",
+        "end_partnership",
+        "wish_child",
+        "quarrel",
+        "apologize",
+        "reconcile",
+        "gossip"
+      ],
+      "processes": []
+    },
+    {
+      "field": "caring",
+      "actions": [
+        "care",
+        "cover"
+      ],
+      "processes": []
+    },
+    {
+      "field": "arts",
+      "skill": "music",
+      "actions": [
+        "sing",
+        "dance",
+        "paint"
+      ],
+      "processes": []
+    },
+    {
+      "field": "customs",
+      "actions": [
+        "wake",
+        "bury",
+        "set_stone",
+        "visit_grave",
+        "name_person",
+        "perform_custom",
+        "found_settlement"
+      ],
+      "processes": []
+    }
+  ]
+}

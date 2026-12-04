@@ -4613,6 +4613,70 @@
     {
       "key": "vocab.object.ore_chunk",
       "text": "ore lump"
+    },
+    {
+      "key": "vocab.activity_field.everyday",
+      "text": "Everyday life"
+    },
+    {
+      "key": "vocab.activity_field.exploring",
+      "text": "Exploring"
+    },
+    {
+      "key": "vocab.activity_field.gathering",
+      "text": "Gathering"
+    },
+    {
+      "key": "vocab.activity_field.fire",
+      "text": "Fire"
+    },
+    {
+      "key": "vocab.activity_field.preparing",
+      "text": "Preparing"
+    },
+    {
+      "key": "vocab.activity_field.cutting",
+      "text": "Cutting"
+    },
+    {
+      "key": "vocab.activity_field.shaping",
+      "text": "Shaping"
+    },
+    {
+      "key": "vocab.activity_field.fibres",
+      "text": "Fibres"
+    },
+    {
+      "key": "vocab.activity_field.building",
+      "text": "Building"
+    },
+    {
+      "key": "vocab.activity_field.trying",
+      "text": "Trying out"
+    },
+    {
+      "key": "vocab.activity_field.teaching",
+      "text": "Teaching"
+    },
+    {
+      "key": "vocab.activity_field.writing",
+      "text": "Writing"
+    },
+    {
+      "key": "vocab.activity_field.togetherness",
+      "text": "Togetherness"
+    },
+    {
+      "key": "vocab.activity_field.caring",
+      "text": "Caring"
+    },
+    {
+      "key": "vocab.activity_field.arts",
+      "text": "Music and art"
+    },
+    {
+      "key": "vocab.activity_field.customs",
+      "text": "Customs"
     }
   ]
 }

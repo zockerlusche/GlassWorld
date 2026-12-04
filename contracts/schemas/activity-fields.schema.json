@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/activity-fields.schema.json",
+  "title": "ActivityFields",
+  "description": "A1653 (D1017 §3, B2707, TH171): the activity fields - every action and every process of the data belongs to exactly one field (checked at load); a field may name the skill it practises. The fields come from the processes and rules; there is no list of professions in the code. Counting per inhabitant and day (the life record) is the core's next step.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "fields"
+  ],
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/ContractVersion"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 600
+    },
+    "fields": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/ActivityField"
+      }
+    }
+  },
+  "$defs": {
+    "ActivityField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "actions",
+        "processes"
+      ],
+      "properties": {
+        "field": {
+          "description": "Activity field (vocabulary activity_field).",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "skill": {
+          "description": "The skill this field practises (vocabulary skill), if any.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "actions": {
+          "description": "Actions of this field (vocabulary action).",
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
+        },
+        "processes": {
+          "description": "Processes of this field (vocabulary process).",
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
+        }
+      }
+    }
+  }
+}
