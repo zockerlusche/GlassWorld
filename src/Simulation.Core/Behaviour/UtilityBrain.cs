@@ -169,6 +169,13 @@ public sealed class UtilityBrain
                 continue;
             }
 
+            // A1713 (D1112 #11): an unknown thing is tried only where the inhabitant has seen what the data name (water to drink).
+            if (targetTypeId is not null && SeenFactor(inhabitant, targetTypeId, c) <= 0)
+            {
+                needBased = true;
+                continue;
+            }
+
             // A1726: a known_only consideration suggests its action only on what the inhabitant believes has the property.
             if (targetTypeId is not null && c.KnownOnly == true && c.TargetProperty is { } known && BelievedFactor(inhabitant, targetTypeId, known) <= 0)
             {
@@ -431,7 +438,8 @@ public sealed class UtilityBrain
 
             for (var type = 0; type < typeIds.Count; type++)
             {
-                perType[type] = (c.KnownOnly == true ? BelievedFactor(inhabitant, typeIds[type], c.TargetProperty) : BeliefFactor(inhabitant, typeIds[type], c.TargetProperty)) * AvoidFactor(inhabitant, typeIds[type], c.AvoidProperties) * AlsoFactor(inhabitant, typeIds[type], c.RequiresAlso);
+                perType[type] = (c.KnownOnly == true ? BelievedFactor(inhabitant, typeIds[type], c.TargetProperty) : BeliefFactor(inhabitant, typeIds[type], c.TargetProperty)) * AvoidFactor(inhabitant, typeIds[type], c.AvoidProperties) * AlsoFactor(inhabitant, typeIds[type], c.RequiresAlso)
+                    * SeenFactor(inhabitant, typeIds[type], c);
             }
 
             var bestInSight = 0.0;
@@ -572,6 +580,28 @@ public sealed class UtilityBrain
         return inhabitant.Beliefs.TryGet(typeId, property, out var belief)
             ? (belief.Value ? belief.Confidence : 0.0)
             : MadeProperties.Contains(property) ? 0.0 : Weights.UnknownTargetBelief;
+    }
+
+    /// <summary>
+    /// A1713 (D1112 #11): 1 unless the consideration names unknown_seen_any and the inhabitant neither knows the target
+    /// property of the type nor believes the type has one of those properties (perceived, never the truth); then 0.
+    /// </summary>
+    private static double SeenFactor(Inhabitant inhabitant, string typeId, Consideration c)
+    {
+        if (c.UnknownSeenAny is not { Count: > 0 } seen || c.TargetProperty is not { } property || inhabitant.Beliefs.TryGet(typeId, property, out _))
+        {
+            return 1.0;
+        }
+
+        foreach (var any in seen)
+        {
+            if (inhabitant.Beliefs.TryGet(typeId, any, out var belief) && belief.Value)
+            {
+                return 1.0;
+            }
+        }
+
+        return 0.0;
     }
 
     /// <summary>
