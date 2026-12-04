@@ -41,6 +41,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("processes")]
         public System.Collections.Generic.ICollection<string> Processes { get; set; } = new System.Collections.ObjectModel.Collection<string>();
 
+        /// <summary>
+        /// Whether a profession can grow out of this field (B2978); absent = true. False for fields every inhabitant leads in every day (everyday life, togetherness) - they still count in the life record.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("calling")]
+        public bool? Calling { get; set; } = default!;
+
     }
 
     /// <summary>

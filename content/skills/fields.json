@@ -1,9 +1,10 @@
 {
   "contract_version": "0.2",
-  "description": "A1653 (D1017 §3, B2707, TH171): every action and every process belongs to exactly one activity field; the fields come from the processes and rules, no list of professions. A field may name the skill it practises. Proposal, values decided by the TL (B2649).",
+  "description": "A1653 (D1017 §3, B2707, TH171): every action and every process belongs to exactly one activity field; the fields come from the processes and rules, no list of professions. A field may name the skill it practises. Start values taken over by the TL (B2978); calling false = no profession grows out of the field (absent = true).",
   "fields": [
     {
       "field": "everyday",
+      "calling": false,
       "actions": [
         "idle",
         "wander",
@@ -129,6 +130,7 @@
     },
     {
       "field": "togetherness",
+      "calling": false,
       "actions": [
         "talk_to",
         "introduce",

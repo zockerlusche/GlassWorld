@@ -32,6 +32,10 @@ class ActivityField(BaseModel):
     processes: list[common_schema.VocabId] = Field(
         ..., description='Processes of this field (vocabulary process).', max_length=64
     )
+    calling: bool | None = Field(
+        None,
+        description='Whether a profession can grow out of this field (B2978); absent = true. False for fields every inhabitant leads in every day (everyday life, togetherness) - they still count in the life record.',
+    )
 
 
 class ActivityFields(BaseModel):

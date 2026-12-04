@@ -27,6 +27,16 @@ public sealed class ActivityFieldsTests
     }
 
     [Fact]
+    public void NoProfessionGrowsOutOfEverydayLifeOrTogethernessAllOtherFieldsCan()
+    {
+        // B2978: every inhabitant leads in these two every day - no profession 'sleeping' or 'talking'. Absent = true.
+        var map = Content.Value.ActivityFields!;
+        var noCalling = map.Fields.Where(f => f.Calling == false).Select(f => f.Field).Order(StringComparer.Ordinal);
+        Assert.Equal(["everyday", "togetherness"], noCalling);
+        Assert.All(map.Fields.Where(f => f.Field is not ("everyday" or "togetherness")), f => Assert.NotEqual(false, f.Calling));
+    }
+
+    [Fact]
     public void AMapThatDoesNotFitTheVocabulariesIsRefusedAndSaysWhy()
     {
         HashSet<string> fields = ["fire", "gathering"];
