@@ -57,6 +57,13 @@ namespace GlassWorld.Contracts
     public partial class ActivityFields
     {
 
+        /// <summary>
+        /// A2405 (D1077 G3, TH171): counting what an inhabitant does. Each field's gliding value falls by decay_per_day a day and grows by the day's tries; the day's top fields that can become a calling go into the life record (at most life_days_max days); a field becomes a calling when within window_days it was in the top on min_days_in_top days, first on at least min_share_first of those, had min_successes successes and the mood (if named) is at least mood_at_least - at most max_callings. Absent = nothing is counted. Placeholder values (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("career")]
+        public Career? Career { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("contract_version")]
         public string ContractVersion { get; set; } = default!;
 
@@ -66,6 +73,51 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("fields")]
         public System.Collections.Generic.ICollection<ActivityField> Fields { get; set; } = new System.Collections.ObjectModel.Collection<ActivityField>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Career
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("decay_per_day")]
+        public double DecayPerDay { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("top")]
+        public int Top { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("life_days_max")]
+        public int LifeDaysMax { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("calling")]
+        public Calling Calling { get; set; } = new Calling();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Calling
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("window_days")]
+        public int WindowDays { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("min_days_in_top")]
+        public int MinDaysInTop { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("min_share_first")]
+        public double MinShareFirst { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("min_successes")]
+        public int MinSuccesses { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("mood")]
+        public string? Mood { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("mood_at_least")]
+        public double? MoodAtLeast { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("max_callings")]
+        public int MaxCallings { get; set; } = default!;
 
     }
 }

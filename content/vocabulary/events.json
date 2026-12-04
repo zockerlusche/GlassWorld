@@ -175,6 +175,14 @@
       "description": "An inhabitant could not lift a thing - heavier than its carrying strength (A1816 E10; target = the thing, Detail = too_heavy)."
     },
     {
+      "id": "day_activities",
+      "description": "A day's top activity fields went into the inhabitant's life record (A2405; Detail = fields, most first)."
+    },
+    {
+      "id": "calling_found",
+      "description": "An activity field became a calling of the inhabitant (A2405; Detail = the field). Its name comes later from the AI."
+    },
+    {
       "id": "voice_tested",
       "description": "An inhabitant's own doing tested a tip of the voice (B6 R20, A1536; target = the type, Detail = property/proven or property/failed). Its trust in the player follows."
     },

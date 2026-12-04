@@ -10,6 +10,34 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import common_schema
 
 
+class Calling(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    window_days: int = Field(..., ge=1, le=365)
+    min_days_in_top: int = Field(..., ge=1, le=365)
+    min_share_first: float = Field(..., ge=0.0, le=1.0)
+    min_successes: int = Field(..., ge=0, le=100000)
+    mood: str | None = Field(
+        None,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    mood_at_least: float | None = Field(None, ge=0.0, le=1.0)
+    max_callings: int = Field(..., ge=0, le=8)
+
+
+class Career(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    decay_per_day: float = Field(..., ge=0.0, le=1.0)
+    top: int = Field(..., ge=1, le=8)
+    life_days_max: int = Field(..., ge=1, le=3650)
+    calling: Calling
+
+
 class ActivityField(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -41,6 +69,10 @@ class ActivityField(BaseModel):
 class ActivityFields(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
+    )
+    career: Career | None = Field(
+        None,
+        description="A2405 (D1077 G3, TH171): counting what an inhabitant does. Each field's gliding value falls by decay_per_day a day and grows by the day's tries; the day's top fields that can become a calling go into the life record (at most life_days_max days); a field becomes a calling when within window_days it was in the top on min_days_in_top days, first on at least min_share_first of those, had min_successes successes and the mood (if named) is at least mood_at_least - at most max_callings. Absent = nothing is counted. Placeholder values (TL).",
     )
     contract_version: Literal['0.2'] = Field(
         ...,

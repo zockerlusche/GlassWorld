@@ -10,6 +10,31 @@
     "fields"
   ],
   "properties": {
+    "career": {
+      "description": "A2405 (D1077 G3, TH171): counting what an inhabitant does. Each field's gliding value falls by decay_per_day a day and grows by the day's tries; the day's top fields that can become a calling go into the life record (at most life_days_max days); a field becomes a calling when within window_days it was in the top on min_days_in_top days, first on at least min_share_first of those, had min_successes successes and the mood (if named) is at least mood_at_least - at most max_callings. Absent = nothing is counted. Placeholder values (TL).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decay_per_day", "top", "life_days_max", "calling"],
+      "properties": {
+        "decay_per_day": { "type": "number", "minimum": 0, "maximum": 1 },
+        "top": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "life_days_max": { "type": "integer", "minimum": 1, "maximum": 3650 },
+        "calling": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["window_days", "min_days_in_top", "min_share_first", "min_successes", "max_callings"],
+          "properties": {
+            "window_days": { "type": "integer", "minimum": 1, "maximum": 365 },
+            "min_days_in_top": { "type": "integer", "minimum": 1, "maximum": 365 },
+            "min_share_first": { "type": "number", "minimum": 0, "maximum": 1 },
+            "min_successes": { "type": "integer", "minimum": 0, "maximum": 100000 },
+            "mood": { "$ref": "common.schema.json#/$defs/VocabId" },
+            "mood_at_least": { "type": "number", "minimum": 0, "maximum": 1 },
+            "max_callings": { "type": "integer", "minimum": 0, "maximum": 8 }
+          }
+        }
+      }
+    },
     "contract_version": {
       "$ref": "common.schema.json#/$defs/ContractVersion"
     },
