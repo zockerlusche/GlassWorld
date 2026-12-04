@@ -9,6 +9,35 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import common_schema
 
+
+class ByPropertyItem(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    property: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    hours: float = Field(..., gt=0.0, le=1000.0)
+
+
+class Cooling(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    property: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    hours: float = Field(..., gt=0.0, le=1000.0)
+    by_property: list[ByPropertyItem] | None = Field(None, max_length=16)
+    in_water_hours: float | None = Field(None, gt=0.0, le=1000.0)
+
+
 type NeedsAny = Annotated[list[common_schema.VocabId], Field(..., max_length=32)]
 
 
@@ -111,6 +140,10 @@ class HeatRaise(BaseModel):
 class ProcessRules(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
+    )
+    cooling: Cooling | None = Field(
+        None,
+        description='A2403: what a process made hot cools down - after hours of game time the property is gone again; a thing with a property of by_property keeps it that long instead (the first that fits, e.g. stone holds heat longer); lying in water it cools after in_water_hours. Things hot by their own type (a fire) are not touched. Absent = nothing cools (as before). Placeholder values.',
     )
     contract_version: Literal['0.2'] = Field(
         ...,
