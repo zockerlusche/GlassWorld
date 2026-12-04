@@ -606,7 +606,8 @@ public sealed class UtilityBrain
 
     /// <summary>The trait's value (0 if the inhabitant lacks it), or 1 without a trait.</summary>
     private static double TraitFactor(Inhabitant inhabitant, Consideration c) =>
-        c.Trait is { } trait ? inhabitant.Traits.GetValueOrDefault(trait, 0.0) : 1.0;
+        (c.Trait is { } trait ? inhabitant.Traits.GetValueOrDefault(trait, 0.0) : 1.0)
+        * Behaviour.TraitFactor.Product(c.ByTrait, inhabitant.Traits); // A2049: how readily, by the data's curves
 
     /// <summary>
     /// The surest belief that some type has the property, times what the inhabitant would avoid in it

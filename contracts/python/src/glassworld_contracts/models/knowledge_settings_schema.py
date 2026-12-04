@@ -213,6 +213,14 @@ class KnowledgeNaming(BaseModel):
     )
 
 
+class PutDownRemembered(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    chance: float = Field(..., ge=0.0, le=1.0)
+    by_trait: common_schema.TraitCurve | None = None
+
+
 class KnowledgeGuess(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -247,6 +255,10 @@ class KnowledgePassing(BaseModel):
     )
     value: bool | None = Field(
         ..., description='Only beliefs with this value (null = either).'
+    )
+    confidence_by_trait: common_schema.TraitCurve | None = Field(
+        None,
+        description='A2049 (Invariant 18): min_teller_confidence is multiplied by this trait factor of the teller for this action - a kind one passes on what it is less sure of. Absent = 1.',
     )
 
 
@@ -545,6 +557,14 @@ class KnowledgeLooking(BaseModel):
         description='Most remembered places (thing, type, position, tick) per inhabitant; the oldest is forgotten first.',
         ge=0,
         le=256,
+    )
+    place_memory_max_by_trait: common_schema.TraitCurve | None = Field(
+        None,
+        description='A2049 (B2540): place_memory_max is multiplied by this trait factor (rounded, at least 1) - an orderly one keeps more places in mind. Absent = 1.',
+    )
+    put_down_remembered: PutDownRemembered | None = Field(
+        None,
+        description='A2049 (B2540): where it puts a thing down it remembers, with this chance times the trait factor (rolled from the seed) - an untidy one may lose track of what it laid down. Absent = not remembered at the put-down (as before).',
     )
 
 
