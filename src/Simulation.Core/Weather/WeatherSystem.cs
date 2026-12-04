@@ -587,10 +587,6 @@ public sealed class WeatherSystem : IWorldSystem, IWeather
         Changed?.Invoke(old, weather, tick);
     }
 
-    /// <summary>
-    /// Draws the next weather from the season's row for the current weather; a weather without a row in this
-    /// season (e.g. heat in winter) uses the season's first row.
-    /// </summary>
     /// <summary>The usual change: the next weather by the season's table (rain turns into snow when it is cold).</summary>
     private void ChangeByTable(World world, long tick)
     {
@@ -607,6 +603,10 @@ public sealed class WeatherSystem : IWorldSystem, IWeather
         }
     }
 
+    /// <summary>
+    /// Draws the next weather from the season's row for the current weather; a weather without a row in this
+    /// season (e.g. heat in winter) uses the season's first row.
+    /// </summary>
     private string Draw(string season, Random.Pcg32 rng)
     {
         var table = _data.Seasons.FirstOrDefault(s => s.Season == season) ?? _data.Seasons.First();
