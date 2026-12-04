@@ -153,6 +153,49 @@ public sealed class ProcessTests
     }
 
     [Fact]
+    public void AStoneHeatedByTheFireCoolsAfterTheDatasHoursAndKeepsItsClockAcrossSavingAndLoading()
+    {
+        // A2403 (finding of #614): what a process made hot loses it again - a stone after cooling.by_property's hours.
+        var (host, _, _) = World(port: null, silent: true);
+        var types = host.Content.Objects;
+        var stoneType = types.TypeIds.First(t => types.HasProperty(t, "stone") && types.HasProperty(t, "hard") && types.HasProperty(t, "portable") && !types.HasProperty(t, "hot"));
+        var stone = host.Objects.Spawn(stoneType, new Position(1, 0));
+        var fire = host.Objects.Spawn("fire", new Position(1.5, 0));
+        host.World.Run(1);
+        RunCombine(host, stone, fire);
+        Assert.True(host.Objects.TryGet(stone.Id, out var heated));
+        Assert.True(host.Types.HasProperty(heated.TypeId, "hot"), "the fire made the stone hot");
+
+        var cooling = Content.Value.Processes!.Cooling!;
+        var hours = cooling.ByProperty!.First(p => p.Property == "stone").Hours;
+        var ticksPerHour = host.World.Calendar.Settings.TicksPerHour;
+        host.World.Run((long)(hours * ticksPerHour / 2));
+        Assert.True(host.Objects.TryGet(stone.Id, out var half));
+        Assert.True(host.Types.HasProperty(half.TypeId, "hot"), "still hot halfway");
+
+        var path = Path.Combine(Path.GetTempPath(), "gw-cooling-" + Guid.NewGuid().ToString("N") + ".sqlite");
+        try
+        {
+            SaveGameStore.Save(path, StateCodec.Capture(host));
+            var loaded = StateCodec.Restore(Factory(new ReplayJobPort(host.Inventions.Log)), SaveGameStore.Load(path));
+            Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+            foreach (var world in new[] { host, loaded })
+            {
+                world.World.Run((long)(hours * ticksPerHour / 2) + 2);
+                Assert.True(world.Objects.TryGet(stone.Id, out var cooled));
+                Assert.False(world.Types.HasProperty(cooled.TypeId, "hot"), "cooled after the data's hours");
+                Assert.True(world.Types.HasProperty(cooled.TypeId, "stone"));
+            }
+
+            // (The loaded world answers decisions with the factory's mock, so only the cooling is compared after the load.)
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void WithoutAFireNothingIsRoasted()
     {
         var (host, _, _) = World(port: null);

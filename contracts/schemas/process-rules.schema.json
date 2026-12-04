@@ -11,6 +11,30 @@
     "rules"
   ],
   "properties": {
+    "cooling": {
+      "description": "A2403: what a process made hot cools down - after hours of game time the property is gone again; a thing with a property of by_property keeps it that long instead (the first that fits, e.g. stone holds heat longer); lying in water it cools after in_water_hours. Things hot by their own type (a fire) are not touched. Absent = nothing cools (as before). Placeholder values.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["property", "hours"],
+      "properties": {
+        "property": { "$ref": "common.schema.json#/$defs/VocabId" },
+        "hours": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
+        "by_property": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["property", "hours"],
+            "properties": {
+              "property": { "$ref": "common.schema.json#/$defs/VocabId" },
+              "hours": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 }
+            }
+          }
+        },
+        "in_water_hours": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 }
+      }
+    },
     "contract_version": {
       "$ref": "common.schema.json#/$defs/ContractVersion"
     },

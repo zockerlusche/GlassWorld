@@ -36,7 +36,12 @@ public sealed record PendingProcess(string Id, string RequestId, long Tick, IRea
 public sealed record ProcessVariant(string Id, string Root, IReadOnlyList<string> Properties);
 
 /// <summary>The processing state of a world as saved.</summary>
-public sealed record ProcessState(long Counter, IReadOnlyList<WorldProcessRule> Rules, IReadOnlyList<PendingProcess> Pending, IReadOnlyList<ProcessVariant> Variants);
+public sealed record ProcessState(long Counter, IReadOnlyList<WorldProcessRule> Rules, IReadOnlyList<PendingProcess> Pending, IReadOnlyList<ProcessVariant> Variants, IReadOnlyList<HotThing>? Hot = null);
+
+/// <summary>A2403: a thing a process made hot, and since when (it cools down by the data's cooling).</summary>
+/// <param name="ObjectId">The thing.</param>
+/// <param name="SinceTick">When it became hot.</param>
+public sealed record HotThing(string ObjectId, long SinceTick);
 
 /// <summary>
 /// B2687 K2 (A1451 part 2 = D471 P3, plan D932): what comes of putting two things together when no
@@ -64,6 +69,7 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
     private readonly SortedDictionary<string, PendingProcess> _pending = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _pendingByRequest = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, ProcessVariant> _variants = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<string, long> _hot = new(StringComparer.Ordinal);
     private long _counter;
 
     /// <summary>Creates the system; <paramref name="jobs"/> null = no AI (unknown tries give nothing and are not stored).</summary>
@@ -106,7 +112,10 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
     public string Name => "processes";
 
     /// <inheritdoc/>
-    public bool HasState => _rules.Count > 0 || _pending.Count > 0 || _variants.Count > 0;
+    public bool HasState => _rules.Count > 0 || _pending.Count > 0 || _variants.Count > 0 || _hot.Count > 0;
+
+    /// <summary>A2403: whether a position lies in water (the map; set by the host). Null = nowhere.</summary>
+    public Func<Position, bool>? InWater { get; set; }
 
     /// <summary>The tries the world has judged, in id order.</summary>
     public IEnumerable<WorldProcessRule> Rules => _rules.Values;
@@ -201,6 +210,7 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
     public void Advance(World world)
     {
         ArgumentNullException.ThrowIfNull(world);
+        Cool(world);
         if (_port is null)
         {
             return;
@@ -242,6 +252,16 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
             }
         }
 
+        // A2403: what is hot and since when - only while something is, so worlds without it keep their hashes.
+        if (_hot.Count > 0)
+        {
+            hasher.Write("hot").Write(_hot.Count);
+            foreach (var (id, since) in _hot)
+            {
+                hasher.Write(id).Write(since);
+            }
+        }
+
         // A variant's truth is hashed with it (review GW1 #23025): a changed rule file cannot give one id another truth unnoticed.
         hasher.Write(_variants.Count);
         foreach (var variant in _variants.Values)
@@ -251,7 +271,7 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
     }
 
     /// <summary>The state for a save game.</summary>
-    public ProcessState Capture() => new(_counter, [.. _rules.Values], [.. _pending.Values], [.. _variants.Values]);
+    public ProcessState Capture() => new(_counter, [.. _rules.Values], [.. _pending.Values], [.. _variants.Values], _hot.Count > 0 ? [.. _hot.Select(h => new HotThing(h.Key, h.Value))] : null);
 
     /// <summary>Restores a saved state; the variants come back into the world's type truth.</summary>
     public void Restore(ProcessState? state)
@@ -278,6 +298,11 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
             _pending[pending.Id] = pending;
             _pendingByRequest[pending.RequestId] = pending.Id;
         }
+
+        foreach (var hot in state.Hot ?? [])
+        {
+            _hot[hot.ObjectId] = hot.SinceTick;
+        }
     }
 
     private bool Apply(World world, Inhabitant inhabitant, string action, ProcessMatch match, IReadOnlyList<WorldObject> things, List<FrozenSet<string>> truth)
@@ -301,6 +326,7 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
                 // GW1 #25742: hashed with the rule's first id (data 'was'), so a renamed rule keeps its variants.
                 var variant = VariantFor(thing.TypeId, rule.Was?.FirstOrDefault() ?? rule.Id, properties);
                 _objects.ChangeType(thing.Id, variant);
+                NoteHot(world, thing.Id, variant);
                 _inhabitants.Experience(world.Tick, inhabitant, action, variant, _types.TrueProperties(variant));
                 _inhabitants.Report(new WorldEvent(InhabitantsSystem.Combined, world.Tick, inhabitant.Id, action, thing.Id) { TargetType = variant, Detail = rule.Id });
                 changed = true;
@@ -330,6 +356,57 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
         }
 
         return changed;
+    }
+
+    /// <summary>A2403: a thing a process made hot cools from now on (a fire or another thing hot by its own type is not noted).</summary>
+    private void NoteHot(World world, string objectId, string typeId)
+    {
+        if (_data.Cooling is { } cooling && _types.HasProperty(typeId, cooling.Property))
+        {
+            _hot[objectId] = world.Tick;
+        }
+        else
+        {
+            _hot.Remove(objectId);
+        }
+    }
+
+    /// <summary>
+    /// A2403: what a process made hot loses the property after the data's time - by the first property of by_property it has,
+    /// else the default; lying in water after in_water_hours. It becomes the variant without it (one id per type, the same in
+    /// every world). Things in id order; a thing that is gone is forgotten.
+    /// </summary>
+    private void Cool(World world)
+    {
+        if (_data.Cooling is not { } cooling || _hot.Count == 0)
+        {
+            return;
+        }
+
+        var ticksPerHour = world.Calendar.Settings.TicksPerHour;
+        foreach (var (id, since) in _hot.ToList())
+        {
+            if (!_objects.TryGet(id, out var thing) || !_types.HasProperty(thing.TypeId, cooling.Property))
+            {
+                _hot.Remove(id);
+                continue;
+            }
+
+            var hours = cooling.ByProperty?.FirstOrDefault(p => _types.HasProperty(thing.TypeId, p.Property))?.Hours ?? cooling.Hours;
+            if (cooling.InWaterHours is { } wet && InWater?.Invoke(thing.Position) == true)
+            {
+                hours = Math.Min(hours, wet);
+            }
+
+            if (world.Tick - since < (long)Math.Ceiling(hours * ticksPerHour))
+            {
+                continue;
+            }
+
+            var properties = _types.TrueProperties(thing.TypeId).Where(p => p != cooling.Property).Order(StringComparer.Ordinal).ToList();
+            _objects.ChangeType(id, VariantFor(thing.TypeId, "cooled", properties));
+            _hot.Remove(id);
+        }
     }
 
     /// <summary>
