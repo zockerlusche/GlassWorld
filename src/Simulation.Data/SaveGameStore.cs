@@ -451,6 +451,13 @@ public static class SaveGameStore
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("worn", JsonSerializer.Serialize(worn, Json)));
         }
 
+        // Own places (A2396); older saves have no entry.
+        var own = s.Inhabitants.Where(i => i.OwnPlace is not null).ToDictionary(i => i.Id, i => i.OwnPlace!.Value, StringComparer.Ordinal);
+        if (own.Count > 0)
+        {
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("own_places", JsonSerializer.Serialize(own, Json)));
+        }
+
         // Ticks of birth (B9 R1); older saves have no entry.
         var born = s.Inhabitants.Where(i => i.BornTick is not null).ToDictionary(i => i.Id, i => i.BornTick!.Value, StringComparer.Ordinal);
         if (born.Count > 0)
@@ -880,6 +887,9 @@ public static class SaveGameStore
         var heldThings = meta.TryGetValue("held", out var heldJson)
             ? JsonSerializer.Deserialize<Dictionary<string, string>>(heldJson, Json) ?? []
             : [];
+        var ownPlaces = meta.TryGetValue("own_places", out var ownJson)
+            ? JsonSerializer.Deserialize<Dictionary<string, Position>>(ownJson, Json) ?? []
+            : [];
         var bornTicks = meta.TryGetValue("born", out var bornJson)
             ? JsonSerializer.Deserialize<Dictionary<string, long>>(bornJson, Json) ?? []
             : [];
@@ -925,7 +935,8 @@ public static class SaveGameStore
                     feltPlaces.GetValueOrDefault(r.GetString(0)),
                     heldThings.GetValueOrDefault(r.GetString(0)),
                     bornTicks.TryGetValue(r.GetString(0), out var bornTick) ? bornTick : null,
-                    wornThings.GetValueOrDefault(r.GetString(0)))),
+                    wornThings.GetValueOrDefault(r.GetString(0)),
+                    ownPlaces.TryGetValue(r.GetString(0), out var ownPlace) ? ownPlace : null)),
             long.Parse(meta["question_counter"], CultureInfo.InvariantCulture),
             Query(c, "SELECT data FROM questions ORDER BY id", r => JsonSerializer.Deserialize<SavedQuestion>(r.GetString(0))!),
             Query(c, "SELECT key, tick FROM last_asked ORDER BY key", r => new KeyValuePair<string, long>(r.GetString(0), r.GetInt64(1))),

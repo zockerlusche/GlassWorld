@@ -56,7 +56,8 @@ public sealed record SavedInhabitant(
     IReadOnlyList<SavedFeltPlace>? FeltPlaces = null,
     string? Held = null,
     long? BornTick = null,
-    string? Worn = null);
+    string? Worn = null,
+    Position? OwnPlace = null);
 
 /// <summary>An inhabitant's ideas and intentions as saved (A1584): the running number and both lists.</summary>
 public sealed record SavedIdeas(long Counter, IReadOnlyList<Idea> Ideas, IReadOnlyList<Intention> Intentions);
@@ -265,7 +266,8 @@ public static class StateCodec
                 i.FeltPlaces.Count > 0 ? [.. i.FeltPlaces.Select(p => new SavedFeltPlace(p.Key, p.Value.Felt, p.Value.Tick))] : null,
                 i.Held,
                 i.BornTick,
-                i.Worn))],
+                i.Worn,
+                i.OwnPlace))],
             counter,
             [.. questions.Select(q => new SavedQuestion(q.Id, q.InhabitantId, q.Kind, q.Subject, q.RequestId, q.AskedTick, [.. q.Options.Select(o => new SavedOption(o.OptionId, o.Action, o.TargetId, q.PartnersOf(o.OptionId) is { Count: > 0 } p ? p : null))], q.RetryAtTick))],
             lastAsked,
@@ -418,6 +420,7 @@ public static class StateCodec
             }
 
             inhabitant.Worn = saved.Worn;
+            inhabitant.OwnPlace = saved.OwnPlace;
             if (saved.Worn is { } worn)
             {
                 host.Objects.SetHeld(worn, inhabitant.Id);

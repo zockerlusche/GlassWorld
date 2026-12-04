@@ -163,6 +163,9 @@ public sealed class Inhabitant
     /// <summary>The thing it holds in its hand (AK1a, D1046 v2), or null. The thing stays in the world and follows it.</summary>
     public string? Held { get; internal set; }
 
+    /// <summary>A2396 (B2540): its own place - where it lays down what it holds when it puts things away; null until it first does.</summary>
+    public Position? OwnPlace { get; internal set; }
+
     /// <summary>Tick of birth (B9 R1); null until the aging data gave it one. Start inhabitants were born before tick 0.</summary>
     public long? BornTick { get; internal set; }
 
@@ -341,6 +344,12 @@ public sealed class Inhabitant
             {
                 hasher.Write(place).Write(felt.Felt).Write(felt.Tick);
             }
+        }
+
+        // Its own place only once it has one (A2396), so states without putting away keep their hashes.
+        if (OwnPlace is { } own)
+        {
+            hasher.Write("own_place").Write(own.X).Write(own.Z);
         }
 
         // The tick of birth only once there is one (B9 R1), so worlds without aging keep their hashes.
