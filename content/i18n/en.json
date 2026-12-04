@@ -2599,6 +2599,14 @@
       "text": "Could not lift something"
     },
     {
+      "key": "vocab.event.day_activities",
+      "text": "Looked back on the day"
+    },
+    {
+      "key": "vocab.event.calling_found",
+      "text": "Found a calling"
+    },
+    {
       "key": "vocab.event.voice_tested",
       "text": "Tried a tip of the voice"
     },

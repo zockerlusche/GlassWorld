@@ -830,6 +830,20 @@ public sealed class SimulationHost
         var forgetting = new ForgettingSystem(content.Knowledge.Forgetting, inhabitants, objects, world.Calendar.TicksPerDay);
         world.Add(forgetting);
 
+        // A2405 (D1077 G3): what each inhabitant does, counted per field and day; the life record and callings (data: skills/fields.json career).
+        ActivitiesSystem? activities = null;
+        if (content.ActivityFields is { Career: not null } fieldsData)
+        {
+            var processTable = content.Processes;
+            activities = new ActivitiesSystem(fieldsData, inhabitants, world.Calendar.TicksPerDay)
+            {
+                ProcessOfRule = rule => processTable?.ProcessOf(rule),
+            };
+            world.Add(activities);
+            var counted = activities;
+            decisions.LifeOf = id => (counted.CallingsOf(id), counted.LifeOf(id));
+        }
+
         AgingSystem? agingSystem = null;
         // B9 R1: inhabitants age (data: life/aging.json) - after the core systems; the phase decides which actions the
         // decider may offer.
@@ -906,6 +920,7 @@ public sealed class SimulationHost
             Fire = fire,
             Digging = digging,
             Aging = agingSystem,
+            Activities = activities,
             FamilyView = new Family.FirstGenerationView(inhabitants, world.Calendar.TicksPerDay),
             Forgetting = forgetting,
             Durability = durability,
@@ -1287,6 +1302,9 @@ public sealed class SimulationHost
 
     /// <summary>Rain, drying and sun on the inhabitants' bodies (B5-11); null without body data or off islands.</summary>
     public BodySystem? Body { get; private init; }
+
+    /// <summary>A2405: counting activities, the life record and callings; null without the fields data's career block.</summary>
+    public ActivitiesSystem? Activities { get; private init; }
 
     /// <summary>A1816: the body's stores (stamina, health); null while the switch body.stores.enabled is off.</summary>
     public StoresSystem? Stores { get; private init; }

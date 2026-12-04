@@ -2599,6 +2599,14 @@
       "text": "Konnte etwas nicht anheben"
     },
     {
+      "key": "vocab.event.day_activities",
+      "text": "Hat den Tag zusammengefasst"
+    },
+    {
+      "key": "vocab.event.calling_found",
+      "text": "Hat seine Berufung gefunden"
+    },
+    {
       "key": "vocab.event.voice_tested",
       "text": "Hat einen Rat der Stimme ausprobiert"
     },

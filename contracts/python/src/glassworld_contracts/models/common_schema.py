@@ -154,6 +154,14 @@ type FeltTemperatureC = Annotated[
 ]
 
 
+class RecentDay(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    day: int = Field(..., ge=0)
+    fields: list[VocabId] = Field(..., max_length=8)
+
+
 class Thought(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -646,6 +654,16 @@ class InhabitantState(BaseModel):
     felt_temperature_c: FeltTemperatureC | None = Field(
         None,
         description='Temperature as the inhabitant feels it (weather, height, clothing; computed by the core, B2540), or null without weather. Optional until the core sends it.',
+    )
+    callings: list[VocabId] | None = Field(
+        None,
+        description="A2405: the activity fields that became the inhabitant's callings (vocabulary activity_field), in the order found; its name comes from the AI later (A1651). Optional: absent = none.",
+        max_length=8,
+    )
+    recent_days: list[RecentDay] | None = Field(
+        None,
+        description="A2405: the last days of the inhabitant's life record - per game day the fields it did most, most first. Optional: absent = nothing counted yet.",
+        max_length=7,
     )
     conditions: list[FeltCondition] | None = Field(
         None,

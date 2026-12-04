@@ -736,6 +736,29 @@ public sealed partial class DecisionsSystem : IWorldSystem
         return state;
     }
 
+    /// <summary>A2405: an inhabitant's callings and life record (set by the host); null = nothing counted.</summary>
+    public Func<string, (IReadOnlyList<string> Callings, IReadOnlyList<Inhabitants.LifeDay> Life)>? LifeOf { get; set; }
+
+    private InhabitantState WithLife(InhabitantState state, string inhabitantId)
+    {
+        if (LifeOf?.Invoke(inhabitantId) is not { } life)
+        {
+            return state;
+        }
+
+        if (life.Callings.Count > 0)
+        {
+            state.Callings = [.. life.Callings.Take(8)];
+        }
+
+        if (life.Life.Count > 0)
+        {
+            state.RecentDays = [.. life.Life.TakeLast(7).Select(d => new Recent_days { Day = (int)Math.Min(int.MaxValue, d.Day), Fields = [.. d.Fields.Take(8)] })];
+        }
+
+        return state;
+    }
+
     /// <inheritdoc/>
     public void WriteState(StateHasher hasher)
     {
@@ -1707,7 +1730,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
             Seed = seed,
             DeadlineMs = Budget?.DeadlineMs(_settings.DeadlineMs) ?? _settings.DeadlineMs,
             DisplayLocale = Enum.Parse<Locale>(_displayLocale, ignoreCase: true),
-            Inhabitant = WithFelt(InhabitantStates.Of(inhabitant, Knowledge, things.Select(o => o.TypeId), others.Select(i => i.Id), _inhabitants.LabelOf, _inhabitants.TypeLabelOf, _inhabitants.NeedLabelOf, _inhabitants.UnsureOf), inhabitant.Id),
+            Inhabitant = WithLife(WithFelt(InhabitantStates.Of(inhabitant, Knowledge, things.Select(o => o.TypeId), others.Select(i => i.Id), _inhabitants.LabelOf, _inhabitants.TypeLabelOf, _inhabitants.NeedLabelOf, _inhabitants.UnsureOf), inhabitant.Id), inhabitant.Id),
             Environment = new EnvironmentState
             {
                 TimeOfDay = world.Now.Phase.ToString().ToLowerInvariant(),

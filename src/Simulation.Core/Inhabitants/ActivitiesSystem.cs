@@ -1,0 +1,299 @@
+using GlassWorld.Contracts;
+using GlassWorld.Simulation.State;
+
+namespace GlassWorld.Simulation.Inhabitants;
+
+/// <summary>One day of an inhabitant's life record (A2405): its game day and the fields it did most, most first.</summary>
+/// <param name="Day">Game day (tick / ticks per day).</param>
+/// <param name="Fields">The day's top fields (activity fields that can become a calling), most first.</param>
+public sealed record LifeDay(long Day, IReadOnlyList<string> Fields);
+
+/// <summary>An inhabitant's counting as saved (A2405).</summary>
+/// <param name="Id">Inhabitant id.</param>
+/// <param name="Today">Today's count per field: tries and successes.</param>
+/// <param name="Gliding">The gliding value per field (falls by the data's share each day, grows by what was done).</param>
+/// <param name="Successes">Successes per field per day of the window, newest last (same length as the record's window).</param>
+/// <param name="Life">The life record, oldest first, at most the data's days.</param>
+/// <param name="Callings">The callings found, in the order they were found.</param>
+public sealed record CountedLife(
+    string Id,
+    IReadOnlyDictionary<string, int[]> Today,
+    IReadOnlyDictionary<string, double> Gliding,
+    IReadOnlyList<IReadOnlyDictionary<string, int>> Successes,
+    IReadOnlyList<LifeDay> Life,
+    IReadOnlyList<string> Callings);
+
+/// <summary>
+/// A2405 (D1077 G3, TH171, B2707): what an inhabitant does, counted per activity field (content/skills/fields.json) and game
+/// day - each finished action as a try in its field, a success when it had an effect, a process that changed something as a
+/// success in the process's field. At the end of a day the fields that can become a calling are ranked; the top ones go into
+/// the life record (day_activities) and each field's gliding value falls by the data's share. A field becomes a calling when
+/// the data's threshold holds over the window (days in the top, days in first place, successes, a mood of the data) -
+/// calling_found, at most the data's number. Only counting: what a calling does (a base level, learning faster) and its name
+/// (A1651) come later. Deterministic: inhabitants and fields in id order, ties by id; saved and hashed.
+/// </summary>
+public sealed class ActivitiesSystem : IWorldSystem, IOptionalWorldState
+{
+    /// <summary>Event kind: a day's top fields went into the life record (detail = fields, comma-separated, most first).</summary>
+    public const string DayActivities = "day_activities";
+
+    /// <summary>Event kind: a field became a calling of the inhabitant (detail = the field).</summary>
+    public const string CallingFound = "calling_found";
+
+    private readonly Career _career;
+    private readonly InhabitantsSystem _inhabitants;
+    private readonly long _ticksPerDay;
+    private readonly Dictionary<string, string> _fieldOfAction = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _fieldOfProcess = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _callingFields = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<string, Counting> _lives = new(StringComparer.Ordinal);
+
+    /// <summary>Creates the system from the fields data; it listens to the inhabitants' events.</summary>
+    public ActivitiesSystem(ActivityFields fields, InhabitantsSystem inhabitants, long ticksPerDay)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        _career = fields.Career ?? throw new ArgumentException("The fields data have no career block.", nameof(fields));
+        _inhabitants = inhabitants ?? throw new ArgumentNullException(nameof(inhabitants));
+        _ticksPerDay = Math.Max(1, ticksPerDay);
+        foreach (var field in fields.Fields)
+        {
+            foreach (var action in field.Actions)
+            {
+                _fieldOfAction[action] = field.Field;
+            }
+
+            foreach (var process in field.Processes)
+            {
+                _fieldOfProcess[process] = field.Field;
+            }
+
+            if (field.Calling ?? true)
+            {
+                _callingFields.Add(field.Field);
+            }
+        }
+
+        _inhabitants.Reported += Observe;
+    }
+
+    /// <summary>The process of a rule id (data or judged rule; set by the host); null = unknown.</summary>
+    public Func<string, string?>? ProcessOfRule { get; init; }
+
+    /// <inheritdoc/>
+    public string Name => "activities";
+
+    /// <inheritdoc/>
+    public bool HasState => _lives.Count > 0;
+
+    /// <summary>The life record of an inhabitant, oldest first.</summary>
+    public IReadOnlyList<LifeDay> LifeOf(string inhabitantId) => _lives.TryGetValue(inhabitantId, out var l) ? l.Life : [];
+
+    /// <summary>The callings of an inhabitant, in the order found.</summary>
+    public IReadOnlyList<string> CallingsOf(string inhabitantId) => _lives.TryGetValue(inhabitantId, out var l) ? l.Callings : [];
+
+    /// <summary>The gliding value of a field for an inhabitant (0 if never done).</summary>
+    public double GlidingOf(string inhabitantId, string field) => _lives.TryGetValue(inhabitantId, out var l) ? l.Gliding.GetValueOrDefault(field) : 0;
+
+    /// <inheritdoc/>
+    public void Advance(World world)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        if (world.Tick == 0 || world.Tick % _ticksPerDay != 0)
+        {
+            return;
+        }
+
+        var day = (world.Tick / _ticksPerDay) - 1;
+        foreach (var (id, life) in _lives)
+        {
+            CloseDay(world, id, life, day);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void WriteState(StateHasher hasher)
+    {
+        ArgumentNullException.ThrowIfNull(hasher);
+        hasher.Write(_lives.Count);
+        foreach (var (id, life) in _lives)
+        {
+            hasher.Write(id).Write(life.Today.Count);
+            foreach (var (field, n) in life.Today)
+            {
+                hasher.Write(field).Write(n[0]).Write(n[1]);
+            }
+
+            hasher.Write(life.Gliding.Count);
+            foreach (var (field, value) in life.Gliding)
+            {
+                hasher.Write(field).Write(value);
+            }
+
+            hasher.Write(life.Successes.Count);
+            foreach (var day in life.Successes)
+            {
+                hasher.Write(day.Count);
+                foreach (var (field, n) in day)
+                {
+                    hasher.Write(field).Write(n);
+                }
+            }
+
+            hasher.Write(life.Life.Count);
+            foreach (var entry in life.Life)
+            {
+                hasher.Write(entry.Day).Write(string.Join(',', entry.Fields));
+            }
+
+            hasher.Write(string.Join(',', life.Callings));
+        }
+    }
+
+    /// <summary>The counting for a save game.</summary>
+    public IReadOnlyList<CountedLife> Capture() =>
+        [.. _lives.Select(l => new CountedLife(
+            l.Key,
+            l.Value.Today.ToDictionary(t => t.Key, t => t.Value.ToArray(), StringComparer.Ordinal),
+            new Dictionary<string, double>(l.Value.Gliding, StringComparer.Ordinal),
+            [.. l.Value.Successes.Select(d => (IReadOnlyDictionary<string, int>)new Dictionary<string, int>(d, StringComparer.Ordinal))],
+            [.. l.Value.Life],
+            [.. l.Value.Callings]))];
+
+    /// <summary>Restores the counting of a save game (absent = nothing counted yet).</summary>
+    public void Restore(IReadOnlyList<CountedLife>? lives)
+    {
+        _lives.Clear();
+        foreach (var saved in lives ?? [])
+        {
+            var life = new Counting();
+            foreach (var (field, n) in saved.Today)
+            {
+                life.Today[field] = [n.ElementAtOrDefault(0), n.ElementAtOrDefault(1)];
+            }
+
+            foreach (var (field, value) in saved.Gliding)
+            {
+                life.Gliding[field] = value;
+            }
+
+            life.Successes.AddRange(saved.Successes.Select(d => new SortedDictionary<string, int>(d.ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), StringComparer.Ordinal)));
+            life.Life.AddRange(saved.Life);
+            life.Callings.AddRange(saved.Callings);
+            _lives[saved.Id] = life;
+        }
+    }
+
+    private void Observe(WorldEvent e)
+    {
+        if (e.InhabitantId.Length == 0)
+        {
+            return;
+        }
+
+        if (e.Kind == InhabitantsSystem.ActionFinished && e.Action is { } action && _fieldOfAction.TryGetValue(action, out var field))
+        {
+            Count(e.InhabitantId, field, success: e.Outcome is { } outcome && !ActionOutcomes.WithoutEffect(outcome));
+        }
+        else if (e.Kind == InhabitantsSystem.Combined && e.Detail is { } rule && ProcessOfRule?.Invoke(rule) is { } process
+            && _fieldOfProcess.TryGetValue(process, out var processField))
+        {
+            Count(e.InhabitantId, processField, success: true);
+        }
+    }
+
+    private void Count(string inhabitantId, string field, bool success)
+    {
+        if (!_lives.TryGetValue(inhabitantId, out var life))
+        {
+            life = new Counting();
+            _lives[inhabitantId] = life;
+        }
+
+        if (!life.Today.TryGetValue(field, out var n))
+        {
+            n = new int[2];
+            life.Today[field] = n;
+        }
+
+        n[0]++;
+        if (success)
+        {
+            n[1]++;
+        }
+    }
+
+    private void CloseDay(World world, string id, Counting life, long day)
+    {
+        // The gliding value: yesterday's share kept, today's tries added (every field, also everyday ones).
+        foreach (var field in life.Gliding.Keys.Union(life.Today.Keys, StringComparer.Ordinal).ToList())
+        {
+            var tries = life.Today.TryGetValue(field, out var n) ? n[0] : 0;
+            life.Gliding[field] = (life.Gliding.GetValueOrDefault(field) * (1 - _career.DecayPerDay)) + tries;
+        }
+
+        // The day's top fields that can become a calling: most tries first, then most successes, ties by id.
+        var top = life.Today.Where(t => _callingFields.Contains(t.Key) && t.Value[0] > 0)
+            .OrderByDescending(t => t.Value[0]).ThenByDescending(t => t.Value[1]).ThenBy(t => t.Key, StringComparer.Ordinal)
+            .Take(_career.Top).Select(t => t.Key).ToList();
+        var calling = _career.Calling;
+        life.Successes.Add(new SortedDictionary<string, int>(life.Today.Where(t => t.Value[1] > 0).ToDictionary(t => t.Key, t => t.Value[1], StringComparer.Ordinal), StringComparer.Ordinal));
+        while (life.Successes.Count > Math.Max(1, calling.WindowDays))
+        {
+            life.Successes.RemoveAt(0);
+        }
+
+        life.Today.Clear();
+        if (top.Count > 0)
+        {
+            life.Life.Add(new LifeDay(day, top));
+            while (life.Life.Count > Math.Max(1, _career.LifeDaysMax))
+            {
+                life.Life.RemoveAt(0);
+            }
+
+            _inhabitants.Report(new WorldEvent(DayActivities, world.Tick, id, null, null) { Detail = string.Join(',', top) });
+        }
+
+        if (life.Callings.Count >= calling.MaxCallings || !_inhabitants.TryGet(id, out var inhabitant))
+        {
+            return;
+        }
+
+        // A calling: within the window, in the top on enough days, mostly first, with enough successes and the mood of the data.
+        var window = life.Life.Where(d => d.Day > day - calling.WindowDays).ToList();
+        foreach (var field in _callingFields.Order(StringComparer.Ordinal))
+        {
+            if (life.Callings.Contains(field))
+            {
+                continue;
+            }
+
+            var inTop = window.Count(d => d.Fields.Contains(field, StringComparer.Ordinal));
+            var first = window.Count(d => d.Fields.Count > 0 && d.Fields[0] == field);
+            var successes = life.Successes.Sum(d => d.GetValueOrDefault(field));
+            var mood = calling.Mood is { } m ? inhabitant.Moods.GetValueOrDefault(m) : 1.0;
+            if (inTop >= calling.MinDaysInTop && first >= inTop * calling.MinShareFirst && successes >= calling.MinSuccesses && mood >= (calling.MoodAtLeast ?? 0))
+            {
+                life.Callings.Add(field);
+                _inhabitants.Report(new WorldEvent(CallingFound, world.Tick, id, null, null) { Detail = field });
+                if (life.Callings.Count >= calling.MaxCallings)
+                {
+                    return;
+                }
+            }
+        }
+    }
+
+    private sealed class Counting
+    {
+        public SortedDictionary<string, int[]> Today { get; } = new(StringComparer.Ordinal);
+
+        public SortedDictionary<string, double> Gliding { get; } = new(StringComparer.Ordinal);
+
+        public List<SortedDictionary<string, int>> Successes { get; } = [];
+
+        public List<LifeDay> Life { get; } = [];
+
+        public List<string> Callings { get; } = [];
+    }
+}

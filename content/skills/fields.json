@@ -177,5 +177,19 @@
       ],
       "processes": []
     }
-  ]
+  ],
+  "career": {
+    "decay_per_day": 0.1,
+    "top": 3,
+    "life_days_max": 60,
+    "calling": {
+      "window_days": 30,
+      "min_days_in_top": 20,
+      "min_share_first": 0.5,
+      "min_successes": 10,
+      "mood": "joy",
+      "mood_at_least": 0.3,
+      "max_callings": 2
+    }
+  }
 }
