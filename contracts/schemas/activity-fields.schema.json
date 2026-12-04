@@ -32,7 +32,8 @@
             "mood_at_least": { "type": "number", "minimum": 0, "maximum": 1 },
             "max_callings": { "type": "integer", "minimum": 0, "maximum": 8 }
           }
-        }
+        },
+        "effect": { "$ref": "#/$defs/CallingEffect" }
       }
     },
     "contract_version": {
@@ -52,6 +53,18 @@
     }
   },
   "$defs": {
+    "CallingEffect": {
+      "description": "A2410 (B2707, TH171): what a calling does in the skill its field names - level never below floor (a higher base), practice counts learn_factor times, and another inhabitant practising that skill within teach_radius_m of one with the calling learns teach_factor times. Only how well and how fast (PR2). The mood of the threshold is the mean of the mood at each try within the window (A2410, review #617), not the mood at the day's end. Absent = a calling changes nothing. Placeholders (TL).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["floor", "learn_factor", "teach_factor", "teach_radius_m"],
+      "properties": {
+        "floor": { "type": "number", "minimum": 0, "maximum": 1 },
+        "learn_factor": { "type": "number", "minimum": 1, "maximum": 5 },
+        "teach_factor": { "type": "number", "minimum": 1, "maximum": 5 },
+        "teach_radius_m": { "type": "number", "minimum": 0, "maximum": 50 }
+      }
+    },
     "ActivityField": {
       "type": "object",
       "additionalProperties": false,

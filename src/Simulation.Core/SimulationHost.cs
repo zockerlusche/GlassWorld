@@ -842,6 +842,14 @@ public sealed class SimulationHost
             world.Add(activities);
             var counted = activities;
             decisions.LifeOf = id => (counted.CallingsOf(id), counted.LifeOf(id));
+
+            // A2410: what a calling does - in the skill its field names: a base level, learning faster, and a master near
+            // lets others learn faster (positions as the core has them now).
+            skillLevels.CallingEffect = counted.Effect;
+            skillLevels.HasCalling = counted.HasCallingFor;
+            skillLevels.MasterNear = (learner, skill, radius) => inhabitants.TryGet(learner, out var who)
+                && inhabitants.All.Any(o => o.Id != learner && counted.HasCallingFor(o.Id, skill)
+                    && ((o.Position.X - who.Position.X) * (o.Position.X - who.Position.X)) + ((o.Position.Z - who.Position.Z) * (o.Position.Z - who.Position.Z)) <= radius * radius);
         }
 
         AgingSystem? agingSystem = null;
