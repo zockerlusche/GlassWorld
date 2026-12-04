@@ -1630,6 +1630,13 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 return;
             }
 
+            if (target is not null && target.Id == inhabitant.Held && PutsAway(activity.Action))
+            {
+                // A2396: the thing carried to the own place is in the hand where the action starts (it follows the holder
+                // only at the end of the step otherwise).
+                _objects.Move(target.Id, inhabitant.Position);
+            }
+
             inhabitant.Activity = activity with { RemainingTicks = timing.DurationTicks, Route = null };
             Report(new WorldEvent(ActionStarted, world.Tick, inhabitant.Id, activity.Action, activity.TargetId)
             {
