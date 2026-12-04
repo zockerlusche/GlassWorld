@@ -14,7 +14,7 @@ public sealed class TryDrinkTests
     private static readonly Lazy<ContentSet> Content = new(() => ContentSet.Load(ContentDirectory));
 
     [Fact]
-    public void AThirstyInhabitantTriesToDrinkOnlyWhereItHasSeenWater()
+    public void AThirstyInhabitantTriesToDrinkOnlyWhereItSeesWater()
     {
         var content = Content.Value;
         var world = new World(3, content.Calendar);
@@ -33,13 +33,13 @@ public sealed class TryDrinkTests
 
         double DrinkOn(WorldObject thing) => brain.Score(who, [water, stone]).Where(o => o.Action == "drink" && o.TargetId == thing.Id).Select(o => o.Score).DefaultIfEmpty(0).Max();
 
-        // Nothing seen yet: no trying to drink anything, not even the water (the truth does not count).
-        Assert.Equal(0, DrinkOn(water));
+        // Water looks like water at a glance (a visible property of the looking data): it tries to drink there - never the stone.
+        Assert.True(DrinkOn(water) > 0);
         Assert.Equal(0, DrinkOn(stone));
+        Assert.True(brain.NeedSuggests(who, "drink", waterType));
         Assert.False(brain.NeedSuggests(who, "drink", stoneType));
-        Assert.False(brain.NeedSuggests(who, "drink", waterType));
 
-        // It has looked at the water and seen it is water: now it tries it - and still never the stone.
+        // Having looked closely changes nothing about the stone either.
         who.Beliefs.Set(waterType, "water", true, 0.8, KnowledgeSources.Seen, null, 0);
         Assert.True(DrinkOn(water) > 0);
         Assert.Equal(0, DrinkOn(stone));

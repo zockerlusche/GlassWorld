@@ -126,6 +126,9 @@ public sealed class UtilityBrain
     /// </summary>
     public FrozenSet<string> MadeProperties { get; internal set; } = FrozenSet<string>.Empty;
 
+    /// <summary>A1713: whether a property of a type is visible at a glance (looking data; set at load); null = nothing is.</summary>
+    public Func<string, string, bool>? Visible { get; internal set; }
+
     /// <summary>Whether any consideration aims at other inhabitants (target_inhabitant, W1744).</summary>
     public bool AimsAtInhabitants { get; }
 
@@ -584,9 +587,10 @@ public sealed class UtilityBrain
 
     /// <summary>
     /// A1713 (D1112 #11): 1 unless the consideration names unknown_seen_any and the inhabitant neither knows the target
-    /// property of the type nor believes the type has one of those properties (perceived, never the truth); then 0.
+    /// property of the type nor perceives one of those properties - believed, or visible at a glance (the looking data's
+    /// visible properties: water looks like water; never what it is good for); then 0.
     /// </summary>
-    private static double SeenFactor(Inhabitant inhabitant, string typeId, Consideration c)
+    private double SeenFactor(Inhabitant inhabitant, string typeId, Consideration c)
     {
         if (c.UnknownSeenAny is not { Count: > 0 } seen || c.TargetProperty is not { } property || inhabitant.Beliefs.TryGet(typeId, property, out _))
         {
@@ -595,7 +599,7 @@ public sealed class UtilityBrain
 
         foreach (var any in seen)
         {
-            if (inhabitant.Beliefs.TryGet(typeId, any, out var belief) && belief.Value)
+            if ((inhabitant.Beliefs.TryGet(typeId, any, out var belief) && belief.Value) || Visible?.Invoke(typeId, any) == true)
             {
                 return 1.0;
             }
