@@ -13,8 +13,8 @@
   "skills": [
     { "id": "building", "start_level_min": 0, "start_level_max": 0.2 },
     { "id": "gathering", "start_level_min": 0, "start_level_max": 0.2 },
-    { "id": "cooking", "start_level_min": 0, "start_level_max": 0.2 },
-    { "id": "healing", "start_level_min": 0, "start_level_max": 0.2 },
+    { "id": "cooking", "start_level_min": 0, "start_level_max": 0 },
+    { "id": "healing", "start_level_min": 0, "start_level_max": 0 },
     { "id": "music", "start_level_min": 0, "start_level_max": 0.2 },
     { "id": "teaching", "start_level_min": 0, "start_level_max": 0.2 },
     { "id": "inventing", "start_level_min": 0, "start_level_max": 0.2 },
@@ -38,14 +38,14 @@
   ],
   "mood_drivers": [
     { "need": "hunger", "below": 0.3, "mood": "joy", "delta_per_hour": -0.04 },
-    { "need": "hunger", "below": 0.3, "mood": "frustration", "delta_per_hour": 0.07 },
+    { "need": "hunger", "below": 0.3, "mood": "frustration", "delta_per_hour": 0.07, "by_trait": [{ "trait": "patience", "curve": [[0.0, 1.3], [1.0, 0.7]] }] },
     { "need": "thirst", "below": 0.3, "mood": "joy", "delta_per_hour": -0.04 },
-    { "need": "sleep", "below": 0.2, "mood": "frustration", "delta_per_hour": 0.07 },
-    { "need": "fun", "below": 0.3, "mood": "boredom", "delta_per_hour": 0.05 },
-    { "need": "company", "below": 0.3, "mood": "sadness", "delta_per_hour": 0.04 },
-    { "sensation": "near_fire", "mood": "fear", "delta_per_hour": 0.2 },
-    { "sensation": "too_cold", "mood": "frustration", "delta_per_hour": 0.02 },
-    { "sensation": "too_warm", "mood": "frustration", "delta_per_hour": 0.02 }
+    { "need": "sleep", "below": 0.2, "mood": "frustration", "delta_per_hour": 0.07, "by_trait": [{ "trait": "patience", "curve": [[0.0, 1.3], [1.0, 0.7]] }] },
+    { "need": "fun", "below": 0.3, "mood": "boredom", "delta_per_hour": 0.05, "by_trait": [{ "trait": "creativity", "curve": [[0.0, 0.7], [1.0, 1.3]] }] },
+    { "need": "company", "below": 0.3, "mood": "sadness", "delta_per_hour": 0.04, "by_trait": [{ "trait": "sociability", "curve": [[0.0, 0.6], [1.0, 1.4]] }] },
+    { "sensation": "near_fire", "mood": "fear", "delta_per_hour": 0.2, "by_trait": [{ "trait": "courage", "curve": [[0.0, 1.3], [1.0, 0.7]] }] },
+    { "sensation": "too_cold", "mood": "frustration", "delta_per_hour": 0.02, "by_trait": [{ "trait": "patience", "curve": [[0.0, 1.3], [1.0, 0.7]] }] },
+    { "sensation": "too_warm", "mood": "frustration", "delta_per_hour": 0.02, "by_trait": [{ "trait": "patience", "curve": [[0.0, 1.3], [1.0, 0.7]] }] }
   ],
   "will_to_live": {
     "start": 0.8,
@@ -102,7 +102,6 @@
       { "id": "curiosity", "min": 0.2, "max": 0.9 },
       { "id": "patience", "min": 0.2, "max": 0.9 },
       { "id": "sociability", "min": 0.2, "max": 0.9 },
-      { "id": "diligence", "min": 0.2, "max": 0.9 },
       { "id": "courage", "min": 0.2, "max": 0.9 },
       { "id": "creativity", "min": 0.2, "max": 0.9 },
       { "id": "orderliness", "min": 0.2, "max": 0.9 },
