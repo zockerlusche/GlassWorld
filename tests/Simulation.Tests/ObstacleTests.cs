@@ -119,6 +119,57 @@ public sealed class ObstacleTests
     }
 
     [Fact]
+    public void OneWhoStandsInFrontOfARockNicheCanWalkAwayAgain()
+    {
+        // A2414 (D2861, since A1790/#515): a rock niche's cells cover the cells around it; one who walked up to it (inspect)
+        // stood in a covered cell whose neighbours were covered too, found no way out and died of thirst by the spring.
+        var host = Island(new SilentPort());
+        var map = host.Map!;
+        var obstacles = map.Obstacles()!;
+        var niche = host.Objects.All.First(o => o.TypeId == "rock_niche" && Approach(map, o) is not null);
+        var clear = (map.ObstacleRadiusCm["rock_niche"] / 100.0) + map.BodyRadiusM;
+        var start = new Position(niche.Position.X - clear, niche.Position.Z);
+        Assert.True(obstacles[CellIndex(map, start)], "in front of the rock stands in a covered cell");
+        var away = Approach(map, niche)!.Value;
+        var far = new Position(away.X - 2, away.Z);
+
+        var route = map.Find(start, far);
+        Assert.Equal(PathStatus.Found, route.Status);
+        Assert.True(map.Connected(start, far), "and the way out is not refused before the search");
+
+        // D2861: the very spot the inhabitants were caught on - a cell by a rock niche that belongs to no walkable area
+        // (covered or rocky). From there, too, the way to the open ground is connected and found.
+        var caught = host.Objects.All.Where(o => o.TypeId == "rock_niche").OrderBy(o => o.Id, StringComparer.Ordinal)
+            .SelectMany(o => Around(map, o.Position)).FirstOrDefault(p => map.CellOf(p) is { } c && map.AreaOf(c.X, c.Z) == 0 && map.Map.Contains(c.X, c.Z));
+        if (caught != default)
+        {
+            var open = host.Objects.All.First(o => o.TypeId == "rock_niche" && Approach(map, o) is not null);
+            var target = Approach(map, open)!.Value;
+            Assert.True(map.Connected(caught, target), $"caught at {caught.X:0.0},{caught.Z:0.0}");
+        }
+    }
+
+    /// <summary>The cell centres within two cells around a position.</summary>
+    private static IEnumerable<Position> Around(WorldMapSystem map, Position at)
+    {
+        if (map.CellOf(at) is not { } c)
+        {
+            yield break;
+        }
+
+        for (var dz = -2; dz <= 2; dz++)
+        {
+            for (var dx = -2; dx <= 2; dx++)
+            {
+                if (map.Map.Contains(c.X + dx, c.Z + dz))
+                {
+                    yield return map.CentreOf(c.X + dx, c.Z + dz);
+                }
+            }
+        }
+    }
+
+    [Fact]
     public void ObstaclesComeAndGoWithTheirThings()
     {
         var host = Island();
