@@ -154,6 +154,11 @@ class Consideration(BaseModel):
         ..., description='Need whose value is the curve input; null = constant input 1.'
     )
     weight: float = Field(..., ge=0.0, le=100.0)
+    unknown_seen_any: list[common_schema.VocabId] | None = Field(
+        None,
+        description="A1713 (D1112 #11): for a thing whose target_property the inhabitant does not know yet, the action is suggested only if it believes the thing has one of these properties (what it has seen, e.g. water) - perceived, never the world's truth. A thing it already believes has the target property is not affected. Absent = any unknown thing (as before).",
+        max_length=16,
+    )
     to_own_place: bool | None = Field(
         None,
         description="A2396 (B2540): the action takes the held thing as its target and happens at the inhabitant's own place - offered only while it holds something and is farther than own_place_radius_m from that place. The first time it is chosen, the spot where the inhabitant stands becomes its own place. Absent = an ordinary consideration.",
