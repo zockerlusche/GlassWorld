@@ -753,6 +753,20 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("unsure_below")]
         public double? UnsureBelow { get; set; } = default!;
 
+        /// <summary>
+        /// A1652 (D1017 §2, B2707): what was used on many days - each game day a belief is used (acted on, learned again, told, worked on at night) counts once. floor_by_days: points [days used, strength it never falls below]; decay_by_days: points [days used, factor on decay_per_day] - often-used knowledge fades slower. Linear in between, constant outside. Absent = no such counting (as before). Placeholders.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("practice")]
+        public Practice? Practice { get; set; } = default!;
+
+        /// <summary>
+        /// A1652 (D1017 §2 'die Nacht festigt'): what the nightly look back really works on - the beliefs about the kinds of thing its kept ideas grow from and its intentions are about - counts as used that night; what only stood in the Fundbuch does not. Absent or false = the night does not touch it.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("night_consolidates")]
+        public bool? NightConsolidates { get; set; } = default!;
+
     }
 
     /// <summary>
@@ -995,6 +1009,18 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("floor")]
         public double Floor { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Practice
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("floor_by_days")]
+        public System.Collections.Generic.ICollection<System.Collections.Generic.ICollection<double>> FloorByDays { get; set; } = new System.Collections.ObjectModel.Collection<System.Collections.Generic.ICollection<double>>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("decay_by_days")]
+        public System.Collections.Generic.ICollection<System.Collections.Generic.ICollection<double>> DecayByDays { get; set; } = new System.Collections.ObjectModel.Collection<System.Collections.Generic.ICollection<double>>();
 
     }
 }

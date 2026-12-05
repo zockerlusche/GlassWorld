@@ -945,6 +945,20 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "practice": {
+          "description": "A1652 (D1017 §2, B2707): what was used on many days - each game day a belief is used (acted on, learned again, told, worked on at night) counts once. floor_by_days: points [days used, strength it never falls below]; decay_by_days: points [days used, factor on decay_per_day] - often-used knowledge fades slower. Linear in between, constant outside. Absent = no such counting (as before). Placeholders.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["floor_by_days", "decay_by_days"],
+          "properties": {
+            "floor_by_days": { "type": "array", "minItems": 2, "maxItems": 16, "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 10000 } } },
+            "decay_by_days": { "type": "array", "minItems": 2, "maxItems": 16, "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 10000 } } }
+          }
+        },
+        "night_consolidates": {
+          "description": "A1652 (D1017 §2 'die Nacht festigt'): what the nightly look back really works on - the beliefs about the kinds of thing its kept ideas grow from and its intentions are about - counts as used that night; what only stood in the Fundbuch does not. Absent or false = the night does not touch it.",
+          "type": "boolean"
         }
       }
     }

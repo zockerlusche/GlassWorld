@@ -86,6 +86,40 @@ public sealed class NightReviewTests
     }
 
     [Fact]
+    public void TheNightConsolidatesOnlyWhatTheLookBackWorksOnNotEverythingInTheFundbuch()
+    {
+        // A1652 (review GWTL #622): an idea's roots count as used tonight; a belief that only stood in the Fundbuch does not.
+        var (host, a, port) = World();
+        RunIntoTheNight(host);
+        var job = Assert.Single(port.Submitted);
+        var types = job.Payload.Review!.Knowledge.Select(k => k.Subject.Id).Distinct(StringComparer.Ordinal).ToList();
+        Assert.True(types.Count >= 2, "the Fundbuch names at least two kinds of thing");
+        var (worked, untouched) = (types[0], types[1]);
+        var consolidated = new List<string>();
+        var forward = host.NightJobs.Consolidated;
+        host.NightJobs.Consolidated = (who, type, property, tick) =>
+        {
+            consolidated.Add(type);
+            forward?.Invoke(who, type, property, tick);
+        };
+
+        port.Answer(job, Status(job, new ReviewResult
+        {
+            Summary = "A day by the shore.",
+            Kept = [.. job.Payload.Review.Events.Where(e => e.Formative).Select(e => e.Tick)],
+            Ideas = [new ReviewIdeaResult { Id = null, Text = "Something could be done with it.", Roots = [Type(worked)], Thought = null }],
+            Intentions = [],
+            MorningMood = "joy",
+        }));
+        host.World.Step();
+
+        Assert.Single(a.Ideas.Ideas);
+        Assert.Contains(worked, consolidated);
+        Assert.DoesNotContain(untouched, consolidated);
+        Assert.All(a.Beliefs.About(worked), b => Assert.True(host.Forgetting.DaysUsed(a.Id, worked, b.PropertyId) >= 1));
+    }
+
+    [Fact]
     public void WithMoreDriveAnIdeaRipensFaster()
     {
         // A1694 (D1086): idea_grow x the data's drive factor - how fast, never which idea.
