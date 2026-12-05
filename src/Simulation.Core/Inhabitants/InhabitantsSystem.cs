@@ -1789,8 +1789,11 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     private double ReachOf(string action, Inhabitant? listener) =>
         listener is not null && Space is { } space ? space.ConversationMaxM : _actions.Timing(action).ReachM;
 
-    /// <summary>Whether a step from <paramref name="from"/> to <paramref name="to"/> stays on walkable ground.</summary>
-    private bool Walkable(Position from, Position to) => Routes is null || Routes.Connected(from, to);
+    /// <summary>
+    /// Whether a step from <paramref name="from"/> to <paramref name="to"/> stays on walkable ground - and, A1502 (B2611),
+    /// does not end inside a trunk or a rock (making room by the rock niche put one into the rock).
+    /// </summary>
+    private bool Walkable(Position from, Position to) => Routes is null || (Routes.Connected(from, to) && Routes.KeepsOut(from, to));
 
     /// <summary>
     /// W1691: an actor that arrived closer to its listener than the lower conversation distance steps back

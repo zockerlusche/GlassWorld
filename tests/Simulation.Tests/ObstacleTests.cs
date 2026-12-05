@@ -170,6 +170,73 @@ public sealed class ObstacleTests
     }
 
     [Fact]
+    public void AStepAsideOrToMakeRoomNeverEndsInsideARock()
+    {
+        // A1502 (B2611): two at a rock niche - making room put one 0.7 m from its centre, inside the rock (seed 7, 12 days:
+        // 40 of 1152 hourly looks found someone in a rock). Short steps keep out of a thing's clearance; one already within
+        // it may step out or aside, never deeper in.
+        var host = Island(new SilentPort());
+        var map = host.Map!;
+        var niche = host.Objects.All.First(o => o.TypeId == "rock_niche" && Approach(map, o) is not null);
+        var clear = (map.ObstacleRadiusCm["rock_niche"] / 100.0) + map.BodyRadiusM;
+        var outside = new Position(niche.Position.X - clear - 0.6, niche.Position.Z);
+        var edge = new Position(niche.Position.X - clear, niche.Position.Z);
+        var inside = new Position(niche.Position.X - 0.7, niche.Position.Z);
+        var deeper = new Position(niche.Position.X - 0.4, niche.Position.Z);
+
+        Assert.True(map.KeepsOut(outside, edge), "up to the edge, where a walk to it ends");
+        Assert.False(map.KeepsOut(outside, inside), "not into the rock");
+        Assert.False(map.KeepsOut(edge, inside), "nor from its edge");
+        Assert.False(map.KeepsOut(inside, deeper), "one inside goes no deeper");
+        Assert.True(map.KeepsOut(inside, edge), "but may step out");
+        Assert.True(map.KeepsOut(outside, new Position(outside.X - 1, outside.Z)), "and anywhere away from it");
+    }
+
+    [Fact]
+    public void AWalkToATreeOpensOnlyThatTreeNotTheTrunkBesideIt()
+    {
+        // A1502 (B2611): a walk to a tree or a rock may pass that thing's own cells, and one standing on a rock niche's cells
+        // may leave through them (A2414) - but before, every obstacle cell within some cells of the goal or the start was
+        // open, and walks went through the trunk standing next to it (seed 7: a walk ended at a birch's very centre).
+        var host = Island(new SilentPort());
+        var map = host.Map!;
+        var obstacles = map.Obstacles()!;
+        var solids = host.Objects.All.Where(o => map.ObstacleRadiusCm.ContainsKey(o.TypeId)).ToList();
+        var checkedWalks = 0;
+        foreach (var tree in solids.Where(o => o.TypeId is "deciduous_tree" or "conifer_tree").OrderBy(o => o.Id, StringComparer.Ordinal))
+        {
+            // Another trunk within two cells: the walks that came through it.
+            var neighbour = solids.FirstOrDefault(o => o.Id != tree.Id && Distance(o.Position, tree.Position) is > 0.9 and < 2.2);
+            if (neighbour is null || map.CellOf(neighbour.Position) is not { } beside)
+            {
+                continue;
+            }
+
+            // From the far side of the neighbour, three cells beyond it on the line from the tree.
+            var (dx, dz) = (neighbour.Position.X - tree.Position.X, neighbour.Position.Z - tree.Position.Z);
+            var length = Math.Sqrt((dx * dx) + (dz * dz));
+            var start = new Position(neighbour.Position.X + (dx / length * 3), neighbour.Position.Z + (dz / length * 3));
+            if (map.CellOf(start) is not { } from || obstacles[CellIndex(map, from.X, from.Z)] || !map.Connected(start, tree.Position))
+            {
+                continue;
+            }
+
+            var route = map.Find(start, tree.Position);
+            if (route.Status != PathStatus.Found)
+            {
+                continue;
+            }
+
+            checkedWalks++;
+            var through = route.Waypoints.Where(p => Distance(p, neighbour.Position) < map.ObstacleRadiusCm[neighbour.TypeId] / 100.0).ToList();
+            Assert.True(through.Count == 0, $"the walk to {tree.Id} passes the trunk of {neighbour.Id} at {beside}");
+            Assert.DoesNotContain(route.Waypoints.SkipLast(1), p => map.CellOf(p) is { } c && c == beside);
+        }
+
+        Assert.True(checkedWalks >= 3, $"only {checkedWalks} walks past a neighbouring trunk on the island");
+    }
+
+    [Fact]
     public void ObstaclesComeAndGoWithTheirThings()
     {
         var host = Island();
