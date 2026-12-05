@@ -783,8 +783,8 @@ public sealed class SimulationHost
                 WindAt = bodyWeather.WindAt,
                 HeatFrom = fire.HeatFrom,
 
-                // A1731: the reflex steps back only where one can walk.
-                Walkable = map.Connected,
+                // A1731: the reflex steps back only where one can walk - A1502: and not into a trunk or a rock.
+                Walkable = (from, to) => map.Connected(from, to) && map.KeepsOut(from, to),
 
                 // A1793: a cell with water wets who stands in it - a sea cell only while the tide covers it (review GW2
                 // #518: the flats the ebb leaves dry do not wet; the same rule as the tide's walk layer).

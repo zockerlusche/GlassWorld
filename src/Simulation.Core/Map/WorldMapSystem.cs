@@ -422,7 +422,7 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
     // changes by a whole unit (TideWalkLayer), so until then the same two cells give the same path - found,
     // unreachable or over budget - and it is taken from here instead of being searched again. Derived only:
     // never saved, never hashed, and a world that forgets it searches the same paths anew.
-    private readonly Dictionary<(int From, int Goal, int Slack, int StartSlack), PathResult> _paths = [];
+    private readonly Dictionary<(int From, int Goal, long Open), PathResult> _paths = [];
     private int _pathsLevel;
 
     /// <summary>Path searches really run so far (not taken from the kept ones); for tests and measurements.</summary>
@@ -534,19 +534,9 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
 
                 here.Add((thing.Position, r));
                 _widestObstacleM = Math.Max(_widestObstacleM, r);
-                var reach = (int)Math.Ceiling(r / cellM);
-                for (var z = at.Z - reach; z <= at.Z + reach; z++)
+                foreach (var i in Covered(thing.Position, r))
                 {
-                    for (var x = at.X - reach; x <= at.X + reach; x++)
-                    {
-                        // A cell is taken when the circle reaches into it: the point of the cell nearest the centre lies inside.
-                        var nearX = Math.Clamp(thing.Position.X, x * cellM, (x + 1) * cellM) - thing.Position.X;
-                        var nearZ = Math.Clamp(thing.Position.Z, z * cellM, (z + 1) * cellM) - thing.Position.Z;
-                        if (Map.Contains(x, z) && (nearX * nearX) + (nearZ * nearZ) < r * r)
-                        {
-                            cells[(z * w) + x] = true;
-                        }
-                    }
+                    cells[i] = true;
                 }
             }
         }
@@ -554,6 +544,104 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         _obstacles = any ? cells : null;
         return _obstacles;
     }
+
+    /// <summary>The cells (index z × width + x) a circle reaches into: the point of the cell nearest its centre lies inside.</summary>
+    private List<int> Covered(Position centre, double radiusM)
+    {
+        var cells = new List<int>();
+        if (CellOf(centre) is not { } at)
+        {
+            return cells;
+        }
+
+        var w = Map.WidthCells;
+        var cellM = CellSizeCm / 100.0;
+        var reach = (int)Math.Ceiling(radiusM / cellM);
+        for (var z = at.Z - reach; z <= at.Z + reach; z++)
+        {
+            for (var x = at.X - reach; x <= at.X + reach; x++)
+            {
+                var nearX = Math.Clamp(centre.X, x * cellM, (x + 1) * cellM) - centre.X;
+                var nearZ = Math.Clamp(centre.Z, z * cellM, (z + 1) * cellM) - centre.Z;
+                if (Map.Contains(x, z) && (nearX * nearX) + (nearZ * nearZ) < radiusM * radiusM)
+                {
+                    cells.Add((z * w) + x);
+                }
+            }
+        }
+
+        return cells;
+    }
+
+    /// <summary>
+    /// A1502 (B2611): the obstacle cells one search may pass - those of the thing the walk goes to, and of every thing whose
+    /// cells cover the start (A2414) - with a key for the path cache; null and 0 when there are none.
+    /// </summary>
+    private (HashSet<int>? Open, long Key) OpenCells((int X, int Z) from, (Position Centre, double Clear)? target, bool[] obstacles)
+    {
+        var w = Map.WidthCells;
+        var start = (from.Z * w) + from.X;
+        HashSet<int>? open = null;
+        if (target is { } goal)
+        {
+            open = [.. Covered(goal.Centre, goal.Clear - BodyRadiusM)];
+        }
+
+        if (obstacles[start])
+        {
+            var reach = 1 + (int)Math.Ceiling(_widestObstacleM * 100 / CellSizeCm);
+            for (var z = from.Z - reach; z <= from.Z + reach; z++)
+            {
+                for (var x = from.X - reach; x <= from.X + reach; x++)
+                {
+                    if (!Map.Contains(x, z) || !_circles.TryGetValue((z * w) + x, out var here))
+                    {
+                        continue;
+                    }
+
+                    foreach (var (centre, radius) in here)
+                    {
+                        var cells = Covered(centre, radius);
+                        if (cells.Contains(start))
+                        {
+                            open ??= [];
+                            open.UnionWith(cells);
+                        }
+                    }
+                }
+            }
+        }
+
+        if (open is null || open.Count == 0)
+        {
+            return (null, 0);
+        }
+
+        // FNV-1a over the cells in order: the same cells, the same key.
+        var key = unchecked((long)14695981039346656037UL);
+        foreach (var i in open.Order())
+        {
+            key = unchecked((key ^ i) * 1099511628211L);
+        }
+
+        return (open, key);
+    }
+
+    /// <inheritdoc/>
+    public bool KeepsOut(Position origin, Position target)
+    {
+        if (ObstacleAt(target) is not { } obstacle || Distance(target, obstacle.Centre) >= obstacle.Clear - ClearToleranceM)
+        {
+            return true;
+        }
+
+        // One who already stands within the clearance (an older save, a walk that ended there) may step out or aside, never in.
+        var here = Distance(origin, obstacle.Centre);
+        return here < obstacle.Clear && Distance(target, obstacle.Centre) >= here - ClearToleranceM;
+    }
+
+    // A1502: how far within a clearance a step may still end - the rounding of a walk that ends exactly on its edge.
+    private const double ClearToleranceM = 1e-6;
 
     /// <summary>
     /// A1790: the obstacle a position lies within, counting the walker's body (its centre and that clearance), or null.
@@ -638,16 +726,12 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         _scratch ??= new PathFinder.Scratch(Map.WidthCells * Map.DepthCells);
         var obstacles = Obstacles();
 
-        // A1790: going to a trunk or a rock or to something right by it, its own cells are open near the goal (it may
-        // cover the cells around).
+        // A1790: going to a trunk or a rock or to something right by it, its own cells are open (it may cover the cells
+        // around). A2414 (D2861): one who stands in a cell an obstacle covers (in front of a rock niche, whose cells cover the
+        // cells around it) may leave through that obstacle's cells - else it was caught there and died of thirst by a spring.
+        // A1502 (B2611): only the cells of these things - another trunk beside them stays closed (a walk went through it).
         var target = ObstacleAt(destination);
-        var slack = target is { } around ? (int)Math.Ceiling(around.Clear * 100 / CellSizeCm) : 0;
-
-        // A2414 (D2861): one who stands in a cell an obstacle covers (in front of a rock niche, whose cells cover the cells
-        // around it) may leave through the covered cells near it - else it was caught there and died of thirst by a spring.
-        var startSlack = obstacles is not null && obstacles[(from.Z * Map.WidthCells) + from.X]
-            ? (int)Math.Ceiling((_widestObstacleM + BodyRadiusM) * 100 / CellSizeCm)
-            : 0;
+        var (open, openKey) = obstacles is null ? (null, 0L) : OpenCells(from, target, obstacles);
 
         // With tides the shallow sea costs what the water level makes of it (never blocked, see TideWalkLayer).
         int[]? costs = null;
@@ -666,11 +750,11 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         }
 
         var w = Map.WidthCells;
-        var key = ((from.Z * w) + from.X, (goal.Z * w) + goal.X, slack, startSlack);
+        var key = ((from.Z * w) + from.X, (goal.Z * w) + goal.X, openKey);
         if (!_paths.TryGetValue(key, out var path))
         {
             Searches++;
-            path = PathFinder.Find(Map, from, goal, NodeBudget, costs is null ? _minWalkCost.Value : Math.Min(_minWalkCost.Value, TideWalk!.MinCost), _scratch, costs, obstacles, slack, startSlack);
+            path = PathFinder.Find(Map, from, goal, NodeBudget, costs is null ? _minWalkCost.Value : Math.Min(_minWalkCost.Value, TideWalk!.MinCost), _scratch, costs, obstacles, open);
             _paths.Add(key, path);
         }
 

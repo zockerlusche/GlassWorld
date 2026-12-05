@@ -139,16 +139,16 @@ public static class PathFinder
     /// </param>
     /// <param name="obstacles">
     /// Cells taken by things nobody walks through (trunks, rocks; A1790), index z × width + x: never entered
-    /// and never cut at a corner - except the start and the cells within <paramref name="goalSlack"/> of the
-    /// goal, so a walk can leave such a cell and reach the thing it goes to (where it ends is the route's
-    /// business, <see cref="WorldMapSystem.Find"/>). null = none.
+    /// and never cut at a corner - except the start, the goal and the cells in <paramref name="open"/>, so a walk
+    /// can leave such a cell and reach the thing it goes to (where it ends is the route's business,
+    /// <see cref="WorldMapSystem.Find"/>). null = none.
     /// </param>
-    /// <param name="goalSlack">How many cells around the goal (each axis) obstacles do not close; 0 = the goal cell only.</param>
-    /// <param name="startSlack">
-    /// A2414 (D2861): how many cells around the start (each axis) obstacles do not close, so one who stands in front of a
-    /// rock whose cells cover its own and the cells around can walk away again; 0 = the start cell only.
+    /// <param name="open">
+    /// A1502 (B2611): obstacle cells this search may pass - those of the thing the walk goes to and of the things the
+    /// start lies on (A2414, D2861: one in front of a rock niche, whose cells cover the cells around, walks away again).
+    /// Only these: the cells of another trunk beside them stay closed. null = none.
     /// </param>
-    public static PathResult Find(WorldMap map, (int X, int Z) from, (int X, int Z) to, int nodeBudget, int minWalkCost, Scratch? scratch = null, int[]? costs = null, bool[]? obstacles = null, int goalSlack = 0, int startSlack = 0)
+    public static PathResult Find(WorldMap map, (int X, int Z) from, (int X, int Z) to, int nodeBudget, int minWalkCost, Scratch? scratch = null, int[]? costs = null, bool[]? obstacles = null, IReadOnlySet<int>? open = null)
     {
         ArgumentNullException.ThrowIfNull(map);
         var w = map.WidthCells;
@@ -201,9 +201,7 @@ public static class PathFinder
 
         // A cell the search may not pass: blocked ground, or an obstacle away from the start and the goal.
         bool Closed(int i) => cost[i] == MapCell.Blocked
-            || (obstacles is not null && obstacles[i] && i != start
-                && (Math.Abs((i % w) - toX) > goalSlack || Math.Abs((i / w) - toZ) > goalSlack)
-                && (Math.Abs((i % w) - from.X) > startSlack || Math.Abs((i / w) - from.Z) > startSlack));
+            || (obstacles is not null && obstacles[i] && i != start && i != goal && (open is null || !open.Contains(i)));
 
         while (count > 0)
         {
