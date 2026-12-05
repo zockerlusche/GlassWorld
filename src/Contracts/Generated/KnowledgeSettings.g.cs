@@ -761,7 +761,7 @@ namespace GlassWorld.Contracts
         public Practice? Practice { get; set; } = default!;
 
         /// <summary>
-        /// A1652 (D1017 §2 'die Nacht festigt'): what the nightly look back works on (the beliefs sent with it) counts as used that night. Absent or false = the night does not touch it.
+        /// A1652 (D1017 §2 'die Nacht festigt'): what the nightly look back really works on - the beliefs about the kinds of thing its kept ideas grow from and its intentions are about - counts as used that night; what only stood in the Fundbuch does not. Absent or false = the night does not touch it.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("night_consolidates")]
