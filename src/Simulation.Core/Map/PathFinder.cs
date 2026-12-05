@@ -144,7 +144,11 @@ public static class PathFinder
     /// business, <see cref="WorldMapSystem.Find"/>). null = none.
     /// </param>
     /// <param name="goalSlack">How many cells around the goal (each axis) obstacles do not close; 0 = the goal cell only.</param>
-    public static PathResult Find(WorldMap map, (int X, int Z) from, (int X, int Z) to, int nodeBudget, int minWalkCost, Scratch? scratch = null, int[]? costs = null, bool[]? obstacles = null, int goalSlack = 0)
+    /// <param name="startSlack">
+    /// A2414 (D2861): how many cells around the start (each axis) obstacles do not close, so one who stands in front of a
+    /// rock whose cells cover its own and the cells around can walk away again; 0 = the start cell only.
+    /// </param>
+    public static PathResult Find(WorldMap map, (int X, int Z) from, (int X, int Z) to, int nodeBudget, int minWalkCost, Scratch? scratch = null, int[]? costs = null, bool[]? obstacles = null, int goalSlack = 0, int startSlack = 0)
     {
         ArgumentNullException.ThrowIfNull(map);
         var w = map.WidthCells;
@@ -197,7 +201,9 @@ public static class PathFinder
 
         // A cell the search may not pass: blocked ground, or an obstacle away from the start and the goal.
         bool Closed(int i) => cost[i] == MapCell.Blocked
-            || (obstacles is not null && obstacles[i] && i != start && (Math.Abs((i % w) - toX) > goalSlack || Math.Abs((i / w) - toZ) > goalSlack));
+            || (obstacles is not null && obstacles[i] && i != start
+                && (Math.Abs((i % w) - toX) > goalSlack || Math.Abs((i / w) - toZ) > goalSlack)
+                && (Math.Abs((i % w) - from.X) > startSlack || Math.Abs((i / w) - from.Z) > startSlack));
 
         while (count > 0)
         {
