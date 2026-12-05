@@ -264,6 +264,14 @@ public sealed class ContentSet
         };
         // GW2 D971: what a thing is by being made is not assumed for a found thing.
         brain.MadeProperties = inventions.Settings.ImpliedProperties.ToFrozenSet(StringComparer.Ordinal);
+
+        // A1713 (D1112 #11): what one sees of a thing in sight (the looking data's visible properties) is perceived without
+        // looking closely - water looks like water; what it is good for is still learned by trying.
+        if (knowledge.Looking is { } looking)
+        {
+            var visible = looking.VisibleProperties.ToFrozenSet(StringComparer.Ordinal);
+            brain.Visible = (typeId, property) => visible.Contains(property) && objects.Contains(typeId) && objects.HasProperty(typeId, property);
+        }
         CheckInventions(inventions, actions, Ids(vocabularies, VocabularyKind.Shape), Ids(vocabularies, VocabularyKind.Time_of_day));
         // B9 R26: a reserved word does not exist in the world yet - no timing may offer it.
         foreach (var entry in Required(vocabularies, VocabularyKind.Action).Entries.Where(e => e.Reserved == true))

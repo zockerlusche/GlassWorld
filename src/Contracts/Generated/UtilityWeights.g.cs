@@ -164,6 +164,13 @@ namespace GlassWorld.Contracts
         public double Weight { get; set; } = default!;
 
         /// <summary>
+        /// A1713 (D1112 #11): for a thing whose target_property the inhabitant does not know yet, the action is suggested only if it believes the thing has one of these properties (what it has seen, e.g. water) - perceived, never the world's truth. A thing it already believes has the target property is not affected. Absent = any unknown thing (as before).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("unknown_seen_any")]
+        public System.Collections.Generic.ICollection<string>? UnknownSeenAny { get; set; } = default!;
+
+        /// <summary>
         /// A2396 (B2540): the action takes the held thing as its target and happens at the inhabitant's own place - offered only while it holds something and is farther than own_place_radius_m from that place. The first time it is chosen, the spot where the inhabitant stands becomes its own place. Absent = an ordinary consideration.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

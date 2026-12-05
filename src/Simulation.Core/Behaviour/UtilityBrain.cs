@@ -126,6 +126,9 @@ public sealed class UtilityBrain
     /// </summary>
     public FrozenSet<string> MadeProperties { get; internal set; } = FrozenSet<string>.Empty;
 
+    /// <summary>A1713: whether a property of a type is visible at a glance (looking data; set at load); null = nothing is.</summary>
+    public Func<string, string, bool>? Visible { get; internal set; }
+
     /// <summary>Whether any consideration aims at other inhabitants (target_inhabitant, W1744).</summary>
     public bool AimsAtInhabitants { get; }
 
@@ -164,6 +167,13 @@ public sealed class UtilityBrain
             // GW2 D971: a consideration about a made thing suggests nothing for a thing the inhabitant does not know
             // to be made (use is not offered on clay).
             if (targetTypeId is not null && !MadeAsBelieved(inhabitant, c, targetTypeId))
+            {
+                needBased = true;
+                continue;
+            }
+
+            // A1713 (D1112 #11): an unknown thing is tried only where the inhabitant has seen what the data name (water to drink).
+            if (targetTypeId is not null && SeenFactor(inhabitant, targetTypeId, c) <= 0)
             {
                 needBased = true;
                 continue;
@@ -431,7 +441,8 @@ public sealed class UtilityBrain
 
             for (var type = 0; type < typeIds.Count; type++)
             {
-                perType[type] = (c.KnownOnly == true ? BelievedFactor(inhabitant, typeIds[type], c.TargetProperty) : BeliefFactor(inhabitant, typeIds[type], c.TargetProperty)) * AvoidFactor(inhabitant, typeIds[type], c.AvoidProperties) * AlsoFactor(inhabitant, typeIds[type], c.RequiresAlso);
+                perType[type] = (c.KnownOnly == true ? BelievedFactor(inhabitant, typeIds[type], c.TargetProperty) : BeliefFactor(inhabitant, typeIds[type], c.TargetProperty)) * AvoidFactor(inhabitant, typeIds[type], c.AvoidProperties) * AlsoFactor(inhabitant, typeIds[type], c.RequiresAlso)
+                    * SeenFactor(inhabitant, typeIds[type], c);
             }
 
             var bestInSight = 0.0;
@@ -572,6 +583,29 @@ public sealed class UtilityBrain
         return inhabitant.Beliefs.TryGet(typeId, property, out var belief)
             ? (belief.Value ? belief.Confidence : 0.0)
             : MadeProperties.Contains(property) ? 0.0 : Weights.UnknownTargetBelief;
+    }
+
+    /// <summary>
+    /// A1713 (D1112 #11): 1 unless the consideration names unknown_seen_any and the inhabitant neither knows the target
+    /// property of the type nor perceives one of those properties - believed, or visible at a glance (the looking data's
+    /// visible properties: water looks like water; never what it is good for); then 0.
+    /// </summary>
+    private double SeenFactor(Inhabitant inhabitant, string typeId, Consideration c)
+    {
+        if (c.UnknownSeenAny is not { Count: > 0 } seen || c.TargetProperty is not { } property || inhabitant.Beliefs.TryGet(typeId, property, out _))
+        {
+            return 1.0;
+        }
+
+        foreach (var any in seen)
+        {
+            if ((inhabitant.Beliefs.TryGet(typeId, any, out var belief) && belief.Value) || Visible?.Invoke(typeId, any) == true)
+            {
+                return 1.0;
+            }
+        }
+
+        return 0.0;
     }
 
     /// <summary>
