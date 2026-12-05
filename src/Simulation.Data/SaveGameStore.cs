@@ -594,8 +594,9 @@ public static class SaveGameStore
 
         if (s.Nature is not null)
         {
-            // The nature takt's sums (A1380); no entry = none.
-            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("nature", JsonSerializer.Serialize(s.Nature, Json)));
+            // The nature takt's sums (A1380); no entry = none. A1508: as runs of equal steps (lossless, NatureSeriesCodec);
+            // a save from before has the plain form under "nature".
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("nature_packed", JsonSerializer.Serialize(NatureSeriesCodec.Pack(s.Nature), Json)));
         }
 
         if (s.Animals is not null)
@@ -977,7 +978,8 @@ public static class SaveGameStore
             Processes = meta.TryGetValue("processes", out var processes) ? JsonSerializer.Deserialize<Simulation.Objects.ProcessState>(processes, Json) : null,
             Burning = meta.TryGetValue("burning", out var burning) ? JsonSerializer.Deserialize<List<Simulation.Objects.BurningThing>>(burning, Json) : null,
             Forgetting = meta.TryGetValue("forgetting", out var forgetting) ? JsonSerializer.Deserialize<Simulation.Inhabitants.ForgettingState>(forgetting, Json) : null,
-            Nature = meta.TryGetValue("nature", out var nature) ? JsonSerializer.Deserialize<Simulation.Nature.NatureState>(nature, Json) : null,
+            Nature = meta.TryGetValue("nature_packed", out var naturePacked) ? NatureSeriesCodec.Unpack(JsonSerializer.Deserialize<PackedNature>(naturePacked, Json)!)
+                : meta.TryGetValue("nature", out var nature) ? JsonSerializer.Deserialize<Simulation.Nature.NatureState>(nature, Json) : null,
             Animals = meta.TryGetValue("animals", out var animals) ? JsonSerializer.Deserialize<Simulation.Nature.AnimalStockState>(animals, Json) : null,
             Placed = meta.TryGetValue("placed", out var placed) ? JsonSerializer.Deserialize<List<Simulation.Objects.PlacedThing>>(placed, Json) : null,
             Dug = meta.TryGetValue("dug", out var dug) ? JsonSerializer.Deserialize<List<Simulation.Objects.DugCell>>(dug, Json) : null,
