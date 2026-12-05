@@ -891,6 +891,7 @@ public sealed class SimulationHost
         }
 
         memory.Remembered = forgetting.Remembered;
+        nightJobs.Consolidated = forgetting.Consolidated; // A1652: the night consolidates
         inhabitants.UnsureOf = forgetting.IsUnsure;
         if (durability is not null)
         {

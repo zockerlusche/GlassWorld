@@ -1,4 +1,5 @@
 using GlassWorld.Contracts;
+using GlassWorld.Simulation.Behaviour;
 using GlassWorld.Simulation.Objects;
 using GlassWorld.Simulation.State;
 
@@ -30,6 +31,14 @@ public sealed record ForgottenBelief(string InhabitantId, string TypeId, string 
 /// <param name="Floor">The strength they never fall below.</param>
 public sealed record FormativeFloor(string InhabitantId, string TypeId, double Floor);
 
+/// <summary>A1652: on how many game days a belief was used, and the last of them.</summary>
+/// <param name="InhabitantId">Whose belief.</param>
+/// <param name="TypeId">The type it is about.</param>
+/// <param name="PropertyId">The property.</param>
+/// <param name="Days">Game days it was used on.</param>
+/// <param name="LastDay">The last of them.</param>
+public sealed record PractisedBelief(string InhabitantId, string TypeId, string PropertyId, int Days, long LastDay);
+
 /// <summary>What forgetting holds (saved; hashed only when not empty).</summary>
 /// <param name="Fading">Beliefs that have faded or were used since they were learned, in key order.</param>
 /// <param name="Forgotten">Forgotten beliefs, oldest first.</param>
@@ -37,6 +46,9 @@ public sealed record ForgettingState(IReadOnlyList<FadingBelief> Fading, IReadOn
 {
     /// <summary>Floors from formative memories (D1017 G1b), in key order; null = none (older saves).</summary>
     public IReadOnlyList<FormativeFloor>? Floors { get; init; }
+
+    /// <summary>A1652: the days each belief was used on; null = none (older saves or no practice data).</summary>
+    public IReadOnlyList<PractisedBelief>? Practised { get; init; }
 }
 
 /// <summary>
@@ -57,6 +69,9 @@ public sealed class ForgettingSystem : IWorldSystem, IOptionalWorldState
     private readonly SortedDictionary<(string Inhabitant, string Type, string Property), (double Original, long Used)> _fading = new(KeyOrder.Instance);
     private readonly List<ForgottenBelief> _forgotten = [];
     private readonly SortedDictionary<(string Inhabitant, string Type), double> _floors = new(PairOrder.Instance);
+    private readonly SortedDictionary<(string Inhabitant, string Type, string Property), (int Days, long LastDay)> _practised = new(KeyOrder.Instance);
+    private readonly Curve? _floorByDays;
+    private readonly Curve? _decayByDays;
 
     /// <summary>Creates the system; it listens to the inhabitants' events.</summary>
     /// <param name="settings">The knowledge data's <c>forgetting</c>, or null for none.</param>
@@ -69,6 +84,12 @@ public sealed class ForgettingSystem : IWorldSystem, IOptionalWorldState
         _inhabitants = inhabitants ?? throw new ArgumentNullException(nameof(inhabitants));
         _objects = objects ?? throw new ArgumentNullException(nameof(objects));
         _ticksPerDay = Math.Max(1, ticksPerDay);
+        if (settings?.Practice is { } practice)
+        {
+            _floorByDays = new Curve(practice.FloorByDays);
+            _decayByDays = new Curve(practice.DecayByDays);
+        }
+
         if (settings is not null)
         {
             _inhabitants.Reported += Observe;
@@ -79,7 +100,7 @@ public sealed class ForgettingSystem : IWorldSystem, IOptionalWorldState
     public string Name => "forgetting";
 
     /// <inheritdoc/>
-    public bool HasState => _fading.Count > 0 || _forgotten.Count > 0 || _floors.Count > 0;
+    public bool HasState => _fading.Count > 0 || _forgotten.Count > 0 || _floors.Count > 0 || _practised.Count > 0;
 
     /// <summary>The forgotten beliefs, oldest first.</summary>
     public IReadOnlyList<ForgottenBelief> Forgotten => _forgotten;
@@ -119,6 +140,16 @@ public sealed class ForgettingSystem : IWorldSystem, IOptionalWorldState
                 .Write(f.ToldBy ?? string.Empty).Write(f.Learned).Write(f.Forgotten);
         }
 
+        // A1652: days of use only when there are any, so states without practice data hash as before.
+        if (_practised.Count > 0)
+        {
+            hasher.Write("practised").Write(_practised.Count);
+            foreach (var ((inhabitant, type, property), (days, last)) in _practised)
+            {
+                hasher.Write(inhabitant).Write(type).Write(property).Write(days).Write(last);
+            }
+        }
+
         // Floors only when there are any: states without them hash as before.
         if (_floors.Count > 0)
         {
@@ -135,6 +166,7 @@ public sealed class ForgettingSystem : IWorldSystem, IOptionalWorldState
         new([.. _fading.Select(f => new FadingBelief(f.Key.Inhabitant, f.Key.Type, f.Key.Property, f.Value.Original, f.Value.Used))], [.. _forgotten])
         {
             Floors = _floors.Count > 0 ? [.. _floors.Select(f => new FormativeFloor(f.Key.Inhabitant, f.Key.Type, f.Value))] : null,
+            Practised = _practised.Count > 0 ? [.. _practised.Select(p => new PractisedBelief(p.Key.Inhabitant, p.Key.Type, p.Key.Property, p.Value.Days, p.Value.LastDay))] : null,
         };
 
     /// <summary>Restores a saved state (the beliefs themselves come back with the inhabitants).</summary>
@@ -152,6 +184,12 @@ public sealed class ForgettingSystem : IWorldSystem, IOptionalWorldState
         foreach (var f in state?.Floors ?? [])
         {
             _floors[(f.InhabitantId, f.TypeId)] = f.Floor;
+        }
+
+        _practised.Clear();
+        foreach (var p in state?.Practised ?? [])
+        {
+            _practised[(p.InhabitantId, p.TypeId, p.PropertyId)] = (p.Days, p.LastDay);
         }
     }
 
@@ -187,10 +225,40 @@ public sealed class ForgettingSystem : IWorldSystem, IOptionalWorldState
     }
 
     /// <summary>The strength of a belief now: 1 when fresh, falling by the source's decay per day since it was used.</summary>
-    internal double StrengthOf(Belief belief, long used, long now) =>
-        _settings is { } settings && settings.DecayPerDay.TryGetValue(belief.Source, out var decay)
-            ? Math.Clamp(1.0 - (decay * Math.Max(0, now - used) / _ticksPerDay), 0.0, 1.0)
-            : 1.0;
+    internal double StrengthOf(Belief belief, long used, long now) => StrengthOf(belief, used, now, 0);
+
+    /// <summary>
+    /// A1652: the strength after <paramref name="days"/> days of use - decay times the data's factor for so many days
+    /// (often-used knowledge fades slower), never below the data's floor for them (much-used knowledge stays).
+    /// </summary>
+    internal double StrengthOf(Belief belief, long used, long now, int days)
+    {
+        if (_settings is not { } settings || !settings.DecayPerDay.TryGetValue(belief.Source, out var decay))
+        {
+            return 1.0;
+        }
+
+        var slower = _decayByDays?.At(days) ?? 1.0;
+        var strength = Math.Clamp(1.0 - (decay * slower * Math.Max(0, now - used) / _ticksPerDay), 0.0, 1.0);
+        return Math.Max(strength, Math.Clamp(_floorByDays?.At(days) ?? 0.0, 0.0, 1.0));
+    }
+
+    /// <summary>
+    /// A1652 (D1017 'die Nacht festigt'): the nightly look back worked on this belief - it counts as used that night, if the
+    /// data say so. Called by the night jobs for the beliefs they send.
+    /// </summary>
+    public void Consolidated(Inhabitant inhabitant, string typeId, string propertyId, long tick)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        if (_settings?.NightConsolidates == true)
+        {
+            Use(inhabitant, typeId, propertyId, tick);
+        }
+    }
+
+    /// <summary>A1652: on how many game days the inhabitant used this belief (0 without practice data).</summary>
+    public int DaysUsed(string inhabitantId, string typeId, string propertyId) =>
+        _practised.TryGetValue((inhabitantId, typeId, propertyId), out var p) ? p.Days : 0;
 
     private void Fade(long tick, KnowledgeForgetting settings, Inhabitant inhabitant, string typeId, string propertyId, Belief belief)
     {
@@ -198,7 +266,7 @@ public sealed class ForgettingSystem : IWorldSystem, IOptionalWorldState
         var (original, used) = _fading.TryGetValue(key, out var known) ? known : (belief.Confidence, belief.Tick);
 
         // What hurt is never forgotten (D1077): never below the floor a formative memory set.
-        var strength = Math.Max(StrengthOf(belief, used, tick), _floors.GetValueOrDefault((inhabitant.Id, typeId)));
+        var strength = Math.Max(StrengthOf(belief, used, tick, DaysUsed(inhabitant.Id, typeId, propertyId)), _floors.GetValueOrDefault((inhabitant.Id, typeId)));
         if (strength < settings.ForgottenBelow)
         {
             // Forgotten: out of its mind, kept as it was.
@@ -273,6 +341,18 @@ public sealed class ForgettingSystem : IWorldSystem, IOptionalWorldState
         }
 
         var key = (inhabitant.Id, type, propertyId);
+
+        // A1652: each game day of use counts once.
+        if (_floorByDays is not null)
+        {
+            var day = tick / _ticksPerDay;
+            var (days, last) = _practised.TryGetValue(key, out var p) ? p : (0, -1L);
+            if (day != last)
+            {
+                _practised[key] = (days + 1, day);
+            }
+        }
+
         var original = _fading.TryGetValue(key, out var known) ? known.Original : belief.Confidence;
         if (Math.Abs(original - belief.Confidence) > 1e-12)
         {
