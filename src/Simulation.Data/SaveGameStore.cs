@@ -24,7 +24,7 @@ public static class SaveGameStore
     public const string ContentFingerprintKey = "content_fingerprint";
 
     /// <summary>Schema version written by this code.</summary>
-    public const int SchemaVersion = 12;
+    public const int SchemaVersion = 13;
 
     private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
 
@@ -133,6 +133,12 @@ public static class SaveGameStore
           SELECT json_group_array(json(json_set(e.value, '$.Id', CASE json_extract(e.value, '$.Id') WHEN 'first_edge' THEN 'first_sharp' WHEN 'first_cord' THEN 'first_braid' WHEN 'fired_clay' THEN 'first_firing' WHEN 'charcoal' THEN 'first_charring' WHEN 'glass' THEN 'first_transparent' WHEN 'first_metal' THEN 'first_melting' ELSE json_extract(e.value, '$.Id') END)))
           FROM json_each(meta.value) AS e)
         WHERE key = 'milestones';
+        """,
+
+        // 13 (A2412, B2982): the decision log in compressed blocks of entries (DecisionLogBlocks) - lossless. Files
+        // from before keep their rows in decision_log; they are read from there as before.
+        """
+        CREATE TABLE IF NOT EXISTS decision_log_packed(block INTEGER PRIMARY KEY, count INTEGER NOT NULL, data BLOB NOT NULL);
         """,
     ];
 
@@ -357,6 +363,29 @@ public static class SaveGameStore
         var connection = new SqliteConnection(builder.ToString());
         connection.Open();
         return connection;
+    }
+
+    /// <summary>
+    /// A2412: the decision log - from its compressed blocks, or (a save from before) from its rows. A file has one or the
+    /// other; the blocks must hold the counts written beside them.
+    /// </summary>
+    private static List<DecisionLogEntry> ReadDecisionLog(SqliteConnection c)
+    {
+        var entries = new List<DecisionLogEntry>();
+        foreach (var (count, data) in Query(c, "SELECT count, data FROM decision_log_packed ORDER BY block", r => (r.GetInt32(0), (byte[])r.GetValue(1))))
+        {
+            var block = DecisionLogBlocks.Unpack(data);
+            if (block.Count != count)
+            {
+                throw new InvalidDataException($"Decision log block holds {block.Count} entries, {count} written.");
+            }
+
+            entries.AddRange(block);
+        }
+
+        entries.AddRange(Query(c, "SELECT kind, request_id, tick, json, note FROM decision_log ORDER BY seq",
+            r => new DecisionLogEntry(Enum.Parse<DecisionLogKind>(r.GetString(0)), r.GetString(1), r.GetInt64(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4))));
+        return entries;
     }
 
     private static bool HasTable(SqliteConnection connection, string table)
@@ -753,10 +782,11 @@ public static class SaveGameStore
         // Every entry is saved: replays need every entry, and a restore takes the request language from the last
         // set_display_locale command in it (SimulationHost.UseLoggedPlayerSettings). Any trimming or compaction must
         // keep the commands (#20043); A1750 compacts only old requests, to their fingerprint (DecisionLog).
-        var seq = 0;
-        foreach (var e in s.DecisionLog)
+        // A2412 (B2982): in compressed blocks, in order (DecisionLogBlocks); the rows table stays for saves from before.
+        var block = 0;
+        foreach (var chunk in s.DecisionLog.Chunk(DecisionLogBlocks.EntriesPerBlock))
         {
-            Insert(c, tx, "INSERT INTO decision_log VALUES($a,$b,$c,$d,$e,$f)", (seq++, e.Kind.ToString(), e.RequestId, e.Tick, e.Json, e.Note));
+            Insert(c, tx, "INSERT INTO decision_log_packed VALUES($a,$b,$c)", (block++, chunk.Length, DecisionLogBlocks.Pack(chunk)));
         }
 
         WriteInventions(c, tx, s.Inventions);
@@ -947,8 +977,7 @@ public static class SaveGameStore
             long.Parse(meta["question_counter"], CultureInfo.InvariantCulture),
             Query(c, "SELECT data FROM questions ORDER BY id", r => JsonSerializer.Deserialize<SavedQuestion>(r.GetString(0))!),
             Query(c, "SELECT key, tick FROM last_asked ORDER BY key", r => new KeyValuePair<string, long>(r.GetString(0), r.GetInt64(1))),
-            Query(c, "SELECT kind, request_id, tick, json, note FROM decision_log ORDER BY seq",
-                r => new DecisionLogEntry(Enum.Parse<DecisionLogKind>(r.GetString(0)), r.GetString(1), r.GetInt64(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4))),
+            ReadDecisionLog(c),
             meta.GetValueOrDefault("world_preset"),
             meta.GetValueOrDefault("island_hash") is { Length: > 0 } islandHash ? islandHash : null,
             meta.TryGetValue("occurrences", out var occurrences) ? JsonSerializer.Deserialize<List<Map.Occurrence>>(occurrences) : null,
