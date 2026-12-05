@@ -422,7 +422,7 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
     // changes by a whole unit (TideWalkLayer), so until then the same two cells give the same path - found,
     // unreachable or over budget - and it is taken from here instead of being searched again. Derived only:
     // never saved, never hashed, and a world that forgets it searches the same paths anew.
-    private readonly Dictionary<(int From, int Goal, int Slack), PathResult> _paths = [];
+    private readonly Dictionary<(int From, int Goal, int Slack, int StartSlack), PathResult> _paths = [];
     private int _pathsLevel;
 
     /// <summary>Path searches really run so far (not taken from the kept ones); for tests and measurements.</summary>
@@ -643,6 +643,12 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         var target = ObstacleAt(destination);
         var slack = target is { } around ? (int)Math.Ceiling(around.Clear * 100 / CellSizeCm) : 0;
 
+        // A2414 (D2861): one who stands in a cell an obstacle covers (in front of a rock niche, whose cells cover the cells
+        // around it) may leave through the covered cells near it - else it was caught there and died of thirst by a spring.
+        var startSlack = obstacles is not null && obstacles[(from.Z * Map.WidthCells) + from.X]
+            ? (int)Math.Ceiling((_widestObstacleM + BodyRadiusM) * 100 / CellSizeCm)
+            : 0;
+
         // With tides the shallow sea costs what the water level makes of it (never blocked, see TideWalkLayer).
         int[]? costs = null;
         var level = 0;
@@ -660,11 +666,11 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         }
 
         var w = Map.WidthCells;
-        var key = ((from.Z * w) + from.X, (goal.Z * w) + goal.X, slack);
+        var key = ((from.Z * w) + from.X, (goal.Z * w) + goal.X, slack, startSlack);
         if (!_paths.TryGetValue(key, out var path))
         {
             Searches++;
-            path = PathFinder.Find(Map, from, goal, NodeBudget, costs is null ? _minWalkCost.Value : Math.Min(_minWalkCost.Value, TideWalk!.MinCost), _scratch, costs, obstacles, slack);
+            path = PathFinder.Find(Map, from, goal, NodeBudget, costs is null ? _minWalkCost.Value : Math.Min(_minWalkCost.Value, TideWalk!.MinCost), _scratch, costs, obstacles, slack, startSlack);
             _paths.Add(key, path);
         }
 
@@ -799,11 +805,45 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         var area = areas[(from.Z * w) + from.X];
         if (area == 0)
         {
-            return false;
+            // A2414 (D2861): one who stands where nobody can stand (walked up to a rock niche onto a covered or rocky cell)
+            // belongs to the nearest walkable area around it - else every way out was refused and it died of thirst there.
+            area = NearestArea(areas, from);
+            if (area == 0)
+            {
+                return false;
+            }
         }
 
         // An obstacle cell borders on more than one area at times (a trunk between two pockets): it is connected to each.
         return area == areas[(to.Z * w) + to.X] || Borders(areas, from, areas[(to.Z * w) + to.X]) || Borders(areas, to, area);
+    }
+
+    /// <summary>A2414: the area of the nearest walkable cell within the widest obstacle's reach (rings outward, fixed order); 0 = none.</summary>
+    private int NearestArea(int[] areas, (int X, int Z) cell)
+    {
+        var w = Map.WidthCells;
+        var reach = 1 + (int)Math.Ceiling((_widestObstacleM + BodyRadiusM) * 100 / CellSizeCm);
+        for (var ring = 1; ring <= reach; ring++)
+        {
+            for (var dz = -ring; dz <= ring; dz++)
+            {
+                for (var dx = -ring; dx <= ring; dx++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dz)) != ring)
+                    {
+                        continue;
+                    }
+
+                    int x = cell.X + dx, z = cell.Z + dz;
+                    if (Map.Contains(x, z) && areas[(z * w) + x] is var a and not 0)
+                    {
+                        return a;
+                    }
+                }
+            }
+        }
+
+        return 0;
     }
 
     // Whether the cell is an obstacle cell and one of its neighbours lies in the area.

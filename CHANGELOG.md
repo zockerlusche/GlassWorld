@@ -430,6 +430,7 @@ Each release gets its own section (version and date); until then changes collect
 
 ### Fixed
 
+- Caught by a rock niche (A2414, D2861, since A1790/#515): an inhabitant that walked up to a rock niche could end up on a cell the niche covers or on the rock beside it, belong to no walkable area and find every way out refused - it died of thirst ten metres from a spring. Such a start now belongs to the nearest walkable area, and the path search may leave through the covered cells near the start, as it may near the goal. Headless start_island seed 7, 32 days: longest neglect 4 h (was 357 h).
 - An inhabitant sitting on the ground sits on it, no longer 10-20 cm in it (A1466, #196): the body is lifted as far as its lowest watched bone needs (the lying fit's points), on any body and slope; measured clearance 0.000 m.
 - Loading a world (GW2 #28573, B4b runs 1 and 7): an invention made of a processed material kept fewer properties after a load, so the hash after loading differed. The variants of processing are now restored before the inventions.
 - The generator always builds (A1833 part 1, B2808 step 4): a start place still short of drinking water gets a spring in its reach - beside fresh water where there is any, else on dry walkable ground. Before, a medium island with 8 inhabitants failed in 7 of 12 seeds (the drink spots have fixed upper limits) and the world did not start. Islands that already passed stay the same.
