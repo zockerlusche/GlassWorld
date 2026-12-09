@@ -11,6 +11,9 @@
     { "id": "first_firing", "text_key": "msg.milestone.first_firing", "process": "fire", "raises_tech_level": "processing" },
     { "id": "first_charring", "text_key": "msg.milestone.first_charring", "process": "char" },
     { "id": "first_transparent", "text_key": "msg.milestone.first_transparent", "made_with": ["transparent"], "raises_tech_level": "processing" },
-    { "id": "first_melting", "text_key": "msg.milestone.first_melting", "process": "melt", "raises_tech_level": "smelting" }
+    { "id": "first_melting", "text_key": "msg.milestone.first_melting", "process": "melt", "raises_tech_level": "smelting" },
+    { "id": "first_binding", "text_key": "msg.milestone.first_binding", "process": "bind" },
+    { "id": "first_metal", "text_key": "msg.milestone.first_metal", "made_with": ["metallic"] },
+    { "id": "first_metal_blade", "text_key": "msg.milestone.first_metal_blade", "made_with": ["metallic", "sharp"] }
   ]
 }

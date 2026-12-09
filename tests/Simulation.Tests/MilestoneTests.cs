@@ -98,6 +98,45 @@ public sealed class MilestoneTests
     }
 
     [Fact]
+    public void TheFirstMetalAndTheFirstMetalBladeAreMilestonesOfTheirOwn()
+    {
+        // A1533 (D711 section 7: "Erstes Metall", "Metallwerkzeug"): first_melting counts any melting (sand to glass too).
+        // What smelt_ore makes is metallic - and, as everything processed, crafted (B2700) - so the metal tool is the
+        // first metal made sharp (review GWTL #644: by the real results of the rules, not a hand-made lump).
+        var data = ContractSerializer.Deserialize<ProcessRules>(File.ReadAllText(Path.Combine(ContentDirectory, "processes", "rules.json")));
+        var implied = Content.Value.Inventions.Settings.ImpliedProperties;
+        string[] After(IEnumerable<string> input, string ruleId)
+        {
+            var result = data.Rules.Single(r => r.Id == ruleId).Result;
+            return [.. input.Union(result.AddProperties).Except(result.RemoveProperties).Union(implied).Order(StringComparer.Ordinal)];
+        }
+
+        var metal = After(Content.Value.Objects.TrueProperties("ore_chunk"), "smelt_ore");
+        var blade = After(metal, "strike_hard_stone");
+        Assert.Contains("crafted", metal);
+        Assert.DoesNotContain("sharp", metal);
+        Assert.Contains("sharp", blade);
+
+        var host = World();
+        var maker = host.Inhabitants.All.OrderBy(i => i.Id, StringComparer.Ordinal).First();
+        host.Types.Register("test_smelted", metal);
+        host.Types.Register("test_struck", blade);
+        var lump = host.Objects.Spawn("test_smelted", new Position(maker.Position.X + 1, maker.Position.Z));
+        host.Inhabitants.Report(new WorldEvent(InhabitantsSystem.Combined, host.World.Tick, maker.Id, "combine", lump.Id) { TargetType = lump.TypeId });
+        host.World.Step();
+        Assert.True(host.Milestones.IsReached("first_metal"));
+        Assert.False(host.Milestones.IsReached("first_metal_blade"), "smelted metal is no blade yet");
+
+        var knife = host.Objects.Spawn("test_struck", new Position(maker.Position.X + 1, maker.Position.Z));
+        host.Inhabitants.Report(new WorldEvent(InhabitantsSystem.Combined, host.World.Tick, maker.Id, "combine", knife.Id) { TargetType = knife.TypeId });
+        host.World.Step();
+        Assert.True(host.Milestones.IsReached("first_metal_blade"));
+
+        // Binding a blade to a handle is the process bind (judged rules; no data rule binds yet).
+        Assert.Equal("bind", Content.Value.Milestones!.Milestones.Single(m => m.Id == "first_binding").Process);
+    }
+
+    [Fact]
     public void ReachedMilestonesAndTheirTechLevelSurviveSavingAndLoading()
     {
         var host = World();
