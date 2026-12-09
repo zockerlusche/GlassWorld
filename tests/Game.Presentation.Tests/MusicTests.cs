@@ -11,6 +11,9 @@ public sealed class MusicTests
     private static readonly MusicSettings Settings =
         ContractSerializer.Deserialize<MusicSettings>(File.ReadAllText(Path.Combine(TestPaths.Root, "content", "music", "music.json")));
 
+    // The generated music (the fallback for a mood without recordings, A1517): the data without the recorded pieces.
+    private static readonly MusicSettings Generated = WithoutRecordings();
+
     private static readonly WorldCalendar Calendar = WorldCalendar.FromJson(File.ReadAllText(Path.Combine(TestPaths.Root, "content", "world", "time.json")));
 
     [Fact]
@@ -49,29 +52,29 @@ public sealed class MusicTests
     [Fact]
     public void AChangeOfMoodCrossFadesAndAPieceEndsWithAPause()
     {
-        var director = new MusicDirector(Settings, 42);
+        var director = new MusicDirector(Generated, 42);
         var first = director.Update(0, "day");
         Assert.Equal(("day", 0.0), (first.Start!.Mood, first.FadeOutS));
-        Assert.InRange(first.Start.Seconds, Settings.PieceS.Min, Settings.PieceS.Max);
+        Assert.InRange(first.Start.Seconds, Generated.PieceS.Min, Generated.PieceS.Max);
         Assert.Null(director.Update(1, "day").Start);
 
         // Dusk: the day piece fades out while the dusk piece fades in, over the data's fade time.
-        var at = Settings.MinMoodS;
+        var at = Generated.MinMoodS;
         var change = director.Update(at, "dusk");
         Assert.Equal("dusk", change.Start!.Mood);
-        Assert.Equal(Settings.FadeS, change.FadeOutS);
-        Assert.Equal(Settings.FadeS, change.Start.FadeInS);
+        Assert.Equal(Generated.FadeS, change.FadeOutS);
+        Assert.Equal(Generated.FadeS, change.Start.FadeInS);
 
         // The piece ends by itself: silence, then the next piece of the same mood.
         var end = at + change.Start.Seconds;
         Assert.Null(director.Update(end, "dusk").Start);
-        Assert.Null(director.Update(end + Settings.PauseS.Min - 1, "dusk").Start);
-        var next = director.Update(end + Settings.PauseS.Max + 1, "dusk");
+        Assert.Null(director.Update(end + Generated.PauseS.Min - 1, "dusk").Start);
+        var next = director.Update(end + Generated.PauseS.Max + 1, "dusk");
         Assert.Equal("dusk", next.Start!.Mood);
         Assert.NotEqual(change.Start.Seed, next.Start.Seed);
 
         // Same world, same choices.
-        var again = new MusicDirector(Settings, 42);
+        var again = new MusicDirector(Generated, 42);
         Assert.Equal(first.Start, again.Update(0, "day").Start);
     }
 
@@ -158,5 +161,54 @@ public sealed class MusicTests
         var mood = Settings.Moods.First();
         Assert.Equal(MusicComposer.Render(Settings, mood, 7, 10), MusicComposer.Render(Settings, mood, 7, 10));
         Assert.NotEqual(MusicComposer.Notes(mood, 7, 30), MusicComposer.Notes(mood, 8, 30));
+    }
+
+    [Fact]
+    public void AMoodWithRecordingsPlaysOneOfThemWholeThenPauses()
+    {
+        // A1517 (Marcel F5576): the chosen pieces - guitar by day, piano in the evening and at night; the whole file, then
+        // the calm pause of the data, then the next one.
+        var settings = GlassWorld.Contracts.Validation.ContractSerializer.Deserialize<MusicSettings>(File.ReadAllText(Path.Combine(TestPaths.Root, "content", "music", "music.json")));
+        var director = new MusicDirector(settings, 42);
+        var first = director.Update(0, "day").Start;
+        Assert.NotNull(first);
+        Assert.Contains("guitar", first.Recording, StringComparison.Ordinal);
+        Assert.Equal(150, first.Seconds, 3);
+        Assert.Null(director.Update(149, "day").Start);
+        Assert.Null(director.Update(151, "day").Start); // the piece is over: the pause begins
+        var next = director.Update(151 + settings.PauseS.Max + 1, "day").Start;
+        Assert.NotNull(next?.Recording);
+        var night = new MusicDirector(settings, 42).Update(0, "night").Start;
+        Assert.Contains("piano", night!.Recording, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EveryRecordingIsThereAsLongAsTheDataSayAndAtTheSameLoudness()
+    {
+        // A1517: the files exist (stereo 16-bit, B3050), their length matches the data, and all are equally loud.
+        var settings = GlassWorld.Contracts.Validation.ContractSerializer.Deserialize<MusicSettings>(File.ReadAllText(Path.Combine(TestPaths.Root, "content", "music", "music.json")));
+        Assert.Equal(6, settings.Recordings!.Count);
+        var levels = new List<double>();
+        foreach (var recording in settings.Recordings)
+        {
+            var path = Path.Combine(TestPaths.Root, "game", recording.File["res://".Length..]);
+            var bytes = File.ReadAllBytes(path);
+            Assert.SkipWhen(BaseSoundCheck.IsLfsPointer(bytes), "LFS files not checked out; the game smoke run loads the recordings (MUSIC_OK).");
+            Assert.Equal(2, BitConverter.ToInt16(bytes, 22)); // stereo
+            Assert.Equal(16, BitConverter.ToInt16(bytes, 34));
+            var sound = Pcm.ReadWav(bytes);
+            Assert.Equal(recording.Seconds, sound.Seconds, 0);
+            levels.Add(Pcm.Loudness(sound, -50));
+            Assert.True(Pcm.PeakDbfs(sound) <= -1, $"{recording.Id} peaks above -1 dBFS");
+        }
+
+        Assert.True(levels.Max() - levels.Min() <= 0.5, string.Join(", ", levels));
+    }
+
+    private static MusicSettings WithoutRecordings()
+    {
+        var settings = ContractSerializer.Deserialize<MusicSettings>(File.ReadAllText(Path.Combine(TestPaths.Root, "content", "music", "music.json")));
+        settings.Recordings = null;
+        return settings;
     }
 }

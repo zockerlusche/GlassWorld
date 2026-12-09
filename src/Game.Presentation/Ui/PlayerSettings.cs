@@ -13,6 +13,12 @@ namespace GlassWorld.Presentation.Ui;
 /// <param name="MixDefaultsVersion">Version of the default bus volumes (mix.json); saved volumes of another version are reset.</param>
 public sealed record SettingsLimits(UiTokens Tokens, IReadOnlyCollection<string> Locales, MixPlayerRange VolumeDb, int PlayerNameMaxLength, GlassWorld.Simulation.Safety.TextGuard Guard, int MixDefaultsVersion = 1)
 {
+    /// <summary>B3051: saved volumes of this defaults version or newer are kept when the defaults change (0 = all reset).</summary>
+    public int MixKeepFrom { get; init; }
+
+    /// <summary>B3051: per bus key, the defaults version from which its default applies (absent = 1).</summary>
+    public IReadOnlyDictionary<string, int> BusDefaultSince { get; init; } = new Dictionary<string, int>(StringComparer.Ordinal);
+
     /// <summary>A1748: the quality levels of content/look/quality.json (ids), empty when unknown.</summary>
     public IReadOnlyList<string> QualityLevels { get; init; } = [];
 
@@ -193,9 +199,31 @@ public sealed record PlayerSettings
 
             // A hand-edited "bus_volumes_db": null must not break the UI either.
             MixDefaultsVersion = limits.MixDefaultsVersion,
-            BusVolumesDb = (MixDefaultsVersion == limits.MixDefaultsVersion ? BusVolumesDb ?? [] : [])
+            BusVolumesDb = KeptVolumes(BusVolumesDb, MixDefaultsVersion, limits)
                 .Where(v => !string.IsNullOrEmpty(v.Key))
                 .ToDictionary(v => v.Key, v => Math.Clamp(v.Value, limits.VolumeDb.Min, limits.VolumeDb.Max), StringComparer.Ordinal),
         };
+    }
+
+    /// <summary>
+    /// The saved volumes that stay: all of the same defaults version; of an older one from limits.MixKeepFrom on, those of
+    /// buses whose default did not change since (B3051: Marcel's set values stay, a new default reaches only its bus);
+    /// older ones none (review #106).
+    /// </summary>
+    private static IEnumerable<KeyValuePair<string, double>> KeptVolumes(IReadOnlyDictionary<string, double>? saved, int savedVersion, SettingsLimits limits)
+    {
+        if (saved is null)
+        {
+            return [];
+        }
+
+        if (savedVersion == limits.MixDefaultsVersion)
+        {
+            return saved;
+        }
+
+        return limits.MixKeepFrom > 0 && savedVersion >= limits.MixKeepFrom
+            ? saved.Where(v => limits.BusDefaultSince.GetValueOrDefault(v.Key, 1) <= savedVersion)
+            : [];
     }
 }

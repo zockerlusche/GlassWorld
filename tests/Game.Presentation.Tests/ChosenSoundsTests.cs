@@ -69,8 +69,11 @@ public sealed class ChosenSoundsTests
     [Fact]
     public void EachMoodPlaysBothItsVariantsOverTime()
     {
-        // Music A and B (W1651): pieces of one mood alternate between the mood and its alternate.
-        var director = new MusicDirector(MusicData, 7);
+        // Music A and B (W1651): generated pieces of one mood alternate between the mood and its alternate (the
+        // generated music is the fallback for a mood without recordings, A1517).
+        var generated = GlassWorld.Contracts.Validation.ContractSerializer.Deserialize<MusicSettings>(GlassWorld.Contracts.Validation.ContractSerializer.Serialize(MusicData));
+        generated.Recordings = null;
+        var director = new MusicDirector(generated, 7);
         var moods = new HashSet<string>(StringComparer.Ordinal);
         var now = 0.0;
         for (var i = 0; i < 400 && moods.Count < 2; i++, now += 30)

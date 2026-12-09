@@ -31,6 +31,11 @@
     "player_volume_db": {
       "$ref": "#/$defs/MixPlayerRange"
     },
+    "defaults_keep_from": {
+      "description": "B3051 (Marcel F5593): saved volumes of a defaults_version from this one on are kept when the defaults change - only buses whose default_since is newer get their new default. Older saved volumes are reset as before. Absent = every change of defaults_version resets all saved volumes.",
+      "type": "integer",
+      "minimum": 1
+    },
     "defaults_version": {
       "description": "Raised when the default bus volumes change on purpose: saved player volumes from an older version are reset once to the new defaults (review #106).",
       "type": "integer",
@@ -87,6 +92,11 @@
             "voices",
             "effects"
           ]
+        },
+        "default_since": {
+          "description": "B3051: the defaults_version from which this bus's default applies. A player's saved value for this bus from an older version is replaced by the default; the other buses keep theirs (see defaults_keep_from). Absent = 1.",
+          "type": "integer",
+          "minimum": 1
         },
         "volume_db": {
           "description": "Default volume of the bus; the player changes it in the settings (B6).",
