@@ -37,7 +37,7 @@
     },
     {
       "id": "tool",
-      "description": "Is used on other things to change them (cut, dig, scrape, pound).",
+      "description": "Is used on other things to change them (cut, scrape, pound).",
       "grants_properties": []
     },
     {
@@ -50,6 +50,13 @@
       "description": "Worn on the body.",
       "grants_properties": [
         "wearable"
+      ]
+    },
+    {
+      "id": "dig",
+      "description": "A pointed, sharp or flat end on a handle that loosens and lifts ground.",
+      "grants_properties": [
+        "digs"
       ]
     },
     {
