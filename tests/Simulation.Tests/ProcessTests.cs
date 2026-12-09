@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using GlassWorld.Contracts;
@@ -442,6 +443,25 @@ public sealed class ProcessTests
         {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public void TwoCordsWovenTogetherMakeAFabricThatKeepsWarm()
+    {
+        // A1533 (D711 section 3: "Schnur weben -> Gewebe (isolierend)"): braided fibres are a cord (long-lasting); two cords
+        // braided together are a fabric that insulates - the stuff a warm invention is made of (material transfer).
+        var processes = Content.Value.Processes!;
+        var tech = Content.Value.Inventions.TechLevels.Count - 1;
+        var flax = Content.Value.Objects.TrueProperties("flax");
+        var cord = flax.Union(["long_lasting"]).ToFrozenSet(StringComparer.Ordinal);
+
+        var woven = processes.Match([cord, cord], tech);
+        Assert.Equal("weave_cords", woven?.Rule.Id);
+        Assert.Contains("insulating", woven!.Rule.Result.AddProperties);
+
+        // Raw fibres first become a cord, not a fabric.
+        Assert.NotEqual("weave_cords", processes.Match([flax, flax], tech)?.Rule.Id);
+        Assert.Contains("insulating", Content.Value.Inventions.Settings.MaterialTransfer ?? []);
     }
 
     [Fact]
