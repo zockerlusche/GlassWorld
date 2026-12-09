@@ -371,6 +371,46 @@
       }
     },
     {
+      "id": "weave_cords",
+      "process": "braid",
+      "inputs": [
+        {
+          "properties_all": [
+            "fibrous",
+            "braidable",
+            "long_lasting"
+          ],
+          "properties_none": [
+            "insulating"
+          ]
+        },
+        {
+          "properties_all": [
+            "fibrous",
+            "braidable",
+            "long_lasting"
+          ],
+          "properties_none": [
+            "insulating"
+          ]
+        }
+      ],
+      "tool": null,
+      "heat_min": null,
+      "duration_ticks": 120,
+      "tech_level": "shaping",
+      "result": {
+        "add_properties": [
+          "insulating"
+        ],
+        "remove_properties": [],
+        "produces": null,
+        "consumes": [
+          1
+        ]
+      }
+    },
+    {
       "id": "braid_two_fibres",
       "was": ["braid_two_fibres_to_cord"],
       "process": "braid",
