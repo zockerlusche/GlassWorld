@@ -33,6 +33,21 @@
       "end_event": "spoiled"
     },
     {
+      "id": "cooked_food",
+      "properties_all": [
+        "edible",
+        "cooked",
+        "portable"
+      ],
+      "properties_none": [
+        "long_lasting"
+      ],
+      "base_hours": 168,
+      "wet_permille": 1000,
+      "heat_permille": 1000,
+      "end_event": "spoiled"
+    },
+    {
       "id": "lasting_food",
       "properties_all": [
         "edible",
@@ -74,6 +89,19 @@
       ],
       "properties_none": [],
       "base_hours": null
+    },
+    {
+      "id": "unfired_clay",
+      "properties_all": [
+        "malleable",
+        "hardens_in_fire",
+        "crafted"
+      ],
+      "properties_none": [],
+      "base_hours": 4704,
+      "wet_permille": 1000,
+      "wet_frost_permille": 20000,
+      "end_event": "broke"
     },
     {
       "id": "structure",

@@ -62,7 +62,7 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
-    /// Growth factor of a stock in one season (permille).
+    /// Growth factor of a stock in one season (permille), and what it loses there.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class AnimalSeasonFactor
@@ -73,6 +73,13 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("permille")]
         public int Permille { get; set; } = default!;
+
+        /// <summary>
+        /// A1533 (D711 section 2: a stock that grows and shrinks): share of the stock lost per game day in this season (permille; cold, hunger, moving away) - no animal dies on screen (B2481). Absent = 0, the stock only grows.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("loss_per_day_permille")]
+        public int? LossPerDayPermille { get; set; } = default!;
 
     }
 
