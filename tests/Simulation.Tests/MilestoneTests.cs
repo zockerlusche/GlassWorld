@@ -125,12 +125,12 @@ public sealed class MilestoneTests
         host.Inhabitants.Report(new WorldEvent(InhabitantsSystem.Combined, host.World.Tick, maker.Id, "combine", lump.Id) { TargetType = lump.TypeId });
         host.World.Step();
         Assert.True(host.Milestones.IsReached("first_metal"));
-        Assert.False(host.Milestones.IsReached("first_metal_tool"), "smelted metal is no blade yet");
+        Assert.False(host.Milestones.IsReached("first_metal_blade"), "smelted metal is no blade yet");
 
         var knife = host.Objects.Spawn("test_struck", new Position(maker.Position.X + 1, maker.Position.Z));
         host.Inhabitants.Report(new WorldEvent(InhabitantsSystem.Combined, host.World.Tick, maker.Id, "combine", knife.Id) { TargetType = knife.TypeId });
         host.World.Step();
-        Assert.True(host.Milestones.IsReached("first_metal_tool"));
+        Assert.True(host.Milestones.IsReached("first_metal_blade"));
 
         // Binding a blade to a handle is the process bind (judged rules; no data rule binds yet).
         Assert.Equal("bind", Content.Value.Milestones!.Milestones.Single(m => m.Id == "first_binding").Process);
