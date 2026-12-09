@@ -8,6 +8,18 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class Census(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    days_kept: int = Field(
+        ...,
+        description='How many game days the census keeps (older ones fall out). Placeholder (TL).',
+        ge=1,
+        le=3650,
+    )
+
+
 class PopulationSettings(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -15,4 +27,8 @@ class PopulationSettings(BaseModel):
     contract_version: Literal['0.2'] = Field(
         ...,
         description='Contract version. Incompatible changes require a new major version and an ADR.',
+    )
+    census: Census | None = Field(
+        None,
+        description='A1343 8c (D957 section 8): the daily census the statistics tab draws - one entry per game day (population, will to live, knowledge, inventions), the last days_kept days. Omitted = no census.',
     )

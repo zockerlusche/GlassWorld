@@ -133,6 +133,9 @@ public sealed class ContentSet
     /// <summary>The nature takt (content/nature/settings.json, A1380); null without the file.</summary>
     public NatureSettings? Nature { get; init; }
 
+    /// <summary>A1343 8c: population settings (content/world/population.json): the daily census; null without the file.</summary>
+    public PopulationSettings? Population { get; init; }
+
     /// <summary>The animal stocks (content/nature/animals.json, B4b K4); null without the file.</summary>
     public NatureAnimals? Animals { get; init; }
 
@@ -366,6 +369,9 @@ public sealed class ContentSet
                 : null,
             Nature = File.Exists(Path.Combine(contentDirectory, "nature", "settings.json"))
                 ? ContractSerializer.Deserialize<NatureSettings>(File.ReadAllText(Path.Combine(contentDirectory, "nature", "settings.json")))
+                : null,
+            Population = File.Exists(Path.Combine(contentDirectory, "world", "population.json"))
+                ? ContractSerializer.Deserialize<PopulationSettings>(File.ReadAllText(Path.Combine(contentDirectory, "world", "population.json")))
                 : null,
             Animals = LoadAnimals(contentDirectory, Ids(vocabularies, VocabularyKind.Biome)),
             Appearance = LoadAppearance(

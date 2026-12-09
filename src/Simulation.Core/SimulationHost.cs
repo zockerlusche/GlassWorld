@@ -837,6 +837,14 @@ public sealed class SimulationHost
         var forgetting = new ForgettingSystem(content.Knowledge.Forgetting, inhabitants, objects, world.Calendar.TicksPerDay);
         world.Add(forgetting);
 
+        // A1343 8c: the daily census for the statistics tab (data: world/population.json census).
+        Inhabitants.CensusSystem? census = null;
+        if (content.Population?.Census is { } censusData)
+        {
+            census = new Inhabitants.CensusSystem(inhabitants, () => inventions.Inventions.Count, world.Calendar.TicksPerDay, censusData.DaysKept);
+            world.Add(census);
+        }
+
         // A2405 (D1077 G3): what each inhabitant does, counted per field and day; the life record and callings (data: skills/fields.json career).
         ActivitiesSystem? activities = null;
         if (content.ActivityFields is { Career: not null } fieldsData)
@@ -938,6 +946,7 @@ public sealed class SimulationHost
             Digging = digging,
             Aging = agingSystem,
             Activities = activities,
+            Census = census,
             FamilyView = new Family.FirstGenerationView(inhabitants, world.Calendar.TicksPerDay),
             Forgetting = forgetting,
             Durability = durability,
@@ -1319,6 +1328,9 @@ public sealed class SimulationHost
 
     /// <summary>Rain, drying and sun on the inhabitants' bodies (B5-11); null without body data or off islands.</summary>
     public BodySystem? Body { get; private init; }
+
+    /// <summary>A1343 8c: the daily census for the statistics tab; null without its data.</summary>
+    public Inhabitants.CensusSystem? Census { get; private init; }
 
     /// <summary>A2405: counting activities, the life record and callings; null without the fields data's career block.</summary>
     public ActivitiesSystem? Activities { get; private init; }

@@ -13,7 +13,7 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     /// <summary>
-    /// Data file content/world/population.json (B9-7, D1049 v2): new land by population, arrivals. Empty until B9-7.
+    /// Data file content/world/population.json (B9-7, D1049 v2): new land by population, arrivals (empty until B9-7); the daily census of the statistics tab (A1343 8c).
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class PopulationSettings
@@ -21,6 +21,25 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("contract_version")]
         public string ContractVersion { get; set; } = default!;
+
+        /// <summary>
+        /// A1343 8c (D957 section 8): the daily census the statistics tab draws - one entry per game day (population, will to live, knowledge, inventions), the last days_kept days. Omitted = no census.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("census")]
+        public Census? Census { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Census
+    {
+
+        /// <summary>
+        /// How many game days the census keeps (older ones fall out). Placeholder (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("days_kept")]
+        public int DaysKept { get; set; } = default!;
 
     }
 }
