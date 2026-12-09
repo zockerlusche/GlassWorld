@@ -16,7 +16,7 @@ sound_source | Sound source
 shelter | Protects from weather or gives a room.
 shelter | Schutz und Raum
 shelter | Shelter and room
-tool | Is used on other things to change them (cut, dig, scrape, pound).
+tool | Is used on other things to change them (cut, scrape, pound).
 tool | Werkzeug
 tool | Tool
 closure | Closes or covers an opening or a container.
@@ -25,6 +25,9 @@ closure | Closure
 worn | Worn on the body.
 worn | Am Körper getragen
 worn | Worn on the body
+dig | A pointed, sharp or flat end on a handle that loosens and lifts ground.
+dig | Graben
+dig | Dig
 enclose_fire | A hollow with firm walls that keeps heat inside.
 enclose_fire | Hitze halten
 enclose_fire | Keep heat in

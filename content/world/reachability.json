@@ -10,7 +10,7 @@
   ],
   "known_gaps": [
     { "gap": "property:wearable", "reason": "Only an invention with the base function worn has it (B2752, base_functions.json); the analysis does not model inventions." },
-    { "gap": "property:digs", "reason": "A1578: only a made digging tool has it (an invention, like wearable); the analysis does not model inventions." },
+    { "gap": "property:digs", "reason": "A1578, A1533 (B3048): only an invention with the base function dig has it (like wearable); the analysis does not model inventions." },
     { "gap": "type:waterhole", "reason": "A1578: the groundwater lies below what bare hands can dig in the analysis; it needs a tool with digs (see property:digs). In the game shallow groundwater can be reached by hand." },
     { "gap": "type:tree_stump", "reason": "A1830: what a felled tree leaves behind (catalog leaves_behind of the trees, fell_tree uses the tree up); the analysis follows produced types only, not remains." },
     { "gap": "goal:light", "reason": "The vocabulary has no property for light yet (B2587, B5 draft D634 R44)." },
@@ -18,7 +18,7 @@
     { "gap": "heat:strong_heat", "reason": "A1579: a fire raised by heat_raise with encloses_fire near (processes/rules.json); encloses_fire only comes from an invention (see property:encloses_fire)." },
     { "gap": "heat:melting_heat", "reason": "A1579: a fire raised by heat_raise with encloses_fire and draws_air near; both only come from inventions (see there)." },
 
-    { "gap": "process:cook_food", "reason": "Needs a hard container next to the food (container: an invention with the base function container, or a shell that is not hard); flame is reachable since A1533." },
+    { "gap": "process:cook_food", "reason": "Needs a hard, waterproof container next to the food (an invention with the base function container of hard, waterproof stuff - fired clay is both since A1533; a shell is not hard); flame is reachable since A1533." },
     { "gap": "process:fire_malleable_hard", "reason": "Needs heat level strong_heat (see heat:strong_heat)." },
     { "gap": "process:melt_sand_with_ash", "reason": "Needs heat level melting_heat (see heat:melting_heat); ash (burn_to_ash) and sand (dug by hand since A1578) are reachable." },
     { "gap": "process:melt_at_melting_heat", "reason": "Needs heat level melting_heat (see heat:melting_heat); charcoal (char_wood) is reachable since A1533. The rule melts sandstone or slate; ore needs a digging tool (A1578)." },
