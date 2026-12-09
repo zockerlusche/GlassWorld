@@ -44,7 +44,7 @@ public sealed record WorldTweaks(
     public override int GetHashCode() =>
         // Deterministic (the core bans the per-process HashCode): only what equality reads, combined by hand.
         unchecked((((SwampMoistureShift * 31) + (NeighbourIslands ?? -1)) * 31) + Shifts(MoistureShifts).Count()
-            + (int)(SpringFactor * 1000) + (int)(LakeFactor * 1000) + (int)(TideFactor * 1000) + (int)(AnimalFactor * 1000));
+            + (int)(SpringFactor * 1000) + (int)(LakeFactor * 1000) + (int)(TideFactor * 1000) + (int)(AnimalFactor * 1000) + Factors(ResourceFactors).Count());
 
     private static IEnumerable<KeyValuePair<string, int>> Shifts(IReadOnlyDictionary<string, int>? shifts) =>
         (shifts ?? new Dictionary<string, int>()).Where(s => s.Value != 0).OrderBy(s => s.Key, StringComparer.Ordinal);
