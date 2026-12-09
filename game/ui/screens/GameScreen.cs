@@ -3257,7 +3257,7 @@ public partial class GameScreen : CanvasLayer
                 var id = member.Id;
                 var person = new Button
                 {
-                    Text = member.Alive ? member.Name : TextFill.Fill(Tr("ui.family.deceased"), new Dictionary<string, string> { ["name"] = member.Name }),
+                    Text = member.Alive ? NameOfId(member.Id) : TextFill.Fill(Tr("ui.family.deceased"), new Dictionary<string, string> { ["name"] = NameOfId(member.Id) }), // review GWTL #607: the name as everywhere
                     ToggleMode = true,
                     ButtonPressed = member.Chosen,
                     AutoTranslateMode = AutoTranslateModeEnum.Disabled,

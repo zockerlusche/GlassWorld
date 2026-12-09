@@ -4,11 +4,11 @@ namespace GlassWorld.Presentation.World;
 
 /// <summary>One person in the family tree tab.</summary>
 /// <param name="Id">The inhabitant id.</param>
-/// <param name="Name">Its name (its id while it has none).</param>
+/// <param name="Name">Its own name, or null while it has none (the screen shows it as everywhere: unnamed with its number).</param>
 /// <param name="Alive">False once it died (the tree keeps the deceased).</param>
 /// <param name="Chosen">Whether it is the inhabitant chosen on the card.</param>
 /// <param name="Parents">Ids of its parents in the tree.</param>
-public sealed record TreeMember(string Id, string Name, bool Alive, bool Chosen, IReadOnlyList<string> Parents);
+public sealed record TreeMember(string Id, string? Name, bool Alive, bool Chosen, IReadOnlyList<string> Parents);
 
 /// <summary>One generation of the tree: 0 = the oldest shown.</summary>
 /// <param name="Index">Generation, from the oldest shown.</param>
@@ -61,7 +61,7 @@ public static class FamilyTree
             .Select(g => new TreeGeneration(
                 g.Key,
                 [.. g.OrderBy(n => n.Name ?? n.Id, StringComparer.CurrentCultureIgnoreCase).ThenBy(n => n.Id, StringComparer.Ordinal)
-                    .Select(n => new TreeMember(n.Id, n.Name ?? n.Id, n.DiedDay is null, string.Equals(n.Id, chosenId, StringComparison.Ordinal), n.Parents))]))
+                    .Select(n => new TreeMember(n.Id, n.Name, n.DiedDay is null, string.Equals(n.Id, chosenId, StringComparison.Ordinal), n.Parents))]))
             .ToList();
         return new FamilyTreeView(generations, placeholder);
     }

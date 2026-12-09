@@ -32,7 +32,9 @@ public sealed class FamilyTreeTests
         var view = FamilyTree.Of([new FamilyNode("a", "Ada", null, null, null, [])], "a", [("b", "Bo"), ("a", "Ada"), ("c", null)]);
         Assert.True(view.Placeholder);
         var only = Assert.Single(view.Generations);
-        Assert.Equal(["Ada", "Bo", "c"], only.Members.Select(m => m.Name));
+        // An inhabitant without a name keeps no technical id as its name: the screen names it as everywhere (review GWTL #607).
+        Assert.Equal(["Ada", "Bo", null], only.Members.Select(m => m.Name));
+        Assert.Equal("c", only.Members[2].Id);
         Assert.True(only.Members[0].Chosen);
     }
 
