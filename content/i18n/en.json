@@ -619,6 +619,22 @@
       "text": "more"
     },
     {
+      "key": "ui.new_world.animals",
+      "text": "Animals"
+    },
+    {
+      "key": "ui.new_world.animals.few",
+      "text": "few"
+    },
+    {
+      "key": "ui.new_world.animals.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.animals.many",
+      "text": "many"
+    },
+    {
       "key": "ui.new_world.distribution.scattered",
       "text": "Scattered"
     },

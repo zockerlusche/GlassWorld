@@ -115,14 +115,24 @@
       "options": [
         {
           "id": "meadow",
-          "forest_moisture_shift": 80
+          "moisture_shifts": [
+            {
+              "biome": "forest",
+              "permille": 80
+            }
+          ]
         },
         {
           "id": "normal"
         },
         {
           "id": "forest",
-          "forest_moisture_shift": -80
+          "moisture_shifts": [
+            {
+              "biome": "forest",
+              "permille": -80
+            }
+          ]
         }
       ]
     },
@@ -161,6 +171,23 @@
         {
           "id": "more",
           "neighbour_islands": 4
+        }
+      ]
+    },
+    {
+      "id": "animals",
+      "default": "normal",
+      "options": [
+        {
+          "id": "few",
+          "animal_factor": 0.5
+        },
+        {
+          "id": "normal"
+        },
+        {
+          "id": "many",
+          "animal_factor": 1.6
         }
       ]
     }
