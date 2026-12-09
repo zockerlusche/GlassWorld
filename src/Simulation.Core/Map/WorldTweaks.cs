@@ -26,7 +26,8 @@ public sealed record WorldTweaks(
     /// <summary>The biome whose moisture rule <see cref="ForestMoistureShift"/> moves.</summary>
     public const string ForestBiome = "forest";
 
-    /// <summary>Whether nothing is changed.</summary>
+    /// <summary>Whether nothing is changed (not saved with the world specification, review GW1 #634).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public bool IsNone => Equals(None);
 
     /// <summary>The preset with these values (a copy), or the preset itself when nothing changes.</summary>
