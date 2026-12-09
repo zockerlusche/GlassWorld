@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using GlassWorld.Contracts;
@@ -442,6 +443,41 @@ public sealed class ProcessTests
         {
             File.Delete(path);
         }
+    }
+
+    private static readonly string[] BasketProperties = ["container", "fibrous", "braidable", "crafted", "portable"];
+
+    [Fact]
+    public void WaterIsHeatedAndFoodCookedOnlyInAWaterproofVesselAndFiredClayIsOne()
+    {
+        // A1533 (D711 section 5, first general rule): water stays only in what is waterproof - a basket (a made container
+        // of fibres) holds none, a shell or a fired pot does.
+        var processes = Content.Value.Processes!;
+        var levels = processes.HeatLevels.ToList();
+        var flame = levels.IndexOf("flame");
+        var strong = levels.IndexOf("strong_heat");
+        // The rules are of the building tech level: a world that reached the last level.
+        var tech = Content.Value.Inventions.TechLevels.Count - 1;
+        FrozenSet<string> Of(string typeId) => Content.Value.Objects.TrueProperties(typeId).ToFrozenSet(StringComparer.Ordinal);
+        var basket = BasketProperties.ToFrozenSet(StringComparer.Ordinal);
+        var shell = Of("shell");
+        // A one-input heat rule works on what is held to the fire (the fire is the heat source, B2700).
+        var fire = Of("fire");
+        Assert.True(shell.Contains("waterproof"), "a shell is waterproof");
+
+        Assert.Equal("heat_water_container", processes.Match([shell, fire], tech, flame, 1)?.Rule.Id);
+        Assert.NotEqual("heat_water_container", processes.Match([basket, fire], tech, flame, 1)?.Rule.Id);
+
+        // Cooking needs a hard, waterproof vessel next to the food; the same vessel made waterproof would do.
+        var food = Of(Content.Value.Objects.TypeIds.Order(StringComparer.Ordinal).First(t => Of(t).Contains("edible") && !Of(t).Contains("long_lasting") && !Of(t).Contains("cooked")));
+        var hardBasket = basket.Union(["hard"]).ToFrozenSet(StringComparer.Ordinal);
+        Assert.NotEqual("cook_food", processes.Match([food, hardBasket], tech, flame)?.Rule.Id);
+        Assert.Equal("cook_food", processes.Match([food, hardBasket.Union(["waterproof"]).ToFrozenSet(StringComparer.Ordinal)], tech, flame)?.Rule.Id);
+
+        // Fired clay holds water: firing makes it hard, long-lasting and waterproof.
+        var fired = processes.Match([Of("clay"), fire], tech, strong, 1);
+        Assert.Equal("fire_malleable_hard", fired?.Rule.Id);
+        Assert.Contains("waterproof", fired!.Rule.Result.AddProperties);
     }
 
     [Fact]

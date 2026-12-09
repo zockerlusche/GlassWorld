@@ -130,6 +130,9 @@ public partial class Main : Node3D
             var quality = ContractSerializer.Deserialize<LookQuality>(System.IO.File.ReadAllText(System.IO.Path.Combine(_contentDirectory, "look", "quality.json")));
             _limits = new SettingsLimits(_baseStyle.Tokens, TextCatalogs.SupportedLocales, _mix.PlayerVolumeDb, _menuData.Options.PlayerNameMaxLength, _menuData.Guard, _mix.DefaultsVersion)
             {
+                // B3051: a new default reaches only its bus; the volumes players set stay.
+                MixKeepFrom = _mix.DefaultsKeepFrom ?? 0,
+                BusDefaultSince = _mix.Buses.Where(b => b.DefaultSince is not null).ToDictionary(b => SettingsWindow.BusKey(b.Id), b => b.DefaultSince!.Value, StringComparer.Ordinal),
                 QualityLevels = [.. quality.Levels.Select(l => l.Id)],
                 QualityDefault = quality.DefaultLevel,
                 KeyActions = [.. SettingsWindow.KeyActions()],
