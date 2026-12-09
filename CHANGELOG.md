@@ -402,6 +402,7 @@ Each release gets its own section (version and date); until then changes collect
 
 ### Changed
 
+- Sand on the beach (A1533, D711 section 3: "Sand als aufhebbares Ding am Strand"): handfuls of sand lie on the beach (`world/spawns.json`: beach_sea, 6 per 1000 cells, clusters of 1-2, at most 24, back after 24 h; placeholders) - before, sand came only from digging sandy soil. Golden world hashes (seeds 1, 7, 2026) and the version-3/version-4 hashes updated deliberately.
 - Drinking at streams instead of puddles (A1501, B2606, values B2983): drinking places now lie right on the stream banks (`stream_bank` at most 24, spacing 8, `min_stream_distance_cells` 0 - was 0 since #155), and the lone pools in dry hollows are gone (`hollow` `max_total` 0, was 6). Springs and pond edges stay; sea water stays salty and makes thirstier. Golden world hashes (seeds 1, 7, 2026) and the version-3/version-4 hashes updated deliberately. How a drinking place on a stream bank looks is still to be checked on screen.
 - The island preview keeps forest and swamp clearly brighter than water (A2418, Marcel is colour-blind): land darker than the brightest water plus `look/terrain.json` `preview.min_land_contrast` (30) is lifted, its hue kept; the game's ground is unchanged.
 - Save games: the decision log is saved in compressed blocks of 512 entries (A2412, B2982, lossless; schema 13) - on a 32-day world 4.75 MB became 0.24 MB and the whole file 5.95 MB became 1.31 MB, with the same hashes; the replay from the seed is unchanged and saves from before still load.
