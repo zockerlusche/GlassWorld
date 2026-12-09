@@ -17,6 +17,32 @@ class SampleRate(IntEnum):
     integer_48000 = 48000
 
 
+class MusicRecording(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    file: str = Field(
+        ...,
+        description='The file in the game (res:// path; imported compressed, QOA).',
+        pattern='^res://assets/sound/music/[a-z0-9_]+\\.wav$',
+    )
+    seconds: float = Field(
+        ...,
+        description='Its length in seconds (checked against the file by the tests).',
+        gt=0.0,
+        le=900.0,
+    )
+    moods: list[common_schema.VocabId] = Field(
+        ..., description='The moods it plays in.', min_length=1
+    )
+
+
 class MusicRange(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -146,6 +172,10 @@ class MusicSettings(BaseModel):
         description='Silence between two pieces of the same mood (silence is part of the calm world).',
     )
     moods: list[MusicMood] = Field(..., max_length=32, min_length=1)
+    recordings: list[MusicRecording] | None = Field(
+        None,
+        description='A1517 (Marcel F5576, B3049): recorded pieces. A mood with recordings plays one of them (seeded, the whole file) instead of a generated piece; the pause_s between pieces stays. Omitted = generated music only.',
+    )
     rules: list[MusicRule] = Field(
         ...,
         description='Checked in order; the first rule whose lists all contain the current value (an empty list matches all) picks the mood. The last rule should match everything.',
