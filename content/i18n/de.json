@@ -515,6 +515,98 @@
       "text": "Erweitert"
     },
     {
+      "key": "ui.new_world.terrain",
+      "text": "Gelände"
+    },
+    {
+      "key": "ui.new_world.terrain.flat",
+      "text": "Flach"
+    },
+    {
+      "key": "ui.new_world.terrain.hilly",
+      "text": "Hügelig"
+    },
+    {
+      "key": "ui.new_world.terrain.mountainous",
+      "text": "Bergig"
+    },
+    {
+      "key": "ui.new_world.distribution",
+      "text": "Verteilung"
+    },
+    {
+      "key": "ui.new_world.distribution.scattered",
+      "text": "Verstreut"
+    },
+    {
+      "key": "ui.new_world.distribution.normal",
+      "text": "Normal"
+    },
+    {
+      "key": "ui.new_world.distribution.clustered",
+      "text": "Gehäuft"
+    },
+    {
+      "key": "ui.new_world.inhabitants",
+      "text": "Startbewohner"
+    },
+    {
+      "key": "ui.new_world.inhabitants_random",
+      "text": "Zufällig - gestalten …"
+    },
+    {
+      "key": "ui.new_world.inhabitants_designed",
+      "text": "Gestaltet - ändern …"
+    },
+    {
+      "key": "ui.new_world.design_title",
+      "text": "Startbewohner gestalten"
+    },
+    {
+      "key": "ui.new_world.inhabitant_n",
+      "text": "Bewohner {n}"
+    },
+    {
+      "key": "ui.new_world.design_this",
+      "text": "Selbst gestalten (sonst Zufall)"
+    },
+    {
+      "key": "ui.new_world.inhabitant_name",
+      "text": "Name"
+    },
+    {
+      "key": "ui.new_world.name_random",
+      "text": "leer = zufälliger Name"
+    },
+    {
+      "key": "ui.new_world.inhabitant_sex",
+      "text": "Geschlecht"
+    },
+    {
+      "key": "ui.new_world.sex_random",
+      "text": "Zufall"
+    },
+    {
+      "key": "ui.new_world.sex_female",
+      "text": "weiblich"
+    },
+    {
+      "key": "ui.new_world.sex_male",
+      "text": "männlich"
+    },
+    {
+      "key": "ui.new_world.design_all_random",
+      "text": "Alle zufällig"
+    },
+    {
+      "key": "ui.new_world.design_apply",
+      "text": "Übernehmen"
+    },
+    {
+      "key": "ui.new_world.problem.inhabitant_name",
+      "text": "Ein Name passt nicht: 2 bis 16 Buchstaben ohne Umlaute und Leerzeichen, großer Anfangsbuchstabe, jeder Name nur einmal."
+    },
+    {
       "key": "ui.new_world.climate.warm",
       "text": "Warm"
     },
@@ -1615,10 +1707,6 @@
       "text": "Neugier"
     },
     {
-      "key": "vocab.trait.diligence",
-      "text": "Fleiß"
-    },
-    {
       "key": "vocab.trait.drive",
       "text": "Tatendrang"
     },
@@ -1673,6 +1761,10 @@
     {
       "key": "vocab.weather.storm",
       "text": "Sturm"
+    },
+    {
+      "key": "vocab.weather.thunderstorm",
+      "text": "Trockengewitter"
     },
     {
       "key": "vocab.process.heat",
@@ -2007,6 +2099,10 @@
       "text": "Schilf"
     },
     {
+      "key": "vocab.object.seaweed",
+      "text": "Seetang"
+    },
+    {
       "key": "vocab.object.flax",
       "text": "Flachs"
     },
@@ -2097,6 +2193,22 @@
     {
       "key": "msg.hint.place_gift",
       "text": "Klicke in die Welt, wo die Gabe liegen soll (Esc bricht ab)."
+    },
+    {
+      "key": "ui.thing.move",
+      "text": "Mit der Hand verschieben ({cost} Gunst)"
+    },
+    {
+      "key": "ui.hand.here",
+      "text": "Hier ablegen ({cost} Gunst)"
+    },
+    {
+      "key": "msg.hint.move_object",
+      "text": "Zeige, wohin es soll, und klicke (Esc lässt los)."
+    },
+    {
+      "key": "msg.hint.object_moved",
+      "text": "Die Hand legt es beim nächsten Takt dorthin."
     },
     {
       "key": "msg.hint.gift_placed",
@@ -2473,6 +2585,30 @@
     {
       "key": "vocab.event.text_read",
       "text": "Geschriebenes gelesen"
+    },
+    {
+      "key": "vocab.event.condition_began",
+      "text": "Fuehlt sich krank"
+    },
+    {
+      "key": "vocab.event.condition_ended",
+      "text": "Ist wieder gesund"
+    },
+    {
+      "key": "vocab.event.cannot_lift",
+      "text": "Konnte etwas nicht anheben"
+    },
+    {
+      "key": "vocab.event.day_activities",
+      "text": "Hat den Tag zusammengefasst"
+    },
+    {
+      "key": "vocab.event.calling_named",
+      "text": "Hat seiner Berufung einen Namen gegeben"
+    },
+    {
+      "key": "vocab.event.calling_found",
+      "text": "Hat seine Berufung gefunden"
     },
     {
       "key": "vocab.event.voice_tested",
@@ -4489,6 +4625,70 @@
     {
       "key": "vocab.object.ore_chunk",
       "text": "Erzbrocken"
+    },
+    {
+      "key": "vocab.activity_field.everyday",
+      "text": "Alltag"
+    },
+    {
+      "key": "vocab.activity_field.exploring",
+      "text": "Erkunden"
+    },
+    {
+      "key": "vocab.activity_field.gathering",
+      "text": "Sammeln"
+    },
+    {
+      "key": "vocab.activity_field.fire",
+      "text": "Feuer"
+    },
+    {
+      "key": "vocab.activity_field.preparing",
+      "text": "Vorbereiten"
+    },
+    {
+      "key": "vocab.activity_field.cutting",
+      "text": "Schneiden"
+    },
+    {
+      "key": "vocab.activity_field.shaping",
+      "text": "Formen"
+    },
+    {
+      "key": "vocab.activity_field.fibres",
+      "text": "Fasern"
+    },
+    {
+      "key": "vocab.activity_field.building",
+      "text": "Bauen"
+    },
+    {
+      "key": "vocab.activity_field.trying",
+      "text": "Ausprobieren"
+    },
+    {
+      "key": "vocab.activity_field.teaching",
+      "text": "Lehren"
+    },
+    {
+      "key": "vocab.activity_field.writing",
+      "text": "Schreiben"
+    },
+    {
+      "key": "vocab.activity_field.togetherness",
+      "text": "Miteinander"
+    },
+    {
+      "key": "vocab.activity_field.caring",
+      "text": "Fürsorge"
+    },
+    {
+      "key": "vocab.activity_field.arts",
+      "text": "Musik und Kunst"
+    },
+    {
+      "key": "vocab.activity_field.customs",
+      "text": "Bräuche"
     }
   ]
 }

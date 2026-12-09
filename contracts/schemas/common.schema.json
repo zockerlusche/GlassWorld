@@ -496,6 +496,18 @@
             }
           ]
         },
+        "callings": {
+          "description": "A2405: the activity fields that became the inhabitant's callings (vocabulary activity_field), in the order found; its name comes from the AI later (A1651). Optional: absent = none.",
+          "type": "array",
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/VocabId" }
+        },
+        "recent_days": {
+          "description": "A2405: the last days of the inhabitant's life record - per game day the fields it did most, most first. Optional: absent = nothing counted yet.",
+          "type": "array",
+          "maxItems": 7,
+          "items": { "$ref": "#/$defs/DayRecord" }
+        },
         "conditions": {
           "description": "What the inhabitant feels (B2543), at most one entry per condition and body part (the core guarantees it). Optional until the core sends it (absent = nothing known).",
           "type": "array",
@@ -576,6 +588,16 @@
         }
       },
       "description": "Everything the AI may know about the inhabitant it speaks for (shared by decider and questions)."
+    },
+    "DayRecord": {
+      "description": "A2405/A1651: one day of an inhabitant's life record - the game day and the activity fields it did most, most first.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["day", "fields"],
+      "properties": {
+        "day": { "type": "integer", "minimum": 0 },
+        "fields": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/VocabId" } }
+      }
     },
     "Thought": {
       "type": "object",

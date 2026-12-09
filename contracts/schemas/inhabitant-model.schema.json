@@ -111,7 +111,8 @@
         "below": { "type": "number", "minimum": 0, "maximum": 1 },
         "sensation": { "$ref": "common.schema.json#/$defs/VocabId", "description": "A sensation of the vocabulary (kind sensation) the core reports from the world's data, e.g. a big fire close by." },
         "mood": { "$ref": "common.schema.json#/$defs/VocabId" },
-        "delta_per_hour": { "type": "number", "minimum": -1, "maximum": 1 }
+        "delta_per_hour": { "type": "number", "minimum": -1, "maximum": 1 },
+        "by_trait": { "description": "A2049 (Invariant 18): delta_per_hour is multiplied by each of these trait factors (a brave one fears less, a patient one is frustrated less). Absent = 1.", "type": "array", "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/TraitCurve" } }
       }
     },
     "Diary": {

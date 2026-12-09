@@ -92,6 +92,9 @@ public sealed class DurabilitySystem : IWorldSystem, IOptionalWorldState
     /// <summary>Whether a thing grows in its place (a berry on its bush, a regrowth place of the island): it does not wear there.</summary>
     public Func<string, bool>? GrowsInPlace { get; set; }
 
+    /// <summary>A1382 S2: the main weather now (a storm wears built things); null = no weather.</summary>
+    public Func<string?>? WeatherNow { get; set; }
+
     /// <summary>A1576 (H2): the quality tier of a made thing's type (build quality), or null.</summary>
     public Func<string, string?>? QualityOf { get; set; }
 
@@ -174,6 +177,24 @@ public sealed class DurabilitySystem : IWorldSystem, IOptionalWorldState
         _usedNow.Add(id);
     }
 
+    /// <summary>
+    /// A1382 S2 (D998, R24): at each full hour of a storm weather of the data, every built thing (one with a build
+    /// quality) that is not in a hand wears by the data's permille - its quality stretches the life as always.
+    /// </summary>
+    private void Storm(World world)
+    {
+        if (_data.StormDamage is not { } storm || QualityOf is not { } quality || world.Tick % _ticksPerHour != 0
+            || WeatherNow?.Invoke() is not { } now || !storm.Weather.Contains(now))
+        {
+            return;
+        }
+
+        foreach (var thing in _objects.All.Where(t => quality(t.TypeId) is not null && _objects.HeldBy(t.Id) is null).OrderBy(t => t.Id, StringComparer.Ordinal).ToList())
+        {
+            AddWear(thing.Id, storm.PerHourPermille);
+        }
+    }
+
     /// <summary>The extra wear of a thing so far, permille of its life before quality (A1576).</summary>
     public long ExtraWearOf(string id) => _extra.GetValueOrDefault(id);
 
@@ -190,6 +211,8 @@ public sealed class DurabilitySystem : IWorldSystem, IOptionalWorldState
                 Track(thing, null);
             }
         }
+
+        Storm(world);
 
         // A1576 (H2): things used since the last step - worn out now, or queued anew by their new wear.
         foreach (var id in _usedNow.ToList())
@@ -326,9 +349,15 @@ public sealed class DurabilitySystem : IWorldSystem, IOptionalWorldState
     {
         var material = ClassOf(thing.TypeId)!;
         var life = (long)material.BaseHours!.Value * _ticksPerHour;
-        // The rest of the life, stretched by quality (A1576); use only ever brings the end nearer and is looked at when it happens.
-        var rest = Math.Max(1L, (1000 - wear) * life / 1000 * LifePermille(thing.TypeId) / 1000);
         var fastest = 1000L + (material.WetPermille ?? 0) + (material.FrostPermille ?? 0) + (material.HeatPermille ?? 0) + (material.WetFrostPermille ?? 0);
+
+        // The rest of the life, stretched by quality (A1576); use only ever brings the end nearer and is looked at when it happens.
+        // A1842: a true lower bound, so the end is never passed by: the wear is rounded down twice - to a permille of
+        // the plain life, then after the quality (one more of each is assumed: the 999 and the life/1000), and the
+        // nature takt counts a whole takt's influence at once (that much ageing is taken off). Else a loaded world,
+        // queued from another tick, ended a thing a tick or two apart from the running one (review GW1 #600).
+        var takt = Nature?.TaktTicks ?? 0;
+        var rest = Math.Max(0L, (Math.Max(0L, 999 - wear) * life / 1000 * LifePermille(thing.TypeId) / 1000) - (life / 1000) - (takt * (fastest - 1000) / 1000));
         // In its last hour it is looked at every tick, so its end is the first tick its wear reaches 1000 - the same in a
         // running and a loaded world, whenever it was queued (GW2 #492: before, the end came a tick or two apart).
         var delay = Math.Max(1L, rest * 1000 / fastest);

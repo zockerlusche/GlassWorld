@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# One command for green or red (A2394): the CI checks locally. See tools/check.py.
+set -u
+cd "$(dirname "$0")/.." || exit 1
+if command -v python3 >/dev/null 2>&1 && python3 -c "" >/dev/null 2>&1; then exec python3 tools/check.py "$@"; fi
+exec python tools/check.py "$@"

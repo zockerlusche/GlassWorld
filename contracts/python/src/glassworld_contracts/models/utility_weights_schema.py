@@ -65,6 +65,10 @@ class RepetitionLimit(BaseModel):
         description="Actions that never rest (doing nothing, e.g. idle): resting them would only send the inhabitant off on strolls away from water and food; their calm look is the presentation's task (pose_cadence).",
         max_length=64,
     )
+    repeats_by_trait: common_schema.TraitCurve | None = Field(
+        None,
+        description='A2049 (Invariant 18): max_repeats_without_effect is multiplied by this trait factor (rounded, at least 1) - a patient one tries more often before it rests. Absent = 1.',
+    )
 
 
 class Relation(StrEnum):
@@ -150,6 +154,26 @@ class Consideration(BaseModel):
         ..., description='Need whose value is the curve input; null = constant input 1.'
     )
     weight: float = Field(..., ge=0.0, le=100.0)
+    unknown_seen_any: list[common_schema.VocabId] | None = Field(
+        None,
+        description="A1713 (D1112 #11): for a thing whose target_property the inhabitant does not know yet, the action is suggested only if it believes the thing has one of these properties (what it has seen, e.g. water) - perceived, never the world's truth. A thing it already believes has the target property is not affected. Absent = any unknown thing (as before).",
+        max_length=16,
+    )
+    to_own_place: bool | None = Field(
+        None,
+        description="A2396 (B2540): the action takes the held thing as its target and happens at the inhabitant's own place - offered only while it holds something and is farther than own_place_radius_m from that place. The first time it is chosen, the spot where the inhabitant stands becomes its own place. Absent = an ordinary consideration.",
+    )
+    own_place_radius_m: float | None = Field(
+        None,
+        description='A2396: within this distance of its own place the inhabitant counts as there (to_own_place).',
+        ge=0.0,
+        le=100.0,
+    )
+    by_trait: list[common_schema.TraitCurve] | None = Field(
+        None,
+        description='A2049 (Invariant 18, B2728): the weight is multiplied by each of these trait factors - how readily, never what. Absent = 1.',
+        max_length=8,
+    )
     trait: common_schema.VocabId | None = Field(
         None,
         description='Character trait whose value (0..1) scales the score, e.g. curiosity. Absent or null = no trait.',

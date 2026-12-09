@@ -226,6 +226,34 @@ def _level(value: float) -> str:
     return "low" if value < 0.3 else "medium" if value < 0.7 else "high"
 
 
+def callings(job: GenerationJob) -> list[tuple[str, str | None]]:
+    """A1651: the inhabitant's callings (field, name or None), in the order the core found them."""
+    raw: object = getattr(review_payload(job), "callings", None)
+    out: list[tuple[str, str | None]] = []
+    for item in cast(list[Any], raw or []):
+        name = getattr(item, "name", None)
+        out.append((plain_id(item.field), str(name) if name else None))
+    return out
+
+
+def unnamed_callings(job: GenerationJob) -> list[str]:
+    """A1651: the callings the inhabitant has not named yet."""
+    return [field for field, name in callings(job) if name is None]
+
+
+# A1651: a calling's name: one to three plain words (letters, - or space).
+_CALLING_NAME = re.compile(r"[^\W\d_]+(?:[- ][^\W\d_]+){0,2}")
+
+
+def calling_name_problem(name: str, guard: TextGuard) -> str | None:
+    """Why a calling's name is not taken (None = it is): the content guard, then plain words."""
+    if not guard.check(name).allowed:
+        return "content guard"
+    if not _CALLING_NAME.fullmatch(name):
+        return "not one to three plain words"
+    return None
+
+
 def build_values(
     job: GenerationJob, template: PromptTemplate, texts: TextCatalog | None = None
 ) -> dict[str, str]:
@@ -270,7 +298,23 @@ def build_values(
     )
     memory = payload.memory.strip()
     mood = plain_id(payload.mood) if payload.mood is not None else None
+
+    def field_name(field: str) -> str:
+        shown = texts.get(locale, f"vocab.activity_field.{field}") if texts is not None else None
+        return f"{humanize(field)} ({shown})" if shown else humanize(field)
+
+    calling_lines = [
+        f"- {field_name(field)}: " + (f'you call it "{name}"' if name else "it has no name yet")
+        for field, name in callings(job)
+    ]
+    days = cast(list[Any], getattr(payload, "recent_days", None) or [])
+    life_lines = [
+        f"- day {int(d.day)}: {', '.join(field_name(plain_id(f)) for f in d.fields) or '-'}"
+        for d in sorted(days, key=lambda d: int(d.day))
+    ]
     return {
+        "callings": "\n".join(calling_lines) or "- (none yet)",
+        "life": "\n".join(life_lines) or "- (nothing counted yet)",
         "language": language,
         "memory": quote(memory) if memory else "(nothing yet)",
         "memory_max_chars": str(payload.memory_max_chars),
@@ -323,6 +367,26 @@ def output_schema(
         {"type": "string", "enum": roots} if roots else {"type": "string", "enum": ["none"]}
     )
     by_service = _flag(settings, "kept_by_service", False)
+    unnamed = unnamed_callings(job) if _flag(settings, "calling_names", False) else []
+    naming: dict[str, Any] = (
+        {
+            "calling_names": {
+                "type": "array",
+                "maxItems": len(unnamed),
+                "items": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["field", "name"],
+                    "properties": {
+                        "field": {"type": "string", "enum": unnamed},
+                        "name": {"type": "string", "minLength": 1, "maxLength": 40},
+                    },
+                },
+            }
+        }
+        if unnamed
+        else {}
+    )
     return {
         "type": "object",
         "additionalProperties": False,
@@ -392,6 +456,7 @@ def output_schema(
             "morning_mood": {"anyOf": [{"type": "string", "enum": moods}, {"type": "null"}]}
             if moods
             else {"type": "null"},
+            **naming,
         },
     }
 
@@ -543,6 +608,17 @@ def parse_review(
         }
         for item in cast(list[dict[str, Any]], values["intentions"])
     ]
+    named: list[dict[str, Any]] = []
+    locale = plain_id(job.display_locale)
+    for item in cast(list[dict[str, Any]], values.get("calling_names") or []):
+        field = str(item["field"])
+        name = " ".join(str(item["name"]).split())
+        if any(n["field"] == field for n in named):
+            notes.append(f"calling name left out (a second one for {field}): {name}")
+        elif (problem := calling_name_problem(name, guard)) is not None:
+            notes.append(f"calling name left out ({problem}): {name}")
+        else:
+            named.append({"field": field, "name": {"locale": locale, "text": name}})
     result = {
         "summary": summary,
         "kept": kept,
@@ -550,6 +626,7 @@ def parse_review(
         "ideas": out_ideas,
         "intentions": intentions,
         "morning_mood": values["morning_mood"],
+        **({"calling_names": named} if named else {}),
     }
     return result, notes
 

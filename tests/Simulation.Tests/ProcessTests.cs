@@ -6,6 +6,7 @@ using GlassWorld.Simulation.Content;
 using GlassWorld.Simulation.Data;
 using GlassWorld.Simulation.Decisions;
 using GlassWorld.Simulation.Inhabitants;
+using GlassWorld.Simulation.Inventions;
 using GlassWorld.Simulation.Objects;
 using GlassWorld.Simulation.State;
 
@@ -149,6 +150,49 @@ public sealed class ProcessTests
         Assert.Contains("crafted", truth);
         Assert.Equal("roast_food", Assert.Single(events, e => e.Kind == InhabitantsSystem.Combined).Detail);
         Assert.True(host.Objects.TryGet(fire.Id, out _));
+    }
+
+    [Fact]
+    public void AStoneHeatedByTheFireCoolsAfterTheDatasHoursAndKeepsItsClockAcrossSavingAndLoading()
+    {
+        // A2403 (finding of #614): what a process made hot loses it again - a stone after cooling.by_property's hours.
+        var (host, _, _) = World(port: null, silent: true);
+        var types = host.Content.Objects;
+        var stoneType = types.TypeIds.First(t => types.HasProperty(t, "stone") && types.HasProperty(t, "hard") && types.HasProperty(t, "portable") && !types.HasProperty(t, "hot"));
+        var stone = host.Objects.Spawn(stoneType, new Position(1, 0));
+        var fire = host.Objects.Spawn("fire", new Position(1.5, 0));
+        host.World.Run(1);
+        RunCombine(host, stone, fire);
+        Assert.True(host.Objects.TryGet(stone.Id, out var heated));
+        Assert.True(host.Types.HasProperty(heated.TypeId, "hot"), "the fire made the stone hot");
+
+        var cooling = Content.Value.Processes!.Cooling!;
+        var hours = cooling.ByProperty!.First(p => p.Property == "stone").Hours;
+        var ticksPerHour = host.World.Calendar.Settings.TicksPerHour;
+        host.World.Run((long)(hours * ticksPerHour / 2));
+        Assert.True(host.Objects.TryGet(stone.Id, out var half));
+        Assert.True(host.Types.HasProperty(half.TypeId, "hot"), "still hot halfway");
+
+        var path = Path.Combine(Path.GetTempPath(), "gw-cooling-" + Guid.NewGuid().ToString("N") + ".sqlite");
+        try
+        {
+            SaveGameStore.Save(path, StateCodec.Capture(host));
+            var loaded = StateCodec.Restore(Factory(new ReplayJobPort(host.Inventions.Log)), SaveGameStore.Load(path));
+            Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+            foreach (var world in new[] { host, loaded })
+            {
+                world.World.Run((long)(hours * ticksPerHour / 2) + 2);
+                Assert.True(world.Objects.TryGet(stone.Id, out var cooled));
+                Assert.False(world.Types.HasProperty(cooled.TypeId, "hot"), "cooled after the data's hours");
+                Assert.True(world.Types.HasProperty(cooled.TypeId, "stone"));
+            }
+
+            // (The loaded world answers decisions with the factory's mock, so only the cooling is compared after the load.)
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]
@@ -348,6 +392,51 @@ public sealed class ProcessTests
             Assert.Equal("pyrite", loaded.Processes!.RootOf(changed.TypeId));
             Assert.Equal(host.Types.TrueProperties(changed.TypeId).Order(), loaded.Types.TrueProperties(changed.TypeId).Order());
             Assert.Single(loaded.Processes.Rules);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void AnInventionMadeOfAProcessedMaterialKeepsItsPropertiesAcrossSavingAndLoading()
+    {
+        // GW2 #28573 (B4b runs 1 and 7): the variants of processing must be known before the inventions are restored,
+        // else an invention of a processed material loses what the variant passes on and the hash after a load differs.
+        var port = new ScriptedJobPort();
+        var (host, _, _) = World(port);
+        var stone = host.Objects.Spawn("pyrite", new Position(1, 0));
+        var hammer = host.Objects.Spawn("pyrite", new Position(1.5, 0));
+        RunCombine(host, stone, hammer);
+        Assert.True(host.Objects.TryGet(stone.Id, out var changed));
+        Assert.NotEqual("pyrite", changed.TypeId);
+
+        // An invention record of the contract example, made of the variant only.
+        var example = File.ReadAllText(Path.Combine(TestData.Root, "contracts", "examples", "valid", "job-status.invention-approved.json"));
+        var invention = ContractSerializer.Deserialize<JobStatus>(example).Result!.Invention!.Invention!;
+        invention.Materials = [changed.TypeId];
+        foreach (var step in invention.Steps)
+        {
+            step.Materials = [changed.TypeId];
+        }
+
+        var rules = host.Content.Inventions;
+        IEnumerable<string> Truth(string t) => host.Types.Contains(t) ? host.Types.TrueProperties(t) : [];
+        var expected = rules.PropertiesOf(invention, Truth).Order(StringComparer.Ordinal).ToList();
+        Assert.NotEqual(expected, rules.PropertiesOf(invention, _ => []).Order(StringComparer.Ordinal).ToList());
+
+        var typeId = InventionSystem.TypeIdFor("req-variant-invention");
+        var captured = StateCodec.Capture(host);
+        var record = new InventionRecord(typeId, "req-variant-invention", host.Inhabitants.All.First().Id, host.World.Tick, JsonSerializer.Serialize(invention), null);
+        var state = captured with { Inventions = captured.Inventions! with { Inventions = [.. captured.Inventions!.Inventions, record] } };
+
+        var path = Path.Combine(Path.GetTempPath(), "gw-process-" + Guid.NewGuid().ToString("N") + ".sqlite");
+        try
+        {
+            SaveGameStore.Save(path, state);
+            var loaded = StateCodec.Restore(Factory(new ReplayJobPort(host.Inventions.Log)), SaveGameStore.Load(path));
+            Assert.Equal(expected, loaded.Types.TrueProperties(typeId).Order(StringComparer.Ordinal).ToList());
         }
         finally
         {

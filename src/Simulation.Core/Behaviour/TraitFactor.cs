@@ -19,4 +19,17 @@ public static class TraitFactor
             ? Curves.GetValue(curve, c => new Curve(c.Curve)).At(value)
             : 1.0;
     }
+
+    /// <summary>A2049: the product of several curves' factors (each how readily); none = 1.</summary>
+    public static double Product(IEnumerable<TraitCurve>? curves, IReadOnlyDictionary<string, double> traits)
+    {
+        ArgumentNullException.ThrowIfNull(traits);
+        var factor = 1.0;
+        foreach (var curve in curves ?? [])
+        {
+            factor *= Of(curve, traits);
+        }
+
+        return factor;
+    }
 }

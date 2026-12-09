@@ -844,7 +844,25 @@
               "type": "null"
             }
           ]
+        },
+        "calling_names": {
+          "description": "A1651 (B2707): names the inhabitant gives its callings that have none yet - in the player's language, checked by the service (content guard, plain words); the core checks again (a calling of the inhabitant, still without a name, the guard) and keeps the first name for good. Optional: absent = none.",
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/CallingName"
+          }
         }
+      }
+    },
+    "CallingName": {
+      "description": "A1651: the name an inhabitant gives one of its callings.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "name"],
+      "properties": {
+        "field": { "$ref": "common.schema.json#/$defs/VocabId" },
+        "name": { "$ref": "common.schema.json#/$defs/Thought" }
       }
     },
     "MilestoneResult": {

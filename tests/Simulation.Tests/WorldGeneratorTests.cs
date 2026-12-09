@@ -1,6 +1,7 @@
 using GlassWorld.Simulation.Content;
 using GlassWorld.Simulation.Decisions;
 using GlassWorld.Simulation.Map;
+using GlassWorld.Simulation.State;
 
 namespace GlassWorld.Simulation.Tests;
 
@@ -64,6 +65,32 @@ public sealed class WorldGeneratorTests
             Assert.NotSame(shown.Island, fresh.Map!.Island);
             Assert.Equal((other.GridCells ?? 192, other.GridCells ?? 192), (fresh.Map.Island.Map.WidthCells, fresh.Map.Island.Map.DepthCells));
         }
+    }
+
+    [Fact]
+    public void DesignedStartInhabitantsKeepTheirNameSexAndValuesTheOthersStayDrawn()
+    {
+        // A1774 (B2805): a designed inhabitant has its name, sex and character values (as a share of the data's range);
+        // what is left out is drawn from the seed exactly as before.
+        var contentDir = Path.Combine(TestData.Root, "content");
+        var drawn = SimulationHost.CreateGeneratedWorld(contentDir, 31, new MockDecisionPort(), "de", "start_island");
+        var range = Content.Value.InhabitantModel.Start.Traits.First();
+        var design = new[] { new StartInhabitantSpec("Mira", "male", new Dictionary<string, double> { [range.Id] = 1.0 }), new StartInhabitantSpec() };
+        var spec = new WorldSpec(Inhabitants: design);
+        var made = SimulationHost.CreateGeneratedWorld(contentDir, 31, new MockDecisionPort(), "de", "start_island", options: new SimulationHostOptions { Spec = spec });
+        var first = made.Inhabitants.All.First();
+        Assert.Equal("Mira", first.Name);
+        Assert.Equal("male", first.Sex);
+        Assert.Equal(range.Max, first.Traits[range.Id], 6);
+        var otherTrait = Content.Value.InhabitantModel.Start.Traits.Skip(1).First().Id;
+        Assert.Equal(drawn.Inhabitants.All.First().Traits[otherTrait], first.Traits[otherTrait], 9);
+        Assert.Equal(drawn.Inhabitants.All.Skip(1).First().Traits, made.Inhabitants.All.Skip(1).First().Traits);
+        Assert.Equal(drawn.Inhabitants.All.Skip(1).First().Sex, made.Inhabitants.All.Skip(1).First().Sex);
+
+        // A name outside the shape of the name data is not taken (review GW3 #598) - one is drawn instead.
+        var odd = SimulationHost.CreateGeneratedWorld(contentDir, 31, new MockDecisionPort(), "de", "start_island",
+            options: new SimulationHostOptions { Spec = new WorldSpec(Inhabitants: [new StartInhabitantSpec(new string('x', 200))]) });
+        Assert.True(ContentSet.IsProperName(odd.Inhabitants.All.First().Name!));
     }
 
     [Fact]
@@ -173,9 +200,9 @@ public sealed class WorldGeneratorTests
     /// be equal on Windows and Linux (CI). A deliberate change of generator or data updates them here.
     /// </summary>
     [Theory]
-    [InlineData(1UL, "903f832028e114223b8b0896e45fd12fb66619b2851d6a2598e52cee5b93845c")]
-    [InlineData(7UL, "bafb439312ad4a4b0f6a4395cd726779fad3267787bdeb62bed911d960473b8e")]
-    [InlineData(2026UL, "c0c8a76203e3d8376759168c3a9fe5d7e2e6326a76ee2fbf816065d5ed148286")]
+    [InlineData(1UL, "e1220b405da610547829e6f9a366e7cf96fde924aea5321031a470b90e2ddb19")]
+    [InlineData(7UL, "e8989b45d62df75a8e67051a5498a875b3eafa9f20f3832abb0923752b5b7c41")]
+    [InlineData(2026UL, "dae46dbcc438647cc28439e158f5bb3a1ada8396483eddfb153ee67f83a3ce1c")]
     public void GoldenWorldHashesAreStableAcrossMachines(ulong seed, string expected)
     {
         var actual = Generate(seed).Hash();
@@ -239,7 +266,7 @@ public sealed class WorldGeneratorTests
     /// check counts drinkable, not salty objects.
     /// </summary>
     [Fact]
-    public void AMissingDrinkSupplyFailsTheAttemptAndRegenerates()
+    public void AStartShortOfDrinkGetsSpringsAndOnlyAnImpossibleNeedFails()
     {
         var island = Generate(42);
         var water = Assert.Single(island.Check, c => c.Id == "drinking_water");
@@ -251,7 +278,14 @@ public sealed class WorldGeneratorTests
         var preset = content.WorldGen.Presets["start_island"];
         var drink = preset.Start.Supply.Resources.Single(r => r.Id == "drink");
         Assert.True(drink.Mandatory);
-        drink.Min = 100;
+        // A1833 (B2808 step 4, the generator always builds): a start short of drink gets springs in its reach - the drink
+        // spots' fixed limits no longer fail an island.
+        drink.Min = 30;
+        var supplied = WorldGenerator.Generate(content.WorldGen, content.Objects, "start_island", 42);
+        Assert.True(supplied.Passed, string.Join(", ", supplied.Check.Where(c => !c.Passed).Select(c => $"{c.Id} {c.Reachable}/{c.Min}")));
+
+        // Only a need no reach can hold (more springs than cells) still fails the attempt and regenerates, as before.
+        drink.Min = 100_000;
         var starved = WorldGenerator.Generate(content.WorldGen, content.Objects, "start_island", 42);
         Assert.False(starved.Passed);
         Assert.Equal(preset.Start.MaxAttempts, starved.Attempts);

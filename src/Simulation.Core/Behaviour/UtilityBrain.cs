@@ -126,6 +126,9 @@ public sealed class UtilityBrain
     /// </summary>
     public FrozenSet<string> MadeProperties { get; internal set; } = FrozenSet<string>.Empty;
 
+    /// <summary>A1713: whether a property of a type is visible at a glance (looking data; set at load); null = nothing is.</summary>
+    public Func<string, string, bool>? Visible { get; internal set; }
+
     /// <summary>Whether any consideration aims at other inhabitants (target_inhabitant, W1744).</summary>
     public bool AimsAtInhabitants { get; }
 
@@ -164,6 +167,13 @@ public sealed class UtilityBrain
             // GW2 D971: a consideration about a made thing suggests nothing for a thing the inhabitant does not know
             // to be made (use is not offered on clay).
             if (targetTypeId is not null && !MadeAsBelieved(inhabitant, c, targetTypeId))
+            {
+                needBased = true;
+                continue;
+            }
+
+            // A1713 (D1112 #11): an unknown thing is tried only where the inhabitant has seen what the data name (water to drink).
+            if (targetTypeId is not null && SeenFactor(inhabitant, targetTypeId, c) <= 0)
             {
                 needBased = true;
                 continue;
@@ -411,6 +421,18 @@ public sealed class UtilityBrain
                 continue;
             }
 
+            if (c.ToOwnPlace == true)
+            {
+                // A2396 (B2540): putting away - the held thing, while it is away from its own place (or has none yet).
+                if (inhabitant.Held is { } held && urgency > 0
+                    && (inhabitant.OwnPlace is not { } own || Distance(own, inhabitant.Position) > (c.OwnPlaceRadiusM ?? 0)))
+                {
+                    options.Add(new Candidate(c.Action, held, urgency));
+                }
+
+                continue;
+            }
+
             if (c.TargetProperty is null)
             {
                 options.Add(new Candidate(c.Action, null, urgency));
@@ -419,7 +441,8 @@ public sealed class UtilityBrain
 
             for (var type = 0; type < typeIds.Count; type++)
             {
-                perType[type] = (c.KnownOnly == true ? BelievedFactor(inhabitant, typeIds[type], c.TargetProperty) : BeliefFactor(inhabitant, typeIds[type], c.TargetProperty)) * AvoidFactor(inhabitant, typeIds[type], c.AvoidProperties) * AlsoFactor(inhabitant, typeIds[type], c.RequiresAlso);
+                perType[type] = (c.KnownOnly == true ? BelievedFactor(inhabitant, typeIds[type], c.TargetProperty) : BeliefFactor(inhabitant, typeIds[type], c.TargetProperty)) * AvoidFactor(inhabitant, typeIds[type], c.AvoidProperties) * AlsoFactor(inhabitant, typeIds[type], c.RequiresAlso)
+                    * SeenFactor(inhabitant, typeIds[type], c);
             }
 
             var bestInSight = 0.0;
@@ -563,6 +586,29 @@ public sealed class UtilityBrain
     }
 
     /// <summary>
+    /// A1713 (D1112 #11): 1 unless the consideration names unknown_seen_any and the inhabitant neither knows the target
+    /// property of the type nor perceives one of those properties - believed, or visible at a glance (the looking data's
+    /// visible properties: water looks like water; never what it is good for); then 0.
+    /// </summary>
+    private double SeenFactor(Inhabitant inhabitant, string typeId, Consideration c)
+    {
+        if (c.UnknownSeenAny is not { Count: > 0 } seen || c.TargetProperty is not { } property || inhabitant.Beliefs.TryGet(typeId, property, out _))
+        {
+            return 1.0;
+        }
+
+        foreach (var any in seen)
+        {
+            if ((inhabitant.Beliefs.TryGet(typeId, any, out var belief) && belief.Value) || Visible?.Invoke(typeId, any) == true)
+            {
+                return 1.0;
+            }
+        }
+
+        return 0.0;
+    }
+
+    /// <summary>
     /// How new a type is to the inhabitant: 1 - its surest belief about the type (any property, any
     /// source); 1 = it knows nothing about it, 0 = it is sure of something.
     /// </summary>
@@ -604,9 +650,18 @@ public sealed class UtilityBrain
         c.Weight * curve.At(c.Need is null ? 1.0 : inhabitant.Needs.GetValueOrDefault(c.Need, 1.0)) * TraitFactor(inhabitant, c)
             * novelty.At(Novelty(inhabitant, typeId)) * Calm(inhabitant);
 
-    /// <summary>The trait's value (0 if the inhabitant lacks it), or 1 without a trait.</summary>
+    /// <summary>A2396: the straight distance between two places in metres.</summary>
+    private static double Distance(Position a, Position b)
+    {
+        var dx = a.X - b.X;
+        var dz = a.Z - b.Z;
+        return Math.Sqrt((dx * dx) + (dz * dz));
+    }
+
+    /// <summary>The trait's value (0 if the inhabitant lacks it), or 1 without a trait; times the data's trait curves (A2049).</summary>
     private static double TraitFactor(Inhabitant inhabitant, Consideration c) =>
-        c.Trait is { } trait ? inhabitant.Traits.GetValueOrDefault(trait, 0.0) : 1.0;
+        (c.Trait is { } trait ? inhabitant.Traits.GetValueOrDefault(trait, 0.0) : 1.0)
+        * Behaviour.TraitFactor.Product(c.ByTrait, inhabitant.Traits); // A2049: how readily, by the data's curves
 
     /// <summary>
     /// The surest belief that some type has the property, times what the inhabitant would avoid in it

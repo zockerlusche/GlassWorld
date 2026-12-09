@@ -515,6 +515,98 @@
       "text": "Advanced"
     },
     {
+      "key": "ui.new_world.terrain",
+      "text": "Terrain"
+    },
+    {
+      "key": "ui.new_world.terrain.flat",
+      "text": "Flat"
+    },
+    {
+      "key": "ui.new_world.terrain.hilly",
+      "text": "Hilly"
+    },
+    {
+      "key": "ui.new_world.terrain.mountainous",
+      "text": "Mountainous"
+    },
+    {
+      "key": "ui.new_world.distribution",
+      "text": "Distribution"
+    },
+    {
+      "key": "ui.new_world.distribution.scattered",
+      "text": "Scattered"
+    },
+    {
+      "key": "ui.new_world.distribution.normal",
+      "text": "Normal"
+    },
+    {
+      "key": "ui.new_world.distribution.clustered",
+      "text": "Clustered"
+    },
+    {
+      "key": "ui.new_world.inhabitants",
+      "text": "Start inhabitants"
+    },
+    {
+      "key": "ui.new_world.inhabitants_random",
+      "text": "Random - design …"
+    },
+    {
+      "key": "ui.new_world.inhabitants_designed",
+      "text": "Designed - change …"
+    },
+    {
+      "key": "ui.new_world.design_title",
+      "text": "Design the start inhabitants"
+    },
+    {
+      "key": "ui.new_world.inhabitant_n",
+      "text": "Inhabitant {n}"
+    },
+    {
+      "key": "ui.new_world.design_this",
+      "text": "Design myself (else random)"
+    },
+    {
+      "key": "ui.new_world.inhabitant_name",
+      "text": "Name"
+    },
+    {
+      "key": "ui.new_world.name_random",
+      "text": "empty = random name"
+    },
+    {
+      "key": "ui.new_world.inhabitant_sex",
+      "text": "Sex"
+    },
+    {
+      "key": "ui.new_world.sex_random",
+      "text": "Random"
+    },
+    {
+      "key": "ui.new_world.sex_female",
+      "text": "female"
+    },
+    {
+      "key": "ui.new_world.sex_male",
+      "text": "male"
+    },
+    {
+      "key": "ui.new_world.design_all_random",
+      "text": "All random"
+    },
+    {
+      "key": "ui.new_world.design_apply",
+      "text": "Apply"
+    },
+    {
+      "key": "ui.new_world.problem.inhabitant_name",
+      "text": "A name does not fit: 2 to 16 plain letters without spaces, a capital first, each name only once."
+    },
+    {
       "key": "ui.new_world.climate.warm",
       "text": "Warm"
     },
@@ -1615,10 +1707,6 @@
       "text": "Curiosity"
     },
     {
-      "key": "vocab.trait.diligence",
-      "text": "Diligence"
-    },
-    {
       "key": "vocab.trait.drive",
       "text": "Drive"
     },
@@ -1673,6 +1761,10 @@
     {
       "key": "vocab.weather.storm",
       "text": "Storm"
+    },
+    {
+      "key": "vocab.weather.thunderstorm",
+      "text": "Dry thunderstorm"
     },
     {
       "key": "vocab.process.heat",
@@ -2007,6 +2099,10 @@
       "text": "Reed"
     },
     {
+      "key": "vocab.object.seaweed",
+      "text": "Seaweed"
+    },
+    {
       "key": "vocab.object.flax",
       "text": "Flax"
     },
@@ -2097,6 +2193,22 @@
     {
       "key": "msg.hint.place_gift",
       "text": "Click in the world where the gift should lie (Esc cancels)."
+    },
+    {
+      "key": "ui.thing.move",
+      "text": "Move it with the hand ({cost} favour)"
+    },
+    {
+      "key": "ui.hand.here",
+      "text": "Put it here ({cost} favour)"
+    },
+    {
+      "key": "msg.hint.move_object",
+      "text": "Point where it should go and click (Esc lets go)."
+    },
+    {
+      "key": "msg.hint.object_moved",
+      "text": "The hand puts it there with the next tick."
     },
     {
       "key": "msg.hint.gift_placed",
@@ -2473,6 +2585,30 @@
     {
       "key": "vocab.event.text_read",
       "text": "Read some writing"
+    },
+    {
+      "key": "vocab.event.condition_began",
+      "text": "Feels ill"
+    },
+    {
+      "key": "vocab.event.condition_ended",
+      "text": "Feels well again"
+    },
+    {
+      "key": "vocab.event.cannot_lift",
+      "text": "Could not lift something"
+    },
+    {
+      "key": "vocab.event.day_activities",
+      "text": "Looked back on the day"
+    },
+    {
+      "key": "vocab.event.calling_named",
+      "text": "Gave a calling a name"
+    },
+    {
+      "key": "vocab.event.calling_found",
+      "text": "Found a calling"
     },
     {
       "key": "vocab.event.voice_tested",
@@ -4489,6 +4625,70 @@
     {
       "key": "vocab.object.ore_chunk",
       "text": "ore lump"
+    },
+    {
+      "key": "vocab.activity_field.everyday",
+      "text": "Everyday life"
+    },
+    {
+      "key": "vocab.activity_field.exploring",
+      "text": "Exploring"
+    },
+    {
+      "key": "vocab.activity_field.gathering",
+      "text": "Gathering"
+    },
+    {
+      "key": "vocab.activity_field.fire",
+      "text": "Fire"
+    },
+    {
+      "key": "vocab.activity_field.preparing",
+      "text": "Preparing"
+    },
+    {
+      "key": "vocab.activity_field.cutting",
+      "text": "Cutting"
+    },
+    {
+      "key": "vocab.activity_field.shaping",
+      "text": "Shaping"
+    },
+    {
+      "key": "vocab.activity_field.fibres",
+      "text": "Fibres"
+    },
+    {
+      "key": "vocab.activity_field.building",
+      "text": "Building"
+    },
+    {
+      "key": "vocab.activity_field.trying",
+      "text": "Trying out"
+    },
+    {
+      "key": "vocab.activity_field.teaching",
+      "text": "Teaching"
+    },
+    {
+      "key": "vocab.activity_field.writing",
+      "text": "Writing"
+    },
+    {
+      "key": "vocab.activity_field.togetherness",
+      "text": "Togetherness"
+    },
+    {
+      "key": "vocab.activity_field.caring",
+      "text": "Caring"
+    },
+    {
+      "key": "vocab.activity_field.arts",
+      "text": "Music and art"
+    },
+    {
+      "key": "vocab.activity_field.customs",
+      "text": "Customs"
     }
   ]
 }

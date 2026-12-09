@@ -116,6 +116,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <summary>Detail of <see cref="OutOfReach"/>: what one tried to climb gives no grip (D1105 H3b).</summary>
     public const string TooSmooth = "too_smooth";
 
+    /// <summary>A1816 E10: why an action on a thing cannot start for its weight (the body stores), or null; null hook = never.</summary>
+    public Func<Inhabitant, string, WorldObject, string?>? LiftRefusal { get; set; }
+
+    /// <summary>A1816 E10: event - an inhabitant could not lift a thing (target = the thing, detail = why).</summary>
+    public const string CannotLift = "cannot_lift";
+
     /// <summary>D1105 H3b: why an action on a thing cannot start (the body's climbing check), or null; null hook = never.</summary>
     public Func<Inhabitant, string, WorldObject, string?>? ClimbRefusal { get; set; }
 
@@ -179,6 +185,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     private readonly InhabitantModel _model;
     private readonly ActionRules _actions;
     private readonly UtilityBrain _brain;
+    private readonly HashSet<string> _putAway;
     private readonly GaitTable _gaits;
     private readonly WorldObjects _objects;
     private readonly int _ticksPerHour;
@@ -194,6 +201,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         _model = model;
         _actions = actions;
         _brain = brain;
+        _putAway = [.. brain.Weights.Considerations.Where(c => c.ToOwnPlace == true).Select(c => c.Action)];
         _gaits = gaits;
         _objects = objects;
         _ticksPerHour = ticksPerHour;
@@ -325,7 +333,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <param name="count">
     /// How many inhabitants the world starts with; null = those the data lists. See <see cref="StartersFor"/>.
     /// </param>
-    public void SpawnStartInhabitants(World world, IReadOnlyList<Position> positions, int? count = null)
+    /// <param name="design">
+    /// A1774: the start inhabitants the player designed, in start order (null = all drawn). The draws of traits, needs,
+    /// sex and appearance stay as without a design; names are drawn for the undesigned from the names not yet taken, so a
+    /// designed name can change which names the others get (review GW3 #598).
+    /// </param>
+    public void SpawnStartInhabitants(World world, IReadOnlyList<Position> positions, int? count = null, IReadOnlyList<State.StartInhabitantSpec>? design = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(positions);
@@ -348,12 +361,36 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
             var moods = _model.Moods.ToDictionary(m => m.Id, m => m.Baseline, StringComparer.Ordinal);
             var sex = starters[i].Sex == StartInhabitantSex.Female ? "female" : "male";
+
+            // A1774 (B2805): what the player designed replaces what was drawn (the draws stay, so the others keep theirs);
+            // character values as a share of the data's range, so they stay within the frame.
+            var own = design is not null && i < design.Count ? design[i] : null;
+            if (own?.Sex is "female" or "male")
+            {
+                sex = own.Sex;
+            }
+
+            foreach (var range in _model.Start.Traits)
+            {
+                if (own?.Traits is { } shares && shares.TryGetValue(range.Id, out var share))
+                {
+                    traits[range.Id] = range.Min + ((range.Max - range.Min) * Math.Clamp(share, 0.0, 1.0));
+                }
+            }
+
             var inhabitant = new Inhabitant(id, sex, starters[i].Group, positions[i], needs, moods, traits, _model.WillToLive.Start);
             if (Looks is { } looks)
             {
                 // Own stream, not kept among the world's streams: the record is drawn once and saved.
                 var place = ClothingAt?.Invoke(world, positions[i]) ?? ClothingContext.Unknown;
                 inhabitant.Appearance = Appearance.Draw(looks, RandomStreams.Create(world.Seed, $"inhabitant/{id}/appearance"), looks.StartAgeDays, sex, place);
+            }
+
+            // A designed name only in the shape of the name data (review GW3 #598: it reaches the AI prompts; a save or a
+            // later command line could carry anything) - otherwise one is drawn.
+            if (own?.Name?.Trim() is { } designedName && Content.ContentSet.IsProperName(designedName))
+            {
+                inhabitant.Name = designedName;
             }
 
             Add(inhabitant);
@@ -1315,7 +1352,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 : driver.Need is { } needId && inhabitant.Needs.TryGetValue(needId, out var need) && need < (driver.Below ?? 0);
             if (acts && inhabitant.Moods.TryGetValue(driver.Mood, out var mood))
             {
-                inhabitant.Moods[driver.Mood] = Math.Clamp(mood + PerTick(driver.DeltaPerHour), 0.0, 1.0);
+                // A2049: a trait scales how strongly (a brave one fears less, a patient one is frustrated less).
+                inhabitant.Moods[driver.Mood] = Math.Clamp(mood + PerTick(driver.DeltaPerHour * TraitFactor.Product(driver.ByTrait, inhabitant.Traits)), 0.0, 1.0);
             }
         }
     }
@@ -1499,7 +1537,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         if (activity.RemainingTicks is null)
         {
             var timing = _actions.Timing(activity.Action);
-            var destination = target?.Position ?? activity.Destination;
+            // A2396: a held thing being put away goes along to the activity's place (its own place), not where the thing is.
+            var destination = target is not null && !(target.Id == inhabitant.Held && PutsAway(activity.Action)) ? target.Position : activity.Destination;
             var from = inhabitant.Position;
             world.Probe?.Enter(PartWalk);
             var there = MoveTowards(world, inhabitant, destination, ReachOf(activity.Action, listener));
@@ -1541,6 +1580,17 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
             // D1105 H3: hands on a thing that hangs above one's reach - the rule checker says why, never how.
             // D1105 H3b: climbing what is too smooth fails honestly as well (why, never how).
+            // A1816 E10: a thing heavier than the inhabitant can lift - a cancelled try with its reason, counted like a use without
+            // effect (the action rests on that thing after repeats); what it makes of it is its own.
+            if (target is not null && LiftRefusal?.Invoke(inhabitant, activity.Action, target) is { } heavy)
+            {
+                Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, target.Id) { Detail = heavy });
+                Report(new WorldEvent(CannotLift, world.Tick, inhabitant.Id, activity.Action, target.Id) { TargetType = target.TypeId, Detail = heavy });
+                CountRepeat(world, inhabitant, activity, changed: false);
+                inhabitant.Activity = null;
+                return;
+            }
+
             if (target is not null && ClimbRefusal?.Invoke(inhabitant, activity.Action, target) is { } refused)
             {
                 Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, target.Id) { Detail = refused });
@@ -1578,6 +1628,13 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, null) { Detail = KeptAwakeBy + "/" + pressing });
                 inhabitant.Activity = null;
                 return;
+            }
+
+            if (target is not null && target.Id == inhabitant.Held && PutsAway(activity.Action))
+            {
+                // A2396: the thing carried to the own place is in the hand where the action starts (it follows the holder
+                // only at the end of the step otherwise).
+                _objects.Move(target.Id, inhabitant.Position);
             }
 
             inhabitant.Activity = activity with { RemainingTicks = timing.DurationTicks, Route = null };
@@ -1697,7 +1754,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             && Distance(r.Place, inhabitant.Position) <= repetition.SamePlaceM
             ? r with { Count = r.Count + 1 }
             : new RepeatRun(activity.Action, activity.TargetId, inhabitant.Position, 1);
-        if (run.Count < repetition.MaxRepeatsWithoutEffect)
+        // A2049: a patient one tries more often before the action rests (the data's curve; at least once).
+        var most = Math.Max(1, (int)Math.Round(repetition.MaxRepeatsWithoutEffect * TraitFactor.Of(repetition.RepeatsByTrait, inhabitant.Traits)));
+        if (run.Count < most)
         {
             inhabitant.Repeat = run;
             return false;
@@ -1730,8 +1789,11 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     private double ReachOf(string action, Inhabitant? listener) =>
         listener is not null && Space is { } space ? space.ConversationMaxM : _actions.Timing(action).ReachM;
 
-    /// <summary>Whether a step from <paramref name="from"/> to <paramref name="to"/> stays on walkable ground.</summary>
-    private bool Walkable(Position from, Position to) => Routes is null || Routes.Connected(from, to);
+    /// <summary>
+    /// Whether a step from <paramref name="from"/> to <paramref name="to"/> stays on walkable ground - and, A1502 (B2611),
+    /// does not end inside a trunk or a rock (making room by the rock niche put one into the rock).
+    /// </summary>
+    private bool Walkable(Position from, Position to) => Routes is null || (Routes.Connected(from, to) && Routes.KeepsOut(from, to));
 
     /// <summary>
     /// W1691: an actor that arrived closer to its listener than the lower conversation distance steps back
@@ -2055,6 +2117,13 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             inhabitant.SearchSince.TryAdd(search, world.Tick);
         }
 
+        if (best.TargetId is not null && best.TargetId == inhabitant.Held && PutsAway(best.Action))
+        {
+            // A2396 (B2540): putting away - to its own place; the first time, where it stands becomes that place.
+            inhabitant.OwnPlace ??= inhabitant.Position;
+            return new Activity(best.Action, best.TargetId, inhabitant.OwnPlace.Value, null);
+        }
+
         if (best.TargetId is not null && ResolveTarget(best.TargetId) is { } target)
         {
             // A thing, or another inhabitant where it is seen now (W1744); the walk follows them (Act).
@@ -2361,7 +2430,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             {
                 // B2594: a thing the inhabitant has used and that is still there is a place it knows, like
                 // one it has looked at: it finds its way back to it when the weather hides it.
-                inhabitant.RememberPlace(target.Id, new PlaceMemory(target.TypeId, target.Position, world.Tick), memory.PlaceMemoryMax);
+                inhabitant.RememberPlace(target.Id, new PlaceMemory(target.TypeId, target.Position, world.Tick), PlaceMemoryMax(memory, inhabitant));
             }
 
             // Only a thing the data let it take (a rule of the action fits its truth, e.g. portable) goes into the hand.
@@ -2427,6 +2496,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             inhabitant.Held = null;
             _objects.SetHeld(target.Id, null);
             _objects.Move(target.Id, inhabitant.Position);
+            RememberPutDown(world, inhabitant, target);
             Report(new WorldEvent(Dropped, world.Tick, inhabitant.Id, action, target.Id) { TargetType = target.TypeId });
             return true;
         }
@@ -2585,7 +2655,47 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             }
         }
 
-        inhabitant.RememberPlace(target.Id, new PlaceMemory(typeId, target.Position, world.Tick), looking.PlaceMemoryMax);
+        inhabitant.RememberPlace(target.Id, new PlaceMemory(typeId, target.Position, world.Tick), PlaceMemoryMax(looking, inhabitant));
+    }
+
+    /// <summary>A2396: whether an action puts the held thing away at the own place (a consideration with to_own_place).</summary>
+    private bool PutsAway(string action) => _putAway.Contains(action);
+
+    /// <summary>A2049 (B2540): how many places the inhabitant keeps in mind - the data's number times its trait factor, at least 1.</summary>
+    private static int PlaceMemoryMax(KnowledgeLooking looking, Inhabitant inhabitant) =>
+        Math.Max(1, (int)Math.Round(looking.PlaceMemoryMax * TraitFactor.Of(looking.PlaceMemoryMaxByTrait, inhabitant.Traits)));
+
+    /// <summary>
+    /// A2049 (B2540): where it put a thing down it remembers - with the data's chance times its trait factor, rolled from the
+    /// seed, the inhabitant and the tick (no stream). An untidy one may lose track of what it laid down; it finds it again
+    /// only by seeing it.
+    /// </summary>
+    private void RememberPutDown(World world, Inhabitant inhabitant, WorldObject thing)
+    {
+        if (Knowledge?.Looking is not { PutDownRemembered: { } rule } looking)
+        {
+            return;
+        }
+
+        var chance = Math.Clamp(rule.Chance * TraitFactor.Of(rule.ByTrait, inhabitant.Traits), 0, 1);
+        if (Roll(world.Seed, "put_down|" + inhabitant.Id + "|" + thing.Id, world.Tick) < chance)
+        {
+            inhabitant.RememberPlace(thing.Id, new PlaceMemory(thing.TypeId, inhabitant.Position, world.Tick), PlaceMemoryMax(looking, inhabitant));
+        }
+    }
+
+    /// <summary>A number in 0..1 from the world seed, a key and a tick (FNV-1a; no random stream used).</summary>
+    private static double Roll(ulong seed, string key, long tick)
+    {
+        var text = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{seed}|{key}|{tick}");
+        var hash = 14695981039346656037UL;
+        foreach (var c in text)
+        {
+            hash ^= c;
+            hash *= 1099511628211UL;
+        }
+
+        return (hash >> 11) * (1.0 / (1UL << 53));
     }
 
     /// <summary>Whether the inhabitant has looked at a type: it believes something about a visible property of it.</summary>
@@ -2710,11 +2820,14 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         var trust = listener.Relationships.Get(teller.Id, Start(knowledge)).Trust;
         (string TypeId, string PropertyId, Belief Belief)? best = null;
+
+        // A2049: a kind teller passes on what it is less sure of (the data's curve for this action; how readily, not what).
+        var least = knowledge.MinTellerConfidence * TraitFactor.Of(rule.ConfidenceByTrait, teller.Traits);
         var beliefs = teller.Beliefs.Ordered;
         for (var i = 0; i < beliefs.Count; i++)
         {
             var b = beliefs[i];
-            if (b.Belief.Confidence < knowledge.MinTellerConfidence
+            if (b.Belief.Confidence < least
                 || (rule.Properties.Count > 0 && !rule.Properties.Contains(b.PropertyId))
                 || (rule.Value is { } value && b.Belief.Value != value)
                 || (listener.Beliefs.TryGet(b.TypeId, b.PropertyId, out var own)

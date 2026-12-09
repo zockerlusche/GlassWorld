@@ -18,6 +18,7 @@ dotnet run --project src/Simulation.Headless -c Release -- perf [--inhabitants N
 | `--days N` | Game days to run (default 30). |
 | `--content DIR` | Content folder (default: the nearest `content/`). |
 | `--preset P` | Island from seed and preset (B2-2) instead of the placeholder world. |
+| `--load FILE` | A1591: continue this save game instead of a new world, loaded the way the game loads it (current content, questions and night jobs that were out go out again). Seed, world and tick come from the save, so `--seed`, `--preset` and `--climate` are refused; `--days` counts from the loaded tick. Prints `LOADED FILE seed=.. tick=.. hash=..` (the hash at saving) and `LOAD_CONTENT_CHANGED saved=.. now=..` if the data changed since - it continues anyway, as the game would. With `--save FILE` (also the same file) the end state is saved. |
 | `--save FILE` | Autosave after every game day (and at the end of a partial last day); checks that loading gives the same hash. |
 | `--quiet` | No day lines. |
 | `--trace ID`, `--trace-days N` | Event trace of one inhabitant for the first N days. |

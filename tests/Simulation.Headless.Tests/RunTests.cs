@@ -146,6 +146,58 @@ public sealed class RunTests : IDisposable
     }
 
     [Fact]
+    public void ALoadedSaveHasItsHashAndTwoContinuationsOfItAgree()
+    {
+        // A1591 (B10 K1): the headless run continues a save game as the game does; same hash at load, deterministic on.
+        var save = Path.Combine(_folder, "world.db");
+        var (code, lines) = Run("--days", "1", "--quiet", "--save", save);
+        Assert.Equal(ExitCodes.Ok, code);
+        var (hash, tick) = Final(lines[^1]);
+
+        var (first, once) = Run("--load", save, "--days", "1", "--quiet");
+        var (second, again) = Run("--load", save, "--days", "1", "--quiet");
+        Assert.Equal((ExitCodes.Ok, ExitCodes.Ok), (first, second));
+        Assert.Equal($"LOADED {save} seed=1 tick={tick} hash={hash}", once[0]);
+        Assert.DoesNotContain(once, l => l.StartsWith("LOAD_CONTENT_CHANGED", StringComparison.Ordinal));
+        Assert.Equal(tick + 1440, Final(once[^1]).Tick);
+        Assert.Equal(once[^1], again[^1]);
+
+        // With the mock decider the break leaves no trace: one day, load, one day is two days in one go.
+        var (_, straight) = Run("--days", "2", "--quiet");
+        Assert.Equal(straight[^1], once[^1]);
+        Assert.Contains(once, l => l.StartsWith("done  seed 1  days 1", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ContinuingWithSaveKeepsTheEndStateAndItLoadsAlike()
+    {
+        var save = Path.Combine(_folder, "world.db");
+        Run("--days", "1", "--quiet", "--save", save);
+
+        var (code, lines) = Run("--load", save, "--days", "1", "--quiet", "--save", save);
+        Assert.Equal(ExitCodes.Ok, code);
+        Assert.Contains($"save  {save}  hash after load identical", lines);
+        Assert.Contains("ACCEPTANCE_OK", lines);
+        var (hash, tick) = Final(lines[^1]);
+        Assert.Equal(2880, tick);
+
+        var (_, loaded) = Run("--load", save, "--days", "0", "--quiet");
+        Assert.Equal($"LOADED {save} seed=1 tick={tick} hash={hash}", loaded[0]);
+    }
+
+    [Fact]
+    public void AMissingSaveGameIsRefused() =>
+        Assert.Throws<ArgumentException>(() => Run("--load", Path.Combine(_folder, "none.db"), "--days", "1", "--quiet"));
+
+    private static (string Hash, long Tick) Final(string line)
+    {
+        // FINAL hash=<hash> tick=<tick>
+        var parts = line.Split(' ');
+        Assert.Equal("FINAL", parts[0]);
+        return (parts[1]["hash=".Length..], long.Parse(parts[2]["tick=".Length..], System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
     public void AReplayOfARunStoppedMidDayCoversTheWholeRun()
     {
         var save = Path.Combine(_folder, "partial.db");
