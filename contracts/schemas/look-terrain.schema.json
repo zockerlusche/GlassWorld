@@ -121,6 +121,12 @@
           "type": "number",
           "minimum": 0.2,
           "maximum": 1
+        },
+        "min_land_contrast": {
+          "description": "A2418 (Marcel is colour-blind): land in the preview is at least this much brighter (luma 0..255) than the brightest water there; darker ground (forest, swamp) is lifted, keeping its hue. Preview only, the game's ground is unchanged. Absent = no lift.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 128
         }
       }
     }
