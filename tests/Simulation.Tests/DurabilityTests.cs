@@ -41,6 +41,29 @@ public sealed class DurabilityTests
     }
 
     [Fact]
+    public void AnUnfiredClayThingWearsAndCracksInWetFrostFiredClayAndRawClayDoNot()
+    {
+        // A1533 (D711 section 5: frost on something wet and malleable - it cracks, unfired clay): a made thing of unfired
+        // clay wears by time and much faster in wet frost; fired, it lasts like stone; a raw lump of clay is no made thing.
+        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 23, new MockDecisionPort(), "de", "start_island");
+        host.World.Run(1);
+        var unfired = Content.Value.Durability!.Classes.Single(c => c.Id == "unfired_clay");
+        Assert.True(unfired.WetFrostPermille > unfired.WetPermille, "wet frost cracks it faster than wet alone");
+
+        host.Types.Register("test_clay_pot", ["malleable", "hardens_in_fire", "crafted", "container", "portable"]);
+        host.Types.Register("test_fired_pot", ["hard", "long_lasting", "waterproof", "crafted", "container", "portable"]);
+        var far = host.Inhabitants.All.First().Position;
+        var pot = host.Objects.Spawn("test_clay_pot", new Position(far.X + 40, far.Z));
+        var fired = host.Objects.Spawn("test_fired_pot", new Position(far.X + 41, far.Z));
+        var lump = host.Objects.Spawn("clay", new Position(far.X + 42, far.Z));
+        host.World.Run(host.World.Calendar.TicksPerDay);
+
+        Assert.True(host.Durability!.WearPermille(pot, host.World.Tick) > 0, "the unfired pot wears");
+        Assert.Null(host.Durability.WearPermille(fired, host.World.Tick));
+        Assert.Null(host.Durability.WearPermille(lump, host.World.Tick));
+    }
+
+    [Fact]
     public void ThingsOfTheWorldStartHaveDifferentAgesSoTheyDoNotAllEndAtOnce()
     {
         var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 7, new MockDecisionPort(), "de", "start_island");
