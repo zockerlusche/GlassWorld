@@ -60,10 +60,11 @@ public sealed class MixTests
     [Fact]
     public void MusicAmbienceAndAnimalCallsAreOffUntilReplaced()
     {
-        // W1699: music, ambience and animal calls are off until replaced; voices, effects and the master stay.
+        // W1699: ambience and animal calls are off until replaced; voices, effects and the master stay. The music is
+        // replaced by the pieces Marcel chose (A1517, F5576), so its bus is on.
         var buses = JsonNode.Parse(MixJson)!["buses"]!.AsArray();
         var off = buses.Where(b => (bool?)b!["off"] == true).Select(b => (string)b!["id"]!).ToList();
-        Assert.Equal(["music", "ambience", "animals"], off);
+        Assert.Equal(["ambience", "animals"], off);
     }
 
     [Fact]

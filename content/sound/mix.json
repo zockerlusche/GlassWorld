@@ -12,7 +12,6 @@
     },
     {
       "id": "music",
-      "off": true,
       "volume_db": -60,
       "max_voices": 1,
       "full_volume_m": 0,
