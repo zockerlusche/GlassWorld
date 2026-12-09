@@ -405,6 +405,7 @@ Each release gets its own section (version and date); until then changes collect
 
 ### Changed
 
+- Tinder on every island (A1533, D711 section 3): the start island's mandatory check now asks for tinder (`world/spawns.json` `mandatory` `tinder`: burnable, fibrous, portable - the fire rule's own tinder input; at least 2, placeholder). Today's islands all pass it (dry grass, bark, reed), so no island changes.
 - Sand on the beach (A1533, D711 section 3: "Sand als aufhebbares Ding am Strand"): handfuls of sand lie on the beach (`world/spawns.json`: beach_sea, 6 per 1000 cells, clusters of 1-2, at most 24, back after 24 h; placeholders) - before, sand came only from digging sandy soil. Golden world hashes (seeds 1, 7, 2026) and the version-3/version-4 hashes updated deliberately.
 - Animal stocks shrink too (A1533, D711 section 2: a stock that grows and shrinks): a season can take a share of a stock each day (`nature/animals.json` season `loss_per_day_permille`; cold, hunger, moving away - nothing dies on screen, B2481). Winter takes 40 permille a day from birds and grazers (placeholder; 7 days: about a quarter), spring fills the stocks again, so eggs, wool and feathers are scarcer after winter.
 - Water stays only in a waterproof vessel (A1533, D711 section 5, first general rule): heating water and cooking now need a waterproof container (`heat_water_container`, `cook_food`) - a basket of fibres holds no water. Fired clay holds water: `fire_malleable_hard` adds `waterproof` (the judge's physics table stays as it is).
