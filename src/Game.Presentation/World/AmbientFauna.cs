@@ -87,6 +87,24 @@ public static class AmbientFauna
 
     }
 
+    /// <summary>
+    /// A2835 (B2536): the silent ambient animals (mouse, rabbit, duck) as living entries with their own biomes, seasons and
+    /// times of day from <c>lives</c> - no sound (an empty id, never played: they are not in the sound map).
+    /// </summary>
+    public static IReadOnlyList<SoundForAnimal> Silent(FaunaAmbient data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        return [.. data.Animals.Where(a => a.Lives is not null).Select(a => new SoundForAnimal
+        {
+            Animal = a.Animal,
+            Sound = string.Empty,
+            Biomes = [.. a.Lives!.Biomes],
+            Seasons = [.. a.Lives.Seasons],
+            TimesOfDay = [.. a.Lives.TimesOfDay],
+            PerHour = 0,
+        })];
+    }
+
     private static SoundForAnimal? Living(IReadOnlyList<SoundForAnimal> living, string animal)
     {
         for (var i = 0; i < living.Count; i++)
