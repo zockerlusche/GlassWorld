@@ -126,7 +126,8 @@ public static class InhabitantActivity
     /// else "is standing". <paramref name="tr"/> translates a key and returns the key itself when it is unknown;
     /// <paramref name="nameOf"/> gives the shown name of an inhabitant id (the screen's own, names come with B9).
     /// </summary>
-    public static string Describe(InhabitantSnapshot inhabitant, SnapshotIndex index, Func<string, string> tr, Func<string, string> nameOf)
+    /// <remarks>A1500: <c>thingName</c> is the name of a kind of thing (<see cref="ThingNames.Of"/>); null = the vocabulary's.</remarks>
+    public static string Describe(InhabitantSnapshot inhabitant, SnapshotIndex index, Func<string, string> tr, Func<string, string> nameOf, Func<string, string>? thingName = null)
     {
         ArgumentNullException.ThrowIfNull(inhabitant);
         ArgumentNullException.ThrowIfNull(index);
@@ -151,7 +152,7 @@ public static class InhabitantActivity
             }
         }
 
-        return Line(action, other, inhabitant.Topic, thingType, tr, nameOf);
+        return Line(action, other, inhabitant.Topic, thingType, tr, nameOf, thingName);
     }
 
     /// <summary>
@@ -160,11 +161,13 @@ public static class InhabitantActivity
     /// <paramref name="topic"/>) or towards a thing of type <paramref name="thingType"/>, then the action alone,
     /// then the action's name, else "is standing".
     /// </summary>
-    public static string Line(string action, string? otherId, string? topic, string? thingType, Func<string, string> tr, Func<string, string> nameOf)
+    /// <remarks>A1500: <c>thingName</c> is the name of a kind of thing (<see cref="ThingNames.Of"/>); null = the vocabulary's.</remarks>
+    public static string Line(string action, string? otherId, string? topic, string? thingType, Func<string, string> tr, Func<string, string> nameOf, Func<string, string>? thingName = null)
     {
         ArgumentNullException.ThrowIfNull(action);
         ArgumentNullException.ThrowIfNull(tr);
         ArgumentNullException.ThrowIfNull(nameOf);
+        thingName ??= type => ThingNames.Named(type, tr);
         var args = new Dictionary<string, string>(StringComparer.Ordinal);
         var keys = new List<string>();
         if (otherId is not null)
@@ -172,7 +175,7 @@ public static class InhabitantActivity
             args["name"] = nameOf(otherId);
             if (topic is not null)
             {
-                args["thing"] = tr(VocabKeys.ObjectType(topic));
+                args["thing"] = thingName(topic);
                 keys.Add(Prefix + action + ".inhabitant_topic");
             }
 
@@ -180,7 +183,7 @@ public static class InhabitantActivity
         }
         else if (thingType is not null)
         {
-            args["thing"] = tr(VocabKeys.ObjectType(thingType));
+            args["thing"] = thingName(thingType);
             keys.Add(Prefix + action + ".object");
         }
 

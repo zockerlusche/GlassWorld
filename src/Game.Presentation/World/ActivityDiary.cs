@@ -91,7 +91,8 @@ public sealed class ActivityDiary(int shown, WorldCalendar calendar)
     /// The diary of an inhabitant, newest first, in the language of now: <paramref name="tr"/> translates a
     /// key (returning the key when unknown), <paramref name="nameOf"/> is the screen's name of an inhabitant id.
     /// </summary>
-    public IReadOnlyList<DiaryLine> Of(string inhabitantId, Func<string, string> tr, Func<string, string> nameOf)
+    /// <remarks>A1500: <c>thingName</c> is the name of a kind of thing (<see cref="ThingNames.Of"/>); null = the vocabulary's.</remarks>
+    public IReadOnlyList<DiaryLine> Of(string inhabitantId, Func<string, string> tr, Func<string, string> nameOf, Func<string, string>? thingName = null)
     {
         ArgumentNullException.ThrowIfNull(tr);
         ArgumentNullException.ThrowIfNull(nameOf);
@@ -102,7 +103,7 @@ public sealed class ActivityDiary(int shown, WorldCalendar calendar)
             return new DiaryLine(
                 time.DayOfSeason,
                 string.Create(CultureInfo.InvariantCulture, $"{time.Hour:00}:{time.Minute:00}"),
-                InhabitantActivity.Line(e.Action, other, e.Topic, e.TargetType, tr, nameOf))
+                InhabitantActivity.Line(e.Action, other, e.Topic, e.TargetType, tr, nameOf, thingName))
             {
                 TargetType = e.TargetType,
             };
