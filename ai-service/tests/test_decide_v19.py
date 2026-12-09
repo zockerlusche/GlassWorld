@@ -27,8 +27,8 @@ def test_the_verbs_refused_in_d3712_pass_and_an_unknown_thing_is_still_refused()
         "Must rest before the night ends.",
         "That water looks good for my throat.",
     ):
-        assert unknown_nouns(sentence, known, nouns=NOUNS) == [], sentence
-    assert unknown_nouns("I need to make a fire soon.", known, nouns=NOUNS) == ["fire"]
+        assert unknown_nouns(sentence, known, heads=True, nouns=NOUNS) == [], sentence
+    assert unknown_nouns("I need to make a fire soon.", known, heads=True, nouns=NOUNS) == ["fire"]
 
 
 def test_german_keeps_its_words_and_gains_only_body_parts() -> None:
