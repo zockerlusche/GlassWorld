@@ -42,6 +42,13 @@ namespace GlassWorld.Contracts
         public MixBusId Id { get; set; } = default!;
 
         /// <summary>
+        /// B3051: the defaults_version from which this bus's default applies. A player's saved value for this bus from an older version is replaced by the default; the other buses keep theirs (see defaults_keep_from). Absent = 1.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("default_since")]
+        public int? DefaultSince { get; set; } = default!;
+
+        /// <summary>
         /// Default volume of the bus; the player changes it in the settings (B6).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("volume_db")]
@@ -135,6 +142,13 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("player_volume_db")]
         public MixPlayerRange PlayerVolumeDb { get; set; } = new MixPlayerRange();
+
+        /// <summary>
+        /// B3051 (Marcel F5593): saved volumes of a defaults_version from this one on are kept when the defaults change - only buses whose default_since is newer get their new default. Older saved volumes are reset as before. Absent = every change of defaults_version resets all saved volumes.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("defaults_keep_from")]
+        public int? DefaultsKeepFrom { get; set; } = default!;
 
         /// <summary>
         /// Raised when the default bus volumes change on purpose: saved player volumes from an older version are reset once to the new defaults (review #106).

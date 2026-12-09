@@ -193,6 +193,7 @@ public sealed class MusicTests
         {
             var path = Path.Combine(TestPaths.Root, "game", recording.File["res://".Length..]);
             var bytes = File.ReadAllBytes(path);
+            Assert.SkipWhen(BaseSoundCheck.IsLfsPointer(bytes), "LFS files not checked out; the game smoke run loads the recordings (MUSIC_OK).");
             Assert.Equal(2, BitConverter.ToInt16(bytes, 22)); // stereo
             Assert.Equal(16, BitConverter.ToInt16(bytes, 34));
             var sound = Pcm.ReadWav(bytes);

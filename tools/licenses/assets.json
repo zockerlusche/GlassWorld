@@ -20,6 +20,10 @@
     {
       "glob": "game/assets/characters/glassworld/*",
       "entry": "GlassWorld figure bodies"
+    },
+    {
+      "glob": "game/assets/sound/music/*",
+      "entry": "Music pieces generated with ACE-Step 1.5"
     }
   ],
   "libraries": [
