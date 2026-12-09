@@ -104,6 +104,13 @@ namespace GlassWorld.Contracts
     public partial class ProcessRules
     {
 
+        /// <summary>
+        /// A2403: what a process made hot cools down - after hours of game time the property is gone again; a thing with a property of by_property keeps it that long instead (the first that fits, e.g. stone holds heat longer); lying in water it cools after in_water_hours. Things hot by their own type (a fire) are not touched. Absent = nothing cools (as before). Placeholder values.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("cooling")]
+        public Cooling? Cooling { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("contract_version")]
         public string ContractVersion { get; set; } = default!;
 
@@ -141,6 +148,36 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("does_not")]
         public System.Collections.Generic.ICollection<string> DoesNot { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Cooling
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("property")]
+        public string Property { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("hours")]
+        public double Hours { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("by_property")]
+        public System.Collections.Generic.ICollection<By_property>? ByProperty { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("in_water_hours")]
+        public double? InWaterHours { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class By_property
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("property")]
+        public string Property { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("hours")]
+        public double Hours { get; set; } = default!;
 
     }
 }

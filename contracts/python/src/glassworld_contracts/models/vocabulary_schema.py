@@ -31,6 +31,7 @@ class Kind(StrEnum):
     knowledge_source = 'knowledge_source'
     soil = 'soil'
     voice_kind = 'voice_kind'
+    activity_field = 'activity_field'
     comfort_level = 'comfort_level'
     light_level = 'light_level'
     water_depth = 'water_depth'

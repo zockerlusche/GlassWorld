@@ -38,6 +38,7 @@
         "knowledge_source",
         "soil",
         "voice_kind",
+        "activity_field",
         "comfort_level",
         "light_level",
         "water_depth",

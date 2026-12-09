@@ -290,16 +290,17 @@ class ReviewIntention(BaseModel):
     thought: common_schema.GeneratedText | None
 
 
-class ReviewResult(BaseModel):
+class CallingName(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    summary: str = Field(..., max_length=1200, min_length=1)
-    kept: list[common_schema.Tick] = Field(..., max_length=32)
-    dream: DreamResult | None
-    ideas: list[ReviewIdeaResult] = Field(..., max_length=3)
-    intentions: list[ReviewIntention] = Field(..., max_length=3)
-    morning_mood: common_schema.VocabId | None
+    field: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    name: common_schema.Thought
 
 
 class MilestoneResult(BaseModel):
@@ -385,6 +386,23 @@ class ProcessResult(BaseModel):
     feasible: bool
     rule: common_schema.ProcessRule | None
     rationale: str = Field(..., max_length=280)
+
+
+class ReviewResult(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    summary: str = Field(..., max_length=1200, min_length=1)
+    kept: list[common_schema.Tick] = Field(..., max_length=32)
+    dream: DreamResult | None
+    ideas: list[ReviewIdeaResult] = Field(..., max_length=3)
+    intentions: list[ReviewIntention] = Field(..., max_length=3)
+    morning_mood: common_schema.VocabId | None
+    calling_names: list[CallingName] | None = Field(
+        None,
+        description="A1651 (B2707): names the inhabitant gives its callings that have none yet - in the player's language, checked by the service (content guard, plain words); the core checks again (a calling of the inhabitant, still without a name, the guard) and keeps the first name for good. Optional: absent = none.",
+        max_length=2,
+    )
 
 
 class DialogueResult(BaseModel):

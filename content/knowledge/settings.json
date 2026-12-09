@@ -17,7 +17,8 @@
         "poisonous",
         "salty"
       ],
-      "value": true
+      "value": true,
+      "confidence_by_trait": { "trait": "kindness", "curve": [[0.0, 1.2], [1.0, 0.8]] }
     },
     {
       "action": "show",
@@ -25,12 +26,14 @@
         "edible",
         "drinkable"
       ],
-      "value": true
+      "value": true,
+      "confidence_by_trait": { "trait": "kindness", "curve": [[0.0, 1.2], [1.0, 0.8]] }
     },
     {
       "action": "teach",
       "properties": [],
-      "value": null
+      "value": null,
+      "confidence_by_trait": { "trait": "kindness", "curve": [[0.0, 1.2], [1.0, 0.8]] }
     }
   ],
   "wait_while_question_open": [
@@ -57,7 +60,9 @@
     "inspect_confidence": 0.8,
     "guessed_confidence": 0.4,
     "guesses": [],
-    "place_memory_max": 32
+    "place_memory_max": 32,
+    "place_memory_max_by_trait": { "trait": "orderliness", "curve": [[0.0, 0.7], [1.0, 1.3]] },
+    "put_down_remembered": { "chance": 0.7, "by_trait": { "trait": "orderliness", "curve": [[0.0, 0.7], [1.0, 1.3]] } }
   },
   "naming": {
     "action": "introduce",
@@ -103,7 +108,12 @@
     "decay_per_day": { "experienced": 0.01, "seen": 0.02, "heard": 0.03, "read": 0.01, "guessed": 0.05 },
     "forgotten_below": 0.25,
     "floor_after": [{ "kind": "felt_bad", "floor": 0.75 }],
-    "unsure_below": 0.7
+    "unsure_below": 0.7,
+    "practice": {
+      "floor_by_days": [[0, 0], [5, 0.3], [20, 0.6]],
+      "decay_by_days": [[0, 1], [5, 0.6], [20, 0.3]]
+    },
+    "night_consolidates": true
   },
   "memory": {
     "condense_at": 4,
@@ -145,7 +155,8 @@
     "chance": 0.25,
     "chance_by_trait": [
       { "trait": "curiosity", "curve": [[0.2, 0.5], [0.55, 1.0], [0.9, 1.6]] },
-      { "trait": "drive", "curve": [[0.2, 0.6], [0.55, 1.0], [0.9, 1.4]] }
+      { "trait": "drive", "curve": [[0.2, 0.6], [0.55, 1.0], [0.9, 1.4]] },
+      { "trait": "creativity", "curve": [[0.0, 0.7], [1.0, 1.3]] }
     ],
     "max_per_day": 1,
     "text": "What could I make from {type}?"

@@ -24,4 +24,11 @@ public interface IRouteFinder
     /// or cliffs is not a goal for walking.
     /// </summary>
     bool Connected(Position a, Position b);
+
+    /// <summary>
+    /// A1502 (B2611): whether a short step (giving way, keeping apart, stepping back) from <paramref name="origin"/> to
+    /// <paramref name="target"/> keeps out of the things nobody walks through - it does not end within a trunk's or a
+    /// rock's clearance, unless it starts there and comes no closer to it. Without such things always true.
+    /// </summary>
+    bool KeepsOut(Position origin, Position target) => true;
 }

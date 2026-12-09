@@ -155,6 +155,11 @@ class MoodDriver(BaseModel):
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
     delta_per_hour: float = Field(..., ge=-1.0, le=1.0)
+    by_trait: list[common_schema.TraitCurve] | None = Field(
+        None,
+        description='A2049 (Invariant 18): delta_per_hour is multiplied by each of these trait factors (a brave one fears less, a patient one is frustrated less). Absent = 1.',
+        max_length=8,
+    )
 
 
 class Diary(BaseModel):

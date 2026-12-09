@@ -115,6 +115,12 @@ public sealed class ContentSet
     /// <summary>Which action practises which skill (content/skills/practice.json, B5 R18).</summary>
     public SkillPractice SkillPractice { get; }
 
+    /// <summary>
+    /// A1653 (D1017 §3, B2707): the activity field of every action and every process (content/skills/fields.json) - the
+    /// ground for counting what an inhabitant does and for professions; checked at load. Null in a data set without it.
+    /// </summary>
+    public ActivityFields? ActivityFields { get; init; }
+
     /// <summary>Talking with an inhabitant: limits and changes by outcome (content/player/conversation.json, B6 R13).</summary>
     public ConversationSettings Conversation { get; init; } = new();
 
@@ -258,6 +264,14 @@ public sealed class ContentSet
         };
         // GW2 D971: what a thing is by being made is not assumed for a found thing.
         brain.MadeProperties = inventions.Settings.ImpliedProperties.ToFrozenSet(StringComparer.Ordinal);
+
+        // A1713 (D1112 #11): what one sees of a thing in sight (the looking data's visible properties) is perceived without
+        // looking closely - water looks like water; what it is good for is still learned by trying.
+        if (knowledge.Looking is { } looking)
+        {
+            var visible = looking.VisibleProperties.ToFrozenSet(StringComparer.Ordinal);
+            brain.Visible = (typeId, property) => visible.Contains(property) && objects.Contains(typeId) && objects.HasProperty(typeId, property);
+        }
         CheckInventions(inventions, actions, Ids(vocabularies, VocabularyKind.Shape), Ids(vocabularies, VocabularyKind.Time_of_day));
         // B9 R26: a reserved word does not exist in the world yet - no timing may offer it.
         foreach (var entry in Required(vocabularies, VocabularyKind.Action).Entries.Where(e => e.Reserved == true))
@@ -281,6 +295,17 @@ public sealed class ContentSet
         CheckWriting(writing, Ids(vocabularies, VocabularyKind.Writing_medium), Ids(vocabularies, VocabularyKind.Weather), Ids(vocabularies, VocabularyKind.Property), Ids(vocabularies, VocabularyKind.Trait), Ids(vocabularies, VocabularyKind.Biome));
         var skillPractice = ContractSerializer.Deserialize<SkillPractice>(File.ReadAllText(Path.Combine(contentDirectory, "skills", "practice.json")));
         CheckSkills(model, skillPractice, Ids(vocabularies, VocabularyKind.Skill), Ids(vocabularies, VocabularyKind.Action));
+        var fieldsPath = Path.Combine(contentDirectory, "skills", "fields.json");
+        var activityFields = File.Exists(fieldsPath) ? ContractSerializer.Deserialize<ActivityFields>(File.ReadAllText(fieldsPath)) : null;
+        if (activityFields is not null)
+        {
+            CheckActivityFields(
+                activityFields,
+                Ids(vocabularies, VocabularyKind.Activity_field),
+                Ids(vocabularies, VocabularyKind.Action),
+                Ids(vocabularies, VocabularyKind.Process),
+                Ids(vocabularies, VocabularyKind.Skill));
+        }
         var names = LoadNames(contentDirectory);
         var processData = File.Exists(Path.Combine(contentDirectory, "processes", "rules.json"))
             ? ContractSerializer.Deserialize<ProcessRules>(File.ReadAllText(Path.Combine(contentDirectory, "processes", "rules.json")))
@@ -326,6 +351,7 @@ public sealed class ContentSet
             SkillLevels = LoadSkillLevels(contentDirectory),
             LearningLog = LoadLearningLog(contentDirectory, events),
             Conversation = conversation,
+            ActivityFields = activityFields,
             NightQueue = jobPhases.NightQueue,
             Processes = processes,
             Milestones = milestones,
@@ -506,6 +532,35 @@ public sealed class ContentSet
     }
 
     /// <summary>The register names every skill of the vocabulary once; practice uses known actions and skills (A1372).</summary>
+    /// <summary>
+    /// A1653 (D1017 §3): every action and every process of the vocabularies belongs to exactly one activity field of the
+    /// vocabulary; a field's skill is a skill of the vocabulary; a field is listed once.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The map does not fit the vocabularies.</exception>
+    internal static void CheckActivityFields(ActivityFields map, HashSet<string> fields, HashSet<string> actions, HashSet<string> processes, HashSet<string> skills)
+    {
+        var problems = new List<string>();
+        problems.AddRange(map.Fields.GroupBy(f => f.Field, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => $"field '{g.Key}' twice"));
+        problems.AddRange(map.Fields.Where(f => !fields.Contains(f.Field)).Select(f => $"unknown field '{f.Field}'"));
+        problems.AddRange(map.Fields.Where(f => f.Skill is { } skill && !skills.Contains(skill)).Select(f => $"field '{f.Field}' names unknown skill '{f.Skill}'"));
+        Each("action", map.Fields.SelectMany(f => f.Actions.Select(a => (f.Field, Id: a))), actions);
+        Each("process", map.Fields.SelectMany(f => f.Processes.Select(p => (f.Field, Id: p))), processes);
+        if (problems.Count > 0)
+        {
+            throw new InvalidDataException("Activity fields: " + string.Join("; ", problems) + ".");
+        }
+
+        void Each(string what, IEnumerable<(string Field, string Id)> listed, HashSet<string> known)
+        {
+            var all = listed.ToList();
+            problems.AddRange(all.Where(x => !known.Contains(x.Id)).Select(x => $"unknown {what} '{x.Id}' in field '{x.Field}'"));
+            problems.AddRange(all.GroupBy(x => x.Id, StringComparer.Ordinal).Where(g => g.Count() > 1)
+                .Select(g => $"{what} '{g.Key}' in more than one field ({string.Join(", ", g.Select(x => x.Field))})"));
+            var mapped = all.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
+            problems.AddRange(known.Where(id => !mapped.Contains(id)).Order(StringComparer.Ordinal).Select(id => $"{what} '{id}' has no field"));
+        }
+    }
+
     private static void CheckSkills(InhabitantModel model, SkillPractice practice, HashSet<string> skills, HashSet<string> actions)
     {
         var problems = new List<string>();

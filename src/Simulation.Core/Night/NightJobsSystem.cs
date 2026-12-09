@@ -106,6 +106,12 @@ public sealed class NightJobsSystem : IWorldSystem, IOptionalWorldState
     /// <summary>Event: the inhabitant dreamed (text = the dream, detail = its tone, target = what it was about).</summary>
     public const string DreamEvent = "dreamed";
 
+    /// <summary>
+    /// A1651 (B2707): what the inhabitant did - its callings (A2405) and the life record; set by the host, null without
+    /// counting. The look back sees them and may name a calling that has no name yet.
+    /// </summary>
+    public ActivitiesSystem? Activities { get; set; }
+
     private readonly SortedDictionary<string, MemoryJob> _memoryJobs = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, QuestionJob> _questionJobs = new(StringComparer.Ordinal);
     private readonly SortedSet<string> _questionsWaiting = new(StringComparer.Ordinal);
@@ -406,6 +412,23 @@ public sealed class NightJobsSystem : IWorldSystem, IOptionalWorldState
     /// what the inhabitant believes (its Fundbuch: experienced and heard first, newest first, at most knowledge_max),
     /// its ideas, needs, character and the actions an intention may name (all data).
     /// </summary>
+    /// <summary>A1652: called for each belief the nightly look back works on (set by the host to the forgetting); null = none.</summary>
+    public Action<Inhabitant, string, string, long>? Consolidated { get; set; }
+
+    /// <summary>A1652: every belief the inhabitant has about a kind of thing the look back worked on counts as used tonight.</summary>
+    private void Consolidate(Inhabitant inhabitant, string typeId, long tick)
+    {
+        if (Consolidated is not { } consolidated)
+        {
+            return;
+        }
+
+        foreach (var (propertyId, _) in inhabitant.Beliefs.About(typeId).ToList())
+        {
+            consolidated(inhabitant, typeId, propertyId, tick);
+        }
+    }
+
     private void SubmitReview(World world, Inhabitant inhabitant, KnowledgeMemory memory, KnowledgeReview review, List<MemoryEntry> batch)
     {
         var fundbuch = inhabitant.Beliefs.All
@@ -451,6 +474,19 @@ public sealed class NightJobsSystem : IWorldSystem, IOptionalWorldState
                 MaxIntentions = review.MaxIntentions,
             },
         };
+        if (Activities is { } activities)
+        {
+            if (activities.CallingsOf(inhabitant.Id) is { Count: > 0 } callings)
+            {
+                job.Payload.Review.Callings = [.. callings.Take(8).Select(c => new ReviewCalling { Field = c, Name = activities.NameOf(inhabitant.Id, c) })];
+            }
+
+            if (activities.LifeOf(inhabitant.Id) is { Count: > 0 } life)
+            {
+                job.Payload.Review.RecentDays = [.. life.TakeLast(7).Select(d => new DayRecord { Day = (int)Math.Min(int.MaxValue, d.Day), Fields = [.. d.Fields.Take(8)] })];
+            }
+        }
+
         Send(world, job);
         inhabitant.Memory.Seal(batch[^1].Seq);
         _memoryJobs[job.RequestId] = new MemoryJob(job.RequestId, inhabitant.Id, world.Tick, memory.MaxChars, [.. batch.Select(e => new SentEvent(e.Seq, e.Tick, e.Formative))], Review: true);
@@ -489,6 +525,13 @@ public sealed class NightJobsSystem : IWorldSystem, IOptionalWorldState
             // D1086 (B2728): with more drive an idea ripens faster - how fast, never which.
             var grow = review.IdeaGrow * TraitFactor.Of(review.IdeaGrowByTrait, inhabitant.Traits);
             var kept = inhabitant.Ideas.Take(grows, idea.Text.Trim(), roots, world.Tick, review.IdeaStart, grow, review.MaxIdeas);
+
+            // A1652 (D1017 'die Nacht festigt', review GWTL #622): what the look back really works on - the beliefs about the
+            // kinds of thing an idea it kept grows from - counts as used tonight; what only stood in the Fundbuch does not.
+            foreach (var root in roots.Where(r => r.Kind == "type"))
+            {
+                Consolidate(inhabitant, root.Id, world.Tick);
+            }
             _inhabitants.Report(new WorldEvent(IdeaEvent, world.Tick, inhabitant.Id, null, kept.Id) { Detail = grows is null ? "new" : "grew" });
             if (idea.Thought is { } thought && _guard.Check(thought.Text).Allowed)
             {
@@ -509,6 +552,10 @@ public sealed class NightJobsSystem : IWorldSystem, IOptionalWorldState
 
             var shown = intention.Thought is { } said && _guard.Check(said.Text).Allowed ? said.Text : null;
             intentions.Add(new Intention(intention.Action, aboutKind, intention.About?.Id, world.Tick, shown));
+            if (intention.About is { Kind: SubjectKind.Type } worked)
+            {
+                Consolidate(inhabitant, worked.Id, world.Tick);
+            }
             if (intention.Thought is { } thought && _guard.Check(thought.Text).Allowed)
             {
                 _inhabitants.Report(new WorldEvent(ThoughtEvent, world.Tick, inhabitant.Id, null, null) { Text = thought.Text });
@@ -516,6 +563,17 @@ public sealed class NightJobsSystem : IWorldSystem, IOptionalWorldState
         }
 
         inhabitant.Ideas.Intend(intentions);
+
+        // A1651: a name for a calling - the content guard, then the counting takes it once for a calling it has.
+        foreach (var named in result.CallingNames ?? [])
+        {
+            if (Activities is not { } activities || !_guard.Check(named.Name.Text).Allowed
+                || !activities.NameCalling(world, inhabitant.Id, named.Field, named.Name.Text))
+            {
+                dropped.Add("calling_name");
+            }
+        }
+
         if (result.Dream is { } dream && _guard.Check(dream.Text.Text).Allowed)
         {
             _inhabitants.Report(new WorldEvent(DreamEvent, world.Tick, inhabitant.Id, null, dream.About?.Id) { Text = dream.Text.Text, Detail = dream.Tone });

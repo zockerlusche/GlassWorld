@@ -24,7 +24,7 @@ public static class SaveGameStore
     public const string ContentFingerprintKey = "content_fingerprint";
 
     /// <summary>Schema version written by this code.</summary>
-    public const int SchemaVersion = 12;
+    public const int SchemaVersion = 13;
 
     private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
 
@@ -133,6 +133,12 @@ public static class SaveGameStore
           SELECT json_group_array(json(json_set(e.value, '$.Id', CASE json_extract(e.value, '$.Id') WHEN 'first_edge' THEN 'first_sharp' WHEN 'first_cord' THEN 'first_braid' WHEN 'fired_clay' THEN 'first_firing' WHEN 'charcoal' THEN 'first_charring' WHEN 'glass' THEN 'first_transparent' WHEN 'first_metal' THEN 'first_melting' ELSE json_extract(e.value, '$.Id') END)))
           FROM json_each(meta.value) AS e)
         WHERE key = 'milestones';
+        """,
+
+        // 13 (A2412, B2982): the decision log in compressed blocks of entries (DecisionLogBlocks) - lossless. Files
+        // from before keep their rows in decision_log; they are read from there as before.
+        """
+        CREATE TABLE IF NOT EXISTS decision_log_packed(block INTEGER PRIMARY KEY, count INTEGER NOT NULL, data BLOB NOT NULL);
         """,
     ];
 
@@ -359,6 +365,29 @@ public static class SaveGameStore
         return connection;
     }
 
+    /// <summary>
+    /// A2412: the decision log - from its compressed blocks, or (a save from before) from its rows. A file has one or the
+    /// other; the blocks must hold the counts written beside them.
+    /// </summary>
+    private static List<DecisionLogEntry> ReadDecisionLog(SqliteConnection c)
+    {
+        var entries = new List<DecisionLogEntry>();
+        foreach (var (count, data) in Query(c, "SELECT count, data FROM decision_log_packed ORDER BY block", r => (r.GetInt32(0), (byte[])r.GetValue(1))))
+        {
+            var block = DecisionLogBlocks.Unpack(data);
+            if (block.Count != count)
+            {
+                throw new InvalidDataException($"Decision log block holds {block.Count} entries, {count} written.");
+            }
+
+            entries.AddRange(block);
+        }
+
+        entries.AddRange(Query(c, "SELECT kind, request_id, tick, json, note FROM decision_log ORDER BY seq",
+            r => new DecisionLogEntry(Enum.Parse<DecisionLogKind>(r.GetString(0)), r.GetString(1), r.GetInt64(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4))));
+        return entries;
+    }
+
     private static bool HasTable(SqliteConnection connection, string table)
     {
         using var command = connection.CreateCommand();
@@ -449,6 +478,13 @@ public static class SaveGameStore
         if (worn.Count > 0)
         {
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("worn", JsonSerializer.Serialize(worn, Json)));
+        }
+
+        // Own places (A2396); older saves have no entry.
+        var own = s.Inhabitants.Where(i => i.OwnPlace is not null).ToDictionary(i => i.Id, i => i.OwnPlace!.Value, StringComparer.Ordinal);
+        if (own.Count > 0)
+        {
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("own_places", JsonSerializer.Serialize(own, Json)));
         }
 
         // Ticks of birth (B9 R1); older saves have no entry.
@@ -587,8 +623,9 @@ public static class SaveGameStore
 
         if (s.Nature is not null)
         {
-            // The nature takt's sums (A1380); no entry = none.
-            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("nature", JsonSerializer.Serialize(s.Nature, Json)));
+            // The nature takt's sums (A1380); no entry = none. A1508: as runs of equal steps (lossless, NatureSeriesCodec);
+            // a save from before has the plain form under "nature".
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("nature_packed", JsonSerializer.Serialize(NatureSeriesCodec.Pack(s.Nature), Json)));
         }
 
         if (s.Animals is not null)
@@ -631,6 +668,12 @@ public static class SaveGameStore
         {
             // A1816 step 2: the complaints the inhabitants have; no entry = none.
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("conditions", JsonSerializer.Serialize(s.Conditions, Json)));
+        }
+
+        if (s.Activities is { Count: > 0 })
+        {
+            // A2405: counting, life record and callings; no entry = nothing counted.
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("activities", JsonSerializer.Serialize(s.Activities, Json)));
         }
 
         if (s.Overuse is { Count: > 0 })
@@ -739,10 +782,11 @@ public static class SaveGameStore
         // Every entry is saved: replays need every entry, and a restore takes the request language from the last
         // set_display_locale command in it (SimulationHost.UseLoggedPlayerSettings). Any trimming or compaction must
         // keep the commands (#20043); A1750 compacts only old requests, to their fingerprint (DecisionLog).
-        var seq = 0;
-        foreach (var e in s.DecisionLog)
+        // A2412 (B2982): in compressed blocks, in order (DecisionLogBlocks); the rows table stays for saves from before.
+        var block = 0;
+        foreach (var chunk in s.DecisionLog.Chunk(DecisionLogBlocks.EntriesPerBlock))
         {
-            Insert(c, tx, "INSERT INTO decision_log VALUES($a,$b,$c,$d,$e,$f)", (seq++, e.Kind.ToString(), e.RequestId, e.Tick, e.Json, e.Note));
+            Insert(c, tx, "INSERT INTO decision_log_packed VALUES($a,$b,$c)", (block++, chunk.Length, DecisionLogBlocks.Pack(chunk)));
         }
 
         WriteInventions(c, tx, s.Inventions);
@@ -880,6 +924,9 @@ public static class SaveGameStore
         var heldThings = meta.TryGetValue("held", out var heldJson)
             ? JsonSerializer.Deserialize<Dictionary<string, string>>(heldJson, Json) ?? []
             : [];
+        var ownPlaces = meta.TryGetValue("own_places", out var ownJson)
+            ? JsonSerializer.Deserialize<Dictionary<string, Position>>(ownJson, Json) ?? []
+            : [];
         var bornTicks = meta.TryGetValue("born", out var bornJson)
             ? JsonSerializer.Deserialize<Dictionary<string, long>>(bornJson, Json) ?? []
             : [];
@@ -925,12 +972,12 @@ public static class SaveGameStore
                     feltPlaces.GetValueOrDefault(r.GetString(0)),
                     heldThings.GetValueOrDefault(r.GetString(0)),
                     bornTicks.TryGetValue(r.GetString(0), out var bornTick) ? bornTick : null,
-                    wornThings.GetValueOrDefault(r.GetString(0)))),
+                    wornThings.GetValueOrDefault(r.GetString(0)),
+                    ownPlaces.TryGetValue(r.GetString(0), out var ownPlace) ? ownPlace : null)),
             long.Parse(meta["question_counter"], CultureInfo.InvariantCulture),
             Query(c, "SELECT data FROM questions ORDER BY id", r => JsonSerializer.Deserialize<SavedQuestion>(r.GetString(0))!),
             Query(c, "SELECT key, tick FROM last_asked ORDER BY key", r => new KeyValuePair<string, long>(r.GetString(0), r.GetInt64(1))),
-            Query(c, "SELECT kind, request_id, tick, json, note FROM decision_log ORDER BY seq",
-                r => new DecisionLogEntry(Enum.Parse<DecisionLogKind>(r.GetString(0)), r.GetString(1), r.GetInt64(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4))),
+            ReadDecisionLog(c),
             meta.GetValueOrDefault("world_preset"),
             meta.GetValueOrDefault("island_hash") is { Length: > 0 } islandHash ? islandHash : null,
             meta.TryGetValue("occurrences", out var occurrences) ? JsonSerializer.Deserialize<List<Map.Occurrence>>(occurrences) : null,
@@ -960,7 +1007,8 @@ public static class SaveGameStore
             Processes = meta.TryGetValue("processes", out var processes) ? JsonSerializer.Deserialize<Simulation.Objects.ProcessState>(processes, Json) : null,
             Burning = meta.TryGetValue("burning", out var burning) ? JsonSerializer.Deserialize<List<Simulation.Objects.BurningThing>>(burning, Json) : null,
             Forgetting = meta.TryGetValue("forgetting", out var forgetting) ? JsonSerializer.Deserialize<Simulation.Inhabitants.ForgettingState>(forgetting, Json) : null,
-            Nature = meta.TryGetValue("nature", out var nature) ? JsonSerializer.Deserialize<Simulation.Nature.NatureState>(nature, Json) : null,
+            Nature = meta.TryGetValue("nature_packed", out var naturePacked) ? NatureSeriesCodec.Unpack(JsonSerializer.Deserialize<PackedNature>(naturePacked, Json)!)
+                : meta.TryGetValue("nature", out var nature) ? JsonSerializer.Deserialize<Simulation.Nature.NatureState>(nature, Json) : null,
             Animals = meta.TryGetValue("animals", out var animals) ? JsonSerializer.Deserialize<Simulation.Nature.AnimalStockState>(animals, Json) : null,
             Placed = meta.TryGetValue("placed", out var placed) ? JsonSerializer.Deserialize<List<Simulation.Objects.PlacedThing>>(placed, Json) : null,
             Dug = meta.TryGetValue("dug", out var dug) ? JsonSerializer.Deserialize<List<Simulation.Objects.DugCell>>(dug, Json) : null,
@@ -968,6 +1016,7 @@ public static class SaveGameStore
             Wet = meta.TryGetValue("wet", out var wet) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.WetInhabitant>>(wet, Json) : null,
             Stores = meta.TryGetValue("stores", out var stores) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.StoredBody>>(stores, Json) : null,
             Conditions = meta.TryGetValue("conditions", out var conditions) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.HeldCondition>>(conditions, Json) : null,
+            Activities = meta.TryGetValue("activities", out var activitiesJson) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.CountedLife>>(activitiesJson, Json) : null,
             Overuse = meta.TryGetValue("overuse", out var overuse) ? JsonSerializer.Deserialize<List<Map.OveruseCell>>(overuse, Json) : null,
             Climbed = meta.TryGetValue("climbed", out var climbed) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.UpInhabitant>>(climbed, Json) : null,
             Milestones = meta.TryGetValue("milestones", out var milestones) ? JsonSerializer.Deserialize<List<Simulation.Inventions.ReachedMilestone>>(milestones, Json) : null,

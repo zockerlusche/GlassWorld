@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/activity-fields.schema.json",
+  "title": "ActivityFields",
+  "description": "A1653 (D1017 §3, B2707, TH171): the activity fields - every action and every process of the data belongs to exactly one field (checked at load); a field may name the skill it practises. The fields come from the processes and rules; there is no list of professions in the code. Counting per inhabitant and day (the life record) is the core's next step.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "fields"
+  ],
+  "properties": {
+    "career": {
+      "description": "A2405 (D1077 G3, TH171): counting what an inhabitant does. Each field's gliding value falls by decay_per_day a day and grows by the day's tries; the day's top fields that can become a calling go into the life record (at most life_days_max days); a field becomes a calling when within window_days it was in the top on min_days_in_top days, first on at least min_share_first of those, had min_successes successes and the mood (if named) is at least mood_at_least - at most max_callings. Absent = nothing is counted. Placeholder values (TL).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decay_per_day", "top", "life_days_max", "calling"],
+      "properties": {
+        "decay_per_day": { "type": "number", "minimum": 0, "maximum": 1 },
+        "top": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "life_days_max": { "type": "integer", "minimum": 1, "maximum": 3650 },
+        "calling": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["window_days", "min_days_in_top", "min_share_first", "min_successes", "max_callings"],
+          "properties": {
+            "window_days": { "type": "integer", "minimum": 1, "maximum": 365 },
+            "min_days_in_top": { "type": "integer", "minimum": 1, "maximum": 365 },
+            "min_share_first": { "type": "number", "minimum": 0, "maximum": 1 },
+            "min_successes": { "type": "integer", "minimum": 0, "maximum": 100000 },
+            "mood": { "$ref": "common.schema.json#/$defs/VocabId" },
+            "mood_at_least": { "type": "number", "minimum": 0, "maximum": 1 },
+            "max_callings": { "type": "integer", "minimum": 0, "maximum": 8 }
+          }
+        },
+        "effect": { "$ref": "#/$defs/CallingEffect" }
+      }
+    },
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/ContractVersion"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 600
+    },
+    "fields": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/ActivityField"
+      }
+    }
+  },
+  "$defs": {
+    "CallingEffect": {
+      "description": "A2410 (B2707, TH171): what a calling does in the skill its field names - level never below floor (a higher base), practice counts learn_factor times, and another inhabitant practising that skill within teach_radius_m of one with the calling learns teach_factor times. Only how well and how fast (PR2). The mood of the threshold is the mean of the mood at each try within the window (A2410, review #617), not the mood at the day's end. Absent = a calling changes nothing. Placeholders (TL).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["floor", "learn_factor", "teach_factor", "teach_radius_m"],
+      "properties": {
+        "floor": { "type": "number", "minimum": 0, "maximum": 1 },
+        "learn_factor": { "type": "number", "minimum": 1, "maximum": 5 },
+        "teach_factor": { "type": "number", "minimum": 1, "maximum": 5 },
+        "teach_radius_m": { "type": "number", "minimum": 0, "maximum": 50 }
+      }
+    },
+    "ActivityField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "actions",
+        "processes"
+      ],
+      "properties": {
+        "field": {
+          "description": "Activity field (vocabulary activity_field).",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "skill": {
+          "description": "The skill this field practises (vocabulary skill), if any.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "actions": {
+          "description": "Actions of this field (vocabulary action).",
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
+        },
+        "processes": {
+          "description": "Processes of this field (vocabulary process).",
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
+        },
+        "calling": {
+          "description": "Whether a profession can grow out of this field (B2978); absent = true. False for fields every inhabitant leads in every day (everyday life, togetherness) - they still count in the life record.",
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

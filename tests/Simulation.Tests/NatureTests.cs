@@ -17,6 +17,7 @@ namespace GlassWorld.Simulation.Tests;
 public sealed class NatureTests
 {
     private static readonly string ContentDirectory = Path.Combine(TestData.Root, "content");
+    private static readonly System.Text.Json.JsonSerializerOptions PlainJson = new() { IncludeFields = true }; // as the save store writes it
 
     [Fact]
     public void AGroupThatGrowsAtFullSpeedGrowsByTheClockAndKeepsNothing()
@@ -148,6 +149,69 @@ public sealed class NatureTests
         finally
         {
             File.Delete(path);
+        }
+    }
+
+    [Theory]
+    [InlineData(new long[0])]
+    [InlineData(new long[] { 5 })]
+    [InlineData(new long[] { 0, 60000, 120000, 180000, 216000, 252000, 252000, 252000, 312000 })]
+    [InlineData(new long[] { -4, -10, 7, 7, long.MaxValue / 2, 3 })]
+    public void APackedSeriesComesBackAsItWas(long[] series)
+    {
+        // A1508: runs of equal steps, lossless - the world and its answers do not change.
+        var packed = NatureSeriesCodec.Pack(series);
+        Assert.Equal(series, NatureSeriesCodec.Unpack(packed));
+    }
+
+    [Fact]
+    public void ABrokenPackedSeriesIsRefused()
+    {
+        Assert.Throws<InvalidDataException>(() => NatureSeriesCodec.Unpack([3, 0, 1, 1]));
+        Assert.Throws<InvalidDataException>(() => NatureSeriesCodec.Unpack([2, 0, 1]));
+        Assert.Throws<InvalidDataException>(() => NatureSeriesCodec.Unpack([2, 0, 1, 0]));
+    }
+
+    [Fact]
+    public void TheSavedSumsAreSmallAndASaveFromBeforeWithThePlainFormStillLoads()
+    {
+        // A1508 (save growth): the series grow by one value per takt for ever; saved as runs they stay small.
+        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 7, new MockDecisionPort(), "de", "start_island");
+        host.World.Run(host.World.Calendar.TicksPerDay * 2);
+        var state = host.Nature!.Capture();
+        var plain = System.Text.Json.JsonSerializer.Serialize(state, PlainJson);
+        var packed = System.Text.Json.JsonSerializer.Serialize(NatureSeriesCodec.Pack(state));
+        Assert.True(packed.Length * 5 < plain.Length, $"packed {packed.Length} vs plain {plain.Length} chars");
+
+        var path = Path.Combine(Path.GetTempPath(), "gw-nature-old-" + Guid.NewGuid().ToString("N") + ".sqlite");
+        try
+        {
+            SaveGameStore.Save(path, StateCodec.Capture(host));
+            var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
+            var factory = new SimulationHostFactory(ContentSet.Load(ContentDirectory), settings, new MockDecisionPort(), "de");
+            Assert.Equal(host.World.StateHash(), StateCodec.Restore(factory, SaveGameStore.Load(path)).World.StateHash());
+
+            // As a save from before A1508: the plain form under "nature", no packed entry, no checksum.
+            File.Delete(path + ".sha256");
+            using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path};Pooling=False"))
+            {
+                connection.Open();
+                using var command = connection.CreateCommand();
+                command.CommandText = "DELETE FROM meta WHERE key = 'nature_packed'; INSERT INTO meta VALUES('nature', $plain);";
+                command.Parameters.AddWithValue("$plain", plain);
+                command.ExecuteNonQuery();
+            }
+
+            var old = StateCodec.Restore(factory, SaveGameStore.Load(path));
+            Assert.Equal(host.World.StateHash(), old.World.StateHash());
+            host.World.Run(120);
+            old.World.Run(120);
+            Assert.Equal(host.World.StateHash(), old.World.StateHash());
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + ".sha256");
         }
     }
 

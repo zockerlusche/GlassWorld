@@ -13,7 +13,8 @@ namespace GlassWorld.Simulation.Tests;
 /// A1585 (B7 R18-R22, B2592, B2687): with the review data enabled the compute night sends one look back per
 /// inhabitant instead of the memory job, and the core checks the answer again (GW1 #22713): ideas only on what the
 /// inhabitant believes, intentions only with the data's actions; ideas and intentions are saved and hashed.
-/// The shipped data keep it off (memory jobs as before, NightJobsTests).
+/// The shipped data keep it off (memory jobs as before, NightJobsTests). A1651: the look back carries the callings and
+/// the life record (A2405) and may name a calling; the core takes a checked name once.
 /// </summary>
 public sealed class NightReviewTests
 {
@@ -85,6 +86,40 @@ public sealed class NightReviewTests
     }
 
     [Fact]
+    public void TheNightConsolidatesOnlyWhatTheLookBackWorksOnNotEverythingInTheFundbuch()
+    {
+        // A1652 (review GWTL #622): an idea's roots count as used tonight; a belief that only stood in the Fundbuch does not.
+        var (host, a, port) = World();
+        RunIntoTheNight(host);
+        var job = Assert.Single(port.Submitted);
+        var types = job.Payload.Review!.Knowledge.Select(k => k.Subject.Id).Distinct(StringComparer.Ordinal).ToList();
+        Assert.True(types.Count >= 2, "the Fundbuch names at least two kinds of thing");
+        var (worked, untouched) = (types[0], types[1]);
+        var consolidated = new List<string>();
+        var forward = host.NightJobs.Consolidated;
+        host.NightJobs.Consolidated = (who, type, property, tick) =>
+        {
+            consolidated.Add(type);
+            forward?.Invoke(who, type, property, tick);
+        };
+
+        port.Answer(job, Status(job, new ReviewResult
+        {
+            Summary = "A day by the shore.",
+            Kept = [.. job.Payload.Review.Events.Where(e => e.Formative).Select(e => e.Tick)],
+            Ideas = [new ReviewIdeaResult { Id = null, Text = "Something could be done with it.", Roots = [Type(worked)], Thought = null }],
+            Intentions = [],
+            MorningMood = "joy",
+        }));
+        host.World.Step();
+
+        Assert.Single(a.Ideas.Ideas);
+        Assert.Contains(worked, consolidated);
+        Assert.DoesNotContain(untouched, consolidated);
+        Assert.All(a.Beliefs.About(worked), b => Assert.True(host.Forgetting.DaysUsed(a.Id, worked, b.PropertyId) >= 1));
+    }
+
+    [Fact]
     public void WithMoreDriveAnIdeaRipensFaster()
     {
         // A1694 (D1086): idea_grow x the data's drive factor - how fast, never which idea.
@@ -125,6 +160,78 @@ public sealed class NightReviewTests
         Assert.Equal(host.World.StateHash(), restored.World.StateHash());
         Assert.Equal(a.Ideas.Ideas, restored.Inhabitants.All.Single().Ideas.Ideas);
     }
+
+    [Fact]
+    public void TheLookBackSeesTheCallingsAndTheLifeRecordAndAnUnnamedCallingKeepsTheFirstCheckedName()
+    {
+        // A1651 (B2707): the core found the callings (A2405); the inhabitant names them in its look back, the core checks.
+        var (host, a, port) = World();
+        var activities = host.Activities!;
+        activities.Restore([Counted(a.Id, ["gathering", "fire"])]);
+        RunIntoTheNight(host);
+        var job = Assert.Single(port.Submitted);
+        Assert.Empty(ContractValidator.Validate("generation-job", port.Json[job.RequestId]));
+        var review = job.Payload.Review!;
+        Assert.Equal([("gathering", (string?)null), ("fire", null)], review.Callings!.Select(c => (c.Field, c.Name)));
+        Assert.Equal([3L, 4L], review.RecentDays!.Select(d => (long)d.Day));
+        Assert.Equal(["gathering", "fire"], review.RecentDays!.Last().Fields);
+
+        var events = new List<WorldEvent>();
+        host.Inhabitants.Reported += events.Add;
+        var formative = review.Events.Where(e => e.Formative).Select(e => e.Tick).ToList();
+        port.Answer(job, Status(job, new ReviewResult
+        {
+            Summary = "Another day of gathering.",
+            Kept = formative,
+            Dream = null,
+            Ideas = [],
+            Intentions = [],
+            MorningMood = null,
+            CallingNames =
+            [
+                new CallingName { Field = "gathering", Name = new Thought { Locale = Locale.De, Text = "Sammlerin" } },
+                new CallingName { Field = "exploring", Name = new Thought { Locale = Locale.De, Text = "Wanderin" } }, // not its calling
+            ],
+        }));
+        host.World.Step();
+
+        Assert.Equal("Sammlerin", activities.NameOf(a.Id, "gathering"));
+        Assert.Null(activities.NameOf(a.Id, "fire"));
+        Assert.Null(activities.NameOf(a.Id, "exploring"));
+        var named = Assert.Single(events, e => e.Kind == ActivitiesSystem.CallingNamed);
+        Assert.Equal(("gathering", "Sammlerin"), (named.Detail, named.Text));
+        Assert.Contains(host.Inventions.Log.Entries, e => e.RequestId == job.RequestId && e.Note is { } n && n.Contains("calling_name", StringComparison.Ordinal));
+
+        // Too long for the contract: not taken. The first name stays.
+        Assert.False(activities.NameCalling(host.World, a.Id, "fire", new string('x', ActivitiesSystem.NameMaxLength + 1)));
+        Assert.False(activities.NameCalling(host.World, a.Id, "gathering", "Pflückerin"));
+        Assert.Equal("Sammlerin", activities.NameOf(a.Id, "gathering"));
+    }
+
+    [Fact]
+    public void ANameOfACallingIsSavedAndHashedOnlyOnceThereIsOne()
+    {
+        var (host, a, _) = World();
+        var activities = host.Activities!;
+        activities.Restore([Counted(a.Id, ["gathering"])]);
+        var before = host.World.StateHash();
+        Assert.Equal(before, StateCodec.Restore(new SimulationHostFactory(host.Content, host.DeciderSettings, new SilentDecisionPort(), "de"), StateCodec.Capture(host)).World.StateHash());
+
+        Assert.True(activities.NameCalling(host.World, a.Id, "gathering", "  Sammlerin  "));
+        Assert.NotEqual(before, host.World.StateHash());
+        var restored = StateCodec.Restore(new SimulationHostFactory(host.Content, host.DeciderSettings, new SilentDecisionPort(), "de"), StateCodec.Capture(host));
+        Assert.Equal(host.World.StateHash(), restored.World.StateHash());
+        Assert.Equal("Sammlerin", restored.Activities!.NameOf(a.Id, "gathering"));
+    }
+
+    /// <summary>A counting with the given callings and two days of record (days 3 and 4).</summary>
+    private static CountedLife Counted(string id, string[] callings) => new(
+        id,
+        new Dictionary<string, int[]>(StringComparer.Ordinal),
+        new Dictionary<string, double>(StringComparer.Ordinal) { ["gathering"] = 4.0 },
+        [],
+        [new LifeDay(3, ["fire", "gathering"]), new LifeDay(4, ["gathering", "fire"])],
+        callings);
 
     private static Subject Type(string id) => new() { Kind = SubjectKind.Type, Id = id };
 

@@ -119,6 +119,124 @@ public sealed class ObstacleTests
     }
 
     [Fact]
+    public void OneWhoStandsInFrontOfARockNicheCanWalkAwayAgain()
+    {
+        // A2414 (D2861, since A1790/#515): a rock niche's cells cover the cells around it; one who walked up to it (inspect)
+        // stood in a covered cell whose neighbours were covered too, found no way out and died of thirst by the spring.
+        var host = Island(new SilentPort());
+        var map = host.Map!;
+        var obstacles = map.Obstacles()!;
+        var niche = host.Objects.All.First(o => o.TypeId == "rock_niche" && Approach(map, o) is not null);
+        var clear = (map.ObstacleRadiusCm["rock_niche"] / 100.0) + map.BodyRadiusM;
+        var start = new Position(niche.Position.X - clear, niche.Position.Z);
+        Assert.True(obstacles[CellIndex(map, start)], "in front of the rock stands in a covered cell");
+        var away = Approach(map, niche)!.Value;
+        var far = new Position(away.X - 2, away.Z);
+
+        var route = map.Find(start, far);
+        Assert.Equal(PathStatus.Found, route.Status);
+        Assert.True(map.Connected(start, far), "and the way out is not refused before the search");
+
+        // D2861: the very spot the inhabitants were caught on - a cell by a rock niche that belongs to no walkable area
+        // (covered or rocky). From there, too, the way to the open ground is connected and found.
+        var caught = host.Objects.All.Where(o => o.TypeId == "rock_niche").OrderBy(o => o.Id, StringComparer.Ordinal)
+            .SelectMany(o => Around(map, o.Position)).FirstOrDefault(p => map.CellOf(p) is { } c && map.AreaOf(c.X, c.Z) == 0 && map.Map.Contains(c.X, c.Z));
+        if (caught != default)
+        {
+            var open = host.Objects.All.First(o => o.TypeId == "rock_niche" && Approach(map, o) is not null);
+            var target = Approach(map, open)!.Value;
+            Assert.True(map.Connected(caught, target), $"caught at {caught.X:0.0},{caught.Z:0.0}");
+        }
+    }
+
+    /// <summary>The cell centres within two cells around a position.</summary>
+    private static IEnumerable<Position> Around(WorldMapSystem map, Position at)
+    {
+        if (map.CellOf(at) is not { } c)
+        {
+            yield break;
+        }
+
+        for (var dz = -2; dz <= 2; dz++)
+        {
+            for (var dx = -2; dx <= 2; dx++)
+            {
+                if (map.Map.Contains(c.X + dx, c.Z + dz))
+                {
+                    yield return map.CentreOf(c.X + dx, c.Z + dz);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void AStepAsideOrToMakeRoomNeverEndsInsideARock()
+    {
+        // A1502 (B2611): two at a rock niche - making room put one 0.7 m from its centre, inside the rock (seed 7, 12 days:
+        // 40 of 1152 hourly looks found someone in a rock). Short steps keep out of a thing's clearance; one already within
+        // it may step out or aside, never deeper in.
+        var host = Island(new SilentPort());
+        var map = host.Map!;
+        var niche = host.Objects.All.First(o => o.TypeId == "rock_niche" && Approach(map, o) is not null);
+        var clear = (map.ObstacleRadiusCm["rock_niche"] / 100.0) + map.BodyRadiusM;
+        var outside = new Position(niche.Position.X - clear - 0.6, niche.Position.Z);
+        var edge = new Position(niche.Position.X - clear, niche.Position.Z);
+        var inside = new Position(niche.Position.X - 0.7, niche.Position.Z);
+        var deeper = new Position(niche.Position.X - 0.4, niche.Position.Z);
+
+        Assert.True(map.KeepsOut(outside, edge), "up to the edge, where a walk to it ends");
+        Assert.False(map.KeepsOut(outside, inside), "not into the rock");
+        Assert.False(map.KeepsOut(edge, inside), "nor from its edge");
+        Assert.False(map.KeepsOut(inside, deeper), "one inside goes no deeper");
+        Assert.True(map.KeepsOut(inside, edge), "but may step out");
+        Assert.True(map.KeepsOut(outside, new Position(outside.X - 1, outside.Z)), "and anywhere away from it");
+    }
+
+    [Fact]
+    public void AWalkToATreeOpensOnlyThatTreeNotTheTrunkBesideIt()
+    {
+        // A1502 (B2611): a walk to a tree or a rock may pass that thing's own cells, and one standing on a rock niche's cells
+        // may leave through them (A2414) - but before, every obstacle cell within some cells of the goal or the start was
+        // open, and walks went through the trunk standing next to it (seed 7: a walk ended at a birch's very centre).
+        var host = Island(new SilentPort());
+        var map = host.Map!;
+        var obstacles = map.Obstacles()!;
+        var solids = host.Objects.All.Where(o => map.ObstacleRadiusCm.ContainsKey(o.TypeId)).ToList();
+        var checkedWalks = 0;
+        foreach (var tree in solids.Where(o => o.TypeId is "deciduous_tree" or "conifer_tree").OrderBy(o => o.Id, StringComparer.Ordinal))
+        {
+            // Another trunk within two cells: the walks that came through it.
+            var neighbour = solids.FirstOrDefault(o => o.Id != tree.Id && Distance(o.Position, tree.Position) is > 0.9 and < 2.2);
+            if (neighbour is null || map.CellOf(neighbour.Position) is not { } beside)
+            {
+                continue;
+            }
+
+            // From the far side of the neighbour, three cells beyond it on the line from the tree.
+            var (dx, dz) = (neighbour.Position.X - tree.Position.X, neighbour.Position.Z - tree.Position.Z);
+            var length = Math.Sqrt((dx * dx) + (dz * dz));
+            var start = new Position(neighbour.Position.X + (dx / length * 3), neighbour.Position.Z + (dz / length * 3));
+            if (map.CellOf(start) is not { } from || obstacles[CellIndex(map, from.X, from.Z)] || !map.Connected(start, tree.Position))
+            {
+                continue;
+            }
+
+            var route = map.Find(start, tree.Position);
+            if (route.Status != PathStatus.Found)
+            {
+                continue;
+            }
+
+            checkedWalks++;
+            var through = route.Waypoints.Where(p => Distance(p, neighbour.Position) < map.ObstacleRadiusCm[neighbour.TypeId] / 100.0).ToList();
+            Assert.True(through.Count == 0, $"the walk to {tree.Id} passes the trunk of {neighbour.Id} at {beside}");
+            Assert.DoesNotContain(route.Waypoints.SkipLast(1), p => map.CellOf(p) is { } c && c == beside);
+        }
+
+        Assert.True(checkedWalks >= 3, $"only {checkedWalks} walks past a neighbouring trunk on the island");
+    }
+
+    [Fact]
     public void ObstaclesComeAndGoWithTheirThings()
     {
         var host = Island();

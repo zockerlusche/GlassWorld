@@ -81,7 +81,8 @@ internal sealed class RunCommand
         GlassWorld.Simulation.Data.RunTraceWriter? trace = null;
         try
         {
-            var created = options.Preset is null
+            var created = options.LoadPath is { } load ? Load(options, load, connection, output)
+                : options.Preset is null
                 ? SimulationHost.CreatePlaceholderWorld(options.ContentDirectory, options.Seed, connection.Decisions, "de", connection.Jobs)
                 : SimulationHost.CreateGeneratedWorld(options.ContentDirectory, options.Seed, connection.Decisions, "de", options.Preset, connection.Jobs, new SimulationHostOptions { Climate = options.Climate });
             CheckKinds(options, created);
@@ -113,6 +114,34 @@ internal sealed class RunCommand
     {
         ArgumentNullException.ThrowIfNull(host);
         return string.Create(CultureInfo.InvariantCulture, $"FINAL hash={host.World.StateHash()} tick={host.World.Tick}");
+    }
+
+    /// <summary>
+    /// A1591 (B10 K1): restores a save game the way the game does (WorldPresenter.Load): the current content and
+    /// decider settings, the run's ports; questions and night jobs that were out when it was saved go out again. Prints
+    /// <c>LOADED</c> with the tick and the hash (the same as at saving, ADR-0003) and, if the data changed since, a
+    /// <c>LOAD_CONTENT_CHANGED</c> line - the world is continued anyway, as the game would.
+    /// </summary>
+    private static SimulationHost Load(HeadlessOptions options, string path, IAiConnection connection, TextWriter output)
+    {
+        if (!File.Exists(path))
+        {
+            throw new ArgumentException($"--load: no save game at '{path}'.");
+        }
+
+        var saved = SaveGameStore.Load(path);
+        var content = Simulation.Content.ContentSet.Load(options.ContentDirectory);
+        var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(options.ContentDirectory, "decider", "settings.json")));
+        var host = StateCodec.Restore(new SimulationHostFactory(content, settings, connection.Decisions, "de", connection.Jobs), saved);
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"LOADED {path} seed={host.World.Seed} tick={host.World.Tick} hash={host.World.StateHash()}"));
+        if (saved.ContentFingerprint is { } then && ContentFingerprint.Compute(options.ContentDirectory) is var now && now != then)
+        {
+            output.WriteLine($"LOAD_CONTENT_CHANGED saved={then} now={now}");
+        }
+
+        host.Decisions.ResendPendingAfterLoad(host.World);
+        host.NightJobs.ResendPendingAfterLoad();
+        return host;
     }
 
     private static IAiConnection DefaultConnect(HeadlessOptions options, TextWriter output)
@@ -265,7 +294,7 @@ internal sealed class RunCommand
         var limitHours = host.Content.InhabitantModel.WillToLive.NeglectHoursBeforeDecline;
         var worstHours = longestNeglect.Count == 0 ? 0 : longestNeglect.Values.Max() / ticksPerHour;
         var fading = host.Inhabitants.All.Count(host.Inhabitants.IsFading);
-        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"done  seed {options.Seed}  days {options.Days}  inhabitants {host.Inhabitants.All.Count()}  ticks {ticks}  hash {host.World.StateHash()}"));
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"done  seed {host.World.Seed}  days {options.Days}  inhabitants {host.Inhabitants.All.Count()}  ticks {ticks}  hash {host.World.StateHash()}"));
         output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"neglect  longest {worstHours} h (limit {limitHours} h)  fading {fading}"));
         // What went to the AI, and how many requests the service refused as invalid (ADR-0009; it should be 0).
         var asked = host.Decisions.Log.Entries.Count(e => e.Kind == DecisionLogKind.Request);

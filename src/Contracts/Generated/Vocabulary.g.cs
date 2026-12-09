@@ -181,44 +181,48 @@ namespace GlassWorld.Contracts
         Voice_kind = 20,
 
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("activity_field")]
+        Activity_field = 21,
+
+
         [System.Text.Json.Serialization.JsonStringEnumMemberName("comfort_level")]
-        Comfort_level = 21,
+        Comfort_level = 22,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("light_level")]
-        Light_level = 22,
+        Light_level = 23,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("water_depth")]
-        Water_depth = 23,
+        Water_depth = 24,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("direction")]
-        Direction = 24,
+        Direction = 25,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("outline_size")]
-        Outline_size = 25,
+        Outline_size = 26,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("vital")]
-        Vital = 26,
+        Vital = 27,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("condition")]
-        Condition = 27,
+        Condition = 28,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("sensation")]
-        Sensation = 28,
+        Sensation = 29,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("felt")]
-        Felt = 29,
+        Felt = 30,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("life_stage")]
-        Life_stage = 30,
+        Life_stage = 31,
 
 
     }
