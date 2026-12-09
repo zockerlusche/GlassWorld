@@ -88,7 +88,7 @@
       }
     },
     "AnimalSeasonFactor": {
-      "description": "Growth factor of a stock in one season (permille).",
+      "description": "Growth factor of a stock in one season (permille), and what it loses there.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -103,6 +103,12 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 3000
+        },
+        "loss_per_day_permille": {
+          "description": "A1533 (D711 section 2: a stock that grows and shrinks): share of the stock lost per game day in this season (permille; cold, hunger, moving away) - no animal dies on screen (B2481). Absent = 0, the stock only grows.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
         }
       }
     }

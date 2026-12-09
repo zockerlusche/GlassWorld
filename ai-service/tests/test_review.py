@@ -277,3 +277,93 @@ def test_v3_name_forms_german_and_its_own_name(summary: str, refused: str | None
     from glassworld_ai.review import made_up_name
 
     assert made_up_name(summary, {"Joro"}) == refused
+
+
+TEMPLATE_V4 = load_prompt(REPO / "prompts", "review/night", 4)
+
+
+def _job_with_callings() -> GenerationJob:
+    """A1651: one named calling (gathering), one without a name (fire), and three days of record."""
+    data = json.loads(json.dumps(JOB_DATA))
+    review = data["payload"]["review"]
+    review["callings"] = [
+        {"field": "gathering", "name": "Sammlerin"},
+        {"field": "fire", "name": None},
+    ]
+    review["recent_days"] = [
+        {"day": 3, "fields": ["fire", "gathering"]},
+        {"day": 2, "fields": ["gathering", "fire"]},
+    ]
+    return GenerationJob.model_validate(data)
+
+
+def _v4_answer(**changes: Any) -> str:
+    answer = json.loads(_answer(**changes))
+    answer.pop("kept")
+    return json.dumps(answer, ensure_ascii=False)
+
+
+def test_v4_shows_the_life_record_and_the_callings_and_v3_does_not() -> None:
+    job = _job_with_callings()
+    values = build_values(job, TEMPLATE_V4, TEXTS)
+    rendered = TEMPLATE_V4.render(values).user
+    assert "- day 2: gathering (Sammeln), fire (Feuer)" in rendered
+    assert '- gathering (Sammeln): you call it "Sammlerin"' in rendered
+    assert "- fire (Feuer): it has no name yet" in rendered
+    assert "## Your callings" not in TEMPLATE_V3.render(build_values(job, TEMPLATE_V3, TEXTS)).user
+
+
+def test_v4_asks_a_name_only_for_an_unnamed_calling() -> None:
+    job = _job_with_callings()
+    schema = output_schema(job, MOODS, TEXTS, TEMPLATE_V4.settings)
+    assert schema["properties"]["calling_names"]["items"]["properties"]["field"]["enum"] == ["fire"]
+    assert (
+        "calling_names" not in output_schema(job, MOODS, TEXTS, TEMPLATE_V3.settings)["properties"]
+    )
+    assert (
+        "calling_names" not in output_schema(JOB, MOODS, TEXTS, TEMPLATE_V4.settings)["properties"]
+    )
+
+
+def test_a_plain_calling_name_is_taken_and_fits_the_contract() -> None:
+    job = _job_with_callings()
+    raw = _v4_answer(calling_names=[{"field": "fire", "name": "Feuer-Hüterin"}])
+    result, notes = parse_review(raw, job, GUARD, MOODS, TEXTS, TEMPLATE_V4.settings)
+    assert result["calling_names"] == [
+        {"field": "fire", "name": {"locale": "de", "text": "Feuer-Hüterin"}}
+    ]
+    status = {
+        "contract_version": "0.2",
+        "job_id": JOB_DATA["request_id"],
+        "tick": JOB_DATA["tick"],
+        "kind": "review",
+        "state": "done",
+        "result": {"review": result},
+        "error": None,
+        "provenance": {
+            "source": "ollama",
+            "model": "m",
+            "prompt_version": "review/night.v4",
+            "seed": 1,
+            "latency_ms": 1,
+            "attempts": 1,
+        },
+    }
+    assert ContractValidator(REPO / "contracts/schemas").errors("job-status", status) == []
+    assert notes == []
+
+
+@pytest.mark.parametrize("name", ["Feuer 2", "fire_keeper", "Die beste Feuer Hüterin hier"])
+def test_a_calling_name_that_is_no_plain_words_is_left_out_the_rest_holds(name: str) -> None:
+    job = _job_with_callings()
+    raw = _v4_answer(calling_names=[{"field": "fire", "name": name}])
+    result, notes = parse_review(raw, job, GUARD, MOODS, TEXTS, TEMPLATE_V4.settings)
+    assert "calling_names" not in result and result["summary"]
+    assert any(n.startswith("calling name left out") for n in notes)
+
+
+def test_a_named_calling_cannot_be_named_again() -> None:
+    job = _job_with_callings()
+    raw = _v4_answer(calling_names=[{"field": "gathering", "name": "Pflückerin"}])
+    with pytest.raises(InvalidOutputError):
+        parse_review(raw, job, GUARD, MOODS, TEXTS, TEMPLATE_V4.settings)

@@ -1785,7 +1785,7 @@ public partial class GameScreen : CanvasLayer
                 var button = new Button
                 {
                     Name = HelpGiveName,
-                    Text = TextFill.Fill(Tr("ui.help.give"), new Dictionary<string, string> { ["thing"] = Tr(VocabKeys.ObjectType(type)), ["cost"] = cost }),
+                    Text = TextFill.Fill(Tr("ui.help.give"), new Dictionary<string, string> { ["thing"] = ThingName(type), ["cost"] = cost }),
                     AutoTranslateMode = AutoTranslateModeEnum.Disabled,
                     TooltipText = card.Text ?? string.Empty,
                 };
@@ -2146,7 +2146,7 @@ public partial class GameScreen : CanvasLayer
         var args = new Dictionary<string, string>
         {
             ["name"] = DisplayName(row),
-            ["thing"] = question.TypeId is { } type ? Tr(VocabKeys.ObjectType(type)) : string.Empty,
+            ["thing"] = question.TypeId is { } type ? ThingName(type) : string.Empty,
         };
 
         // A kind without its own text gets the general one; each in the form for the inhabitant's sex.
@@ -2628,7 +2628,7 @@ public partial class GameScreen : CanvasLayer
             var words = TextFill.Fill(Tr(fact.Value ? "ui.night.learned.true" : "ui.night.learned.false"), new Dictionary<string, string>
             {
                 ["name"] = fact.InhabitantId is { } who ? NameOfId(who) : string.Empty,
-                ["thing"] = Tr(VocabKeys.ObjectType(fact.Subject)),
+                ["thing"] = ThingName(fact.Subject),
                 ["property"] = Tr(VocabKeys.Property(fact.Property)),
             });
             return new Label { Text = words, ThemeTypeVariation = UiTheme.OnDarkHeaderLabel, AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled, HorizontalAlignment = HorizontalAlignment.Center };
@@ -3779,7 +3779,7 @@ public partial class GameScreen : CanvasLayer
             child.QueueFree();
         }
 
-        var all = _diary.Of(inhabitantId, key => Tr(key), NameOfId);
+        var all = _diary.Of(inhabitantId, key => Tr(key), NameOfId, ThingName);
         var few = _style.Tokens.Window.CardDiaryLines;
         if (_cardDiaryMore is not null)
         {
@@ -3820,10 +3820,9 @@ public partial class GameScreen : CanvasLayer
     }
 
     /// <summary>The name of an object type in the player's language: an invention by its own name, else its vocabulary word.</summary>
+    // A1500 (D682): every text names a kind of thing by the one rule - inventions by their name, variants by their root.
     private string ThingName(string type) =>
-        _presenter?.Host?.Inventions.Invention(type) is { } invention
-            ? TranslationServer.GetLocale().StartsWith("en", StringComparison.OrdinalIgnoreCase) ? invention.Name.En : invention.Name.De
-            : Tr(VocabKeys.ObjectType(type));
+        ThingNames.Of(type, key => Tr(key), _presenter?.Host, TranslationServer.GetLocale().StartsWith("en", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The pointing button and chip as the state says (A1617): waiting for a click, or the thing pointed at.</summary>
     private void UpdatePointing()
@@ -3964,7 +3963,7 @@ public partial class GameScreen : CanvasLayer
             r => r.Id,
             r => index.Inhabitants.TryGetValue(r.Id, out var inhabitant)
                 ? InhabitantActivity.WithCarrying(
-                    InhabitantActivity.Describe(inhabitant, index, key => Tr(key), NameOf),
+                    InhabitantActivity.Describe(inhabitant, index, key => Tr(key), NameOf, ThingName),
                     InhabitantActivity.CarriedType(inhabitant, index) is { } carried ? ThingName(carried) : null, // A1784: what it carries
                     key => Tr(key),
                     smallThing: !TranslationServer.GetLocale().StartsWith("de", StringComparison.OrdinalIgnoreCase))

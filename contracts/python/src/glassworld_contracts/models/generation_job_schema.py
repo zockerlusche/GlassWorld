@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -195,6 +195,22 @@ class ReviewIdea(BaseModel):
     strength: float = Field(..., ge=0.0, le=1.0)
 
 
+type Name = Annotated[str, Field(..., max_length=40, min_length=1)]
+
+
+class ReviewCalling(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    field: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    name: Name | None
+
+
 class InventionIdea(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -366,6 +382,16 @@ class MemoryPayload(BaseModel):
 class ReviewPayload(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
+    )
+    callings: list[ReviewCalling] | None = Field(
+        None,
+        description="A1651 (B2707, TH171): the inhabitant's callings (activity fields, A2405), in the order found, with the name the inhabitant gave it - null while it has none (the look back may give one, R: the inhabitants name it, the guard checks). Optional: absent = none.",
+        max_length=8,
+    )
+    recent_days: list[common_schema.DayRecord] | None = Field(
+        None,
+        description='A1651: the last days of the life record (A2405) - per game day the fields it did most, most first. Optional: absent = nothing counted yet.',
+        max_length=7,
     )
     events: list[MemoryFact] = Field(
         ...,

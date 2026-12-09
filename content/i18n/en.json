@@ -535,6 +535,90 @@
       "text": "Distribution"
     },
     {
+      "key": "ui.new_world.springs",
+      "text": "Springs"
+    },
+    {
+      "key": "ui.new_world.springs.few",
+      "text": "few"
+    },
+    {
+      "key": "ui.new_world.springs.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.springs.many",
+      "text": "many"
+    },
+    {
+      "key": "ui.new_world.waters",
+      "text": "Lakes and swamp"
+    },
+    {
+      "key": "ui.new_world.waters.less",
+      "text": "less"
+    },
+    {
+      "key": "ui.new_world.waters.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.waters.more",
+      "text": "more"
+    },
+    {
+      "key": "ui.new_world.vegetation",
+      "text": "Forest and meadow"
+    },
+    {
+      "key": "ui.new_world.vegetation.meadow",
+      "text": "more meadow"
+    },
+    {
+      "key": "ui.new_world.vegetation.normal",
+      "text": "balanced"
+    },
+    {
+      "key": "ui.new_world.vegetation.forest",
+      "text": "more forest"
+    },
+    {
+      "key": "ui.new_world.tides",
+      "text": "Tides"
+    },
+    {
+      "key": "ui.new_world.tides.none",
+      "text": "none"
+    },
+    {
+      "key": "ui.new_world.tides.weak",
+      "text": "weak"
+    },
+    {
+      "key": "ui.new_world.tides.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.tides.strong",
+      "text": "strong"
+    },
+    {
+      "key": "ui.new_world.neighbours",
+      "text": "Neighbour islands"
+    },
+    {
+      "key": "ui.new_world.neighbours.none",
+      "text": "none"
+    },
+    {
+      "key": "ui.new_world.neighbours.normal",
+      "text": "some"
+    },
+    {
+      "key": "ui.new_world.neighbours.more",
+      "text": "more"
+    },
+    {
       "key": "ui.new_world.distribution.scattered",
       "text": "Scattered"
     },
@@ -1519,6 +1603,10 @@
       "text": "Closure"
     },
     {
+      "key": "vocab.base_function.dig",
+      "text": "Dig"
+    },
+    {
       "key": "vocab.base_function.enclose_fire",
       "text": "Keep heat in"
     },
@@ -1707,10 +1795,6 @@
       "text": "Curiosity"
     },
     {
-      "key": "vocab.trait.diligence",
-      "text": "Diligence"
-    },
-    {
       "key": "vocab.trait.drive",
       "text": "Drive"
     },
@@ -1765,6 +1849,10 @@
     {
       "key": "vocab.weather.storm",
       "text": "Storm"
+    },
+    {
+      "key": "vocab.weather.thunderstorm",
+      "text": "Dry thunderstorm"
     },
     {
       "key": "vocab.process.heat",
@@ -2097,6 +2185,10 @@
     {
       "key": "vocab.object.reed",
       "text": "Reed"
+    },
+    {
+      "key": "vocab.object.seaweed",
+      "text": "Seaweed"
     },
     {
       "key": "vocab.object.flax",
@@ -2593,6 +2685,18 @@
     {
       "key": "vocab.event.cannot_lift",
       "text": "Could not lift something"
+    },
+    {
+      "key": "vocab.event.day_activities",
+      "text": "Looked back on the day"
+    },
+    {
+      "key": "vocab.event.calling_named",
+      "text": "Gave a calling a name"
+    },
+    {
+      "key": "vocab.event.calling_found",
+      "text": "Found a calling"
     },
     {
       "key": "vocab.event.voice_tested",
@@ -4629,6 +4733,70 @@
     {
       "key": "vocab.object.ore_chunk",
       "text": "ore lump"
+    },
+    {
+      "key": "vocab.activity_field.everyday",
+      "text": "Everyday life"
+    },
+    {
+      "key": "vocab.activity_field.exploring",
+      "text": "Exploring"
+    },
+    {
+      "key": "vocab.activity_field.gathering",
+      "text": "Gathering"
+    },
+    {
+      "key": "vocab.activity_field.fire",
+      "text": "Fire"
+    },
+    {
+      "key": "vocab.activity_field.preparing",
+      "text": "Preparing"
+    },
+    {
+      "key": "vocab.activity_field.cutting",
+      "text": "Cutting"
+    },
+    {
+      "key": "vocab.activity_field.shaping",
+      "text": "Shaping"
+    },
+    {
+      "key": "vocab.activity_field.fibres",
+      "text": "Fibres"
+    },
+    {
+      "key": "vocab.activity_field.building",
+      "text": "Building"
+    },
+    {
+      "key": "vocab.activity_field.trying",
+      "text": "Trying out"
+    },
+    {
+      "key": "vocab.activity_field.teaching",
+      "text": "Teaching"
+    },
+    {
+      "key": "vocab.activity_field.writing",
+      "text": "Writing"
+    },
+    {
+      "key": "vocab.activity_field.togetherness",
+      "text": "Togetherness"
+    },
+    {
+      "key": "vocab.activity_field.caring",
+      "text": "Caring"
+    },
+    {
+      "key": "vocab.activity_field.arts",
+      "text": "Music and art"
+    },
+    {
+      "key": "vocab.activity_field.customs",
+      "text": "Customs"
     }
   ]
 }

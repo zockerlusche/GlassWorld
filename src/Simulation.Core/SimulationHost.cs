@@ -52,6 +52,12 @@ public sealed record SimulationHostOptions(bool DebugCommands = false)
     public double? ClusterFactor { get; init; }
 
     /// <summary>
+    /// A1773 (B2805 'Erweitert'): springs, lakes and swamp, forest and meadow, tides, neighbours. Null = those of
+    /// <see cref="Spec"/> (a save game carries them there), else none. The tides act on the running world too.
+    /// </summary>
+    public Map.WorldTweaks? Tweaks { get; init; }
+
+    /// <summary>
     /// A1769 (B2805): the island the new-world window's preview generated, taken over as it is instead of generating it
     /// again (the start shows exactly the island the player saw) - but only when seed, preset, grid, resource factor and
     /// pairs are this world's (review GW2 #584); otherwise, or null, the island is generated.
@@ -206,8 +212,9 @@ public sealed class SimulationHost
             }
 
             // A saved island is used as it is, so later changes of generator or data keep existing worlds.
-            var shown = options.Island is { } preview && preview.Fits(world.Seed, worldPreset, options.GridCells, options.ResourceFactor ?? 1.0, options.StartPairs, options.TerrainFactor ?? 1.0, options.ClusterFactor ?? 1.0) ? preview.Island : null;
-            var island = savedIsland?.Island ?? shown ?? WorldGenerator.Generate(content.WorldGen, content.Objects, worldPreset, world.Seed, options.GridCells, options.ResourceFactor ?? 1.0, options.StartPairs, options.TerrainFactor ?? 1.0, options.ClusterFactor ?? 1.0);
+            var tweaks = options.Tweaks ?? options.Spec?.Tweaks ?? GlassWorld.Simulation.Map.WorldTweaks.None;
+            var shown = options.Island is { } preview && preview.Fits(world.Seed, worldPreset, options.GridCells, options.ResourceFactor ?? 1.0, options.StartPairs, options.TerrainFactor ?? 1.0, options.ClusterFactor ?? 1.0, tweaks) ? preview.Island : null;
+            var island = savedIsland?.Island ?? shown ?? WorldGenerator.Generate(content.WorldGen, content.Objects, worldPreset, world.Seed, options.GridCells, options.ResourceFactor ?? 1.0, options.StartPairs, options.TerrainFactor ?? 1.0, options.ClusterFactor ?? 1.0, tweaks);
             if (!island.Passed)
             {
                 throw new InvalidDataException($"World preset '{worldPreset}' with seed {world.Seed} gives no island that passes the check after {island.Attempts} attempts.");
@@ -222,7 +229,7 @@ public sealed class SimulationHost
                 .ToDictionary(g => g.Key, g => (long)g.First().Hours!.Value * ticksPerHour, StringComparer.Ordinal);
             // Tides (B2-5 R15): the level follows from the tick; with amplitude 0 no layer exists and walking
             // reads the base grid as before.
-            var tides = new Tides(preset.Tides);
+            var tides = new Tides(tweaks.Apply(preset).Tides);
             heightUnitMm = preset.Grid.HeightUnitMm;
             map = new WorldMapSystem(island, savedIsland?.CellSizeCm ?? preset.Grid.CellSizeCm, objects, regrow)
             {
@@ -520,6 +527,7 @@ public sealed class SimulationHost
             Settings = map is null ? null : content.Fire,
             Nature = nature,
             WindAt = weather is null ? null : weather.WindAt,
+            WeatherNow = weather is null ? null : () => weather.Current,
             HeatRaise = content.Processes?.HeatRaise is { Count: > 0 } raise ? [.. raise] : null,
         };
         inhabitants.HeatAt = fire.HeatAt;
@@ -782,14 +790,20 @@ public sealed class SimulationHost
                 WindAt = bodyWeather.WindAt,
                 HeatFrom = fire.HeatFrom,
 
-                // A1731: the reflex steps back only where one can walk.
-                Walkable = map.Connected,
+                // A1731: the reflex steps back only where one can walk - A1502: and not into a trunk or a rock.
+                Walkable = (from, to) => map.Connected(from, to) && map.KeepsOut(from, to),
 
                 // A1793: a cell with water wets who stands in it - a sea cell only while the tide covers it (review GW2
                 // #518: the flats the ebb leaves dry do not wet; the same rule as the tide's walk layer).
                 InWater = at => map.CellOf(at) is { } at2 && map.Map.Cell(at2.X, at2.Z) is { Water: not WaterKind.None } water
                     && (water.Water != WaterKind.Salt || map.Tides is not { Active: true } tides || water.WaterDepth + tides.LevelUnitsAt(world.Tick) > 0),
             };
+
+            // A2403: a hot thing lying in water cools fast - the same water as for the body.
+            if (processes is not null)
+            {
+                processes.InWater = body.InWater;
+            }
             inhabitants.BodyTenthC = body.FeltTenthC;
             inhabitants.Sheltered = inhabitant => body.Sheltered(inhabitant.Position);
             if (bodyData.Climbing is { } climbing)
@@ -822,6 +836,29 @@ public sealed class SimulationHost
         // D1017 G1: knowledge fades when it is not used (data: knowledge forgetting); out of the hash while nothing faded.
         var forgetting = new ForgettingSystem(content.Knowledge.Forgetting, inhabitants, objects, world.Calendar.TicksPerDay);
         world.Add(forgetting);
+
+        // A2405 (D1077 G3): what each inhabitant does, counted per field and day; the life record and callings (data: skills/fields.json career).
+        ActivitiesSystem? activities = null;
+        if (content.ActivityFields is { Career: not null } fieldsData)
+        {
+            var processTable = content.Processes;
+            activities = new ActivitiesSystem(fieldsData, inhabitants, world.Calendar.TicksPerDay)
+            {
+                ProcessOfRule = rule => processTable?.ProcessOf(rule),
+            };
+            world.Add(activities);
+            var counted = activities;
+            decisions.LifeOf = id => (counted.CallingsOf(id), counted.LifeOf(id));
+            nightJobs.Activities = counted;
+
+            // A2410: what a calling does - in the skill its field names: a base level, learning faster, and a master near
+            // lets others learn faster (positions as the core has them now).
+            skillLevels.CallingEffect = counted.Effect;
+            skillLevels.HasCalling = counted.HasCallingFor;
+            skillLevels.MasterNear = (learner, skill, radius) => inhabitants.TryGet(learner, out var who)
+                && inhabitants.All.Any(o => o.Id != learner && counted.HasCallingFor(o.Id, skill)
+                    && ((o.Position.X - who.Position.X) * (o.Position.X - who.Position.X)) + ((o.Position.Z - who.Position.Z) * (o.Position.Z - who.Position.Z)) <= radius * radius);
+        }
 
         AgingSystem? agingSystem = null;
         // B9 R1: inhabitants age (data: life/aging.json) - after the core systems; the phase decides which actions the
@@ -861,6 +898,7 @@ public sealed class SimulationHost
         }
 
         memory.Remembered = forgetting.Remembered;
+        nightJobs.Consolidated = forgetting.Consolidated; // A1652: the night consolidates
         inhabitants.UnsureOf = forgetting.IsUnsure;
         if (durability is not null)
         {
@@ -899,6 +937,7 @@ public sealed class SimulationHost
             Fire = fire,
             Digging = digging,
             Aging = agingSystem,
+            Activities = activities,
             FamilyView = new Family.FirstGenerationView(inhabitants, world.Calendar.TicksPerDay),
             Forgetting = forgetting,
             Durability = durability,
@@ -1280,6 +1319,9 @@ public sealed class SimulationHost
 
     /// <summary>Rain, drying and sun on the inhabitants' bodies (B5-11); null without body data or off islands.</summary>
     public BodySystem? Body { get; private init; }
+
+    /// <summary>A2405: counting activities, the life record and callings; null without the fields data's career block.</summary>
+    public ActivitiesSystem? Activities { get; private init; }
 
     /// <summary>A1816: the body's stores (stamina, health); null while the switch body.stores.enabled is off.</summary>
     public StoresSystem? Stores { get; private init; }

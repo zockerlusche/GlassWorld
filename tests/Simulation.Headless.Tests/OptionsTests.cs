@@ -8,6 +8,14 @@ public sealed class OptionsTests
     private static HeadlessOptions Parse(params string[] args) => HeadlessOptions.Parse(args, () => "content-dir");
 
     [Fact]
+    public void LoadTakesTheSaveGame()
+    {
+        Assert.Null(Parse().LoadPath);
+        var options = Parse("--load", "w.db", "--days", "2", "--save", "w.db");
+        Assert.Equal(("w.db", 2L, "w.db"), (options.LoadPath, options.Days, options.SavePath));
+    }
+
+    [Fact]
     public void DefaultsStayAsBefore()
     {
         var options = Parse();
@@ -82,6 +90,10 @@ public sealed class OptionsTests
     [InlineData("--speed", "-4")]
     [InlineData("--days")]
     [InlineData("--events", ",")]
+    [InlineData("--load")]
+    [InlineData("--load", "w.db", "--seed", "3")] // A1591: seed, preset and climate come from the save
+    [InlineData("--load", "w.db", "--preset", "island")]
+    [InlineData("--load", "w.db", "--climate", "temperate")]
     public void BadArgumentsAreRefused(params string[] args) =>
         Assert.ThrowsAny<Exception>(() => Parse(args));
 

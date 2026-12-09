@@ -23,15 +23,23 @@ Thanks for your interest! GlassWorld is an experiment; please keep changes small
 
 ## Checks before a pull request
 
-CI runs the same checks; running them locally saves a round trip.
+CI runs the same checks; running them locally saves a round trip. One command runs them all
+and ends with `CHECK_GREEN` (exit 0) or `CHECK_RED <step>` (exit 1):
 
 ```sh
-dotnet build && dotnet test && dotnet format --verify-no-changes
-uv run ruff check . && uv run ruff format --check .
-uv run pyright
-uv run pytest
-uv run python tools/licenses/check_licenses.py
+tools/check          # every step of the CI's dotnet and python jobs (Git Bash, Linux, macOS)
+tools/check --kurz   # short run, under 5 minutes: whitespace, build, core short suite, ruff, pyright, pytest
+tools/check --lang   # long smoke run (not in the CI): headless without AI, start_island, seeds 1/3/7,
+                     # 32 game days each, nobody neglected over the limit (~4 min; --seeds, --days)
+tools\check.cmd      # the same from cmd or PowerShell
+tools/check --list   # print the steps
 ```
+
+The steps mirror `.github/workflows/ci.yml` (a test keeps them in step); the Godot smoke run is
+not among them (`tools/godot-smoke.sh`, needs Godot).
+
+`--lang` catches what one CI day cannot: the rock niche trap (report D2861) went unseen for three
+weeks. Run it before merging changes to movement, needs, the map or the decider's rules.
 
 After changing a schema in `contracts/schemas/`, regenerate both sides and commit the result:
 

@@ -556,5 +556,11 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("water_shade")]
         public double WaterShade { get; set; } = default!;
 
+        /// <summary>
+        /// A2418 (Marcel is colour-blind): land in the preview is at least this much brighter (luma 0..255) than the brightest water there; darker ground (forest, swamp) is lifted, keeping its hue. Preview only, the game's ground is unchanged. Absent = no lift.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("min_land_contrast")]
+        public double? MinLandContrast { get; set; } = default!;
+
     }
 }

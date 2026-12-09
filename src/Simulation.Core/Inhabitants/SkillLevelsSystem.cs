@@ -44,6 +44,15 @@ public sealed class SkillLevelsSystem : IWorldSystem, IOptionalWorldState, ISkil
         _floorShare = settings.Retention is { } retention ? new Curve(retention.FloorShareByDays) : null;
     }
 
+    /// <summary>A2410: what a calling does (set by the host from the activities); null = nothing.</summary>
+    public GlassWorld.Contracts.CallingEffect? CallingEffect { get; set; }
+
+    /// <summary>A2410: whether the inhabitant has a calling whose field names this skill (set by the host); null = never.</summary>
+    public Func<string, string, bool>? HasCalling { get; set; }
+
+    /// <summary>A2410: whether another inhabitant with a calling in this skill is near the learner (set by the host); null = never.</summary>
+    public Func<string, string, double, bool>? MasterNear { get; set; }
+
     /// <inheritdoc/>
     public string Name => "skill_levels";
 
@@ -60,7 +69,10 @@ public sealed class SkillLevelsSystem : IWorldSystem, IOptionalWorldState, ISkil
     public double Level(string inhabitantId, string skillId)
     {
         var (start, _) = Drawn(inhabitantId, skillId);
-        return Math.Min(_settings.MaxLevel, start + _gains.GetValueOrDefault((inhabitantId, skillId)).Gain);
+        var level = Math.Min(_settings.MaxLevel, start + _gains.GetValueOrDefault((inhabitantId, skillId)).Gain);
+
+        // A2410: in the skill of its calling the level never falls below the data's base (it follows from the calling, no state).
+        return CallingEffect is { } effect && HasCalling?.Invoke(inhabitantId, skillId) == true ? Math.Max(level, Math.Min(_settings.MaxLevel, effect.Floor)) : level;
     }
 
     /// <summary>
@@ -87,6 +99,13 @@ public sealed class SkillLevelsSystem : IWorldSystem, IOptionalWorldState, ISkil
             // D1017 G2: below what it once could, practice counts more (relearning is faster) - only for the part of
             // the step that brings it back up to its peak; beyond the peak it counts as usual (review GW2 #407).
             var step = rule.Gain * talent;
+            if (CallingEffect is { } effect)
+            {
+                // A2410: learning faster in the skill of its calling, and next to one who has it as a calling.
+                step *= HasCalling?.Invoke(key.InhabitantId, key.Skill) == true ? effect.LearnFactor : 1.0;
+                step *= MasterNear?.Invoke(key.InhabitantId, key.Skill, effect.TeachRadiusM) == true ? effect.TeachFactor : 1.0;
+            }
+
             var gap = Math.Max(0, was.Peak - was.Gain);
             var factor = _settings.Retention?.RelearnFactor ?? 1.0;
             var added = gap <= 0 || factor <= 1 ? step

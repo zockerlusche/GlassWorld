@@ -1,0 +1,149 @@
+"""A2394: tools/check runs the same steps as the CI - a step added to ci.yml fails here until
+tools/check.py has it too; and a failing step ends the run red with its name."""
+
+from __future__ import annotations
+
+import importlib.util
+import io
+import re
+import subprocess
+import sys
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _check() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("tools_check", ROOT / "tools" / "check.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["tools_check"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _ci_commands() -> list[str]:
+    """Every one-line `run:` command and every line of a `run: |` block of the dotnet and
+    python jobs (the godot-smoke job needs Godot and is not a step)."""
+    text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    jobs = text.split("\n  godot-smoke:")[0]
+    commands: list[str] = []
+    block = False
+    for line in jobs.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("run: |"):
+            block = True
+            continue
+        if stripped.startswith("run:"):
+            block = False
+            commands.append(stripped.removeprefix("run:").strip())
+            continue
+        if block:
+            if stripped.startswith(("- ", "if:", "name:", "uses:", "with:")) or not stripped:
+                block = False
+            elif not stripped.startswith(("if ", "echo", "else", "fi")):
+                commands.append(stripped)
+    return [c for c in commands if not c.startswith(("if ", "echo "))]
+
+
+def _normal(command: str) -> str:
+    """python3/python/the interpreter path count as one; whitespace collapsed."""
+    command = re.sub(r"^\S*python(3)?(\.exe)?\b", "python", command)
+    return " ".join(command.split())
+
+
+def test_every_ci_step_is_a_step_of_the_full_run() -> None:
+    check = _check()
+    ours = {_normal(" ".join(s.command)) for s in check.full_steps()}
+    missing = [c for c in _ci_commands() if _normal(c) not in ours]
+    assert missing == [], f"ci.yml steps not in tools/check.py: {missing}"
+
+
+def test_a_failing_step_ends_red_with_its_name_and_a_passing_run_green() -> None:
+    check = _check()
+    py = sys.executable
+    out = io.StringIO()
+    steps = [
+        check.Step("first", [py, "-c", "pass"]),
+        check.Step("format", [py, "-c", "raise SystemExit(3)"]),
+        check.Step("never", [py, "-c", "pass"]),
+    ]
+    assert check.run(steps, "test", out) == 1
+    last = out.getvalue().strip().splitlines()[-1]
+    assert (
+        last.startswith("CHECK_RED format (exit 3")
+        and "never" not in out.getvalue().split("== ok")[-1]
+    )
+    green = io.StringIO()
+    assert check.run(steps[:1], "test", green) == 0
+    assert green.getvalue().strip().splitlines()[-1].startswith("CHECK_GREEN test")
+
+
+# A2416: the long smoke run (--lang) - a runner's summary as it prints it (start_island, seed 7,
+# 32 days on 8b4da32c: two inhabitants caught by a rock niche, report D2861).
+RED_RUN = """done  seed 7  days 32  inhabitants 4  ticks 46080  hash 25cf678d
+neglect  longest 331 h (limit 72 h)  fading 2
+requests  decisions 4405  jobs 0  conversations 0  rejected 0
+ACCEPTANCE_FAIL
+FINAL hash=25cf678d tick=46080
+"""
+GREEN_RUN = """done  seed 1  days 32  inhabitants 4  ticks 46080  hash 0a1b
+neglect  longest 9 h (limit 72 h)  fading 0
+ACCEPTANCE_OK
+FINAL hash=0a1b tick=46080
+"""
+
+
+def test_a_long_run_names_why_it_is_red() -> None:
+    check = _check()
+    assert check.long_reason(RED_RUN, 2) == "longest 331 h (limit 72 h) fading 2"
+    assert check.long_reason("save  w.db  hash after load DIFFERENT\nACCEPTANCE_FAIL", 2) == (
+        "hash after load DIFFERENT"
+    )
+    assert check.long_reason("error: boom\n", 1) == "exit 1: error: boom"
+
+
+def test_the_long_run_runs_every_seed_and_ends_red_with_seed_and_reason(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    check = _check()
+    seen: list[list[str]] = []
+
+    def fake(command: list[str]) -> subprocess.CompletedProcess[str]:
+        seen.append(command)
+        red = command[command.index("--seed") + 1] == "7"
+        return subprocess.CompletedProcess(
+            command, 2 if red else 0, RED_RUN if red else GREEN_RUN, ""
+        )
+
+    def built(build: object, env: object, out: object) -> int:
+        return 0  # the build step is not run here
+
+    monkeypatch.setattr(check, "build_headless", built)
+    out = io.StringIO()
+    assert check.run_long((1, 7), 32, out, fake) == 1
+    lines: list[str] = out.getvalue().strip().splitlines()
+    assert [c[c.index("--seed") + 1] for c in seen] == ["1", "7"]
+    assert all(c[c.index("--ai") + 1] == "mock" and "start_island" in c for c in seen)
+    assert any(ln.startswith("LANG seed=1 OK") for ln in lines)
+    assert any(ln.startswith("LANG seed=7 FAIL") for ln in lines)
+    assert lines[-1].startswith("CHECK_RED lang: seed 7 (longest 331 h (limit 72 h) fading 2)")
+    assert sum(ln.startswith("CHECK_") for ln in lines) == 1
+
+    green = io.StringIO()
+    assert check.run_long((1,), 32, green, fake) == 0
+    assert green.getvalue().strip().splitlines()[-1].startswith("CHECK_GREEN lang")
+
+
+def test_lang_lists_its_runs_and_refuses_bad_options(capsys: pytest.CaptureFixture[str]) -> None:
+    check = _check()
+    assert check.main(["--lang", "--seeds", "2,5", "--days", "4", "--list"]) == 0
+    listed = capsys.readouterr().out.splitlines()
+    assert listed[0].startswith(" 1. build headless")
+    assert "--seed 2 --days 4 --ai mock" in listed[1] and "--seed 5" in listed[2]
+    for bad in (["--lang", "--kurz"], ["--lang", "--seeds", "x"], ["--lang", "--days", "0"]):
+        with pytest.raises(SystemExit):
+            check.main(bad)

@@ -37,14 +37,16 @@ public sealed class OveruseTests
         Assert.Equal(version + 1, map.BareVersion);
         Assert.True(map.BareAt(map.CentreOf(places[0].X, places[0].Z)));
 
-        // Green again once everything has grown back and the data's hours have passed.
+        // Green again once everything has grown back and the data's hours have passed. A1501: the inhabitants live on
+        // meanwhile and may wear out cells of their own elsewhere (with drinking places on the stream banks they harvest
+        // other ground) - this cell is the one that must recover.
         var ticksPerHour = host.World.Calendar.Settings.TicksPerHour;
-        for (var day = 0; day < 120 && map.BareCells.Any(); day++)
+        for (var day = 0; day < 120 && map.BareCells.Contains(cell); day++)
         {
             host.World.Run(24 * ticksPerHour);
         }
 
-        Assert.Empty(map.BareCells);
+        Assert.DoesNotContain(cell, map.BareCells);
         Assert.True(map.BareVersion >= version + 2, "green again counts as a change");
 
         // A restored save game counts as a change too.

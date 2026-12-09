@@ -1,0 +1,70 @@
+{
+  "contract_version": "0.2",
+  "kind": "activity_field",
+  "entries": [
+    {
+      "id": "everyday",
+      "description": "Looking after oneself: eating, drinking, sleeping, moving about, dressing."
+    },
+    {
+      "id": "exploring",
+      "description": "Going to look: exploring, inspecting, climbing, sailing."
+    },
+    {
+      "id": "gathering",
+      "description": "Finding and taking what can be used, also from the ground."
+    },
+    {
+      "id": "fire",
+      "description": "Tending fire and working with heat."
+    },
+    {
+      "id": "preparing",
+      "description": "Getting materials ready: soaking, drying, grinding, mixing."
+    },
+    {
+      "id": "cutting",
+      "description": "Cutting, splitting, felling and striking hard things."
+    },
+    {
+      "id": "shaping",
+      "description": "Giving a soft or hard mass a form by hand."
+    },
+    {
+      "id": "fibres",
+      "description": "Braiding and binding what is long and supple."
+    },
+    {
+      "id": "building",
+      "description": "Putting things together so that they stand, and the choices on the way."
+    },
+    {
+      "id": "trying",
+      "description": "Trying things together to see what comes of it."
+    },
+    {
+      "id": "teaching",
+      "description": "Passing on what one knows: showing, teaching, warning."
+    },
+    {
+      "id": "writing",
+      "description": "Putting knowledge into marks and reading them."
+    },
+    {
+      "id": "togetherness",
+      "description": "Being with others: talking, asking, courting, quarrelling, making up."
+    },
+    {
+      "id": "caring",
+      "description": "Looking after another inhabitant."
+    },
+    {
+      "id": "arts",
+      "description": "Making something for the joy of others: singing, dancing, painting."
+    },
+    {
+      "id": "customs",
+      "description": "What a group does together around life and death, names and places."
+    }
+  ]
+}

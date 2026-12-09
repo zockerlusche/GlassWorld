@@ -291,6 +291,12 @@ public partial class MainMenu : CanvasLayer
         // A1833 (B2805 'Erweitert'): the island's terrain and how things lie on it.
         var terrain = Options((data.Options.Terrains ?? []).Select(t => t.Id), "ui.new_world.terrain.", data.Options.DefaultTerrain ?? "hilly");
         var distribution = Options((data.Options.Distributions ?? []).Select(t => t.Id), "ui.new_world.distribution.", data.Options.DefaultDistribution ?? "normal");
+
+        // A1773 (B2805 'Erweitert'): the further controls (springs, lakes and swamp, forest and meadow, tides, neighbours),
+        // one row each, from the data.
+        var extended = (data.Options.Extended ?? [])
+            .Select(c => (c.Id, Button: Options(c.Options.Select(o => o.Id), "ui.new_world." + c.Id + ".", c.Default)))
+            .ToList();
         var pairs = Options((data.Options.StartPairs ?? []).Select(p => "pairs_" + p.ToString(CultureInfo.InvariantCulture)), "ui.new_world.start_pairs.", "pairs_" + (data.Options.DefaultStartPairs ?? 2).ToString(CultureInfo.InvariantCulture));
         var favor = new OptionButton();
         foreach (var option in data.Favor.StartOptions)
@@ -314,7 +320,7 @@ public partial class MainMenu : CanvasLayer
             var (ok, value) = NewWorldModel.ParseSeed(seed.Text);
             updating = true;
             code.Text = ok && value is { } s
-                ? WorldCode.Encode(new WorldStart(s, size.GetItemMetadata(size.Selected).AsString(), climate.GetItemMetadata(climate.Selected).AsString(), favor.GetItemMetadata(favor.Selected).AsInt32()), data.Options, data.Favor)
+                ? WorldCode.Encode(new WorldStart(s, size.GetItemMetadata(size.Selected).AsString(), climate.GetItemMetadata(climate.Selected).AsString(), favor.GetItemMetadata(favor.Selected).AsInt32(), SelectedId(resources), SelectedPairs(pairs), SelectedId(terrain), SelectedId(distribution)), data.Options, data.Favor)
                 : string.Empty;
             updating = false;
         }
@@ -332,6 +338,26 @@ public partial class MainMenu : CanvasLayer
             Select(size, start.Size);
             Select(climate, start.Climate);
             Select(favor, start.StartFavor);
+            if (start.Resources is { } r)
+            {
+                Select(resources, r);
+            }
+
+            if (start.StartPairs is { } p)
+            {
+                Select(pairs, "pairs_" + p.ToString(CultureInfo.InvariantCulture));
+            }
+
+            if (start.Terrain is { } t)
+            {
+                Select(terrain, t);
+            }
+
+            if (start.Distribution is { } d)
+            {
+                Select(distribution, d);
+            }
+
             updating = false;
             ShowCode();
         }
@@ -390,6 +416,11 @@ public partial class MainMenu : CanvasLayer
         if (distribution.ItemCount > 0)
         {
             Row(advancedRows, "ui.new_world.distribution", distribution);
+        }
+
+        foreach (var (id, button) in extended)
+        {
+            Row(advancedRows, "ui.new_world." + id, button);
         }
 
         // A1774 (B2805): design the start inhabitants or leave them to the seed - in a window of its own.
@@ -499,6 +530,10 @@ public partial class MainMenu : CanvasLayer
             }
         }
 
+        resources.ItemSelected += _ => ShowCode();
+        pairs.ItemSelected += _ => ShowCode();
+        terrain.ItemSelected += _ => ShowCode();
+        distribution.ItemSelected += _ => ShowCode();
         seed.TextChanged += _ => Changed();
         code.TextChanged += _ => Changed();
         size.ItemSelected += _ => Changed();
@@ -506,6 +541,10 @@ public partial class MainMenu : CanvasLayer
         pairs.ItemSelected += _ => Changed();
         terrain.ItemSelected += _ => Changed();
         distribution.ItemSelected += _ => Changed();
+        foreach (var (_, button) in extended)
+        {
+            button.ItemSelected += _ => Changed();
+        }
         window.AddAction("ui.common.cancel").Pressed += window.Close;
         window.AddAction("ui.new_world.create").Pressed += () =>
         {
@@ -536,7 +575,8 @@ public partial class MainMenu : CanvasLayer
                 pairs.ItemCount > 0 ? int.Parse(pairs.GetItemMetadata(pairs.Selected).AsString()["pairs_".Length..], CultureInfo.InvariantCulture) : null,
                 terrain.ItemCount > 0 ? terrain.GetItemMetadata(terrain.Selected).AsString() : null,
                 distribution.ItemCount > 0 ? distribution.GetItemMetadata(distribution.Selected).AsString() : null,
-                designed);
+                designed,
+                extended.Count > 0 ? extended.ToDictionary(e => e.Id, e => e.Button.GetItemMetadata(e.Button.Selected).AsString(), StringComparer.Ordinal) : null);
         name.CallDeferred(Control.MethodName.GrabFocus);
         return window;
     }
@@ -653,6 +693,13 @@ public partial class MainMenu : CanvasLayer
         return window;
     }
 
+    /// <summary>A1854: the selected option id, or null when the data has no such options.</summary>
+    private static string? SelectedId(OptionButton options) => options.ItemCount > 0 ? options.GetItemMetadata(options.Selected).AsString() : null;
+
+    /// <summary>A1854: the selected number of start pairs (items carry "pairs_N"), or null.</summary>
+    private static int? SelectedPairs(OptionButton pairs) =>
+        pairs.ItemCount > 0 ? int.Parse(pairs.GetItemMetadata(pairs.Selected).AsString()["pairs_".Length..], CultureInfo.InvariantCulture) : null;
+
     /// <summary>Builds the list of saved worlds (also for the layout check).</summary>
     public static GwWindow WorldsWindow(MenuData data, UiStyle style, Action<WorldMeta> load)
     {
@@ -687,8 +734,11 @@ public partial class MainMenu : CanvasLayer
             // Unknown values (older worlds, edited files) give a calm message instead of nothing.
             try
             {
-                var seed = Simulation.Data.SaveGameStore.Load(data.Worlds.SavePath(world.Id)).Seed;
-                DisplayServer.ClipboardSet(WorldCode.Encode(new WorldStart(seed, world.Size, world.Climate, world.StartFavor), data.Options, data.Favor));
+                var state = Simulation.Data.SaveGameStore.Load(data.Worlds.SavePath(world.Id));
+
+                // A1854 (review GW2 #605): the world's own resources, pairs, terrain and distribution from its specification.
+                var spec = state.Spec;
+                DisplayServer.ClipboardSet(WorldCode.Encode(new WorldStart(state.Seed, world.Size, world.Climate, world.StartFavor, spec?.Resources, spec?.StartPairs, spec?.Terrain, spec?.Distribution), data.Options, data.Favor));
                 copyProblem.Visible = false;
             }
             catch (Exception e) when (e is ArgumentException or InvalidDataException or IOException or Microsoft.Data.Sqlite.SqliteException)

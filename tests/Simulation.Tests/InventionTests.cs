@@ -329,6 +329,22 @@ public sealed class InventionTests : IDisposable
     }
 
     [Fact]
+    public void AnInventedDiggingToolCarriesWhatDiggingAsksFor()
+    {
+        // A1533 (D711 section 6, B3048): digging deeper needs a held thing with the digging data's tool property, but no
+        // base function granted it and material_transfer does not carry it (it is form, not stuff) - nobody could dig past
+        // what bare hands reach: no ore, no deep clay, no well. The base function dig grants exactly that property.
+        var rules = Content.Value.Inventions;
+        var invention = Result([]).Invention!;
+        invention.BaseFunction = "dig";
+        Assert.Contains(Content.Value.Digging!.ToolProperty, rules.PropertiesOf(invention));
+
+        // No other function gives it (a plain tool stays a tool).
+        Assert.All(rules.BaseFunctions.Where(f => f.Key != "dig"), f => Assert.False(f.Value.Contains(Content.Value.Digging!.ToolProperty), f.Key));
+        Assert.DoesNotContain(Content.Value.Digging!.ToolProperty, rules.Settings.MaterialTransfer ?? []);
+    }
+
+    [Fact]
     public void FoodComesOnlyFromMaterialsAndPoisonStaysPoison()
     {
         // D1096 #1: the process physics' no_new / never_remove hold for inventions too - the world knows the truth.
