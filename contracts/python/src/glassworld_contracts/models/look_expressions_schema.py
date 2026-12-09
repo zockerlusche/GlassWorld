@@ -46,33 +46,6 @@ class Face(StrEnum):
     surprised = 'surprised'
 
 
-class Expression(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    id: str = Field(..., pattern='^[a-z][a-z0-9_]*$')
-    face: Face | None = Field(
-        None, description='Face of the figure while it shows; missing = neutral.'
-    )
-    gesture: str | None = Field(
-        None,
-        description="Id of a gesture of look figures 'gestures'; missing = none.",
-        pattern='^[a-z][a-z0-9_]*$',
-    )
-    seconds: float | None = Field(
-        None,
-        description="How long an event's expression shows (real seconds); moods and needs show while they last.",
-        gt=0.0,
-        le=30.0,
-    )
-    look_s: float | None = Field(
-        None,
-        description='A1542: as the expression starts, the figure looks to the player (the camera) for these real seconds - standing it turns to it (a knock at the glass); missing = it does not.',
-        gt=0.0,
-        le=30.0,
-    )
-
-
 class EventExpression(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -122,6 +95,70 @@ class NeedExpression(BaseModel):
     )
     at_most: float = Field(..., ge=0.0, le=1.0)
     expression: str = Field(..., pattern='^[a-z][a-z0-9_]*$')
+
+
+type Stage = Annotated[str, Field(..., pattern='^[a-z][a-z0-9_]*$')]
+
+
+class ExpressionAge(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    stages: list[Stage] = Field(
+        ...,
+        description='Life stages (vocabulary life_stages) this variant is for.',
+        min_length=1,
+    )
+    face: Face | None = Field(
+        None, description='Face of the figure while it shows; missing = neutral.'
+    )
+    gesture: str | None = Field(
+        None,
+        description="Id of a gesture of look figures 'gestures'; missing = none.",
+        pattern='^[a-z][a-z0-9_]*$',
+    )
+    clip: str | None = Field(
+        None,
+        description='Id of a clip of animation/library.json the figure plays while it shows, standing idle (a hop, sitting sadly); missing = none.',
+        pattern='^[a-z][a-z0-9_]*$',
+    )
+    seconds: float | None = Field(
+        None,
+        description="How long an event's expression shows (real seconds); moods and needs show while they last.",
+        gt=0.0,
+        le=30.0,
+    )
+
+
+class Expression(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., pattern='^[a-z][a-z0-9_]*$')
+    face: Face | None = Field(
+        None, description='Face of the figure while it shows; missing = neutral.'
+    )
+    gesture: str | None = Field(
+        None,
+        description="Id of a gesture of look figures 'gestures'; missing = none.",
+        pattern='^[a-z][a-z0-9_]*$',
+    )
+    seconds: float | None = Field(
+        None,
+        description="How long an event's expression shows (real seconds); moods and needs show while they last.",
+        gt=0.0,
+        le=30.0,
+    )
+    look_s: float | None = Field(
+        None,
+        description='A1542: as the expression starts, the figure looks to the player (the camera) for these real seconds - standing it turns to it (a knock at the glass); missing = it does not.',
+        gt=0.0,
+        le=30.0,
+    )
+    ages: list[ExpressionAge] | None = Field(
+        None,
+        description="A2784 (B2541 point 2): the expression by age - the first entry naming the inhabitant's life stage replaces face, gesture and seconds where it names them, and may add a body clip (children hop for joy, elders clap calmly). Missing = the same for every age.",
+    )
 
 
 class LookExpressions(BaseModel):
