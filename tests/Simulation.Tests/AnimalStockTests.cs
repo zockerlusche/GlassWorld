@@ -131,4 +131,24 @@ public sealed class AnimalStockTests : IDisposable
 
         stock.Advance(host.World);
     }
+
+    [Fact]
+    public void AnimalDataThatSpeakOfKillingOrDeadAnimalsAreRefusedAtLoad()
+    {
+        // A2802 (B2481, B2536): no killing, no dead animals' products - checked with the one word list of the content guard.
+        var content = Path.Combine(TestData.Root, "content");
+        var guard = GlassWorld.Simulation.Safety.TextGuard.FromJson(File.ReadAllText(Path.Combine(content, "safety", "rules.json")));
+        var bad = System.Text.Json.Nodes.JsonNode.Parse("""{ "species": [ { "id": "deer", "yields": "kadaver" }, { "id": "goat", "kill_chance": 1 } ] }""");
+        var problems = GlassWorld.Simulation.Content.ContentSet.AnimalDataProblems(bad, guard, "test.json");
+        Assert.Equal(2, problems.Count);
+        Assert.Contains(problems, p => p.Contains("kadaver", StringComparison.Ordinal));
+        Assert.Contains(problems, p => p.Contains("kill_chance", StringComparison.Ordinal));
+
+        // The real animal data pass, and with them the whole content loads.
+        foreach (var file in new[] { "nature/animals.json", "nature/settings.json", "fauna/ambient.json", "sound/animals.json" })
+        {
+            var data = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(content, file)));
+            Assert.Empty(GlassWorld.Simulation.Content.ContentSet.AnimalDataProblems(data, guard, file));
+        }
+    }
 }
