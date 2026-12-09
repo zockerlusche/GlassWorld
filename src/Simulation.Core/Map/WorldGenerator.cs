@@ -102,7 +102,8 @@ public static partial class WorldGenerator
     /// <param name="startPairs">A1770 (B2805): pairs of start places; null = the preset's.</param>
     /// <param name="terrainFactor">A1833 (B2805 'Erweitert'): factor on the height noise (flat below 1, mountainous above).</param>
     /// <param name="clusterFactor">A1833 (B2805 'Erweitert'): factor on every spawn rule's group size (scattered below 1, clustered above).</param>
-    public static GeneratedIsland Generate(WorldGenContent content, ObjectCatalog catalog, string presetId, ulong seed, int? gridCells = null, double resourceFactor = 1.0, int? startPairs = null, double terrainFactor = 1.0, double clusterFactor = 1.0)
+    /// <param name="tweaks">A1773 (B2805 'Erweitert'): springs, lakes and swamp, forest and meadow, tides, neighbours; null = none.</param>
+    public static GeneratedIsland Generate(WorldGenContent content, ObjectCatalog catalog, string presetId, ulong seed, int? gridCells = null, double resourceFactor = 1.0, int? startPairs = null, double terrainFactor = 1.0, double clusterFactor = 1.0, WorldTweaks? tweaks = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(catalog);
@@ -111,14 +112,16 @@ public static partial class WorldGenerator
             throw new ArgumentException($"unknown world preset '{presetId}'", nameof(presetId));
         }
 
-        preset = Shaped(Paired(Sized(preset, gridCells), startPairs), terrainFactor);
+        tweaks ??= WorldTweaks.None;
+        preset = tweaks.Apply(Shaped(Paired(Sized(preset, gridCells), startPairs), terrainFactor));
         var spawns = Grouped(Rich(content.Spawns, resourceFactor), clusterFactor);
+        var biomes = tweaks.Apply(content.Biomes);
 
         GeneratedIsland? last = null;
         for (var attempt = 1; attempt <= preset.Start.MaxAttempts; attempt++)
         {
             var attemptSeed = attempt == 1 ? seed : Mix(seed ^ Mix((ulong)attempt));
-            last = Attempt(content, spawns, catalog, preset, seed, attemptSeed, attempt);
+            last = Attempt(content, biomes, spawns, catalog, preset, seed, attemptSeed, attempt);
             if (last.Passed)
             {
                 return last;
@@ -231,13 +234,13 @@ public static partial class WorldGenerator
         return copy;
     }
 
-    private static GeneratedIsland Attempt(WorldGenContent content, SpawnTable spawns, ObjectCatalog catalog, WorldPreset preset, ulong seed, ulong attemptSeed, int attempt)
+    private static GeneratedIsland Attempt(WorldGenContent content, BiomeTable biomes, SpawnTable spawns, ObjectCatalog catalog, WorldPreset preset, ulong seed, ulong attemptSeed, int attempt)
     {
         var grid = preset.Grid;
         int w = grid.WidthCells, d = grid.DepthCells;
         var sea = preset.Terrain.SeaLevel;
         var heights = Heights(preset, attemptSeed);
-        var cliffs = Terraces(preset, heights, w, d, attemptSeed, RockHeight(content.Biomes, preset.Caves.CliffBiome));
+        var cliffs = Terraces(preset, heights, w, d, attemptSeed, RockHeight(biomes, preset.Caves.CliffBiome));
         Rocks(preset, heights, w, d, Stream(attemptSeed, "worldgen/rocks"));
 
         var water = new WaterKind[w * d];
@@ -268,8 +271,8 @@ public static partial class WorldGenerator
             {
                 var i = (z * w) + x;
                 var temperature = preset.Climate.BaseTemperatureTenthC - (preset.Climate.TemperatureDropPer100Height * Math.Max(0, heights[i] - sea) / 100);
-                biomeOf[i] = Biome(content.Biomes, biomeIds, heights[i] - sea, Slope(heights, w, d, x, z), water[i], depth[i], moisture[i], temperature);
-                walk[i] = WalkCost(preset, content.Biomes, biomeIds[biomeOf[i]], heights, water, depth, w, d, x, z);
+                biomeOf[i] = Biome(biomes, biomeIds, heights[i] - sea, Slope(heights, w, d, x, z), water[i], depth[i], moisture[i], temperature);
+                walk[i] = WalkCost(preset, biomes, biomeIds[biomeOf[i]], heights, water, depth, w, d, x, z);
                 builder.Set(x, z, new MapCell(heights[i], water[i], depth[i], flow[i], moisture[i], temperature, biomeOf[i], walk[i]));
             }
         }
@@ -310,7 +313,7 @@ public static partial class WorldGenerator
 
         // The biomes an island must have are data (D763 Z9, TL #22107; today every biome of the table).
         var presentIds = biomeIds.Where((_, k) => present[k]).ToHashSet(StringComparer.Ordinal);
-        var required = content.Biomes.RequiredBiomes.All(presentIds.Contains);
+        var required = biomes.RequiredBiomes.All(presentIds.Contains);
         var passed = starts.Count == preset.Start.Pairs * 2 && check.All(c => c.Passed || c.ReportOnly) && Connected(map, starts) && required;
         objects.Sort((a, b) => (a.Z, a.X, string.CompareOrdinal(a.TypeId, b.TypeId)).CompareTo((b.Z, b.X, 0)));
         return new GeneratedIsland(preset.Id, preset.GeneratorVersion, seed, attempt, passed, map, objects, starts, neighbours, check, cliffs);
