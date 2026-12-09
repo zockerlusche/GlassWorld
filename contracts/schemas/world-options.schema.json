@@ -261,12 +261,6 @@
           "minimum": -200,
           "maximum": 200
         },
-        "forest_moisture_shift": {
-          "description": "Shift of the moisture forest needs (biome rule 'forest' min_moisture_permille): below 0 more forest, above 0 more meadow.",
-          "type": "integer",
-          "minimum": -200,
-          "maximum": 200
-        },
         "tide_factor": {
           "description": "Factor on the tide amplitude (tides.amplitude); 0 = no tides.",
           "type": "number",
@@ -278,6 +272,40 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 4
+        },
+        "moisture_shifts": {
+          "description": "Shifts of the moisture a biome rule needs (biome rules of content/world/biomes.json min_moisture_permille): below 0 more of that biome, above 0 less. The data name the biome (review GWTL #634).",
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/MoistureShift"
+          }
+        },
+        "animal_factor": {
+          "description": "Factor on every animal species' stock limit per biome (content/nature/animals.json cap_per_biome, so also its start stock) - also for the running world.",
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 2.0
+        }
+      }
+    },
+    "MoistureShift": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "biome",
+        "permille"
+      ],
+      "properties": {
+        "biome": {
+          "description": "Biome id (vocabulary biome).",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "permille": {
+          "type": "integer",
+          "minimum": -200,
+          "maximum": 200
         }
       }
     }

@@ -4,21 +4,25 @@
   "expressions": [
     {
       "id": "cheer",
+      "ages": [{ "stages": ["child"], "clip": "spin" }, { "stages": ["elder"], "gesture": "hands_together" }],
       "face": "smile",
       "gesture": "arms_up",
       "seconds": 2.5
     },
     {
       "id": "glad",
+      "ages": [{ "stages": ["child"], "clip": "spin" }],
       "face": "smile",
       "seconds": 3
     },
     {
       "id": "sad",
+      "ages": [{ "stages": ["child"], "clip": "sit_sad" }],
       "face": "sad"
     },
     {
       "id": "afraid",
+      "ages": [{ "stages": ["child"], "clip": "back_away" }],
       "face": "surprised"
     },
     {

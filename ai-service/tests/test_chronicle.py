@@ -112,7 +112,7 @@ def test_no_passing_answer_is_no_narrative(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_the_service_answers_the_chronicle_kind_at_night(settings: Settings) -> None:
-    assert (settings.chronicle_prompt, settings.chronicle_prompt_version) == ("chronicle/day", 1)
+    assert (settings.chronicle_prompt, settings.chronicle_prompt_version) == ("chronicle/day", 3)
     night = json.loads((REPO / "content/hardware/night.json").read_text("utf-8"))
     plan = next(k for k in night["kinds"] if k["kind"] == "chronicle")
     assert plan["when"] == "night"  # B8 R10: written in the computing night
