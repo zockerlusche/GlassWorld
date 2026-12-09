@@ -16,8 +16,11 @@ What the graph assumes (it is a check of the data, not a simulation):
   ``heat_min`` is a reachable heat level. Its result is the first input with the added and
   removed properties. The tech level of a rule is not a gate here: a tech level counts as
   reachable when a rule of that level can fire and all levels before it are reachable.
-- Heat levels have no source in the data yet (no data says which thing gives which heat), so
-  none is reachable; ``Sources.heat_levels`` is the place where that will plug in.
+- Heat levels come from the data as the core reads them (A1533): a reachable type with a
+  ``heat_level`` param burns at that level, its embers give ``fire/settings.json``
+  ``course.embers_heat_level``, and a ``processes/rules.json`` ``heat_raise`` lifts it when
+  its ``properties_near`` are reachable. ``Sources.heat_levels`` adds levels an island offers
+  without any burning thing.
 
 Run ``python -m glassworld_contracts.reachability [content directory]`` for a Markdown report.
 """
@@ -97,10 +100,17 @@ def sources(content: Path, preset_file: Path) -> Sources:
 
 def analyse(content: Path, start: Sources) -> Reach:
     """The closure of the rules over what the preset offers, and what stays out of reach."""
-    catalog = {
-        str(t["id"]): frozenset(cast(list[str], t["properties"]))
+    catalog_types = [
+        cast(dict[str, Any], t)
         for path in sorted((content / "objects").glob("*.json"))
         for t in json.loads(path.read_text(encoding="utf-8"))["types"]
+    ]
+    catalog = {str(t["id"]): frozenset(cast(list[str], t["properties"])) for t in catalog_types}
+    # A1533: what burns at which heat level (the fire type's heat_level param, B2700).
+    burns_at = {
+        str(t["id"]): str(t["params"]["heat_level"])
+        for t in catalog_types
+        if isinstance(t.get("params"), dict) and t["params"].get("heat_level") is not None
     }
     combinations = [
         cast(dict[str, Any], rule)
@@ -109,15 +119,19 @@ def analyse(content: Path, start: Sources) -> Reach:
     ]
     # B5-10: a fire that burns down leaves its remains (content/fire/settings.json).
     fire_path = content / "fire/settings.json"
-    remains = (
-        cast(
-            list[dict[str, str]],
-            json.loads(fire_path.read_text(encoding="utf-8")).get("remains", []),
-        )
+    fire_data = (
+        cast(dict[str, Any], json.loads(fire_path.read_text(encoding="utf-8")))
         if fire_path.exists()
-        else []
+        else {}
     )
+    remains = cast(list[dict[str, str]], fire_data.get("remains", []))
+    # B2736: a fire burning down gives the embers' heat level.
+    course = cast(dict[str, Any], fire_data.get("course") or {})
+    embers = course.get("embers_heat_level")
     process_data = _load(content, "processes/rules.json")
+    # A1579: an enclosing hollow near a fire makes it an oven, air drawn through it a furnace.
+    raises = cast(list[dict[str, Any]], process_data.get("heat_raise") or [])
+    implied = set(cast(list[str], _load(content, "invention/settings.json")["implied_properties"]))
     processes = cast(list[dict[str, Any]], process_data["rules"])
     heat_order = [str(h) for h in process_data["heat_levels"]]
     tech_order = _ids(content, "tech_levels")
@@ -134,9 +148,25 @@ def analyse(content: Path, start: Sources) -> Reach:
     things: set[Thing] = {catalog[t] for t in types}
     fired_combinations: set[str] = set()
     fired_processes: set[str] = set()
+    heat: set[str] = set(start.heat_levels)
     changed = True
     while changed:
         changed = False
+        # A1533: the heat of what can burn now, its embers and the raises (as the core reads them).
+        burning = {burns_at[t] for t in types if t in burns_at}
+        offered = set(burning)
+        if burning and embers is not None:
+            offered.add(str(embers))
+        if burning:
+            have = {p for thing in things for p in thing} | implied
+            offered |= {
+                str(r["raises_to"])
+                for r in raises
+                if set(cast(list[str], r["properties_near"])) <= have
+            }
+        if not offered <= heat:
+            heat |= offered
+            changed = True
         for rule in combinations:
             slots = cast(list[dict[str, Any]], rule["inputs"])
             if all(any(set(slot["properties"]) <= thing for thing in things) for slot in slots):
@@ -147,8 +177,8 @@ def analyse(content: Path, start: Sources) -> Reach:
                         things.add(catalog[created])
                         changed = True
         for rule in processes:
-            heat = rule["heat_min"]
-            if heat is not None and not _heat_reached(str(heat), start.heat_levels, heat_order):
+            needs = rule["heat_min"]
+            if needs is not None and not _heat_reached(str(needs), frozenset(heat), heat_order):
                 continue
             inputs = cast(list[dict[str, Any]], rule["inputs"])
             if not all(any(_fits(thing, slot) for thing in things) for slot in inputs):
@@ -194,8 +224,7 @@ def analyse(content: Path, start: Sources) -> Reach:
     properties: set[str] = {p for thing in things for p in thing}
     # Properties an invention carries by the data count as reachable
     # (content/invention/settings.json, implied_properties).
-    invention = _load(content, "invention/settings.json")
-    properties |= set(cast(list[str], invention["implied_properties"]))
+    properties |= implied
 
     tech: list[str] = []
     for level in tech_order:
@@ -214,7 +243,7 @@ def analyse(content: Path, start: Sources) -> Reach:
     gaps += [f"combination:{r['id']}" for r in combinations if r["id"] not in fired_combinations]
     gaps += [f"process:{r['id']}" for r in processes if r["id"] not in fired_processes]
     gaps += [f"property:{p}" for p in _ids(content, "properties") if p not in properties]
-    gaps += [f"heat:{h}" for h in heat_order if not _heat_reached(h, start.heat_levels, heat_order)]
+    gaps += [f"heat:{h}" for h in heat_order if not _heat_reached(h, frozenset(heat), heat_order)]
     gaps += [f"tech:{level}" for level in tech_order if level not in tech]
     gaps += [f"goal:{g['id']}" for g in settings["goals"] if g["id"] not in goals]
     return Reach(
@@ -225,7 +254,7 @@ def analyse(content: Path, start: Sources) -> Reach:
         processes=frozenset(fired_processes),
         properties=frozenset(properties),
         heat_levels=frozenset(
-            h for h in heat_order if _heat_reached(h, start.heat_levels, heat_order)
+            h for h in heat_order if _heat_reached(h, frozenset(heat), heat_order)
         ),
         tech_levels=tuple(tech),
         goals=frozenset(goals),
