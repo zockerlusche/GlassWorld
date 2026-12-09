@@ -460,6 +460,14 @@ public sealed class SimulationHost
         if (map is not null)
         {
             player.Reachable = to => inhabitants.All.Any(i => map.Connected(i.Position, to));
+
+            // A2841 (D3723 B8): off the map, or on water now - a sea cell only while the tide covers it (as for the body).
+            player.GroundAt = at => map.CellOf(at) is not { } cell
+                ? Simulation.Player.PlaceGround.OffMap
+                : map.Map.Cell(cell.X, cell.Z) is { Water: not WaterKind.None } water
+                    && (water.Water != WaterKind.Salt || map.Tides is not { Active: true } tides || water.WaterDepth + tides.LevelUnitsAt(world.Tick) > 0)
+                    ? Simulation.Player.PlaceGround.Water
+                    : Simulation.Player.PlaceGround.Land;
         }
         decisions.RegisterCommand(Simulation.Player.PlayerSystem.StartFavorCommand, player.CheckStartFavor, player.ApplyStartFavor);
 
@@ -938,6 +946,7 @@ public sealed class SimulationHost
             Digging = digging,
             Aging = agingSystem,
             Activities = activities,
+            WeatherWish = weatherIntervention,
             FamilyView = new Family.FirstGenerationView(inhabitants, world.Calendar.TicksPerDay),
             Forgetting = forgetting,
             Durability = durability,
@@ -1319,6 +1328,9 @@ public sealed class SimulationHost
 
     /// <summary>Rain, drying and sun on the inhabitants' bodies (B5-11); null without body data or off islands.</summary>
     public BodySystem? Body { get; private init; }
+
+    /// <summary>A2841 (D3723 B12): the player's weather wish as the core checks it (the screen asks it).</summary>
+    public Simulation.Player.WeatherIntervention? WeatherWish { get; private init; }
 
     /// <summary>A2405: counting activities, the life record and callings; null without the fields data's career block.</summary>
     public ActivitiesSystem? Activities { get; private init; }

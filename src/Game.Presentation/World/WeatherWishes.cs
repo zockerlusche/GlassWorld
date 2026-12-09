@@ -20,25 +20,22 @@ public sealed record WeatherWish(string Weather, bool Current, string? Reason)
 /// </summary>
 public static class WeatherWishes
 {
-    /// <summary>The favour intervention of a weather wish (content/player/favor.json).</summary>
-    public const string Intervention = "weather";
+    /// <summary>The favour intervention of a weather wish - the core's (A2841, D3723 B12: defined once).</summary>
+    public const string Intervention = WeatherIntervention.Intervention;
 
-    /// <summary>The weathers to wish, or none in a world without weather.</summary>
+    /// <summary>
+    /// The weathers to wish, or none in a world without weather - each with the core's own answer to the wish (A2841,
+    /// D3723 B12: <c>WeatherIntervention.Check</c>), so the screen never judges otherwise than the core.
+    /// </summary>
     public static IReadOnlyList<WeatherWish> For(SimulationHost host)
     {
         ArgumentNullException.ThrowIfNull(host);
-        if (host.WeatherSystem is not { } weather)
+        if (host.WeatherSystem is not { } weather || host.WeatherWish is not { } core)
         {
             return [];
         }
 
-        var affordable = host.Player.CanAfford(Intervention);
-        return [.. weather.Weathers.Select(id =>
-        {
-            var current = string.Equals(id, weather.Current, StringComparison.Ordinal);
-            var reason = current ? WeatherIntervention.ReasonUnchanged : affordable ? null : PlayerSystem.ReasonNoFavor;
-            return new WeatherWish(id, current, reason);
-        })];
+        return [.. weather.Weathers.Select(id => new WeatherWish(id, string.Equals(id, weather.Current, StringComparison.Ordinal), core.Check(Command(id)).ReasonKey))];
     }
 
     /// <summary>The command that wishes this weather.</summary>

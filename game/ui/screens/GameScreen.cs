@@ -1187,10 +1187,21 @@ public partial class GameScreen : CanvasLayer
             return "favour not shown";
         }
 
-        // A free spot well away from every inhabitant.
-        var x = host.Inhabitants.All.Max(i => i.Position.X) + 10;
-        var z = host.Inhabitants.All.Max(i => i.Position.Z) + 10;
+        // A free spot the core takes (A2841: dry land, reachable, away from everyone) - looked for around the first inhabitant.
         var type = host.Content.Objects.TypeIds.First();
+        var near = host.Inhabitants.All.First().Position;
+        var (x, z) = (near.X + 10, near.Z + 10);
+        for (var r = 3; r < 60; r++)
+        {
+            var a = r * 0.7;
+            var probe = new Simulation.Decisions.PlayerCommand(Simulation.Player.PlayerSystem.PlaceGift, null) { TypeId = type, X = near.X + (r * Math.Cos(a)), Z = near.Z + (r * Math.Sin(a)) };
+            if (host.Player.Check(probe).Accepted)
+            {
+                (x, z) = (probe.X!.Value, probe.Z!.Value);
+                break;
+            }
+        }
+
         if (!PlaceGift(type, x, z))
         {
             return "the core refused a gift on a free spot";

@@ -73,3 +73,7 @@ class GiftRules(BaseModel):
         max_length=8,
         min_length=1,
     )
+    on_water: bool | None = Field(
+        None,
+        description='A2841 (D3723 B8): whether a gift (or a thing the hand moves) may be put on water - a lake, a stream, a swamp, or the sea while the tide covers the spot. false = refused with msg.gift.on_water; a spot off the map is always refused (msg.gift.off_island). Absent = false.',
+    )

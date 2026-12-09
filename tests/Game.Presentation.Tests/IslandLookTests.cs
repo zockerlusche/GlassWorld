@@ -166,14 +166,8 @@ public sealed class IslandLookTests
         }
 
         var map = builder.Build();
-        Assert.Equal(GiftSpot.OnWater, GiftSpot.Refusal(map, 1, 0.5, 2.5, 1.0, 2.0));
-        Assert.Equal(GiftSpot.OnWater, GiftSpot.Refusal(map, 1, 1.5, 2.5, 2.6, 2.0));
-        Assert.Null(GiftSpot.Refusal(map, 1, 2.5, 2.5, 3.0, 2.0));
-        Assert.Equal(GiftSpot.OffIsland, GiftSpot.Refusal(map, 1, -0.5, 2.5, 3.0, 2.0));
-        Assert.Equal(GiftSpot.OffIsland, GiftSpot.Refusal(map, 1, 2.5, 4.2, 3.0, 2.0));
-
-        // Dry land below the sea surface (a dip at the coast) counts as water too.
-        Assert.Equal(GiftSpot.OnWater, GiftSpot.Refusal(map, 1, 3.5, 0.5, 1.9, 2.0));
+        // Whether a gift may lie there is the core's answer now (A2841, PlayerTests); here only where the click lands.
+        Assert.True(map.Contains(2, 2));
 
         // The click ray meets the sea surface where the seabed lies lower: it lands where the player clicked.
         var surface = GiftSpot.Surface((x, _) => x < 10 ? -3.0 : 1.0, 0.0);

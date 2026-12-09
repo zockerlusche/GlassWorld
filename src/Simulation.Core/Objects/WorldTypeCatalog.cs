@@ -47,6 +47,9 @@ public sealed class WorldTypeCatalog : ITypeTruth
     /// <inheritdoc/>
     public bool Contains(string typeId) => _content.Contains(typeId) || _runtime.ContainsKey(typeId);
 
+    /// <summary>A2841: every type id - the content's in catalog order, then the invented ones in id order.</summary>
+    public IEnumerable<string> TypeIds => _content.TypeIds.Concat(_runtime.Keys.Order(StringComparer.Ordinal));
+
     /// <inheritdoc/>
     public bool HasProperty(string typeId, string propertyId)
     {

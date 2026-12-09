@@ -68,6 +68,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("search_actions")]
         public System.Collections.Generic.ICollection<string> SearchActions { get; set; } = new System.Collections.ObjectModel.Collection<string>();
 
+        /// <summary>
+        /// A2841 (D3723 B8): whether a gift (or a thing the hand moves) may be put on water - a lake, a stream, a swamp, or the sea while the tide covers the spot. false = refused with msg.gift.on_water; a spot off the map is always refused (msg.gift.off_island). Absent = false.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("on_water")]
+        public bool? OnWater { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
