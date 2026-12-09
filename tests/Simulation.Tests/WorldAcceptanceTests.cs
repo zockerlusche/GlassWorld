@@ -42,6 +42,27 @@ public sealed class WorldAcceptanceTests
     /// check names the line that failed - and only that one.
     /// </summary>
     [Fact]
+    public void EveryIslandHasTinderForItsFirstFire()
+    {
+        // A1533 (D711 section 3: "Zunder auf jeder Insel"): the mandatory check asks for what the first fire needs - the
+        // tinder line is the fire rule's own tinder input, so the two cannot drift apart.
+        var content = ContentSet.Load(Path.Combine(TestData.Root, "content"));
+        var tinder = content.WorldGen.Spawns.Mandatory.Single(m => m.Id == "tinder");
+        var combinations = Contracts.Validation.ContractSerializer.Deserialize<Contracts.CombinationRules>(
+            File.ReadAllText(Path.Combine(TestData.Root, "content", "rules", "combinations.json")));
+        var fire = combinations.Rules.Single(r => r.Creates.Contains("fire"));
+        Assert.Contains(fire.Inputs, slot => slot.Properties.Order(StringComparer.Ordinal).SequenceEqual(tinder.PropertiesAll.Order(StringComparer.Ordinal)));
+        Assert.True(tinder.Min >= 1);
+
+        foreach (var seed in new ulong[] { 1, 7, 42 })
+        {
+            var island = AcceptanceIslands.Of(seed);
+            Assert.True(island.Passed, $"seed {seed}");
+            Assert.True(Assert.Single(island.Check, c => c.Id == tinder.Id).Passed, $"seed {seed}: tinder");
+        }
+    }
+
+    [Fact]
     public void AnIslandWithoutFlintFailsTheMandatoryCheckAndSaysWhichLine()
     {
         var content = ContentSet.Load(Path.Combine(TestData.Root, "content"));

@@ -451,7 +451,8 @@
       "result": {
         "add_properties": [
           "hard",
-          "long_lasting"
+          "long_lasting",
+          "waterproof"
         ],
         "remove_properties": [
           "malleable",
@@ -558,49 +559,13 @@
       }
     },
     {
-      "id": "melt_at_melting_heat",
-      "was": ["melt_with_furnace"],
-      "process": "melt",
-      "inputs": [
-        {
-          "properties_all": [
-            "hard",
-            "scratchable"
-          ],
-          "properties_none": [
-            "fine_grained"
-          ]
-        },
-        {
-          "properties_all": [
-            "smoulders"
-          ],
-          "properties_none": []
-        }
-      ],
-      "tool": null,
-      "heat_min": "melting_heat",
-      "duration_ticks": 360,
-      "tech_level": "smelting",
-      "result": {
-        "add_properties": [
-          "malleable",
-          "hot"
-        ],
-        "remove_properties": [],
-        "produces": null,
-        "consumes": [
-          1
-        ]
-      }
-    },
-    {
       "id": "heat_water_container",
       "process": "heat",
       "inputs": [
         {
           "properties_all": [
-            "container"
+            "container",
+            "waterproof"
           ],
           "properties_none": []
         }
@@ -662,7 +627,8 @@
         {
           "properties_all": [
             "container",
-            "hard"
+            "hard",
+            "waterproof"
           ],
           "properties_none": []
         }
