@@ -188,6 +188,8 @@ public partial class WorldAudio : Node3D
     {
         if (_silenced || _feed is null || _director is null || _mixer is null)
         {
+            // Review GW2 #587: the extra sources are taken anyway, so they do not pile up while nothing is heard.
+            _ = Extra?.Invoke();
             return;
         }
 
@@ -237,6 +239,7 @@ public partial class WorldAudio : Node3D
 
             events = [.. events, .. more.Events];
         }
+
         var playing = _pools.ToDictionary(p => p.Key, p => p.Value.Count(x => x.Playing));
         var inventions = _inventionSounds;
         // A1515 (B2608): walking rustles only through plants; on sand, rock or snow the step sound of the ground.
