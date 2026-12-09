@@ -132,6 +132,13 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "maximum": 30
+        },
+        "ages": {
+          "description": "A2784 (B2541 point 2): the expression by age - the first entry naming the inhabitant's life stage replaces face, gesture and seconds where it names them, and may add a body clip (children hop for joy, elders clap calmly). Missing = the same for every age.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExpressionAge"
+          }
         }
       }
     },
@@ -203,6 +210,49 @@
         "expression": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]*$"
+        }
+      }
+    },
+    "ExpressionAge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stages"
+      ],
+      "properties": {
+        "stages": {
+          "description": "Life stages (vocabulary life_stages) this variant is for.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          }
+        },
+        "face": {
+          "description": "Face of the figure while it shows; missing = neutral.",
+          "type": "string",
+          "enum": [
+            "smile",
+            "sad",
+            "surprised"
+          ]
+        },
+        "gesture": {
+          "description": "Id of a gesture of look figures 'gestures'; missing = none.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "clip": {
+          "description": "Id of a clip of animation/library.json the figure plays while it shows, standing idle (a hop, sitting sadly); missing = none.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "seconds": {
+          "description": "How long an event's expression shows (real seconds); moods and needs show while they last.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 30
         }
       }
     }

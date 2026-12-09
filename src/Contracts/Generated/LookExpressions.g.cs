@@ -79,6 +79,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("look_s")]
         public double? LookS { get; set; } = default!;
 
+        /// <summary>
+        /// A2784 (B2541 point 2): the expression by age - the first entry naming the inhabitant's life stage replaces face, gesture and seconds where it names them, and may add a body clip (children hop for joy, elders clap calmly). Missing = the same for every age.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("ages")]
+        public System.Collections.Generic.ICollection<ExpressionAge>? Ages { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -137,6 +144,47 @@ namespace GlassWorld.Contracts
 
     }
 
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class ExpressionAge
+    {
+
+        /// <summary>
+        /// Life stages (vocabulary life_stages) this variant is for.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("stages")]
+        public System.Collections.Generic.ICollection<string> Stages { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        /// <summary>
+        /// Face of the figure while it shows; missing = neutral.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("face")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ExpressionAgeFace>))]
+        public ExpressionAgeFace? Face { get; set; } = default!;
+
+        /// <summary>
+        /// Id of a gesture of look figures 'gestures'; missing = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("gesture")]
+        public string? Gesture { get; set; } = default!;
+
+        /// <summary>
+        /// Id of a clip of animation/library.json the figure plays while it shows, standing idle (a hop, sitting sadly); missing = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("clip")]
+        public string? Clip { get; set; } = default!;
+
+        /// <summary>
+        /// How long an event's expression shows (real seconds); moods and needs show while they last.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("seconds")]
+        public double? Seconds { get; set; } = default!;
+
+    }
+
     /// <summary>
     /// A1732 (B2716 (2), Marcel W2073): how feelings and moments show on the body, over the running action - a face and an arm gesture, from an event of the inhabitant (an invention: cheering), a mood above a level (sadness: a sad face) or a need below one (tired: a yawn now and then). Presentation only, calm (B2466); a gesture shows only while the figure stands idle or walks, never over an action's own gesture and never lying.
     /// </summary>
@@ -188,6 +236,24 @@ namespace GlassWorld.Contracts
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public enum ExpressionFace
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("smile")]
+        Smile = 0,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("sad")]
+        Sad = 1,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("surprised")]
+        Surprised = 2,
+
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public enum ExpressionAgeFace
     {
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("smile")]
