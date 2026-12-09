@@ -380,7 +380,9 @@
             "braidable",
             "long_lasting"
           ],
-          "properties_none": []
+          "properties_none": [
+            "insulating"
+          ]
         },
         {
           "properties_all": [
@@ -388,7 +390,9 @@
             "braidable",
             "long_lasting"
           ],
-          "properties_none": []
+          "properties_none": [
+            "insulating"
+          ]
         }
       ],
       "tool": null,

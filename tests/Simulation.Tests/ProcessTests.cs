@@ -459,6 +459,12 @@ public sealed class ProcessTests
         Assert.Equal("weave_cords", woven?.Rule.Id);
         Assert.Contains("insulating", woven!.Rule.Result.AddProperties);
 
+        // A fabric is woven no further (review GWTL #643: it keeps fibrous, braidable and long-lasting - with a cord it would
+        // be woven again and use up only the cord).
+        var fabric = cord.Union(["insulating"]).ToFrozenSet(StringComparer.Ordinal);
+        Assert.NotEqual("weave_cords", processes.Match([fabric, cord], tech)?.Rule.Id);
+        Assert.NotEqual("weave_cords", processes.Match([cord, fabric], tech)?.Rule.Id);
+
         // Raw fibres first become a cord, not a fabric.
         Assert.NotEqual("weave_cords", processes.Match([flax, flax], tech)?.Rule.Id);
         Assert.Contains("insulating", Content.Value.Inventions.Settings.MaterialTransfer ?? []);
