@@ -4327,6 +4327,18 @@
       "text": "Erstes Schmelzen"
     },
     {
+      "key": "msg.milestone.first_binding",
+      "text": "Erstes Binden"
+    },
+    {
+      "key": "msg.milestone.first_metal",
+      "text": "Erstes Metall"
+    },
+    {
+      "key": "msg.milestone.first_metal_tool",
+      "text": "Erstes Ding aus Metall"
+    },
+    {
       "key": "vocab.life_stage.child",
       "text": "Kind"
     },

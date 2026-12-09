@@ -98,6 +98,31 @@ public sealed class MilestoneTests
     }
 
     [Fact]
+    public void TheFirstMetalAndTheFirstThingMadeOfMetalAreMilestonesOfTheirOwn()
+    {
+        // A1533 (D711 section 7: "Erstes Metall", "Metallwerkzeug"): first_melting counts any melting (sand to glass too);
+        // the first metallic thing and the first made thing of metal are milestones of their own, by properties only.
+        var host = World();
+        var maker = host.Inhabitants.All.OrderBy(i => i.Id, StringComparer.Ordinal).First();
+        host.Types.Register("test_metal_lump", ["metallic", "hard", "portable"]);
+        host.Types.Register("test_metal_knife", ["metallic", "hard", "sharp", "crafted", "portable"]);
+
+        var lump = host.Objects.Spawn("test_metal_lump", new Position(maker.Position.X + 1, maker.Position.Z));
+        host.Inhabitants.Report(new WorldEvent(InhabitantsSystem.Combined, host.World.Tick, maker.Id, "combine", lump.Id) { TargetType = lump.TypeId });
+        host.World.Step();
+        Assert.True(host.Milestones.IsReached("first_metal"));
+        Assert.False(host.Milestones.IsReached("first_metal_tool"));
+
+        var knife = host.Objects.Spawn("test_metal_knife", new Position(maker.Position.X + 1, maker.Position.Z));
+        host.Inhabitants.Report(new WorldEvent(InventionSystem.Built, host.World.Tick, maker.Id, null, knife.Id));
+        host.World.Step();
+        Assert.True(host.Milestones.IsReached("first_metal_tool"));
+
+        // Binding a blade to a handle is the process bind (judged rules; no data rule binds yet).
+        Assert.Equal("bind", Content.Value.Milestones!.Milestones.Single(m => m.Id == "first_binding").Process);
+    }
+
+    [Fact]
     public void ReachedMilestonesAndTheirTechLevelSurviveSavingAndLoading()
     {
         var host = World();
