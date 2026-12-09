@@ -157,15 +157,15 @@
         "at": "stream_bank",
         "object_type": "spring_water",
         "spacing_cells": 8,
-        "max_total": 0,
-        "min_stream_distance_cells": 2,
+        "max_total": 24,
+        "min_stream_distance_cells": 0,
         "regrow_hours": 6
       },
       {
         "at": "hollow",
         "object_type": "spring_water",
         "spacing_cells": 16,
-        "max_total": 6,
+        "max_total": 0,
         "min_stream_distance_cells": 2,
         "min_hollow_depth": 3,
         "hollow_radius_cells": 3,
