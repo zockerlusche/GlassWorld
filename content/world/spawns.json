@@ -686,6 +686,18 @@
       "max": 1000
     },
     {
+      "id": "tinder",
+      "source": "object",
+      "properties_all": [
+        "burnable",
+        "fibrous",
+        "portable"
+      ],
+      "properties_none": [],
+      "min": 2,
+      "max": 1000
+    },
+    {
       "id": "shelter",
       "source": "object",
       "properties_all": [
