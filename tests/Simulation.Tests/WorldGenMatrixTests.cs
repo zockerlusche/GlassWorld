@@ -6,6 +6,7 @@ namespace GlassWorld.Simulation.Tests;
 /// <summary>
 /// A1833 (B2808, the generator always builds): every combination of the new-world controls gives an island that passes,
 /// with its start places. The seeds are ones that failed before the start supply could place springs (medium, 4 pairs).
+/// A1773: so does every option of the further 'Erweitert' controls, and each acts as it is named.
 /// </summary>
 public sealed class WorldGenMatrixTests
 {
@@ -60,6 +61,114 @@ public sealed class WorldGenMatrixTests
         var island = WorldGenerator.Generate(Content.Value.WorldGen, Content.Value.Objects, "start_island", seed, grid, resources, 2, terrain, cluster);
         Assert.True(island.Passed, string.Join(", ", island.Check.Where(c => !c.Passed && !c.ReportOnly).Select(c => $"{c.Id} {c.Reachable}/{c.Min}")));
         Assert.Equal(4, island.Starts.Count);
+    }
+
+    private static Contracts.WorldOptions Options() => Contracts.Validation.ContractSerializer.Deserialize<Contracts.WorldOptions>(
+        File.ReadAllText(Path.Combine(TestData.Root, "content", "player", "world_options.json")));
+
+    /// <summary>A1773: every option of every further 'Erweitert' control of the data (one seed each, both sizes for the extremes).</summary>
+    public static TheoryData<string, string, int?> ExtendedOptions()
+    {
+        var data = new TheoryData<string, string, int?>();
+        foreach (var control in Options().Extended!)
+        {
+            foreach (var option in control.Options.Where(o => o.Id != control.Default))
+            {
+                data.Add(control.Id, option.Id, null);
+                data.Add(control.Id, option.Id, 256);
+            }
+        }
+
+        return data;
+    }
+
+    private static WorldTweaks TweaksOf(string control, string option) =>
+        WorldTweaks.Of([Options().Extended!.Single(c => c.Id == control).Options.Single(o => o.Id == option)]);
+
+    private static GeneratedIsland Island(WorldTweaks tweaks, ulong seed = 1, int? grid = null) =>
+        WorldGenerator.Generate(Content.Value.WorldGen, Content.Value.Objects, "start_island", seed, grid, tweaks: tweaks);
+
+    [Theory]
+    [MemberData(nameof(ExtendedOptions))]
+    public void EveryFurtherControlOptionBuilds(string control, string option, int? grid)
+    {
+        // A1773 (B2808): the generator always builds - few or many springs, less or more water, meadow or forest, ...
+        var island = Island(TweaksOf(control, option), 1, grid);
+        Assert.True(island.Passed, $"{control}={option}: " + string.Join(", ", island.Check.Where(c => !c.Passed && !c.ReportOnly).Select(c => $"{c.Id} {c.Reachable}/{c.Min}")));
+        Assert.Equal(4, island.Starts.Count);
+    }
+
+    [Fact]
+    public void NoFurtherControlChangesNothingAndTheDefaultsAreNone()
+    {
+        // A world without the controls (every save from before) is generated as before; the defaults set nothing.
+        Assert.Equal(Island(WorldTweaks.None).Hash(), WorldGenerator.Generate(Content.Value.WorldGen, Content.Value.Objects, "start_island", 1).Hash());
+        var defaults = Options().Extended!.Select(c => c.Options.Single(o => o.Id == c.Default));
+        Assert.True(WorldTweaks.Of(defaults).IsNone);
+    }
+
+    [Fact]
+    public void TheOptionsActAsTheyAreNamed()
+    {
+        var preset = Content.Value.WorldGen.Presets["start_island"];
+        Share(Island(WorldTweaks.None), out var forest, out var wet);
+        Share(Island(TweaksOf("vegetation", "forest")), out var moreForest, out _);
+        Share(Island(TweaksOf("vegetation", "meadow")), out var lessForest, out _);
+        Share(Island(TweaksOf("waters", "more")), out _, out var moreWet);
+        Share(Island(TweaksOf("waters", "less")), out _, out var lessWet);
+        Assert.True(moreForest > forest && forest > lessForest, $"forest {lessForest} < {forest} < {moreForest}");
+        Assert.True(moreWet > wet && wet > lessWet, $"lakes and swamp {lessWet} < {wet} < {moreWet}");
+
+        Assert.Empty(Island(TweaksOf("neighbours", "none")).Neighbours);
+        Assert.Equal(4, Island(TweaksOf("neighbours", "more")).Neighbours.Count);
+        Assert.Equal(0, TweaksOf("tides", "none").Apply(preset).Tides.Amplitude);
+        Assert.True(TweaksOf("tides", "strong").Apply(preset).Tides.Amplitude > preset.Tides.Amplitude);
+        Assert.True(TweaksOf("springs", "many").Apply(preset).Water.Springs.MaxCount > preset.Water.Springs.MaxCount);
+        Assert.True(TweaksOf("springs", "few").Apply(preset).Water.Springs.MaxCount < preset.Water.Springs.MaxCount);
+        Assert.Equal(preset.Water.Springs.MaxCount, Content.Value.WorldGen.Presets["start_island"].Water.Springs.MaxCount); // the content stays as written
+    }
+
+    [Fact]
+    public void ALoadedWorldKeepsItsTides()
+    {
+        // The tides act on the running world: a world without tides keeps none after loading (from its specification).
+        var content = Path.Combine(TestData.Root, "content");
+        var calm = TweaksOf("tides", "none");
+        var spec = new State.WorldSpec(Extended: new Dictionary<string, string> { ["tides"] = "none" }, Tweaks: calm);
+        var host = SimulationHost.CreateGeneratedWorld(content, 1, new Decisions.MockDecisionPort(), "de", "start_island", options: new SimulationHostOptions { Tweaks = calm, Spec = spec });
+        Assert.False(host.Map!.Tides!.Active);
+
+        var settings = Contracts.Validation.ContractSerializer.Deserialize<Contracts.DeciderSettings>(File.ReadAllText(Path.Combine(content, "decider", "settings.json")));
+        var loaded = State.StateCodec.Restore(new State.SimulationHostFactory(Content.Value, settings, new Decisions.MockDecisionPort(), "de"), State.StateCodec.Capture(host));
+        Assert.False(loaded.Map!.Tides!.Active);
+        Assert.Equal(calm, loaded.Options.Spec?.Tweaks);
+        Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+    }
+
+    /// <summary>Shares of the land: forest, and lakes plus swamp.</summary>
+    private static void Share(GeneratedIsland island, out double forest, out double wet)
+    {
+        var map = island.Map;
+        int land = 0, trees = 0, water = 0;
+        for (var z = 0; z < map.DepthCells; z++)
+        {
+            for (var x = 0; x < map.WidthCells; x++)
+            {
+                var cell = map.Cell(x, z);
+                if (cell.Water == WaterKind.Salt)
+                {
+                    continue;
+                }
+
+                land++;
+                var biome = map.BiomeAt(x, z);
+                trees += biome == "forest" ? 1 : 0;
+                water += cell.Water == WaterKind.Fresh || biome == "swamp" ? 1 : 0;
+            }
+        }
+
+        forest = (double)trees / land;
+        wet = (double)water / land;
     }
 
     [Theory]

@@ -52,6 +52,12 @@ public sealed record SimulationHostOptions(bool DebugCommands = false)
     public double? ClusterFactor { get; init; }
 
     /// <summary>
+    /// A1773 (B2805 'Erweitert'): springs, lakes and swamp, forest and meadow, tides, neighbours. Null = those of
+    /// <see cref="Spec"/> (a save game carries them there), else none. The tides act on the running world too.
+    /// </summary>
+    public Map.WorldTweaks? Tweaks { get; init; }
+
+    /// <summary>
     /// A1769 (B2805): the island the new-world window's preview generated, taken over as it is instead of generating it
     /// again (the start shows exactly the island the player saw) - but only when seed, preset, grid, resource factor and
     /// pairs are this world's (review GW2 #584); otherwise, or null, the island is generated.
@@ -206,8 +212,9 @@ public sealed class SimulationHost
             }
 
             // A saved island is used as it is, so later changes of generator or data keep existing worlds.
-            var shown = options.Island is { } preview && preview.Fits(world.Seed, worldPreset, options.GridCells, options.ResourceFactor ?? 1.0, options.StartPairs, options.TerrainFactor ?? 1.0, options.ClusterFactor ?? 1.0) ? preview.Island : null;
-            var island = savedIsland?.Island ?? shown ?? WorldGenerator.Generate(content.WorldGen, content.Objects, worldPreset, world.Seed, options.GridCells, options.ResourceFactor ?? 1.0, options.StartPairs, options.TerrainFactor ?? 1.0, options.ClusterFactor ?? 1.0);
+            var tweaks = options.Tweaks ?? options.Spec?.Tweaks ?? GlassWorld.Simulation.Map.WorldTweaks.None;
+            var shown = options.Island is { } preview && preview.Fits(world.Seed, worldPreset, options.GridCells, options.ResourceFactor ?? 1.0, options.StartPairs, options.TerrainFactor ?? 1.0, options.ClusterFactor ?? 1.0, tweaks) ? preview.Island : null;
+            var island = savedIsland?.Island ?? shown ?? WorldGenerator.Generate(content.WorldGen, content.Objects, worldPreset, world.Seed, options.GridCells, options.ResourceFactor ?? 1.0, options.StartPairs, options.TerrainFactor ?? 1.0, options.ClusterFactor ?? 1.0, tweaks);
             if (!island.Passed)
             {
                 throw new InvalidDataException($"World preset '{worldPreset}' with seed {world.Seed} gives no island that passes the check after {island.Attempts} attempts.");
@@ -222,7 +229,7 @@ public sealed class SimulationHost
                 .ToDictionary(g => g.Key, g => (long)g.First().Hours!.Value * ticksPerHour, StringComparer.Ordinal);
             // Tides (B2-5 R15): the level follows from the tick; with amplitude 0 no layer exists and walking
             // reads the base grid as before.
-            var tides = new Tides(preset.Tides);
+            var tides = new Tides(tweaks.Apply(preset).Tides);
             heightUnitMm = preset.Grid.HeightUnitMm;
             map = new WorldMapSystem(island, savedIsland?.CellSizeCm ?? preset.Grid.CellSizeCm, objects, regrow)
             {
