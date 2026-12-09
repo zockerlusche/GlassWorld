@@ -8,8 +8,9 @@ namespace GlassWorld.Game.Audio;
 
 /// <summary>
 /// Background music (B8 R6): <see cref="MusicDirector"/> picks the mood from the world's time of day,
-/// season and epoch; two players on the music bus cross-fade when the mood changes. Pieces are rendered
-/// off the main thread (generative, from content/music/music.json). Real seconds drive it, so pausing
+/// season and epoch; two players on the music bus cross-fade when the mood changes. A mood with recordings plays
+/// one of them (A1517: the pieces Marcel chose); otherwise pieces are rendered off the main thread (generative, from
+/// content/music/music.json). Real seconds drive it, so pausing
 /// the world does not stop the music. Calm: no alarm, no time pressure (B2466).
 /// </summary>
 public partial class WorldMusic : Node
@@ -24,6 +25,7 @@ public partial class WorldMusic : Node
     private SimulationHost? _host;
     private Task<(AudioStreamWav Stream, MusicCue Cue)>? _rendering;
     private int _active;
+    private readonly bool[] _rendered = new bool[2]; // A1517: a rendered stream is freed, a loaded recording is not
     private double _clock;
 
     /// <summary>Loads the data and creates the two players; false if the data is broken.</summary>
@@ -87,13 +89,7 @@ public partial class WorldMusic : Node
             else
             {
                 var (stream, cue) = done.Result;
-                _active = 1 - _active;
-                var old = _players[_active].Stream;
-                _players[_active].Stop();
-                _players[_active].Stream = stream;
-                old?.Dispose();
-                _players[_active].Play();
-                _fades[_active] = (0, 1, _clock, cue.FadeInS);
+                StartOn(stream, rendered: true, cue.FadeInS);
             }
         }
 
@@ -108,6 +104,21 @@ public partial class WorldMusic : Node
             _fades[_active] = (Gain(_active), 0, _clock, step.FadeOutS);
         }
 
+        if (step.Start is { Recording: { } file } recorded)
+        {
+            // A1517: a recorded piece - loaded (imported, compressed) and started at once.
+            if (ResourceLoader.Exists(file) && GD.Load<AudioStream>(file) is { } loaded)
+            {
+                StartOn(loaded, rendered: false, recorded.FadeInS);
+            }
+            else
+            {
+                GD.PushError($"music: recording {file} is missing");
+            }
+
+            return;
+        }
+
         if (step.Start is { } next)
         {
             var settings = _settings;
@@ -118,6 +129,23 @@ public partial class WorldMusic : Node
 
     /// <inheritdoc/>
     public override void _ExitTree() => Silence();
+
+    /// <summary>Starts a stream on the other player, fading in; the stream it replaces is freed only if it was rendered.</summary>
+    private void StartOn(AudioStream stream, bool rendered, double fadeInS)
+    {
+        _active = 1 - _active;
+        var old = _players[_active].Stream;
+        _players[_active].Stop();
+        _players[_active].Stream = stream;
+        if (_rendered[_active])
+        {
+            old?.Dispose();
+        }
+
+        _rendered[_active] = rendered;
+        _players[_active].Play();
+        _fades[_active] = (0, 1, _clock, fadeInS);
+    }
 
     /// <summary>
     /// Stops the players, frees their streams and drops a piece still rendering, so nothing is left at
@@ -133,12 +161,20 @@ public partial class WorldMusic : Node
             _rendering = null;
         }
 
-        foreach (var player in _players.Where(p => p is not null))
+        for (var i = 0; i < _players.Length; i++)
         {
+            if (_players[i] is not { } player)
+            {
+                continue;
+            }
+
             player.Stop();
             var stream = player.Stream;
             player.Stream = null;
-            stream?.Dispose();
+            if (_rendered[i])
+            {
+                stream?.Dispose(); // a loaded recording stays with the resource cache
+            }
         }
     }
 
@@ -160,6 +196,19 @@ public partial class WorldMusic : Node
             if (Math.Abs(stream.GetLength() - 4) > 0.01)
             {
                 return $"piece of '{mood.Id}' is {stream.GetLength():0.00} s";
+            }
+        }
+
+        foreach (var recording in _settings.Recordings ?? [])
+        {
+            if (!ResourceLoader.Exists(recording.File) || GD.Load<AudioStream>(recording.File) is not { } stream)
+            {
+                return $"recording '{recording.Id}' ({recording.File}) does not load";
+            }
+
+            if (Math.Abs(stream.GetLength() - recording.Seconds) > 0.5)
+            {
+                return $"recording '{recording.Id}' is {stream.GetLength():0.0} s, the data say {recording.Seconds} s";
             }
         }
 

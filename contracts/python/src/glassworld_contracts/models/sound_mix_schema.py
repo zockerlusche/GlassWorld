@@ -43,6 +43,11 @@ class MixBus(BaseModel):
         extra='forbid',
     )
     id: Id
+    default_since: int | None = Field(
+        None,
+        description="B3051: the defaults_version from which this bus's default applies. A player's saved value for this bus from an older version is replaced by the default; the other buses keep theirs (see defaults_keep_from). Absent = 1.",
+        ge=1,
+    )
     volume_db: float = Field(
         ...,
         description='Default volume of the bus; the player changes it in the settings (B6).',
@@ -104,6 +109,11 @@ class SoundMix(BaseModel):
     buses: list[MixBus] = Field(..., max_length=6, min_length=6)
     zoom: MixZoom
     player_volume_db: MixPlayerRange
+    defaults_keep_from: int | None = Field(
+        None,
+        description='B3051 (Marcel F5593): saved volumes of a defaults_version from this one on are kept when the defaults change - only buses whose default_since is newer get their new default. Older saved volumes are reset as before. Absent = every change of defaults_version resets all saved volumes.',
+        ge=1,
+    )
     defaults_version: int = Field(
         ...,
         description='Raised when the default bus volumes change on purpose: saved player volumes from an older version are reset once to the new defaults (review #106).',

@@ -18,6 +18,9 @@ public sealed record MusicCue(string Mood, ulong Seed, double Seconds, double Fa
 {
     /// <summary>The mood whose data renders this piece: the mood itself or one of its alternates.</summary>
     public string Variant { get; init; } = Mood;
+
+    /// <summary>A1517: the recorded piece to play (res:// file) instead of a generated one, or null.</summary>
+    public string? Recording { get; init; }
 }
 
 /// <summary>What the music player does now.</summary>
@@ -147,6 +150,16 @@ public sealed class MusicDirector
         var moods = settings.Moods.Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
         var problems = settings.Rules.Where(r => !moods.Contains(r.Mood)).Select(r => $"rule names unknown mood '{r.Mood}'").ToList();
         problems.AddRange(settings.Moods.SelectMany(m => (m.Alternates ?? []).Where(a => !moods.Contains(a) || a == m.Id).Select(a => $"mood '{m.Id}' names alternate '{a}' that is unknown or itself")));
+        // A1517: a recording names known moods and is longer than a fade in and out.
+        foreach (var recording in settings.Recordings ?? [])
+        {
+            problems.AddRange(recording.Moods.Where(m => !moods.Contains(m)).Select(m => $"recording '{recording.Id}' names unknown mood '{m}'"));
+            if (recording.Seconds <= 2 * settings.FadeS)
+            {
+                problems.Add($"recording '{recording.Id}' is {recording.Seconds} s, not longer than two fades");
+            }
+        }
+
         if (settings.MinMoodS < settings.FadeS)
         {
             problems.Add($"min_mood_s {settings.MinMoodS} is shorter than fade_s {settings.FadeS}");
@@ -214,6 +227,17 @@ public sealed class MusicDirector
 
     private MusicCue NewPiece(double now, string mood)
     {
+        // A1517: a mood with recordings plays one of them, the whole file (seeded like everything else).
+        var recordings = (_settings.Recordings ?? []).Where(r => r.Moods.Contains(mood)).ToList();
+        if (recordings.Count > 0)
+        {
+            var pick = SplitMix64.SeedOf(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{_worldSeed}|music-recording|{mood}|{_counter++}"));
+            var recording = recordings[(int)(pick % (ulong)recordings.Count)];
+            _pieceEnds = now + recording.Seconds;
+            _pauseEnds = null;
+            return new MusicCue(mood, pick, recording.Seconds, _settings.FadeS) { Recording = recording.File };
+        }
+
         var seconds = Between(_settings.PieceS, "piece");
         _pieceEnds = now + seconds;
         _pauseEnds = null;

@@ -121,4 +121,19 @@ public sealed class PlayerSettingsTests
         var chosen = after with { BusVolumesDb = new Dictionary<string, double>(StringComparer.Ordinal) { ["ambience"] = -20 } };
         Assert.Equal(-20, PlayerSettings.Parse(chosen.ToJson(), v2).BusVolumesDb["ambience"]);
     }
+
+    [Fact]
+    public void ANewDefaultReachesOnlyItsBusAndTheSetVolumesStay()
+    {
+        // B3051 (Marcel F5593): music audible from the first start - its new default replaces only the music value; what a
+        // player set for the other buses stays. Saved volumes older than defaults_keep_from are reset as before.
+        var v4 = Limits with { MixDefaultsVersion = 4, MixKeepFrom = 3, BusDefaultSince = new Dictionary<string, int>(StringComparer.Ordinal) { ["music"] = 4 } };
+        var fromV3 = new PlayerSettings { BusVolumesDb = new Dictionary<string, double>(StringComparer.Ordinal) { ["effects"] = -10, ["music"] = -60 }, MixDefaultsVersion = 3 };
+        var after = PlayerSettings.Parse(fromV3.ToJson(), v4);
+        Assert.Equal(-10, after.BusVolumesDb["effects"]);
+        Assert.False(after.BusVolumesDb.ContainsKey("music"));
+        Assert.Equal(4, after.MixDefaultsVersion);
+        var fromV2 = fromV3 with { MixDefaultsVersion = 2 };
+        Assert.Empty(PlayerSettings.Parse(fromV2.ToJson(), v4).BusVolumesDb);
+    }
 }

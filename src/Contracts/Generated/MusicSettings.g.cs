@@ -13,6 +13,33 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class MusicRecording
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("id")]
+        public string Id { get; set; } = default!;
+
+        /// <summary>
+        /// The file in the game (res:// path; imported compressed, QOA).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("file")]
+        public string File { get; set; } = default!;
+
+        /// <summary>
+        /// Its length in seconds (checked against the file by the tests).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("seconds")]
+        public double Seconds { get; set; } = default!;
+
+        /// <summary>
+        /// The moods it plays in.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("moods")]
+        public System.Collections.Generic.ICollection<string> Moods { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class MusicRange
     {
 
@@ -186,6 +213,13 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("moods")]
         public System.Collections.Generic.ICollection<MusicMood> Moods { get; set; } = new System.Collections.ObjectModel.Collection<MusicMood>();
+
+        /// <summary>
+        /// A1517 (Marcel F5576, B3049): recorded pieces. A mood with recordings plays one of them (seeded, the whole file) instead of a generated piece; the pause_s between pieces stays. Omitted = generated music only.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("recordings")]
+        public System.Collections.Generic.ICollection<MusicRecording>? Recordings { get; set; } = default!;
 
         /// <summary>
         /// Checked in order; the first rule whose lists all contain the current value (an empty list matches all) picks the mood. The last rule should match everything.
