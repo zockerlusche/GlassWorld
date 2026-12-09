@@ -19,7 +19,9 @@ namespace GlassWorld.Simulation.State;
 /// <param name="Distribution">A1833: distribution option id (scattered/normal/clustered); null = not chosen.</param>
 /// <param name="ClusterFactor">A1833: that option's factor on the spawn group sizes; null = 1.</param>
 /// <param name="Inhabitants">A1774: the start inhabitants the player designed, in start order; null or a missing/empty entry = drawn from the seed.</param>
-public sealed record WorldSpec(string? Size = null, int? GridCells = null, string? Climate = null, int? StartFavor = null, string? Resources = null, double? ResourceFactor = null, int? StartPairs = null, string? Terrain = null, double? TerrainFactor = null, string? Distribution = null, double? ClusterFactor = null, IReadOnlyList<StartInhabitantSpec>? Inhabitants = null);
+/// <param name="Extended">A1773: the option chosen per further 'Erweitert' control (control id to option id); null = none.</param>
+/// <param name="Tweaks">A1773: the generator values of those options combined; null = none. The tides act on the running world, so a loaded world takes them from here.</param>
+public sealed record WorldSpec(string? Size = null, int? GridCells = null, string? Climate = null, int? StartFavor = null, string? Resources = null, double? ResourceFactor = null, int? StartPairs = null, string? Terrain = null, double? TerrainFactor = null, string? Distribution = null, double? ClusterFactor = null, IReadOnlyList<StartInhabitantSpec>? Inhabitants = null, IReadOnlyDictionary<string, string>? Extended = null, Map.WorldTweaks? Tweaks = null);
 
 /// <summary>
 /// A1774 (B2805 'Erweitert'): one start inhabitant as the player designed it - every part optional, what is left out is

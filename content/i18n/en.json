@@ -535,6 +535,90 @@
       "text": "Distribution"
     },
     {
+      "key": "ui.new_world.springs",
+      "text": "Springs"
+    },
+    {
+      "key": "ui.new_world.springs.few",
+      "text": "few"
+    },
+    {
+      "key": "ui.new_world.springs.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.springs.many",
+      "text": "many"
+    },
+    {
+      "key": "ui.new_world.waters",
+      "text": "Lakes and swamp"
+    },
+    {
+      "key": "ui.new_world.waters.less",
+      "text": "less"
+    },
+    {
+      "key": "ui.new_world.waters.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.waters.more",
+      "text": "more"
+    },
+    {
+      "key": "ui.new_world.vegetation",
+      "text": "Forest and meadow"
+    },
+    {
+      "key": "ui.new_world.vegetation.meadow",
+      "text": "more meadow"
+    },
+    {
+      "key": "ui.new_world.vegetation.normal",
+      "text": "balanced"
+    },
+    {
+      "key": "ui.new_world.vegetation.forest",
+      "text": "more forest"
+    },
+    {
+      "key": "ui.new_world.tides",
+      "text": "Tides"
+    },
+    {
+      "key": "ui.new_world.tides.none",
+      "text": "none"
+    },
+    {
+      "key": "ui.new_world.tides.weak",
+      "text": "weak"
+    },
+    {
+      "key": "ui.new_world.tides.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.tides.strong",
+      "text": "strong"
+    },
+    {
+      "key": "ui.new_world.neighbours",
+      "text": "Neighbour islands"
+    },
+    {
+      "key": "ui.new_world.neighbours.none",
+      "text": "none"
+    },
+    {
+      "key": "ui.new_world.neighbours.normal",
+      "text": "some"
+    },
+    {
+      "key": "ui.new_world.neighbours.more",
+      "text": "more"
+    },
+    {
       "key": "ui.new_world.distribution.scattered",
       "text": "Scattered"
     },
