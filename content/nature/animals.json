@@ -30,7 +30,8 @@
         },
         {
           "season": "winter",
-          "permille": 0
+          "permille": 0,
+          "loss_per_day_permille": 40
         }
       ]
     },
@@ -62,7 +63,8 @@
         },
         {
           "season": "winter",
-          "permille": 0
+          "permille": 0,
+          "loss_per_day_permille": 40
         }
       ]
     }
