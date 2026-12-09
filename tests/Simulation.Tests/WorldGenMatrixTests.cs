@@ -145,6 +145,40 @@ public sealed class WorldGenMatrixTests
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
     }
 
+    [Fact]
+    public void TheMoistureShiftActsOnTheBiomeTheDataName()
+    {
+        // A1773 part 2 (review GWTL #634): the option names its biome; no biome id stands in the code.
+        var biomes = Content.Value.WorldGen.Biomes;
+        var forest = biomes.Rules.First(r => r.Biome == "forest");
+        var shifted = new WorldTweaks(MoistureShifts: new Dictionary<string, int> { ["forest"] = 50 }).Apply(biomes);
+        Assert.Equal(forest.MinMoisturePermille + 50, shifted.Rules.First(r => r.Biome == "forest").MinMoisturePermille);
+        Assert.Equal(biomes.Rules.First(r => r.Biome == "field").MinMoisturePermille, shifted.Rules.First(r => r.Biome == "field").MinMoisturePermille);
+        Assert.Equal("forest", Assert.Single(Options().Extended!.Single(c => c.Id == "vegetation").Options.First(o => o.Id == "forest").MoistureShifts!).Biome);
+        Assert.Same(biomes, new WorldTweaks(MoistureShifts: new Dictionary<string, int> { ["forest"] = 0 }).Apply(biomes));
+    }
+
+    [Fact]
+    public void TheAnimalsControlScalesTheStocksAndALoadedWorldKeepsIt()
+    {
+        // A1773 part 2: few or many animals - the stock limit per biome (and so the start stock), also after loading.
+        var content = Path.Combine(TestData.Root, "content");
+        WorldTweaks Of(string option) => TweaksOf("animals", option);
+        SimulationHost Host(WorldTweaks tweaks) => SimulationHost.CreateGeneratedWorld(content, 1, new Decisions.MockDecisionPort(), "de", "start_island",
+            options: new SimulationHostOptions { Tweaks = tweaks, Spec = new State.WorldSpec(Tweaks: tweaks) });
+        long Stock(SimulationHost h) => Content.Value.Animals!.Species.Sum(s => s.Biomes.Sum(b => h.Animals!.StockOf(s.Id, b)));
+
+        var normal = Stock(Host(WorldTweaks.None));
+        var many = Host(Of("many"));
+        Assert.True(Stock(Host(Of("few"))) < normal && normal < Stock(many), $"few < {normal} < many");
+
+        var settings = Contracts.Validation.ContractSerializer.Deserialize<Contracts.DeciderSettings>(File.ReadAllText(Path.Combine(content, "decider", "settings.json")));
+        many.World.Run(many.World.Calendar.TicksPerDay);
+        var loaded = State.StateCodec.Restore(new State.SimulationHostFactory(Content.Value, settings, new Decisions.MockDecisionPort(), "de"), State.StateCodec.Capture(many));
+        Assert.Equal(many.World.StateHash(), loaded.World.StateHash());
+        Assert.Equal(Stock(many), Stock(loaded));
+    }
+
     /// <summary>Shares of the land: forest, and lakes plus swamp.</summary>
     private static void Share(GeneratedIsland island, out double forest, out double wet)
     {

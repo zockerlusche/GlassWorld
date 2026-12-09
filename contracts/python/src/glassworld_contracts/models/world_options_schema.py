@@ -91,6 +91,16 @@ class DistributionOption(BaseModel):
     )
 
 
+class MoistureShift(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    biome: str = Field(
+        ..., description='Biome id (vocabulary biome).', pattern='^[a-z][a-z0-9_]*$'
+    )
+    permille: int = Field(..., ge=-200, le=200)
+
+
 class ExtendedOption(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -118,12 +128,6 @@ class ExtendedOption(BaseModel):
         ge=-200,
         le=200,
     )
-    forest_moisture_shift: int | None = Field(
-        None,
-        description="Shift of the moisture forest needs (biome rule 'forest' min_moisture_permille): below 0 more forest, above 0 more meadow.",
-        ge=-200,
-        le=200,
-    )
     tide_factor: float | None = Field(
         None,
         description='Factor on the tide amplitude (tides.amplitude); 0 = no tides.',
@@ -135,6 +139,17 @@ class ExtendedOption(BaseModel):
         description='Number of neighbour islands behind the cloud cover (neighbours.islands, min = max).',
         ge=0,
         le=4,
+    )
+    moisture_shifts: list[MoistureShift] | None = Field(
+        None,
+        description='Shifts of the moisture a biome rule needs (biome rules of content/world/biomes.json min_moisture_permille): below 0 more of that biome, above 0 less. The data name the biome (review GWTL #634).',
+        max_length=4,
+    )
+    animal_factor: float | None = Field(
+        None,
+        description="Factor on every animal species' stock limit per biome (content/nature/animals.json cap_per_biome, so also its start stock) - also for the running world.",
+        ge=0.25,
+        le=2.0,
     )
 
 

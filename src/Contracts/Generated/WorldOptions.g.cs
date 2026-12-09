@@ -143,13 +143,6 @@ namespace GlassWorld.Contracts
         public int? SwampMoistureShift { get; set; } = default!;
 
         /// <summary>
-        /// Shift of the moisture forest needs (biome rule 'forest' min_moisture_permille): below 0 more forest, above 0 more meadow.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        [System.Text.Json.Serialization.JsonPropertyName("forest_moisture_shift")]
-        public int? ForestMoistureShift { get; set; } = default!;
-
-        /// <summary>
         /// Factor on the tide amplitude (tides.amplitude); 0 = no tides.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -162,6 +155,35 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("neighbour_islands")]
         public int? NeighbourIslands { get; set; } = default!;
+
+        /// <summary>
+        /// Shifts of the moisture a biome rule needs (biome rules of content/world/biomes.json min_moisture_permille): below 0 more of that biome, above 0 less. The data name the biome (review GWTL #634).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("moisture_shifts")]
+        public System.Collections.Generic.ICollection<MoistureShift>? MoistureShifts { get; set; } = default!;
+
+        /// <summary>
+        /// Factor on every animal species' stock limit per biome (content/nature/animals.json cap_per_biome, so also its start stock) - also for the running world.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("animal_factor")]
+        public double? AnimalFactor { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class MoistureShift
+    {
+
+        /// <summary>
+        /// Biome id (vocabulary biome).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("biome")]
+        public string Biome { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("permille")]
+        public int Permille { get; set; } = default!;
 
     }
 

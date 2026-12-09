@@ -9,26 +9,42 @@ namespace GlassWorld.Simulation.Map;
 /// <param name="SpringFactor">Factor on the preset's highest number of springs.</param>
 /// <param name="LakeFactor">Factor on the lake area per inflow.</param>
 /// <param name="SwampMoistureShift">Shift of the moisture a swamp needs (permille; below 0 more swamp).</param>
-/// <param name="ForestMoistureShift">Shift of the moisture the forest biome needs (permille; below 0 more forest).</param>
+/// <param name="MoistureShifts">Shift of the moisture a biome needs, by biome id (permille; below 0 more of it); null = none. The data name the biome (review GWTL #634).</param>
 /// <param name="TideFactor">Factor on the tide amplitude (0 = no tides) - also for the running world.</param>
 /// <param name="NeighbourIslands">Number of neighbour islands (min = max); null = the preset's range.</param>
+/// <param name="AnimalFactor">Factor on every animal species' stock limit per biome - also for the running world.</param>
 public sealed record WorldTweaks(
     double SpringFactor = 1.0,
     double LakeFactor = 1.0,
     int SwampMoistureShift = 0,
-    int ForestMoistureShift = 0,
+    IReadOnlyDictionary<string, int>? MoistureShifts = null,
     double TideFactor = 1.0,
-    int? NeighbourIslands = null)
+    int? NeighbourIslands = null,
+    double AnimalFactor = 1.0)
 {
     /// <summary>No change.</summary>
     public static readonly WorldTweaks None = new();
 
-    /// <summary>The biome whose moisture rule <see cref="ForestMoistureShift"/> moves.</summary>
-    public const string ForestBiome = "forest";
-
     /// <summary>Whether nothing is changed (not saved with the world specification, review GW1 #634).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool IsNone => Equals(None);
+    public bool IsNone => Math.Abs(SpringFactor - 1.0) < 1e-9 && Math.Abs(LakeFactor - 1.0) < 1e-9 && SwampMoistureShift == 0
+        && (MoistureShifts is null || MoistureShifts.Values.All(v => v == 0)) && Math.Abs(TideFactor - 1.0) < 1e-9 && NeighbourIslands is null
+        && Math.Abs(AnimalFactor - 1.0) < 1e-9;
+
+    /// <inheritdoc/>
+    public bool Equals(WorldTweaks? other) =>
+        other is not null && SpringFactor.Equals(other.SpringFactor) && LakeFactor.Equals(other.LakeFactor) && SwampMoistureShift == other.SwampMoistureShift
+        && Shifts(MoistureShifts).SequenceEqual(Shifts(other.MoistureShifts)) && TideFactor.Equals(other.TideFactor)
+        && NeighbourIslands == other.NeighbourIslands && AnimalFactor.Equals(other.AnimalFactor);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() =>
+        // Deterministic (the core bans the per-process HashCode): only what equality reads, combined by hand.
+        unchecked((((SwampMoistureShift * 31) + (NeighbourIslands ?? -1)) * 31) + Shifts(MoistureShifts).Count()
+            + (int)(SpringFactor * 1000) + (int)(LakeFactor * 1000) + (int)(TideFactor * 1000) + (int)(AnimalFactor * 1000));
+
+    private static IEnumerable<KeyValuePair<string, int>> Shifts(IReadOnlyDictionary<string, int>? shifts) =>
+        (shifts ?? new Dictionary<string, int>()).Where(s => s.Value != 0).OrderBy(s => s.Key, StringComparer.Ordinal);
 
     /// <summary>The preset with these values (a copy), or the preset itself when nothing changes.</summary>
     public Contracts.WorldPreset Apply(Contracts.WorldPreset preset)
@@ -54,19 +70,40 @@ public sealed record WorldTweaks(
         return copy;
     }
 
-    /// <summary>The biome rules with the forest's moisture moved (a copy), or the table itself when nothing changes.</summary>
+    /// <summary>The biome rules with the named biomes' moisture moved (a copy), or the table itself when nothing changes.</summary>
     public Contracts.BiomeTable Apply(Contracts.BiomeTable biomes)
     {
         ArgumentNullException.ThrowIfNull(biomes);
-        if (ForestMoistureShift == 0)
+        if (!Shifts(MoistureShifts).Any())
         {
             return biomes;
         }
 
         var copy = System.Text.Json.JsonSerializer.Deserialize<Contracts.BiomeTable>(System.Text.Json.JsonSerializer.Serialize(biomes))!;
-        foreach (var rule in copy.Rules.Where(r => string.Equals(r.Biome, ForestBiome, StringComparison.Ordinal)))
+        foreach (var (biome, shift) in Shifts(MoistureShifts))
         {
-            rule.MinMoisturePermille = Math.Clamp(rule.MinMoisturePermille + ForestMoistureShift, 0, rule.MaxMoisturePermille);
+            foreach (var rule in copy.Rules.Where(r => string.Equals(r.Biome, biome, StringComparison.Ordinal)))
+            {
+                rule.MinMoisturePermille = Math.Clamp(rule.MinMoisturePermille + shift, 0, rule.MaxMoisturePermille);
+            }
+        }
+
+        return copy;
+    }
+
+    /// <summary>The animal data with every species' stock limit times <see cref="AnimalFactor"/> (a copy), or the data themselves.</summary>
+    public Contracts.NatureAnimals Apply(Contracts.NatureAnimals animals)
+    {
+        ArgumentNullException.ThrowIfNull(animals);
+        if (Math.Abs(AnimalFactor - 1.0) < 1e-9)
+        {
+            return animals;
+        }
+
+        var copy = System.Text.Json.JsonSerializer.Deserialize<Contracts.NatureAnimals>(System.Text.Json.JsonSerializer.Serialize(animals))!;
+        foreach (var species in copy.Species)
+        {
+            species.CapPerBiome = Math.Max(1, (int)Math.Round(species.CapPerBiome * AnimalFactor));
         }
 
         return copy;
@@ -84,12 +121,24 @@ public sealed record WorldTweaks(
                 SpringFactor = o.SpringFactor ?? tweaks.SpringFactor,
                 LakeFactor = o.LakeFactor ?? tweaks.LakeFactor,
                 SwampMoistureShift = o.SwampMoistureShift ?? tweaks.SwampMoistureShift,
-                ForestMoistureShift = o.ForestMoistureShift ?? tweaks.ForestMoistureShift,
+                MoistureShifts = o.MoistureShifts is { Count: > 0 } shifts ? Merge(tweaks.MoistureShifts, shifts) : tweaks.MoistureShifts,
                 TideFactor = o.TideFactor ?? tweaks.TideFactor,
                 NeighbourIslands = o.NeighbourIslands ?? tweaks.NeighbourIslands,
+                AnimalFactor = o.AnimalFactor ?? tweaks.AnimalFactor,
             };
         }
 
         return tweaks;
+    }
+
+    private static Dictionary<string, int> Merge(IReadOnlyDictionary<string, int>? have, IEnumerable<Contracts.MoistureShift> shifts)
+    {
+        var merged = new Dictionary<string, int>(have ?? new Dictionary<string, int>(), StringComparer.Ordinal);
+        foreach (var s in shifts)
+        {
+            merged[s.Biome] = s.Permille;
+        }
+
+        return merged;
     }
 }
