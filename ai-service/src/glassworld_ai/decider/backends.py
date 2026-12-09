@@ -25,10 +25,10 @@ from glassworld_ai.decider.output import (
 from glassworld_ai.decider.thoughts import ThoughtMemory, thought_problem, wrong_language
 from glassworld_ai.grounding import (
     checks_nouns,
+    general_words,
     judged_things,
     noun_list,
     request_words,
-    settings_words,
     unknown_nouns,
 )
 from glassworld_ai.llm.ollama import (
@@ -175,7 +175,7 @@ class OllamaDecider:
                 request.model_dump(mode="json"),
                 self._texts,
                 locale,
-                settings_words(settings, "general_words", locale),
+                general_words(settings, locale, self._texts),
             )
             unknown = unknown_nouns(
                 choice.thought,

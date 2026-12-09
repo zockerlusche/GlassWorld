@@ -11,6 +11,10 @@
       "schema": "language-nouns"
     },
     {
+      "pattern": "language/general_words.json",
+      "schema": "general-words"
+    },
+    {
       "pattern": "look/carried.json",
       "schema": "look-carried"
     },
