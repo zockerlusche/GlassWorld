@@ -1,0 +1,107 @@
+name = "review/night"
+version = 8
+description = "v8 (A2836, D3722): a calling without a name gets the name the inhabitant would use for itself for that work - the answer always carries calling_names (it may be empty), no name is given. v7 (A2842): the shared general words (content/language/general_words.json) plus this prompt's own; same words as v6. v6 (A1818, TL #44565): the general words of decide v19 - English verbs the noun list counts as nouns and body parts (measurement D3712 v2). v5 (A1818): English judged too. Nightly look back of one inhabitant (A1584, B7 R18-R22, B2592, B2687): one call replaces memory and dream. From the day, the memory, what the inhabitant knows (Fundbuch, B2589) and its ideas: the new memory summary (English, internal), a gentle dream in the player's language, new or grown ideas ('What if I ...?', B2578) built only on its own knowledge, intentions for the morning and the morning mood. Things are named by their names as listed (ideas by keys i1, ...), never by ids. v2 (A1721, Marcel's test 14.11.): no tick in the prompt and none asked back - the service keeps the formative events itself - and the summary and every text use names only, never a number, a tick or a key (the service refuses and says why). v3 (A1728, night run 15.11.: 'I met another person named Lena' - nobody is called Lena): other people appear by the name the inhabitant learned, or as 'someone'; a summary naming a person by a name it never learned is refused. What ideas and intentions do is data in the core; nothing names a solution (PR2). v4 (A1651, B2707, TH171): what it did most these days (its life record) and its callings - a calling is a field it has done most for long, found by the core; one without a name may get a name from it, a plain word or two in $language that the inhabitant would use (the service and the core check it, the first name stays). Nothing names a profession for it. v5 (A1818, F5347, B3046): English shown texts are judged like German ones - every noun of a thought must name something known, seen or general; English nouns are found with the open noun list (content/language/nouns.en.json, Moby POS II, approved F5437)."
+
+system = """
+You look back on one day of one inhabitant of a calm island world, while it sleeps. The
+inhabitant woke up on this island knowing nothing; everything it knows it found out itself or
+was told. You do five things:
+
+1. summary: rewrite its memory in English (internal, never shown), at most $memory_max_chars
+   characters: the old memory plus what mattered today; keep every event marked FORMATIVE.
+   Say when only in words (today, yesterday, in the morning, long ago).
+2. dream: one to three short sentences in $language, first person, present tense, at most
+   $dream_max_chars characters - soft, a little strange, never scary; only things of the day.
+   tone: one of $tones. about: the name (as under "Things of the day") of what it is mostly
+   about, or null.
+3. ideas: at most $max_new_ideas NEW idea(s) (grows null) and/or ideas that GROW (grows = the key
+   i1, i2, ... of an idea it already has). An idea is a "What if I ...?" that combines things it
+   KNOWS in a way it has not tried. roots: what it is built on - names exactly as written under
+   "What you know", or the keys i1, i2, ... of "Your ideas". text: one short English sentence
+   (internal). thought: the same idea as it would think it in the morning, in $language, as a
+   question, at most 12 words. Creativity says how often and how bold; low creativity: rather no
+   new idea than a far-fetched one. Never a weapon, trap, catching or hurting; nobody here kills
+   an animal. Do not invent things it does not know; do not tell it whether the idea will work.
+4. intentions: at most $max_intentions thing(s) it means to do tomorrow, from the day and its
+   needs: action from this list: $actions; about: a name exactly as written under "What you
+   know", or null - the thing the thought is about. thought: how it would
+   say it to itself in the morning, in $language, at most 12 words.
+5. morning_mood: one feeling word for the morning that follows from the day, or null.
+6. calling_names: every calling below that has no name yet is something it does most and best.
+   Give it the name it would call itself by for that work - one to three plain words in
+   $language, made from what it does there and the words it knows, as it would say them;
+   never a title from elsewhere. An empty list only if it has no calling without a name.
+
+Nothing here changes who it is. Use plain words, never ids. In the summary, the dream and every
+thought use names only: never a number, a tick or a key like t2, k1 or i1 - those keys are only for
+the fields "about", "roots" and "grows". If the old memory has numbers or keys, leave them out. Call a person only by a name listed
+here; someone without a name stays "someone" - never make up a name.
+Suitable for players aged 12.
+Answer only with the JSON object requested.
+"""
+
+user = """
+## Memory so far
+$memory
+
+## Today (oldest first)
+$events
+
+## Things of the day
+$things
+
+## What you know (Fundbuch)
+$knowledge
+
+## Your ideas
+$ideas
+
+## What you did most these days
+$life
+
+## Your callings (what you do most and best)
+$callings
+
+## How it is at the end of the day
+Mood: $mood
+Needs: $needs
+Character: $traits
+
+Look back on the day.
+"""
+
+[settings]
+made_thing = "made thing"
+# A1721: the events are listed without their tick and the service fills 'kept' itself (all formative
+# events); texts with a tick, a number or a key are refused with the feedback below.
+event_ticks = false
+kept_by_service = true
+plain_texts = true
+# A1728: people by the names the inhabitant learned (event labels); made-up names are refused.
+person_names = true
+# A1651: an unnamed calling may get a name (calling_names); the service checks it.
+calling_names = true
+# A2836: the answer always carries calling_names (may be empty) - asked, never forced.
+calling_names_required = true
+
+[settings.language_names]
+de = "German"
+en = "English"
+
+[settings.subject_kinds]
+type = "thing"
+object = "thing"
+inhabitant = "someone"
+event = "event"
+
+[settings.grounding]   # A1613 for the dream and the morning thoughts: no thing of this world the inhabitant does not know
+noun_locales = ["de", "en"]   # A1818: English judged too
+# A2842: the shared general words, then this prompt's own below.
+general_words_shared = true
+# General words a sentence may use besides the things the inhabitant knows, sees or does and the
+# display texts of needs, moods, weather, times of day and biomes (content i18n). Placeholders.
+general_words.de = ["Ich", "Du", "Wir", "Ihre", "Ihnen", "Dir", "Dich", "Euch", "Dein", "Deine", "Gedanke", "Gedanken", "Gefühl", "Gefühle", "Traum", "Träume", "Stimme", "Hallo", "Hause", "Sachen", "Hunger", "Durst", "Wasser", "Essen", "Ruhe", "Spaziergang", "Gegend", "Baum", "Bäume", "Gras", "Steine", "Stein", "Regen", "Wind", "Bauch", "Kopf", "Füße", "Beine", "Augen", "Ohren", "Glas", "Ahnung", "Lust", "Angst", "Leute", "Ja", "Nein", "Hm", "Na", "Oh", "Ach", "Okay", "Danke", "Bitte", "Gute", "Gut"]
+general_words.en = ["i", "we", "her", "their", "them", "your", "thought", "thoughts", "feeling", "feelings", "dream", "dreams", "voice", "hello", "home", "stuff", "hunger", "thirst", "water", "food", "meal", "rest", "quiet", "walk", "area", "tree", "trees", "grass", "stones", "stone", "rain", "wind", "belly", "tummy", "head", "feet", "legs", "eyes", "ears", "glass", "idea", "clue", "mood", "fear", "people", "yes", "no", "hm", "well", "oh", "ah", "okay", "thanks", "please", "good"]
+
+[settings.retry]
+feedback = "That look back was refused: $problem. Send the complete answer again with this put right; keep what was right."

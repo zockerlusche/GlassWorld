@@ -367,3 +367,17 @@ def test_a_named_calling_cannot_be_named_again() -> None:
     raw = _v4_answer(calling_names=[{"field": "gathering", "name": "Pflückerin"}])
     with pytest.raises(InvalidOutputError):
         parse_review(raw, job, GUARD, MOODS, TEXTS, TEMPLATE_V4.settings)
+
+
+def test_v8_always_carries_the_calling_list_but_never_forces_a_name() -> None:
+    # A2836 (D3722): v7 named a calling 2 of 60 nights; v8 makes the list a required key,
+    # which may stay empty.
+    v7 = load_prompt(REPO / "prompts", "review/night", 7)
+    v8 = load_prompt(REPO / "prompts", "review/night", 8)
+    job = _job_with_callings()
+    required8 = output_schema(job, MOODS, TEXTS, v8.settings)["required"]
+    assert "calling_names" in required8
+    assert "calling_names" not in output_schema(job, MOODS, TEXTS, v7.settings)["required"]
+    assert "calling_names" not in output_schema(JOB, MOODS, TEXTS, v8.settings)["required"]
+    schema8 = output_schema(job, MOODS, TEXTS, v8.settings)["properties"]["calling_names"]
+    assert schema8.get("minItems", 0) == 0
