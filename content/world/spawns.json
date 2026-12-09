@@ -468,6 +468,17 @@
     },
     {
       "biome": "beach_sea",
+      "object_type": "sand",
+      "per_1000_cells": 6,
+      "cluster": {
+        "min": 1,
+        "max": 2
+      },
+      "max_total": 24,
+      "regrow_hours": 24
+    },
+    {
+      "biome": "beach_sea",
       "object_type": "sea_water",
       "per_1000_cells": 120,
       "cluster": {
@@ -669,6 +680,18 @@
       "source": "object",
       "properties_all": [
         "fibrous"
+      ],
+      "properties_none": [],
+      "min": 2,
+      "max": 1000
+    },
+    {
+      "id": "tinder",
+      "source": "object",
+      "properties_all": [
+        "burnable",
+        "fibrous",
+        "portable"
       ],
       "properties_none": [],
       "min": 2,

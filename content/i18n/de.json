@@ -535,6 +535,90 @@
       "text": "Verteilung"
     },
     {
+      "key": "ui.new_world.springs",
+      "text": "Quellen"
+    },
+    {
+      "key": "ui.new_world.springs.few",
+      "text": "wenige"
+    },
+    {
+      "key": "ui.new_world.springs.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.springs.many",
+      "text": "viele"
+    },
+    {
+      "key": "ui.new_world.waters",
+      "text": "Seen und Sumpf"
+    },
+    {
+      "key": "ui.new_world.waters.less",
+      "text": "weniger"
+    },
+    {
+      "key": "ui.new_world.waters.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.waters.more",
+      "text": "mehr"
+    },
+    {
+      "key": "ui.new_world.vegetation",
+      "text": "Wald und Wiese"
+    },
+    {
+      "key": "ui.new_world.vegetation.meadow",
+      "text": "mehr Wiese"
+    },
+    {
+      "key": "ui.new_world.vegetation.normal",
+      "text": "ausgewogen"
+    },
+    {
+      "key": "ui.new_world.vegetation.forest",
+      "text": "mehr Wald"
+    },
+    {
+      "key": "ui.new_world.tides",
+      "text": "Gezeiten"
+    },
+    {
+      "key": "ui.new_world.tides.none",
+      "text": "keine"
+    },
+    {
+      "key": "ui.new_world.tides.weak",
+      "text": "schwach"
+    },
+    {
+      "key": "ui.new_world.tides.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.tides.strong",
+      "text": "stark"
+    },
+    {
+      "key": "ui.new_world.neighbours",
+      "text": "Nachbarinseln"
+    },
+    {
+      "key": "ui.new_world.neighbours.none",
+      "text": "keine"
+    },
+    {
+      "key": "ui.new_world.neighbours.normal",
+      "text": "einige"
+    },
+    {
+      "key": "ui.new_world.neighbours.more",
+      "text": "mehr"
+    },
+    {
       "key": "ui.new_world.distribution.scattered",
       "text": "Verstreut"
     },
@@ -1517,6 +1601,10 @@
     {
       "key": "vocab.base_function.closure",
       "text": "Verschluss"
+    },
+    {
+      "key": "vocab.base_function.dig",
+      "text": "Graben"
     },
     {
       "key": "vocab.base_function.enclose_fire",

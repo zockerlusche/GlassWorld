@@ -8,9 +8,9 @@ namespace GlassWorld.Simulation.Nature;
 public sealed record AnimalStockState(IReadOnlyDictionary<string, long> Stock);
 
 /// <summary>
-/// B4b K4 (A1577, D711 §2, B2645): animals as a stock per species and biome - one number that grows towards a limit,
-/// no animal of its own and no killing (B2481). Once per game day each stock grows logistically by the data's rate and
-/// season factor. How full the stocks of a species are scales the growth groups of what it leaves behind (egg, wool,
+/// B4b K4 (A1577, D711 §2, B2645): animals as a stock per species and biome - one number that grows towards a limit
+/// and shrinks again, no animal of its own and no killing (B2481). Once per game day each stock grows logistically by the
+/// data's rate and season factor and loses the season's share (A1533: a hard winter thins it, spring fills it again). How full the stocks of a species are scales the growth groups of what it leaves behind (egg, wool,
 /// feather, dung) through <see cref="FactorOf"/> (GW4's hook in the nature takt). The system runs after the nature
 /// takt in a tick, so the takt always reads the stock as it was at its start (a run, a replay and a load agree).
 /// </summary>
@@ -102,7 +102,9 @@ public sealed class AnimalStockSystem : IWorldSystem, IOptionalWorldState
         var season = world.Now.SeasonId;
         foreach (var species in _data.Species)
         {
-            var factor = species.Seasons?.FirstOrDefault(s => string.Equals(s.Season, season, StringComparison.Ordinal))?.Permille ?? 1000;
+            var inSeason = species.Seasons?.FirstOrDefault(s => string.Equals(s.Season, season, StringComparison.Ordinal));
+            var factor = inSeason?.Permille ?? 1000;
+            var lossPermille = inSeason?.LossPerDayPermille ?? 0;
             foreach (var biome in species.Biomes)
             {
                 var key = Key(species.Id, biome);
@@ -116,7 +118,9 @@ public sealed class AnimalStockSystem : IWorldSystem, IOptionalWorldState
                 // One division at the end (review GW4 #422): rounding in each step let a small stock stop growing. Int128
                 // keeps the product exact (stock and limit in thousandths x rate x season x room).
                 var growth = (long)((Int128)stock * species.GrowthPerDayPermille * factor * (cap - stock) / ((Int128)1_000_000 * cap));
-                _stock[key] = Math.Clamp(stock + growth, 0, cap);
+                // A1533: the season's loss, a share of the stock (it thins, it never empties in one day).
+                var loss = stock * lossPermille / 1000;
+                _stock[key] = Math.Clamp(stock + growth - loss, 0, cap);
             }
         }
     }
