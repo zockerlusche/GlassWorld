@@ -90,6 +90,81 @@ namespace GlassWorld.Contracts
 
     }
 
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class ExtendedControl
+    {
+
+        /// <summary>
+        /// Control id (text key ui.new_world.&lt;id&gt;).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("id")]
+        public string Id { get; set; } = default!;
+
+        /// <summary>
+        /// Option chosen when the window opens.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("default")]
+        public string Default { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("options")]
+        public System.Collections.Generic.ICollection<ExtendedOption> Options { get; set; } = new System.Collections.ObjectModel.Collection<ExtendedOption>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class ExtendedOption
+    {
+
+        /// <summary>
+        /// Option id (text key ui.new_world.&lt;control&gt;.&lt;id&gt;).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("id")]
+        public string Id { get; set; } = default!;
+
+        /// <summary>
+        /// Factor on the preset's highest number of springs (water.springs.max_count).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("spring_factor")]
+        public double? SpringFactor { get; set; } = default!;
+
+        /// <summary>
+        /// Factor on the lake area per inflow (water.lake_area_per_inflow_permille): smaller or larger ponds and lakes.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("lake_factor")]
+        public double? LakeFactor { get; set; } = default!;
+
+        /// <summary>
+        /// Shift of the moisture a swamp needs (water.swamp_min_moisture_permille): below 0 more swamp, above 0 less.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("swamp_moisture_shift")]
+        public int? SwampMoistureShift { get; set; } = default!;
+
+        /// <summary>
+        /// Shift of the moisture forest needs (biome rule 'forest' min_moisture_permille): below 0 more forest, above 0 more meadow.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("forest_moisture_shift")]
+        public int? ForestMoistureShift { get; set; } = default!;
+
+        /// <summary>
+        /// Factor on the tide amplitude (tides.amplitude); 0 = no tides.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("tide_factor")]
+        public double? TideFactor { get; set; } = default!;
+
+        /// <summary>
+        /// Number of neighbour islands behind the cloud cover (neighbours.islands, min = max).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("neighbour_islands")]
+        public int? NeighbourIslands { get; set; } = default!;
+
+    }
+
     /// <summary>
     /// Choices offered in New World (B6 R3): world sizes and climates (B2514 FT3: at least temperate and warm). Display texts: ui.new_world.size.&lt;id&gt;, ui.new_world.climate.&lt;id&gt;. All numbers are placeholders until Marcel decides (PR4, F5231).
     /// </summary>
@@ -176,6 +251,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("default_distribution")]
         public string? DefaultDistribution { get; set; } = default!;
+
+        /// <summary>
+        /// A1773 (B2805 'Erweitert'): further controls of the new-world window, each a row with options (text keys ui.new_world.&lt;control&gt; and ui.new_world.&lt;control&gt;.&lt;option&gt;). An option sets generator values (WorldTweaks); the choices of all controls are combined, a value no option sets stays as written. All numbers are placeholders until Marcel decides (PR4); the range is what the generator test matrix proves to build (B2808).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("extended")]
+        public System.Collections.Generic.ICollection<ExtendedControl>? Extended { get; set; } = default!;
 
     }
 }
