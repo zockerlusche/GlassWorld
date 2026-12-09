@@ -36,6 +36,12 @@ class Preview(BaseModel):
         ge=0.2,
         le=1.0,
     )
+    min_land_contrast: float | None = Field(
+        None,
+        description="A2418 (Marcel is colour-blind): land in the preview is at least this much brighter (luma 0..255) than the brightest water there; darker ground (forest, swamp) is lifted, keeping its hue. Preview only, the game's ground is unchanged. Absent = no lift.",
+        ge=0.0,
+        le=128.0,
+    )
 
 
 class TerrainBiomeColor(BaseModel):
