@@ -1,0 +1,12 @@
+{
+  "description": "A1517: the music pieces Marcel chose from listening round 8 (F5576 'ok: 1-6', D927) - ambient with guitar (1-3) and with piano (4-6), made locally with ACE-Step 1.5 (MIT). Format per GWTL B3050: stereo, 32 kHz, 16 bit; all six at the same loudness, -25 LUFS: the loudest the quietest piece reaches under the -1 dBFS peak limit without a limiter (one would dull the piano attacks Marcel heard); the music bus sets how loud they play.",
+  "target": { "sample_rate": 32000, "loudness_lufs": -25, "peak_max_dbfs": -1, "gate_dbfs": -50 },
+  "pieces": [
+    { "id": "ambient_guitar_1", "source": "01_A1_ambient_mit_gitarre.wav" },
+    { "id": "ambient_guitar_2", "source": "02_A2_ambient_mit_gitarre.wav" },
+    { "id": "ambient_guitar_3", "source": "03_A3_ambient_mit_gitarre.wav" },
+    { "id": "ambient_piano_1", "source": "04_B1_ambient_mit_klavier.wav" },
+    { "id": "ambient_piano_2", "source": "05_B2_ambient_mit_klavier.wav" },
+    { "id": "ambient_piano_3", "source": "06_B3_ambient_mit_klavier.wav" }
+  ]
+}

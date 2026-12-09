@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Developer tool (A1517): turns the chosen music pieces (ACE-Step 1.5 output, 32-bit float WAV) into the game's
+       music files - stereo 16-bit WAV at the rate of the data, loudness normalised like every other sound. Not shipped. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>GlassWorld.Tools.MusicPieces</RootNamespace>
+    <AssemblyName>GlassWorld.Tools.MusicPieces</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Game.Presentation\Game.Presentation.csproj" />
+  </ItemGroup>
+</Project>
