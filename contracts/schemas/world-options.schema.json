@@ -100,6 +100,13 @@
     "default_distribution": {
       "description": "A1833: id of the preselected distribution option.",
       "type": "string"
+    },
+    "extended": {
+      "description": "A1773 (B2805 'Erweitert'): further controls of the new-world window, each a row with options (text keys ui.new_world.<control> and ui.new_world.<control>.<option>). An option sets generator values (WorldTweaks); the choices of all controls are combined, a value no option sets stays as written. All numbers are placeholders until Marcel decides (PR4); the range is what the generator test matrix proves to build (B2808).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ExtendedControl"
+      }
     }
   },
   "$defs": {
@@ -193,6 +200,83 @@
           "description": "Factor on every spawn rule's group size (1.0 = the data as written).",
           "type": "number",
           "minimum": 0.25,
+          "maximum": 4
+        }
+      }
+    },
+    "ExtendedControl": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "default",
+        "options"
+      ],
+      "properties": {
+        "id": {
+          "description": "Control id (text key ui.new_world.<id>).",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "default": {
+          "description": "Option chosen when the window opens.",
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/ExtendedOption"
+          }
+        }
+      }
+    },
+    "ExtendedOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "description": "Option id (text key ui.new_world.<control>.<id>).",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "spring_factor": {
+          "description": "Factor on the preset's highest number of springs (water.springs.max_count).",
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 2.0
+        },
+        "lake_factor": {
+          "description": "Factor on the lake area per inflow (water.lake_area_per_inflow_permille): smaller or larger ponds and lakes.",
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 2.0
+        },
+        "swamp_moisture_shift": {
+          "description": "Shift of the moisture a swamp needs (water.swamp_min_moisture_permille): below 0 more swamp, above 0 less.",
+          "type": "integer",
+          "minimum": -200,
+          "maximum": 200
+        },
+        "forest_moisture_shift": {
+          "description": "Shift of the moisture forest needs (biome rule 'forest' min_moisture_permille): below 0 more forest, above 0 more meadow.",
+          "type": "integer",
+          "minimum": -200,
+          "maximum": 200
+        },
+        "tide_factor": {
+          "description": "Factor on the tide amplitude (tides.amplitude); 0 = no tides.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2.0
+        },
+        "neighbour_islands": {
+          "description": "Number of neighbour islands behind the cloud cover (neighbours.islands, min = max).",
+          "type": "integer",
+          "minimum": 0,
           "maximum": 4
         }
       }

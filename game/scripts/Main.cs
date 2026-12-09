@@ -535,7 +535,7 @@ public partial class Main : Node3D
         var parts = value.Split(',');
         if (!ulong.TryParse(parts[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var seed))
         {
-            GD.PushWarning($"NEW_WORLD ignored '{value}' (expected --new-world=SEED[,SIZE[,CLIMATE[,FAVOR[,RESOURCES[,PAIRS[,TERRAIN[,DISTRIBUTION]]]]]]])");
+            GD.PushWarning($"NEW_WORLD ignored '{value}' (expected --new-world=SEED[,SIZE[,CLIMATE[,FAVOR[,RESOURCES[,PAIRS[,TERRAIN[,DISTRIBUTION[,CONTROL:OPTION+...]]]]]]]])");
             return null;
         }
 
@@ -551,7 +551,10 @@ public partial class Main : Node3D
                 ? (int.TryParse(parts[5], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var pairs) ? pairs : 0)
                 : null,
             parts.Length > 6 && parts[6].Length > 0 ? parts[6] : null,
-            parts.Length > 7 && parts[7].Length > 0 ? parts[7] : null);
+            parts.Length > 7 && parts[7].Length > 0 ? parts[7] : null,
+            Extended: parts.Length > 8 && parts[8].Length > 0
+                ? parts[8].Split('+').Select(p => p.Split(':')).Where(p => p.Length == 2).ToDictionary(p => p[0], p => p[1], StringComparer.Ordinal)
+                : null);
     }
 
     /// <summary>
@@ -584,18 +587,20 @@ public partial class Main : Node3D
             };
             var terrainOk = choice.Terrain is null || (options.Terrains?.Any(o => o.Id == choice.Terrain) ?? false);
             var distributionOk = choice.Distribution is null || (options.Distributions?.Any(o => o.Id == choice.Distribution) ?? false);
+            // A1773: every named control and option must be one of the data's.
+            var extendedOk = choice.Extended is null || choice.Extended.All(e => (options.Extended ?? []).Any(c => c.Id == e.Key && c.Options.Any(o => o.Id == e.Value)));
             var resourcesOk = choice.Resources is null || (options.Resources?.Any(o => o.Id == choice.Resources) ?? false);
             var pairsOk = choice.StartPairs is null || (options.StartPairs?.Contains(choice.StartPairs.Value) ?? false);
-            if (!options.Sizes.Any(o => o.Id == choice.Size) || !options.Climates.Any(o => o.Id == choice.Climate) || !resourcesOk || !pairsOk || !terrainOk || !distributionOk)
+            if (!options.Sizes.Any(o => o.Id == choice.Size) || !options.Climates.Any(o => o.Id == choice.Climate) || !resourcesOk || !pairsOk || !terrainOk || !distributionOk || !extendedOk)
             {
-                GD.PushError($"NEW_WORLD_FAIL size '{choice.Size}', climate '{choice.Climate}', resources '{choice.Resources}', pairs '{choice.StartPairs}', terrain '{choice.Terrain}' or distribution '{choice.Distribution}' is not an option of content/player/world_options.json");
+                GD.PushError($"NEW_WORLD_FAIL size '{choice.Size}', climate '{choice.Climate}', resources '{choice.Resources}', pairs '{choice.StartPairs}', terrain '{choice.Terrain}', distribution '{choice.Distribution}' or controls '{Extended(choice)}' is not an option of content/player/world_options.json");
                 GetTree().Quit(1);
                 return;
             }
         }
 
         var meta = _library.Create(choice, DateTimeOffset.UtcNow);
-        GD.Print($"NEW_WORLD id={meta.Id} seed={choice.Seed} size={choice.Size} climate={choice.Climate} favor={choice.StartFavor} resources={choice.Resources} pairs={choice.StartPairs} terrain={choice.Terrain} distribution={choice.Distribution} save={_library.SavePath(meta.Id)}");
+        GD.Print($"NEW_WORLD id={meta.Id} seed={choice.Seed} size={choice.Size} climate={choice.Climate} favor={choice.StartFavor} resources={choice.Resources} pairs={choice.StartPairs} terrain={choice.Terrain} distribution={choice.Distribution} controls={Extended(choice)} save={_library.SavePath(meta.Id)}");
         EnterNow(presenter => presenter.CreateWorld(_contentDirectory, choice.Seed, choice.StartFavor, _library.SavePath(meta.Id), choice.Climate, SpecOf(choice)), meta, created: true);
         if (_world?.Host is null)
         {
@@ -633,7 +638,19 @@ public partial class Main : Node3D
             _menuData?.Options?.Terrains?.FirstOrDefault(t => string.Equals(t.Id, choice.Terrain, StringComparison.Ordinal)) is { } terrain ? terrain.HeightFactor : null,
             choice.Distribution,
             _menuData?.Options?.Distributions?.FirstOrDefault(t => string.Equals(t.Id, choice.Distribution, StringComparison.Ordinal)) is { } distribution ? distribution.ClusterFactor : null,
-            Inhabitants: choice.Inhabitants);
+            Inhabitants: choice.Inhabitants,
+            Extended: choice.Extended,
+            Tweaks: choice.Extended is { Count: > 0 } chosen ? Simulation.Map.WorldTweaks.Of(ExtendedOptions(chosen)) : null);
+
+    /// <summary>A1773: the further controls of a choice as <c>control:option+...</c> (empty = none).</summary>
+    private static string Extended(NewWorldChoice choice) =>
+        string.Join('+', (choice.Extended ?? new Dictionary<string, string>()).OrderBy(e => e.Key, StringComparer.Ordinal).Select(e => e.Key + ":" + e.Value));
+
+    /// <summary>A1773: the chosen option of each further control (unknown ids are left out; the form only offers data ids).</summary>
+    private IEnumerable<ExtendedOption> ExtendedOptions(IReadOnlyDictionary<string, string> chosen) =>
+        (_menuData?.Options?.Extended ?? [])
+            .Select(c => chosen.TryGetValue(c.Id, out var id) ? c.Options.FirstOrDefault(o => string.Equals(o.Id, id, StringComparison.Ordinal)) : null)
+            .OfType<ExtendedOption>();
 
     private async Task RunThenQuitAsync(double seconds)
     {
