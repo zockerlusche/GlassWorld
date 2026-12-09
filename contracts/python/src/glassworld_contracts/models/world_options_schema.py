@@ -91,6 +91,66 @@ class DistributionOption(BaseModel):
     )
 
 
+class ExtendedOption(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(
+        ...,
+        description='Option id (text key ui.new_world.<control>.<id>).',
+        pattern='^[a-z][a-z0-9_]*$',
+    )
+    spring_factor: float | None = Field(
+        None,
+        description="Factor on the preset's highest number of springs (water.springs.max_count).",
+        ge=0.25,
+        le=2.0,
+    )
+    lake_factor: float | None = Field(
+        None,
+        description='Factor on the lake area per inflow (water.lake_area_per_inflow_permille): smaller or larger ponds and lakes.',
+        ge=0.25,
+        le=2.0,
+    )
+    swamp_moisture_shift: int | None = Field(
+        None,
+        description='Shift of the moisture a swamp needs (water.swamp_min_moisture_permille): below 0 more swamp, above 0 less.',
+        ge=-200,
+        le=200,
+    )
+    forest_moisture_shift: int | None = Field(
+        None,
+        description="Shift of the moisture forest needs (biome rule 'forest' min_moisture_permille): below 0 more forest, above 0 more meadow.",
+        ge=-200,
+        le=200,
+    )
+    tide_factor: float | None = Field(
+        None,
+        description='Factor on the tide amplitude (tides.amplitude); 0 = no tides.',
+        ge=0.0,
+        le=2.0,
+    )
+    neighbour_islands: int | None = Field(
+        None,
+        description='Number of neighbour islands behind the cloud cover (neighbours.islands, min = max).',
+        ge=0,
+        le=4,
+    )
+
+
+class ExtendedControl(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(
+        ...,
+        description='Control id (text key ui.new_world.<id>).',
+        pattern='^[a-z][a-z0-9_]*$',
+    )
+    default: str = Field(..., description='Option chosen when the window opens.')
+    options: list[ExtendedOption] = Field(..., min_length=2)
+
+
 class WorldOptions(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -151,4 +211,8 @@ class WorldOptions(BaseModel):
     )
     default_distribution: str | None = Field(
         None, description='A1833: id of the preselected distribution option.'
+    )
+    extended: list[ExtendedControl] | None = Field(
+        None,
+        description="A1773 (B2805 'Erweitert'): further controls of the new-world window, each a row with options (text keys ui.new_world.<control> and ui.new_world.<control>.<option>). An option sets generator values (WorldTweaks); the choices of all controls are combined, a value no option sets stays as written. All numbers are placeholders until Marcel decides (PR4); the range is what the generator test matrix proves to build (B2808).",
     )
