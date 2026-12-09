@@ -1,6 +1,6 @@
 name = "chronicle/day"
 version = 2
-description = "The chronicle's day as a short narrative (B8 R10, A1355): in the computing night, a few calm sentences for the family book in the player's language, from the day's base lines only, naming only the given people and things by their names; the base lines stay the truth. Content guard, no raw id, and in German no thing of this world it was not given (A1613); no passing answer = no narrative (R24/B2644). v2 (A1818, F5347, B3046): English shown texts are judged like German ones - every noun of a thought must name something known, seen or general; English nouns are found with the open noun list (content/language/nouns.en.json, Moby POS II, approved F5437)."
+description = "v2 (A1818): English judged too. The chronicle's day as a short narrative (B8 R10, A1355): in the computing night, a few calm sentences for the family book in the player's language, from the day's base lines only, naming only the given people and things by their names; the base lines stay the truth. Content guard, no raw id, and in German no thing of this world it was not given (A1613); no passing answer = no narrative (R24/B2644). v2 (A1818, F5347, B3046): English shown texts are judged like German ones - every noun of a thought must name something known, seen or general; English nouns are found with the open noun list (content/language/nouns.en.json, Moby POS II, approved F5437)."
 
 system = """
 You keep the chronicle of a calm island where a few people live and learn by themselves.
