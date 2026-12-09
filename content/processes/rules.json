@@ -451,7 +451,8 @@
       "result": {
         "add_properties": [
           "hard",
-          "long_lasting"
+          "long_lasting",
+          "waterproof"
         ],
         "remove_properties": [
           "malleable",
@@ -600,7 +601,8 @@
       "inputs": [
         {
           "properties_all": [
-            "container"
+            "container",
+            "waterproof"
           ],
           "properties_none": []
         }
@@ -662,7 +664,8 @@
         {
           "properties_all": [
             "container",
-            "hard"
+            "hard",
+            "waterproof"
           ],
           "properties_none": []
         }
