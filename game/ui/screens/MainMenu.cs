@@ -291,6 +291,12 @@ public partial class MainMenu : CanvasLayer
         // A1833 (B2805 'Erweitert'): the island's terrain and how things lie on it.
         var terrain = Options((data.Options.Terrains ?? []).Select(t => t.Id), "ui.new_world.terrain.", data.Options.DefaultTerrain ?? "hilly");
         var distribution = Options((data.Options.Distributions ?? []).Select(t => t.Id), "ui.new_world.distribution.", data.Options.DefaultDistribution ?? "normal");
+
+        // A1773 (B2805 'Erweitert'): the further controls (springs, lakes and swamp, forest and meadow, tides, neighbours),
+        // one row each, from the data.
+        var extended = (data.Options.Extended ?? [])
+            .Select(c => (c.Id, Button: Options(c.Options.Select(o => o.Id), "ui.new_world." + c.Id + ".", c.Default)))
+            .ToList();
         var pairs = Options((data.Options.StartPairs ?? []).Select(p => "pairs_" + p.ToString(CultureInfo.InvariantCulture)), "ui.new_world.start_pairs.", "pairs_" + (data.Options.DefaultStartPairs ?? 2).ToString(CultureInfo.InvariantCulture));
         var favor = new OptionButton();
         foreach (var option in data.Favor.StartOptions)
@@ -412,6 +418,11 @@ public partial class MainMenu : CanvasLayer
             Row(advancedRows, "ui.new_world.distribution", distribution);
         }
 
+        foreach (var (id, button) in extended)
+        {
+            Row(advancedRows, "ui.new_world." + id, button);
+        }
+
         // A1774 (B2805): design the start inhabitants or leave them to the seed - in a window of its own.
         IReadOnlyList<GlassWorld.Simulation.State.StartInhabitantSpec>? designed = null;
         var designButton = new Button { Text = "ui.new_world.inhabitants_random" };
@@ -530,6 +541,10 @@ public partial class MainMenu : CanvasLayer
         pairs.ItemSelected += _ => Changed();
         terrain.ItemSelected += _ => Changed();
         distribution.ItemSelected += _ => Changed();
+        foreach (var (_, button) in extended)
+        {
+            button.ItemSelected += _ => Changed();
+        }
         window.AddAction("ui.common.cancel").Pressed += window.Close;
         window.AddAction("ui.new_world.create").Pressed += () =>
         {
@@ -560,7 +575,8 @@ public partial class MainMenu : CanvasLayer
                 pairs.ItemCount > 0 ? int.Parse(pairs.GetItemMetadata(pairs.Selected).AsString()["pairs_".Length..], CultureInfo.InvariantCulture) : null,
                 terrain.ItemCount > 0 ? terrain.GetItemMetadata(terrain.Selected).AsString() : null,
                 distribution.ItemCount > 0 ? distribution.GetItemMetadata(distribution.Selected).AsString() : null,
-                designed);
+                designed,
+                extended.Count > 0 ? extended.ToDictionary(e => e.Id, e => e.Button.GetItemMetadata(e.Button.Selected).AsString(), StringComparer.Ordinal) : null);
         name.CallDeferred(Control.MethodName.GrabFocus);
         return window;
     }

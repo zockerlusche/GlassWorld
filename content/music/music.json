@@ -329,6 +329,14 @@
       }
     }
   ],
+  "recordings": [
+    { "id": "ambient_guitar_1", "file": "res://assets/sound/music/ambient_guitar_1.wav", "seconds": 150, "moods": ["dawn", "day"] },
+    { "id": "ambient_guitar_2", "file": "res://assets/sound/music/ambient_guitar_2.wav", "seconds": 150, "moods": ["dawn", "day"] },
+    { "id": "ambient_guitar_3", "file": "res://assets/sound/music/ambient_guitar_3.wav", "seconds": 150, "moods": ["dawn", "day"] },
+    { "id": "ambient_piano_1", "file": "res://assets/sound/music/ambient_piano_1.wav", "seconds": 150, "moods": ["dusk", "night"] },
+    { "id": "ambient_piano_2", "file": "res://assets/sound/music/ambient_piano_2.wav", "seconds": 150, "moods": ["dusk", "night"] },
+    { "id": "ambient_piano_3", "file": "res://assets/sound/music/ambient_piano_3.wav", "seconds": 150, "moods": ["dusk", "night"] }
+  ],
   "rules": [
     {
       "mood": "dawn",
