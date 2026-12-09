@@ -26,10 +26,10 @@ from glassworld_ai.calllog import CallLog
 from glassworld_ai.decider.thoughts import wrong_language
 from glassworld_ai.grounding import (
     checks_nouns,
+    general_words,
     judged_things,
     noun_list,
     request_words,
-    settings_words,
     unknown_nouns,
 )
 from glassworld_ai.jobs import JobOutcome
@@ -273,7 +273,7 @@ class Turns:
         self._words: list[set[str]] | None = None
         self._world: set[str] | None = set()
         if checks_nouns(settings, self._locale):
-            general = settings_words(settings, "general_words", self._locale)
+            general = general_words(settings, self._locale, texts)
             self._words = [
                 request_words(_speaker_job(job, i), texts, self._locale, general) | self._names[i]
                 for i in range(count)
