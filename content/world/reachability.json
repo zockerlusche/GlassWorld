@@ -32,7 +32,6 @@
     { "gap": "process:heat_water_container", "reason": "Needs heat level flame (see heat:flame)." },
     { "gap": "process:fire_malleable_hard", "reason": "Needs heat level strong_heat (see heat:strong_heat)." },
     { "gap": "process:melt_sand_with_ash", "reason": "Needs heat level melting_heat, ash (burn_to_ash) and a thing that is fine_grained and hard (sand, dug by hand since A1578)." },
-    { "gap": "process:melt_at_melting_heat", "reason": "Needs heat level melting_heat and charcoal (char_wood). The rule melts sandstone or slate; ore needs a digging tool (A1578)." },
     { "gap": "process:warm_milky_to_firm", "reason": "Needs heat level warm; a milky thing is reachable since the hazelnut is fatty (A1575), the warm heat source is not." },
 
     { "gap": "property:cooked", "reason": "Only made by processes that need heat (see heat:glowing)." },
@@ -40,7 +39,7 @@
     { "gap": "property:transparent", "reason": "Only made by melt_sand_with_ash (see there)." },
 
     { "gap": "tech:processing", "reason": "Its only rule is melt_sand_with_ash (see there)." },
-    { "gap": "tech:smelting", "reason": "Follows processing; its rules are melt_at_melting_heat and smelt_ore (see there)." },
+    { "gap": "tech:smelting", "reason": "Follows processing; its rule is smelt_ore (see there)." },
     { "gap": "process:smelt_ore", "reason": "A1579: needs heat level melting_heat (a fire with encloses_fire and draws_air near, both only from inventions) and charcoal (char_wood)." },
     { "gap": "property:encloses_fire", "reason": "A1579: only an invention with the base function enclose_fire has it (like wearable); the analysis does not model inventions." },
     { "gap": "property:draws_air", "reason": "A1579: only an invention with the base function blow_air has it (like wearable)." },
