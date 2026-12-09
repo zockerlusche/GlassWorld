@@ -114,7 +114,7 @@ public static partial class WorldGenerator
 
         tweaks ??= WorldTweaks.None;
         preset = tweaks.Apply(Shaped(Paired(Sized(preset, gridCells), startPairs), terrainFactor));
-        var spawns = Grouped(Rich(content.Spawns, resourceFactor), clusterFactor);
+        var spawns = tweaks.Apply(Grouped(Rich(content.Spawns, resourceFactor), clusterFactor), content.GroupOfType);
         var biomes = tweaks.Apply(content.Biomes);
 
         GeneratedIsland? last = null;

@@ -170,6 +170,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("animal_factor")]
         public double? AnimalFactor { get; set; } = default!;
 
+        /// <summary>
+        /// A1773 part 3: factor on density and limit of the spawn rules of a resource group (content/world/resource_groups.json); mandatory resources stay checked by the generator.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("resource_factors")]
+        public System.Collections.Generic.ICollection<ResourceFactor>? ResourceFactors { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -184,6 +191,18 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("permille")]
         public int Permille { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class ResourceFactor
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("group")]
+        public string Group { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("factor")]
+        public double Factor { get; set; } = default!;
 
     }
 

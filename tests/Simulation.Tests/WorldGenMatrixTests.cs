@@ -179,6 +179,36 @@ public sealed class WorldGenMatrixTests
         Assert.Equal(Stock(many), Stock(loaded));
     }
 
+    [Fact]
+    public void EverySpawnedTypeHasExactlyOneResourceGroupAndABrokenFileIsRefused()
+    {
+        // A1773 part 3: the group file covers the spawn rules exactly (checked at load).
+        var worldGen = Content.Value.WorldGen;
+        Assert.Equal(worldGen.Spawns.Spawns.Select(s => s.ObjectType).Distinct().Order(StringComparer.Ordinal), worldGen.GroupOfType.Keys.Order(StringComparer.Ordinal));
+
+        var problems = new List<string>();
+        var broken = new Contracts.ResourceGroups { Groups = [new() { Id = "food", Types = ["apple", "bicycle"] }] };
+        WorldGenContent.CheckResourceGroups(broken, worldGen.Spawns, problems);
+        Assert.Contains(problems, p => p.Contains("'bicycle' is no spawned type", StringComparison.Ordinal));
+        Assert.Contains(problems, p => p.Contains("spawned type 'clay' has no resource group", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AResourceGroupControlChangesOnlyItsGroup()
+    {
+        // A1773 part 3: poor or rich food changes the food on the island, not the stones.
+        var groupOf = Content.Value.WorldGen.GroupOfType;
+        (int Food, int Stone) Count(GeneratedIsland island) =>
+            (island.Objects.Count(o => groupOf.GetValueOrDefault(o.TypeId) == "food"), island.Objects.Count(o => groupOf.GetValueOrDefault(o.TypeId) == "stone"));
+        var normal = Count(Island(WorldTweaks.None));
+        var poor = Count(Island(TweaksOf("res_food", "poor")));
+        var rich = Count(Island(TweaksOf("res_food", "rich")));
+        Assert.True(poor.Food < normal.Food && normal.Food < rich.Food, $"food {poor.Food} < {normal.Food} < {rich.Food}");
+        var spawns = Content.Value.WorldGen.Spawns;
+        var richSpawns = TweaksOf("res_food", "rich").Apply(spawns, groupOf);
+        Assert.All(spawns.Spawns.Zip(richSpawns.Spawns).Where(p => groupOf[p.First.ObjectType] != "food"), p => Assert.Equal(p.First.Per1000Cells, p.Second.Per1000Cells));
+    }
+
     /// <summary>Shares of the land: forest, and lakes plus swamp.</summary>
     private static void Share(GeneratedIsland island, out double forest, out double wet)
     {

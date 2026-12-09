@@ -635,6 +635,70 @@
       "text": "viele"
     },
     {
+      "key": "ui.new_world.res_food",
+      "text": "Nahrung"
+    },
+    {
+      "key": "ui.new_world.res_food.poor",
+      "text": "karg"
+    },
+    {
+      "key": "ui.new_world.res_food.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.res_food.rich",
+      "text": "reich"
+    },
+    {
+      "key": "ui.new_world.res_wood",
+      "text": "Holz"
+    },
+    {
+      "key": "ui.new_world.res_wood.poor",
+      "text": "karg"
+    },
+    {
+      "key": "ui.new_world.res_wood.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.res_wood.rich",
+      "text": "reich"
+    },
+    {
+      "key": "ui.new_world.res_stone",
+      "text": "Stein und Lehm"
+    },
+    {
+      "key": "ui.new_world.res_stone.poor",
+      "text": "karg"
+    },
+    {
+      "key": "ui.new_world.res_stone.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.res_stone.rich",
+      "text": "reich"
+    },
+    {
+      "key": "ui.new_world.res_fibre",
+      "text": "Fasern"
+    },
+    {
+      "key": "ui.new_world.res_fibre.poor",
+      "text": "karg"
+    },
+    {
+      "key": "ui.new_world.res_fibre.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.res_fibre.rich",
+      "text": "reich"
+    },
+    {
       "key": "ui.new_world.distribution.scattered",
       "text": "Verstreut"
     },

@@ -286,6 +286,14 @@
           "type": "number",
           "minimum": 0.25,
           "maximum": 2.0
+        },
+        "resource_factors": {
+          "description": "A1773 part 3: factor on density and limit of the spawn rules of a resource group (content/world/resource_groups.json); mandatory resources stay checked by the generator.",
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/ResourceFactor"
+          }
         }
       }
     },
@@ -306,6 +314,25 @@
           "type": "integer",
           "minimum": -200,
           "maximum": 200
+        }
+      }
+    },
+    "ResourceFactor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "group",
+        "factor"
+      ],
+      "properties": {
+        "group": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "factor": {
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 2.0
         }
       }
     }

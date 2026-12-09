@@ -101,6 +101,14 @@ class MoistureShift(BaseModel):
     permille: int = Field(..., ge=-200, le=200)
 
 
+class ResourceFactor(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    group: str = Field(..., pattern='^[a-z][a-z0-9_]*$')
+    factor: float = Field(..., ge=0.25, le=2.0)
+
+
 class ExtendedOption(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -150,6 +158,11 @@ class ExtendedOption(BaseModel):
         description="Factor on every animal species' stock limit per biome (content/nature/animals.json cap_per_biome, so also its start stock) - also for the running world.",
         ge=0.25,
         le=2.0,
+    )
+    resource_factors: list[ResourceFactor] | None = Field(
+        None,
+        description='A1773 part 3: factor on density and limit of the spawn rules of a resource group (content/world/resource_groups.json); mandatory resources stay checked by the generator.',
+        max_length=8,
     )
 
 

@@ -35,6 +35,12 @@ public sealed class WorldGenContent
     /// <summary>Spawns and mandatory resources (content/world/spawns.json).</summary>
     public SpawnTable Spawns { get; }
 
+    /// <summary>
+    /// A1773 (B2805 'Erweitert'): the group of every spawned type (content/world/resource_groups.json), for the
+    /// per-group resources controls; empty without the file.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> GroupOfType { get; private init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
     /// <summary>Climates by id (content/climate).</summary>
     public IReadOnlyDictionary<string, ClimateSettings> Climates { get; }
 
@@ -77,6 +83,8 @@ public sealed class WorldGenContent
         var biomes = Read<BiomeTable>(Path.Combine(contentDirectory, "world", "biomes.json"));
         var spawns = Read<SpawnTable>(Path.Combine(contentDirectory, "world", "spawns.json"));
         var climates = Files("climate").Select(Read<ClimateSettings>).ToList();
+        var groupsPath = Path.Combine(contentDirectory, "world", "resource_groups.json");
+        var groups = File.Exists(groupsPath) ? Read<ResourceGroups>(groupsPath) : null;
 
         var problems = new List<string>();
         var biomeVocabulary = Ids(vocabularies, VocabularyKind.Biome);
@@ -84,6 +92,10 @@ public sealed class WorldGenContent
         var soilVocabulary = Ids(vocabularies, VocabularyKind.Soil);
         CheckBiomes(biomes, biomeVocabulary, problems);
         CheckSpawns(spawns, biomes, objects, problems);
+        if (groups is not null)
+        {
+            CheckResourceGroups(groups, spawns, problems);
+        }
         foreach (var climate in climates)
         {
             CheckClimate(climate, weatherVocabulary, Ids(vocabularies, VocabularyKind.Event), biomeVocabulary, calendar, problems);
@@ -174,6 +186,8 @@ public sealed class WorldGenContent
         {
             // Rounded up to whole centimetres, so the cells lie at least the data distance apart.
             StartSeparationCm = (int)Math.Ceiling((minSeparationM * 100) - 1e-9),
+            GroupOfType = groups?.Groups.SelectMany(g => g.Types.Select(t => (Type: t, g.Id))).ToDictionary(x => x.Type, x => x.Id, StringComparer.Ordinal)
+                ?? new Dictionary<string, string>(StringComparer.Ordinal),
         };
     }
 
@@ -220,6 +234,18 @@ public sealed class WorldGenContent
             Range($"biome rule '{rule.Biome}' moisture", rule.MinMoisturePermille, rule.MaxMoisturePermille, problems);
             Range($"biome rule '{rule.Biome}' temperature", rule.MinTemperatureTenthC, rule.MaxTemperatureTenthC, problems);
         }
+    }
+
+    /// <summary>A1773: every type the spawn rules place belongs to exactly one resource group; groups name only those types.</summary>
+    internal static void CheckResourceGroups(ResourceGroups groups, SpawnTable spawns, List<string> problems)
+    {
+        var spawned = spawns.Spawns.Select(s => s.ObjectType).ToHashSet(StringComparer.Ordinal);
+        var listed = groups.Groups.SelectMany(g => g.Types.Select(t => (Group: g.Id, Type: t))).ToList();
+        problems.AddRange(groups.Groups.GroupBy(g => g.Id, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => $"resource group '{g.Key}' twice"));
+        problems.AddRange(listed.Where(x => !spawned.Contains(x.Type)).Select(x => $"resource group '{x.Group}': '{x.Type}' is no spawned type"));
+        problems.AddRange(listed.GroupBy(x => x.Type, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => $"'{g.Key}' in more than one resource group"));
+        var grouped = listed.Select(x => x.Type).ToHashSet(StringComparer.Ordinal);
+        problems.AddRange(spawned.Where(s => !grouped.Contains(s)).Order(StringComparer.Ordinal).Select(s => $"spawned type '{s}' has no resource group"));
     }
 
     private static void CheckSpawns(SpawnTable spawns, BiomeTable biomes, ObjectCatalog objects, List<string> problems)

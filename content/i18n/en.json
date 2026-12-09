@@ -635,6 +635,70 @@
       "text": "many"
     },
     {
+      "key": "ui.new_world.res_food",
+      "text": "Food"
+    },
+    {
+      "key": "ui.new_world.res_food.poor",
+      "text": "poor"
+    },
+    {
+      "key": "ui.new_world.res_food.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.res_food.rich",
+      "text": "rich"
+    },
+    {
+      "key": "ui.new_world.res_wood",
+      "text": "Wood"
+    },
+    {
+      "key": "ui.new_world.res_wood.poor",
+      "text": "poor"
+    },
+    {
+      "key": "ui.new_world.res_wood.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.res_wood.rich",
+      "text": "rich"
+    },
+    {
+      "key": "ui.new_world.res_stone",
+      "text": "Stone and clay"
+    },
+    {
+      "key": "ui.new_world.res_stone.poor",
+      "text": "poor"
+    },
+    {
+      "key": "ui.new_world.res_stone.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.res_stone.rich",
+      "text": "rich"
+    },
+    {
+      "key": "ui.new_world.res_fibre",
+      "text": "Fibres"
+    },
+    {
+      "key": "ui.new_world.res_fibre.poor",
+      "text": "poor"
+    },
+    {
+      "key": "ui.new_world.res_fibre.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.res_fibre.rich",
+      "text": "rich"
+    },
+    {
       "key": "ui.new_world.distribution.scattered",
       "text": "Scattered"
     },

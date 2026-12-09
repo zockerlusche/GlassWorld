@@ -1,0 +1,72 @@
+{
+  "contract_version": "0.2",
+  "description": "A1773 (B2805): resource groups for the new-world window - every spawned type in exactly one group. Placeholder grouping (PR4).",
+  "groups": [
+    {
+      "id": "food",
+      "types": [
+        "apple",
+        "blue_berry",
+        "brown_mushroom",
+        "egg",
+        "hazelnut",
+        "healing_herb",
+        "red_berry",
+        "red_mushroom",
+        "seaweed",
+        "wild_grain",
+        "berry_bush",
+        "fruit_tree",
+        "hazel_bush"
+      ]
+    },
+    {
+      "id": "wood",
+      "types": [
+        "birch_tree",
+        "conifer_tree",
+        "deciduous_tree",
+        "palm_tree",
+        "young_tree",
+        "driftwood",
+        "dry_wood",
+        "thorn_bush",
+        "bark",
+        "resin"
+      ]
+    },
+    {
+      "id": "stone",
+      "types": [
+        "clay",
+        "fieldstone",
+        "flint",
+        "ore_chunk",
+        "pyrite",
+        "sand",
+        "sandstone",
+        "slate"
+      ]
+    },
+    {
+      "id": "fibre",
+      "types": [
+        "dry_grass",
+        "flax",
+        "nettle",
+        "reed",
+        "wool",
+        "feather"
+      ]
+    },
+    {
+      "id": "other",
+      "types": [
+        "dung",
+        "peat",
+        "sea_water",
+        "shell"
+      ]
+    }
+  ]
+}
