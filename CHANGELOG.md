@@ -404,6 +404,7 @@ Each release gets its own section (version and date); until then changes collect
 
 ### Changed
 
+- English shown texts are judged like German ones (A1818, F5347, measurement D3712 v2): the service uses decide v19, reply v9, day v3, talk v4 and sentence v3 - every noun of an English thought must name something known, seen or general (open noun list Moby POS II, approved F5437). The nightly look back stays on v3 until its own measurement (A2834).
 - Water stays only in a waterproof vessel (A1533, D711 section 5, first general rule): heating water and cooking now need a waterproof container (`heat_water_container`, `cook_food`) - a basket of fibres holds no water. Fired clay holds water: `fire_malleable_hard` adds `waterproof` (the judge's physics table stays as it is).
 - Drinking at streams instead of puddles (A1501, B2606, values B2983): drinking places now lie right on the stream banks (`stream_bank` at most 24, spacing 8, `min_stream_distance_cells` 0 - was 0 since #155), and the lone pools in dry hollows are gone (`hollow` `max_total` 0, was 6). Springs and pond edges stay; sea water stays salty and makes thirstier. Golden world hashes (seeds 1, 7, 2026) and the version-3/version-4 hashes updated deliberately. How a drinking place on a stream bank looks is still to be checked on screen.
 - The island preview keeps forest and swamp clearly brighter than water (A2418, Marcel is colour-blind): land darker than the brightest water plus `look/terrain.json` `preview.min_land_contrast` (30) is lifted, its hue kept; the game's ground is unchanged.
