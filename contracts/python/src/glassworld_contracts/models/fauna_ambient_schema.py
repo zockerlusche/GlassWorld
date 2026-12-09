@@ -8,11 +8,26 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import common_schema
+
 
 class Shape(StrEnum):
     wings = 'wings'
     body = 'body'
     glow = 'glow'
+
+
+class Lives(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    biomes: list[common_schema.VocabId] = Field(..., min_length=1)
+    seasons: list[common_schema.VocabId] = Field(..., min_length=1)
+    times_of_day: list[common_schema.VocabId] = Field(
+        ...,
+        description='Times of day (dawn, day, dusk, night), as in the sound map.',
+        min_length=1,
+    )
 
 
 class Kind(StrEnum):
@@ -80,6 +95,10 @@ class AmbientAnimal(BaseModel):
         le=600.0,
     )
     motion: AmbientMotion
+    lives: Lives | None = Field(
+        None,
+        description='A2835 (B2536): where and when a silent animal lives - one the sound map does not know (no sound). An animal the sound map knows lives by the sound map; it must not have this.',
+    )
 
 
 class FaunaAmbient(BaseModel):

@@ -50,6 +50,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("motion")]
         public AmbientMotion Motion { get; set; } = new AmbientMotion();
 
+        /// <summary>
+        /// A2835 (B2536): where and when a silent animal lives - one the sound map does not know (no sound). An animal the sound map knows lives by the sound map; it must not have this.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("lives")]
+        public Lives? Lives { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -132,6 +139,24 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonStringEnumMemberName("glow")]
         Glow = 2,
 
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Lives
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("biomes")]
+        public System.Collections.Generic.ICollection<string> Biomes { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("seasons")]
+        public System.Collections.Generic.ICollection<string> Seasons { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        /// <summary>
+        /// Times of day (dawn, day, dusk, night), as in the sound map.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("times_of_day")]
+        public System.Collections.Generic.ICollection<string> TimesOfDay { get; set; } = new System.Collections.ObjectModel.Collection<string>();
 
     }
 

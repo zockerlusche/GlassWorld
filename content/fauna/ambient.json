@@ -162,6 +162,51 @@
         "wander_m": 2,
         "speed": 0.1
       }
+    },
+    {
+      "animal": "mouse",
+      "shape": "body",
+      "color": "#8c7b6b",
+      "size_m": 0.08,
+      "per_cell": 2,
+      "stay_s": 20,
+      "motion": {
+        "kind": "hop",
+        "height_m": 0.0,
+        "wander_m": 1.2,
+        "speed": 0.5
+      },
+      "lives": { "biomes": ["meadow", "field", "forest"], "seasons": ["spring", "summer", "autumn", "winter"], "times_of_day": ["dawn", "dusk", "night"] }
+    },
+    {
+      "animal": "rabbit",
+      "shape": "body",
+      "color": "#a8957a",
+      "size_m": 0.3,
+      "per_cell": 1,
+      "stay_s": 30,
+      "motion": {
+        "kind": "hop",
+        "height_m": 0.0,
+        "wander_m": 3,
+        "speed": 0.35
+      },
+      "lives": { "biomes": ["meadow", "field"], "seasons": ["spring", "summer", "autumn"], "times_of_day": ["dawn", "day", "dusk"] }
+    },
+    {
+      "animal": "duck",
+      "shape": "body",
+      "color": "#7d6c52",
+      "size_m": 0.4,
+      "per_cell": 1,
+      "stay_s": 45,
+      "motion": {
+        "kind": "glide",
+        "height_m": 0.0,
+        "wander_m": 3,
+        "speed": 0.05
+      },
+      "lives": { "biomes": ["freshwater", "swamp"], "seasons": ["spring", "summer", "autumn"], "times_of_day": ["dawn", "day", "dusk"] }
     }
   ]
 }
