@@ -101,7 +101,7 @@ def test_no_passing_answer_is_no_sentence(monkeypatch: pytest.MonkeyPatch) -> No
 def test_the_service_answers_the_milestone_kind(settings: Settings) -> None:
     assert (settings.milestone_prompt, settings.milestone_prompt_version) == (
         "milestone/sentence",
-        1,
+        3,
     )
     night = json.loads((REPO / "content/hardware/night.json").read_text("utf-8"))
     plan = next(k for k in night["kinds"] if k["kind"] == "milestone")

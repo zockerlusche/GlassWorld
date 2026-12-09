@@ -406,6 +406,7 @@ Each release gets its own section (version and date); until then changes collect
 
 ### Changed
 
+- English shown texts are judged like German ones (A1818, F5347, measurement D3712 v2): the service uses decide v19, reply v9, day v3, talk v4 and sentence v3 - every noun of an English thought must name something known, seen or general (open noun list Moby POS II, approved F5437). The nightly look back stays on v3 until its own measurement (A2834).
 - Unfired clay cracks in wet frost (A1533, D711 section 5: "frost on something wet and malleable - it cracks"): a made thing of unfired clay (malleable, hardens in fire, crafted) now wears away - new durability class `unfired_clay` (4704 h, rain x2, wet frost x21; placeholders). Fired clay lasts as before, a raw lump of clay is no made thing and stays.
 - Tinder on every island (A1533, D711 section 3): the start island's mandatory check now asks for tinder (`world/spawns.json` `mandatory` `tinder`: burnable, fibrous, portable - the fire rule's own tinder input; at least 2, placeholder). Today's islands all pass it (dry grass, bark, reed), so no island changes.
 - Sand on the beach (A1533, D711 section 3: "Sand als aufhebbares Ding am Strand"): handfuls of sand lie on the beach (`world/spawns.json`: beach_sea, 6 per 1000 cells, clusters of 1-2, at most 24, back after 24 h; placeholders) - before, sand came only from digging sandy soil. Golden world hashes (seeds 1, 7, 2026) and the version-3/version-4 hashes updated deliberately.
