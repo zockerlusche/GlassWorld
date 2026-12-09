@@ -43,6 +43,25 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("consumes")]
         public System.Collections.Generic.ICollection<int> Consumes { get; set; } = new System.Collections.ObjectModel.Collection<int>();
 
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("success_by_skill")]
+        public SkillSuccess? SuccessBySkill { get; set; } = default!;
+
+    }
+
+    /// <summary>
+    /// A1533 (D711 section 3: fire by friction, long and dependent on skill): the rule works only on a share of the tries, by the actor's level of the skill - points [level, permille], linear in between, constant outside. A failed try changes nothing (nothing is used up) and counts as a try of the action. Absent = every try works.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class SkillSuccess
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("skill")]
+        public string Skill { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("permille_by_level")]
+        public System.Collections.Generic.ICollection<System.Collections.Generic.ICollection<double>> PermilleByLevel { get; set; } = new System.Collections.ObjectModel.Collection<System.Collections.Generic.ICollection<double>>();
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]

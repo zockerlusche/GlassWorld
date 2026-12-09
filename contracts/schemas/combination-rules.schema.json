@@ -40,6 +40,22 @@
           "uniqueItems": true,
           "maxItems": 4,
           "items": { "type": "integer", "minimum": 0, "maximum": 3 }
+        },
+        "success_by_skill": { "$ref": "#/$defs/SkillSuccess" }
+      }
+    },
+    "SkillSuccess": {
+      "description": "A1533 (D711 section 3: fire by friction, long and dependent on skill): the rule works only on a share of the tries, by the actor's level of the skill - points [level, permille], linear in between, constant outside. A failed try changes nothing (nothing is used up) and counts as a try of the action. Absent = every try works.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["skill", "permille_by_level"],
+      "properties": {
+        "skill": { "$ref": "common.schema.json#/$defs/VocabId" },
+        "permille_by_level": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 1000 } }
         }
       }
     },
