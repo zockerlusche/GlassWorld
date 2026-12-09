@@ -23,14 +23,16 @@ public sealed record PreviewImage(int Width, int Height, byte[] Rgb)
 /// <param name="HeightGain">Extra brightness from the lowest to the highest land (0 = flat colours).</param>
 /// <param name="WaterShade">Brightness of all water against its game colour - the palette's sea is about as bright as its
 /// grass, so the preview darkens water to keep land and water apart without hue.</param>
-public sealed record PreviewLook(int MaxSidePx, float ReliefGain, float HeightGain, float WaterShade = 0.5f)
+/// <param name="MinLandContrast">A2418: land is at least this much brighter (luma 0..255) than the brightest water; darker
+/// ground is lifted, its hue kept. 0 = no lift.</param>
+public sealed record PreviewLook(int MaxSidePx, float ReliefGain, float HeightGain, float WaterShade = 0.5f, float MinLandContrast = 0f)
 {
     /// <summary>The preview values of the terrain data, or plain defaults where the data names none.</summary>
     public static PreviewLook From(LookTerrain terrain)
     {
         ArgumentNullException.ThrowIfNull(terrain);
         var data = terrain.Preview;
-        return new PreviewLook(data?.MaxSidePx ?? 192, (float)(data?.ReliefGain ?? 0.05), (float)(data?.HeightGain ?? 0.3), (float)(data?.WaterShade ?? 0.5));
+        return new PreviewLook(data?.MaxSidePx ?? 192, (float)(data?.ReliefGain ?? 0.05), (float)(data?.HeightGain ?? 0.3), (float)(data?.WaterShade ?? 0.5), (float)(data?.MinLandContrast ?? 0));
     }
 }
 
@@ -52,12 +54,14 @@ public static class IslandPreview
         var width = (map.WidthCells + step - 1) / step;
         var height = (map.DepthCells + step - 1) / step;
         var (low, high) = LandRange(map);
+        // A2418: the floor for land - the brightest water colour as drawn here, plus the contrast of the data.
+        var floor = preview.MinLandContrast <= 0 ? 0f : new[] { look.SeaShallow, look.SeaDeep, look.Fresh, look.Swamp }.Max(c => Luma(c.Scaled(preview.WaterShade))) + preview.MinLandContrast;
         var bytes = new byte[width * height * 3];
         for (var y = 0; y < height; y++)
         {
             for (var x = 0; x < width; x++)
             {
-                var colour = Pixel(map, look, preview, Math.Min(map.WidthCells - 1, (x * step) + (step / 2)), Math.Min(map.DepthCells - 1, (y * step) + (step / 2)), step, low, high);
+                var colour = Pixel(map, look, preview, floor, Math.Min(map.WidthCells - 1, (x * step) + (step / 2)), Math.Min(map.DepthCells - 1, (y * step) + (step / 2)), step, low, high);
                 var i = ((y * width) + x) * 3;
                 bytes[i] = ToByte(colour.R);
                 bytes[i + 1] = ToByte(colour.G);
@@ -68,7 +72,7 @@ public static class IslandPreview
         return new PreviewImage(width, height, bytes);
     }
 
-    private static Rgb Pixel(WorldMap map, TerrainLook look, PreviewLook preview, int cx, int cz, int step, int low, int high)
+    private static Rgb Pixel(WorldMap map, TerrainLook look, PreviewLook preview, float floor, int cx, int cz, int step, int low, int high)
     {
         var cell = map.Cell(cx, cz);
         switch (cell.Water)
@@ -88,7 +92,33 @@ public static class IslandPreview
         var lift = high > low ? preview.HeightGain * ((cell.Height - low) / (float)(high - low)) : 0f;
         // Land is only ever lightened by height and darkened little by relief, so it stays clearly brighter than the
         // darkened water (no hue needed to tell them apart).
-        return ground.Scaled(Math.Clamp(relief, 0.85f, 1.25f) * (1f + lift));
+        return AtLeast(ground.Scaled(Math.Clamp(relief, 0.85f, 1.25f) * (1f + lift)), floor);
+    }
+
+    /// <summary>Luma (0..255, Rec. 601) of a colour - how bright it reads without its hue.</summary>
+    public static float Luma(Rgb c) => 255f * ((0.299f * c.R) + (0.587f * c.G) + (0.114f * c.B));
+
+    /// <summary>
+    /// A2418: the colour lifted to at least <paramref name="floor"/> luma - scaled up (hue kept), and where a channel is
+    /// full already, mixed towards white for the rest. A colour bright enough stays as it is.
+    /// </summary>
+    public static Rgb AtLeast(Rgb c, float floor)
+    {
+        var luma = Luma(c);
+        if (floor <= 0 || luma >= floor || luma <= 0)
+        {
+            return c;
+        }
+
+        var lifted = c.Scaled(floor / luma);
+        var now = Luma(lifted);
+        if (now >= floor - 0.01f)
+        {
+            return lifted;
+        }
+
+        var t = Math.Clamp((floor - now) / (255f - now), 0f, 1f);
+        return new Rgb(lifted.R + ((1 - lifted.R) * t), lifted.G + ((1 - lifted.G) * t), lifted.B + ((1 - lifted.B) * t));
     }
 
     private static (int Low, int High) LandRange(WorldMap map)

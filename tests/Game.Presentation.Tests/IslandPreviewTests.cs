@@ -86,4 +86,48 @@ public sealed class IslandPreviewTests
         Assert.False((await first).Latest);
         Assert.Equal((true, 2), await second);
     }
+
+    [Theory]
+    [InlineData(1UL)]
+    [InlineData(7UL)]
+    [InlineData(2026UL)]
+    public void EveryLandPixelIsBrighterThanAnyWaterByTheDataContrast(ulong seed)
+    {
+        // A2418 (Marcel is colour-blind): not only the start places - all land, forest and swamp too, reads apart from water.
+        var (island, look, preview) = Island(seed);
+        Assert.True(preview.MinLandContrast > 0);
+        var image = IslandPreview.Draw(island.Map, look, preview);
+        var step = Math.Max(1, (int)Math.Ceiling(Math.Max(island.Map.WidthCells, island.Map.DepthCells) / (double)preview.MaxSidePx));
+        float brightestWater = 0, darkestLand = 255;
+        for (var y = 0; y < image.Height; y++)
+        {
+            for (var x = 0; x < image.Width; x++)
+            {
+                var cell = island.Map.Cell(Math.Min(island.Map.WidthCells - 1, (x * step) + (step / 2)), Math.Min(island.Map.DepthCells - 1, (y * step) + (step / 2)));
+                var luma = Luma(image.At(x, y));
+                if (cell.Water == WaterKind.None)
+                {
+                    darkestLand = Math.Min(darkestLand, luma);
+                }
+                else
+                {
+                    brightestWater = Math.Max(brightestWater, luma);
+                }
+            }
+        }
+
+        Assert.True(darkestLand - brightestWater >= preview.MinLandContrast - 1, $"darkest land {darkestLand} vs brightest water {brightestWater}");
+    }
+
+    [Fact]
+    public void ALiftKeepsTheHueAndLeavesBrightColoursAlone()
+    {
+        var forest = new Rgb(0x5f / 255f, 0x9a / 255f, 0x52 / 255f);
+        var lifted = IslandPreview.AtLeast(forest, 150);
+        Assert.True(IslandPreview.Luma(lifted) >= 149.9f);
+        Assert.True(lifted.G > lifted.R && lifted.G > lifted.B, "still green");
+        Assert.Equal(forest, IslandPreview.AtLeast(forest, 50));
+        Assert.Equal(forest, IslandPreview.AtLeast(forest, 0));
+        Assert.True(IslandPreview.Luma(IslandPreview.AtLeast(new Rgb(0, 1, 0), 200)) >= 199.9f, "a full channel mixes towards white");
+    }
 }
