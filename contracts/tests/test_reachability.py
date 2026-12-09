@@ -120,7 +120,13 @@ def test_without_the_spark_maker_fire_is_out_of_reach(tmp_path: Path) -> None:
     def drop_pyrite(data: dict[str, Any]) -> None:
         data["spawns"] = [s for s in data["spawns"] if s["object_type"] != "pyrite"]
 
+    def drop_friction(data: dict[str, Any]) -> None:
+        # A1533: wood on wood with tinder is the other way to fire; without both ways there is none.
+        data["rules"] = [r for r in data["rules"] if r["id"] != "fire_by_friction"]
+
     _edit(content / "world/spawns.json", drop_pyrite)
+    assert "type:fire" not in _gaps(content), "friction still makes fire without the spark maker"
+    _edit(content / "rules/combinations.json", drop_friction)
     gaps = _gaps(content)
     assert {"type:pyrite", "type:spark", "type:fire"} <= gaps
     assert "combination:fire_from_spark_and_dry_grass" in gaps

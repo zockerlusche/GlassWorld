@@ -627,6 +627,7 @@ public sealed class SimulationHost
 
         // A built thing's quality comes from the builder's skill (A1376, D827 R19).
         inventions.SkillOf = skillLevels.Level;
+        inhabitants.SkillLevel = skillLevels.Level; // A1533: fire by friction works by the actor's skill
         inhabitants.Reported += skillLevels.Observe;
 
         // A stuck building asks the decider what to do (A1373 step 2, D850): the core offers, the decider chooses.
