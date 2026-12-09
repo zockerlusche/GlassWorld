@@ -473,8 +473,18 @@ public sealed class WaterLookTests
         {
             if (!atSpring)
             {
-                // A drinking place in a hollow or at a lake: the pond, where the core put it.
-                Assert.Contains(obj.Id, ponds);
+                // A drinking place at a lake: the pond, where the core put it. A1501 (B2606, B2983): one on a stream bank
+                // right at the start of a band (a spring without a drinking place of its own) is drawn as that spring's heap
+                // of stones, like the spring's own; elsewhere on the bank it is the pond.
+                if (looks.SourceOf(obj) is { } atSource)
+                {
+                    Assert.Equal((atSource.X, atSource.Z), (heaps[obj.Id].X, heaps[obj.Id].Z));
+                }
+                else
+                {
+                    Assert.Contains(obj.Id, ponds);
+                }
+
                 continue;
             }
 
@@ -492,6 +502,9 @@ public sealed class WaterLookTests
             // The source lies on a band: a point of a stream line is there.
             Assert.Contains(TerrainMesher.StreamLines(map, look).SelectMany(l => l), p => Math.Abs(p.X - placed.X) < 1e-9 && Math.Abs(p.Z - placed.Z) < 1e-9);
         }
+
+        // One heap at a source at most: no drinking place is drawn on top of another's stones.
+        Assert.Equal(heaps.Count, heaps.Values.Select(h => (h.X, h.Z)).Distinct().Count());
 
         // The same world, the same places.
         Assert.Equal(layout[stones.VisualId], looks.Layout(objects.Select(o => o.Object), ground)[stones.VisualId]);

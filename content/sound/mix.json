@@ -1,6 +1,7 @@
 {
   "contract_version": "0.2",
-  "defaults_version": 3,
+  "defaults_version": 4,
+  "defaults_keep_from": 3,
   "buses": [
     {
       "id": "master",
@@ -12,8 +13,8 @@
     },
     {
       "id": "music",
-      "off": true,
-      "volume_db": -60,
+      "default_since": 4,
+      "volume_db": -43.5,
       "max_voices": 1,
       "full_volume_m": 0,
       "silent_m": 0,
