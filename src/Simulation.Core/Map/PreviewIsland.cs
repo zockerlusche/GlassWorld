@@ -10,15 +10,17 @@ namespace GlassWorld.Simulation.Map;
 /// <param name="StartPairs">The start pairs it was made with; null = the preset's pairs.</param>
 /// <param name="TerrainFactor">A1833: the terrain factor it was made with (1 = the preset as written).</param>
 /// <param name="ClusterFactor">A1833: the cluster factor it was made with (1 = the data as written).</param>
-public sealed record PreviewIsland(GeneratedIsland Island, int? GridCells, double ResourceFactor, int? StartPairs, double TerrainFactor = 1.0, double ClusterFactor = 1.0)
+/// <param name="Tweaks">A1773: the 'Erweitert' values it was made with (null = none).</param>
+public sealed record PreviewIsland(GeneratedIsland Island, int? GridCells, double ResourceFactor, int? StartPairs, double TerrainFactor = 1.0, double ClusterFactor = 1.0, WorldTweaks? Tweaks = null)
 {
-    /// <summary>Whether this is the island that seed, preset, grid, resource, terrain and cluster factors and pairs give.</summary>
-    public bool Fits(ulong seed, string presetId, int? gridCells, double resourceFactor, int? startPairs, double terrainFactor = 1.0, double clusterFactor = 1.0) =>
+    /// <summary>Whether this is the island that seed, preset, grid, resource, terrain and cluster factors, pairs and the A1773 tweaks give.</summary>
+    public bool Fits(ulong seed, string presetId, int? gridCells, double resourceFactor, int? startPairs, double terrainFactor = 1.0, double clusterFactor = 1.0, WorldTweaks? tweaks = null) =>
         Island.Seed == seed
         && string.Equals(Island.PresetId, presetId, StringComparison.Ordinal)
         && GridCells == gridCells
         && Math.Abs(ResourceFactor - resourceFactor) < 1e-9
         && StartPairs == startPairs
         && Math.Abs(TerrainFactor - terrainFactor) < 1e-9
-        && Math.Abs(ClusterFactor - clusterFactor) < 1e-9;
+        && Math.Abs(ClusterFactor - clusterFactor) < 1e-9
+        && (Tweaks ?? WorldTweaks.None) == (tweaks ?? WorldTweaks.None);
 }

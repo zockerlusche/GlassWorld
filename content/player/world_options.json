@@ -71,5 +71,98 @@
   "default_terrain": "hilly",
   "default_distribution": "normal",
   "name_max_length": 32,
-  "player_name_max_length": 24
+  "player_name_max_length": 24,
+  "extended": [
+    {
+      "id": "springs",
+      "default": "normal",
+      "options": [
+        {
+          "id": "few",
+          "spring_factor": 0.5
+        },
+        {
+          "id": "normal"
+        },
+        {
+          "id": "many",
+          "spring_factor": 1.6
+        }
+      ]
+    },
+    {
+      "id": "waters",
+      "default": "normal",
+      "options": [
+        {
+          "id": "less",
+          "lake_factor": 0.5,
+          "swamp_moisture_shift": 100
+        },
+        {
+          "id": "normal"
+        },
+        {
+          "id": "more",
+          "lake_factor": 1.6,
+          "swamp_moisture_shift": -100
+        }
+      ]
+    },
+    {
+      "id": "vegetation",
+      "default": "normal",
+      "options": [
+        {
+          "id": "meadow",
+          "forest_moisture_shift": 80
+        },
+        {
+          "id": "normal"
+        },
+        {
+          "id": "forest",
+          "forest_moisture_shift": -80
+        }
+      ]
+    },
+    {
+      "id": "tides",
+      "default": "normal",
+      "options": [
+        {
+          "id": "none",
+          "tide_factor": 0
+        },
+        {
+          "id": "weak",
+          "tide_factor": 0.5
+        },
+        {
+          "id": "normal"
+        },
+        {
+          "id": "strong",
+          "tide_factor": 1.6
+        }
+      ]
+    },
+    {
+      "id": "neighbours",
+      "default": "normal",
+      "options": [
+        {
+          "id": "none",
+          "neighbour_islands": 0
+        },
+        {
+          "id": "normal"
+        },
+        {
+          "id": "more",
+          "neighbour_islands": 4
+        }
+      ]
+    }
+  ]
 }
