@@ -5,6 +5,7 @@ using GlassWorld.Simulation.Data;
 using GlassWorld.Simulation.Decisions;
 using GlassWorld.Simulation.Inhabitants;
 using GlassWorld.Simulation.Objects;
+using GlassWorld.Simulation.Player;
 using GlassWorld.Simulation.State;
 
 namespace GlassWorld.Simulation.Tests;
@@ -57,6 +58,45 @@ public sealed class ForgettingTests
         // Used just now: the next day it has hardly faded.
         host.World.Run(host.World.Calendar.TicksPerDay);
         Assert.True(a.Beliefs.TryGet(Thing, Property, out var next) && next.Confidence > weaker.Confidence);
+    }
+
+    [Fact]
+    public void WhatIsReadAgainStartsFreshAndIsNotPulledBackToTheOldBelief()
+    {
+        // A2837 (D3723 B1): reading writes the belief without knowledge_gained (WritingSystem) - the forgetting kept the old
+        // belief's (original, used) and the next day pulled the read one back to the old certainty. A belief written again
+        // since it was last seen fading starts fresh.
+        var (host, a) = World();
+        var day = host.World.Calendar.TicksPerDay;
+        var decay = Content.Value.Knowledge.Forgetting!.DecayPerDay[KnowledgeSources.Read];
+        a.Beliefs.Set(Thing, Property, true, 0.6, KnowledgeSources.Heard, null, 0);
+        host.World.Run((day * 3) + 1);
+        Assert.True(a.Beliefs.TryGet(Thing, Property, out var faded) && faded.Confidence < 0.6);
+
+        // Read now, as the writing system writes it: surer than before, from a text.
+        a.Beliefs.Set(Thing, Property, true, 0.95, KnowledgeSources.Read, "inh-000002", host.World.Tick);
+        host.World.Run(day);
+        Assert.True(a.Beliefs.TryGet(Thing, Property, out var next));
+        Assert.Equal(KnowledgeSources.Read, next.Source);
+        Assert.True(next.Confidence >= (0.95 * (1 - (decay * 1.01))) - 1e-9, $"read 0.95, a day later {next.Confidence}");
+    }
+
+    [Fact]
+    public void WhatTheVoiceSaysIsNotPulledBackToTheOldBeliefWhenUsed()
+    {
+        // A2837 (D3723 B1): a tip of the voice is written without knowledge_gained (ConversationSystem) - acting on the thing
+        // made it "as sure as before it faded", the old heard belief's certainty.
+        var (host, a) = World();
+        a.Beliefs.Set(Thing, Property, true, 0.6, KnowledgeSources.Heard, null, 0);
+        host.World.Run((host.World.Calendar.TicksPerDay * 3) + 1);
+        Assert.True(a.Beliefs.TryGet(Thing, Property, out var faded) && faded.Confidence < 0.6);
+
+        a.Beliefs.Set(Thing, Property, true, 0.9, ConversationSystem.VoiceSource, ConversationSystem.PlayerId, host.World.Tick);
+        host.World.Run(1);
+        host.Inhabitants.Report(new WorldEvent(InhabitantsSystem.ActionFinished, host.World.Tick, a.Id, "inspect", null) { TargetType = Thing });
+        host.World.Run(host.World.Calendar.TicksPerDay);
+        Assert.True(a.Beliefs.TryGet(Thing, Property, out var told));
+        Assert.Equal((ConversationSystem.VoiceSource, 0.9), (told.Source, Math.Round(told.Confidence, 9)));
     }
 
     [Fact]

@@ -263,7 +263,7 @@ public sealed class ForgettingSystem : IWorldSystem, IOptionalWorldState
     private void Fade(long tick, KnowledgeForgetting settings, Inhabitant inhabitant, string typeId, string propertyId, Belief belief)
     {
         var key = (inhabitant.Id, typeId, propertyId);
-        var (original, used) = _fading.TryGetValue(key, out var known) ? known : (belief.Confidence, belief.Tick);
+        var (original, used) = Current(key, belief) is { } known ? known : (belief.Confidence, belief.Tick);
 
         // What hurt is never forgotten (D1077): never below the floor a formative memory set.
         var strength = Math.Max(StrengthOf(belief, used, tick, DaysUsed(inhabitant.Id, typeId, propertyId)), _floors.GetValueOrDefault((inhabitant.Id, typeId)));
@@ -353,7 +353,7 @@ public sealed class ForgettingSystem : IWorldSystem, IOptionalWorldState
             }
         }
 
-        var original = _fading.TryGetValue(key, out var known) ? known.Original : belief.Confidence;
+        var original = Current(key, belief) is { } known ? known.Original : belief.Confidence;
         if (Math.Abs(original - belief.Confidence) > 1e-12)
         {
             inhabitant.Beliefs.Set(type, propertyId, belief.Value, original, belief.Source, belief.ToldBy, belief.Tick);
@@ -361,6 +361,14 @@ public sealed class ForgettingSystem : IWorldSystem, IOptionalWorldState
 
         _fading[key] = (original, tick);
     }
+
+    /// <summary>
+    /// A2837 (D3723 B1): the fading entry of a belief, or null when there is none or it is stale - the belief was written
+    /// again after the entry's last use (read, told by the voice, experienced again: every writer stamps the tick it wrote
+    /// at, only the forgetting keeps a belief's tick). Then it starts fresh from what was written, whoever wrote it.
+    /// </summary>
+    private (double Original, long Used)? Current((string Inhabitant, string Type, string Property) key, Belief belief) =>
+        _fading.TryGetValue(key, out var entry) && belief.Tick <= entry.Used ? entry : null;
 
     private sealed class PairOrder : IComparer<(string Inhabitant, string Type)>
     {
