@@ -190,6 +190,114 @@
           "animal_factor": 1.6
         }
       ]
+    },
+    {
+      "id": "res_food",
+      "default": "normal",
+      "options": [
+        {
+          "id": "poor",
+          "resource_factors": [
+            {
+              "group": "food",
+              "factor": 0.5
+            }
+          ]
+        },
+        {
+          "id": "normal"
+        },
+        {
+          "id": "rich",
+          "resource_factors": [
+            {
+              "group": "food",
+              "factor": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "res_wood",
+      "default": "normal",
+      "options": [
+        {
+          "id": "poor",
+          "resource_factors": [
+            {
+              "group": "wood",
+              "factor": 0.5
+            }
+          ]
+        },
+        {
+          "id": "normal"
+        },
+        {
+          "id": "rich",
+          "resource_factors": [
+            {
+              "group": "wood",
+              "factor": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "res_stone",
+      "default": "normal",
+      "options": [
+        {
+          "id": "poor",
+          "resource_factors": [
+            {
+              "group": "stone",
+              "factor": 0.5
+            }
+          ]
+        },
+        {
+          "id": "normal"
+        },
+        {
+          "id": "rich",
+          "resource_factors": [
+            {
+              "group": "stone",
+              "factor": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "res_fibre",
+      "default": "normal",
+      "options": [
+        {
+          "id": "poor",
+          "resource_factors": [
+            {
+              "group": "fibre",
+              "factor": 0.5
+            }
+          ]
+        },
+        {
+          "id": "normal"
+        },
+        {
+          "id": "rich",
+          "resource_factors": [
+            {
+              "group": "fibre",
+              "factor": 1.5
+            }
+          ]
+        }
+      ]
     }
   ]
 }

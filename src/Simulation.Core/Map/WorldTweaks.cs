@@ -12,6 +12,7 @@ namespace GlassWorld.Simulation.Map;
 /// <param name="MoistureShifts">Shift of the moisture a biome needs, by biome id (permille; below 0 more of it); null = none. The data name the biome (review GWTL #634).</param>
 /// <param name="TideFactor">Factor on the tide amplitude (0 = no tides) - also for the running world.</param>
 /// <param name="NeighbourIslands">Number of neighbour islands (min = max); null = the preset's range.</param>
+/// <param name="ResourceFactors">A1773 part 3: factor on the spawn rules of a resource group (content/world/resource_groups.json), by group id; null = none.</param>
 /// <param name="AnimalFactor">Factor on every animal species' stock limit per biome - also for the running world.</param>
 public sealed record WorldTweaks(
     double SpringFactor = 1.0,
@@ -20,7 +21,8 @@ public sealed record WorldTweaks(
     IReadOnlyDictionary<string, int>? MoistureShifts = null,
     double TideFactor = 1.0,
     int? NeighbourIslands = null,
-    double AnimalFactor = 1.0)
+    double AnimalFactor = 1.0,
+    IReadOnlyDictionary<string, double>? ResourceFactors = null)
 {
     /// <summary>No change.</summary>
     public static readonly WorldTweaks None = new();
@@ -29,19 +31,20 @@ public sealed record WorldTweaks(
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsNone => Math.Abs(SpringFactor - 1.0) < 1e-9 && Math.Abs(LakeFactor - 1.0) < 1e-9 && SwampMoistureShift == 0
         && (MoistureShifts is null || MoistureShifts.Values.All(v => v == 0)) && Math.Abs(TideFactor - 1.0) < 1e-9 && NeighbourIslands is null
-        && Math.Abs(AnimalFactor - 1.0) < 1e-9;
+        && Math.Abs(AnimalFactor - 1.0) < 1e-9 && !Factors(ResourceFactors).Any();
 
     /// <inheritdoc/>
     public bool Equals(WorldTweaks? other) =>
         other is not null && SpringFactor.Equals(other.SpringFactor) && LakeFactor.Equals(other.LakeFactor) && SwampMoistureShift == other.SwampMoistureShift
         && Shifts(MoistureShifts).SequenceEqual(Shifts(other.MoistureShifts)) && TideFactor.Equals(other.TideFactor)
-        && NeighbourIslands == other.NeighbourIslands && AnimalFactor.Equals(other.AnimalFactor);
+        && NeighbourIslands == other.NeighbourIslands && AnimalFactor.Equals(other.AnimalFactor)
+        && Factors(ResourceFactors).SequenceEqual(Factors(other.ResourceFactors));
 
     /// <inheritdoc/>
     public override int GetHashCode() =>
         // Deterministic (the core bans the per-process HashCode): only what equality reads, combined by hand.
         unchecked((((SwampMoistureShift * 31) + (NeighbourIslands ?? -1)) * 31) + Shifts(MoistureShifts).Count()
-            + (int)(SpringFactor * 1000) + (int)(LakeFactor * 1000) + (int)(TideFactor * 1000) + (int)(AnimalFactor * 1000));
+            + (int)(SpringFactor * 1000) + (int)(LakeFactor * 1000) + (int)(TideFactor * 1000) + (int)(AnimalFactor * 1000) + Factors(ResourceFactors).Count());
 
     private static IEnumerable<KeyValuePair<string, int>> Shifts(IReadOnlyDictionary<string, int>? shifts) =>
         (shifts ?? new Dictionary<string, int>()).Where(s => s.Value != 0).OrderBy(s => s.Key, StringComparer.Ordinal);
@@ -125,10 +128,49 @@ public sealed record WorldTweaks(
                 TideFactor = o.TideFactor ?? tweaks.TideFactor,
                 NeighbourIslands = o.NeighbourIslands ?? tweaks.NeighbourIslands,
                 AnimalFactor = o.AnimalFactor ?? tweaks.AnimalFactor,
+                ResourceFactors = o.ResourceFactors is { Count: > 0 } factors ? MergeFactors(tweaks.ResourceFactors, factors) : tweaks.ResourceFactors,
             };
         }
 
         return tweaks;
+    }
+
+    /// <summary>The spawn rules with each resource group's factor on density and limit (a copy), or the table itself.</summary>
+    public Contracts.SpawnTable Apply(Contracts.SpawnTable spawns, IReadOnlyDictionary<string, string> groupOfType)
+    {
+        ArgumentNullException.ThrowIfNull(spawns);
+        ArgumentNullException.ThrowIfNull(groupOfType);
+        var factors = Factors(ResourceFactors).ToDictionary(f => f.Key, f => f.Value, StringComparer.Ordinal);
+        if (factors.Count == 0)
+        {
+            return spawns;
+        }
+
+        var copy = System.Text.Json.JsonSerializer.Deserialize<Contracts.SpawnTable>(System.Text.Json.JsonSerializer.Serialize(spawns))!;
+        foreach (var rule in copy.Spawns)
+        {
+            if (groupOfType.TryGetValue(rule.ObjectType, out var group) && factors.TryGetValue(group, out var factor))
+            {
+                rule.Per1000Cells = rule.Per1000Cells > 0 ? Math.Max(1, (int)Math.Round(rule.Per1000Cells * factor)) : 0;
+                rule.MaxTotal = rule.MaxTotal > 0 ? Math.Max(1, (int)Math.Round(rule.MaxTotal * factor)) : 0;
+            }
+        }
+
+        return copy;
+    }
+
+    private static IEnumerable<KeyValuePair<string, double>> Factors(IReadOnlyDictionary<string, double>? factors) =>
+        (factors ?? new Dictionary<string, double>()).Where(f => Math.Abs(f.Value - 1.0) >= 1e-9).OrderBy(f => f.Key, StringComparer.Ordinal);
+
+    private static Dictionary<string, double> MergeFactors(IReadOnlyDictionary<string, double>? have, IEnumerable<Contracts.ResourceFactor> factors)
+    {
+        var merged = new Dictionary<string, double>(have ?? new Dictionary<string, double>(), StringComparer.Ordinal);
+        foreach (var f in factors)
+        {
+            merged[f.Group] = f.Factor;
+        }
+
+        return merged;
     }
 
     private static Dictionary<string, int> Merge(IReadOnlyDictionary<string, int>? have, IEnumerable<Contracts.MoistureShift> shifts)

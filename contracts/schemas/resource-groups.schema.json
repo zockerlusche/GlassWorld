@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/resource-groups.schema.json",
+  "title": "ResourceGroups",
+  "description": "A1773 (B2805 'Erweitert'): the resource groups of the new-world window - every object type the spawn rules (content/world/spawns.json) place belongs to exactly one group (checked at load). A control of content/player/world_options.json sets a factor per group (resource_factors).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "groups"
+  ],
+  "properties": {
+    "contract_version": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "groups": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/ResourceGroup"
+      }
+    }
+  },
+  "$defs": {
+    "ResourceGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "types"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "types": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          }
+        }
+      }
+    }
+  }
+}

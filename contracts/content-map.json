@@ -287,6 +287,10 @@
       "schema": "activity-fields"
     },
     {
+      "pattern": "world/resource_groups.json",
+      "schema": "resource-groups"
+    },
+    {
       "pattern": "skills/levels.json",
       "schema": "skill-level-settings"
     },
