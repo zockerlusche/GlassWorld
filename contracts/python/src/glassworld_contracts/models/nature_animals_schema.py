@@ -21,6 +21,12 @@ class AnimalSeasonFactor(BaseModel):
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
     permille: int = Field(..., ge=0, le=3000)
+    loss_per_day_permille: int | None = Field(
+        None,
+        description='A1533 (D711 section 2: a stock that grows and shrinks): share of the stock lost per game day in this season (permille; cold, hunger, moving away) - no animal dies on screen (B2481). Absent = 0, the stock only grows.',
+        ge=0,
+        le=1000,
+    )
 
 
 class AnimalSpecies(BaseModel):

@@ -402,6 +402,7 @@ Each release gets its own section (version and date); until then changes collect
 
 ### Changed
 
+- Animal stocks shrink too (A1533, D711 section 2: a stock that grows and shrinks): a season can take a share of a stock each day (`nature/animals.json` season `loss_per_day_permille`; cold, hunger, moving away - nothing dies on screen, B2481). Winter takes 40 permille a day from birds and grazers (placeholder; 7 days: about a quarter), spring fills the stocks again, so eggs, wool and feathers are scarcer after winter.
 - The island preview keeps forest and swamp clearly brighter than water (A2418, Marcel is colour-blind): land darker than the brightest water plus `look/terrain.json` `preview.min_land_contrast` (30) is lifted, its hue kept; the game's ground is unchanged.
 - Save games: the decision log is saved in compressed blocks of 512 entries (A2412, B2982, lossless; schema 13) - on a 32-day world 4.75 MB became 0.24 MB and the whole file 5.95 MB became 1.31 MB, with the same hashes; the replay from the seed is unchanged and saves from before still load.
 - Save games: the nature takt's series (A1380) are saved as runs of equal steps (A1508, lossless) - a 32-day world's nature entry shrinks from 57.8 KB to 1.8 KB; world, hash and answers stay the same, saves from before still load. Measured growth of the whole save (report D2860): 2.5 MB after 32 days; what still grows is mostly the decision log the replay needs (A1750).
