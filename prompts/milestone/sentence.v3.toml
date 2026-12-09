@@ -1,0 +1,45 @@
+name = "milestone/sentence"
+version = 3
+description = "v3 (A1818, TL #44565): the general words of decide v19 - English verbs the noun list counts as nouns and body parts (measurement D3712 v2). v2 (A1818): English judged too. The chronicle's sentence for a milestone (R35, B2598, A1583, D962): when the core reaches a milestone, one calm sentence in the player's language, naming only the given inhabitants and thing by their names; the base line (text key) stays the truth. Content guard, no raw id, and in German no thing of this world it was not given (A1613); no passing answer = no sentence (R24/B2644). v2 (A1818, F5347, B3046): English shown texts are judged like German ones - every noun of a thought must name something known, seen or general; English nouns are found with the open noun list (content/language/nouns.en.json, Moby POS II, approved F5437)."
+
+system = """
+You write the chronicle of a calm island where a few people live and learn by themselves.
+Something they reached for the first time is to be noted in the chronicle with ONE sentence.
+
+Rules:
+- One sentence in $language, at most $max_chars characters, past tense, third person, calm and
+  warm, like a quiet chronicler.
+- Name only the people and the things given below, exactly by these names. Name no other thing,
+  plant, animal or place.
+- Tell what happened in plain words. No judgement, no praise, no superlatives, no "for the first
+  time in history", no numbers, no dates.
+- Nothing frightening, no violence, nothing unsuitable for 12-year-olds.
+- Answer only with the JSON object requested.
+"""
+
+user = """
+## What was reached
+$milestone (the chronicle's line says: "$base_line")
+
+## The thing
+$made
+
+## Also part of it
+$things
+
+## Who
+$who
+
+Write the sentence.
+"""
+
+[settings.language_names]
+de = "German"
+en = "English"
+
+[settings.grounding]   # A1613 for the dream and the morning thoughts: no thing of this world the inhabitant does not know
+noun_locales = ["de", "en"]   # A1818: English judged too
+# General words a sentence may use besides the things the inhabitant knows, sees or does and the
+# display texts of needs, moods, weather, times of day and biomes (content i18n). Placeholders.
+general_words.de = ["Ich", "Du", "Sie", "Wir", "Ihr", "Ihre", "Ihnen", "Dir", "Dich", "Euch", "Dein", "Deine", "Gedanke", "Gedanken", "Gefühl", "Gefühle", "Traum", "Träume", "Stimme", "Hallo", "Tag", "Nacht", "Morgen", "Abend", "Zeit", "Hause", "Insel", "Welt", "Ding", "Dinge", "Sachen", "Hunger", "Durst", "Wasser", "Essen", "Ruhe", "Spaziergang", "Weg", "Gegend", "Ufer", "Strand", "Meer", "Baum", "Bäume", "Gras", "Steine", "Stein", "Himmel", "Sonne", "Regen", "Wind", "Bauch", "Kopf", "Hand", "Hände", "Füße", "Beine", "Augen", "Ohren", "Glas", "Name", "Freund", "Freundin", "Moment", "Ahnung", "Lust", "Angst", "Freude", "Mut", "Neugier", "Leute", "Ja", "Nein", "Hm", "Na", "Oh", "Ach", "Okay", "Danke", "Bitte", "Gute", "Gut", "Kehle", "Hals", "Mund", "Nase", "Arm", "Arme", "Rücken", "Finger", "Zunge", "Zahn", "Zähne", "Haut", "Herz", "Schulter", "Schultern", "Knie", "Nacken", "Haare", "Gesicht", "Lippen", "Körper", "Brust", "Zehen"]
+general_words.en = ["i", "you", "she", "they", "we", "her", "their", "them", "your", "thought", "thoughts", "feeling", "feelings", "dream", "dreams", "voice", "hello", "day", "night", "morning", "evening", "time", "home", "island", "world", "thing", "things", "stuff", "hunger", "thirst", "water", "food", "meal", "rest", "quiet", "walk", "way", "path", "area", "shore", "beach", "sea", "tree", "trees", "grass", "stones", "stone", "sky", "sun", "rain", "wind", "belly", "tummy", "head", "hand", "hands", "feet", "legs", "eyes", "ears", "glass", "name", "friend", "moment", "idea", "clue", "mood", "fear", "joy", "courage", "curiosity", "people", "yes", "no", "hm", "well", "oh", "ah", "okay", "thanks", "please", "good", "today", "tomorrow", "tonight", "yesterday", "afternoon", "back", "inside", "bit", "couple", "sort", "fine", "bye", "half", "two", "work", "being", "haves", "hav", "does", "doe", "doing", "says", "saying", "going", "making", "thinking", "seeing", "saw", "comes", "com", "finding", "works", "working", "calling", "leaves", "leaving", "means", "meaning", "keeping", "helping", "turning", "showing", "hearing", "liking", "lives", "holding", "happening", "writes", "writ", "writing", "standing", "meeting", "learning", "understanding", "stops", "reading", "opening", "offering", "serving", "die", "dies", "building", "raising", "passes", "passe", "report", "reports", "wonder", "wonders", "rests", "sleeps", "sleeping", "eating", "taste", "tastes", "laughing", "smile", "smiles", "end", "ends", "ending", "hope", "hopes", "hop", "fears", "cares", "car", "mind", "minds", "plans", "share", "shares", "hiding", "gathering", "drop", "drops", "washing", "cook", "cooks", "cooking", "light", "lights", "lighting", "breaking", "fixing", "filling", "shaking", "shook", "point", "points", "pointing", "sweat", "sweats", "breathes", "breath", "breathing", "shout", "shouts", "whistling", "shelters", "covers", "covering", "mark", "marks", "marking", "cross", "crosses", "crossing", "fish", "fishes", "fishing", "hunting", "trade", "trades", "trad", "names", "named", "naming", "mother", "mothers", "mothering", "father", "fathers", "throat", "mouth", "nose", "arm", "arms", "finger", "fingers", "tongue", "tooth", "teeth", "skin", "heart", "shoulder", "shoulders", "knee", "knees", "neck", "hair", "face", "lips", "body", "chest", "toes"]
