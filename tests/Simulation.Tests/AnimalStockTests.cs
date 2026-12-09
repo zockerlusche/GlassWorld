@@ -18,7 +18,7 @@ public sealed class AnimalStockTests : IDisposable
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
-    private static NatureAnimals Data(int growthPermille, int winterPermille = 0) => new()
+    private static NatureAnimals Data(int growthPermille, int winterPermille = 0, int? winterLoss = null) => new()
     {
         ContractVersion = "0.2",
         Species =
@@ -31,7 +31,7 @@ public sealed class AnimalStockTests : IDisposable
                 CapPerBiome = 40,
                 StartPermille = 500,
                 GrowthPerDayPermille = growthPermille,
-                Seasons = [new AnimalSeasonFactor { Season = "winter", Permille = winterPermille }],
+                Seasons = [new AnimalSeasonFactor { Season = "winter", Permille = winterPermille, LossPerDayPermille = winterLoss }],
             },
         ],
     };
@@ -70,6 +70,37 @@ public sealed class AnimalStockTests : IDisposable
             .First(t => calendar.At(t).SeasonId == "winter");
         Step(host, stock, winter);
         Assert.Equal(20, stock.StockOf("birds", "forest"));
+    }
+
+    [Fact]
+    public void AHardWinterThinsTheStockAndSpringFillsItAgain()
+    {
+        // A1533 (D711 section 2): a stock grows and shrinks - the winter's loss takes a share each day, never all at once.
+        var host = SimulationHost.CreateEmpty(ContentDirectory, 3, new MockDecisionPort(), "de");
+        var calendar = host.World.Calendar;
+        var day = calendar.TicksPerDay;
+        var stock = new AnimalStockSystem(Data(500, winterPermille: 0, winterLoss: 100), day, new HashSet<string>(["forest"], StringComparer.Ordinal));
+        var firstWinter = Enumerable.Range(1, 4 * calendar.Settings.DaysPerSeason).Select(d => d * day).First(t => calendar.At(t).SeasonId == "winter");
+        var before = stock.StockOf("birds", "forest");
+        var tick = firstWinter;
+        for (; calendar.At(tick).SeasonId == "winter"; tick += day)
+        {
+            var was = stock.StockOf("birds", "forest");
+            Step(host, stock, tick);
+            Assert.True(stock.StockOf("birds", "forest") <= was, "winter only takes");
+        }
+
+        var thinned = stock.StockOf("birds", "forest");
+        Assert.True(thinned < before, $"winter thinned the stock: {before} -> {thinned}");
+        Assert.True(thinned > 0, "but never emptied it");
+
+        // The next seasons grow it again.
+        for (var end = tick + (3 * calendar.Settings.DaysPerSeason * day); tick < end; tick += day)
+        {
+            Step(host, stock, tick);
+        }
+
+        Assert.True(stock.StockOf("birds", "forest") > thinned);
     }
 
     [Fact]
