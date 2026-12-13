@@ -91,34 +91,43 @@ public sealed class SkillLevelsSystem : IWorldSystem, IOptionalWorldState, ISkil
 
         foreach (var rule in _register.PractisedBy(action))
         {
-            var key = (worldEvent.InhabitantId, rule.Skill);
-            var (start, talent) = Drawn(key.InhabitantId, key.Skill);
-            var room = Math.Max(0, _settings.MaxLevel - start);
-            var was = _gains.GetValueOrDefault(key);
+            Practise(worldEvent.InhabitantId, rule.Skill, rule.Gain, worldEvent.Tick);
+        }
+    }
 
-            // D1017 G2: below what it once could, practice counts more (relearning is faster) - only for the part of
-            // the step that brings it back up to its peak; beyond the peak it counts as usual (review GW2 #407).
-            var step = rule.Gain * talent;
-            if (CallingEffect is { } effect)
-            {
-                // A2410: learning faster in the skill of its calling, and next to one who has it as a calling.
-                step *= HasCalling?.Invoke(key.InhabitantId, key.Skill) == true ? effect.LearnFactor : 1.0;
-                step *= MasterNear?.Invoke(key.InhabitantId, key.Skill, effect.TeachRadiusM) == true ? effect.TeachFactor : 1.0;
-            }
+    /// <summary>
+    /// Practice of <paramref name="skill"/> by <paramref name="gain"/> x talent at <paramref name="tick"/> - from a finished
+    /// action (<see cref="Observe"/>) or a rule's try (A1384, GWTL #48395: fire by friction trains fire making).
+    /// </summary>
+    public void Practise(string inhabitantId, string skill, double gain, long tick)
+    {
+        var key = (InhabitantId: inhabitantId, Skill: skill);
+        var (start, talent) = Drawn(key.InhabitantId, key.Skill);
+        var room = Math.Max(0, _settings.MaxLevel - start);
+        var was = _gains.GetValueOrDefault(key);
 
-            var gap = Math.Max(0, was.Peak - was.Gain);
-            var factor = _settings.Retention?.RelearnFactor ?? 1.0;
-            var added = gap <= 0 || factor <= 1 ? step
-                : step * factor <= gap ? step * factor
-                : gap + (step - (gap / factor));
-            var gain = Math.Min(room, was.Gain + added);
-            if (gain > 0)
-            {
-                var newDay = was.Days == 0 || (worldEvent.Tick / _ticksPerDay) != (was.PractisedTick / _ticksPerDay);
-                _gains[key] = _settings.Retention is null
-                    ? new Practised(gain, worldEvent.Tick, 0, 0)
-                    : new Practised(gain, worldEvent.Tick, Math.Max(was.Peak, gain), was.Days + (newDay ? 1 : 0));
-            }
+        // D1017 G2: below what it once could, practice counts more (relearning is faster) - only for the part of
+        // the step that brings it back up to its peak; beyond the peak it counts as usual (review GW2 #407).
+        var step = gain * talent;
+        if (CallingEffect is { } effect)
+        {
+            // A2410: learning faster in the skill of its calling, and next to one who has it as a calling.
+            step *= HasCalling?.Invoke(key.InhabitantId, key.Skill) == true ? effect.LearnFactor : 1.0;
+            step *= MasterNear?.Invoke(key.InhabitantId, key.Skill, effect.TeachRadiusM) == true ? effect.TeachFactor : 1.0;
+        }
+
+        var gap = Math.Max(0, was.Peak - was.Gain);
+        var factor = _settings.Retention?.RelearnFactor ?? 1.0;
+        var added = gap <= 0 || factor <= 1 ? step
+            : step * factor <= gap ? step * factor
+            : gap + (step - (gap / factor));
+        var total = Math.Min(room, was.Gain + added);
+        if (total > 0)
+        {
+            var newDay = was.Days == 0 || (tick / _ticksPerDay) != (was.PractisedTick / _ticksPerDay);
+            _gains[key] = _settings.Retention is null
+                ? new Practised(total, tick, 0, 0)
+                : new Practised(total, tick, Math.Max(was.Peak, total), was.Days + (newDay ? 1 : 0));
         }
     }
 

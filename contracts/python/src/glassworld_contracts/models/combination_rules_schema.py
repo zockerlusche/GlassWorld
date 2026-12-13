@@ -20,6 +20,19 @@ type PermilleByLevelItem = Annotated[
 ]
 
 
+class RulePractice(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    skill: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    gain: float = Field(..., ge=0.0, le=1.0)
+
+
 class SkillSuccess(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -73,6 +86,7 @@ class CombinationRule(BaseModel):
         max_length=4,
     )
     success_by_skill: SkillSuccess | None = None
+    practises: RulePractice | None = None
 
 
 class CombinationRules(BaseModel):

@@ -57,6 +57,10 @@ public sealed class CombineTests
         Assert.Contains(Content.Value.InhabitantModel.Skills, sk => sk.Id == rule.SuccessBySkill!.Skill);
         var (host, events) = World();
         host.Inhabitants.SkillLevel = (_, _) => level;
+
+        // A1384 (GWTL #48395): every try practises the rule's skill, whether it works or not.
+        var practised = new List<(string Skill, double Gain)>();
+        host.Inhabitants.Practise = (_, skill, gain, _) => practised.Add((skill, gain));
         var wood = host.Objects.Spawn("dry_wood", new Position(1, 0));
         var stick = host.Objects.Spawn("driftwood", new Position(1.2, 0));
         var fires = 0;
@@ -88,6 +92,9 @@ public sealed class CombineTests
 
         Assert.True(fires >= least && fires <= most, $"fires {fires}; events: " + string.Join("; ", events.Take(12).Select(e => $"{e.Kind} {e.Action} {e.TargetType} {e.Detail} {e.Outcome}")));
         Assert.Equal(fires, events.Count(e => e.Kind == InhabitantsSystem.Combined && e.Detail == "fire_by_friction"));
+        Assert.Equal(40, practised.Count);
+        Assert.All(practised, p => Assert.Equal((rule.Practises!.Skill, rule.Practises.Gain), p));
+        Assert.Equal(rule.SuccessBySkill!.Skill, rule.Practises!.Skill);
     }
 
     [Fact]
