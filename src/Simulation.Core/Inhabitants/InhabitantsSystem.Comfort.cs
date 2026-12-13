@@ -32,6 +32,12 @@ public sealed partial class InhabitantsSystem
     /// </summary>
     public Func<Inhabitant, string, bool>? Feels { get; set; }
 
+    /// <summary>
+    /// B3057 (A2812): a factor on the own search for a need (inhabitant id, need), set by the host from the player's
+    /// recent help; null = 1. Passed to the brain's scratch like <see cref="Feels"/>.
+    /// </summary>
+    public Func<string, string, double>? SearchFactor { get; set; }
+
     /// <summary>B2773: whether a thing near keeps the weather off an inhabitant (the body's shelter lookup); null = never.</summary>
     public Func<Inhabitant, bool>? Sheltered { get; set; }
 

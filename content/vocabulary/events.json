@@ -347,6 +347,10 @@
       "description": "The player's praise reached an inhabitant (A1538, B2678)."
     },
     {
+      "id": "player_helped",
+      "description": "A gift or a thing the player's hand moved helped an inhabitant with a need (B3057, A2812): inhabitant = who, target = the thing, detail = the need."
+    },
+    {
       "id": "word_heard",
       "description": "An inhabitant heard the player's word for a thing it sees (A1617, B2678); target the type, detail the word."
     },
