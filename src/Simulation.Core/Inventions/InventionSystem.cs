@@ -495,7 +495,7 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
                     {
                         Id = idea.Id,
                         Text = idea.Text,
-                        Roots = [.. idea.Roots.Where(r => r.Kind != IdeaRootKinds.Idea).Take(8).Select(r => new Subject { Kind = Enum.Parse<SubjectKind>(r.Kind, ignoreCase: true), Id = r.Id })],
+                        Roots = [.. idea.Roots.Where(r => r.Kind is not (IdeaRootKinds.Idea or IdeaRootKinds.Voice)).Take(8).Select(r => new Subject { Kind = Enum.Parse<SubjectKind>(r.Kind, ignoreCase: true), Id = r.Id })],
                     },
                     Want = want,
                     Subject = null,
@@ -584,6 +584,7 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
 
         if (reasons.Count > 0)
         {
+            VoiceTried(world, want, proven: false);
             Close(world, want, Rejected);
             return;
         }
@@ -597,6 +598,7 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
             world.Tick,
             JsonSerializer.Serialize(invention, RecordJson),
             result.Sound is null ? null : JsonSerializer.Serialize(result.Sound, RecordJson));
+        VoiceTried(world, want, proven: true);
         Close(world, want, null);
         _inhabitants.Report(new WorldEvent(Invented, world.Tick, want.InhabitantId, invention.Purpose, typeId));
         StartBuild(world, typeId, want.InhabitantId);
@@ -621,6 +623,27 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
 
         var after = (long)_rules.Settings.RetryAfterMinutes * world.Calendar.Settings.TicksPerHour / 60;
         _wants[want.InhabitantId] = want with { RetryAtTick = world.Tick + Math.Max(1, after) };
+    }
+
+    /// <summary>
+    /// A1805 (B2830 point 5): a wish that came from an idea of the voice was tried - it worked (an invention) or it did
+    /// not (refused). The trust in the voice moves on the existing way (voice_tested, weighed by the conversation).
+    /// A technical failure says nothing about the tip and moves nothing.
+    /// </summary>
+    private void VoiceTried(World world, OpenWant want, bool proven)
+    {
+        if (want.IdeaId is not { } ideaId || !_inhabitants.TryGet(want.InhabitantId, out var inhabitant)
+            || inhabitant.Ideas.Ideas.FirstOrDefault(i => i.Id == ideaId) is not { } idea
+            || !idea.Roots.Any(r => r.Kind == IdeaRootKinds.Voice))
+        {
+            return;
+        }
+
+        var thing = idea.Roots.FirstOrDefault(r => r.Kind == IdeaRootKinds.Type)?.Id;
+        _inhabitants.Report(new WorldEvent(InhabitantsSystem.VoiceTested, world.Tick, inhabitant.Id, want.Want, thing)
+        {
+            Detail = IdeaRootKinds.Idea + "/" + (proven ? InhabitantsSystem.VoiceProven : InhabitantsSystem.VoiceFailed),
+        });
     }
 
     private void Close(World world, OpenWant? want, string? eventKind)

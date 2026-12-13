@@ -570,3 +570,80 @@ def test_v7_says_what_the_voice_points_at(settings: Settings) -> None:
         "## The voice points at\n(nothing)\n"
         in v7.render(values(request, v7, EXPRESSIONS, TEXTS)).user
     )
+
+
+def test_a_tip_and_a_suggestion_pass_in_the_fixed_form_only_for_things_in_sight() -> None:
+    """A1805 (B2830): what a thing IS (tip) and what to try (idea) - things by their names under
+    'What you see', words of the vocabulary; the core checks again and decides."""
+    from glassworld_ai.conversation import checked_voice
+
+    names = seen_names(DOING, TEXTS, {})
+    first, *rest = sorted(names)
+    on = ("praise", "naming", "tip", "idea")
+    request = _said(f"{' und '.join(sorted(names))} - das kann man essen.")
+    empty = {"word": None, "property": None, "value": None, "action": None, "target": None}
+    tip = {**empty, "kind": "tip", "thing": first, "property": "edible", "value": False}
+    got = checked_voice(request, {"outcome": "reply", "voice": tip}, names, GUARD, on)
+    want = {"type": names[first], "property": "edible", "value": False}
+    assert got == {"kind": "tip", "tip": want}
+    assert checked_voice(request, {"outcome": "decline", "voice": tip}, names, GUARD, on) is None
+    assert checked_voice(request, {"outcome": "reply", "voice": tip}, names, GUARD) is None
+    unseen = {**tip, "thing": "Drachenei"}
+    assert checked_voice(request, {"outcome": "reply", "voice": unseen}, names, GUARD, on) is None
+    no_value = {**tip, "value": None}
+    assert checked_voice(request, {"outcome": "reply", "voice": no_value}, names, GUARD, on) is None
+
+    second = rest[0] if rest else None
+    idea = {**empty, "kind": "idea", "thing": first, "action": "combine", "expected": "sparks"}
+    idea["target"] = second
+    got = checked_voice(request, {"outcome": "gesture", "voice": idea}, names, GUARD, on)
+    assert got == {
+        "kind": "idea",
+        "tip_idea": {
+            "action": "combine",
+            "thing": names[first],
+            "target": names[second] if second else None,
+            "expected": "sparks",
+        },
+    }
+    foreign = {**idea, "target": "Drachenei"}  # a second thing it does not see drops it
+    assert checked_voice(request, {"outcome": "reply", "voice": foreign}, names, GUARD, on) is None
+    bare = {**idea, "action": None}
+    assert checked_voice(request, {"outcome": "reply", "voice": bare}, names, GUARD, on) is None
+
+    # L8757: a thing the voice does not speak of is not meant ('Feuer' does not name 'Feuerstein') -
+    # unless the voice points at it.
+    elsewhere = _said("Das Drachenfeuer ist heiss.")
+    assert checked_voice(elsewhere, {"outcome": "reply", "voice": tip}, names, GUARD, on) is None
+    elsewhere.pointed_at = names[first]
+    assert checked_voice(elsewhere, {"outcome": "reply", "voice": tip}, names, GUARD, on)
+
+
+def test_v11_asks_for_tips_and_suggestions_with_the_vocabulary(settings: Settings) -> None:
+    """A1805: the schema offers the property and action words only with a prompt that sends tips."""
+    from glassworld_ai.conversation import voice_sent
+
+    v11 = load_prompt(settings.prompts_dir, "conversation/reply", 11)
+    assert {"tip", "idea"} <= set(voice_sent(v11))
+    assert '"idea"' in v11.system
+    assert "$actions" in v11.user  # L8728: the actions with their meaning, not bare words
+    assert "$properties" in v11.user  # L8757: the properties too
+    words = (["edible", "sparks"], ["combine", "eat"])
+    schema = output_schema(sorted(EXPRESSIONS), list(VOICE_KINDS), [_named()], *words)
+    voice = schema["properties"]["voice"]
+    assert set(voice["required"]) == {
+        "kind",
+        "thing",
+        "word",
+        "property",
+        "value",
+        "action",
+        "target",
+        "expected",
+    }
+    assert voice["properties"]["action"]["anyOf"][0]["enum"] == ["combine", "eat"]
+    assert voice["properties"]["expected"]["anyOf"][0]["enum"] == ["edible", "sparks"]
+    plain = output_schema(sorted(EXPRESSIONS), list(VOICE_KINDS), [_named()])
+    assert set(plain["properties"]["voice"]["required"]) == {"kind", "thing", "word"}
+    v10 = load_prompt(settings.prompts_dir, "conversation/reply", 10)
+    assert "tip" not in voice_sent(v10)  # v10 as it was

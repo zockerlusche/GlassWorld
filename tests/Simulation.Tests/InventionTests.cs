@@ -92,6 +92,58 @@ public sealed class InventionTests : IDisposable
         Assert.Equal("idea-0001", host.Inventions.Wants.Single().IdeaId);
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void ATriedIdeaOfTheVoiceMovesTheTrustInItAnOwnIdeaDoesNot(bool fromVoice, bool works)
+    {
+        // A1805 (B2830 point 5): the voice suggested it; the inhabitant tried it when the idea ripened. An invention
+        // proves the tip (trust rises by the data), a refused one does not (it falls) - on the voice_tested way.
+        var port = new ScriptedJobPort();
+        var host = World(port, 13);
+        var inhabitant = host.Inhabitants.All.Single();
+        foreach (var need in inhabitant.Needs.Keys.ToList())
+        {
+            inhabitant.Needs[need] = 1.0;
+        }
+
+        inhabitant.Relationships.Set(GlassWorld.Simulation.Player.ConversationSystem.PlayerId, new Relation(0.5, 0.5, 0.3));
+        inhabitant.Beliefs.Set("flint", "sharp", true, 0.8);
+        var ripe = Content.Value.Inventions.Settings.Trigger.IdeaRipeAt!.Value;
+        List<IdeaRoot> roots = [new(IdeaRootKinds.Type, "flint")];
+        if (fromVoice)
+        {
+            roots.Add(new(IdeaRootKinds.Voice, GlassWorld.Simulation.Player.ConversationSystem.PlayerId));
+        }
+
+        inhabitant.Ideas.Take(null, "What if I combine the flint? It might become sharp (the voice said so).", roots, 0, ripe, 0, 8);
+        host.World.Step();
+        var job = Assert.Single(port.Submitted);
+        Assert.DoesNotContain(job.Payload.Invention!.Idea!.Roots, r => r.Id == GlassWorld.Simulation.Player.ConversationSystem.PlayerId);
+        var status = Approved(job, ["container"]);
+        if (!works)
+        {
+            status.Result!.Invention!.Invention!.Materials = ["not_perceived_thing"];
+        }
+
+        port.Answer(job, status);
+        host.World.Step();
+
+        var tested = host.Inhabitants.EventsSince(0).Where(e => e.Event.Kind == InhabitantsSystem.VoiceTested).ToList();
+        var trust = inhabitant.Relationships.Get(GlassWorld.Simulation.Player.ConversationSystem.PlayerId, default).Trust;
+        if (!fromVoice)
+        {
+            Assert.Empty(tested);
+            Assert.Equal(0.5, trust, 9);
+            return;
+        }
+
+        var e = Assert.Single(tested).Event;
+        Assert.Equal(("flint", works), (e.TargetId, e.Detail!.EndsWith("/" + InhabitantsSystem.VoiceProven, StringComparison.Ordinal)));
+        Assert.True(works ? trust > 0.5 : trust < 0.5, $"trust {trust:0.000}");
+    }
+
     [Fact]
     public void WithoutAJobPortTheSystemIsDormantAndStaysOutOfTheHash()
     {

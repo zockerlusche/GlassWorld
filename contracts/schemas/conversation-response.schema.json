@@ -81,6 +81,10 @@
           "description": "A1536 (B6 R20, B2830): only with kind tip - what the player says a thing IS, in the fixed form of a belief: a plain type id of speaker.sees or speaker.knowledge, a property of the vocabulary, true or false. The core checks it and makes it a weak belief with the source voice.",
           "anyOf": [{ "$ref": "#/$defs/VoiceTip" }, { "type": "null" }]
         },
+        "tip_idea": {
+          "description": "A1805 (B2830 points 2-5): only with kind idea - what the player suggests the inhabitant could try, in the fixed form of an assumption: an action of the vocabulary, the thing (a plain type id of speaker.sees or speaker.knowledge), an optional second thing (target) and the property the player expects. The core checks it as A1797 (the things known or seen, the action allowed) and makes it an idea on the normal way, rooted in the voice - a tip gives nothing; the inhabitant tries it only when the idea ripens, and how it goes moves its trust in the voice.",
+          "anyOf": [{ "$ref": "#/$defs/VoiceTipIdea" }, { "type": "null" }]
+        },
         "naming": {
           "description": "Only with kind naming: the type of the thing (a plain type id of speaker.sees) and the word as the player wrote it (1-3 words). The same word in both languages: it is the inhabitant's own word, not a translation.",
           "anyOf": [{ "$ref": "#/$defs/VoiceNaming" }, { "type": "null" }]
@@ -95,6 +99,17 @@
         "type": { "$ref": "common.schema.json#/$defs/VocabId" },
         "property": { "$ref": "common.schema.json#/$defs/VocabId" },
         "value": { "type": "boolean" }
+      }
+    },
+    "VoiceTipIdea": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action", "thing", "target", "expected"],
+      "properties": {
+        "action": { "$ref": "common.schema.json#/$defs/VocabId" },
+        "thing": { "$ref": "common.schema.json#/$defs/VocabId" },
+        "target": { "anyOf": [{ "$ref": "common.schema.json#/$defs/VocabId" }, { "type": "null" }] },
+        "expected": { "$ref": "common.schema.json#/$defs/VocabId" }
       }
     },
     "VoiceNaming": {

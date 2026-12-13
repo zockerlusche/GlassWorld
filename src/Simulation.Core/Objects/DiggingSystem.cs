@@ -231,7 +231,7 @@ public sealed class DiggingSystem : IWorldSystem, IOptionalWorldState
             }
 
             var ticks = (long)hours * TicksPerHour;
-            var grown = overgrow.GrowsLike is { } like && _map.Grown is { } growth ? growth(like, since, world.Tick, ticks) : world.Tick - since >= ticks;
+            var grown = overgrow.GrowsLike is { } like && _map.Grown is { } growth ? growth(like, biome, since, world.Tick, ticks) : world.Tick - since >= ticks;
             if (!grown)
             {
                 continue;

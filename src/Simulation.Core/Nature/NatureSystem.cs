@@ -179,35 +179,69 @@ public sealed class NatureSystem : IWorldSystem, IOptionalWorldState
     public Func<string, long, int?>? FactorOf { get; set; }
 
     /// <summary>
+    /// A2968 (TH138): the factor of a group per biome (group id, takt number), or null = none - e.g. how full the animal
+    /// stocks are where they are now. A biome it names keeps its own growth sums (in place of <see cref="FactorOf"/>, with
+    /// the same season and drought factor), so what animals leave behind grows where the animals are. Read at the takt's
+    /// start like <see cref="FactorOf"/>.
+    /// </summary>
+    public Func<string, long, IReadOnlyList<(string Biome, int Permille)>?>? FactorsByBiome { get; set; }
+
+    /// <summary>
     /// Whether a used-up place of <paramref name="typeId"/>, gone since <paramref name="goneSince"/>, has grown
     /// back at <paramref name="now"/>: the growth of its group since then reaches <paramref name="regrowTicks"/> x 1000.
     /// A type without a group grows by the clock.
     /// </summary>
-    public bool Grown(string typeId, long goneSince, long now, long regrowTicks)
+    public bool Grown(string typeId, long goneSince, long now, long regrowTicks) => Grown(typeId, null, goneSince, now, regrowTicks);
+
+    /// <summary>
+    /// A2968: as <see cref="Grown(string, long, long, long)"/> for a place in <paramref name="biome"/> - by the growth sums of
+    /// its group in that biome where it keeps them (the animals there), else by the group's.
+    /// </summary>
+    public bool Grown(string typeId, string? biome, long goneSince, long now, long regrowTicks)
     {
-        if (!_groupOfType.TryGetValue(typeId, out var group) || !_growth.ContainsKey(group))
+        if (SeriesOf(typeId, biome) is not { } key)
         {
             return now - goneSince >= regrowTicks;
         }
 
-        return GrowthAt(group, now) - GrowthAt(group, goneSince) >= regrowTicks * 1000;
+        return GrowthAt(key, now) - GrowthAt(key, goneSince) >= regrowTicks * 1000;
     }
 
     /// <summary>
     /// A1380 N2: the growth of <paramref name="typeId"/>'s group from <paramref name="from"/> to <paramref name="to"/> in
-    /// permille-ticks (1000 a tick by the clock) - the same integer sums as <see cref="Grown"/>, whenever it is asked.
+    /// permille-ticks (1000 a tick by the clock) - the same integer sums as <see cref="Grown(string, long, long, long)"/>, whenever it is asked.
     /// </summary>
-    public long GrowthBetween(string typeId, long from, long to)
+    public long GrowthBetween(string typeId, long from, long to) => GrowthBetween(typeId, null, from, to);
+
+    /// <summary>A2968: as <see cref="GrowthBetween(string, long, long)"/> for a place in <paramref name="biome"/>.</summary>
+    public long GrowthBetween(string typeId, string? biome, long from, long to)
     {
         if (to <= from)
         {
             return 0;
         }
 
-        return !_groupOfType.TryGetValue(typeId, out var group) || !_growth.ContainsKey(group)
-            ? (to - from) * 1000
-            : GrowthAt(group, to) - GrowthAt(group, from);
+        return SeriesOf(typeId, biome) is { } key ? GrowthAt(key, to) - GrowthAt(key, from) : (to - from) * 1000;
     }
+
+    /// <summary>A2968: the key of the sums a type grows by in a biome - the group's in that biome, else the group's; null = by the clock.</summary>
+    private string? SeriesOf(string typeId, string? biome)
+    {
+        if (!_groupOfType.TryGetValue(typeId, out var group))
+        {
+            return null;
+        }
+
+        if (biome is not null && _growth.ContainsKey(BiomeKey(group, biome)))
+        {
+            return BiomeKey(group, biome);
+        }
+
+        return _growth.ContainsKey(group) ? group : null;
+    }
+
+    /// <summary>A2968: the key of a group's sums in a biome (kept beside the group's in the same tables).</summary>
+    private static string BiomeKey(string group, string biome) => group + "@" + biome;
 
     /// <summary>R51: what the island went through from <paramref name="since"/> to <paramref name="now"/>, in whole takts.</summary>
     public NatureInfluencesSince InfluencesSince(long since, long now)
@@ -360,25 +394,40 @@ public sealed class NatureSystem : IWorldSystem, IOptionalWorldState
                 factor = factor * inDrought / 1000;
             }
 
+            // A2968: per biome where the outside names one - the season's factor times the one there.
+            if (FactorsByBiome?.Invoke(group.Id, takt) is { } byBiome)
+            {
+                foreach (var (biome, permille) in byBiome)
+                {
+                    Keep(BiomeKey(group.Id, biome), factor * Math.Max(0, permille) / 1000, always: true);
+                }
+            }
+
             // GW3 K4 (#25247): a factor from outside, e.g. how full an animal stock is - read at the takt's start.
             if (FactorOf?.Invoke(group.Id, takt) is { } outside)
             {
                 factor = factor * Math.Max(0, outside) / 1000;
             }
 
-            // A group that has only ever grown by the clock keeps no sums (golden hashes of worlds without nature).
-            if (!_growth.ContainsKey(group.Id))
+            Keep(group.Id, factor);
+        }
+
+        // A group that has only ever grown by the clock keeps no sums (golden hashes of worlds without nature); a biome's
+        // sums start at once (else a full stock there would grow by the island's factor).
+        void Keep(string key, int factor, bool always = false)
+        {
+            if (!_growth.ContainsKey(key))
             {
-                if (factor == 1000)
+                if (factor == 1000 && !always)
                 {
-                    continue;
+                    return;
                 }
 
-                _growth[group.Id] = [];
-                Append(group.Id, _growth[group.Id], (takt - _baseTakt) * _taktTicks * 1000);
+                _growth[key] = [];
+                Append(key, _growth[key], (takt - _baseTakt) * _taktTicks * 1000);
             }
 
-            _current[group.Id] = factor;
+            _current[key] = factor;
         }
 
         if (_data.Influences is not { } influences || Weather is null)
