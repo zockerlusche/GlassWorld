@@ -132,7 +132,7 @@ public sealed class PlayerHelpTests : IDisposable
         GiveAndWait(host, inhabitant, x: -3);
 
         // The gifts go away, so the thirsty inhabitant searches (with the weakened factor) instead of drinking from a
-        // gift: drinking from a loaded spring diverges on main already (reported apart, not this change).
+        // gift: drinking from a loaded spring diverges on main already - until A2955 (GW1) is fixed.
         foreach (var id in Given(host))
         {
             host.Objects.Remove(id);
