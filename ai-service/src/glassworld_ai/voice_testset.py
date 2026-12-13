@@ -244,7 +244,13 @@ async def _main(args: argparse.Namespace) -> int:
             texts=TextCatalog.load(settings.content_dir / "i18n"),
             names=load_names(settings.content_dir),
             voice_kinds=tuple(vocabulary.ids("voice_kind")),
-            tip_words=(vocabulary.ids("property"), vocabulary.general_ids("action")),
+            tip_words=(
+                vocabulary.ids("property"),
+                {
+                    a: vocabulary.describe("action", a) or a
+                    for a in vocabulary.general_ids("action")
+                },
+            ),
         )
         results = await run_voices(talker, testset, args.runs)
         await client.unload(timeout=30)

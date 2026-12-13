@@ -1438,7 +1438,10 @@ def _build_conversation(
         # A1538: what the voice's text is, from the vocabulary (only a v6 prompt asks for it)
         voice_kinds=tuple(vocabulary.ids("voice_kind")),
         # A1805: what a tip or a suggestion may name (properties, actions of the world)
-        tip_words=(vocabulary.ids("property"), vocabulary.general_ids("action")),
+        tip_words=(
+            vocabulary.ids("property"),
+            {a: vocabulary.describe("action", a) or a for a in vocabulary.general_ids("action")},
+        ),
     )
 
 

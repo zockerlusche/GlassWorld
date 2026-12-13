@@ -619,6 +619,7 @@ def test_v11_asks_for_tips_and_suggestions_with_the_vocabulary(settings: Setting
     v11 = load_prompt(settings.prompts_dir, "conversation/reply", 11)
     assert {"tip", "idea"} <= set(voice_sent(v11))
     assert '"idea"' in v11.system
+    assert "$actions" in v11.user  # L8728: the actions with their meaning, not bare words
     words = (["edible", "sparks"], ["combine", "eat"])
     schema = output_schema(sorted(EXPRESSIONS), list(VOICE_KINDS), [_named()], *words)
     voice = schema["properties"]["voice"]

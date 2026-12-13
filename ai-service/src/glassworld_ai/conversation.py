@@ -503,7 +503,7 @@ class OllamaConversation:
         texts: TextCatalog | None = None,
         names: tuple[str, ...] = (),
         voice_kinds: tuple[str, ...] = (),
-        tip_words: tuple[list[str], list[str]] | None = None,
+        tip_words: tuple[list[str], dict[str, str]] | None = None,
     ) -> None:
         self._client, self._queue, self._template = client, queue, template
         self._settings, self._log, self._guard = settings, log, guard
@@ -513,8 +513,8 @@ class OllamaConversation:
         self._names = names
         # v6 (A1538): the voice's text is classified when the prompt asks for it.
         self._voice = voice_kinds if template.settings.get("voice") is True else ()
-        # A1805: the property and action words a tip or suggestion may use (vocabulary).
-        self._properties, self._actions = tip_words or ([], [])
+        # A1805: the property words and the actions (id -> meaning) a tip or suggestion may use.
+        self._properties, self._actions = tip_words or ([], {})
 
     async def answer(self, request: ConversationRequest, deadline: float) -> ConversationResponse:
         seen = seen_names(request, self._texts, self._template.settings) if self._voice else {}
@@ -525,11 +525,13 @@ class OllamaConversation:
             list(self._voice) or None,
             sorted(seen) or None,
             self._properties if tips else None,
-            self._actions if tips else None,
+            sorted(self._actions) if tips else None,
         )
-        rendered = self._template.render(
-            values(request, self._template, self._expressions, self._texts)
-        )
+        shown = values(request, self._template, self._expressions, self._texts)
+        # A1805 (v11, measurement L8728): the actions with their meaning - a bare word list was
+        # chosen from without it.
+        shown["actions"] = "\n".join(f"- {k}: {v}" for k, v in sorted(self._actions.items()))
+        rendered = self._template.render(shown)
         locale = plain_id(request.display_locale)
         check = grounding_check(request, self._template, self._texts, self._names)
         answer = await ask_model(
