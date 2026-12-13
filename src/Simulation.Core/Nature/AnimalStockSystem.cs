@@ -11,7 +11,10 @@ public sealed record AnimalStockState(IReadOnlyDictionary<string, long> Stock);
 /// B4b K4 (A1577, D711 §2, B2645): animals as a stock per species and biome - one number that grows towards a limit
 /// and shrinks again, no animal of its own and no killing (B2481). Once per game day each stock grows logistically by the
 /// data's rate and season factor and loses the season's share (A1533: a hard winter thins it, spring fills it again). How full the stocks of a species are scales the growth groups of what it leaves behind (egg, wool,
-/// feather, dung) through <see cref="FactorOf"/> (GW4's hook in the nature takt). The system runs after the nature
+/// feather, dung) through <see cref="FactorOf"/> (GW4's hook in the nature takt). A2803 (TH138, GWTL #48127): stocks wander -
+/// in a season with <c>gathers_in</c> a share of the stock in the species' other biomes moves there each day (only up to
+/// the limits there), without one the biomes even out slowly towards the species' mean fullness; the species' sum stays
+/// the same, in whole thousandths. The system runs after the nature
 /// takt in a tick, so the takt always reads the stock as it was at its start (a run, a replay and a load agree).
 /// </summary>
 public sealed class AnimalStockSystem : IWorldSystem, IOptionalWorldState
@@ -122,6 +125,124 @@ public sealed class AnimalStockSystem : IWorldSystem, IOptionalWorldState
                 var loss = stock * lossPermille / 1000;
                 _stock[key] = Math.Clamp(stock + growth - loss, 0, cap);
             }
+
+            Wander(species, inSeason);
+        }
+    }
+
+    /// <summary>
+    /// A2803: the stocks of a species move between its biomes on the island - to the season's <c>gathers_in</c>, or, without
+    /// a preference, slowly towards the mean fullness. Whole thousandths only; what leaves one biome arrives in another.
+    /// </summary>
+    private void Wander(AnimalSpecies species, AnimalSeasonFactor? inSeason)
+    {
+        var keys = species.Biomes.Select(b => (Biome: b, Key: Key(species.Id, b))).Where(k => _stock.ContainsKey(k.Key)).ToList();
+        if (keys.Count < 2)
+        {
+            return;
+        }
+
+        if (inSeason?.GathersIn is { Count: > 0 } gathers && (inSeason.WanderPerDayPermille ?? 0) > 0)
+        {
+            var into = keys.Where(k => gathers.Contains(k.Biome, StringComparer.Ordinal)).Select(k => k.Key).ToList();
+            var from = keys.Where(k => !gathers.Contains(k.Biome, StringComparer.Ordinal)).Select(k => k.Key).ToList();
+            if (into.Count == 0 || from.Count == 0)
+            {
+                return;
+            }
+
+            var wanted = from.Select(k => _stock[k] * inSeason.WanderPerDayPermille!.Value / 1000).ToList();
+            var rooms = into.Select(k => _cap[k] - _stock[k]).ToList();
+            Move(from, wanted, into, rooms);
+            return;
+        }
+
+        if ((species.EvenOutPerDayPermille ?? 0) <= 0)
+        {
+            return;
+        }
+
+        // The mean fullness of the species: every biome's share of the sum by its limit.
+        var all = keys.Select(k => k.Key).ToList();
+        long sum = 0;
+        long caps = 0;
+        foreach (var key in all)
+        {
+            sum += _stock[key];
+            caps += _cap[key];
+        }
+
+        if (caps <= 0)
+        {
+            return;
+        }
+
+        var targets = all.Select(k => (long)((Int128)_cap[k] * sum / caps)).ToList();
+        var givers = new List<string>();
+        var gives = new List<long>();
+        var takers = new List<string>();
+        var needs = new List<long>();
+        for (var i = 0; i < all.Count; i++)
+        {
+            var distance = _stock[all[i]] - targets[i];
+            if (distance > 0)
+            {
+                givers.Add(all[i]);
+                gives.Add(distance * species.EvenOutPerDayPermille!.Value / 1000);
+            }
+            else if (distance < 0)
+            {
+                takers.Add(all[i]);
+                needs.Add(-distance);
+            }
+        }
+
+        Move(givers, gives, takers, needs);
+    }
+
+    /// <summary>
+    /// Moves what the givers want to give to the takers, at most what the takers can take (each by its share of the room,
+    /// the rest one thousandth at a time in their order - the biome order of the species' data, so the front takers get the
+    /// rounding rest; review GW1 #667). The sum of all stocks stays the same.
+    /// </summary>
+    private void Move(List<string> givers, List<long> gives, List<string> takers, List<long> rooms)
+    {
+        long wanted = gives.Sum();
+        long room = rooms.Sum();
+        var moving = Math.Min(wanted, room);
+        if (moving <= 0)
+        {
+            return;
+        }
+
+        long given = 0;
+        for (var i = 0; i < givers.Count; i++)
+        {
+            // Each giver gives its share of what can move (rounded down), so no stock goes below what it had to give.
+            var part = (long)((Int128)gives[i] * moving / wanted);
+            _stock[givers[i]] -= part;
+            given += part;
+        }
+
+        long arrived = 0;
+        var parts = new long[takers.Count];
+        for (var i = 0; i < takers.Count; i++)
+        {
+            parts[i] = (long)((Int128)rooms[i] * given / room);
+            arrived += parts[i];
+        }
+
+        // What rounding left over goes to the takers in their order, never past their room.
+        for (var i = 0; arrived < given && i < takers.Count; i++)
+        {
+            var more = Math.Min(given - arrived, rooms[i] - parts[i]);
+            parts[i] += more;
+            arrived += more;
+        }
+
+        for (var i = 0; i < takers.Count; i++)
+        {
+            _stock[takers[i]] += parts[i];
         }
     }
 
