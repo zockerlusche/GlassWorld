@@ -40,6 +40,7 @@ public partial class FigureView : Node3D
     private string? _gait;
     private Point3 _to;
     private string _shownPose = string.Empty;
+    private const string AgeClipChanged = "age-clip"; // A2784: forces the pose to be shown anew
     private bool _standsIdle;
     private bool _lying;
     private ShaderMaterial? _paint;
@@ -134,6 +135,8 @@ public partial class FigureView : Node3D
 
     // The expression of an answer (TL #21712): shown instead of the idle behaviour for its seconds.
     private string? _expression;
+    private string? _ageClip; // A2784: the body clip of an age variant (a child's spin for joy), while the expression shows
+    private string? _lifeStage;
     private double _expressLeft;
     private double _waveLeft;
     private double _talkLeft;
@@ -237,6 +240,7 @@ public partial class FigureView : Node3D
     {
         ArgumentNullException.ThrowIfNull(inhabitant);
         var figures = _shared.Figures;
+        _lifeStage = inhabitant.LifeStage; // A2784: expressions by age
         // A1385 (D1105 H3b): up in a tree the figure is drawn at the height it climbed (the core's ClimbedCm).
         var up = (inhabitant.ClimbedCm ?? 0) / 100.0;
         var to = new Point3(inhabitant.Position.X, _ground(inhabitant.Position.X, inhabitant.Position.Z) + up, inhabitant.Position.Z);
@@ -354,7 +358,12 @@ public partial class FigureView : Node3D
             return;
         }
 
-        if (_expressLeft > 0 && _expression is { } shown && !clip.Walking && _standsIdle)
+        if (_ageClip is { } bodyClip && !clip.Walking && _standsIdle)
+        {
+            // A2784 (B2541): an expression by age - a child spins for joy, sits down sadly - standing where it is.
+            clip = new FigureClip(chooser.ForClip(bodyClip), Walking: false, clip.Missing);
+        }
+        else if (_expressLeft > 0 && _expression is { } shown && !clip.Walking && _standsIdle)
         {
             // Its answer without words (or with them): the expression it shows, standing where it is (TL #21712).
             clip = new FigureClip(chooser.ForExpression(shown), Walking: false, clip.Missing);
@@ -549,7 +558,19 @@ public partial class FigureView : Node3D
 
         // A1732 (B2716): what it feels shows over the action - an event's short expression, else a mood or need.
         _expressions ??= _shared.Expressions is { } expressionData ? new ExpressionLayer(expressionData, figures.Gestures) : null;
+        if (_expressions is not null)
+        {
+            _expressions.LifeStage = _lifeStage;
+        }
+
         _expressionShown = !_lying && _lieSeconds <= 0 ? _expressions?.Update(delta, _moods, _needs) : null;
+        var ageClip = _standsIdle ? _expressionShown?.Clip : null;
+        if (ageClip != _ageClip && _shownPose.Length > 0)
+        {
+            // A2784: an age variant's body clip starts or ends - the pose is shown anew at once.
+            _ageClip = ageClip;
+            _shownPose = AgeClipChanged;
+        }
         HearAndAnswer(delta, figures.Greeting);
         var still = !_lying && _lieSeconds <= 0;
         var actionGesture = _actionShown && still ? _gestureWanted : null;

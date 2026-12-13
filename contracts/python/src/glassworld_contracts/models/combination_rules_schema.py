@@ -12,6 +12,29 @@ from . import common_schema
 type Consume = Annotated[int, Field(..., ge=0, le=3)]
 
 
+type PermilleByLevelItemItem = Annotated[float, Field(..., ge=0.0, le=1000.0)]
+
+
+type PermilleByLevelItem = Annotated[
+    list[PermilleByLevelItemItem], Field(..., max_length=2, min_length=2)
+]
+
+
+class SkillSuccess(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    skill: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    permille_by_level: list[PermilleByLevelItem] = Field(
+        ..., max_length=16, min_length=1
+    )
+
+
 class InputSlot(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -49,6 +72,7 @@ class CombinationRule(BaseModel):
         description='Indexes of input slots whose objects are used up.',
         max_length=4,
     )
+    success_by_skill: SkillSuccess | None = None
 
 
 class CombinationRules(BaseModel):

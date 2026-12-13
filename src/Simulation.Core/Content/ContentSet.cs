@@ -367,7 +367,7 @@ public sealed class ContentSet
             Nature = File.Exists(Path.Combine(contentDirectory, "nature", "settings.json"))
                 ? ContractSerializer.Deserialize<NatureSettings>(File.ReadAllText(Path.Combine(contentDirectory, "nature", "settings.json")))
                 : null,
-            Animals = LoadAnimals(contentDirectory, Ids(vocabularies, VocabularyKind.Biome)),
+            Animals = LoadAnimals(contentDirectory, Ids(vocabularies, VocabularyKind.Biome), TextGuard.FromJson(File.ReadAllText(Path.Combine(contentDirectory, "safety", "rules.json")))),
             Appearance = LoadAppearance(
                 contentDirectory,
                 [.. calendar.Settings.Seasons.Select(s => s.Id)],
@@ -745,9 +745,81 @@ public sealed class ContentSet
         }
     }
 
-    /// <summary>The animal stocks (B4b K4); every biome in the vocabulary, every growth group in the nature data.</summary>
-    private static NatureAnimals? LoadAnimals(string contentDirectory, HashSet<string> biomes)
+    /// <summary>A2802: the files that describe animals - stocks, what they leave behind, the animals seen and heard.</summary>
+    private static readonly string[][] AnimalFiles =
+    [
+        ["nature", "animals.json"],
+        ["nature", "settings.json"],
+        ["fauna", "ambient.json"],
+        ["sound", "animals.json"],
+    ];
+
+    /// <summary>
+    /// A2802 (B2481, B2536): every field name and text value of an animal data file that the content guard refuses
+    /// (killing, dead bodies and the like; ids read with their underscores as spaces) - as problems, empty when clean.
+    /// Colours (#rrggbb) are no words and are skipped.
+    /// </summary>
+    public static IReadOnlyList<string> AnimalDataProblems(System.Text.Json.Nodes.JsonNode? data, TextGuard guard, string file)
     {
+        ArgumentNullException.ThrowIfNull(guard);
+        var problems = new List<string>();
+        void Check(string text, string where)
+        {
+            if (text.StartsWith('#'))
+            {
+                return;
+            }
+
+            var verdict = guard.Check(text.Replace('_', ' '));
+            if (!verdict.Allowed && verdict.Reason != "too_long")
+            {
+                problems.Add($"{file} {where}: '{text}' ({verdict.Category})");
+            }
+        }
+
+        void Walk(System.Text.Json.Nodes.JsonNode? node, string where)
+        {
+            switch (node)
+            {
+                case System.Text.Json.Nodes.JsonObject o:
+                    foreach (var (key, value) in o)
+                    {
+                        Check(key, where + "." + key);
+                        Walk(value, where + "." + key);
+                    }
+
+                    break;
+                case System.Text.Json.Nodes.JsonArray a:
+                    for (var i = 0; i < a.Count; i++)
+                    {
+                        Walk(a[i], $"{where}[{i}]");
+                    }
+
+                    break;
+                case System.Text.Json.Nodes.JsonValue v when v.TryGetValue<string>(out var s):
+                    Check(s, where);
+                    break;
+            }
+        }
+
+        Walk(data, string.Empty);
+        return problems;
+    }
+
+    /// <summary>The animal stocks (B4b K4); every biome in the vocabulary, every growth group in the nature data.</summary>
+    private static NatureAnimals? LoadAnimals(string contentDirectory, HashSet<string> biomes, TextGuard guard)
+    {
+        // A2802 (B2481, B2536): no killing, hunting, slaughter, fishing or dead animals' products in any animal data - every
+        // field name and text of these files is checked with the one word list of content/safety/rules.json.
+        var harm = AnimalFiles.Select(f => Path.Combine([contentDirectory, .. f]))
+            .Where(File.Exists)
+            .SelectMany(f => AnimalDataProblems(System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(f)), guard, Path.GetRelativePath(contentDirectory, f)))
+            .ToList();
+        if (harm.Count > 0)
+        {
+            throw new InvalidDataException("Animal data: " + string.Join("; ", harm) + ".");
+        }
+
         var path = Path.Combine(contentDirectory, "nature", "animals.json");
         if (!File.Exists(path))
         {

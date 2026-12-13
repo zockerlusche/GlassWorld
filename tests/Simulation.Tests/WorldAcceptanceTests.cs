@@ -50,8 +50,10 @@ public sealed class WorldAcceptanceTests
         var tinder = content.WorldGen.Spawns.Mandatory.Single(m => m.Id == "tinder");
         var combinations = Contracts.Validation.ContractSerializer.Deserialize<Contracts.CombinationRules>(
             File.ReadAllText(Path.Combine(TestData.Root, "content", "rules", "combinations.json")));
-        var fire = combinations.Rules.Single(r => r.Creates.Contains("fire"));
-        Assert.Contains(fire.Inputs, slot => slot.Properties.Order(StringComparer.Ordinal).SequenceEqual(tinder.PropertiesAll.Order(StringComparer.Ordinal)));
+        // A1533: two rules make fire now (the spark on tinder, friction with tinder); each takes the same tinder.
+        var fires = combinations.Rules.Where(r => r.Creates.Contains("fire")).ToList();
+        Assert.NotEmpty(fires);
+        Assert.All(fires, fire => Assert.Contains(fire.Inputs, slot => slot.Properties.Order(StringComparer.Ordinal).SequenceEqual(tinder.PropertiesAll.Order(StringComparer.Ordinal))));
         Assert.True(tinder.Min >= 1);
 
         foreach (var seed in new ulong[] { 1, 7, 42 })
