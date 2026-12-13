@@ -330,7 +330,7 @@ public sealed class ContentSet
             : null;
         // D1097: what a plan's steps make of its materials, by the same rules as everywhere.
         inventions = inventions with { StepRules = processes };
-        var milestones = LoadMilestones(contentDirectory, Ids(vocabularies, VocabularyKind.Property), Ids(vocabularies, VocabularyKind.Process), inventions.TechLevels);
+        var milestones = LoadMilestones(contentDirectory, Ids(vocabularies, VocabularyKind.Property), Ids(vocabularies, VocabularyKind.Process), Ids(vocabularies, VocabularyKind.Event), inventions.TechLevels);
         return new ContentSet(
             calendar,
             objects,
@@ -1091,10 +1091,11 @@ public sealed class ContentSet
         Required(vocabularies, kind).Entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
-    /// The milestones (B2598), if the file exists: known properties, rules and tech levels, unique ids, and exactly
-    /// one of made_with and rule per milestone.
+    /// The milestones (B2598), if the file exists: known properties, processes, events and tech levels, unique ids,
+    /// and exactly one of made_with, process and event per milestone (B3057: an event milestone never listens to
+    /// the milestone event itself).
     /// </summary>
-    private static MilestoneCatalog? LoadMilestones(string contentDirectory, HashSet<string> properties, HashSet<string> processes, IReadOnlyList<string> techLevels)
+    private static MilestoneCatalog? LoadMilestones(string contentDirectory, HashSet<string> properties, HashSet<string> processes, HashSet<string> events, IReadOnlyList<string> techLevels)
     {
         var path = Path.Combine(contentDirectory, "milestones", "catalog.json");
         if (!File.Exists(path))
@@ -1106,10 +1107,15 @@ public sealed class ContentSet
         var problems = new List<string>();
         foreach (var milestone in catalog.Milestones)
         {
-            var made = milestone.MadeWith is { Count: > 0 };
-            if (made == milestone.Process is not null)
+            var kinds = (milestone.MadeWith is { Count: > 0 } ? 1 : 0) + (milestone.Process is not null ? 1 : 0) + (milestone.Event is not null ? 1 : 0);
+            if (kinds != 1)
             {
-                problems.Add($"'{milestone.Id}' needs exactly one of made_with and process");
+                problems.Add($"'{milestone.Id}' needs exactly one of made_with, process and event");
+            }
+
+            if (milestone.Event is { } kind && (!events.Contains(kind) || kind == MilestoneSystem.MilestoneReached))
+            {
+                problems.Add($"'{milestone.Id}' names unknown or own event '{kind}'");
             }
 
             problems.AddRange((milestone.MadeWith ?? []).Where(p => !properties.Contains(p)).Select(p => $"'{milestone.Id}' names unknown property '{p}'"));

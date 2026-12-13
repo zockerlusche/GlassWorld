@@ -18,7 +18,8 @@ public sealed record ReachedMilestone(string Id, long Tick, string InhabitantId,
 /// thing whose type has all its properties (events <c>built</c> and <c>combined</c>, by the world's truth,
 /// runtime types included) or the first time its rule applies (<c>combined</c> with that rule id). Each is
 /// reached once per world and reported as <c>milestone_reached</c> (detail the milestone id, target type the
-/// made thing's type). The reached tech level is the highest of the start level and those the reached
+/// made thing's type). B3057 (A2818): a milestone may also be the first event of a kind of the vocabulary (the
+/// first word, the first birth), by whoever reports it; target type that of the event. The reached tech level is the highest of the start level and those the reached
 /// milestones raise to, in the order of the vocabulary. Nothing here names a milestone, thing or level;
 /// the order follows from what the world allows. Deterministic: events in report order, state sorted by id,
 /// out of the hash while nothing is reached.
@@ -133,8 +134,21 @@ public sealed class MilestoneSystem : IWorldSystem, IOptionalWorldState
 
     private void Observe(WorldEvent e)
     {
-        if (_milestones.Count == 0 || e.Kind is not (InventionSystem.Built or InhabitantsSystem.Combined))
+        if (_milestones.Count == 0 || e.Kind == MilestoneReached)
         {
+            return;
+        }
+
+        if (e.Kind is not (InventionSystem.Built or InhabitantsSystem.Combined))
+        {
+            foreach (var milestone in _milestones)
+            {
+                if (milestone.Event is { } kind && string.Equals(kind, e.Kind, StringComparison.Ordinal) && !_reached.ContainsKey(milestone.Id))
+                {
+                    Reach(new ReachedMilestone(milestone.Id, e.Tick, e.InhabitantId, e.TargetType));
+                }
+            }
+
             return;
         }
 
@@ -148,14 +162,23 @@ public sealed class MilestoneSystem : IWorldSystem, IOptionalWorldState
                 continue;
             }
 
-            var reached = new ReachedMilestone(milestone.Id, e.Tick, e.InhabitantId, type);
-            _reached[milestone.Id] = reached;
-            _pending.Add(reached);
+            Reach(new ReachedMilestone(milestone.Id, e.Tick, e.InhabitantId, type));
         }
+    }
+
+    private void Reach(ReachedMilestone reached)
+    {
+        _reached[reached.Id] = reached;
+        _pending.Add(reached);
     }
 
     private bool Fits(Milestone milestone, string? type, string? process)
     {
+        if (milestone.Event is not null)
+        {
+            return false;
+        }
+
         if (milestone.Process is { } wanted)
         {
             return process is not null && string.Equals(wanted, process, StringComparison.Ordinal);

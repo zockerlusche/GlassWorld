@@ -4451,6 +4451,14 @@
       "text": "First melting"
     },
     {
+      "key": "msg.milestone.first_word",
+      "text": "First word"
+    },
+    {
+      "key": "msg.milestone.first_child",
+      "text": "First child"
+    },
+    {
       "key": "vocab.life_stage.child",
       "text": "Child"
     },
