@@ -216,6 +216,13 @@ public sealed class ContentSet
             calendar.Settings.TicksPerHour,
             Ids(vocabularies, VocabularyKind.Event),
             model.Start.Traits.Select(t => t.Id).ToHashSet(StringComparer.Ordinal));
+        // A1384 (R18): an action's table by level names a skill the inhabitants have.
+        var skillIds = model.Skills.Select(k => k.Id).ToHashSet(StringComparer.Ordinal);
+        if (actions.Actions.Select(a => (Action: a, Skilled: actions.Skilled(a))).FirstOrDefault(a => a.Skilled is { } k && !skillIds.Contains(k.Skill)) is { Skilled: { } unknownSkill } wrong)
+        {
+            throw new InvalidDataException($"Action '{wrong.Action}' is shaped by unknown skill '{unknownSkill.Skill}'.");
+        }
+
         var knowledge = LoadKnowledge(contentDirectory, vocabularies, objects, actions, model);
         var brain = new UtilityBrain(
             ContractSerializer.Deserialize<UtilityWeights>(File.ReadAllText(Path.Combine(contentDirectory, "behaviour", "utility.json"))),
