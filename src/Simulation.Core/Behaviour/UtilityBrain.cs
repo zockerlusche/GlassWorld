@@ -262,6 +262,12 @@ public sealed class UtilityBrain
         /// </summary>
         public Func<Inhabitant, string, bool>? Feels { get; set; }
 
+        /// <summary>
+        /// B3057 (A2812): a factor on searching further away for a need (inhabitant id, need), 0..1 and never 0 by its
+        /// data - frequent help from the player makes the own search for the same thing weaker. Null = 1.
+        /// </summary>
+        public Func<string, string, double>? SearchFactor { get; set; }
+
         internal List<Candidate> Options { get; } = [];
 
         internal Dictionary<string, int> Types { get; } = new(StringComparer.Ordinal);
@@ -463,7 +469,7 @@ public sealed class UtilityBrain
                 // The inhabitant knows of a kind of thing that would help: the need's urgency drives looking
                 // for it further away (the data names the action), instead of waiting where nothing turns up.
                 var key = SearchKey(c);
-                var score = urgency * known * Weights.SearchWeight;
+                var score = urgency * known * Weights.SearchWeight * (c.Need is { } need && scratch.SearchFactor is { } factor ? factor(inhabitant.Id, need) : 1.0);
                 if (score > bestInSight)
                 {
                     searching?.Add(key);
