@@ -9,6 +9,7 @@ Each release gets its own section (version and date); until then changes collect
 
 ### Added
 
+- Milestones from D711 section 7 (A1533): first binding (process `bind` - a blade to a handle), first metal (`metallic`) and first metal blade (`metallic` + `sharp` - smelted metal is crafted already, review GWTL #644); names DE/EN. `first_melting` still counts any melting. Not yet: fire kept overnight, bread, well (no property or process tells them; the well needs a digging event).
 - Mouse, rabbit and duck live on the island (A2835, B2536): silent ambient animals with their own biome x season x time of day in `fauna/ambient.json` (`lives`) - a rabbit on the meadow by day, a duck on lakes and streams, a mouse at dusk and night. Seen, not heard; values are placeholders.
 - Animal data are refused at load when a field or entry speaks of killing or dead animals (A2802, B2481/B2536): `nature/animals.json`, `nature/settings.json`, `fauna/ambient.json` and `sound/animals.json` are checked with the one word list of `content/safety/rules.json`.
 - Fire by friction (A1533, D711 section 3, GWTL order #44348): wood on wood with dry tinder makes a fire - long and dependent on skill. New combination rule `fire_by_friction` (two pieces of wood, tinder; the tinder burns up) with `success_by_skill` (schema `combination-rules`): only a share of the tries works, by the actor's level of the rule's skill (inventing: 2 %, 12 % at half, 35 % at full level; placeholders); a failed try changes nothing. The spark from pyrite and flint stays the other way.
