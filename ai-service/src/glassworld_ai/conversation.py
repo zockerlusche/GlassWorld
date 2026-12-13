@@ -13,6 +13,7 @@ reply passes the content guard; the core checks again.
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -27,6 +28,7 @@ from glassworld_ai.grounding import (
     known_words,
     noun_list,
     spoken_names,
+    stem,
     unknown_nouns,
 )
 from glassworld_ai.llm.jobcall import (
@@ -81,10 +83,15 @@ def _table(settings: dict[str, Any], key: str) -> dict[str, str]:
     return {str(k): str(v) for k, v in cast(dict[object, object], raw).items()}
 
 
+_WORDS = re.compile(r"[^\W\d_]+")
+
+
 def output_schema(
     expressions: list[str],
     voice_kinds: list[str] | None = None,
     seen_names: list[str] | None = None,
+    properties: list[str] | None = None,
+    actions: list[str] | None = None,
 ) -> dict[str, Any]:
     schema = _base_schema(expressions)
     if voice_kinds:
@@ -95,22 +102,38 @@ def output_schema(
             else {"type": "null"}
         )
         schema["required"] = [*schema["required"], "voice"]
+        fields: dict[str, Any] = {
+            "kind": {"type": "string", "enum": voice_kinds},
+            "thing": thing,
+            "word": {
+                "anyOf": [
+                    {"type": "string", "minLength": 1, "maxLength": VOICE_WORD_MAX},
+                    {"type": "null"},
+                ]
+            },
+        }
+        # A1805 (B2830): a tip (what a thing IS) and a suggestion (what to try) in the fixed form.
+        if properties and {"tip", "idea"} & set(voice_kinds):
+            fields["property"] = _one_of(properties)
+            fields["value"] = {"anyOf": [{"type": "boolean"}, {"type": "null"}]}
+            fields["action"] = _one_of(actions or [])
+            fields["target"] = thing
+            fields["expected"] = _one_of(properties)
         schema["properties"]["voice"] = {
             "type": "object",
             "additionalProperties": False,
-            "required": ["kind", "thing", "word"],
-            "properties": {
-                "kind": {"type": "string", "enum": voice_kinds},
-                "thing": thing,
-                "word": {
-                    "anyOf": [
-                        {"type": "string", "minLength": 1, "maxLength": VOICE_WORD_MAX},
-                        {"type": "null"},
-                    ]
-                },
-            },
+            "required": list(fields),
+            "properties": fields,
         }
     return schema
+
+
+def _one_of(words: list[str]) -> dict[str, Any]:
+    return (
+        {"anyOf": [{"type": "string", "enum": words}, {"type": "null"}]}
+        if words
+        else {"type": "null"}
+    )
 
 
 def _base_schema(expressions: list[str]) -> dict[str, Any]:
@@ -387,6 +410,8 @@ def checked_voice(
         return None
     if kind == "praise":
         return {"kind": "praise", "naming": None}
+    if kind in ("tip", "idea"):
+        return _tip(voice, kind, names, request)
     word = voice.get("word")
     if not isinstance(word, str):
         return None
@@ -408,6 +433,50 @@ def checked_voice(
     ):
         return None
     return {"kind": "naming", "naming": {"type": type_id, "word": word}}
+
+
+def _spoken_of(name: str, request: ConversationRequest) -> bool:
+    """A1805 (L8757): the voice speaks of this thing - it points at it, or a word of its name stands
+    in the voice's text (the same stem: 'Beeren' names 'Rote Beere', 'Feuer' does not name
+    'Feuerstein')."""
+    said = {stem(w) for w in _WORDS.findall(request.player_text)}
+    return any(stem(w) in said for w in _WORDS.findall(name))
+
+
+def _tip(
+    voice: dict[str, Any], kind: str, names: dict[str, str], request: ConversationRequest
+) -> dict[str, Any] | None:
+    """A1805 (B2830): a tip or a suggestion in the fixed form - things the speaker sees (by their
+    names under 'What you see'), words of the vocabulary (the schema allowed only those). Anything
+    missing drops it; the core checks again (A1797) and decides what follows."""
+    pointed: Any = getattr(request, "pointed_at", None)
+    shown_at = plain_id(pointed) if pointed is not None else None
+
+    def seen(raw: object) -> str | None:
+        type_id = names.get(str(raw or ""))
+        if type_id is None or (type_id != shown_at and not _spoken_of(str(raw), request)):
+            return None
+        return type_id
+
+    thing = seen(voice.get("thing"))
+    if thing is None:
+        return None
+    if kind == "tip":
+        prop, value = voice.get("property"), voice.get("value")
+        if not isinstance(prop, str) or not isinstance(value, bool):
+            return None
+        return {"kind": "tip", "tip": {"type": thing, "property": prop, "value": value}}
+    action, expected = voice.get("action"), voice.get("expected")
+    if not isinstance(action, str) or not isinstance(expected, str):
+        return None
+    raw_target: object = voice.get("target")
+    target = seen(raw_target) if raw_target else None
+    if raw_target and target is None:
+        return None
+    return {
+        "kind": "idea",
+        "tip_idea": {"action": action, "thing": thing, "target": target, "expected": expected},
+    }
 
 
 def grounding_check(
@@ -458,6 +527,7 @@ class OllamaConversation:
         texts: TextCatalog | None = None,
         names: tuple[str, ...] = (),
         voice_kinds: tuple[str, ...] = (),
+        tip_words: tuple[dict[str, str], dict[str, str]] | None = None,
     ) -> None:
         self._client, self._queue, self._template = client, queue, template
         self._settings, self._log, self._guard = settings, log, guard
@@ -467,15 +537,26 @@ class OllamaConversation:
         self._names = names
         # v6 (A1538): the voice's text is classified when the prompt asks for it.
         self._voice = voice_kinds if template.settings.get("voice") is True else ()
+        # A1805: the properties and the actions (id -> meaning) a tip or suggestion may use.
+        self._properties, self._actions = tip_words or ({}, {})
 
     async def answer(self, request: ConversationRequest, deadline: float) -> ConversationResponse:
         seen = seen_names(request, self._texts, self._template.settings) if self._voice else {}
+        sent = voice_sent(self._template)
+        tips = {"tip", "idea"} & set(sent)
         schema = output_schema(
-            sorted(self._expressions), list(self._voice) or None, sorted(seen) or None
+            sorted(self._expressions),
+            list(self._voice) or None,
+            sorted(seen) or None,
+            sorted(self._properties) if tips else None,
+            sorted(self._actions) if tips else None,
         )
-        rendered = self._template.render(
-            values(request, self._template, self._expressions, self._texts)
-        )
+        shown = values(request, self._template, self._expressions, self._texts)
+        # A1805 (v11, measurement L8728): the actions with their meaning - a bare word list was
+        # chosen from without it.
+        shown["actions"] = "\n".join(f"- {k}: {v}" for k, v in sorted(self._actions.items()))
+        shown["properties"] = "\n".join(f"- {k}: {v}" for k, v in sorted(self._properties.items()))
+        rendered = self._template.render(shown)
         locale = plain_id(request.display_locale)
         check = grounding_check(request, self._template, self._texts, self._names)
         answer = await ask_model(
