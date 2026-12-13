@@ -654,6 +654,7 @@ public sealed class SimulationHost
         inventions.SkillOf = skillLevels.Level;
         // A1384 (R38): the tool value of a catalog type (params.tool_value_permille).
         inventions.ToolValueOf = t => content.Objects.Contains(t) ? content.Objects.Params(t).ToolValuePermille : null;
+        inventions.WorldSeed = world.Seed;
         inhabitants.SkillLevel = skillLevels.Level; // A1533: fire by friction works by the actor's skill
         inhabitants.Reported += skillLevels.Observe;
 

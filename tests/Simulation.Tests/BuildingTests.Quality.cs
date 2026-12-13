@@ -21,7 +21,7 @@ public sealed partial class BuildingTests
             {
                 level ??= host.SkillLevels.Level(e.InhabitantId, quality.Skill);
                 // A1384 (R38): weighed by material, tool and scatter as the builder stands there.
-                factor ??= host.Inventions.QualityFactor(host.Inventions.Builds.Single(), quality);
+                factor ??= host.Inventions.QualityFactor(host.Inventions.Builds.Single(), quality, e.TargetId!, e.Tick);
             }
         };
         AnswerPlan(port, Plan());
