@@ -202,7 +202,8 @@ public sealed class AnimalStockSystem : IWorldSystem, IOptionalWorldState
 
     /// <summary>
     /// Moves what the givers want to give to the takers, at most what the takers can take (each by its share of the room,
-    /// the rest one thousandth at a time in their order). The sum of all stocks stays the same.
+    /// the rest one thousandth at a time in their order - the biome order of the species' data, so the front takers get the
+    /// rounding rest; review GW1 #667). The sum of all stocks stays the same.
     /// </summary>
     private void Move(List<string> givers, List<long> gives, List<string> takers, List<long> rooms)
     {
