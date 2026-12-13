@@ -1,6 +1,7 @@
 {
   "contract_version": "0.2",
   "takt_minutes": 60,
+  "water_yield": { "object_types": ["spring_water"], "dry_after_hours": 240, "lake_edges_last": true },
   "overuse": { "cell_m": 8, "window_hours": 72, "bare_after": 6, "bare_growth_permille": 300, "bare_min_hours": 168 },
   "groups": [
     {
