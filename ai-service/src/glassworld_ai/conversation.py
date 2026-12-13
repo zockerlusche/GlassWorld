@@ -214,7 +214,11 @@ def values(
     template: PromptTemplate,
     expressions: dict[str, str],
     texts: TextCatalog | None = None,
+    tip_words: tuple[dict[str, str], dict[str, str]] | None = None,
 ) -> dict[str, str]:
+    """`tip_words` (A1805): the properties and actions with their meaning that v11 lists; every
+    caller gets both keys, so any renderer fills the prompt."""
+    properties, actions = tip_words or ({}, {})
     settings = template.settings
     locale = plain_id(request.display_locale)
     language = _table(settings, "language_names").get(locale)
@@ -273,6 +277,10 @@ def values(
         "player_text": quote(request.player_text) or "> ...",
         "expressions": "\n".join(f"- {k}: {v}" for k, v in sorted(expressions.items()))
         or "- (none)",
+        # A1805 (v11, measurements L8728/L8757): with their meaning - bare words were chosen
+        # without it.
+        "actions": "\n".join(f"- {k}: {v}" for k, v in sorted(actions.items())) or "- (none)",
+        "properties": "\n".join(f"- {k}: {v}" for k, v in sorted(properties.items())) or "- (none)",
         "reply_max": str(REPLY_MAX),
         "pointing": _pointing(request, texts, settings),
     }
@@ -551,12 +559,15 @@ class OllamaConversation:
             sorted(self._properties) if tips else None,
             sorted(self._actions) if tips else None,
         )
-        shown = values(request, self._template, self._expressions, self._texts)
-        # A1805 (v11, measurement L8728): the actions with their meaning - a bare word list was
-        # chosen from without it.
-        shown["actions"] = "\n".join(f"- {k}: {v}" for k, v in sorted(self._actions.items()))
-        shown["properties"] = "\n".join(f"- {k}: {v}" for k, v in sorted(self._properties.items()))
-        rendered = self._template.render(shown)
+        rendered = self._template.render(
+            values(
+                request,
+                self._template,
+                self._expressions,
+                self._texts,
+                (self._properties, self._actions),
+            )
+        )
         locale = plain_id(request.display_locale)
         check = grounding_check(request, self._template, self._texts, self._names)
         answer = await ask_model(
