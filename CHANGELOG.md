@@ -9,6 +9,7 @@ Each release gets its own section (version and date); until then changes collect
 
 ### Added
 
+- The statistics tab in the chronicle (A1343 8c, D957): calm lines over the counted days for inhabitants, mean will to live, knowledge together and inventions, each with its latest value in words - no ranking, no red/green.
 - A daily census for the statistics tab (A1343 8c, core): at the end of each game day the core counts the inhabitants, their will to live (mean, lowest), their knowledge and the inventions, keeps the last `census.days_kept` days (`world/population.json`, 365) and saves them; derived from hashed state, so it stays out of the hash.
 - Weaving (A1533, D711 section 3: "Schnur weben -> Gewebe (isolierend)"): two cords (braided fibres, long-lasting) braided together make a fabric that insulates (`weave_cords`, 120 ticks, placeholder) - the stuff a warm invention is made of, as wool already is.
 - New world, 'Erweitert' (A1773 part 1, B2805): further controls from the data - springs few/normal/many, lakes and swamp less/normal/more, forest and meadow, tides none/weak/normal/strong, neighbour islands none/some/more (`content/player/world_options.json` `extended`, DE/EN). The chosen options combine into `WorldTweaks`, applied to a copy of the preset and the biome rules; the preview, `--new-world` (field 9 `control:option+...`) and the world specification carry them, and a loaded world keeps its tides. Without them islands are generated as before. Values are placeholders (PR4). Animals and the resource group/expert files follow in part 2.

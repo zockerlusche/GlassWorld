@@ -216,6 +216,9 @@ public sealed class WorldFeed
     /// <summary>Rows of the inhabitant list in id order.</summary>
     public IReadOnlyList<InhabitantRow> Inhabitants() => [.. Snapshot.Inhabitants.Select(Row)];
 
+    /// <summary>A1343 8c: the core's daily census for the statistics tab, oldest first (none without its data).</summary>
+    public IReadOnlyList<Simulation.Inhabitants.CensusDay> Census() => _host.Census?.Days ?? [];
+
     /// <summary>The own name of an inhabitant (W1698), or null if it has none or is no longer there.</summary>
     public string? OwnName(string inhabitantId) => Snapshot.Inhabitants.FirstOrDefault(i => i.Id == inhabitantId)?.Name;
 
