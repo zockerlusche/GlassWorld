@@ -30,6 +30,8 @@ public sealed class MilestoneDataTests : IDisposable
     [Theory]
     [InlineData("danced_in_the_rain", "names unknown or own event 'danced_in_the_rain'")]
     [InlineData(MilestoneSystem.MilestoneReached, "names unknown or own event 'milestone_reached'")]
+    [InlineData(InventionSystem.Built, "names unknown or own event 'built'")]
+    [InlineData(Inhabitants.InhabitantsSystem.Combined, "names unknown or own event 'combined'")]
     public void AnEventMilestoneForAnUnknownOrItsOwnEventIsRefusedOnLoad(string kind, string message)
     {
         var error = Assert.Throws<InvalidDataException>(() => ContentSet.Load(WithFirstMilestone(m => { m.Remove("made_with"); m.Remove("process"); m["event"] = kind; })));

@@ -1113,7 +1113,8 @@ public sealed class ContentSet
                 problems.Add($"'{milestone.Id}' needs exactly one of made_with, process and event");
             }
 
-            if (milestone.Event is { } kind && (!events.Contains(kind) || kind == MilestoneSystem.MilestoneReached))
+            // Review GW1 #661: built and combined go to the made-thing milestones and would never reach an event milestone.
+            if (milestone.Event is { } kind && (!events.Contains(kind) || kind is MilestoneSystem.MilestoneReached or InventionSystem.Built or Inhabitants.InhabitantsSystem.Combined))
             {
                 problems.Add($"'{milestone.Id}' names unknown or own event '{kind}'");
             }
