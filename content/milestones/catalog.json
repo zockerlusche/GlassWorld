@@ -12,7 +12,7 @@
     { "id": "first_charring", "text_key": "msg.milestone.first_charring", "process": "char" },
     { "id": "first_transparent", "text_key": "msg.milestone.first_transparent", "made_with": ["transparent"], "raises_tech_level": "processing" },
     { "id": "first_melting", "text_key": "msg.milestone.first_melting", "process": "melt", "raises_tech_level": "smelting" },
-    { "id": "first_word", "text_key": "msg.milestone.first_word", "event": "said" },
+    { "id": "first_word", "text_key": "msg.milestone.first_word", "event": "word_heard" },
     { "id": "first_child", "text_key": "msg.milestone.first_child", "event": "born" }
   ]
 }
