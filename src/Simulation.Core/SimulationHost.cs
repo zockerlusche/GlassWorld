@@ -160,6 +160,12 @@ public sealed class SimulationHost
     }
 
     /// <summary>A1830: the catalog's leaves_behind per type (a felled tree leaves its stump).</summary>
+    /// <summary>A1380 (R14): the stage each type grows back through (catalog grows_through).</summary>
+    private static Dictionary<string, (string Stage, int AtPermille)> GrowsThroughOf(ContentSet content) =>
+        content.Objects.TypeIds
+            .Where(t => content.Objects.Params(t).GrowsThrough is not null)
+            .ToDictionary(t => t, t => (content.Objects.Params(t).GrowsThrough!.Type, content.Objects.Params(t).GrowsThrough!.AtPermille), StringComparer.Ordinal);
+
     private static Dictionary<string, string> LeavesBehindOf(ContentSet content) =>
         content.Objects.TypeIds
             .Where(t => content.Objects.Params(t).LeavesBehind is not null)
@@ -282,6 +288,7 @@ public sealed class SimulationHost
 
                 // A1830: what a used-up thing leaves behind (a stump) goes again when it grows back there.
                 LeavesBehind = LeavesBehindOf(content),
+                GrowsThrough = GrowsThroughOf(content),
 
                 // A1790: trunks and rocks nobody walks through, from the catalogue; a walker keeps half the spacing from them.
                 ObstacleRadiusCm = content.Objects.TypeIds
