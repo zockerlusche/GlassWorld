@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://glassworld.local/contracts/v0/population-settings.schema.json",
   "title": "PopulationSettings",
-  "description": "Data file content/world/population.json (B9-7, D1049 v2): new land by population, arrivals. Empty until B9-7.",
+  "description": "Data file content/world/population.json (B9-7, D1049 v2): new land by population, arrivals (empty until B9-7); the daily census of the statistics tab (A1343 8c).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -11,6 +11,22 @@
   "properties": {
     "contract_version": {
       "$ref": "common.schema.json#/$defs/ContractVersion"
+    },
+    "census": {
+      "description": "A1343 8c (D957 section 8): the daily census the statistics tab draws - one entry per game day (population, will to live, knowledge, inventions), the last days_kept days. Omitted = no census.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "days_kept"
+      ],
+      "properties": {
+        "days_kept": {
+          "description": "How many game days the census keeps (older ones fall out). Placeholder (TL).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3650
+        }
+      }
     }
   }
 }
