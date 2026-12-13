@@ -47,6 +47,8 @@ public partial class GameScreen : CanvasLayer
     private double _nightDarkness = 1;
     private bool _nightAsking;
     private readonly VBoxContainer _timelineList = new() { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+    private readonly VBoxContainer _statisticsList = new() { Name = "Statistics", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; // A1343 8c
+    private long _statisticsShownDay = -1;
 
     // A1343 8a (D957 section 8): the family tree tab of the people theme.
     private readonly VBoxContainer _familyList = new() { Name = "FamilyTree", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -320,6 +322,11 @@ public partial class GameScreen : CanvasLayer
         _sideBar.Add(ScreenZones.Timeline, ScreenZones.TitleKey(ScreenZones.Timeline)).Content.AddChild(_timelineList);
         _sideBar.ButtonOf(ScreenZones.Timeline).Visible = false;
         _root.AddChild(_sideBar.PanelOf(ScreenZones.Timeline));
+
+        // A1343 8c (D957 section 8): the statistics over the days as a tab of the chronicle theme.
+        _sideBar.Add(ScreenZones.Statistics, ScreenZones.TitleKey(ScreenZones.Statistics)).Content.AddChild(_statisticsList);
+        _sideBar.ButtonOf(ScreenZones.Statistics).Visible = false;
+        _root.AddChild(_sideBar.PanelOf(ScreenZones.Statistics));
         _sideBar.Add(ScreenZones.Family, ScreenZones.TitleKey(ScreenZones.Family)).Content.AddChild(_familyList);
         _sideBar.ButtonOf(ScreenZones.Family).Visible = false;
         _root.AddChild(_sideBar.PanelOf(ScreenZones.Family));
@@ -1473,6 +1480,60 @@ public partial class GameScreen : CanvasLayer
         // older page stays where the player put it.
         _chronicleShown = _chronicle.Version;
         ShowChronicleDay(_chronicleDay);
+    }
+
+    /// <summary>
+    /// A1343 8c (D957 section 8): the statistics tab - one calm line per figure over the kept days, its latest value in
+    /// words, no ranking and no red/green. Built only while the tab is open and only when a new day was counted.
+    /// </summary>
+    private void RefreshStatistics()
+    {
+        if (_feed is null || !_sideBar.PanelOf(ScreenZones.Statistics).Visible)
+        {
+            return;
+        }
+
+        var days = _feed.Census();
+        var newest = days.Count == 0 ? -2 : days[^1].Day;
+        if (newest == _statisticsShownDay && _statisticsList.GetChildCount() > 0)
+        {
+            return;
+        }
+
+        _statisticsShownDay = newest;
+        foreach (var child in _statisticsList.GetChildren())
+        {
+            _statisticsList.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        var lines = Statistics.Lines(days);
+        if (lines.Count == 0)
+        {
+            _statisticsList.AddChild(new Label { Text = "ui.statistics.empty", AutowrapMode = TextServer.AutowrapMode.WordSmart });
+            return;
+        }
+
+        foreach (var line in lines)
+        {
+            var value = line.Permille ? TextFill.Fill(Tr("ui.statistics.percent"), new Dictionary<string, string> { ["value"] = Number((long)Math.Round(line.Latest / 10)) }) : Number((long)line.Latest);
+            _statisticsList.AddChild(new Label
+            {
+                Text = TextFill.Fill(Tr("ui.statistics.line"), new Dictionary<string, string> { ["name"] = Tr(line.Key), ["value"] = value, ["day"] = Number(line.LatestDay + 1) }),
+                AutoTranslateMode = AutoTranslateModeEnum.Disabled,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            });
+            _statisticsList.AddChild(new GwLineChart { Name = "Line_" + line.Key[(line.Key.LastIndexOf('.') + 1)..], Values = line.Values, CustomMinimumSize = new Vector2(0, _style?.Tokens.Window.TableMinHeight / 3 ?? 48) });
+        }
+    }
+
+    /// <summary>UI tour and smoke (A1343 8c): opens the statistics tab and says what it shows (empty = not built).</summary>
+    public string StatisticsShownForShots()
+    {
+        _sideBar.Open(ScreenZones.Statistics);
+        _statisticsShownDay = -1;
+        RefreshStatistics();
+        return string.Join("|", _statisticsList.GetChildren().Select(c => c.Name.ToString()));
     }
 
     /// <summary>Shows the chronicle page of a day (null = the newest day with entries).</summary>
@@ -2805,6 +2866,7 @@ public partial class GameScreen : CanvasLayer
         }
 
         RefreshChronicle();
+        RefreshStatistics();
         RefreshHelp();
         RefreshMail();
         RefreshFamily();

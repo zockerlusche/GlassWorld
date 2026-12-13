@@ -15,8 +15,9 @@ public sealed record CensusDay(long Day, int Inhabitants, int WillToLiveMean, in
 /// <summary>
 /// A1343 8c (B6-11 R17, D957 section 8): the daily census for the statistics tab. At the end of each game day it counts
 /// the world as it is then and keeps the last <c>days_kept</c> days (world/population.json). It is saved with the game.
-/// Everything it holds is counted from state the world hash already covers, so it stays out of the hash: adding it does
-/// not change any golden hash, and a world that diverges shows that in its inhabitants first.
+/// Everything it holds was counted from state the world hash covered on that day (review GW1 #653: the kept days are history,
+/// deterministic for a run, a replay and a load alike), so it stays out of the hash: adding it does not change any golden
+/// hash, and a world that diverges shows that in its inhabitants first.
 /// </summary>
 public sealed class CensusSystem(InhabitantsSystem inhabitants, Func<int> inventions, long ticksPerDay, int daysKept) : IWorldSystem, IOptionalWorldState
 {

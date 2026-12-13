@@ -4191,6 +4191,42 @@
       "text": "Chronicle"
     },
     {
+      "key": "ui.statistics.title",
+      "text": "Statistics"
+    },
+    {
+      "key": "ui.zone.tab.statistics",
+      "text": "Statistics"
+    },
+    {
+      "key": "ui.statistics.empty",
+      "text": "No day has been counted yet. After the first game day this shows how the inhabitants fare over time."
+    },
+    {
+      "key": "ui.statistics.line",
+      "text": "{name}: {value} (day {day})"
+    },
+    {
+      "key": "ui.statistics.percent",
+      "text": "{value} %"
+    },
+    {
+      "key": "ui.statistics.inhabitants",
+      "text": "Inhabitants"
+    },
+    {
+      "key": "ui.statistics.will_to_live",
+      "text": "Mean will to live"
+    },
+    {
+      "key": "ui.statistics.knowledge",
+      "text": "Knowledge together"
+    },
+    {
+      "key": "ui.statistics.inventions",
+      "text": "Inventions"
+    },
+    {
       "key": "ui.zone.tab.timeline",
       "text": "Timeline"
     },
@@ -4461,6 +4497,14 @@
     {
       "key": "msg.milestone.first_metal_blade",
       "text": "First metal blade"
+    },
+    {
+      "key": "msg.milestone.first_word",
+      "text": "First word"
+    },
+    {
+      "key": "msg.milestone.first_child",
+      "text": "First child"
     },
     {
       "key": "vocab.life_stage.child",

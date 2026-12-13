@@ -40,6 +40,21 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
+    /// B3057 (A2818): the island newspaper - one issue per game day, chosen from that day's milestones and chronicle entries (no AI, no new text). The day's milestones lead, then one entry of each kind in the order of kinds, then the rest by time, up to max_items. Left out = no newspaper.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class ChronicleNewspaperSettings
+    {
+
+        /// <summary>
+        /// At most this many items in one issue (milestones and entries together).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("max_items")]
+        public int MaxItems { get; set; } = default!;
+
+    }
+
+    /// <summary>
     /// B8 R10 (A1355): the day's narrative (family book) in the computing night. At nightfall the core sends the chronicle entries since the last nightfall as one job of kind chronicle; the answer (content guard, length) stands above the day's base lines. Left out = no narrative is asked for.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -82,6 +97,10 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("narrative")]
         public ChronicleNarrativeSettings? Narrative { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("newspaper")]
+        public ChronicleNewspaperSettings? Newspaper { get; set; } = default!;
 
     }
 }

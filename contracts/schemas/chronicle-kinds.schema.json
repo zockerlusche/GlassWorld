@@ -22,6 +22,9 @@
     },
     "narrative": {
       "$ref": "#/$defs/ChronicleNarrativeSettings"
+    },
+    "newspaper": {
+      "$ref": "#/$defs/ChronicleNewspaperSettings"
     }
   },
   "$defs": {
@@ -65,6 +68,22 @@
       "description": "inhabitant = who (name or neutral number), target = the thing (its name), action = the action or process (vocabulary text), other = a second inhabitant (the event target, by name). A pattern, not an enum: generated C# cannot read arrays of enums.",
       "type": "string",
       "pattern": "^(inhabitant|target|action|other)$"
+    },
+    "ChronicleNewspaperSettings": {
+      "description": "B3057 (A2818): the island newspaper - one issue per game day, chosen from that day's milestones and chronicle entries (no AI, no new text). The day's milestones lead, then one entry of each kind in the order of kinds, then the rest by time, up to max_items. Left out = no newspaper.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_items"
+      ],
+      "properties": {
+        "max_items": {
+          "description": "At most this many items in one issue (milestones and entries together).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 24
+        }
+      }
     },
     "ChronicleNarrativeSettings": {
       "description": "B8 R10 (A1355): the day's narrative (family book) in the computing night. At nightfall the core sends the chronicle entries since the last nightfall as one job of kind chronicle; the answer (content guard, length) stands above the day's base lines. Left out = no narrative is asked for.",
