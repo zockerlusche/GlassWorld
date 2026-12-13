@@ -55,6 +55,7 @@ public sealed class CombineTests
         var rule = ContractSerializer.Deserialize<CombinationRules>(File.ReadAllText(Path.Combine(ContentDirectory, "rules", "combinations.json")))
             .Rules.Single(r => r.Id == "fire_by_friction");
         Assert.Contains(Content.Value.InhabitantModel.Skills, sk => sk.Id == rule.SuccessBySkill!.Skill);
+        Assert.Equal("fire_making", rule.SuccessBySkill!.Skill); // A1384 (GWTL #48291): a skill of its own, practised by tending the fire.
         var (host, events) = World();
         host.Inhabitants.SkillLevel = (_, _) => level;
 

@@ -42,6 +42,7 @@
     },
     {
       "field": "fire",
+      "skill": "fire_making",
       "actions": [
         "add_fuel"
       ],
