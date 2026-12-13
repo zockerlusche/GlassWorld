@@ -569,11 +569,13 @@ public partial class WorldPresenter
         AddChild(_grassView);
         // A1383 (B5-6 R16, B2608): ambient animals near the camera - the ones the sound map says live here now.
         var soundMap = Read<SoundMap>(content, "sound", "sound_map.json");
+        var fauna = Read<FaunaAmbient>(content, "fauna", "ambient.json");
+        var silent = Presentation.World.AmbientFauna.Silent(fauna); // A2835: mouse, rabbit, duck - seen, not heard
         _faunaView = AmbientFaunaView.Create(
-            Read<FaunaAmbient>(content, "fauna", "ambient.json"),
+            fauna,
             host.World.Seed,
             () => _rig is { } rig ? rig.Model.Target : null,
-            () => _host is { } h ? LivingAnimals(soundMap, h) : [],
+            () => _host is { } h ? LivingAnimals(soundMap, h, silent) : [],
             (x, z) => Presentation.Ui.DebugOverlayModel.BiomeAt(_host?.Map, x, z),
             SurfaceFor(terrain.UnitM));
         AddChild(_faunaView);
@@ -1230,13 +1232,13 @@ public partial class WorldPresenter
     /// A1383: the sound map's animals that live at this season and time of day (the biome is checked at each home) -
     /// worked out again only when the hour turns (review GW4 #504: not every frame).
     /// </summary>
-    private IReadOnlyList<SoundForAnimal> LivingAnimals(SoundMap map, Simulation.SimulationHost host)
+    private IReadOnlyList<SoundForAnimal> LivingAnimals(SoundMap map, Simulation.SimulationHost host, IReadOnlyList<SoundForAnimal> silent)
     {
         var now = Presentation.Audio.HourTime.Of(host.World.Now);
         if (_livingAt != now || _living is null)
         {
             _livingAt = now;
-            _living = [.. map.Animals.Where(a => a.Seasons.Contains(now.Season, StringComparer.Ordinal) && a.TimesOfDay.Contains(now.TimeOfDay, StringComparer.Ordinal))];
+            _living = [.. map.Animals.Concat(silent).Where(a => a.Seasons.Contains(now.Season, StringComparer.Ordinal) && a.TimesOfDay.Contains(now.TimeOfDay, StringComparer.Ordinal))];
         }
 
         return _living;
