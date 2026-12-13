@@ -13,6 +13,31 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class NatureWaterYield
+    {
+
+        /// <summary>
+        /// The drinking places that can run dry.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("object_types")]
+        public System.Collections.Generic.ICollection<string> ObjectTypes { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        /// <summary>
+        /// Game hours without rain after which they give no water (placeholder).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("dry_after_hours")]
+        public int DryAfterHours { get; set; } = default!;
+
+        /// <summary>
+        /// Whether a drinking place beside a lake or pond keeps its water (still water does not run dry like a spring). Omitted = false.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("lake_edges_last")]
+        public bool? LakeEdgesLast { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class NatureOveruse
     {
 
@@ -178,6 +203,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("influences")]
         public NatureInfluences? Influences { get; set; } = default!;
+
+        /// <summary>
+        /// A1380 N4 (R11: the water of springs and streams follows rain and drought): after dry_after_hours without a wet takt the drinking places of object_types give no water - drinking there brings nothing until it rains again. A pure function of the takts since the last rain, no state of its own. Omitted = they never run dry.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("water_yield")]
+        public NatureWaterYield? WaterYield { get; set; } = default!;
 
         /// <summary>
         /// The island's snow cover (TL #25357): each takt that opens with precipitation below 0 °C adds to it, each takt above 0 °C melts it by the degree; omitted = no snow cover kept. Needs influences (the weather reading).
