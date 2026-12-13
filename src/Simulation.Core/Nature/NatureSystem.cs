@@ -71,6 +71,7 @@ public sealed class NatureSystem : IWorldSystem, IOptionalWorldState
     private int _flags;
     private long _snowMm;
     private long _lastTick = -1;
+    private readonly int _ticksPerHour;
 
     /// <summary>Creates the takt; <paramref name="weather"/> null = no weather (no drought, no influences).</summary>
     public NatureSystem(NatureSettings data, int ticksPerHour, WeatherSystem? weather)
@@ -78,6 +79,7 @@ public sealed class NatureSystem : IWorldSystem, IOptionalWorldState
         ArgumentNullException.ThrowIfNull(data);
         _data = data;
         _taktTicks = Math.Max(1L, (long)data.TaktMinutes * ticksPerHour / 60);
+        _ticksPerHour = Math.Max(1, ticksPerHour);
         Weather = weather;
         foreach (var group in data.Groups)
         {
@@ -92,6 +94,70 @@ public sealed class NatureSystem : IWorldSystem, IOptionalWorldState
 
     /// <summary>The island's weather, or null.</summary>
     public WeatherSystem? Weather { get; }
+
+    /// <summary>
+    /// A1380 N4 (R11): whether a drinking place of this type gives no water now - the data's dry hours have passed since the
+    /// last wet takt (since the world began when it never rained). A pure function of the takt series: no state of its own,
+    /// the same in a run, a replay and a loaded game. False without the data, for other types and without weather.
+    /// </summary>
+    public bool RunDry(string typeId, long now)
+    {
+        if (_data.WaterYield is not { } yield || Weather is null || !yield.ObjectTypes.Contains(typeId) || _baseTakt < 0)
+        {
+            return false;
+        }
+
+        var takt = now / _taktTicks;
+        var dryTakts = _lastWetTakt < 0 ? takt - _baseTakt : takt - _lastWetTakt;
+        return dryTakts * _taktTicks >= (long)yield.DryAfterHours * _ticksPerHour;
+    }
+
+    /// <summary>
+    /// A1380 N4 (R11: ice only in frost; GWTL #47750: a state only): whether still water carries ice now - after the data's
+    /// frost takts in a row, until as many takts in a row without frost as the data say for the thaw. Walking back over the
+    /// closed takts of the frost series: the newer of the two runs decides. A pure function of the series (no state of its
+    /// own, the same in a run, a replay and a loaded game); false without the data or without influences.
+    /// </summary>
+    public bool IceOnStillWater(long now)
+    {
+        if (_data.Ice is not { } ice || _frost.Count < 2)
+        {
+            return false;
+        }
+
+        // The closed takts are 1 .. Count-1 (index k holds the frost takts before takt base + k).
+        int frostRun = 0, openRun = 0;
+        var last = Math.Min(_frost.Count - 1, (int)((now / _taktTicks) - _baseTakt));
+        for (var k = last; k >= 1 && last - k < MostIceTakts; k--)
+        {
+            if (_frost[k] - _frost[k - 1] > 0)
+            {
+                frostRun++;
+                openRun = 0;
+                if (frostRun >= ice.AfterFrostTakts)
+                {
+                    return true;
+                }
+            }
+            else
+            {
+                openRun++;
+                frostRun = 0;
+                if (openRun >= ice.ThawTakts)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    // A1380 N4: how far back the ice looks at most (a winter of short frosts and thaws that never decide).
+    private const int MostIceTakts = 24 * 400;
+
+    /// <summary>A1380 N4: whether drinking places beside a lake keep their water (the data's lake_edges_last).</summary>
+    public bool LakeEdgesLast => _data.WaterYield?.LakeEdgesLast == true;
 
     /// <inheritdoc/>
     public string Name => "nature";

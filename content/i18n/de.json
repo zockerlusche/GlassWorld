@@ -619,6 +619,22 @@
       "text": "mehr"
     },
     {
+      "key": "ui.new_world.animals",
+      "text": "Tiere"
+    },
+    {
+      "key": "ui.new_world.animals.few",
+      "text": "wenige"
+    },
+    {
+      "key": "ui.new_world.animals.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.animals.many",
+      "text": "viele"
+    },
+    {
       "key": "ui.new_world.distribution.scattered",
       "text": "Verstreut"
     },
@@ -4099,6 +4115,26 @@
       "text": "Gunst {value} von {max}. Sie wächst langsam nach; Gaben kosten Gunst."
     },
     {
+      "key": "ui.family.title",
+      "text": "Stammbaum"
+    },
+    {
+      "key": "ui.zone.tab.family",
+      "text": "Stammbaum"
+    },
+    {
+      "key": "ui.family.placeholder",
+      "text": "Noch gibt es keine Familien. Hier steht die erste Generation - Eltern und Kinder kommen dazu, sobald es sie gibt."
+    },
+    {
+      "key": "ui.family.generation",
+      "text": "Generation {n}"
+    },
+    {
+      "key": "ui.family.deceased",
+      "text": "{name} (verstorben)"
+    },
+    {
       "key": "ui.timeline.title",
       "text": "Zeitleiste"
     },
@@ -4449,6 +4485,18 @@
     {
       "key": "msg.milestone.first_melting",
       "text": "Erstes Schmelzen"
+    },
+    {
+      "key": "msg.milestone.first_binding",
+      "text": "Erstes Binden"
+    },
+    {
+      "key": "msg.milestone.first_metal",
+      "text": "Erstes Metall"
+    },
+    {
+      "key": "msg.milestone.first_metal_blade",
+      "text": "Erste Klinge aus Metall"
     },
     {
       "key": "vocab.life_stage.child",
