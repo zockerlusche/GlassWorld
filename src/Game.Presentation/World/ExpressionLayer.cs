@@ -8,7 +8,8 @@ namespace GlassWorld.Presentation.World;
 /// <param name="Gesture">The gesture, or null.</param>
 /// <param name="Seconds">How long it shows as a moment (real seconds); null = the default.</param>
 /// <param name="LookS">A1542: seconds the figure looks to the player as it starts; null = it does not.</param>
-public sealed record ExpressionShown(string Id, string? Face, FigureGesture? Gesture, double? Seconds = null, double? LookS = null);
+/// <param name="Clip">A2784: a body clip (animation library) it plays while it shows and stands idle; null = none.</param>
+public sealed record ExpressionShown(string Id, string? Face, FigureGesture? Gesture, double? Seconds = null, double? LookS = null, string? Clip = null);
 
 /// <summary>
 /// The expression layer of one figure (A1732, B2716 (2)), without Godot: an event of the inhabitant shows its expression
@@ -23,6 +24,9 @@ public sealed class ExpressionLayer(LookExpressions data, IEnumerable<FigureGest
     private double _eventUntil;
     private double _calmUntil;
     private double _now;
+
+    /// <summary>A2784 (B2541): the inhabitant's life stage (child, youth, adult, elder); its age variants show. Null = the plain ones.</summary>
+    public string? LifeStage { get; set; }
 
     /// <summary>
     /// An event of the inhabitant (with its detail, A1542: the message kind of mail_arrived): its expression shows unless
@@ -93,8 +97,12 @@ public sealed class ExpressionLayer(LookExpressions data, IEnumerable<FigureGest
             return null;
         }
 
-        var gesture = expression.Gesture is { } g ? _gestures.FirstOrDefault(x => string.Equals(x.Id, g, StringComparison.Ordinal)) : null;
-        return new ExpressionShown(expression.Id, expression.Face?.ToString().ToLowerInvariant(), gesture, expression.Seconds, expression.LookS);
+        // A2784: the first age variant naming this life stage replaces what it names.
+        var age = LifeStage is { } stage ? expression.Ages?.FirstOrDefault(a => a.Stages.Contains(stage)) : null;
+        var face = age?.Face?.ToString().ToLowerInvariant() ?? expression.Face?.ToString().ToLowerInvariant();
+        var gestureId = age?.Gesture ?? (age?.Clip is not null ? null : expression.Gesture);
+        var gesture = gestureId is { } g ? _gestures.FirstOrDefault(x => string.Equals(x.Id, g, StringComparison.Ordinal)) : null;
+        return new ExpressionShown(expression.Id, face, gesture, age?.Seconds ?? expression.Seconds, expression.LookS, age?.Clip);
     }
 }
 

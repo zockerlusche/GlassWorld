@@ -15,16 +15,31 @@ public sealed class AmbientFaunaTests
         ContractSerializer.Deserialize<T>(File.ReadAllText(Path.Combine([TestPaths.Root, "content", .. path])));
 
     private static List<SoundForAnimal> Living(string season, string time) =>
-        [.. Sounds.Animals.Where(a => a.Seasons.Contains(season) && a.TimesOfDay.Contains(time))];
+        [.. Sounds.Animals.Concat(AmbientFauna.Silent(Data)).Where(a => a.Seasons.Contains(season) && a.TimesOfDay.Contains(time))];
 
     private static IReadOnlyList<AmbientCritter> At(string biome, string season, string time, double seconds = 12.5) =>
         AmbientFauna.At(Data, Living(season, time), 100, 100, seconds, 7, (_, _) => biome, (_, _) => 2.0);
 
     [Fact]
-    public void EveryAnimalShownIsOneTheSoundMapKnows()
+    public void EveryAnimalShownIsOneTheSoundMapKnowsOrASilentOneWithItsOwnPlaces()
     {
+        // B2608: what is heard has a visible cause; A2835: a silent animal (mouse, rabbit, duck) carries its own biome x
+        // season x time of day instead - never both.
         var heard = Sounds.Animals.Select(a => a.Animal).ToHashSet(StringComparer.Ordinal);
-        Assert.All(Data.Animals, a => Assert.Contains(a.Animal, heard));
+        Assert.All(Data.Animals, a => Assert.True(heard.Contains(a.Animal) != (a.Lives is not null), a.Animal));
+        Assert.Equal(["duck", "mouse", "rabbit"], Data.Animals.Where(a => a.Lives is not null).Select(a => a.Animal).Order(StringComparer.Ordinal));
+        Assert.All(Data.Animals.Where(a => a.Lives is not null).SelectMany(a => a.Lives!.TimesOfDay), t => Assert.Contains(t, Sounds.Animals.SelectMany(s => s.TimesOfDay)));
+    }
+
+    [Fact]
+    public void TheSilentAnimalsShowWhereAndWhenTheyLive()
+    {
+        // A2835 (B2536): a rabbit on the meadow by day, a duck on the lake, a mouse at dusk; none in winter but the mouse.
+        Assert.Contains("rabbit", At("meadow", "summer", "day").Select(c => c.Animal));
+        Assert.Contains("duck", At("freshwater", "spring", "day").Select(c => c.Animal));
+        Assert.Contains("mouse", At("forest", "autumn", "dusk").Select(c => c.Animal));
+        Assert.DoesNotContain("rabbit", At("meadow", "winter", "day").Select(c => c.Animal));
+        Assert.DoesNotContain("duck", At("meadow", "summer", "day").Select(c => c.Animal));
     }
 
     [Fact]

@@ -7,6 +7,30 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import common_schema
+
+
+class NatureWaterYield(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    object_types: list[common_schema.VocabId] = Field(
+        ...,
+        description='The drinking places that can run dry.',
+        max_length=16,
+        min_length=1,
+    )
+    dry_after_hours: int = Field(
+        ...,
+        description='Game hours without rain after which they give no water (placeholder).',
+        ge=1,
+        le=100000,
+    )
+    lake_edges_last: bool | None = Field(
+        None,
+        description='Whether a drinking place beside a lake or pond keeps its water (still water does not run dry like a spring). Omitted = false.',
+    )
+
 
 class NatureOveruse(BaseModel):
     model_config = ConfigDict(
@@ -151,6 +175,10 @@ class NatureSettings(BaseModel):
     influences: NatureInfluences | None = Field(
         None,
         description='The influence sums for durability (R51); omitted = none kept.',
+    )
+    water_yield: NatureWaterYield | None = Field(
+        None,
+        description='A1380 N4 (R11: the water of springs and streams follows rain and drought): after dry_after_hours without a wet takt the drinking places of object_types give no water - drinking there brings nothing until it rains again. A pure function of the takts since the last rain, no state of its own. Omitted = they never run dry.',
     )
     snow: NatureSnowCover | None = Field(
         None,

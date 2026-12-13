@@ -619,6 +619,22 @@
       "text": "more"
     },
     {
+      "key": "ui.new_world.animals",
+      "text": "Animals"
+    },
+    {
+      "key": "ui.new_world.animals.few",
+      "text": "few"
+    },
+    {
+      "key": "ui.new_world.animals.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.animals.many",
+      "text": "many"
+    },
+    {
       "key": "ui.new_world.distribution.scattered",
       "text": "Scattered"
     },
@@ -4099,6 +4115,26 @@
       "text": "Favour {value} of {max}. It grows back slowly; gifts cost favour."
     },
     {
+      "key": "ui.family.title",
+      "text": "Family tree"
+    },
+    {
+      "key": "ui.zone.tab.family",
+      "text": "Family tree"
+    },
+    {
+      "key": "ui.family.placeholder",
+      "text": "There are no families yet. This is the first generation - parents and children join as soon as there are any."
+    },
+    {
+      "key": "ui.family.generation",
+      "text": "Generation {n}"
+    },
+    {
+      "key": "ui.family.deceased",
+      "text": "{name} (deceased)"
+    },
+    {
       "key": "ui.timeline.title",
       "text": "Timeline"
     },
@@ -4413,6 +4449,18 @@
     {
       "key": "msg.milestone.first_melting",
       "text": "First melting"
+    },
+    {
+      "key": "msg.milestone.first_binding",
+      "text": "First binding"
+    },
+    {
+      "key": "msg.milestone.first_metal",
+      "text": "First metal"
+    },
+    {
+      "key": "msg.milestone.first_metal_blade",
+      "text": "First metal blade"
     },
     {
       "key": "vocab.life_stage.child",
