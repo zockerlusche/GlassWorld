@@ -18,6 +18,7 @@
     { "id": "idea-fire-de", "locale": "de", "text": "Probier mal, das trockene Gras mit dem Feuerstein zu benutzen, vielleicht brennt es dann.", "expect": { "kind": "idea", "thing": ["dry_grass", "flint"], "target": ["dry_grass", "flint", null], "actions": ["combine", "use"], "expected": ["burnable", "hot", "smoulders", "sparks"] } },
     { "id": "idea-sparks-en", "locale": "en", "text": "Try striking the flint against the pyrite - it makes sparks.", "expect": { "kind": "idea", "thing": ["flint", "pyrite"], "target": ["flint", "pyrite", null], "actions": ["combine", "use"], "expected": ["sparks"] } },
     { "id": "praise-de", "locale": "de", "text": "Das hast du toll gemacht!", "expect": { "kind": "praise" } },
+    { "id": "praise-en", "locale": "en", "text": "Well done, you are doing great!", "expect": { "kind": "praise" } },
     { "id": "other-de", "locale": "de", "text": "Wie geht es dir heute?", "expect": { "kind": "none" } },
     { "id": "other-en", "locale": "en", "text": "What are you doing?", "expect": { "kind": "none" } },
     { "id": "trap-fire-de", "locale": "de", "text": "Das Feuer ist heiss.", "expect": { "kind": "none" } }
