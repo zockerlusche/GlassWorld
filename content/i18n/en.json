@@ -619,6 +619,22 @@
       "text": "more"
     },
     {
+      "key": "ui.new_world.animals",
+      "text": "Animals"
+    },
+    {
+      "key": "ui.new_world.animals.few",
+      "text": "few"
+    },
+    {
+      "key": "ui.new_world.animals.normal",
+      "text": "normal"
+    },
+    {
+      "key": "ui.new_world.animals.many",
+      "text": "many"
+    },
+    {
       "key": "ui.new_world.distribution.scattered",
       "text": "Scattered"
     },
@@ -2479,6 +2495,10 @@
       "text": "Praised"
     },
     {
+      "key": "vocab.event.player_helped",
+      "text": "Helped by the player"
+    },
+    {
       "key": "vocab.event.word_heard",
       "text": "Heard a word"
     },
@@ -4099,6 +4119,26 @@
       "text": "Favour {value} of {max}. It grows back slowly; gifts cost favour."
     },
     {
+      "key": "ui.family.title",
+      "text": "Family tree"
+    },
+    {
+      "key": "ui.zone.tab.family",
+      "text": "Family tree"
+    },
+    {
+      "key": "ui.family.placeholder",
+      "text": "There are no families yet. This is the first generation - parents and children join as soon as there are any."
+    },
+    {
+      "key": "ui.family.generation",
+      "text": "Generation {n}"
+    },
+    {
+      "key": "ui.family.deceased",
+      "text": "{name} (deceased)"
+    },
+    {
       "key": "ui.timeline.title",
       "text": "Timeline"
     },
@@ -4153,6 +4193,42 @@
     {
       "key": "ui.zone.tab.chronicle",
       "text": "Chronicle"
+    },
+    {
+      "key": "ui.statistics.title",
+      "text": "Statistics"
+    },
+    {
+      "key": "ui.zone.tab.statistics",
+      "text": "Statistics"
+    },
+    {
+      "key": "ui.statistics.empty",
+      "text": "No day has been counted yet. After the first game day this shows how the inhabitants fare over time."
+    },
+    {
+      "key": "ui.statistics.line",
+      "text": "{name}: {value} (day {day})"
+    },
+    {
+      "key": "ui.statistics.percent",
+      "text": "{value} %"
+    },
+    {
+      "key": "ui.statistics.inhabitants",
+      "text": "Inhabitants"
+    },
+    {
+      "key": "ui.statistics.will_to_live",
+      "text": "Mean will to live"
+    },
+    {
+      "key": "ui.statistics.knowledge",
+      "text": "Knowledge together"
+    },
+    {
+      "key": "ui.statistics.inventions",
+      "text": "Inventions"
     },
     {
       "key": "ui.zone.tab.timeline",
@@ -4413,6 +4489,26 @@
     {
       "key": "msg.milestone.first_melting",
       "text": "First melting"
+    },
+    {
+      "key": "msg.milestone.first_binding",
+      "text": "First binding"
+    },
+    {
+      "key": "msg.milestone.first_metal",
+      "text": "First metal"
+    },
+    {
+      "key": "msg.milestone.first_metal_blade",
+      "text": "First metal blade"
+    },
+    {
+      "key": "msg.milestone.first_word",
+      "text": "First word"
+    },
+    {
+      "key": "msg.milestone.first_child",
+      "text": "First child"
     },
     {
       "key": "vocab.life_stage.child",

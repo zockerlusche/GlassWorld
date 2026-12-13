@@ -73,6 +73,13 @@ namespace GlassWorld.Contracts
         public int? CrownRadiusCm { get; set; } = default!;
 
         /// <summary>
+        /// A1380 (R14, GWTL #47968 B): a thing that grows back at its place goes through this stage first - at at_permille of its regrow time the stage type stands there (a felled tree: stump -&gt; young tree -&gt; tree); when it is fully grown the stage goes like the remains. Omitted = it grows back at once.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("grows_through")]
+        public GrowsThrough? GrowsThrough { get; set; } = default!;
+
+        /// <summary>
         /// A1830: the object type that stays at its place when a process uses this thing up (a felled tree leaves its stump); it goes again when the thing grows back there. Omitted = nothing stays.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -212,6 +219,18 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("types")]
         public System.Collections.Generic.ICollection<ObjectType> Types { get; set; } = new System.Collections.ObjectModel.Collection<ObjectType>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class GrowsThrough
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("type")]
+        public string Type { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("at_permille")]
+        public int AtPermille { get; set; } = default!;
 
     }
 }

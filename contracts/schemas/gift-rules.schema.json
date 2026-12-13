@@ -65,6 +65,9 @@
       "minimum": 1,
       "maximum": 1000
     },
+    "help": {
+      "$ref": "#/$defs/GiftHelpSettings"
+    },
     "search_actions": {
       "description": "Actions that count as trying to find something (searching, examining); only these count as futile effort, not sleeping or resting (GW1 review #67 S2).",
       "type": "array",
@@ -73,6 +76,48 @@
       "uniqueItems": true,
       "items": {
         "$ref": "common.schema.json#/$defs/VocabId"
+      }
+    }
+  },
+  "$defs": {
+    "GiftHelpSettings": {
+      "description": "B3057 (A2812): when a gift or a thing the player's hand moved helps an inhabitant (its action on it for a need the routine searches for ends with an effect), the help is counted once per thing. Its effect on trust and respect towards the player falls with the number of that inhabitant's helps within the window (curve: rare help works strongly, frequent help hardly); frequent help with the same need weakens the inhabitant's own search for it (search_curve, never 0). No faith value of its own. Values are placeholders (B2649).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["window_hours", "trust", "respect", "curve", "search_curve"],
+      "properties": {
+        "window_hours": {
+          "description": "Game hours a help is remembered for the counting.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 720
+        },
+        "trust": {
+          "description": "Trust towards the player a help gives at full strength (curve value 1).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.2
+        },
+        "respect": {
+          "description": "Respect towards the player a help gives at full strength (curve value 1).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.2
+        },
+        "curve": {
+          "description": "Strength of a help by the number of that inhabitant's helps before it in the window (index 0 = none); the last value holds for more.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": { "type": "number", "minimum": 0, "maximum": 1 }
+        },
+        "search_curve": {
+          "description": "Factor on the own search for a need by the number of helps with that need in the window (index 0 = none, should be 1); never 0.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+        }
       }
     }
   }

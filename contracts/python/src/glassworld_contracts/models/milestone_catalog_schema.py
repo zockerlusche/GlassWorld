@@ -39,6 +39,12 @@ class Milestone(BaseModel):
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
+    event: str | None = Field(
+        None,
+        description='An event kind (vocabulary event): the milestone is the first such event the core reports, by whoever (B3057, A2818). Never milestone_reached itself.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
 
 
 class MilestoneCatalog(BaseModel):

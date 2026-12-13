@@ -5,6 +5,9 @@
     "max_entries": 24,
     "job_priority": 5
   },
+  "newspaper": {
+    "max_items": 6
+  },
   "kinds": [
     {
       "id": "invented",

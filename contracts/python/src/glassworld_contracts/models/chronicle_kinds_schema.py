@@ -17,6 +17,18 @@ type ChronicleParam = Annotated[
 ]
 
 
+class ChronicleNewspaperSettings(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    max_items: int = Field(
+        ...,
+        description='At most this many items in one issue (milestones and entries together).',
+        ge=1,
+        le=24,
+    )
+
+
 class ChronicleNarrativeSettings(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -77,3 +89,4 @@ class ChronicleKinds(BaseModel):
     )
     kinds: list[ChronicleKind] = Field(..., min_length=1)
     narrative: ChronicleNarrativeSettings | None = None
+    newspaper: ChronicleNewspaperSettings | None = None
