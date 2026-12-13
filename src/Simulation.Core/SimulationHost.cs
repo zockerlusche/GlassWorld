@@ -456,6 +456,7 @@ public sealed class SimulationHost
         var player = new Simulation.Player.PlayerSystem(content.GiftRules, content.Favor, content.Brain.Weights, content.Brain, inhabitants, objects, world.Calendar.Settings.TicksPerHour);
         decisions.RegisterCommand(Simulation.Player.PlayerSystem.PlaceGift, player.Check, player.Apply);
         // B3057 (A2812): the help counts towards the player like the voice, and frequent help weakens the own search.
+        player.Clock = () => world.Tick;
         player.RelationStart = new Relation(content.Knowledge.RelationshipStart.Affection, content.Knowledge.RelationshipStart.Trust, content.Knowledge.RelationshipStart.Respect);
         if (content.GiftRules.Help is not null)
         {

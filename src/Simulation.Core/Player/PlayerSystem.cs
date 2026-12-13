@@ -121,7 +121,6 @@ public sealed class PlayerSystem : IWorldSystem
     private readonly List<HelpCall> _open = [];
     private readonly SortedDictionary<string, string> _given = new(StringComparer.Ordinal);
     private readonly List<PlayerHelp> _helps = [];
-    private long _now;
     private bool _started;
 
     /// <summary>Creates the system; favour starts at the middle start option until the world sets it.</summary>
@@ -150,6 +149,9 @@ public sealed class PlayerSystem : IWorldSystem
     /// </summary>
     public Relation RelationStart { get; set; } = new(0.5, 0.5, 0.5);
 
+    /// <summary>The world's current tick, for the help window of <see cref="SearchFactor"/> (set by the host).</summary>
+    public Func<long>? Clock { get; set; }
+
     /// <summary>The player's helps within the window, oldest first (B3057).</summary>
     public IReadOnlyList<PlayerHelp> Helps => _helps;
 
@@ -164,11 +166,13 @@ public sealed class PlayerSystem : IWorldSystem
             return 1.0;
         }
 
+        // Review GW1/GWTL #663: the world's own tick, the same in a running and in a loaded world (no state of its own).
+        var now = Clock?.Invoke() ?? 0;
         var window = WindowTicks(help);
         var count = 0;
         foreach (var h in _helps)
         {
-            if (h.InhabitantId == inhabitantId && h.Need == need && _now - h.Tick < window)
+            if (h.InhabitantId == inhabitantId && h.Need == need && now - h.Tick < window)
             {
                 count++;
             }
@@ -353,7 +357,6 @@ public sealed class PlayerSystem : IWorldSystem
         Favor = Math.Min(_favor.Maximum, Favor + (_favor.RegrowPerHour / _ticksPerHour));
         var expiry = (long)(_rules.SuggestionExpiryHours * _ticksPerHour);
         _open.RemoveAll(c => world.Tick - c.Tick >= expiry);
-        _now = world.Tick;
         Helped(world);
 
         // Only searching counts as effort (search_actions of the data), not sleeping or resting.

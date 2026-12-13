@@ -122,6 +122,42 @@ public sealed class PlayerHelpTests : IDisposable
         Assert.Equal(host.Player.SearchFactor(inhabitant.Id, "thirst"), loaded.Player.SearchFactor(inhabitant.Id, "thirst"));
     }
 
+    [Fact]
+    public void SavedInTheMiddleOfTheWindowLoadedAndRunOnIsTheSameAsRunningThrough()
+    {
+        // Review GW1/GWTL #663: the search factor reads the world's tick, so the first tick after loading counts the
+        // helps in the window as the running world does.
+        var host = WorldWithThirsty(out var inhabitant);
+        GiveAndWait(host, inhabitant, x: 3);
+        GiveAndWait(host, inhabitant, x: -3);
+
+        // The gifts go away, so the thirsty inhabitant searches (with the weakened factor) instead of drinking from a
+        // gift: drinking from a loaded spring diverges on main already (reported apart, not this change).
+        foreach (var id in Given(host))
+        {
+            host.Objects.Remove(id);
+        }
+
+        inhabitant.Needs["thirst"] = 0.2;
+        var path = Path.Combine(_directory, "middle.sqlite");
+        Directory.CreateDirectory(_directory);
+        SaveGameStore.Save(path, StateCodec.Capture(host));
+        var settings = Contracts.Validation.ContractSerializer.Deserialize<Contracts.DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
+        var loaded = StateCodec.Restore(new SimulationHostFactory(ContentSet.Load(ContentDirectory), settings, new ReplayDecisionPort(host.Decisions.Log), "de"), SaveGameStore.Load(path));
+        Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+        Assert.NotEmpty(loaded.Player.Helps);
+        Assert.True(loaded.Player.SearchFactor(inhabitant.Id, "thirst") < 1.0);
+
+        for (var t = 0; t < 2 * host.World.Calendar.Settings.TicksPerHour; t++)
+        {
+            host.World.Step();
+            loaded.World.Step();
+            Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+        }
+
+        Assert.Equal(host.Player.SearchFactor(inhabitant.Id, "thirst"), loaded.Player.SearchFactor(inhabitant.Id, "thirst"));
+    }
+
     private static Relation Relation(SimulationHost host, Inhabitant inhabitant) =>
         inhabitant.Relationships.Get(ConversationSystem.PlayerId, host.Player.RelationStart);
 
