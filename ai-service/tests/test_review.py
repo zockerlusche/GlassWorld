@@ -369,9 +369,9 @@ def test_a_named_calling_cannot_be_named_again() -> None:
         parse_review(raw, job, GUARD, MOODS, TEXTS, TEMPLATE_V4.settings)
 
 
-def test_v8_always_carries_the_calling_list_but_never_forces_a_name() -> None:
-    # A2836 (D3722): v7 named a calling 2 of 60 nights; v8 makes the list a required key,
-    # which may stay empty.
+def test_v8_always_carries_the_calling_list_and_asks_for_a_name() -> None:
+    # A2836 (D3722, B3058): v7 named a calling 2 of 60 nights; v8 asks for a name for every
+    # unnamed calling and makes the list a required key (the schema still allows it empty).
     v7 = load_prompt(REPO / "prompts", "review/night", 7)
     v8 = load_prompt(REPO / "prompts", "review/night", 8)
     job = _job_with_callings()
