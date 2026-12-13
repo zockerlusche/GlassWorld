@@ -191,6 +191,41 @@ public sealed class MilestoneTests
         Assert.True(processes.Applies(rule, level));
     }
 
+    [Fact]
+    public void TheFirstEventOfAKindIsAMilestoneOnceWhoeverReportsItAndRaisesNoLevelByItself()
+    {
+        // B3057 (A2818): the first word, the first child - milestones of the data that wait for an event kind.
+        var host = World();
+        var milestone = Content.Value.Milestones!.Milestones.First(m => m.Event is not null);
+        var speakers = host.Inhabitants.All.OrderBy(i => i.Id, StringComparer.Ordinal).ToList();
+        var events = new List<WorldEvent>();
+        host.Inhabitants.Reported += events.Add;
+
+        host.Inhabitants.Report(new WorldEvent(milestone.Event!, host.World.Tick, speakers[0].Id, null, null));
+        host.World.Step();
+        var reached = Assert.Single(events, e => e.Kind == MilestoneSystem.MilestoneReached && e.Detail == milestone.Id);
+        Assert.Equal(speakers[0].Id, reached.InhabitantId);
+        Assert.True(host.Milestones.IsReached(milestone.Id));
+        Assert.True(host.Milestones.HasState);
+
+        // The next event of that kind, by another, is no second milestone; other milestones stay open.
+        host.Inhabitants.Report(new WorldEvent(milestone.Event!, host.World.Tick, speakers[^1].Id, null, null));
+        host.World.Run(2);
+        Assert.Single(events, e => e.Kind == MilestoneSystem.MilestoneReached);
+        Assert.Equal(milestone.Id, Assert.Single(host.Milestones.Reached).Id);
+    }
+
+    [Fact]
+    public void AMadeThingNeverReachesAnEventMilestone()
+    {
+        var host = World();
+        var maker = host.Inhabitants.All.OrderBy(i => i.Id, StringComparer.Ordinal).First();
+        var process = Content.Value.Milestones!.Milestones.First(m => m.Process is not null);
+        host.Inhabitants.Report(new WorldEvent(InhabitantsSystem.Combined, host.World.Tick, maker.Id, "combine", null) { TargetType = Plain, Detail = RuleOf(process.Process!) });
+        host.World.Step();
+        Assert.All(Content.Value.Milestones.Milestones.Where(m => m.Event is not null), m => Assert.False(host.Milestones.IsReached(m.Id)));
+    }
+
     private static string? TypeWith(IEnumerable<string> properties) =>
         Content.Value.Objects.TypeIds.FirstOrDefault(t => properties.All(p => Content.Value.Objects.HasProperty(t, p)));
 

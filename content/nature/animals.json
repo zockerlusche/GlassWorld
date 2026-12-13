@@ -15,6 +15,7 @@
       "cap_per_biome": 40,
       "start_permille": 500,
       "growth_per_day_permille": 60,
+      "even_out_per_day_permille": 20,
       "seasons": [
         {
           "season": "spring",
@@ -31,7 +32,12 @@
         {
           "season": "winter",
           "permille": 0,
-          "loss_per_day_permille": 40
+          "loss_per_day_permille": 40,
+          "gathers_in": [
+            "freshwater",
+            "swamp"
+          ],
+          "wander_per_day_permille": 50
         }
       ]
     },
@@ -48,6 +54,7 @@
       "cap_per_biome": 20,
       "start_permille": 500,
       "growth_per_day_permille": 40,
+      "even_out_per_day_permille": 20,
       "seasons": [
         {
           "season": "spring",
@@ -55,7 +62,11 @@
         },
         {
           "season": "summer",
-          "permille": 1000
+          "permille": 1000,
+          "gathers_in": [
+            "meadow"
+          ],
+          "wander_per_day_permille": 30
         },
         {
           "season": "autumn",

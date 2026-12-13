@@ -10,6 +10,24 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import common_schema
 
 
+class NatureIce(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    after_frost_takts: int = Field(
+        ...,
+        description='Frost takts in a row until still water carries ice (placeholder).',
+        ge=1,
+        le=10000,
+    )
+    thaw_takts: int = Field(
+        ...,
+        description='Takts in a row without frost until the ice is gone (placeholder).',
+        ge=1,
+        le=10000,
+    )
+
+
 class NatureWaterYield(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -175,6 +193,10 @@ class NatureSettings(BaseModel):
     influences: NatureInfluences | None = Field(
         None,
         description='The influence sums for durability (R51); omitted = none kept.',
+    )
+    ice: NatureIce | None = Field(
+        None,
+        description='A1380 N4 (R11: ice only in frost): still water (ponds, lakes) carries ice once after_frost_takts takts in a row were frost, and thaws after thaw_takts takts in a row without frost. A pure function of the frost series, no state of its own; for the look and the senses (A1817) only - it changes neither drinking nor walking (GWTL #47750). Omitted = no ice.',
     )
     water_yield: NatureWaterYield | None = Field(
         None,

@@ -870,9 +870,9 @@ public partial class GameScreen
                 if (theme.Id == "chronicle")
                 {
                     var tabs = open.Tabs.GetChildren().OfType<Button>().ToList();
-                    if (!open.Tabs.Visible || tabs.Count != 2)
+                    if (!open.Tabs.Visible || tabs.Count != 3)
                     {
-                        return $"the chronicle window shows {tabs.Count} tabs";
+                        return $"the chronicle window shows {tabs.Count} tabs (chronicle, timeline, statistics)";
                     }
 
                     tabs[1].EmitSignal(BaseButton.SignalName.Pressed);
@@ -880,6 +880,14 @@ public partial class GameScreen
                     if (_sideBar.OpenKey != ScreenZones.Timeline || _timelineList.GetChildCount() == 0)
                     {
                         return "the timeline tab did not open or is empty";
+                    }
+
+                    // A1343 8c: the statistics tab opens and shows its lines (or the calm empty text before the first day).
+                    tabs[2].EmitSignal(BaseButton.SignalName.Pressed);
+                    await Frames();
+                    if (_sideBar.OpenKey != ScreenZones.Statistics || _statisticsList.GetChildCount() == 0)
+                    {
+                        return "the statistics tab did not open or is empty";
                     }
                 }
 

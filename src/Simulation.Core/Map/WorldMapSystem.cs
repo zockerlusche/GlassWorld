@@ -381,6 +381,12 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
     public IReadOnlyDictionary<string, string> LeavesBehind { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
     /// <summary>
+    /// A1380 (R14, GWTL #47968 B): per type, the stage it grows back through (catalog grows_through) - the stage type and
+    /// at which share of the regrow time (permille) it stands at the place; gone again when the thing is fully grown.
+    /// </summary>
+    public IReadOnlyDictionary<string, (string Stage, int AtPermille)> GrowsThrough { get; init; } = new Dictionary<string, (string, int)>(StringComparer.Ordinal);
+
+    /// <summary>
     /// A1790: how far (metres) a walker's middle keeps from the edge of an obstacle where a walk to it ends - half
     /// the smallest distance between two inhabitants (gaits spacing), set by the host.
     /// </summary>
@@ -1034,9 +1040,10 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         var centre = CentreOf(place.X, place.Z);
         var own = ObstacleRadiusCm.GetValueOrDefault(place.TypeId);
         var remains = LeavesBehind.GetValueOrDefault(place.TypeId);
+        var stage = GrowsThrough.TryGetValue(place.TypeId, out var through) ? through.Stage : null;
         foreach (var thing in _objects.All)
         {
-            if (thing.TypeId == remains || !ObstacleRadiusCm.TryGetValue(thing.TypeId, out var radius) || _objects.HeldBy(thing.Id) is not null)
+            if (thing.TypeId == remains || thing.TypeId == stage || !ObstacleRadiusCm.TryGetValue(thing.TypeId, out var radius) || _objects.HeldBy(thing.Id) is not null)
             {
                 continue;
             }
@@ -1052,6 +1059,19 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
 
         return false;
     }
+
+    /// <summary>Whether a place that went has grown back by the given ticks of growth (the nature takt, overuse included).</summary>
+    private bool GrownBy(Occurrence place, long now, long ticks) =>
+        Overuse is { } overuse && _bare.TryGetValue(FieldOf(place, overuse), out var bareSpans)
+            ? GrownWithBare(place, place.GoneSinceTick!.Value, now, ticks, bareSpans, overuse)
+            : Grown?.Invoke(place.TypeId, place.GoneSinceTick!.Value, now, ticks) ?? now - place.GoneSinceTick!.Value >= ticks;
+
+    /// <summary>A1380 (R14): the stage thing standing in the place's cell (the first by id), or null.</summary>
+    private WorldObject? StageAt(Occurrence place, string stage) =>
+        _objects?.All
+            .Where(o => o.TypeId == stage && CellOf(o.Position) == (place.X, place.Z) && _objects.HeldBy(o.Id) is null)
+            .OrderBy(o => o.Id, StringComparer.Ordinal)
+            .FirstOrDefault();
 
     /// <summary>
     /// A1830: a thing that grows back where it was used up takes the place of what it left behind there (a tree its
@@ -1190,10 +1210,20 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
                 continue;
             }
 
-            if (Overuse is { } overuse && _bare.TryGetValue(FieldOf(place, overuse), out var bareSpans)
-                ? GrownWithBare(place, place.GoneSinceTick.Value, world.Tick, _regrowTicks[place.TypeId], bareSpans, overuse)
-                : Grown?.Invoke(place.TypeId, place.GoneSinceTick.Value, world.Tick, _regrowTicks[place.TypeId])
-                    ?? world.Tick - place.GoneSinceTick.Value >= _regrowTicks[place.TypeId])
+            var regrow = _regrowTicks[place.TypeId];
+            if (!GrownBy(place, world.Tick, regrow))
+            {
+                // A1380 (R14): part of the way it stands as its stage (a young tree), the remains (a stump) beside it.
+                if (GrowsThrough.TryGetValue(place.TypeId, out var through)
+                    && GrownBy(place, world.Tick, Math.Max(1, regrow * through.AtPermille / 1000))
+                    && StageAt(place, through.Stage) is null && !Blocked(place))
+                {
+                    _objects.Spawn(through.Stage, CentreOf(place.X, place.Z));
+                }
+
+                continue;
+            }
+
             {
                 // A1836 (TL #28434 A): it waits while something solid lies on its place (a felled trunk), and grows
                 // in the first tick after that is gone.
@@ -1203,6 +1233,11 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
                 }
 
                 ClearRemains(place);
+                if (GrowsThrough.TryGetValue(place.TypeId, out var stage) && StageAt(place, stage.Stage) is { } young)
+                {
+                    _objects.Remove(young.Id);
+                }
+
                 var grown = _objects.Spawn(place.TypeId, CentreOf(place.X, place.Z));
                 _occurrences[i] = place with { ObjectId = grown.Id, GoneSinceTick = null };
                 _growing.Remove(place.ObjectId);

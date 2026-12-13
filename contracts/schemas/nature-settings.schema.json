@@ -13,10 +13,20 @@
     "types": { "description": "Which object types belong to which growth group; a regrowing type without a group grows by the clock.", "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/NatureType" } },
     "overuse": { "description": "A1380 N2 (R15): more than bare_after harvests (places eaten or picked) within window_hours in one field cell of cell_m make it bare; while bare its places regrow with bare_growth_permille of their growth (only for the time it is bare). It is green again once all its places have grown back, at the earliest after bare_min_hours. Omitted = no overuse.", "$ref": "#/$defs/NatureOveruse" },
     "influences": { "description": "The influence sums for durability (R51); omitted = none kept.", "$ref": "#/$defs/NatureInfluences" },
+    "ice": { "description": "A1380 N4 (R11: ice only in frost): still water (ponds, lakes) carries ice once after_frost_takts takts in a row were frost, and thaws after thaw_takts takts in a row without frost. A pure function of the frost series, no state of its own; for the look and the senses (A1817) only - it changes neither drinking nor walking (GWTL #47750). Omitted = no ice.", "$ref": "#/$defs/NatureIce" },
     "water_yield": { "description": "A1380 N4 (R11: the water of springs and streams follows rain and drought): after dry_after_hours without a wet takt the drinking places of object_types give no water - drinking there brings nothing until it rains again. A pure function of the takts since the last rain, no state of its own. Omitted = they never run dry.", "$ref": "#/$defs/NatureWaterYield" },
     "snow": { "description": "The island's snow cover (TL #25357): each takt that opens with precipitation below 0 °C adds to it, each takt above 0 °C melts it by the degree; omitted = no snow cover kept. Needs influences (the weather reading).", "$ref": "#/$defs/NatureSnowCover" }
   },
   "$defs": {
+    "NatureIce": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["after_frost_takts", "thaw_takts"],
+      "properties": {
+        "after_frost_takts": { "description": "Frost takts in a row until still water carries ice (placeholder).", "type": "integer", "minimum": 1, "maximum": 10000 },
+        "thaw_takts": { "description": "Takts in a row without frost until the ice is gone (placeholder).", "type": "integer", "minimum": 1, "maximum": 10000 }
+      }
+    },
     "NatureWaterYield": {
       "type": "object",
       "additionalProperties": false,

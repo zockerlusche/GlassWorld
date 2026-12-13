@@ -79,16 +79,28 @@ public sealed class FellingTests : IDisposable
         host.World.Step();
         Assert.NotNull(map.Occurrences[index].GoneSinceTick);
 
+        // A1380 (R14, GWTL #47968 B): part of the way a young tree stands at the place, the stump beside it.
+        var through = host.Content.Objects.Params("birch_tree").GrowsThrough!;
+        var cell = map.CellOf(birch.Position);
+        bool YoungThere() => host.Objects.All.Any(o => o.TypeId == through.Type && map.CellOf(o.Position) == cell);
+        var sawYoung = false;
         for (var i = 0; i < 5000 && map.Occurrences[index].GoneSinceTick is not null; i++)
         {
             host.World.Step();
+            if (map.Occurrences[index].GoneSinceTick is not null && YoungThere())
+            {
+                sawYoung = true;
+                Assert.True(host.Objects.TryGet(stump.Id, out _), "the stump stays while the young tree grows");
+            }
         }
 
+        Assert.True(sawYoung, "it grew back through a young tree");
         var grown = map.Occurrences[index];
         Assert.Null(grown.GoneSinceTick);
         Assert.True(host.Objects.TryGet(grown.ObjectId, out var again));
         Assert.Equal("birch_tree", again.TypeId);
         Assert.False(host.Objects.TryGet(stump.Id, out _), "the stump goes when the tree grows back");
+        Assert.False(YoungThere(), "and so does the young tree");
     }
 
     /// <summary>A copy of the content in which birches grow back after two hours (the data's two years would take long).</summary>

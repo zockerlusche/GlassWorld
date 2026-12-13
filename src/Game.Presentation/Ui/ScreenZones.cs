@@ -26,6 +26,9 @@ public static class ScreenZones
     /// <summary>The side window with the timeline over seasons and years (a tab of the chronicle theme).</summary>
     public const string Timeline = "timeline";
 
+    /// <summary>A1343 8c: the side window with the statistics over the days (a tab of the chronicle theme).</summary>
+    public const string Statistics = "statistics";
+
     /// <summary>A1343 8a (D957 section 8): the family tree tab of the people theme.</summary>
     public const string Family = "family";
 
@@ -40,7 +43,7 @@ public static class ScreenZones
     [
         new("questions", "ui.zone.questions", ["questions"], UiIconChoiceIcon.Question),
         new("mailbox", "ui.zone.mailbox", ["mailbox"], UiIconChoiceIcon.Letter),
-        new("chronicle", "ui.zone.chronicle", ["chronicle", Timeline], UiIconChoiceIcon.Book),
+        new("chronicle", "ui.zone.chronicle", ["chronicle", Timeline, Statistics], UiIconChoiceIcon.Book),
         new("people", "ui.zone.people", ["inhabitants", Card, Family], UiIconChoiceIcon.Person),
     ];
 

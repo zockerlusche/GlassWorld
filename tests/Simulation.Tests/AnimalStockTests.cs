@@ -121,6 +121,92 @@ public sealed class AnimalStockTests : IDisposable
         Assert.Equal(original.Animals.FactorOf("grazing", 0), loaded.Animals!.FactorOf("grazing", 0));
     }
 
+    private static NatureAnimals Wandering(int wanderPermille, int evenOutPermille) => new()
+    {
+        ContractVersion = "0.2",
+        Species =
+        [
+            new AnimalSpecies
+            {
+                Id = "birds",
+                Groups = ["nesting"],
+                Biomes = ["forest", "freshwater", "swamp"],
+                CapPerBiome = 40,
+                StartPermille = 500,
+                GrowthPerDayPermille = 0,
+                EvenOutPerDayPermille = evenOutPermille,
+                Seasons = [new AnimalSeasonFactor { Season = "winter", Permille = 1000, GathersIn = ["freshwater"], WanderPerDayPermille = wanderPermille }],
+            },
+        ],
+    };
+
+    [Fact]
+    public void InWinterTheBirdsGatherAtTheWaterTheSumStaysTheSameAndInSpringTheyEvenOutAgain()
+    {
+        // A2803 (TH138 'stocks wander', GWTL #48127): the season's gathers_in draws the stock, never past the limit there.
+        var host = SimulationHost.CreateEmpty(ContentDirectory, 3, new MockDecisionPort(), "de");
+        var calendar = host.World.Calendar;
+        var day = calendar.TicksPerDay;
+        var stock = new AnimalStockSystem(Wandering(200, 100), day, new HashSet<string>(["forest", "freshwater", "swamp"], StringComparer.Ordinal));
+        var sum = Sum(stock);
+        var tick = Enumerable.Range(1, 4 * calendar.Settings.DaysPerSeason).Select(d => d * day).First(t => calendar.At(t).SeasonId == "winter");
+        var forest = stock.StockOf("birds", "forest");
+        for (; calendar.At(tick).SeasonId == "winter"; tick += day)
+        {
+            var water = stock.StockOf("birds", "freshwater");
+            Step(host, stock, tick);
+            Assert.Equal(sum, Sum(stock));
+            Assert.InRange(stock.StockOf("birds", "freshwater"), water, 40);
+        }
+
+        Assert.Equal(40, stock.StockOf("birds", "freshwater"));
+        Assert.True(stock.StockOf("birds", "forest") < forest, "the forest gave");
+        Assert.True(stock.StockOf("birds", "swamp") < forest, "the swamp gave as well");
+
+        // Spring has no preference: the stocks even out towards the mean again, still with the same sum.
+        var thinnest = stock.StockOf("birds", "forest");
+        for (var end = tick + (calendar.Settings.DaysPerSeason * day); tick < end; tick += day)
+        {
+            Step(host, stock, tick);
+            Assert.Equal(sum, Sum(stock));
+        }
+
+        Assert.True(stock.StockOf("birds", "forest") > thinnest, "spring evened out");
+        Assert.True(stock.StockOf("birds", "freshwater") < 40, "the water gave back");
+    }
+
+    [Fact]
+    public void WithoutAPreferenceAndAllEquallyFullNothingMoves()
+    {
+        var host = SimulationHost.CreateEmpty(ContentDirectory, 3, new MockDecisionPort(), "de");
+        var day = host.World.Calendar.TicksPerDay;
+        var stock = new AnimalStockSystem(Wandering(0, 500), day, new HashSet<string>(["forest", "freshwater", "swamp"], StringComparer.Ordinal));
+        var before = stock.Capture().Stock.ToDictionary();
+        Step(host, stock, day);
+        Assert.Equal(before, stock.Capture().Stock.ToDictionary());
+    }
+
+    [Fact]
+    public void ASpeciesThatGathersWhereItDoesNotLiveIsRefusedOnLoad()
+    {
+        var copy = Path.Combine(_directory, "content");
+        foreach (var file in Directory.GetFiles(ContentDirectory, "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Combine(copy, Path.GetRelativePath(ContentDirectory, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target);
+        }
+
+        var path = Path.Combine(copy, "nature", "animals.json");
+        var json = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        json["species"]![0]!["seasons"]![0]!["gathers_in"] = new System.Text.Json.Nodes.JsonArray("desert_of_nowhere");
+        File.WriteAllText(path, json.ToJsonString());
+        var error = Assert.Throws<InvalidDataException>(() => ContentSet.Load(copy));
+        Assert.Contains("gathers in 'desert_of_nowhere'", error.Message, StringComparison.Ordinal);
+    }
+
+    private static long Sum(AnimalStockSystem stock) => stock.Capture().Stock.Values.Sum();
+
     /// <summary>Steps the stock alone at <paramref name="tick"/> (the world's clock moved there first).</summary>
     private static void Step(SimulationHost host, AnimalStockSystem stock, long tick)
     {

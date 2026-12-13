@@ -202,6 +202,9 @@ public sealed record SaveState(
     /// <summary>A2405: what the inhabitants did, the life record and callings; null = nothing counted.</summary>
     public IReadOnlyList<Inhabitants.CountedLife>? Activities { get; init; }
 
+    /// <summary>A1343 8c: the daily census (statistics tab); null or empty = none yet.</summary>
+    public IReadOnlyList<Inhabitants.CensusDay>? Census { get; init; }
+
     /// <summary>How wet the inhabitants are (B5-11); null = nobody.</summary>
     public IReadOnlyList<Inhabitants.WetInhabitant>? Wet { get; init; }
 
@@ -310,6 +313,7 @@ public static class StateCodec
             Used = host.Durability?.CaptureUses() is { Count: > 0 } used ? used : null,
             Wet = host.Body is { HasState: true } body ? body.Capture() : null,
             Activities = host.Activities is { HasState: true } activities ? activities.Capture() : null,
+            Census = host.Census is { Days.Count: > 0 } census ? census.Capture() : null,
             Stores = host.Stores is { HasState: true } stores ? stores.Capture() : null,
             Conditions = host.Conditions is { HasState: true } conditions ? conditions.Capture() : null,
             Overuse = host.Map?.CaptureOveruse() is { Count: > 0 } overuse ? overuse : null,
@@ -502,6 +506,7 @@ public static class StateCodec
         host.Digging?.Restore(state.Dug);
         host.Body?.Restore(state.Wet);
         host.Activities?.Restore(state.Activities);
+        host.Census?.Restore(state.Census);
         host.Stores?.Restore(state.Stores);
         host.Conditions?.Restore(state.Conditions);
         host.Map?.RestoreOveruse(state.Overuse);

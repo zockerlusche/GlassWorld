@@ -670,6 +670,12 @@ public static class SaveGameStore
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("conditions", JsonSerializer.Serialize(s.Conditions, Json)));
         }
 
+        if (s.Census is { Count: > 0 })
+        {
+            // A1343 8c: the daily census; no entry = none yet.
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("census", JsonSerializer.Serialize(s.Census, Json)));
+        }
+
         if (s.Activities is { Count: > 0 })
         {
             // A2405: counting, life record and callings; no entry = nothing counted.
@@ -1017,6 +1023,7 @@ public static class SaveGameStore
             Stores = meta.TryGetValue("stores", out var stores) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.StoredBody>>(stores, Json) : null,
             Conditions = meta.TryGetValue("conditions", out var conditions) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.HeldCondition>>(conditions, Json) : null,
             Activities = meta.TryGetValue("activities", out var activitiesJson) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.CountedLife>>(activitiesJson, Json) : null,
+            Census = meta.TryGetValue("census", out var censusJson) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.CensusDay>>(censusJson, Json) : null,
             Overuse = meta.TryGetValue("overuse", out var overuse) ? JsonSerializer.Deserialize<List<Map.OveruseCell>>(overuse, Json) : null,
             Climbed = meta.TryGetValue("climbed", out var climbed) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.UpInhabitant>>(climbed, Json) : null,
             Milestones = meta.TryGetValue("milestones", out var milestones) ? JsonSerializer.Deserialize<List<Simulation.Inventions.ReachedMilestone>>(milestones, Json) : null,
