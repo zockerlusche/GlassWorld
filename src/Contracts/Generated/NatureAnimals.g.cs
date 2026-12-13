@@ -53,6 +53,13 @@ namespace GlassWorld.Contracts
         public int GrowthPerDayPermille { get; set; } = default!;
 
         /// <summary>
+        /// A2803 (GWTL #48127): in a season without gathers_in the stocks of the species' biomes even out slowly - this share of each stock's distance to the species' mean fullness moves per game day (permille); the sum stays the same. Absent = 0.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("even_out_per_day_permille")]
+        public int? EvenOutPerDayPermille { get; set; } = default!;
+
+        /// <summary>
         /// Growth factor per season (permille; a season not named grows at 1000): young in spring, little in winter.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -80,6 +87,20 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("loss_per_day_permille")]
         public int? LossPerDayPermille { get; set; } = default!;
+
+        /// <summary>
+        /// A2803 (TH138 'stocks wander', GWTL #48127): in this season the species gathers in these of its biomes; each day wander_per_day_permille of the stock in its other biomes moves there, only up to the limit of the biomes it goes to; the species' sum stays the same. Absent = no preference (the stocks even out slowly, even_out_per_day_permille).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("gathers_in")]
+        public System.Collections.Generic.ICollection<string>? GathersIn { get; set; } = default!;
+
+        /// <summary>
+        /// A2803: share of the stock outside gathers_in that moves there per game day (permille). Absent = 0.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("wander_per_day_permille")]
+        public int? WanderPerDayPermille { get; set; } = default!;
 
     }
 
