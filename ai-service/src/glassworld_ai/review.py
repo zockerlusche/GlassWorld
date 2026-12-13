@@ -38,10 +38,10 @@ from jsonschema import Draft202012Validator
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.grounding import (
     checks_nouns,
+    general_words,
     judged_things,
     noun_list,
     request_words,
-    settings_words,
     unknown_nouns,
 )
 from glassworld_ai.jobs import JobOutcome
@@ -486,7 +486,7 @@ class Shown:
                 job.model_dump(mode="json"),
                 texts,
                 self._locale,
-                settings_words(settings, "general_words", self._locale),
+                general_words(settings, self._locale, texts),
             )
             self._world = judged_things(settings, texts, self._locale)
             self._nouns = noun_list(texts, self._locale)

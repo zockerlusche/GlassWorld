@@ -847,6 +847,9 @@ public sealed class ContentSet
         var problems = animals.Species.GroupBy(s => s.Id, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => $"species '{g.Key}' twice")
             .Concat(animals.Species.SelectMany(s => s.Biomes.Where(b => !biomes.Contains(b)).Select(b => $"species '{s.Id}' lives in unknown biome '{b}'")))
             .Concat(animals.Species.SelectMany(s => s.Groups.Where(g => !groups.Contains(g)).Select(g => $"species '{s.Id}' feeds unknown growth group '{g}'")))
+            // A2803: a species gathers only in biomes it lives in.
+            .Concat(animals.Species.SelectMany(s => (s.Seasons ?? []).SelectMany(f => (f.GathersIn ?? []).Where(b => !s.Biomes.Contains(b, StringComparer.Ordinal))
+                .Select(b => $"species '{s.Id}' gathers in '{b}' in {f.Season}, where it does not live"))))
             .ToList();
         if (problems.Count > 0)
         {

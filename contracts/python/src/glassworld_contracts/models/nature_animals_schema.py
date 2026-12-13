@@ -27,6 +27,17 @@ class AnimalSeasonFactor(BaseModel):
         ge=0,
         le=1000,
     )
+    gathers_in: list[common_schema.VocabId] | None = Field(
+        None,
+        description="A2803 (TH138 'stocks wander', GWTL #48127): in this season the species gathers in these of its biomes; each day wander_per_day_permille of the stock in its other biomes moves there, only up to the limit of the biomes it goes to; the species' sum stays the same. Absent = no preference (the stocks even out slowly, even_out_per_day_permille).",
+        min_length=1,
+    )
+    wander_per_day_permille: int | None = Field(
+        None,
+        description='A2803: share of the stock outside gathers_in that moves there per game day (permille). Absent = 0.',
+        ge=0,
+        le=1000,
+    )
 
 
 class AnimalSpecies(BaseModel):
@@ -66,6 +77,12 @@ class AnimalSpecies(BaseModel):
     growth_per_day_permille: int = Field(
         ...,
         description='Logistic growth per game day (permille of the stock, slowing towards the limit).',
+        ge=0,
+        le=1000,
+    )
+    even_out_per_day_permille: int | None = Field(
+        None,
+        description="A2803 (GWTL #48127): in a season without gathers_in the stocks of the species' biomes even out slowly - this share of each stock's distance to the species' mean fullness moves per game day (permille); the sum stays the same. Absent = 0.",
         ge=0,
         le=1000,
     )

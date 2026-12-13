@@ -22,9 +22,9 @@ from jsonschema import Draft202012Validator
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.grounding import (
     checks_nouns,
+    general_words,
     judged_things,
     request_words,
-    settings_words,
     unknown_nouns,
 )
 from glassworld_ai.jobs import JobFailedError, JobOutcome
@@ -126,7 +126,7 @@ class Checks:
                 [payload.made.label] if payload.made is not None else []
             )
             labels += [t.label for t in (payload.things or [])]
-            general = set(settings_words(settings, "general_words", locale))
+            general = set(general_words(settings, locale, texts))
             general |= set(_milestone_text(payload, texts, locale).split())
             general |= {word for label in labels for word in str(label).split()}
             self._words = request_words(job.model_dump(mode="json"), texts, locale, general)
