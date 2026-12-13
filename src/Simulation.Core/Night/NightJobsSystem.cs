@@ -464,7 +464,7 @@ public sealed class NightJobsSystem : IWorldSystem, IOptionalWorldState
                 {
                     Id = i.Id,
                     Text = i.Text,
-                    Roots = [.. i.Roots.Where(r => r.Kind != IdeaKind).Select(r => new Subject { Kind = Enum.Parse<SubjectKind>(r.Kind, ignoreCase: true), Id = r.Id })],
+                    Roots = [.. i.Roots.Where(r => r.Kind is not (IdeaKind or IdeaRootKinds.Voice)).Select(r => new Subject { Kind = Enum.Parse<SubjectKind>(r.Kind, ignoreCase: true), Id = r.Id })],
                     Strength = i.Strength,
                 })],
                 Needs = [.. inhabitant.Needs.Select(n => new LevelEntry { Id = n.Key, Value = n.Value })],

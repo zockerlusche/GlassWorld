@@ -2043,6 +2043,10 @@
       "text": "tip"
     },
     {
+      "key": "vocab.voice_kind.idea",
+      "text": "suggestion"
+    },
+    {
       "key": "vocab.voice_kind.other",
       "text": "Other"
     },
@@ -2725,6 +2729,10 @@
     {
       "key": "vocab.event.voice_believed",
       "text": "Believed the voice"
+    },
+    {
+      "key": "vocab.event.voice_idea",
+      "text": "Took a suggestion of the voice as an idea"
     },
     {
       "key": "vocab.event.object_moved",

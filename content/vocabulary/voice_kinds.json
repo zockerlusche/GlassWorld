@@ -15,6 +15,10 @@
       "description": "The player says what a thing is like (B6 R20, B2830): it becomes a weak belief with the source voice."
     },
     {
+      "id": "idea",
+      "description": "A1805 (B2830): the voice suggests something to try - an action on a thing it may lead to a property. Becomes an idea rooted in the voice; the inhabitant tries it only when it ripens."
+    },
+    {
       "id": "other",
       "description": "Anything else: a question, advice, chatter."
     }
