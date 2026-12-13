@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -22,6 +22,48 @@ class Hand(BaseModel):
     )
     max_move_m: float = Field(..., gt=0.0, le=200.0)
     free_radius_m: float = Field(..., ge=0.0, le=5.0)
+
+
+type CurveItem = Annotated[float, Field(..., ge=0.0, le=1.0)]
+
+
+type SearchCurveItem = Annotated[float, Field(..., gt=0.0, le=1.0)]
+
+
+class GiftHelpSettings(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    window_hours: float = Field(
+        ...,
+        description='Game hours a help is remembered for the counting.',
+        gt=0.0,
+        le=720.0,
+    )
+    trust: float = Field(
+        ...,
+        description='Trust towards the player a help gives at full strength (curve value 1).',
+        ge=0.0,
+        le=0.2,
+    )
+    respect: float = Field(
+        ...,
+        description='Respect towards the player a help gives at full strength (curve value 1).',
+        ge=0.0,
+        le=0.2,
+    )
+    curve: list[CurveItem] = Field(
+        ...,
+        description="Strength of a help by the number of that inhabitant's helps before it in the window (index 0 = none); the last value holds for more.",
+        max_length=12,
+        min_length=1,
+    )
+    search_curve: list[SearchCurveItem] = Field(
+        ...,
+        description='Factor on the own search for a need by the number of helps with that need in the window (index 0 = none, should be 1); never 0.',
+        max_length=12,
+        min_length=1,
+    )
 
 
 class GiftRules(BaseModel):
@@ -67,6 +109,7 @@ class GiftRules(BaseModel):
         ge=1.0,
         le=1000.0,
     )
+    help: GiftHelpSettings | None = None
     search_actions: list[common_schema.VocabId] = Field(
         ...,
         description='Actions that count as trying to find something (searching, examining); only these count as futile effort, not sleeping or resting (GW1 review #67 S2).',
