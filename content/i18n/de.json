@@ -4499,6 +4499,14 @@
       "text": "Erste Klinge aus Metall"
     },
     {
+      "key": "msg.milestone.first_word",
+      "text": "Erstes Wort"
+    },
+    {
+      "key": "msg.milestone.first_child",
+      "text": "Erstes Kind"
+    },
+    {
       "key": "vocab.life_stage.child",
       "text": "Kind"
     },
