@@ -47,6 +47,25 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("success_by_skill")]
         public SkillSuccess? SuccessBySkill { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("practises")]
+        public RulePractice? Practises { get; set; } = default!;
+
+    }
+
+    /// <summary>
+    /// A1384 (GWTL #48395): every try of this rule practises a skill - whether it worked or not (fire by friction trains fire making, not only adding fuel to a fire that already burns). Added to what the action itself practises.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class RulePractice
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("skill")]
+        public string Skill { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("gain")]
+        public double Gain { get; set; } = default!;
+
     }
 
     /// <summary>

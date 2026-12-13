@@ -41,7 +41,18 @@
           "maxItems": 4,
           "items": { "type": "integer", "minimum": 0, "maximum": 3 }
         },
-        "success_by_skill": { "$ref": "#/$defs/SkillSuccess" }
+        "success_by_skill": { "$ref": "#/$defs/SkillSuccess" },
+        "practises": { "$ref": "#/$defs/RulePractice" }
+      }
+    },
+    "RulePractice": {
+      "description": "A1384 (GWTL #48395): every try of this rule practises a skill - whether it worked or not (fire by friction trains fire making, not only adding fuel to a fire that already burns). Added to what the action itself practises.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["skill", "gain"],
+      "properties": {
+        "skill": { "$ref": "common.schema.json#/$defs/VocabId" },
+        "gain": { "type": "number", "minimum": 0, "maximum": 1 }
       }
     },
     "SkillSuccess": {

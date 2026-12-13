@@ -14,7 +14,8 @@
       "inputs": [ { "properties": ["burnable", "building_material", "portable"] }, { "properties": ["burnable", "building_material", "portable"] }, { "properties": ["burnable", "fibrous", "portable"] } ],
       "creates": ["fire"],
       "consumes": [2],
-      "success_by_skill": { "skill": "fire_making", "permille_by_level": [[0, 20], [0.5, 120], [1, 350]] }
+      "success_by_skill": { "skill": "fire_making", "permille_by_level": [[0, 20], [0.5, 120], [1, 350]] },
+      "practises": { "skill": "fire_making", "gain": 0.01 }
     },
     {
       "id": "fire_from_spark_and_dry_grass",
