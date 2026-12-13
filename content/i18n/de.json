@@ -4191,6 +4191,42 @@
       "text": "Chronik"
     },
     {
+      "key": "ui.statistics.title",
+      "text": "Statistik"
+    },
+    {
+      "key": "ui.zone.tab.statistics",
+      "text": "Statistik"
+    },
+    {
+      "key": "ui.statistics.empty",
+      "text": "Noch ist kein Tag gezählt. Nach dem ersten Spieltag zeigt sich hier, wie es den Bewohnern über die Zeit geht."
+    },
+    {
+      "key": "ui.statistics.line",
+      "text": "{name}: {value} (Tag {day})"
+    },
+    {
+      "key": "ui.statistics.percent",
+      "text": "{value} %"
+    },
+    {
+      "key": "ui.statistics.inhabitants",
+      "text": "Bewohner"
+    },
+    {
+      "key": "ui.statistics.will_to_live",
+      "text": "Lebenswille im Mittel"
+    },
+    {
+      "key": "ui.statistics.knowledge",
+      "text": "Wissen zusammen"
+    },
+    {
+      "key": "ui.statistics.inventions",
+      "text": "Erfindungen"
+    },
+    {
       "key": "ui.zone.tab.timeline",
       "text": "Zeitleiste"
     },
@@ -4449,6 +4485,18 @@
     {
       "key": "msg.milestone.first_melting",
       "text": "Erstes Schmelzen"
+    },
+    {
+      "key": "msg.milestone.first_binding",
+      "text": "Erstes Binden"
+    },
+    {
+      "key": "msg.milestone.first_metal",
+      "text": "Erstes Metall"
+    },
+    {
+      "key": "msg.milestone.first_metal_blade",
+      "text": "Erste Klinge aus Metall"
     },
     {
       "key": "msg.milestone.first_word",

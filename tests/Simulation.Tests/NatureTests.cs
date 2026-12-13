@@ -72,6 +72,31 @@ public sealed class NatureTests
     }
 
     [Fact]
+    public void StillWaterCarriesIceOnlyAfterFrostTaktsInARow()
+    {
+        // A1380 N4 (R11: ice only in frost; GWTL #47750: a state for the look and the senses, no effect yet).
+        var climate = ContractSerializer.Deserialize<ClimateSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "climate", "temperate.json")));
+        climate.Weather.Extremes = null;
+        var data = ContractSerializer.Deserialize<NatureSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "nature", "settings.json")));
+        var ice = data.Ice!;
+        var (cold, frozen) = WithWeather(climate, data, heightOffsetTenthC: -2000);
+
+        // One takt short of the data's frost takts in a row: no ice yet; then there is.
+        cold.Run(ice.AfterFrostTakts * frozen.TaktTicks);
+        Assert.False(frozen.IceOnStillWater(cold.Tick), "one takt short");
+        cold.Run((2 * frozen.TaktTicks) + 1);
+        Assert.True(frozen.IceOnStillWater(cold.Tick));
+
+        // A pure function of the series: asking at an earlier tick gives what held then.
+        Assert.False(frozen.IceOnStillWater(frozen.TaktTicks));
+
+        // In a warm world never.
+        var (warm, open) = WithWeather(climate, data, heightOffsetTenthC: 2000);
+        warm.Run((ice.AfterFrostTakts + 4) * open.TaktTicks);
+        Assert.False(open.IceOnStillWater(warm.Tick));
+    }
+
+    [Fact]
     public void NoSnowLiesWhereAFireWarms()
     {
         // TL #25397: the island-wide cover melts locally in the warmth of a heat source.
