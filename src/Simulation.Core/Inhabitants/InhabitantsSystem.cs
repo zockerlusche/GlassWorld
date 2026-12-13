@@ -2031,6 +2031,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         // looked for (UtilityBrain.Compare is the order a sorted list would have), and a rule is asked only
         // about an option that would be the best so far.
         _scoring.Feels = Feels;
+        _scoring.SearchFactor = SearchFactor;
         var options = _brain.Candidates(inhabitant, perceived, givenUp, searching, _brain.AimsAtInhabitants ? InSight(inhabitant) : null, _scoring);
         if (RuntimeNeeds is { Added.Count: > 0 } runtime)
         {

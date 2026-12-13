@@ -2495,6 +2495,10 @@
       "text": "Gelobt"
     },
     {
+      "key": "vocab.event.player_helped",
+      "text": "Vom Spieler geholfen"
+    },
+    {
       "key": "vocab.event.word_heard",
       "text": "Wort gehört"
     },

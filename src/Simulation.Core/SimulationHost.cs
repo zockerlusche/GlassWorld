@@ -462,6 +462,13 @@ public sealed class SimulationHost
 
         var player = new Simulation.Player.PlayerSystem(content.GiftRules, content.Favor, content.Brain.Weights, content.Brain, inhabitants, objects, world.Calendar.Settings.TicksPerHour);
         decisions.RegisterCommand(Simulation.Player.PlayerSystem.PlaceGift, player.Check, player.Apply);
+        // B3057 (A2812): the help counts towards the player like the voice, and frequent help weakens the own search.
+        player.Clock = () => world.Tick;
+        player.RelationStart = new Relation(content.Knowledge.RelationshipStart.Affection, content.Knowledge.RelationshipStart.Trust, content.Knowledge.RelationshipStart.Respect);
+        if (content.GiftRules.Help is not null)
+        {
+            inhabitants.SearchFactor = player.SearchFactor;
+        }
         decisions.RegisterCommand(Simulation.Player.PlayerSystem.MoveObject, player.CheckMove, player.ApplyMove);
 
         // Review GW3 #577: gifts and moved things land only where some inhabitant can walk.
@@ -652,6 +659,9 @@ public sealed class SimulationHost
 
         // A built thing's quality comes from the builder's skill (A1376, D827 R19).
         inventions.SkillOf = skillLevels.Level;
+        // A1384 (R38): the tool value of a catalog type (params.tool_value_permille).
+        inventions.ToolValueOf = t => content.Objects.Contains(t) ? content.Objects.Params(t).ToolValuePermille : null;
+        inventions.WorldSeed = world.Seed;
         inhabitants.SkillLevel = skillLevels.Level; // A1533: fire by friction works by the actor's skill
         inhabitants.Reported += skillLevels.Observe;
 

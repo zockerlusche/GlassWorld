@@ -13,6 +13,45 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     /// <summary>
+    /// B3057 (A2812): when a gift or a thing the player's hand moved helps an inhabitant (its action on it for a need the routine searches for ends with an effect), the help is counted once per thing. Its effect on trust and respect towards the player falls with the number of that inhabitant's helps within the window (curve: rare help works strongly, frequent help hardly); frequent help with the same need weakens the inhabitant's own search for it (search_curve, never 0). No faith value of its own. Values are placeholders (B2649).
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class GiftHelpSettings
+    {
+
+        /// <summary>
+        /// Game hours a help is remembered for the counting.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("window_hours")]
+        public double WindowHours { get; set; } = default!;
+
+        /// <summary>
+        /// Trust towards the player a help gives at full strength (curve value 1).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("trust")]
+        public double Trust { get; set; } = default!;
+
+        /// <summary>
+        /// Respect towards the player a help gives at full strength (curve value 1).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("respect")]
+        public double Respect { get; set; } = default!;
+
+        /// <summary>
+        /// Strength of a help by the number of that inhabitant's helps before it in the window (index 0 = none); the last value holds for more.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("curve")]
+        public System.Collections.Generic.ICollection<double> Curve { get; set; } = new System.Collections.ObjectModel.Collection<double>();
+
+        /// <summary>
+        /// Factor on the own search for a need by the number of helps with that need in the window (index 0 = none, should be 1); never 0.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("search_curve")]
+        public System.Collections.Generic.ICollection<double> SearchCurve { get; set; } = new System.Collections.ObjectModel.Collection<double>();
+
+    }
+
+    /// <summary>
     /// When gifts may be proposed and where they may land (B6 R8, F5238). All numbers are placeholders until Marcel decides (PR4, F5231).
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -61,6 +100,10 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("missing_radius_m")]
         public double MissingRadiusM { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("help")]
+        public GiftHelpSettings? Help { get; set; } = default!;
 
         /// <summary>
         /// Actions that count as trying to find something (searching, examining); only these count as futile effort, not sleeping or resting (GW1 review #67 S2).
