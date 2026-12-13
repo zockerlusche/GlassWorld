@@ -107,4 +107,38 @@ public sealed class ExpressionLayerTests
         Assert.Null(layer.Show(join.Expression!));
         Assert.Null(layer.Event("invented"));
     }
+
+    [Fact]
+    public void AnExpressionShowsByAgeAChildHopsAnElderClapsAnAdultAsBefore()
+    {
+        // A2784 (B2541 point 2): the same moment, by age - children spin for joy (a hop clip comes with D958 D7), elders clap calmly, adults raise their arms.
+        var data = GlassWorld.Contracts.Validation.ContractSerializer.Deserialize<LookExpressions>(File.ReadAllText(Path.Combine(TestPaths.Root, "content", "look", "expressions.json")));
+        var figures = GlassWorld.Contracts.Validation.ContractSerializer.Deserialize<LookFigures>(File.ReadAllText(Path.Combine(TestPaths.Root, "content", "look", "figures.json")));
+        ExpressionShown? Cheer(string? stage) => new ExpressionLayer(data, figures.Gestures) { LifeStage = stage }.Event("invented");
+        var adult = Cheer("adult")!;
+        Assert.Equal(("arms_up", null), (adult.Gesture?.Id, adult.Clip));
+        Assert.Equal(adult, Cheer(null));
+        var child = Cheer("child")!;
+        Assert.Equal(("spin", null, "smile"), (child.Clip, child.Gesture?.Id, child.Face));
+        var elder = Cheer("elder")!;
+        Assert.Equal(("hands_together", null), (elder.Gesture?.Id, elder.Clip));
+    }
+
+    [Fact]
+    public void EveryAgeVariantNamesKnownStagesGesturesAndClips()
+    {
+        // A2784: the data stay whole - life stages of the vocabulary, gestures of the figures, clips of the animation library.
+        var data = GlassWorld.Contracts.Validation.ContractSerializer.Deserialize<LookExpressions>(File.ReadAllText(Path.Combine(TestPaths.Root, "content", "look", "expressions.json")));
+        var figures = GlassWorld.Contracts.Validation.ContractSerializer.Deserialize<LookFigures>(File.ReadAllText(Path.Combine(TestPaths.Root, "content", "look", "figures.json")));
+        var library = GlassWorld.Contracts.Validation.ContractSerializer.Deserialize<AnimationLibrary>(File.ReadAllText(Path.Combine(TestPaths.Root, "content", "animation", "library.json")));
+        var stages = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(TestPaths.Root, "content", "vocabulary", "life_stages.json")))!["entries"]!.AsArray().Select(e => (string)e!["id"]!).ToHashSet(StringComparer.Ordinal);
+        var ages = data.Expressions.SelectMany(e => e.Ages ?? []).ToList();
+        Assert.NotEmpty(ages);
+        Assert.All(ages, a =>
+        {
+            Assert.All(a.Stages, s => Assert.Contains(s, stages));
+            Assert.True(a.Gesture is null || (figures.Gestures ?? []).Any(g => g.Id == a.Gesture), a.Gesture);
+            Assert.True(a.Clip is null || library.Clips.Any(c => c.Id == a.Clip), a.Clip);
+        });
+    }
 }
