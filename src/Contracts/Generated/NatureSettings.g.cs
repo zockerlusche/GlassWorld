@@ -13,6 +13,24 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class NatureIce
+    {
+
+        /// <summary>
+        /// Frost takts in a row until still water carries ice (placeholder).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("after_frost_takts")]
+        public int AfterFrostTakts { get; set; } = default!;
+
+        /// <summary>
+        /// Takts in a row without frost until the ice is gone (placeholder).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("thaw_takts")]
+        public int ThawTakts { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class NatureWaterYield
     {
 
@@ -203,6 +221,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("influences")]
         public NatureInfluences? Influences { get; set; } = default!;
+
+        /// <summary>
+        /// A1380 N4 (R11: ice only in frost): still water (ponds, lakes) carries ice once after_frost_takts takts in a row were frost, and thaws after thaw_takts takts in a row without frost. A pure function of the frost series, no state of its own; for the look and the senses (A1817) only - it changes neither drinking nor walking (GWTL #47750). Omitted = no ice.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("ice")]
+        public NatureIce? Ice { get; set; } = default!;
 
         /// <summary>
         /// A1380 N4 (R11: the water of springs and streams follows rain and drought): after dry_after_hours without a wet takt the drinking places of object_types give no water - drinking there brings nothing until it rains again. A pure function of the takts since the last rain, no state of its own. Omitted = they never run dry.
