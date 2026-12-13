@@ -28,6 +28,46 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("tiers")]
         public System.Collections.Generic.ICollection<BuildQualityTier> Tiers { get; set; } = new System.Collections.ObjectModel.Collection<BuildQualityTier>();
 
+        /// <summary>
+        /// A1384 (R20/R38: material x tool x skill x scatter): factors (permille) for the plan's materials by their true properties - each material type gets the product of the factors of its properties, the build the mean over its material types. Omitted = 1000.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("material_by_property")]
+        public System.Collections.Generic.ICollection<PropertyFactor>? MaterialByProperty { get; set; } = default!;
+
+        /// <summary>
+        /// A1384 (R38): the factor (permille) of the thing the builder holds when the work is finished, by its true properties (the first that fits), unless its type names params.tool_value_permille. Omitted = 1000.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("tool_by_property")]
+        public System.Collections.Generic.ICollection<PropertyFactor>? ToolByProperty { get; set; } = default!;
+
+        /// <summary>
+        /// A1384 (R38): the tool factor with nothing (or nothing that counts) in the hand. Omitted = 1000.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("no_tool_permille")]
+        public int? NoToolPermille { get; set; } = default!;
+
+        /// <summary>
+        /// A1384 (R38): the scatter, +/- this share, from a roll of the built type and the builder (no random stream). Omitted = 0.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("scatter_permille")]
+        public int? ScatterPermille { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class PropertyFactor
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("property")]
+        public string Property { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("permille")]
+        public int Permille { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
