@@ -9,6 +9,14 @@
       "consumes": []
     },
     {
+      "id": "fire_by_friction",
+      "action": "combine",
+      "inputs": [ { "properties": ["burnable", "building_material", "portable"] }, { "properties": ["burnable", "building_material", "portable"] }, { "properties": ["burnable", "fibrous", "portable"] } ],
+      "creates": ["fire"],
+      "consumes": [2],
+      "success_by_skill": { "skill": "inventing", "permille_by_level": [[0, 20], [0.5, 120], [1, 350]] }
+    },
+    {
       "id": "fire_from_spark_and_dry_grass",
       "action": "combine",
       "inputs": [ { "properties": ["hot"] }, { "properties": ["burnable", "fibrous", "portable"] } ],

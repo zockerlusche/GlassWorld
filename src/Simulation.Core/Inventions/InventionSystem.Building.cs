@@ -758,7 +758,7 @@ public sealed partial class InventionSystem
 
             // The thing stands as far as it was built: built, not finished in full.
             var built = _objects.Spawn(task.TypeId, new Position(task.SiteX, task.SiteZ));
-            _builds[task.TypeId] = task with { BuiltObjectId = built.Id, Smaller = true, NeedsHelp = false, WaitingSinceTick = null, LookedTicks = 0, PendingObjectId = null, PendingType = null, Quality = QualityOf(task) };
+            _builds[task.TypeId] = task with { BuiltObjectId = built.Id, Smaller = true, NeedsHelp = false, WaitingSinceTick = null, LookedTicks = 0, PendingObjectId = null, PendingType = null, Quality = QualityOf(task, built.Id, e.Tick) };
             _inhabitants.Report(new WorldEvent(Built, e.Tick, task.InhabitantId, null, built.Id) { Detail = FinishedSmaller });
             KnowOwnWork(e.Tick, task);
             return;
@@ -816,11 +816,18 @@ public sealed partial class InventionSystem
     /// <summary>The skill level of an inhabitant (set by the host from the skill levels, A1376); null = no quality.</summary>
     public Func<string, string, double>? SkillOf { get; set; }
 
+    /// <summary>A1384 (R38): the catalog's tool value of a type (params.tool_value_permille), set by the host; null = none.</summary>
+    public Func<string, int?>? ToolValueOf { get; set; }
+
+    /// <summary>A1384 (review GWTL #668): the world's seed for the scatter of a build (set by the host); 0 = none.</summary>
+    public ulong WorldSeed { get; set; }
+
     /// <summary>
     /// D827 R19 (A1376): the quality tier of a thing finished now - the highest tier of the data whose from_level the
-    /// builder's skill reaches; null without the data or the skill levels.
+    /// builder's skill reaches; null without the data or the skill levels. A1384 (R20/R38): the skill is weighed by the
+    /// plan's materials, the tool in the builder's hand and a scatter (material x tool x skill x scatter), all from the data.
     /// </summary>
-    private string? QualityOf(BuildTask task)
+    private string? QualityOf(BuildTask task, string builtId, long tick)
     {
         if (Build.Settings.Quality is not { } quality || SkillOf is not { } skillOf)
         {
@@ -829,7 +836,73 @@ public sealed partial class InventionSystem
 
         // Built along (A1376): the better hand of the two counts.
         var level = Math.Max(skillOf(task.InhabitantId, quality.Skill), task.Helper is { } helper ? skillOf(helper, quality.Skill) : 0);
+        level *= QualityFactor(task, quality, builtId, tick);
         return quality.Tiers.Where(t => level >= t.FromLevel).OrderBy(t => t.FromLevel).LastOrDefault()?.Id;
+    }
+
+    /// <summary>A1384 (R38): material x tool x scatter, the weight on the builder's skill (1 without the data).</summary>
+    internal double QualityFactor(BuildTask task, Contracts.BuildQuality quality, string builtId, long tick) =>
+        MaterialFactor(task, quality) * ToolFactor(task, quality) * Scatter(task, quality, builtId, tick);
+
+    /// <summary>A1384: the mean over the plan's material types of the product of their property factors (1 without data).</summary>
+    private double MaterialFactor(BuildTask task, Contracts.BuildQuality quality)
+    {
+        if (quality.MaterialByProperty is not { Count: > 0 } factors || task.PlanJson is null)
+        {
+            return 1.0;
+        }
+
+        var materials = ParsePlan(task).Parts.Select(p => p.Material).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        if (materials.Count == 0)
+        {
+            return 1.0;
+        }
+
+        return materials.Average(m => factors.Where(f => _types.Contains(m) && _types.HasProperty(m, f.Property)).Aggregate(1.0, (product, f) => product * f.Permille / 1000.0));
+    }
+
+    /// <summary>A1384 (R38): the factor of the thing in the builder's hand - its catalog tool value, else its properties.</summary>
+    private double ToolFactor(BuildTask task, Contracts.BuildQuality quality)
+    {
+        var none = (quality.NoToolPermille ?? 1000) / 1000.0;
+        if ((quality.ToolByProperty is not { Count: > 0 } && ToolValueOf is null) || !_inhabitants.TryGet(task.InhabitantId, out var builder)
+            || builder.Held is not { } held || !_objects.TryGet(held, out var tool))
+        {
+            return quality.ToolByProperty is { Count: > 0 } || ToolValueOf is not null ? none : 1.0;
+        }
+
+        if (ToolValueOf?.Invoke(tool.TypeId) is { } value)
+        {
+            return value / 1000.0;
+        }
+
+        return quality.ToolByProperty?.FirstOrDefault(f => _types.Contains(tool.TypeId) && _types.HasProperty(tool.TypeId, f.Property)) is { } fits
+            ? fits.Permille / 1000.0
+            : none;
+    }
+
+    /// <summary>
+    /// A1384 (R38): 1 +/- the data's scatter, from an FNV roll of the world's seed, the builder, the built thing and the tick
+    /// it was finished (review GWTL #668: each build its own, the same world the same) - no random stream.
+    /// </summary>
+    private double Scatter(BuildTask task, Contracts.BuildQuality quality, string builtId, long tick)
+    {
+        if (quality.ScatterPermille is not { } scatter || scatter <= 0)
+        {
+            return 1.0;
+        }
+
+        var hash = 14695981039346656037UL ^ WorldSeed;
+        foreach (var c in task.TypeId + "|" + task.InhabitantId + "|" + builtId)
+        {
+            hash = (hash ^ c) * 1099511628211UL;
+        }
+
+        hash = (hash ^ (ulong)tick) * 1099511628211UL;
+
+        hash ^= hash >> 29;
+        var roll = ((hash % 2001UL) / 1000.0) - 1.0; // -1 .. 1
+        return 1.0 + (roll * scatter / 1000.0);
     }
 
     /// <summary>The quality tier of a built invention (data id, A1376), or null.</summary>
@@ -973,7 +1046,7 @@ public sealed partial class InventionSystem
         }
 
         var built = _objects.Spawn(task.TypeId, new Position(task.SiteX, task.SiteZ));
-        _builds[task.TypeId] = task with { BuiltObjectId = built.Id, Quality = QualityOf(task) };
+        _builds[task.TypeId] = task with { BuiltObjectId = built.Id, Quality = QualityOf(task, built.Id, e.Tick) };
         _inhabitants.Report(new WorldEvent(Built, e.Tick, task.InhabitantId, null, built.Id));
         KnowOwnWork(e.Tick, task);
     }

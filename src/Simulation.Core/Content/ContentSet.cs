@@ -133,6 +133,9 @@ public sealed class ContentSet
     /// <summary>The nature takt (content/nature/settings.json, A1380); null without the file.</summary>
     public NatureSettings? Nature { get; init; }
 
+    /// <summary>A1343 8c: population settings (content/world/population.json): the daily census; null without the file.</summary>
+    public PopulationSettings? Population { get; init; }
+
     /// <summary>The animal stocks (content/nature/animals.json, B4b K4); null without the file.</summary>
     public NatureAnimals? Animals { get; init; }
 
@@ -330,7 +333,7 @@ public sealed class ContentSet
             : null;
         // D1097: what a plan's steps make of its materials, by the same rules as everywhere.
         inventions = inventions with { StepRules = processes };
-        var milestones = LoadMilestones(contentDirectory, Ids(vocabularies, VocabularyKind.Property), Ids(vocabularies, VocabularyKind.Process), inventions.TechLevels);
+        var milestones = LoadMilestones(contentDirectory, Ids(vocabularies, VocabularyKind.Property), Ids(vocabularies, VocabularyKind.Process), Ids(vocabularies, VocabularyKind.Event), inventions.TechLevels);
         return new ContentSet(
             calendar,
             objects,
@@ -367,7 +370,10 @@ public sealed class ContentSet
             Nature = File.Exists(Path.Combine(contentDirectory, "nature", "settings.json"))
                 ? ContractSerializer.Deserialize<NatureSettings>(File.ReadAllText(Path.Combine(contentDirectory, "nature", "settings.json")))
                 : null,
-            Animals = LoadAnimals(contentDirectory, Ids(vocabularies, VocabularyKind.Biome)),
+            Population = File.Exists(Path.Combine(contentDirectory, "world", "population.json"))
+                ? ContractSerializer.Deserialize<PopulationSettings>(File.ReadAllText(Path.Combine(contentDirectory, "world", "population.json")))
+                : null,
+            Animals = LoadAnimals(contentDirectory, Ids(vocabularies, VocabularyKind.Biome), TextGuard.FromJson(File.ReadAllText(Path.Combine(contentDirectory, "safety", "rules.json")))),
             Appearance = LoadAppearance(
                 contentDirectory,
                 [.. calendar.Settings.Seasons.Select(s => s.Id)],
@@ -745,9 +751,81 @@ public sealed class ContentSet
         }
     }
 
-    /// <summary>The animal stocks (B4b K4); every biome in the vocabulary, every growth group in the nature data.</summary>
-    private static NatureAnimals? LoadAnimals(string contentDirectory, HashSet<string> biomes)
+    /// <summary>A2802: the files that describe animals - stocks, what they leave behind, the animals seen and heard.</summary>
+    private static readonly string[][] AnimalFiles =
+    [
+        ["nature", "animals.json"],
+        ["nature", "settings.json"],
+        ["fauna", "ambient.json"],
+        ["sound", "animals.json"],
+    ];
+
+    /// <summary>
+    /// A2802 (B2481, B2536): every field name and text value of an animal data file that the content guard refuses
+    /// (killing, dead bodies and the like; ids read with their underscores as spaces) - as problems, empty when clean.
+    /// Colours (#rrggbb) are no words and are skipped.
+    /// </summary>
+    public static IReadOnlyList<string> AnimalDataProblems(System.Text.Json.Nodes.JsonNode? data, TextGuard guard, string file)
     {
+        ArgumentNullException.ThrowIfNull(guard);
+        var problems = new List<string>();
+        void Check(string text, string where)
+        {
+            if (text.StartsWith('#'))
+            {
+                return;
+            }
+
+            var verdict = guard.Check(text.Replace('_', ' '));
+            if (!verdict.Allowed && verdict.Reason != "too_long")
+            {
+                problems.Add($"{file} {where}: '{text}' ({verdict.Category})");
+            }
+        }
+
+        void Walk(System.Text.Json.Nodes.JsonNode? node, string where)
+        {
+            switch (node)
+            {
+                case System.Text.Json.Nodes.JsonObject o:
+                    foreach (var (key, value) in o)
+                    {
+                        Check(key, where + "." + key);
+                        Walk(value, where + "." + key);
+                    }
+
+                    break;
+                case System.Text.Json.Nodes.JsonArray a:
+                    for (var i = 0; i < a.Count; i++)
+                    {
+                        Walk(a[i], $"{where}[{i}]");
+                    }
+
+                    break;
+                case System.Text.Json.Nodes.JsonValue v when v.TryGetValue<string>(out var s):
+                    Check(s, where);
+                    break;
+            }
+        }
+
+        Walk(data, string.Empty);
+        return problems;
+    }
+
+    /// <summary>The animal stocks (B4b K4); every biome in the vocabulary, every growth group in the nature data.</summary>
+    private static NatureAnimals? LoadAnimals(string contentDirectory, HashSet<string> biomes, TextGuard guard)
+    {
+        // A2802 (B2481, B2536): no killing, hunting, slaughter, fishing or dead animals' products in any animal data - every
+        // field name and text of these files is checked with the one word list of content/safety/rules.json.
+        var harm = AnimalFiles.Select(f => Path.Combine([contentDirectory, .. f]))
+            .Where(File.Exists)
+            .SelectMany(f => AnimalDataProblems(System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(f)), guard, Path.GetRelativePath(contentDirectory, f)))
+            .ToList();
+        if (harm.Count > 0)
+        {
+            throw new InvalidDataException("Animal data: " + string.Join("; ", harm) + ".");
+        }
+
         var path = Path.Combine(contentDirectory, "nature", "animals.json");
         if (!File.Exists(path))
         {
@@ -762,6 +840,9 @@ public sealed class ContentSet
         var problems = animals.Species.GroupBy(s => s.Id, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => $"species '{g.Key}' twice")
             .Concat(animals.Species.SelectMany(s => s.Biomes.Where(b => !biomes.Contains(b)).Select(b => $"species '{s.Id}' lives in unknown biome '{b}'")))
             .Concat(animals.Species.SelectMany(s => s.Groups.Where(g => !groups.Contains(g)).Select(g => $"species '{s.Id}' feeds unknown growth group '{g}'")))
+            // A2803: a species gathers only in biomes it lives in.
+            .Concat(animals.Species.SelectMany(s => (s.Seasons ?? []).SelectMany(f => (f.GathersIn ?? []).Where(b => !s.Biomes.Contains(b, StringComparer.Ordinal))
+                .Select(b => $"species '{s.Id}' gathers in '{b}' in {f.Season}, where it does not live"))))
             .ToList();
         if (problems.Count > 0)
         {
@@ -1019,10 +1100,11 @@ public sealed class ContentSet
         Required(vocabularies, kind).Entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
-    /// The milestones (B2598), if the file exists: known properties, rules and tech levels, unique ids, and exactly
-    /// one of made_with and rule per milestone.
+    /// The milestones (B2598), if the file exists: known properties, processes, events and tech levels, unique ids,
+    /// and exactly one of made_with, process and event per milestone (B3057: an event milestone never listens to
+    /// the milestone event itself).
     /// </summary>
-    private static MilestoneCatalog? LoadMilestones(string contentDirectory, HashSet<string> properties, HashSet<string> processes, IReadOnlyList<string> techLevels)
+    private static MilestoneCatalog? LoadMilestones(string contentDirectory, HashSet<string> properties, HashSet<string> processes, HashSet<string> events, IReadOnlyList<string> techLevels)
     {
         var path = Path.Combine(contentDirectory, "milestones", "catalog.json");
         if (!File.Exists(path))
@@ -1034,10 +1116,16 @@ public sealed class ContentSet
         var problems = new List<string>();
         foreach (var milestone in catalog.Milestones)
         {
-            var made = milestone.MadeWith is { Count: > 0 };
-            if (made == milestone.Process is not null)
+            var kinds = (milestone.MadeWith is { Count: > 0 } ? 1 : 0) + (milestone.Process is not null ? 1 : 0) + (milestone.Event is not null ? 1 : 0);
+            if (kinds != 1)
             {
-                problems.Add($"'{milestone.Id}' needs exactly one of made_with and process");
+                problems.Add($"'{milestone.Id}' needs exactly one of made_with, process and event");
+            }
+
+            // Review GW1 #661: built and combined go to the made-thing milestones and would never reach an event milestone.
+            if (milestone.Event is { } kind && (!events.Contains(kind) || kind is MilestoneSystem.MilestoneReached or InventionSystem.Built or Inhabitants.InhabitantsSystem.Combined))
+            {
+                problems.Add($"'{milestone.Id}' names unknown or own event '{kind}'");
             }
 
             problems.AddRange((milestone.MadeWith ?? []).Where(p => !properties.Contains(p)).Select(p => $"'{milestone.Id}' names unknown property '{p}'"));

@@ -160,6 +160,12 @@ public sealed class SimulationHost
     }
 
     /// <summary>A1830: the catalog's leaves_behind per type (a felled tree leaves its stump).</summary>
+    /// <summary>A1380 (R14): the stage each type grows back through (catalog grows_through).</summary>
+    private static Dictionary<string, (string Stage, int AtPermille)> GrowsThroughOf(ContentSet content) =>
+        content.Objects.TypeIds
+            .Where(t => content.Objects.Params(t).GrowsThrough is not null)
+            .ToDictionary(t => t, t => (content.Objects.Params(t).GrowsThrough!.Type, content.Objects.Params(t).GrowsThrough!.AtPermille), StringComparer.Ordinal);
+
     private static Dictionary<string, string> LeavesBehindOf(ContentSet content) =>
         content.Objects.TypeIds
             .Where(t => content.Objects.Params(t).LeavesBehind is not null)
@@ -193,6 +199,8 @@ public sealed class SimulationHost
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(world);
         options ??= new SimulationHostOptions();
+        // A1773 (B2805 'Erweitert'): the further controls - for the island and, for tides and animals, the running world.
+        var tweaks = options.Tweaks ?? options.Spec?.Tweaks ?? GlassWorld.Simulation.Map.WorldTweaks.None;
         var types = new WorldTypeCatalog(content.Objects);
         var actions = content.Actions.WithTruth(types);
         var objects = new WorldObjects(types);
@@ -212,7 +220,6 @@ public sealed class SimulationHost
             }
 
             // A saved island is used as it is, so later changes of generator or data keep existing worlds.
-            var tweaks = options.Tweaks ?? options.Spec?.Tweaks ?? GlassWorld.Simulation.Map.WorldTweaks.None;
             var shown = options.Island is { } preview && preview.Fits(world.Seed, worldPreset, options.GridCells, options.ResourceFactor ?? 1.0, options.StartPairs, options.TerrainFactor ?? 1.0, options.ClusterFactor ?? 1.0, tweaks) ? preview.Island : null;
             var island = savedIsland?.Island ?? shown ?? WorldGenerator.Generate(content.WorldGen, content.Objects, worldPreset, world.Seed, options.GridCells, options.ResourceFactor ?? 1.0, options.StartPairs, options.TerrainFactor ?? 1.0, options.ClusterFactor ?? 1.0, tweaks);
             if (!island.Passed)
@@ -281,6 +288,7 @@ public sealed class SimulationHost
 
                 // A1830: what a used-up thing leaves behind (a stump) goes again when it grows back there.
                 LeavesBehind = LeavesBehindOf(content),
+                GrowsThrough = GrowsThroughOf(content),
 
                 // A1790: trunks and rocks nobody walks through, from the catalogue; a walker keeps half the spacing from them.
                 ObstacleRadiusCm = content.Objects.TypeIds
@@ -340,7 +348,7 @@ public sealed class SimulationHost
         Nature.AnimalStockSystem? animals = null;
         if (content.Animals is { } animalData && nature is not null && map is not null)
         {
-            animals = new Nature.AnimalStockSystem(animalData, world.Calendar.TicksPerDay, BiomesOn(map.Map));
+            animals = new Nature.AnimalStockSystem(tweaks.Apply(animalData), world.Calendar.TicksPerDay, BiomesOn(map.Map));
             nature.FactorOf = animals.FactorOf;
             world.Add(animals);
         }
@@ -454,6 +462,13 @@ public sealed class SimulationHost
 
         var player = new Simulation.Player.PlayerSystem(content.GiftRules, content.Favor, content.Brain.Weights, content.Brain, inhabitants, objects, world.Calendar.Settings.TicksPerHour);
         decisions.RegisterCommand(Simulation.Player.PlayerSystem.PlaceGift, player.Check, player.Apply);
+        // B3057 (A2812): the help counts towards the player like the voice, and frequent help weakens the own search.
+        player.Clock = () => world.Tick;
+        player.RelationStart = new Relation(content.Knowledge.RelationshipStart.Affection, content.Knowledge.RelationshipStart.Trust, content.Knowledge.RelationshipStart.Respect);
+        if (content.GiftRules.Help is not null)
+        {
+            inhabitants.SearchFactor = player.SearchFactor;
+        }
         decisions.RegisterCommand(Simulation.Player.PlayerSystem.MoveObject, player.CheckMove, player.ApplyMove);
 
         // Review GW3 #577: gifts and moved things land only where some inhabitant can walk.
@@ -582,6 +597,16 @@ public sealed class SimulationHost
 
         // B5 R45: wet fuel does not burn in a combination either (spark and wet grass).
         inhabitants.Lacks = fire.Lacks;
+        if (nature is not null && map?.Map.Hydrology is { } hydrology)
+        {
+            // A1380 N4 (R11): a spring or stream bank that ran dry lacks its water (drinking brings nothing); one beside a lake
+            // keeps it when the data say so. Wet fuel still lacks its burning (B5 R45).
+            var water = content.Objects.PropertyVocabulary.Contains("drinkable") ? "drinkable" : null;
+            bool BesideLake(Position at) => map.CellOf(at) is { } c && new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (0, 0) }
+                .Any(d => map.Map.Contains(c.X + d.Item1, c.Z + d.Item2) && (hydrology.Feature(c.X + d.Item1, c.Z + d.Item2) & GlassWorld.Simulation.Map.WaterFeature.Lake) != 0);
+            inhabitants.Lacks = (w, thing, property) => fire.Lacks(w, thing, property)
+                || (string.Equals(property, water, StringComparison.Ordinal) && nature.RunDry(thing.TypeId, w.Tick) && !(nature.LakeEdgesLast && BesideLake(thing.Position)));
+        }
 
         // B5 R47: what the inhabitants feel near fire (a big fire close by) drives their mood by the data.
         // B5 R31: too cold / too warm from the comfort level, by the data.
@@ -634,6 +659,10 @@ public sealed class SimulationHost
 
         // A built thing's quality comes from the builder's skill (A1376, D827 R19).
         inventions.SkillOf = skillLevels.Level;
+        // A1384 (R38): the tool value of a catalog type (params.tool_value_permille).
+        inventions.ToolValueOf = t => content.Objects.Contains(t) ? content.Objects.Params(t).ToolValuePermille : null;
+        inventions.WorldSeed = world.Seed;
+        inhabitants.SkillLevel = skillLevels.Level; // A1533: fire by friction works by the actor's skill
         inhabitants.Reported += skillLevels.Observe;
 
         // A stuck building asks the decider what to do (A1373 step 2, D850): the core offers, the decider chooses.
@@ -837,6 +866,14 @@ public sealed class SimulationHost
         var forgetting = new ForgettingSystem(content.Knowledge.Forgetting, inhabitants, objects, world.Calendar.TicksPerDay);
         world.Add(forgetting);
 
+        // A1343 8c: the daily census for the statistics tab (data: world/population.json census).
+        Inhabitants.CensusSystem? census = null;
+        if (content.Population?.Census is { } censusData)
+        {
+            census = new Inhabitants.CensusSystem(inhabitants, () => inventions.Inventions.Count, world.Calendar.TicksPerDay, censusData.DaysKept);
+            world.Add(census);
+        }
+
         // A2405 (D1077 G3): what each inhabitant does, counted per field and day; the life record and callings (data: skills/fields.json career).
         ActivitiesSystem? activities = null;
         if (content.ActivityFields is { Career: not null } fieldsData)
@@ -938,6 +975,7 @@ public sealed class SimulationHost
             Digging = digging,
             Aging = agingSystem,
             Activities = activities,
+            Census = census,
             FamilyView = new Family.FirstGenerationView(inhabitants, world.Calendar.TicksPerDay),
             Forgetting = forgetting,
             Durability = durability,
@@ -1319,6 +1357,9 @@ public sealed class SimulationHost
 
     /// <summary>Rain, drying and sun on the inhabitants' bodies (B5-11); null without body data or off islands.</summary>
     public BodySystem? Body { get; private init; }
+
+    /// <summary>A1343 8c: the daily census for the statistics tab; null without its data.</summary>
+    public Inhabitants.CensusSystem? Census { get; private init; }
 
     /// <summary>A2405: counting activities, the life record and callings; null without the fields data's career block.</summary>
     public ActivitiesSystem? Activities { get; private init; }

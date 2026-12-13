@@ -8,6 +8,19 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class PropertyFactor(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    property: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    permille: int = Field(..., ge=1, le=3000)
+
+
 class BuildQualityTier(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -130,6 +143,28 @@ class BuildQuality(BaseModel):
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
     tiers: list[BuildQualityTier] = Field(..., max_length=8, min_length=1)
+    material_by_property: list[PropertyFactor] | None = Field(
+        None,
+        description="A1384 (R20/R38: material x tool x skill x scatter): factors (permille) for the plan's materials by their true properties - each material type gets the product of the factors of its properties, the build the mean over its material types. Omitted = 1000.",
+        max_length=16,
+    )
+    tool_by_property: list[PropertyFactor] | None = Field(
+        None,
+        description='A1384 (R38): the factor (permille) of the thing the builder holds when the work is finished, by its true properties (the first that fits), unless its type names params.tool_value_permille. Omitted = 1000.',
+        max_length=16,
+    )
+    no_tool_permille: int | None = Field(
+        None,
+        description='A1384 (R38): the tool factor with nothing (or nothing that counts) in the hand. Omitted = 1000.',
+        ge=1,
+        le=3000,
+    )
+    scatter_permille: int | None = Field(
+        None,
+        description='A1384 (R38): the scatter, +/- this share, from a roll of the built type and the builder (no random stream). Omitted = 0.',
+        ge=0,
+        le=500,
+    )
 
 
 class BuildSettings(BaseModel):
