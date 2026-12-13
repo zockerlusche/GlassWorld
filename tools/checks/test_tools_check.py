@@ -147,3 +147,45 @@ def test_lang_lists_its_runs_and_refuses_bad_options(capsys: pytest.CaptureFixtu
     for bad in (["--lang", "--kurz"], ["--lang", "--seeds", "x"], ["--lang", "--days", "0"]):
         with pytest.raises(SystemExit):
             check.main(bad)
+
+
+def test_every_run_ends_the_build_servers_also_when_red(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """B3067 (A2977): after a check - green, red or broken - no MSBuild node keeps running."""
+    check = _check()
+    ended: list[str] = []
+    monkeypatch.setattr(check, "shut_down_build_servers", lambda *a, **k: ended.append("x") or 0)
+    monkeypatch.setattr(check, "run", lambda steps, label: 1)
+    assert check.main(["--kurz"]) == 1
+    monkeypatch.setattr(check, "run", lambda steps, label: 0)
+    assert check.main([]) == 0
+
+    def broken(steps: object, label: str) -> int:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(check, "run", broken)
+    with pytest.raises(KeyboardInterrupt):
+        check.main([])
+    monkeypatch.setattr(check, "run_long", lambda seeds, days: 1)
+    assert check.main(["--lang"]) == 1
+    assert len(ended) == 4
+    assert check.main(["--list"]) == 0  # only listing: nothing built, nothing to end
+    assert len(ended) == 4
+
+
+def test_the_shutdown_reports_its_exit_and_never_turns_a_run_red() -> None:
+    check = _check()
+    out = io.StringIO()
+    calls: list[list[str]] = []
+    assert check.shut_down_build_servers(out, lambda c: calls.append(c) or 1) in (0, 1)
+    if calls:  # dotnet on the PATH
+        assert calls == [["dotnet", "build-server", "shutdown"]]
+        assert "dotnet build-server shutdown: exit 1" in out.getvalue()
+
+
+def test_msbuild_keeps_no_nodes_after_a_build() -> None:
+    """B3067: MSBuild reads Directory.Build.rsp at the root for every build and test."""
+    lines = (ROOT / "Directory.Build.rsp").read_text(encoding="utf-8").splitlines()
+    switches = [ln.strip() for ln in lines if ln.strip() and not ln.lstrip().startswith("#")]
+    assert switches == ["-nodeReuse:false"]

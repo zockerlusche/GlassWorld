@@ -70,6 +70,31 @@ def _python() -> str:
     return sys.executable or "python3"
 
 
+# B3067 (A2977): at the end of every run - green or red - the .NET build servers (MSBuild nodes,
+# Roslyn compiler server, Razor) are ended, so nothing keeps memory or file locks after a check.
+# Directory.Build.rsp (-nodeReuse:false) keeps new nodes from staying in the first place.
+SHUTDOWN = Step("dotnet build-server shutdown", ["dotnet", "build-server", "shutdown"])
+
+
+def shut_down_build_servers(
+    out: TextIO = sys.stdout,
+    runner: Callable[[list[str]], int] | None = None,
+) -> int:
+    """Ends the build servers; its own exit code is reported, never turns a run red."""
+    if shutil.which(SHUTDOWN.command[0]) is None:
+        return 0
+    env = dict(os.environ, DOTNET_NOLOGO="true", DOTNET_CLI_TELEMETRY_OPTOUT="true")
+    call = runner or (
+        lambda command: subprocess.call(
+            command, cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
+    )
+    code = call(SHUTDOWN.command)
+    state = "ok" if code == 0 else f"exit {code}"
+    print(f"== {SHUTDOWN.name}: {state}", file=out, flush=True)
+    return code
+
+
 def full_steps() -> list[Step]:
     """Every step of the dotnet and python jobs of ci.yml, in their order."""
     py = _python()
@@ -336,13 +361,20 @@ def main(argv: list[str] | None = None) -> int:
                 command = " ".join(long_run_command(seed, args.days))
                 print(f"{number:2}. lang seed {seed}: {command}")
             return 0
-        return run_long(args.seeds, args.days)
+        try:
+            return run_long(args.seeds, args.days)
+        finally:
+            shut_down_build_servers()
     steps, label = (short_steps(), "kurz") if args.kurz else (full_steps(), "voll")
     if args.list:
         for number, step in enumerate(steps, 1):
             print(f"{number:2}. {step.name}: {' '.join(step.command)}")
+        print(f"   then: {SHUTDOWN.name} (also when red)")
         return 0
-    return run(steps, label)
+    try:
+        return run(steps, label)
+    finally:
+        shut_down_build_servers()
 
 
 if __name__ == "__main__":
