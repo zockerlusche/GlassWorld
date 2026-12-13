@@ -193,6 +193,8 @@ public sealed class SimulationHost
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(world);
         options ??= new SimulationHostOptions();
+        // A1773 (B2805 'Erweitert'): the further controls - for the island and, for tides and animals, the running world.
+        var tweaks = options.Tweaks ?? options.Spec?.Tweaks ?? GlassWorld.Simulation.Map.WorldTweaks.None;
         var types = new WorldTypeCatalog(content.Objects);
         var actions = content.Actions.WithTruth(types);
         var objects = new WorldObjects(types);
@@ -212,7 +214,6 @@ public sealed class SimulationHost
             }
 
             // A saved island is used as it is, so later changes of generator or data keep existing worlds.
-            var tweaks = options.Tweaks ?? options.Spec?.Tweaks ?? GlassWorld.Simulation.Map.WorldTweaks.None;
             var shown = options.Island is { } preview && preview.Fits(world.Seed, worldPreset, options.GridCells, options.ResourceFactor ?? 1.0, options.StartPairs, options.TerrainFactor ?? 1.0, options.ClusterFactor ?? 1.0, tweaks) ? preview.Island : null;
             var island = savedIsland?.Island ?? shown ?? WorldGenerator.Generate(content.WorldGen, content.Objects, worldPreset, world.Seed, options.GridCells, options.ResourceFactor ?? 1.0, options.StartPairs, options.TerrainFactor ?? 1.0, options.ClusterFactor ?? 1.0, tweaks);
             if (!island.Passed)
@@ -340,7 +341,7 @@ public sealed class SimulationHost
         Nature.AnimalStockSystem? animals = null;
         if (content.Animals is { } animalData && nature is not null && map is not null)
         {
-            animals = new Nature.AnimalStockSystem(animalData, world.Calendar.TicksPerDay, BiomesOn(map.Map));
+            animals = new Nature.AnimalStockSystem(tweaks.Apply(animalData), world.Calendar.TicksPerDay, BiomesOn(map.Map));
             nature.FactorOf = animals.FactorOf;
             world.Add(animals);
         }
