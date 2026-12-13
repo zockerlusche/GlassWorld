@@ -696,6 +696,8 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
     /// world falls out; the expected property one of the vocabulary. The idea is rooted in the voice and its things;
     /// it starts as strong as a tip is believed (the data's rule over trust, awe and fear) and ripens like every
     /// idea - the inhabitant tries it only then, and how it goes moves its trust (InventionSystem, voice_tested).
+    /// A thing only seen is enough to take the idea, but it ripens only once the inhabitant believes something about
+    /// each of its things (InventionSystem.RipeIdea, review GW1 #47921): a tip does not replace getting to know them.
     /// </summary>
     private void TakeTipIdea(World world, Inhabitant inhabitant, ConversationResponse response, OutcomeChangeOutcome outcome)
     {
@@ -726,9 +728,16 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
         }
 
         roots.Add(new(IdeaRootKinds.Voice, PlayerId));
+
+        // Review GW1 #47921: the text goes to the AI (invention, night) - a runtime type by the name the inhabitant
+        // knows (TypeLabelOf), never its id; a content type by its id as in every other idea.
+        string Named(string type) =>
+            _inhabitants.TypeLabelOf(inhabitant, type)?.En
+            ?? (type.StartsWith(Inventions.InventionSystem.TypePrefix, StringComparison.Ordinal) ? "made thing" : type);
+
         var text = tip.Target is { } with
-            ? $"What if I {tip.Action} the {tip.Thing} with the {with}? It might become {tip.Expected} (the voice said so)."
-            : $"What if I {tip.Action} the {tip.Thing}? It might become {tip.Expected} (the voice said so).";
+            ? $"What if I {tip.Action} the {Named(tip.Thing)} with the {Named(with)}? It might become {tip.Expected} (the voice said so)."
+            : $"What if I {tip.Action} the {Named(tip.Thing)}? It might become {tip.Expected} (the voice said so).";
         var max = _knowledge.Review?.MaxIdeas ?? 8;
         var idea = inhabitant.Ideas.Take(null, text, roots, world.Tick, strength, 0, max);
         _inhabitants.Report(new WorldEvent(VoiceIdea, world.Tick, inhabitant.Id, tip.Action, idea.Id)

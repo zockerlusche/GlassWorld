@@ -632,6 +632,17 @@ public sealed class ConversationTests : IDisposable
         Say(host, id, "Probier das.");
         host.World.Run(2);
         Assert.Single(who.Ideas.Ideas);
+
+        // Review GW1 #47921: the idea's text goes to the AI - a runtime type never by its id.
+        const string made = "inv_0123456789ab";
+        who.Beliefs.Set(made, "portable", true, 0.8);
+        host.World.Run(2);
+        host.Conversation.Port = new IdeaPort("combine", made, flint.TypeId, "sharp");
+        Say(host, id, "Probier das.");
+        host.World.Run(2);
+        var second = who.Ideas.Ideas.Single(i => i.Id != idea.Id);
+        Assert.DoesNotContain(made, second.Text, StringComparison.Ordinal);
+        Assert.Contains(flint.TypeId, second.Text, StringComparison.Ordinal);
     }
 
     [Fact]
