@@ -99,6 +99,29 @@ public sealed class CombineTests
     }
 
     [Fact]
+    public void TryingFireByFrictionRaisesFireMakingEvenWhenNoFireComes()
+    {
+        // A1384 (GWTL #48395): wired in the host - the tries themselves train the skill the rule rolls on.
+        var (host, _) = World();
+        var before = host.SkillLevels.Level(Actor, "fire_making");
+        var wood = host.Objects.Spawn("dry_wood", new Position(1, 0));
+        var stick = host.Objects.Spawn("driftwood", new Position(1.2, 0));
+        for (var tryNo = 0; tryNo < 5; tryNo++)
+        {
+            host.Inhabitants.Get(Actor).Resting.Clear();
+            host.Inhabitants.Get(Actor).Repeat = null;
+            var tinder = host.Objects.Spawn("dry_grass", new Position(1.4, 0));
+            host.Inhabitants.Get(Actor).Activity = new Activity(Combine, wood.Id, wood.Position, null, Partners: [stick.Id, tinder.Id]);
+            for (var i = 0; i < 2000 && host.Inhabitants.Get(Actor).Activity is { Action: Combine }; i++)
+            {
+                host.World.Run(1);
+            }
+        }
+
+        Assert.True(host.SkillLevels.Level(Actor, "fire_making") > before, "five tries made the actor better at making fire");
+    }
+
+    [Fact]
     public void TheOrderOfTargetAndPartnerDoesNotMatter()
     {
         var (host, _) = World();
