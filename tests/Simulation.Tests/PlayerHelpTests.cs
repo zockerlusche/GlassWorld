@@ -127,23 +127,17 @@ public sealed class PlayerHelpTests : IDisposable
     {
         // Review GW1/GWTL #663: the search factor reads the world's tick, so the first tick after loading counts the
         // helps in the window as the running world does.
+        // Both run on with the mock port: a replay port knows only the log up to the save (GW1, A2955).
         var host = WorldWithThirsty(out var inhabitant);
         GiveAndWait(host, inhabitant, x: 3);
         GiveAndWait(host, inhabitant, x: -3);
-
-        // The gifts go away, so the thirsty inhabitant searches (with the weakened factor) instead of drinking from a
-        // gift: drinking from a loaded spring diverges on main already - until A2955 (GW1) is fixed.
-        foreach (var id in Given(host))
-        {
-            host.Objects.Remove(id);
-        }
 
         inhabitant.Needs["thirst"] = 0.2;
         var path = Path.Combine(_directory, "middle.sqlite");
         Directory.CreateDirectory(_directory);
         SaveGameStore.Save(path, StateCodec.Capture(host));
         var settings = Contracts.Validation.ContractSerializer.Deserialize<Contracts.DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
-        var loaded = StateCodec.Restore(new SimulationHostFactory(ContentSet.Load(ContentDirectory), settings, new ReplayDecisionPort(host.Decisions.Log), "de"), SaveGameStore.Load(path));
+        var loaded = StateCodec.Restore(new SimulationHostFactory(ContentSet.Load(ContentDirectory), settings, new MockDecisionPort(), "de"), SaveGameStore.Load(path));
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
         Assert.NotEmpty(loaded.Player.Helps);
         Assert.True(loaded.Player.SearchFactor(inhabitant.Id, "thirst") < 1.0);
