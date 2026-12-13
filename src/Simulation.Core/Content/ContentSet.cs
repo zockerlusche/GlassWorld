@@ -133,6 +133,9 @@ public sealed class ContentSet
     /// <summary>The nature takt (content/nature/settings.json, A1380); null without the file.</summary>
     public NatureSettings? Nature { get; init; }
 
+    /// <summary>A1343 8c: population settings (content/world/population.json): the daily census; null without the file.</summary>
+    public PopulationSettings? Population { get; init; }
+
     /// <summary>The animal stocks (content/nature/animals.json, B4b K4); null without the file.</summary>
     public NatureAnimals? Animals { get; init; }
 
@@ -330,7 +333,7 @@ public sealed class ContentSet
             : null;
         // D1097: what a plan's steps make of its materials, by the same rules as everywhere.
         inventions = inventions with { StepRules = processes };
-        var milestones = LoadMilestones(contentDirectory, Ids(vocabularies, VocabularyKind.Property), Ids(vocabularies, VocabularyKind.Process), inventions.TechLevels);
+        var milestones = LoadMilestones(contentDirectory, Ids(vocabularies, VocabularyKind.Property), Ids(vocabularies, VocabularyKind.Process), Ids(vocabularies, VocabularyKind.Event), inventions.TechLevels);
         return new ContentSet(
             calendar,
             objects,
@@ -366,6 +369,9 @@ public sealed class ContentSet
                 : null,
             Nature = File.Exists(Path.Combine(contentDirectory, "nature", "settings.json"))
                 ? ContractSerializer.Deserialize<NatureSettings>(File.ReadAllText(Path.Combine(contentDirectory, "nature", "settings.json")))
+                : null,
+            Population = File.Exists(Path.Combine(contentDirectory, "world", "population.json"))
+                ? ContractSerializer.Deserialize<PopulationSettings>(File.ReadAllText(Path.Combine(contentDirectory, "world", "population.json")))
                 : null,
             Animals = LoadAnimals(contentDirectory, Ids(vocabularies, VocabularyKind.Biome), TextGuard.FromJson(File.ReadAllText(Path.Combine(contentDirectory, "safety", "rules.json")))),
             Appearance = LoadAppearance(
@@ -1091,10 +1097,11 @@ public sealed class ContentSet
         Required(vocabularies, kind).Entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
-    /// The milestones (B2598), if the file exists: known properties, rules and tech levels, unique ids, and exactly
-    /// one of made_with and rule per milestone.
+    /// The milestones (B2598), if the file exists: known properties, processes, events and tech levels, unique ids,
+    /// and exactly one of made_with, process and event per milestone (B3057: an event milestone never listens to
+    /// the milestone event itself).
     /// </summary>
-    private static MilestoneCatalog? LoadMilestones(string contentDirectory, HashSet<string> properties, HashSet<string> processes, IReadOnlyList<string> techLevels)
+    private static MilestoneCatalog? LoadMilestones(string contentDirectory, HashSet<string> properties, HashSet<string> processes, HashSet<string> events, IReadOnlyList<string> techLevels)
     {
         var path = Path.Combine(contentDirectory, "milestones", "catalog.json");
         if (!File.Exists(path))
@@ -1106,10 +1113,16 @@ public sealed class ContentSet
         var problems = new List<string>();
         foreach (var milestone in catalog.Milestones)
         {
-            var made = milestone.MadeWith is { Count: > 0 };
-            if (made == milestone.Process is not null)
+            var kinds = (milestone.MadeWith is { Count: > 0 } ? 1 : 0) + (milestone.Process is not null ? 1 : 0) + (milestone.Event is not null ? 1 : 0);
+            if (kinds != 1)
             {
-                problems.Add($"'{milestone.Id}' needs exactly one of made_with and process");
+                problems.Add($"'{milestone.Id}' needs exactly one of made_with, process and event");
+            }
+
+            // Review GW1 #661: built and combined go to the made-thing milestones and would never reach an event milestone.
+            if (milestone.Event is { } kind && (!events.Contains(kind) || kind is MilestoneSystem.MilestoneReached or InventionSystem.Built or Inhabitants.InhabitantsSystem.Combined))
+            {
+                problems.Add($"'{milestone.Id}' names unknown or own event '{kind}'");
             }
 
             problems.AddRange((milestone.MadeWith ?? []).Where(p => !properties.Contains(p)).Select(p => $"'{milestone.Id}' names unknown property '{p}'"));

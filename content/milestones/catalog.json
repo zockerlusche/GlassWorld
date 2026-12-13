@@ -14,6 +14,8 @@
     { "id": "first_melting", "text_key": "msg.milestone.first_melting", "process": "melt", "raises_tech_level": "smelting" },
     { "id": "first_binding", "text_key": "msg.milestone.first_binding", "process": "bind" },
     { "id": "first_metal", "text_key": "msg.milestone.first_metal", "made_with": ["metallic"] },
-    { "id": "first_metal_blade", "text_key": "msg.milestone.first_metal_blade", "made_with": ["metallic", "sharp"] }
+    { "id": "first_metal_blade", "text_key": "msg.milestone.first_metal_blade", "made_with": ["metallic", "sharp"] },
+    { "id": "first_word", "text_key": "msg.milestone.first_word", "event": "word_heard" },
+    { "id": "first_child", "text_key": "msg.milestone.first_child", "event": "born" }
   ]
 }

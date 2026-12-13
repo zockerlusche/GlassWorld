@@ -1652,7 +1652,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         if (timingNow.Gradual)
         {
             // B2681: the effects work while the action lasts, an equal share every tick (sleep rises while sleeping).
-            foreach (var share in _actions.Applying(activity.Action, target?.TypeId).SelectMany(r => r.Effects))
+            foreach (var share in Present(world, _actions.Applying(activity.Action, target?.TypeId), target).SelectMany(r => r.Effects))
             {
                 Apply(inhabitant, share, share.Delta / timingNow.DurationTicks);
             }
@@ -2400,13 +2400,28 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     private static double Distance(Position a, Position b) => Math.Sqrt(((b.X - a.X) * (b.X - a.X)) + ((b.Z - a.Z) * (b.Z - a.Z)));
 
     /// <summary>
+    /// A1380 N4: the effect rules whose required property the target has right now (<see cref="Lacks"/>: a spring that ran
+    /// dry lacks its water, wet fuel its burning) - the others bring nothing this time. All of them without the hook.
+    /// </summary>
+    private IReadOnlyList<EffectRule> Present(World world, IReadOnlyList<EffectRule> applying, WorldObject? target)
+    {
+        if (Lacks is not { } lacks || target is null || applying.Count == 0)
+        {
+            return applying;
+        }
+
+        var present = applying.Where(r => r.RequiresProperty is not { } property || !lacks(world, target, property)).ToList();
+        return present.Count == applying.Count ? applying : present;
+    }
+
+    /// <summary>
     /// Applies the action's effects; true if a need, a mood or the will to live changed (by at least the data's min_effect) or the target was used up.
     /// With <paramref name="effectsDone"/> (a gradual action, B2681) the effects were applied while it lasted; it counts as
     /// changed when they are large enough to be an effect at all.
     /// </summary>
     private bool Finish(World world, Inhabitant inhabitant, Activity activity, WorldObject? target, bool effectsDone = false)
     {
-        var applying = _actions.Applying(activity.Action, target?.TypeId);
+        var applying = Present(world, _actions.Applying(activity.Action, target?.TypeId), target);
         var changed = false;
         var least = Math.Max(_brain.Weights.Repetition?.MinEffect ?? 0, double.Epsilon);
         foreach (var effect in applying.SelectMany(r => r.Effects))
