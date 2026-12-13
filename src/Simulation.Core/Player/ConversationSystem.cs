@@ -539,6 +539,7 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
         Praise(world, inhabitant, response, outcome);
         TakeNaming(world, inhabitant, open.PointedAt, response, outcome);
         TakeTip(world, inhabitant, response, outcome);
+        TakeTipIdea(world, inhabitant, response, outcome);
         switch (outcome)
         {
             case OutcomeChangeOutcome.Reply:
@@ -678,6 +679,63 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
 
     /// <summary>Whether an id is a property of the vocabulary (set by the host from the object catalog; null = any).</summary>
     public Func<string, bool>? PropertyKnown { get; set; }
+
+    /// <summary>A1805: whether an id is an action of the vocabulary that exists in the world (not reserved; set by the host; null = any).</summary>
+    public Func<string, bool>? ActionKnown { get; set; }
+
+    /// <summary>Voice kind (vocabulary voice_kind): the player suggests something to try (A1805).</summary>
+    public const string IdeaKind = "idea";
+
+    /// <summary>Event (A1805): a tip of the voice became an idea (detail = action|thing|target|expected).</summary>
+    public const string VoiceIdea = "voice_idea";
+
+    /// <summary>
+    /// A1805 (B2830 points 2-5): what the player suggests to try becomes an idea of the inhabitant on the normal way -
+    /// nothing is given (B2741). The core checks it as A1797: understood (reply or gesture); the action one of the
+    /// world's; the thing (and a second thing, if any) one it sees or knows something about - what is foreign to its
+    /// world falls out; the expected property one of the vocabulary. The idea is rooted in the voice and its things;
+    /// it starts as strong as a tip is believed (the data's rule over trust, awe and fear) and ripens like every
+    /// idea - the inhabitant tries it only then, and how it goes moves its trust (InventionSystem, voice_tested).
+    /// </summary>
+    private void TakeTipIdea(World world, Inhabitant inhabitant, ConversationResponse response, OutcomeChangeOutcome outcome)
+    {
+        if (_settings.Tip is not { } rule || response.Voice is not { Kind: IdeaKind, TipIdea: { } tip }
+            || outcome is not (OutcomeChangeOutcome.Reply or OutcomeChangeOutcome.Gesture)
+            || ActionKnown?.Invoke(tip.Action) == false
+            || PropertyKnown?.Invoke(tip.Expected) == false
+            || !Familiar(tip.Thing) || (tip.Target is { } other && !Familiar(other)))
+        {
+            return;
+        }
+
+        bool Familiar(string type) =>
+            inhabitant.Beliefs.About(type).Any() || _decisions.PerceivedTypes(inhabitant).Contains(type, StringComparer.Ordinal);
+
+        var start = new Relation(_knowledge.RelationshipStart.Affection, _knowledge.RelationshipStart.Trust, _knowledge.RelationshipStart.Respect);
+        var relation = inhabitant.Relationships.Get(PlayerId, start);
+        var strength = Math.Clamp(rule.Base + (rule.Trust * relation.Trust) + (rule.Awe * relation.Respect) + (rule.Fear * MemoryOf(inhabitant.Id).Fear), 0, rule.Max);
+        if (strength <= 0)
+        {
+            return;
+        }
+
+        List<IdeaRoot> roots = [new(IdeaRootKinds.Type, tip.Thing)];
+        if (tip.Target is { } second && second != tip.Thing)
+        {
+            roots.Add(new(IdeaRootKinds.Type, second));
+        }
+
+        roots.Add(new(IdeaRootKinds.Voice, PlayerId));
+        var text = tip.Target is { } with
+            ? $"What if I {tip.Action} the {tip.Thing} with the {with}? It might become {tip.Expected} (the voice said so)."
+            : $"What if I {tip.Action} the {tip.Thing}? It might become {tip.Expected} (the voice said so).";
+        var max = _knowledge.Review?.MaxIdeas ?? 8;
+        var idea = inhabitant.Ideas.Take(null, text, roots, world.Tick, strength, 0, max);
+        _inhabitants.Report(new WorldEvent(VoiceIdea, world.Tick, inhabitant.Id, tip.Action, idea.Id)
+        {
+            Detail = string.Join('|', tip.Action, tip.Thing, tip.Target ?? string.Empty, tip.Expected),
+        });
+    }
 
     /// <summary>
     /// A1536 (B6 R20, B2830): what the player says a thing is like becomes a weak belief with the source voice. The core

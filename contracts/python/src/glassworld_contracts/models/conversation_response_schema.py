@@ -37,6 +37,31 @@ class VoiceTip(BaseModel):
     value: bool
 
 
+class VoiceTipIdea(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    action: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    thing: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    target: common_schema.VocabId | None
+    expected: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+
+
 class VoiceNaming(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -63,6 +88,10 @@ class VoiceClass(BaseModel):
     tip: VoiceTip | None = Field(
         None,
         description='A1536 (B6 R20, B2830): only with kind tip - what the player says a thing IS, in the fixed form of a belief: a plain type id of speaker.sees or speaker.knowledge, a property of the vocabulary, true or false. The core checks it and makes it a weak belief with the source voice.',
+    )
+    tip_idea: VoiceTipIdea | None = Field(
+        None,
+        description='A1805 (B2830 points 2-5): only with kind idea - what the player suggests the inhabitant could try, in the fixed form of an assumption: an action of the vocabulary, the thing (a plain type id of speaker.sees or speaker.knowledge), an optional second thing (target) and the property the player expects. The core checks it as A1797 (the things known or seen, the action allowed) and makes it an idea on the normal way, rooted in the voice - a tip gives nothing; the inhabitant tries it only when the idea ripens, and how it goes moves its trust in the voice.',
     )
     naming: VoiceNaming | None = Field(
         None,

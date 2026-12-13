@@ -85,6 +85,8 @@ def output_schema(
     expressions: list[str],
     voice_kinds: list[str] | None = None,
     seen_names: list[str] | None = None,
+    properties: list[str] | None = None,
+    actions: list[str] | None = None,
 ) -> dict[str, Any]:
     schema = _base_schema(expressions)
     if voice_kinds:
@@ -95,22 +97,38 @@ def output_schema(
             else {"type": "null"}
         )
         schema["required"] = [*schema["required"], "voice"]
+        fields: dict[str, Any] = {
+            "kind": {"type": "string", "enum": voice_kinds},
+            "thing": thing,
+            "word": {
+                "anyOf": [
+                    {"type": "string", "minLength": 1, "maxLength": VOICE_WORD_MAX},
+                    {"type": "null"},
+                ]
+            },
+        }
+        # A1805 (B2830): a tip (what a thing IS) and a suggestion (what to try) in the fixed form.
+        if properties and {"tip", "idea"} & set(voice_kinds):
+            fields["property"] = _one_of(properties)
+            fields["value"] = {"anyOf": [{"type": "boolean"}, {"type": "null"}]}
+            fields["action"] = _one_of(actions or [])
+            fields["target"] = thing
+            fields["expected"] = _one_of(properties)
         schema["properties"]["voice"] = {
             "type": "object",
             "additionalProperties": False,
-            "required": ["kind", "thing", "word"],
-            "properties": {
-                "kind": {"type": "string", "enum": voice_kinds},
-                "thing": thing,
-                "word": {
-                    "anyOf": [
-                        {"type": "string", "minLength": 1, "maxLength": VOICE_WORD_MAX},
-                        {"type": "null"},
-                    ]
-                },
-            },
+            "required": list(fields),
+            "properties": fields,
         }
     return schema
+
+
+def _one_of(words: list[str]) -> dict[str, Any]:
+    return (
+        {"anyOf": [{"type": "string", "enum": words}, {"type": "null"}]}
+        if words
+        else {"type": "null"}
+    )
 
 
 def _base_schema(expressions: list[str]) -> dict[str, Any]:
@@ -387,6 +405,8 @@ def checked_voice(
         return None
     if kind == "praise":
         return {"kind": "praise", "naming": None}
+    if kind in ("tip", "idea"):
+        return _tip(voice, kind, names)
     word = voice.get("word")
     if not isinstance(word, str):
         return None
@@ -408,6 +428,31 @@ def checked_voice(
     ):
         return None
     return {"kind": "naming", "naming": {"type": type_id, "word": word}}
+
+
+def _tip(voice: dict[str, Any], kind: str, names: dict[str, str]) -> dict[str, Any] | None:
+    """A1805 (B2830): a tip or a suggestion in the fixed form - things the speaker sees (by their
+    names under 'What you see'), words of the vocabulary (the schema allowed only those). Anything
+    missing drops it; the core checks again (A1797) and decides what follows."""
+    thing = names.get(str(voice.get("thing") or ""))
+    if thing is None:
+        return None
+    if kind == "tip":
+        prop, value = voice.get("property"), voice.get("value")
+        if not isinstance(prop, str) or not isinstance(value, bool):
+            return None
+        return {"kind": "tip", "tip": {"type": thing, "property": prop, "value": value}}
+    action, expected = voice.get("action"), voice.get("expected")
+    if not isinstance(action, str) or not isinstance(expected, str):
+        return None
+    raw_target: object = voice.get("target")
+    target = names.get(str(raw_target)) if raw_target else None
+    if raw_target and target is None:
+        return None
+    return {
+        "kind": "idea",
+        "tip_idea": {"action": action, "thing": thing, "target": target, "expected": expected},
+    }
 
 
 def grounding_check(
@@ -458,6 +503,7 @@ class OllamaConversation:
         texts: TextCatalog | None = None,
         names: tuple[str, ...] = (),
         voice_kinds: tuple[str, ...] = (),
+        tip_words: tuple[list[str], list[str]] | None = None,
     ) -> None:
         self._client, self._queue, self._template = client, queue, template
         self._settings, self._log, self._guard = settings, log, guard
@@ -467,11 +513,19 @@ class OllamaConversation:
         self._names = names
         # v6 (A1538): the voice's text is classified when the prompt asks for it.
         self._voice = voice_kinds if template.settings.get("voice") is True else ()
+        # A1805: the property and action words a tip or suggestion may use (vocabulary).
+        self._properties, self._actions = tip_words or ([], [])
 
     async def answer(self, request: ConversationRequest, deadline: float) -> ConversationResponse:
         seen = seen_names(request, self._texts, self._template.settings) if self._voice else {}
+        sent = voice_sent(self._template)
+        tips = {"tip", "idea"} & set(sent)
         schema = output_schema(
-            sorted(self._expressions), list(self._voice) or None, sorted(seen) or None
+            sorted(self._expressions),
+            list(self._voice) or None,
+            sorted(seen) or None,
+            self._properties if tips else None,
+            self._actions if tips else None,
         )
         rendered = self._template.render(
             values(request, self._template, self._expressions, self._texts)

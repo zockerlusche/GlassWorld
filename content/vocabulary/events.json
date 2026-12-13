@@ -195,6 +195,10 @@
       "description": "An inhabitant took what the player's voice said about a thing as a weak belief (B6 R20, A1536; target = the type, Detail = property|value)."
     },
     {
+      "id": "voice_idea",
+      "description": "A1805 (B2830): a tip of the voice became an idea of the inhabitant (Detail = action|thing|target|expected; target may be empty). Nothing is given - it is tried only when it ripens."
+    },
+    {
       "id": "object_moved",
       "description": "The player's hand moved a thing (B6 R22, A1539; target = the thing, Detail = its type). Inhabitants may notice it."
     },

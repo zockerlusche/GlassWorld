@@ -1422,6 +1422,7 @@ def _build_conversation(
                 Vocabulary.load(settings.content_dir / "vocabulary").ids("voice_kind")
             ),
         )
+    vocabulary = Vocabulary.load(settings.content_dir / "vocabulary")
     return OllamaConversation(
         client=ollama,
         queue=queue,
@@ -1435,7 +1436,9 @@ def _build_conversation(
         texts=texts,
         names=load_names(settings.content_dir),  # W1737: names are no invented things
         # A1538: what the voice's text is, from the vocabulary (only a v6 prompt asks for it)
-        voice_kinds=tuple(Vocabulary.load(settings.content_dir / "vocabulary").ids("voice_kind")),
+        voice_kinds=tuple(vocabulary.ids("voice_kind")),
+        # A1805: what a tip or a suggestion may name (properties, actions of the world)
+        tip_words=(vocabulary.ids("property"), vocabulary.general_ids("action")),
     )
 
 

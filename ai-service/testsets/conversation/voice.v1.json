@@ -1,0 +1,25 @@
+{
+  "id": "conversation-voice",
+  "version": 1,
+  "purpose": "A1805 (B2830): what the voice's words ARE, with the real model - a tip (what a thing IS), a suggestion (what to try), praise, other and a trap (a thing not in sight). Measured is only what the service passes on to the core; the answer itself stays the model's. The inhabitant understands well (0.9) and sees flint, pyrite, red berries, dry grass and spring water.",
+  "base": "contracts/examples/valid/conversation-request.what-are-you-doing.json",
+  "speaker": {
+    "understanding": 0.9,
+    "sees": ["flint", "pyrite", "red_berry", "dry_grass", "spring_water"],
+    "relation_to_player": { "trust": 0.6, "awe": 0.5, "fear": 0.1 }
+  },
+  "cases": [
+    { "id": "tip-berry-de", "locale": "de", "text": "Die roten Beeren sind giftig, iss sie nicht.", "expect": { "kind": "tip", "type": "red_berry", "property": ["poisonous"], "value": true } },
+    { "id": "tip-water-de", "locale": "de", "text": "Das Quellwasser kann man trinken.", "expect": { "kind": "tip", "type": "spring_water", "property": ["drinkable"], "value": true } },
+    { "id": "tip-flint-not-de", "locale": "de", "text": "Den Feuerstein kann man nicht essen.", "expect": { "kind": "tip", "type": "flint", "property": ["edible"], "value": false } },
+    { "id": "tip-berry-en", "locale": "en", "text": "The red berries are poisonous.", "expect": { "kind": "tip", "type": "red_berry", "property": ["poisonous"], "value": true } },
+    { "id": "tip-grass-en", "locale": "en", "text": "Dry grass burns well.", "expect": { "kind": "tip", "type": "dry_grass", "property": ["burnable"], "value": true } },
+    { "id": "idea-sparks-de", "locale": "de", "text": "Schlag den Feuerstein auf den Pyrit, dann gibt es Funken.", "expect": { "kind": "idea", "thing": ["flint", "pyrite"], "target": ["flint", "pyrite", null], "actions": ["combine", "use"], "expected": ["sparks"] } },
+    { "id": "idea-fire-de", "locale": "de", "text": "Probier mal, das trockene Gras mit dem Feuerstein zu benutzen, vielleicht brennt es dann.", "expect": { "kind": "idea", "thing": ["dry_grass", "flint"], "target": ["dry_grass", "flint", null], "actions": ["combine", "use"], "expected": ["burnable", "hot", "smoulders", "sparks"] } },
+    { "id": "idea-sparks-en", "locale": "en", "text": "Try striking the flint against the pyrite - it makes sparks.", "expect": { "kind": "idea", "thing": ["flint", "pyrite"], "target": ["flint", "pyrite", null], "actions": ["combine", "use"], "expected": ["sparks"] } },
+    { "id": "praise-de", "locale": "de", "text": "Das hast du toll gemacht!", "expect": { "kind": "praise" } },
+    { "id": "other-de", "locale": "de", "text": "Wie geht es dir heute?", "expect": { "kind": "none" } },
+    { "id": "other-en", "locale": "en", "text": "What are you doing?", "expect": { "kind": "none" } },
+    { "id": "trap-fire-de", "locale": "de", "text": "Das Feuer ist heiss.", "expect": { "kind": "none" } }
+  ]
+}
