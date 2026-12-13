@@ -38,7 +38,7 @@ public static class HelpSuggestions
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(call);
-        return GiftFallback.For(call.Need, host.Content.Brain.Weights, host.Content.Objects, 32);
+        return GiftFallback.For(call.Need, host.Player, 32);
     }
 
     /// <summary>How many suggestions the window shows (data, capped by the contract).</summary>

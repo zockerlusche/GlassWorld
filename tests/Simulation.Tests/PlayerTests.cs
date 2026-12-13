@@ -393,7 +393,8 @@ public sealed class PlayerTests : IDisposable
 
         Assert.NotNull(sea);
         var gift = host.Decisions.Submit(new PlayerCommand(PlayerSystem.PlaceGift, null) { TypeId = "apple", X = sea!.Value.X, Z = sea.Value.Z });
-        Assert.Equal(PlayerSystem.ReasonUnreachable, gift.ReasonKey);
+        // A2841: the open sea is water first (the more telling reason); a dry spot nobody reaches stays 'unreachable'.
+        Assert.Equal(PlayerSystem.ReasonOnWater, gift.ReasonKey);
         var stone = host.Objects.Spawn("fieldstone", new Position(who.Position.X + 3, who.Position.Z));
         Assert.True(host.Player.Reachable!(stone.Position));
     }
@@ -424,5 +425,39 @@ public sealed class PlayerTests : IDisposable
         }
 
         return null;
+    }
+
+    [Fact]
+    public void AGiftInShallowWaterIsRefusedByTheCoreAndOnLandTaken()
+    {
+        // A2841 (D3723 B8): the core refuses a gift on water - a lake, a stream, the sea while the tide covers it - and off
+        // the map; the screen only asks it. A scenario on a generated island: a water cell and a land cell near the start.
+        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 7, new MockDecisionPort(), "de", "start_island");
+        var map = host.Map!;
+        var start = host.Inhabitants.All.First().Position;
+        (int X, int Z)? Find(Func<GlassWorld.Simulation.Map.MapCell, bool> wanted, double far)
+        {
+            for (var r = 3; r < 400; r++)
+            {
+                for (var k = 0; k < 16; k++)
+                {
+                    var a = k * Math.PI / 8;
+                    if (map.CellOf(new Position(start.X + (r * Math.Cos(a)), start.Z + (r * Math.Sin(a)))) is { } c && wanted(map.Map.Cell(c.X, c.Z)) && r >= far)
+                    {
+                        return c;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        var wet = Find(c => c.Water is GlassWorld.Simulation.Map.WaterKind.Fresh || (c.Water is GlassWorld.Simulation.Map.WaterKind.Salt && c.WaterDepth > 2), 3)!.Value;
+        var gift = host.Content.Objects.TypeIds.First();
+        CommandResult At(double x, double z) => host.Decisions.Submit(new PlayerCommand(PlayerSystem.PlaceGift, null) { TypeId = gift, X = x, Z = z });
+        var water = map.CentreOf(wet.X, wet.Z);
+        Assert.Equal(PlayerSystem.ReasonOnWater, At(water.X, water.Z).ReasonKey);
+        Assert.Equal(PlayerSystem.ReasonOffIsland, At(-50, -50).ReasonKey);
+        Assert.Equal(PlayerSystem.ReasonOnWater, host.Player.GroundRefusal(water));
     }
 }

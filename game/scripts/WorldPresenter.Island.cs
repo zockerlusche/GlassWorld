@@ -135,8 +135,8 @@ public partial class WorldPresenter
     /// null if it may (always null on the placeholder). The screen shows the reason and sends nothing.
     /// </summary>
     public string? GiftRefusal(Vector3 point) =>
-        Mode == WorldLookMode.Island && _host?.Map is { } map
-            ? GiftSpot.Refusal(map.Map, _cellM, point.X, point.Z, _ground(point.X, point.Z), _seaLevelM)
+        Mode == WorldLookMode.Island && _host is { } host
+            ? host.Player.GroundRefusal(new Simulation.Objects.Position(point.X, point.Z)) // A2841: the core's answer, with the tide
             : null;
 
     /// <summary>

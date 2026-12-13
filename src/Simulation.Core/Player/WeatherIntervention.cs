@@ -28,7 +28,8 @@ public sealed class WeatherIntervention
     /// <summary>Reason: the weather is already the chosen one (nothing to pay for).</summary>
     public const string ReasonUnchanged = "msg.command.weather_unchanged";
 
-    private const string Intervention = "weather";
+    /// <summary>The favour intervention of a weather wish (content/player/favor.json); the screen shows its cost.</summary>
+    public const string Intervention = "weather";
 
     private readonly WeatherSystem? _weather;
     private readonly PlayerSystem _player;

@@ -53,6 +53,12 @@ public sealed class PlayerSystem : IWorldSystem
     /// <summary>Reason: the thing cannot be moved by the hand (not movable, held, worn, not there - or an inhabitant).</summary>
     public const string ReasonNotMovable = "msg.command.not_movable";
 
+    /// <summary>A2841 (D3723 B8): the spot is water now (lake, stream, swamp, or the sea while the tide covers it).</summary>
+    public const string ReasonOnWater = "msg.gift.on_water";
+
+    /// <summary>A2841: the spot lies outside the island map.</summary>
+    public const string ReasonOffIsland = "msg.gift.off_island";
+
     /// <summary>Reason: the target lies farther than the hand reaches.</summary>
     public const string ReasonTooFar = "msg.command.too_far";
 
@@ -198,6 +204,11 @@ public sealed class PlayerSystem : IWorldSystem
             return new CommandResult(false, ReasonTooClose);
         }
 
+        if (GroundRefusal(new Position(x, z)) is { } ground)
+        {
+            return new CommandResult(false, ground);
+        }
+
         if (Reachable?.Invoke(new Position(x, z)) == false)
         {
             return new CommandResult(false, ReasonUnreachable);
@@ -227,6 +238,11 @@ public sealed class PlayerSystem : IWorldSystem
         }
 
         var to = new Position(x, z);
+        if (GroundRefusal(to) is { } ground)
+        {
+            return new CommandResult(false, ground);
+        }
+
         if (DistanceSquared(thing.Position, to) > hand.MaxMoveM * hand.MaxMoveM)
         {
             return new CommandResult(false, ReasonTooFar);
@@ -425,13 +441,54 @@ public sealed class PlayerSystem : IWorldSystem
     private bool ReallyMissing(Inhabitant inhabitant, string need)
     {
         var radius = _rules.MissingRadiusM;
-        return !_weights.Considerations
-            .Where(c => c.Need == need && c.TargetProperty is not null)
-            .Any(c => _objects.All.Any(o =>
-                DistanceSquared(inhabitant.Position, o.Position) <= radius * radius
-                && _objects.Catalog.HasProperty(o.TypeId, c.TargetProperty!)
-                && !c.AvoidProperties.Any(p => _objects.Catalog.HasProperty(o.TypeId, p))));
+        return !_objects.All.Any(o => DistanceSquared(inhabitant.Position, o.Position) <= radius * radius && Helps(need, o.TypeId));
     }
 
+    /// <summary>
+    /// A2841 (D3723 B11): whether a thing of this type truly helps a need - a consideration of the need names a property
+    /// it has, and it has none the consideration avoids (salt water for thirst). The world's catalog, inventions included;
+    /// the help suggestions ask this, so the screen and the core judge alike.
+    /// </summary>
+    public bool Helps(string need, string typeId) =>
+        _objects.Catalog.Contains(typeId) && _weights.Considerations.Any(c =>
+            c.Need == need && c.TargetProperty is not null
+            && _objects.Catalog.HasProperty(typeId, c.TargetProperty)
+            && !c.AvoidProperties.Any(p => _objects.Catalog.HasProperty(typeId, p)));
+
+    /// <summary>The type ids of the world's catalog that help a need (<see cref="Helps"/>), in catalog order.</summary>
+    public IEnumerable<string> HelpingTypes(string need) => (_objects.Catalog switch
+    {
+        WorldTypeCatalog world => world.TypeIds,
+        ObjectCatalog content => content.TypeIds,
+        _ => [],
+    }).Where(t => Helps(need, t));
+
+    /// <summary>
+    /// A2841 (D3723 B8): where nothing may be put - off the map, or on water unless the data allow it (with the tide: a sea
+    /// cell only while the tide covers it, as for the body). Null = the ground takes it (or the world has no map).
+    /// </summary>
+    public string? GroundRefusal(Position at) => GroundAt?.Invoke(at) switch
+    {
+        PlaceGround.OffMap => ReasonOffIsland,
+        PlaceGround.Water when _rules.OnWater != true => ReasonOnWater,
+        _ => null,
+    };
+
+    /// <summary>A2841: what lies at a spot now (set by the host from the map and the tide); null = no map.</summary>
+    public Func<Position, PlaceGround>? GroundAt { get; set; }
+
     private static double DistanceSquared(Position a, Position b) => ((a.X - b.X) * (a.X - b.X)) + ((a.Z - b.Z) * (a.Z - b.Z));
+}
+
+/// <summary>A2841: what lies at a spot for putting something there.</summary>
+public enum PlaceGround
+{
+    /// <summary>Dry land.</summary>
+    Land,
+
+    /// <summary>Water now (lake, stream, swamp, or the sea while the tide covers it).</summary>
+    Water,
+
+    /// <summary>Outside the island map.</summary>
+    OffMap,
 }
