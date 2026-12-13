@@ -17,6 +17,12 @@ public sealed partial class InhabitantsSystem
     public CombinationRuleSet? Combinations { get; set; }
 
     /// <summary>
+    /// A1533: the actor's level of a skill (inhabitant id, skill id; set by the host to the skill levels), for a rule whose
+    /// success depends on it (fire by friction); null = such a rule always works.
+    /// </summary>
+    public Func<string, string, double>? SkillLevel { get; set; }
+
+    /// <summary>
     /// What comes of things put together that no combination rule fits (B2687 K2: processing rules,
     /// the world's judged rules, a job for an unknown try); set by the host. Returns whether anything
     /// came of it. Null = nothing.
@@ -105,6 +111,17 @@ public sealed partial class InhabitantsSystem
         }
 
         var (rule, assignment) = matches[0];
+        if (rule.SuccessBySkill is { } success && SkillLevel is { } levelOf)
+        {
+            // A1533 (D711: fire by friction - long, dependent on skill): only a share of the tries works, by the actor's
+            // level; a failed try changes nothing. A roll of the seed, actor, things and tick: the same in a replay.
+            var chance = new Behaviour.Curve(success.PermilleByLevel).At(levelOf(inhabitant.Id, success.Skill)) / 1000.0;
+            if (TryRoll(world.Seed, inhabitant.Id + "|" + rule.Id + "|" + string.Join(",", things.Select(t => t.Id)), world.Tick) >= chance)
+            {
+                return false;
+            }
+        }
+
         foreach (var slot in rule.Consumes.Distinct().Order())
         {
             _objects.Remove(things[assignment[slot]].Id);
@@ -119,5 +136,19 @@ public sealed partial class InhabitantsSystem
         }
 
         return true;
+    }
+
+    /// <summary>A1533: a deterministic roll in [0, 1) from the seed, a key and the tick (FNV-1a, no random stream).</summary>
+    private static double TryRoll(ulong seed, string key, long tick)
+    {
+        var hash = 14695981039346656037UL ^ seed;
+        foreach (var c in key)
+        {
+            hash = (hash ^ c) * 1099511628211UL;
+        }
+
+        hash = (hash ^ (ulong)tick) * 1099511628211UL;
+        hash ^= hash >> 29;
+        return (hash % 1_000_000UL) / 1_000_000.0;
     }
 }

@@ -45,6 +45,51 @@ public sealed class CombineTests
         Assert.Equal(2, events.Count(e => e.Kind == InhabitantsSystem.Combined));
     }
 
+    [Theory]
+    [InlineData(1.0, 5, 25)]
+    [InlineData(0.0, 0, 4)]
+    public void FireByFrictionWorksOnlyOnSomeTriesAndMoreOftenForTheSkilled(double level, int least, int most)
+    {
+        // A1533 (D711 section 3, GWTL order #44348): wood on wood with dry tinder makes a fire - long and dependent on skill:
+        // a share of the tries works, by the actor's level of the rule's skill; a failed try uses nothing up.
+        var rule = ContractSerializer.Deserialize<CombinationRules>(File.ReadAllText(Path.Combine(ContentDirectory, "rules", "combinations.json")))
+            .Rules.Single(r => r.Id == "fire_by_friction");
+        Assert.Contains(Content.Value.InhabitantModel.Skills, sk => sk.Id == rule.SuccessBySkill!.Skill);
+        var (host, events) = World();
+        host.Inhabitants.SkillLevel = (_, _) => level;
+        var wood = host.Objects.Spawn("dry_wood", new Position(1, 0));
+        var stick = host.Objects.Spawn("driftwood", new Position(1.2, 0));
+        var fires = 0;
+        for (var tryNo = 0; tryNo < 40; tryNo++)
+        {
+            // Each try on its own: the repetition guard (W1696) would let a fruitless try rest - in the game the
+            // inhabitant tries again later; here the tries follow one another.
+            host.Inhabitants.Get(Actor).Resting.Clear();
+            host.Inhabitants.Get(Actor).Repeat = null;
+            var tinder = host.Objects.Spawn("dry_grass", new Position(1.4, 0));
+            host.Inhabitants.Get(Actor).Activity = new Activity(Combine, wood.Id, wood.Position, null, Partners: [stick.Id, tinder.Id]);
+            for (var i = 0; i < 2000 && host.Inhabitants.Get(Actor).Activity is { Action: Combine }; i++)
+            {
+                host.World.Run(1);
+            }
+
+            if (host.Objects.TryGet(tinder.Id, out _))
+            {
+                // Nothing came of it: the tinder is still there, and so is the wood.
+                host.Objects.Remove(tinder.Id);
+            }
+            else
+            {
+                fires++;
+            }
+
+            Assert.True(host.Objects.TryGet(wood.Id, out _) && host.Objects.TryGet(stick.Id, out _), "the wood is not used up");
+        }
+
+        Assert.True(fires >= least && fires <= most, $"fires {fires}; events: " + string.Join("; ", events.Take(12).Select(e => $"{e.Kind} {e.Action} {e.TargetType} {e.Detail} {e.Outcome}")));
+        Assert.Equal(fires, events.Count(e => e.Kind == InhabitantsSystem.Combined && e.Detail == "fire_by_friction"));
+    }
+
     [Fact]
     public void TheOrderOfTargetAndPartnerDoesNotMatter()
     {

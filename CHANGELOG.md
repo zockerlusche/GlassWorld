@@ -9,6 +9,7 @@ Each release gets its own section (version and date); until then changes collect
 
 ### Added
 
+- Fire by friction (A1533, D711 section 3, GWTL order #44348): wood on wood with dry tinder makes a fire - long and dependent on skill. New combination rule `fire_by_friction` (two pieces of wood, tinder; the tinder burns up) with `success_by_skill` (schema `combination-rules`): only a share of the tries works, by the actor's level of the rule's skill (inventing: 2 %, 12 % at half, 35 % at full level; placeholders); a failed try changes nothing. The spark from pyrite and flint stays the other way.
 - New world, 'Erweitert' (A1773 part 2, B2805): an animals control few/normal/many - a factor on every species' stock limit per biome, also for the running world (a loaded world takes it from its specification); the moisture shift names its biome in the data (`moisture_shifts: [{biome, permille}]`, review GWTL #634) instead of a fixed 'forest' in the code.
 - Feelings show by age (A2784, B2541): a child spins for joy at an invention (a hop clip comes with the animations D7) or sits down sadly, an elder claps calmly instead of raising the arms; adults as before (`look/expressions.json` `ages`, placeholders for the TL).
 - Weaving (A1533, D711 section 3: "Schnur weben -> Gewebe (isolierend)"): two cords (braided fibres, long-lasting) braided together make a fabric that insulates (`weave_cords`, 120 ticks, placeholder) - the stuff a warm invention is made of, as wool already is.
