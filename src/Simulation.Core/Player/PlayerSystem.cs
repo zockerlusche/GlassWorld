@@ -17,7 +17,16 @@ public sealed record HelpCall(string InhabitantId, string Need, long Tick);
 /// <param name="Favor">Current favour.</param>
 /// <param name="Attempts">Futile attempts per "inhabitant|need".</param>
 /// <param name="Open">Open calls for help.</param>
-public sealed record PlayerState(double Favor, IReadOnlyList<KeyValuePair<string, int>> Attempts, IReadOnlyList<HelpCall> Open);
+/// <param name="Given">B3057: gifts and things the hand moved that have not helped anyone yet (id, type), or null.</param>
+/// <param name="Helps">B3057: the player's helps within the window, oldest first, or null.</param>
+public sealed record PlayerState(double Favor, IReadOnlyList<KeyValuePair<string, int>> Attempts, IReadOnlyList<HelpCall> Open,
+    IReadOnlyList<KeyValuePair<string, string>>? Given = null, IReadOnlyList<PlayerHelp>? Helps = null);
+
+/// <summary>A help of the player that reached an inhabitant (B3057): a gift or a moved thing used for a need.</summary>
+/// <param name="InhabitantId">Who was helped.</param>
+/// <param name="Need">With which need (vocabulary id).</param>
+/// <param name="Tick">When.</param>
+public sealed record PlayerHelp(string InhabitantId, string Need, long Tick);
 
 /// <summary>
 /// The player's part of the world (B6 R8/R9, F5238, a world system):
@@ -30,6 +39,11 @@ public sealed record PlayerState(double Favor, IReadOnlyList<KeyValuePair<string
 /// help opens (event <see cref="HelpNeeded"/>). Otherwise the inhabitant is to search on.</item>
 /// <item>Gifts: the player places an object (command <see cref="PlaceGift"/>); it belongs to nobody,
 /// so any inhabitant may perceive and take it.</item>
+/// <item>B3057 (A2812): a gift or a thing the hand moved helps when an inhabitant's action on it for a need the
+/// routine searches for ends with an effect - counted once per thing (event <see cref="PlayerHelped"/>). Its trust
+/// and respect towards the player grow by the data's curve over that inhabitant's helps in the window (rare help
+/// works strongly, frequent help hardly), and frequent help with a need weakens the own search for it
+/// (<see cref="SearchFactor"/>, never 0). No faith value of its own; gift_rules.json <c>help</c>, left out = none.</item>
 /// </list>
 /// Rules and thresholds come from content/player/gift_rules.json; the code names no need or object.
 /// </summary>
@@ -37,6 +51,9 @@ public sealed class PlayerSystem : IWorldSystem
 {
     /// <summary>Event: a call for help opened (InhabitantId = who, Detail = need).</summary>
     public const string HelpNeeded = "help_needed";
+
+    /// <summary>Event: a gift or a moved thing helped an inhabitant (TargetId = the thing, Detail = the need; B3057).</summary>
+    public const string PlayerHelped = "player_helped";
 
     /// <summary>Event: the player placed a gift (TargetId = the new object, Detail = its type).</summary>
     public const string GiftPlaced = "gift_placed";
@@ -102,6 +119,9 @@ public sealed class PlayerSystem : IWorldSystem
     private readonly int _ticksPerHour;
     private readonly SortedDictionary<string, int> _attempts = new(StringComparer.Ordinal);
     private readonly List<HelpCall> _open = [];
+    private readonly SortedDictionary<string, string> _given = new(StringComparer.Ordinal);
+    private readonly List<PlayerHelp> _helps = [];
+    private long _now;
     private bool _started;
 
     /// <summary>Creates the system; favour starts at the middle start option until the world sets it.</summary>
@@ -123,6 +143,39 @@ public sealed class PlayerSystem : IWorldSystem
 
     /// <summary>Current favour (0..maximum).</summary>
     public double Favor { get; private set; }
+
+    /// <summary>
+    /// The relationship an inhabitant starts with towards the player before anything happened (the knowledge data's
+    /// start, set by the host); the help adds to it like the voice does (ConversationSystem.PlayerId).
+    /// </summary>
+    public Relation RelationStart { get; set; } = new(0.5, 0.5, 0.5);
+
+    /// <summary>The player's helps within the window, oldest first (B3057).</summary>
+    public IReadOnlyList<PlayerHelp> Helps => _helps;
+
+    /// <summary>
+    /// B3057 (A2812): the factor on an inhabitant's own search for a need - the data's search curve over the helps with
+    /// that need in the window; 1 without help data or help.
+    /// </summary>
+    public double SearchFactor(string inhabitantId, string need)
+    {
+        if (_rules.Help is not { } help || _helps.Count == 0)
+        {
+            return 1.0;
+        }
+
+        var window = WindowTicks(help);
+        var count = 0;
+        foreach (var h in _helps)
+        {
+            if (h.InhabitantId == inhabitantId && h.Need == need && _now - h.Tick < window)
+            {
+                count++;
+            }
+        }
+
+        return At(help.SearchCurve, count);
+    }
 
     /// <summary>Open calls for help, oldest first.</summary>
     public IReadOnlyList<HelpCall> Open => _open;
@@ -267,6 +320,11 @@ public sealed class PlayerSystem : IWorldSystem
         var id = command.ObjectId!;
         _objects.Move(id, new Position(command.X!.Value, command.Z!.Value));
         _objects.TryGet(id, out var moved);
+        if (moved is not null)
+        {
+            Give(id, moved.TypeId);
+        }
+
         _inhabitants.Report(new WorldEvent(ObjectMoved, world.Tick, string.Empty, null, id) { Detail = moved?.TypeId });
     }
 
@@ -283,6 +341,7 @@ public sealed class PlayerSystem : IWorldSystem
 
         Favor -= CostOf(GiftIntervention);
         var gift = _objects.Spawn(command.TypeId!, new Position(command.X!.Value, command.Z!.Value));
+        Give(gift.Id, gift.TypeId);
         _inhabitants.Report(new WorldEvent(GiftPlaced, world.Tick, string.Empty, null, gift.Id) { Detail = gift.TypeId });
     }
 
@@ -294,6 +353,8 @@ public sealed class PlayerSystem : IWorldSystem
         Favor = Math.Min(_favor.Maximum, Favor + (_favor.RegrowPerHour / _ticksPerHour));
         var expiry = (long)(_rules.SuggestionExpiryHours * _ticksPerHour);
         _open.RemoveAll(c => world.Tick - c.Tick >= expiry);
+        _now = world.Tick;
+        Helped(world);
 
         // Only searching counts as effort (search_actions of the data), not sleeping or resting.
         var finished = _inhabitants.Events
@@ -358,10 +419,26 @@ public sealed class PlayerSystem : IWorldSystem
         {
             hasher.Write(call.InhabitantId).Write(call.Need).Write(call.Tick);
         }
+
+        // B3057: only once the player gave something, so worlds without keep their hashes.
+        if (_given.Count > 0 || _helps.Count > 0)
+        {
+            hasher.Write("help").Write(_given.Count);
+            foreach (var (id, type) in _given)
+            {
+                hasher.Write(id).Write(type);
+            }
+
+            hasher.Write(_helps.Count);
+            foreach (var h in _helps)
+            {
+                hasher.Write(h.InhabitantId).Write(h.Need).Write(h.Tick);
+            }
+        }
     }
 
     /// <summary>The state to save.</summary>
-    public PlayerState Capture() => new(Favor, [.. _attempts], [.. _open]);
+    public PlayerState Capture() => new(Favor, [.. _attempts], [.. _open], _given.Count == 0 ? null : [.. _given], _helps.Count == 0 ? null : [.. _helps]);
 
     /// <summary>Restores a saved state (null = a save game from before the player system: defaults).</summary>
     public void Restore(PlayerState? state)
@@ -381,7 +458,79 @@ public sealed class PlayerSystem : IWorldSystem
 
         _open.Clear();
         _open.AddRange(state.Open);
+        _given.Clear();
+        foreach (var (id, type) in state.Given ?? [])
+        {
+            _given[id] = type;
+        }
+
+        _helps.Clear();
+        _helps.AddRange(state.Helps ?? []);
     }
+
+    /// <summary>B3057: remembers a thing the player put there, until it helped someone (only with help data).</summary>
+    private void Give(string id, string typeId)
+    {
+        if (_rules.Help is not null)
+        {
+            _given[id] = typeId;
+        }
+    }
+
+    /// <summary>
+    /// B3057 (A2812): the actions that ended this tick on a thing the player gave, with an effect, for a need the routine
+    /// searches for (data). Each thing helps once; trust and respect towards the player grow by the curve over the
+    /// inhabitant's helps before it in the window. Old helps leave the window.
+    /// </summary>
+    private void Helped(World world)
+    {
+        if (_rules.Help is not { } help)
+        {
+            return;
+        }
+
+        var window = WindowTicks(help);
+        _helps.RemoveAll(h => world.Tick - h.Tick >= window);
+        if (_given.Count == 0)
+        {
+            return;
+        }
+
+        // Collected first: the help is reported into the same list.
+        var finished = _inhabitants.Events.Where(e => e.Tick == world.Tick && e.Kind == InhabitantsSystem.ActionFinished).ToList();
+        foreach (var e in finished)
+        {
+            if (e.Action is not { } action
+                || e.TargetId is not { } id || !_given.TryGetValue(id, out _)
+                || e.Outcome is not { } outcome || ActionOutcomes.WithoutEffect(outcome)
+                || NeedOf(action) is not { } need
+                || _inhabitants.All.FirstOrDefault(i => i.Id == e.InhabitantId) is not { } inhabitant)
+            {
+                continue;
+            }
+
+            _given.Remove(id);
+            var before = _helps.Count(h => h.InhabitantId == inhabitant.Id);
+            _helps.Add(new PlayerHelp(inhabitant.Id, need, world.Tick));
+            var strength = At(help.Curve, before);
+            var r = inhabitant.Relationships.Get(ConversationSystem.PlayerId, RelationStart);
+            inhabitant.Relationships.Set(ConversationSystem.PlayerId, new Relation(
+                r.Affection,
+                Math.Clamp(r.Trust + (help.Trust * strength), 0, 1),
+                Math.Clamp(r.Respect + (help.Respect * strength), 0, 1)));
+            _inhabitants.Report(new WorldEvent(PlayerHelped, world.Tick, inhabitant.Id, action, id) { Detail = need });
+        }
+    }
+
+    /// <summary>The need an action serves where the routine searches for it (the first such consideration of the data), or null.</summary>
+    private string? NeedOf(string action) =>
+        _weights.Considerations.FirstOrDefault(c => c.Action == action && c.Need is not null && c.TargetProperty is not null && c.SearchAction is not null)?.Need;
+
+    private long WindowTicks(GiftHelpSettings help) => Math.Max(1, (long)Math.Round(help.WindowHours * _ticksPerHour));
+
+    /// <summary>The curve's value for a count; the last value holds beyond the end.</summary>
+    private static double At(ICollection<double> curve, int count) =>
+        curve.Count == 0 ? 1.0 : curve.ElementAt(Math.Min(count, curve.Count - 1));
 
     /// <summary>Whether a call for help of the inhabitant for the need is open.</summary>
     private bool HasCall(string inhabitantId, string need)
