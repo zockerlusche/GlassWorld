@@ -22,10 +22,10 @@ from jsonschema import Draft202012Validator
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.grounding import (
     checks_nouns,
+    general_words,
     judged_things,
     noun_list,
     request_words,
-    settings_words,
     unknown_nouns,
 )
 from glassworld_ai.jobs import JobFailedError, JobOutcome
@@ -154,7 +154,7 @@ class Checks:
         self._world: set[str] | None = set()
         if checks_nouns(settings, locale):
             # Besides the general words: the day's own lines and the names it was given.
-            general = set(settings_words(settings, "general_words", locale))
+            general = set(general_words(settings, locale, texts))
             for entry in payload.entries:
                 general |= set(base_line(entry, texts, locale).replace(".", " ").split())
             general |= {word for label in _labels(payload) for word in label.split()}

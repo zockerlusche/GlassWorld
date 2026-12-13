@@ -221,6 +221,25 @@ def settings_words(settings: dict[str, Any], key: str, locale: str) -> list[str]
     return [str(w) for w in cast(dict[str, list[Any]], lists).get(locale, [])]
 
 
+def general_words(settings: dict[str, Any], locale: str, texts: TextCatalog | None) -> list[str]:
+    """The general words a prompt's noun check accepts. A2842: a prompt with
+    grounding.general_words_shared gets the shared list (content/language/general_words.json)
+    before its own words, and - for a language judged by a noun list - the base form the check
+    compares each word by ('does' is judged as 'doe'), derived here instead of listed. A prompt
+    without the flag keeps exactly its own list (released versions behave as before)."""
+    own = settings_words(settings, "general_words", locale)
+    raw: object = settings.get("grounding", {})
+    table = cast(dict[str, Any], raw) if isinstance(raw, dict) else {}
+    if table.get("general_words_shared") is not True:
+        return own
+    shared = list(texts.shared_words.get(locale, ())) if texts is not None else []
+    words = list(dict.fromkeys([*shared, *own]))
+    nouns = noun_list(texts, locale)
+    if nouns is not None:
+        words += [b for b in dict.fromkeys(nouns.base(w) for w in words) if b not in words]
+    return words
+
+
 def noun_list(texts: TextCatalog | None, locale: str) -> NounList | None:
     """A1818: the noun list for judging a language without capitalised nouns (English)."""
     return texts.nouns(locale) if texts is not None else None

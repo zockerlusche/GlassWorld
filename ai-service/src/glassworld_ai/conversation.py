@@ -23,9 +23,9 @@ from jsonschema import Draft202012Validator
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.grounding import (
     checks_nouns,
+    general_words,
     known_words,
     noun_list,
-    settings_words,
     spoken_names,
     unknown_nouns,
 )
@@ -421,9 +421,7 @@ def grounding_check(
     locale = plain_id(request.display_locale)
     if template.version < 3 or not checks_nouns(settings, locale):
         return None
-    words = known_words(
-        request, texts, locale, names, settings_words(settings, "general_words", locale)
-    )
+    words = known_words(request, texts, locale, names, general_words(settings, locale, texts))
     nouns = noun_list(texts, locale)
     return lambda reply: unknown_nouns(reply, words, nouns=nouns)
 
