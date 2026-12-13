@@ -10,6 +10,19 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import common_schema
 
 
+class GrowsThrough(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    type: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    at_permille: int = Field(..., ge=1, le=999)
+
+
 class ObjectParams(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -37,6 +50,10 @@ class ObjectParams(BaseModel):
         description='Radius of the shade-casting part, in centimetres (B5-2, D634 R29).',
         ge=0,
         le=2000,
+    )
+    grows_through: GrowsThrough | None = Field(
+        None,
+        description='A1380 (R14, GWTL #47968 B): a thing that grows back at its place goes through this stage first - at at_permille of its regrow time the stage type stands there (a felled tree: stump -> young tree -> tree); when it is fully grown the stage goes like the remains. Omitted = it grows back at once.',
     )
     leaves_behind: str | None = Field(
         None,
