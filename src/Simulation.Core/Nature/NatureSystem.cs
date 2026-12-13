@@ -112,6 +112,50 @@ public sealed class NatureSystem : IWorldSystem, IOptionalWorldState
         return dryTakts * _taktTicks >= (long)yield.DryAfterHours * _ticksPerHour;
     }
 
+    /// <summary>
+    /// A1380 N4 (R11: ice only in frost; GWTL #47750: a state only): whether still water carries ice now - after the data's
+    /// frost takts in a row, until as many takts in a row without frost as the data say for the thaw. Walking back over the
+    /// closed takts of the frost series: the newer of the two runs decides. A pure function of the series (no state of its
+    /// own, the same in a run, a replay and a loaded game); false without the data or without influences.
+    /// </summary>
+    public bool IceOnStillWater(long now)
+    {
+        if (_data.Ice is not { } ice || _frost.Count < 2)
+        {
+            return false;
+        }
+
+        // The closed takts are 1 .. Count-1 (index k holds the frost takts before takt base + k).
+        int frostRun = 0, openRun = 0;
+        var last = Math.Min(_frost.Count - 1, (int)((now / _taktTicks) - _baseTakt));
+        for (var k = last; k >= 1 && last - k < MostIceTakts; k--)
+        {
+            if (_frost[k] - _frost[k - 1] > 0)
+            {
+                frostRun++;
+                openRun = 0;
+                if (frostRun >= ice.AfterFrostTakts)
+                {
+                    return true;
+                }
+            }
+            else
+            {
+                openRun++;
+                frostRun = 0;
+                if (openRun >= ice.ThawTakts)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    // A1380 N4: how far back the ice looks at most (a winter of short frosts and thaws that never decide).
+    private const int MostIceTakts = 24 * 400;
+
     /// <summary>A1380 N4: whether drinking places beside a lake keep their water (the data's lake_edges_last).</summary>
     public bool LakeEdgesLast => _data.WaterYield?.LakeEdgesLast == true;
 
