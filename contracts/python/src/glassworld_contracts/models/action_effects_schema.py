@@ -4,11 +4,26 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import common_schema
+
+type DurationByLevelItemItem = Annotated[float, Field(..., ge=0.0, le=5000.0)]
+
+
+type DurationByLevelItem = Annotated[
+    list[DurationByLevelItemItem], Field(..., max_length=2, min_length=2)
+]
+
+
+type ChanceByLevelItemItem = Annotated[float, Field(..., ge=0.0, le=1000.0)]
+
+
+type ChanceByLevelItem = Annotated[
+    list[ChanceByLevelItemItem], Field(..., max_length=2, min_length=2)
+]
 
 
 class Destination(StrEnum):
@@ -61,6 +76,24 @@ class ActionTiming(BaseModel):
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
     duration_minutes: int = Field(..., ge=1, le=1440)
+    skill: str | None = Field(
+        None,
+        description='A1384 (B5 R18): the skill whose level shapes this action - with duration_by_level and/or chance_by_level. Omitted = the level does not matter.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    duration_by_level: list[DurationByLevelItem] | None = Field(
+        None,
+        description='A1384 (R18): points [skill level, permille of duration_minutes], linear in between, constant outside - the skilled are quicker. Needs skill.',
+        max_length=16,
+        min_length=1,
+    )
+    chance_by_level: list[ChanceByLevelItem] | None = Field(
+        None,
+        description="A1384 (R18): points [skill level, permille] - the share of tries that work (a roll of the seed, the actor, the action, the target and the tick); a failed try brings none of the action's effects. Same curve form as success_by_skill of the combination rules. Needs skill.",
+        max_length=16,
+        min_length=1,
+    )
     reach_m: float = Field(
         ...,
         description='Distance to the target at which the action can start.',

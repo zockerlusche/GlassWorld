@@ -1637,7 +1637,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 _objects.Move(target.Id, inhabitant.Position);
             }
 
-            inhabitant.Activity = activity with { RemainingTicks = timing.DurationTicks, Route = null };
+            inhabitant.Activity = activity with { RemainingTicks = SkilledDuration(inhabitant, activity.Action, timing.DurationTicks), Route = null };
             Report(new WorldEvent(ActionStarted, world.Tick, inhabitant.Id, activity.Action, activity.TargetId)
             {
                 TargetType = target?.TypeId,
@@ -2399,6 +2399,39 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
     private static double Distance(Position a, Position b) => Math.Sqrt(((b.X - a.X) * (b.X - a.X)) + ((b.Z - a.Z) * (b.Z - a.Z)));
 
+    /// <summary>A1384 (R18): the duration of an action by the actor's skill level (the data's table; as it is without one).</summary>
+    private long SkilledDuration(Inhabitant inhabitant, string action, long ticks)
+    {
+        if (_actions.Skilled(action) is not { Duration: { } curve } skilled || SkillLevel is not { } levelOf)
+        {
+            return ticks;
+        }
+
+        return Math.Max(1, (long)Math.Round(ticks * curve.At(levelOf(inhabitant.Id, skilled.Skill)) / 1000.0, MidpointRounding.AwayFromZero));
+    }
+
+    /// <summary>
+    /// A1384 (R18): whether the try worked - the skill table's chance at the actor's level against a roll of the seed, the
+    /// actor, the action, the target and the tick (no random stream: the same in a replay and after a load). True without one.
+    /// </summary>
+    private bool Worked(World world, Inhabitant inhabitant, Activity activity)
+    {
+        if (_actions.Skilled(activity.Action) is not { Chance: { } curve } skilled || SkillLevel is not { } levelOf)
+        {
+            return true;
+        }
+
+        var hash = 14695981039346656037UL ^ world.Seed;
+        foreach (var c in inhabitant.Id + "|" + activity.Action + "|" + activity.TargetId)
+        {
+            hash = (hash ^ c) * 1099511628211UL;
+        }
+
+        hash = (hash ^ (ulong)world.Tick) * 1099511628211UL;
+        hash ^= hash >> 29;
+        return (hash % 1_000_000UL) / 1000.0 < curve.At(levelOf(inhabitant.Id, skilled.Skill));
+    }
+
     /// <summary>
     /// A1380 N4: the effect rules whose required property the target has right now (<see cref="Lacks"/>: a spring that ran
     /// dry lacks its water, wet fuel its burning) - the others bring nothing this time. All of them without the hook.
@@ -2421,7 +2454,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// </summary>
     private bool Finish(World world, Inhabitant inhabitant, Activity activity, WorldObject? target, bool effectsDone = false)
     {
-        var applying = Present(world, _actions.Applying(activity.Action, target?.TypeId), target);
+        // A1384 (R18): a try that did not work (the skill table's chance) brings none of the action's effects.
+        var applying = Worked(world, inhabitant, activity) ? Present(world, _actions.Applying(activity.Action, target?.TypeId), target) : [];
         var changed = false;
         var least = Math.Max(_brain.Weights.Repetition?.MinEffect ?? 0, double.Epsilon);
         foreach (var effect in applying.SelectMany(r => r.Effects))

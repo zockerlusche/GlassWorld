@@ -33,14 +33,25 @@ public sealed class ActionRules
     private readonly FrozenDictionary<string, EffectRule[]> _rules;
     private readonly FrozenDictionary<string, EventEffect[]> _eventEffects;
     private readonly ITypeTruth _catalog;
+    private readonly FrozenDictionary<string, SkilledAction> _skilled;
 
-    private ActionRules(FrozenDictionary<string, ActionTimingInfo> timing, FrozenDictionary<string, EffectRule[]> rules, FrozenDictionary<string, EventEffect[]> eventEffects, ITypeTruth catalog)
+    private ActionRules(FrozenDictionary<string, ActionTimingInfo> timing, FrozenDictionary<string, EffectRule[]> rules, FrozenDictionary<string, EventEffect[]> eventEffects, ITypeTruth catalog, FrozenDictionary<string, SkilledAction>? skilled = null)
     {
         _timing = timing;
         _rules = rules;
         _eventEffects = eventEffects;
         _catalog = catalog;
+        _skilled = skilled ?? FrozenDictionary<string, SkilledAction>.Empty;
     }
+
+    /// <summary>A1384 (R18): how the actor's skill level shapes an action - duration and share of tries that work.</summary>
+    /// <param name="Skill">The skill.</param>
+    /// <param name="Duration">Permille of the duration by level, or null.</param>
+    /// <param name="Chance">Permille of tries that work by level, or null.</param>
+    public sealed record SkilledAction(string Skill, Curve? Duration, Curve? Chance);
+
+    /// <summary>A1384 (R18): the skill table of an action, or null when the level does not matter for it.</summary>
+    public SkilledAction? Skilled(string action) => _skilled.TryGetValue(action, out var skilled) ? skilled : null;
 
     /// <summary>Actions that have timing data.</summary>
     public IEnumerable<string> Actions => _timing.Keys.Order(StringComparer.Ordinal);
@@ -65,8 +76,15 @@ public sealed class ActionRules
         var actionIds = actions.Entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
         var all = files.ToList();
         var timing = new Dictionary<string, ActionTimingInfo>(StringComparer.Ordinal);
+        var skilled = new Dictionary<string, SkilledAction>(StringComparer.Ordinal);
         foreach (var t in all.SelectMany(f => f.Actions))
         {
+            Require(t.Skill is not null || (t.DurationByLevel is null && t.ChanceByLevel is null), $"action '{t.Action}' has a table by level but no skill");
+            if (t.Skill is { } skill && (t.DurationByLevel is not null || t.ChanceByLevel is not null))
+            {
+                skilled[t.Action] = new SkilledAction(skill, t.DurationByLevel is { } d ? new Curve(d) : null, t.ChanceByLevel is { } c ? new Curve(c) : null);
+            }
+
             Require(actionIds.Contains(t.Action), $"timing for unknown action '{t.Action}'");
             Require(
                 t.Destination != ActionTimingDestination.Frontier || actions.Entries.First(e => e.Id == t.Action).Target is null or VocabularyEntryTarget.None,
@@ -112,7 +130,7 @@ public sealed class ActionRules
         var eventEffects = all.SelectMany(f => f.EventEffects ?? [])
             .GroupBy(e => e.Event, StringComparer.Ordinal)
             .ToFrozenDictionary(g => g.Key, g => g.ToArray(), StringComparer.Ordinal);
-        return new ActionRules(timing.ToFrozenDictionary(StringComparer.Ordinal), rules, eventEffects, catalog);
+        return new ActionRules(timing.ToFrozenDictionary(StringComparer.Ordinal), rules, eventEffects, catalog, skilled.ToFrozenDictionary(StringComparer.Ordinal));
     }
 
     /// <summary>
@@ -122,7 +140,7 @@ public sealed class ActionRules
     public ActionRules WithTruth(ITypeTruth truth)
     {
         ArgumentNullException.ThrowIfNull(truth);
-        return new ActionRules(_timing, _rules, _eventEffects, truth);
+        return new ActionRules(_timing, _rules, _eventEffects, truth, _skilled);
     }
 
     /// <summary>Timing of an action.</summary>
