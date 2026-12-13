@@ -583,6 +583,16 @@ public sealed class SimulationHost
 
         // B5 R45: wet fuel does not burn in a combination either (spark and wet grass).
         inhabitants.Lacks = fire.Lacks;
+        if (nature is not null && map?.Map.Hydrology is { } hydrology)
+        {
+            // A1380 N4 (R11): a spring or stream bank that ran dry lacks its water (drinking brings nothing); one beside a lake
+            // keeps it when the data say so. Wet fuel still lacks its burning (B5 R45).
+            var water = content.Objects.PropertyVocabulary.Contains("drinkable") ? "drinkable" : null;
+            bool BesideLake(Position at) => map.CellOf(at) is { } c && new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (0, 0) }
+                .Any(d => map.Map.Contains(c.X + d.Item1, c.Z + d.Item2) && (hydrology.Feature(c.X + d.Item1, c.Z + d.Item2) & GlassWorld.Simulation.Map.WaterFeature.Lake) != 0);
+            inhabitants.Lacks = (w, thing, property) => fire.Lacks(w, thing, property)
+                || (string.Equals(property, water, StringComparison.Ordinal) && nature.RunDry(thing.TypeId, w.Tick) && !(nature.LakeEdgesLast && BesideLake(thing.Position)));
+        }
 
         // B5 R47: what the inhabitants feel near fire (a big fire close by) drives their mood by the data.
         // B5 R31: too cold / too warm from the comfort level, by the data.

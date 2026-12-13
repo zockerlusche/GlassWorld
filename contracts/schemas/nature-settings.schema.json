@@ -13,9 +13,20 @@
     "types": { "description": "Which object types belong to which growth group; a regrowing type without a group grows by the clock.", "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/NatureType" } },
     "overuse": { "description": "A1380 N2 (R15): more than bare_after harvests (places eaten or picked) within window_hours in one field cell of cell_m make it bare; while bare its places regrow with bare_growth_permille of their growth (only for the time it is bare). It is green again once all its places have grown back, at the earliest after bare_min_hours. Omitted = no overuse.", "$ref": "#/$defs/NatureOveruse" },
     "influences": { "description": "The influence sums for durability (R51); omitted = none kept.", "$ref": "#/$defs/NatureInfluences" },
+    "water_yield": { "description": "A1380 N4 (R11: the water of springs and streams follows rain and drought): after dry_after_hours without a wet takt the drinking places of object_types give no water - drinking there brings nothing until it rains again. A pure function of the takts since the last rain, no state of its own. Omitted = they never run dry.", "$ref": "#/$defs/NatureWaterYield" },
     "snow": { "description": "The island's snow cover (TL #25357): each takt that opens with precipitation below 0 °C adds to it, each takt above 0 °C melts it by the degree; omitted = no snow cover kept. Needs influences (the weather reading).", "$ref": "#/$defs/NatureSnowCover" }
   },
   "$defs": {
+    "NatureWaterYield": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["object_types", "dry_after_hours"],
+      "properties": {
+        "object_types": { "description": "The drinking places that can run dry.", "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/VocabId" } },
+        "dry_after_hours": { "description": "Game hours without rain after which they give no water (placeholder).", "type": "integer", "minimum": 1, "maximum": 100000 },
+        "lake_edges_last": { "description": "Whether a drinking place beside a lake or pond keeps its water (still water does not run dry like a spring). Omitted = false.", "type": "boolean" }
+      }
+    },
     "NatureOveruse": {
       "type": "object",
       "additionalProperties": false,
