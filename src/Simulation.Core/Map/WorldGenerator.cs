@@ -1294,17 +1294,18 @@ public static partial class WorldGenerator
                 }
             }
 
-            // A fruit's centres are the cells of its plants (cluster around one plant, within its reach).
+            // A fruit's centres are the cells of its plants (cluster around one plant, within its reach). Review GW1 #674:
+            // only plants with a cell of the rule's biome within reach - a swamp egg does not throw at the forest's trees.
+            var allowed = biomeCells.ToHashSet();
             var kinds = rule.GrowsOn is { } grows ? WorldGenContent.PlantsOf(grows, catalog) : null;
-            var plants = kinds is null ? null : objects.Where(o => kinds.Contains(o.TypeId)).Select(o => (o.X, o.Z)).ToList();
-            var cells = plants ?? biomeCells;
             var scatter = rule.GrowsOn?.WithinCells ?? spawns.ScatterCells;
+            var plants = kinds is null ? null : objects.Where(o => kinds.Contains(o.TypeId) && InReach(o.X, o.Z, scatter, allowed)).Select(o => (o.X, o.Z)).ToList();
+            var cells = plants ?? biomeCells;
             if (cells.Count == 0)
             {
                 continue;
             }
 
-            var allowed = biomeCells.ToHashSet();
             var target = Math.Min(rule.MaxTotal, Math.Max(rule.Per1000Cells > 0 ? spawns.MinPerRule : 0, biomeCells.Count * rule.Per1000Cells / 1000));
             var placed = 0;
             for (var guard = 0; placed < target && guard < target * 20; guard++)
@@ -1330,6 +1331,23 @@ public static partial class WorldGenerator
                 }
             }
         }
+    }
+
+    /// <summary>Whether a cell of <paramref name="allowed"/> lies within <paramref name="reach"/> cells (each axis) of a plant.</summary>
+    private static bool InReach(int x, int z, int reach, HashSet<(int X, int Z)> allowed)
+    {
+        for (var dz = -reach; dz <= reach; dz++)
+        {
+            for (var dx = -reach; dx <= reach; dx++)
+            {
+                if (allowed.Contains((x + dx, z + dz)))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

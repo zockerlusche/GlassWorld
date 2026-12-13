@@ -509,14 +509,14 @@
       }
     },
     {
-      "biome": "forest",
+      "biome": "swamp",
       "object_type": "egg",
-      "per_1000_cells": 2,
+      "per_1000_cells": 3,
       "cluster": {
         "min": 1,
-        "max": 2
+        "max": 3
       },
-      "max_total": 12,
+      "max_total": 16,
       "regrow_hours": 72,
       "grows_on": {
         "plant_with": "nest_possible",
@@ -529,14 +529,14 @@
       }
     },
     {
-      "biome": "swamp",
+      "biome": "forest",
       "object_type": "egg",
-      "per_1000_cells": 3,
+      "per_1000_cells": 2,
       "cluster": {
         "min": 1,
-        "max": 3
+        "max": 2
       },
-      "max_total": 16,
+      "max_total": 12,
       "regrow_hours": 72,
       "grows_on": {
         "plant_with": "nest_possible",
