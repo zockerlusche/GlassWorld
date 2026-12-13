@@ -54,6 +54,36 @@ public sealed class WaterYieldTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(1UL)]
+    [InlineData(3UL)]
+    [InlineData(7UL)]
+    public void TwelveDaysWithoutRainNobodyDiesOfThirstBesideTheLake(ulong seed)
+    {
+        // Review GWTL #660 (calm world, the 30-day goal): when springs and streams run dry, a thirsty inhabitant must not go
+        // back to the dry spring again and again and die beside the lake - after the fruitless drink it goes elsewhere.
+        // Twelve days without any rain, the springs dry after one day; the routine and the mock decider only.
+        var host = SimulationHost.CreateGeneratedWorld(DryContent(24), seed, new MockDecisionPort(), "de", "start_island");
+        var ticksPerHour = host.World.Calendar.Settings.TicksPerHour;
+        var start = host.Inhabitants.All.Select(i => i.Id).ToList();
+        var parched = start.ToDictionary(id => id, _ => 0L, StringComparer.Ordinal);
+        var longest = start.ToDictionary(id => id, _ => 0L, StringComparer.Ordinal);
+        for (var hour = 0; hour < 12 * 24; hour++)
+        {
+            host.World.Run(ticksPerHour);
+            foreach (var who in host.Inhabitants.All)
+            {
+                parched[who.Id] = who.Needs["thirst"] <= 0.05 ? parched[who.Id] + 1 : 0;
+                longest[who.Id] = Math.Max(longest[who.Id], parched[who.Id]);
+            }
+        }
+
+        Assert.True(host.Nature!.RunDry("spring_water", host.World.Tick), "the springs are dry");
+        var alive = host.Inhabitants.All.Select(i => i.Id).ToHashSet(StringComparer.Ordinal);
+        Assert.True(start.All(alive.Contains), $"seed {seed}: someone died - " + string.Join(", ", start.Where(id => !alive.Contains(id))));
+        Assert.All(longest, l => Assert.True(l.Value < 48, $"seed {seed}: {l.Key} was parched {l.Value} h in a row"));
+    }
+
     /// <summary>How much thirst the first inhabitant gains by drinking at the place (its decay over the action left out).</summary>
     private static double Drink(SimulationHost host, WorldObject place)
     {
