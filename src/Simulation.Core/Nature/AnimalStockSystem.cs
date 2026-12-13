@@ -25,6 +25,7 @@ public sealed class AnimalStockSystem : IWorldSystem, IOptionalWorldState
     private readonly SortedDictionary<string, long> _stock = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, long> _cap = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _keysOfGroup = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SortedDictionary<string, List<string>>> _keysOfGroupByBiome = new(StringComparer.Ordinal);
     private long _lastDay = -1;
 
     /// <summary>Sets up the stocks of the biomes the island has (<paramref name="biomesOnIsland"/>), each at its start share.</summary>
@@ -49,6 +50,17 @@ public sealed class AnimalStockSystem : IWorldSystem, IOptionalWorldState
                     }
 
                     keys.Add(key);
+                    if (!_keysOfGroupByBiome.TryGetValue(group, out var byBiome))
+                    {
+                        _keysOfGroupByBiome[group] = byBiome = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
+                    }
+
+                    if (!byBiome.TryGetValue(biome, out var inBiome))
+                    {
+                        byBiome[biome] = inBiome = [];
+                    }
+
+                    inBiome.Add(key);
                 }
             }
         }
@@ -84,6 +96,35 @@ public sealed class AnimalStockSystem : IWorldSystem, IOptionalWorldState
         }
 
         return cap <= 0 ? 0 : (int)(stock * 1000 / cap);
+    }
+
+    /// <summary>
+    /// A2968: the factor (permille) of a group in each biome where a stock feeds it - the stocks there over their limits, so
+    /// eggs, feathers and wool follow the animals when they wander (A2803). Null when no stock feeds the group; a biome
+    /// without such a stock is left out (it grows by the island's factor). In ordinal biome order.
+    /// </summary>
+    public IReadOnlyList<(string Biome, int Permille)>? FactorsByBiome(string group, long takt)
+    {
+        if (!_keysOfGroupByBiome.TryGetValue(group, out var byBiome) || byBiome.Count == 0)
+        {
+            return null;
+        }
+
+        var factors = new List<(string Biome, int Permille)>(byBiome.Count);
+        foreach (var (biome, keys) in byBiome)
+        {
+            long stock = 0;
+            long cap = 0;
+            foreach (var key in keys)
+            {
+                stock += _stock[key];
+                cap += _cap[key];
+            }
+
+            factors.Add((biome, cap <= 0 ? 0 : (int)(stock * 1000 / cap)));
+        }
+
+        return factors;
     }
 
     /// <inheritdoc/>

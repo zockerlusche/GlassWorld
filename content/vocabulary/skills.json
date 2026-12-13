@@ -31,6 +31,10 @@
       "description": "Thinking up new things and trying them out."
     },
     {
+      "id": "fire_making",
+      "description": "Getting a fire going and keeping it alive."
+    },
+    {
       "id": "swimming",
       "description": "Moving safely through water."
     },

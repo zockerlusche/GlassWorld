@@ -350,6 +350,7 @@ public sealed class SimulationHost
         {
             animals = new Nature.AnimalStockSystem(tweaks.Apply(animalData), world.Calendar.TicksPerDay, BiomesOn(map.Map));
             nature.FactorOf = animals.FactorOf;
+            nature.FactorsByBiome = animals.FactorsByBiome;
             world.Add(animals);
         }
 
