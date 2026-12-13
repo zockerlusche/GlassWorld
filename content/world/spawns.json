@@ -499,8 +499,33 @@
       "max_total": 16,
       "regrow_hours": 72,
       "grows_on": {
-        "object_type": "reed",
-        "within_cells": 1
+        "plant_with": "nest_possible",
+        "within_cells": 1,
+        "hangs": {
+          "min_permille": 500,
+          "max_permille": 850,
+          "falls_per_day_permille": 0
+        }
+      }
+    },
+    {
+      "biome": "forest",
+      "object_type": "egg",
+      "per_1000_cells": 2,
+      "cluster": {
+        "min": 1,
+        "max": 2
+      },
+      "max_total": 12,
+      "regrow_hours": 72,
+      "grows_on": {
+        "plant_with": "nest_possible",
+        "within_cells": 1,
+        "hangs": {
+          "min_permille": 500,
+          "max_permille": 850,
+          "falls_per_day_permille": 0
+        }
       }
     },
     {
@@ -514,8 +539,13 @@
       "max_total": 16,
       "regrow_hours": 72,
       "grows_on": {
-        "object_type": "reed",
-        "within_cells": 1
+        "plant_with": "nest_possible",
+        "within_cells": 1,
+        "hangs": {
+          "min_permille": 500,
+          "max_permille": 850,
+          "falls_per_day_permille": 0
+        }
       }
     },
     {

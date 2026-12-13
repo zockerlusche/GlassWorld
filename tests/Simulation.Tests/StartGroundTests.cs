@@ -286,7 +286,7 @@ public sealed class StartGroundTests
     [Fact]
     public void WithoutDryGroundTheGeneratorIsVersionFour()
     {
-        const string golden = "f384fdcfc9142ff0f5373e53389e35297e3d8df12ef6b819af0571ea47ef6170";
+        const string golden = "e6835f59f9c7a9e4ebc9fc3466d7d5c8e9accf2a7204673f2fcc8d1a38012f23";
         var content = ContentSet.Load(ContentDirectory);
         var preset = content.WorldGen.Presets[Preset];
         preset.Start.DryGround = null;

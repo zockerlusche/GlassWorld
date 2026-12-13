@@ -1,6 +1,7 @@
 using GlassWorld.Simulation.Content;
 using GlassWorld.Simulation.Decisions;
 using GlassWorld.Simulation.Inhabitants;
+using GlassWorld.Simulation.Map;
 using GlassWorld.Simulation.Objects;
 
 namespace GlassWorld.Simulation.Tests;
@@ -21,7 +22,7 @@ public sealed class FruitAtPlantTests
         var fruits = Content.WorldGen.Spawns.Spawns.Where(r => Content.Objects.HasProperty(r.ObjectType, "fruit")).ToList();
         Assert.NotEmpty(fruits);
         Assert.All(fruits, r => Assert.NotNull(r.GrowsOn));
-        Assert.All(fruits, r => Assert.Contains(Content.WorldGen.Spawns.Spawns, p => p.ObjectType == r.GrowsOn!.ObjectType && p.GrowsOn is null));
+        Assert.All(fruits, r => Assert.Contains(Content.WorldGen.Spawns.Spawns, p => WorldGenContent.PlantsOf(r.GrowsOn!, Content.Objects).Contains(p.ObjectType) && p.GrowsOn is null));
     }
 
     [Theory]
@@ -137,7 +138,7 @@ public sealed class FruitAtPlantTests
         foreach (var fruit in all.Where(o => rules.ContainsKey(o.TypeId) && map.GrowsInPlace(o.Id)))
         {
             var at = map.CellOf(fruit.Position)!.Value;
-            var near = rules[fruit.TypeId].Any(grows => all.Any(p => p.TypeId == grows.ObjectType && map.CellOf(p.Position) is { } c && Math.Abs(c.X - at.X) <= grows.WithinCells && Math.Abs(c.Z - at.Z) <= grows.WithinCells));
+            var near = rules[fruit.TypeId].Any(grows => all.Any(p => WorldGenContent.PlantsOf(grows, Content.Objects).Contains(p.TypeId) && map.CellOf(p.Position) is { } c && Math.Abs(c.X - at.X) <= grows.WithinCells && Math.Abs(c.Z - at.Z) <= grows.WithinCells));
             if (!near)
             {
                 loose.Add($"{fruit.TypeId} {fruit.Id} at cell {at}");

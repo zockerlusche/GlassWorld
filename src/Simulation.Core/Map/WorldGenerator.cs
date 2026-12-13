@@ -283,7 +283,7 @@ public static partial class WorldGenerator
         var objects = new List<IslandObject>();
         Caves(preset, map, objects, Stream(attemptSeed, "worldgen/caves"));
         DrinkSpots(preset, map, objects, Stream(attemptSeed, "worldgen/drink"));
-        Spawn(spawns, map, objects, Stream(attemptSeed, "worldgen/spawns"), Stream(attemptSeed, "worldgen/outcrops"), Stream(attemptSeed, "worldgen/shallows"));
+        Spawn(spawns, catalog, map, objects, Stream(attemptSeed, "worldgen/spawns"), Stream(attemptSeed, "worldgen/outcrops"), Stream(attemptSeed, "worldgen/shallows"));
         var supply = preset.Start.Supply;
         var feasible = SupplyFeasible(supply, spawns, catalog, map, objects);
 
@@ -293,7 +293,7 @@ public static partial class WorldGenerator
             : null;
         var starts = Starts(preset, map, feasible, near, content.StartSeparationCm, Stream(attemptSeed, "worldgen/start"));
         StartSupply(preset.Start.Supply, spawns, catalog, map, objects, starts, Stream(attemptSeed, "worldgen/supply"), preset.Water.DrinkSpots);
-        QuietStarts(preset, catalog, spawns.Spawns.Where(r => r.GrowsOn is not null).Select(r => r.GrowsOn!.ObjectType).ToHashSet(StringComparer.Ordinal), objects, starts, Stream(attemptSeed, "worldgen/quiet"));
+        QuietStarts(preset, catalog, spawns.Spawns.Where(r => r.GrowsOn is not null).SelectMany(r => WorldGenContent.PlantsOf(r.GrowsOn!, catalog)).ToHashSet(StringComparer.Ordinal), objects, starts, Stream(attemptSeed, "worldgen/quiet"));
         var neighbours = Neighbour(preset, w, d, Stream(attemptSeed, "worldgen/neighbours"));
         var check = Check(spawns, catalog, map, objects, starts);
         var present = new bool[biomeIds.Count];
@@ -938,7 +938,8 @@ public static partial class WorldGenerator
 
                     // W1936: a fruit only within reach of one of its plants.
                     var grows = rules[r].GrowsOn;
-                    var plants = grows is null ? null : objects.Where(o => o.TypeId == grows.ObjectType).Select(o => (o.X, o.Z)).ToList();
+                    var kinds = grows is null ? null : WorldGenContent.PlantsOf(grows, catalog);
+                    var plants = kinds is null ? null : objects.Where(o => kinds.Contains(o.TypeId)).Select(o => (o.X, o.Z)).ToList();
                     options.AddRange(cells
                         .Where(c => Near(c.X, c.Z) && !taken.Contains(c) && c != (start.X, start.Z)
                             && (plants is null || plants.Any(p => Math.Abs(p.X - c.X) <= grows!.WithinCells && Math.Abs(p.Z - c.Z) <= grows.WithinCells)))
@@ -964,7 +965,7 @@ public static partial class WorldGenerator
                 have = objects.Count(o => Near(o.X, o.Z) && Reachable(o.X, o.Z) && Matches(o.TypeId));
                 for (var k = have; k < resource.Min; k++)
                 {
-                    var pairs = PlantAndFruit(rules, room, CellsFor, objects, (start.X, start.Z), Near, Reachable, Matches);
+                    var pairs = PlantAndFruit(rules, room, CellsFor, objects, (start.X, start.Z), Near, Reachable, Matches, g => WorldGenContent.PlantsOf(g, catalog));
                     if (pairs.Count == 0)
                     {
                         break;
@@ -1026,7 +1027,7 @@ public static partial class WorldGenerator
     /// </summary>
     private static List<(int FruitRule, int PlantRule, (int X, int Z) Plant, (int X, int Z) Fruit)> PlantAndFruit(
         List<SpawnRule> rules, int[] room, Func<SpawnRule, List<(int X, int Z)>?> cellsOf, List<IslandObject> objects, (int X, int Z) start,
-        Func<int, int, bool> near, Func<int, int, bool> reachable, Func<string, bool> matches)
+        Func<int, int, bool> near, Func<int, int, bool> reachable, Func<string, bool> matches, Func<SpawnGrowsOn, IReadOnlySet<string>> plantsOf)
     {
         var taken = objects.Select(o => (o.X, o.Z)).ToHashSet();
         var all = new List<(int, int, (int X, int Z), (int X, int Z))>();
@@ -1040,7 +1041,7 @@ public static partial class WorldGenerator
             var fruitAllowed = fruitCells.ToHashSet();
             for (var pr = 0; pr < rules.Count; pr++)
             {
-                if (room[pr] <= 0 || rules[pr].GrowsOn is not null || rules[pr].ObjectType != grows.ObjectType || cellsOf(rules[pr]) is not { } plantCells)
+                if (room[pr] <= 0 || rules[pr].GrowsOn is not null || !plantsOf(grows).Contains(rules[pr].ObjectType) || cellsOf(rules[pr]) is not { } plantCells)
                 {
                     continue;
                 }
@@ -1262,7 +1263,7 @@ public static partial class WorldGenerator
     /// are its dry walkable cells; a water biome (stream, lake, swamp) uses its banks, and if it has
     /// none, its shallow water (reed in the swamp, clay at the stream).
     /// </summary>
-    private static void Spawn(SpawnTable spawns, WorldMap map, List<IslandObject> objects, Pcg32 rng, Pcg32 outcrops, Pcg32 shallows)
+    private static void Spawn(SpawnTable spawns, ObjectCatalog catalog, WorldMap map, List<IslandObject> objects, Pcg32 rng, Pcg32 outcrops, Pcg32 shallows)
     {
         var byBiome = SpawnCells(map, out var waterOf);
         var taken = new HashSet<(int, int)>(objects.Select(o => (o.X, o.Z)));
@@ -1294,7 +1295,8 @@ public static partial class WorldGenerator
             }
 
             // A fruit's centres are the cells of its plants (cluster around one plant, within its reach).
-            var plants = rule.GrowsOn is { } grows ? objects.Where(o => o.TypeId == grows.ObjectType).Select(o => (o.X, o.Z)).ToList() : null;
+            var kinds = rule.GrowsOn is { } grows ? WorldGenContent.PlantsOf(grows, catalog) : null;
+            var plants = kinds is null ? null : objects.Where(o => kinds.Contains(o.TypeId)).Select(o => (o.X, o.Z)).ToList();
             var cells = plants ?? biomeCells;
             var scatter = rule.GrowsOn?.WithinCells ?? spawns.ScatterCells;
             if (cells.Count == 0)

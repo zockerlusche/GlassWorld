@@ -200,9 +200,9 @@ public sealed class WorldGeneratorTests
     /// be equal on Windows and Linux (CI). A deliberate change of generator or data updates them here.
     /// </summary>
     [Theory]
-    [InlineData(1UL, "a03d890766afa5ea5060e152410aeabc2acb192ca11efc5618561a653499e280")]
-    [InlineData(7UL, "5fd3ad62bf75e4f1452b29407039a1770c9ce023d18041cdf8f9d4cf9a65c700")]
-    [InlineData(2026UL, "ce2fd2fd208d71b193ee816e580cf7f78a20595ad683063c79601012af8e6ba9")]
+    [InlineData(1UL, "48fac91bda6515bf31c80d3cf4d177d722b9e2761cdae9fae49c50c58285d55f")]
+    [InlineData(7UL, "ce452b73da909ece41b51da70c7909ffd01d51f4f1c3f2c9d1484d4e0250bbae")]
+    [InlineData(2026UL, "9c3a36f306844fbcb95d1c77e2c638c0360b9f40e965ea0cf40ac0ee3ab2af1d")]
     public void GoldenWorldHashesAreStableAcrossMachines(ulong seed, string expected)
     {
         var actual = Generate(seed).Hash();

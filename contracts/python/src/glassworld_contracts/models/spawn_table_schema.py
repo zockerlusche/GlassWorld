@@ -15,6 +15,10 @@ class InWater(StrEnum):
     shallow = 'shallow'
 
 
+class PlantWith(StrEnum):
+    nest_possible = 'nest_possible'
+
+
 class SpawnHangs(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -86,11 +90,15 @@ class SpawnGrowsOn(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    object_type: str = Field(
-        ...,
-        description='The plant the thing grows on (a type another spawn rule places).',
+    object_type: str | None = Field(
+        None,
+        description='The plant the thing grows on (a type another spawn rule places). Exactly one of object_type and plant_with is set (checked at load).',
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    plant_with: PlantWith | None = Field(
+        None,
+        description='A2804 (GWTL #48326, D1105 H4): the thing grows on every plant whose type has this flag in the object catalog (nest_possible: an egg in the crown of any tree birds may nest in; B2741: from the animal stock through the nature takt, never placed for a purpose). At least one such type must be placed by a spawn rule of its own.',
     )
     within_cells: int = Field(
         ...,

@@ -260,8 +260,8 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
     /// D1105 H2: what hangs in a plant's crown, by type - height between min and max permille of the plant's height
     /// (centimetres), and the chance per day that it falls. Set by the host from the spawn data; empty = nothing hangs.
     /// </summary>
-    public IReadOnlyDictionary<string, (int MinPermille, int MaxPermille, int FallsPerDayPermille, int PlantHeightCm)> Hangs { get; init; } =
-        new Dictionary<string, (int, int, int, int)>(StringComparer.Ordinal);
+    public IReadOnlyDictionary<string, (int MinPermille, int MaxPermille, int FallsPerDayPermille, IReadOnlyDictionary<string, int> PlantHeightsCm)> Hangs { get; init; } =
+        new Dictionary<string, (int, int, int, IReadOnlyDictionary<string, int>)>(StringComparer.Ordinal);
 
     /// <summary>
     /// A1380 N2b (R15): the types that spread, set by the host from the nature data (a group's spread) and the spawn
@@ -272,9 +272,9 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
     public IReadOnlyDictionary<string, (int ChancePerDayPermille, int MaxPerCell, IReadOnlySet<int> Biomes)> Spreads { get; init; } =
         new Dictionary<string, (int, int, IReadOnlySet<int>)>(StringComparer.Ordinal);
 
-    /// <summary>D1105 H3b: the plant a hanging type grows on and how far from it (cells, each axis), from the spawn data.</summary>
-    public IReadOnlyDictionary<string, (string Plant, int WithinCells)> GrowsOn { get; init; } =
-        new Dictionary<string, (string, int)>(StringComparer.Ordinal);
+    /// <summary>D1105 H3b: the plants a hanging type grows on (A2804: one type or all with a flag) and how far from them (cells, each axis).</summary>
+    public IReadOnlyDictionary<string, (IReadOnlySet<string> Plants, int WithinCells)> GrowsOn { get; init; } =
+        new Dictionary<string, (IReadOnlySet<string>, int)>(StringComparer.Ordinal);
 
     private readonly List<WorldObject> _plants = [];
 
@@ -292,7 +292,7 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         var bestDistance = double.MaxValue;
         foreach (var plant in _plants)
         {
-            if (!string.Equals(plant.TypeId, grows.Plant, StringComparison.Ordinal))
+            if (!grows.Plants.Contains(plant.TypeId))
             {
                 continue;
             }
@@ -323,7 +323,21 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
 
         var span = Math.Max(0, hang.MaxPermille - hang.MinPermille);
         var share = hang.MinPermille + (span == 0 ? 0 : (int)(StableHash(objectId) % (uint)(span + 1)));
-        return hang.PlantHeightCm * share / 1000;
+        return PlantHeightCm(thing, hang.PlantHeightsCm) * share / 1000;
+    }
+
+    /// <summary>
+    /// A2804: the height of the plant a hanging thing grows on - the one plant type's height when the data name one (as
+    /// before), else that of the nearest plant it grows on (an egg in an oak or in a pine); 0 without one.
+    /// </summary>
+    private int PlantHeightCm(WorldObject thing, IReadOnlyDictionary<string, int> heights)
+    {
+        if (heights.Count == 1)
+        {
+            return heights.Values.First();
+        }
+
+        return PlantOf(thing) is { } plant && heights.TryGetValue(plant.TypeId, out var height) ? height : 0;
     }
 
     /// <summary>A hash of a text that is the same on every machine and run (FNV-1a).</summary>
