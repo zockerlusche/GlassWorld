@@ -27,6 +27,11 @@
       "gain": 0.01
     },
     {
+      "action": "add_fuel",
+      "skill": "fire_making",
+      "gain": 0.01
+    },
+    {
       "action": "teach",
       "skill": "teaching",
       "gain": 0.01
