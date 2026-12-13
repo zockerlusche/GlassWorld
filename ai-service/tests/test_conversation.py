@@ -580,7 +580,7 @@ def test_a_tip_and_a_suggestion_pass_in_the_fixed_form_only_for_things_in_sight(
     names = seen_names(DOING, TEXTS, {})
     first, *rest = sorted(names)
     on = ("praise", "naming", "tip", "idea")
-    request = _said("Das kann man essen.")
+    request = _said(f"{' und '.join(sorted(names))} - das kann man essen.")
     empty = {"word": None, "property": None, "value": None, "action": None, "target": None}
     tip = {**empty, "kind": "tip", "thing": first, "property": "edible", "value": False}
     got = checked_voice(request, {"outcome": "reply", "voice": tip}, names, GUARD, on)
@@ -611,6 +611,13 @@ def test_a_tip_and_a_suggestion_pass_in_the_fixed_form_only_for_things_in_sight(
     bare = {**idea, "action": None}
     assert checked_voice(request, {"outcome": "reply", "voice": bare}, names, GUARD, on) is None
 
+    # L8757: a thing the voice does not speak of is not meant ('Feuer' does not name 'Feuerstein') -
+    # unless the voice points at it.
+    elsewhere = _said("Das Drachenfeuer ist heiss.")
+    assert checked_voice(elsewhere, {"outcome": "reply", "voice": tip}, names, GUARD, on) is None
+    elsewhere.pointed_at = names[first]
+    assert checked_voice(elsewhere, {"outcome": "reply", "voice": tip}, names, GUARD, on)
+
 
 def test_v11_asks_for_tips_and_suggestions_with_the_vocabulary(settings: Settings) -> None:
     """A1805: the schema offers the property and action words only with a prompt that sends tips."""
@@ -620,6 +627,7 @@ def test_v11_asks_for_tips_and_suggestions_with_the_vocabulary(settings: Setting
     assert {"tip", "idea"} <= set(voice_sent(v11))
     assert '"idea"' in v11.system
     assert "$actions" in v11.user  # L8728: the actions with their meaning, not bare words
+    assert "$properties" in v11.user  # L8757: the properties too
     words = (["edible", "sparks"], ["combine", "eat"])
     schema = output_schema(sorted(EXPRESSIONS), list(VOICE_KINDS), [_named()], *words)
     voice = schema["properties"]["voice"]

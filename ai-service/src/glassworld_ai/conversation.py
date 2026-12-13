@@ -13,6 +13,7 @@ reply passes the content guard; the core checks again.
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -27,6 +28,7 @@ from glassworld_ai.grounding import (
     known_words,
     noun_list,
     spoken_names,
+    stem,
     unknown_nouns,
 )
 from glassworld_ai.llm.jobcall import (
@@ -79,6 +81,9 @@ def _table(settings: dict[str, Any], key: str) -> dict[str, str]:
     if not isinstance(raw, dict):
         raise ContextError(f"prompt setting {key} missing")
     return {str(k): str(v) for k, v in cast(dict[object, object], raw).items()}
+
+
+_WORDS = re.compile(r"[^\W\d_]+")
 
 
 def output_schema(
@@ -406,7 +411,7 @@ def checked_voice(
     if kind == "praise":
         return {"kind": "praise", "naming": None}
     if kind in ("tip", "idea"):
-        return _tip(voice, kind, names)
+        return _tip(voice, kind, names, request)
     word = voice.get("word")
     if not isinstance(word, str):
         return None
@@ -430,11 +435,30 @@ def checked_voice(
     return {"kind": "naming", "naming": {"type": type_id, "word": word}}
 
 
-def _tip(voice: dict[str, Any], kind: str, names: dict[str, str]) -> dict[str, Any] | None:
+def _spoken_of(name: str, request: ConversationRequest) -> bool:
+    """A1805 (L8757): the voice speaks of this thing - it points at it, or a word of its name stands
+    in the voice's text (the same stem: 'Beeren' names 'Rote Beere', 'Feuer' does not name
+    'Feuerstein')."""
+    said = {stem(w) for w in _WORDS.findall(request.player_text)}
+    return any(stem(w) in said for w in _WORDS.findall(name))
+
+
+def _tip(
+    voice: dict[str, Any], kind: str, names: dict[str, str], request: ConversationRequest
+) -> dict[str, Any] | None:
     """A1805 (B2830): a tip or a suggestion in the fixed form - things the speaker sees (by their
     names under 'What you see'), words of the vocabulary (the schema allowed only those). Anything
     missing drops it; the core checks again (A1797) and decides what follows."""
-    thing = names.get(str(voice.get("thing") or ""))
+    pointed: Any = getattr(request, "pointed_at", None)
+    shown_at = plain_id(pointed) if pointed is not None else None
+
+    def seen(raw: object) -> str | None:
+        type_id = names.get(str(raw or ""))
+        if type_id is None or (type_id != shown_at and not _spoken_of(str(raw), request)):
+            return None
+        return type_id
+
+    thing = seen(voice.get("thing"))
     if thing is None:
         return None
     if kind == "tip":
@@ -446,7 +470,7 @@ def _tip(voice: dict[str, Any], kind: str, names: dict[str, str]) -> dict[str, A
     if not isinstance(action, str) or not isinstance(expected, str):
         return None
     raw_target: object = voice.get("target")
-    target = names.get(str(raw_target)) if raw_target else None
+    target = seen(raw_target) if raw_target else None
     if raw_target and target is None:
         return None
     return {
@@ -503,7 +527,7 @@ class OllamaConversation:
         texts: TextCatalog | None = None,
         names: tuple[str, ...] = (),
         voice_kinds: tuple[str, ...] = (),
-        tip_words: tuple[list[str], dict[str, str]] | None = None,
+        tip_words: tuple[dict[str, str], dict[str, str]] | None = None,
     ) -> None:
         self._client, self._queue, self._template = client, queue, template
         self._settings, self._log, self._guard = settings, log, guard
@@ -513,8 +537,8 @@ class OllamaConversation:
         self._names = names
         # v6 (A1538): the voice's text is classified when the prompt asks for it.
         self._voice = voice_kinds if template.settings.get("voice") is True else ()
-        # A1805: the property words and the actions (id -> meaning) a tip or suggestion may use.
-        self._properties, self._actions = tip_words or ([], {})
+        # A1805: the properties and the actions (id -> meaning) a tip or suggestion may use.
+        self._properties, self._actions = tip_words or ({}, {})
 
     async def answer(self, request: ConversationRequest, deadline: float) -> ConversationResponse:
         seen = seen_names(request, self._texts, self._template.settings) if self._voice else {}
@@ -524,13 +548,14 @@ class OllamaConversation:
             sorted(self._expressions),
             list(self._voice) or None,
             sorted(seen) or None,
-            self._properties if tips else None,
+            sorted(self._properties) if tips else None,
             sorted(self._actions) if tips else None,
         )
         shown = values(request, self._template, self._expressions, self._texts)
         # A1805 (v11, measurement L8728): the actions with their meaning - a bare word list was
         # chosen from without it.
         shown["actions"] = "\n".join(f"- {k}: {v}" for k, v in sorted(self._actions.items()))
+        shown["properties"] = "\n".join(f"- {k}: {v}" for k, v in sorted(self._properties.items()))
         rendered = self._template.render(shown)
         locale = plain_id(request.display_locale)
         check = grounding_check(request, self._template, self._texts, self._names)

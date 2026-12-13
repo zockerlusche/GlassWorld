@@ -245,7 +245,7 @@ async def _main(args: argparse.Namespace) -> int:
             names=load_names(settings.content_dir),
             voice_kinds=tuple(vocabulary.ids("voice_kind")),
             tip_words=(
-                vocabulary.ids("property"),
+                {p: vocabulary.describe("property", p) or p for p in vocabulary.ids("property")},
                 {
                     a: vocabulary.describe("action", a) or a
                     for a in vocabulary.general_ids("action")

@@ -1439,7 +1439,7 @@ def _build_conversation(
         voice_kinds=tuple(vocabulary.ids("voice_kind")),
         # A1805: what a tip or a suggestion may name (properties, actions of the world)
         tip_words=(
-            vocabulary.ids("property"),
+            {p: vocabulary.describe("property", p) or p for p in vocabulary.ids("property")},
             {a: vocabulary.describe("action", a) or a for a in vocabulary.general_ids("action")},
         ),
     )
