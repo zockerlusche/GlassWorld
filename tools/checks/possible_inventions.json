@@ -150,35 +150,35 @@
       "reason": "'bridges the gap', a verb"
     },
     {
-      "path": "prompts/conversation/reply.v9.toml",
+      "path": "prompts/conversation/reply.v11.toml",
       "word": "haus",
       "status": "ok",
       "owner": "GW2",
-      "reason": "'Hause' (zu Hause, at home) in the grounding check's general words - not rendered (A1818: moved with the active version)"
+      "reason": "'Hause' (zu Hause, at home) in the grounding check's general words - not rendered (A1818, B3065: moved with the active version)"
     },
     {
-      "path": "prompts/decider/decide.v19.toml",
-      "word": "haus",
-      "status": "ok",
-      "owner": "GW2",
-      "reason": "as above"
-    },
-    {
-      "path": "prompts/milestone/sentence.v3.toml",
+      "path": "prompts/decider/decide.v20.toml",
       "word": "haus",
       "status": "ok",
       "owner": "GW2",
       "reason": "as above"
     },
     {
-      "path": "prompts/review/night.v3.toml",
+      "path": "prompts/milestone/sentence.v4.toml",
       "word": "haus",
       "status": "ok",
       "owner": "GW2",
       "reason": "as above"
     },
     {
-      "path": "prompts/dialogue/talk.v4.toml",
+      "path": "prompts/review/night.v8.toml",
+      "word": "haus",
+      "status": "ok",
+      "owner": "GW2",
+      "reason": "as above"
+    },
+    {
+      "path": "prompts/dialogue/talk.v5.toml",
       "word": "haus",
       "status": "ok",
       "owner": "GW2",
