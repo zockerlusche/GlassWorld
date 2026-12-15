@@ -148,6 +148,9 @@ public sealed class ContentSet
     /// <summary>Rain, drying and sun on the body (B5-11, D1084); null = only the air is felt.</summary>
     public BodySettings? Body { get; init; }
 
+    /// <summary>A2843: the data values a headless run may set for one world (content/headless/switches.json); null without the file.</summary>
+    public DataSwitches? Switches { get; init; }
+
     /// <summary>How inhabitants age (B9 R1, content/life/aging.json); null = they do not.</summary>
     public LifeAging? Aging { get; init; }
 
@@ -346,7 +349,7 @@ public sealed class ContentSet
         // D1097: what a plan's steps make of its materials, by the same rules as everywhere.
         inventions = inventions with { StepRules = processes };
         var milestones = LoadMilestones(contentDirectory, Ids(vocabularies, VocabularyKind.Property), Ids(vocabularies, VocabularyKind.Process), Ids(vocabularies, VocabularyKind.Event), inventions.TechLevels);
-        return new ContentSet(
+        var set = new ContentSet(
             calendar,
             objects,
             combinations,
@@ -402,7 +405,18 @@ public sealed class ContentSet
             InhabitantNames = names.All,
             InhabitantNamesBySex = names.BySex,
             LookEpochs = LoadLookEpochs(contentDirectory, Ids(vocabularies, VocabularyKind.Epoch), inventions.TechLevels.Count),
+            Switches = File.Exists(Path.Combine(contentDirectory, ContentSwitches.DataFile))
+                ? ContractSerializer.Deserialize<DataSwitches>(File.ReadAllText(Path.Combine(contentDirectory, ContentSwitches.DataFile)))
+                : null,
         };
+
+        // A2843: every listed data switch names a value of this content that can be set.
+        if (ContentSwitches.Problems(set).ToList() is { Count: > 0 } problems)
+        {
+            throw new InvalidDataException($"{ContentSwitches.DataFile}: {string.Join("; ", problems)}");
+        }
+
+        return set;
     }
 
     /// <summary>

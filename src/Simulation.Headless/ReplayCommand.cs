@@ -102,9 +102,11 @@ internal static class ReplayCommand
         var askAtNight = settings.Triggers.Where(t => t.Enabled && t.Ask == TriggerAsk.Night).Select(t => t.Kind.ToString()).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var jobs = HadJobs(saved.Inventions) || saved.Questions.Any(q => q.RequestId.Length == 0 && askAtNight.Contains(q.Kind)) ? new ReplayJobPort(jobLog) : null;
         var port = new ReplayDecisionPort(decisionLog);
+        // A2843: the world's specification brings its data switches (and the rest of what the world was made with).
+        var made = new SimulationHostOptions { Spec = saved.Spec };
         var host = saved.WorldPreset is null
-            ? SimulationHost.CreatePlaceholderWorld(contentDirectory, saved.Seed, port, DecisionsSystem.DefaultDisplayLocale, jobs)
-            : SimulationHost.CreateGeneratedWorld(contentDirectory, saved.Seed, port, DecisionsSystem.DefaultDisplayLocale, saved.WorldPreset, jobs);
+            ? SimulationHost.CreatePlaceholderWorld(contentDirectory, saved.Seed, port, DecisionsSystem.DefaultDisplayLocale, jobs, made)
+            : SimulationHost.CreateGeneratedWorld(contentDirectory, saved.Seed, port, DecisionsSystem.DefaultDisplayLocale, saved.WorldPreset, jobs, made);
         if (saved.IslandHash is not null && host.Map?.IslandHash != saved.IslandHash)
         {
             // The data generate another island than the saved one: the replay cannot start alike.
