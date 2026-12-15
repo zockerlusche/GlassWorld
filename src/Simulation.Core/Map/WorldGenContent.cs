@@ -222,6 +222,26 @@ public sealed class WorldGenContent
         }
     }
 
+    /// <summary>
+    /// The plant types a growing thing grows on: its object_type, or (A2804) every type of the catalog with the plant_with
+    /// flag (nest_possible), in id order.
+    /// </summary>
+    public static IReadOnlySet<string> PlantsOf(SpawnGrowsOn grows, ObjectCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(grows);
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (grows.ObjectType is { } type)
+        {
+            return new HashSet<string>([type], StringComparer.Ordinal);
+        }
+
+        return grows.PlantWith switch
+        {
+            SpawnGrowsOnPlantWith.Nest_possible => catalog.TypeIds.Where(t => catalog.Params(t).NestPossible == true).ToHashSet(StringComparer.Ordinal),
+            _ => new HashSet<string>(StringComparer.Ordinal),
+        };
+    }
+
     private static void CheckSpawns(SpawnTable spawns, BiomeTable biomes, ObjectCatalog objects, List<string> problems)
     {
         var defined = biomes.Biomes.Select(b => b.Id).ToHashSet(StringComparer.Ordinal);
@@ -249,14 +269,23 @@ public sealed class WorldGenContent
 
             Range($"spawn {rule.Biome}/{rule.ObjectType} cluster", rule.Cluster.Min, rule.Cluster.Max, problems);
 
-            // W1936: a fruit grows on a plant that the table spawns itself (and that grows on nothing).
-            if (rule.GrowsOn is { } grows && !spawns.Spawns.Any(p => p.ObjectType == grows.ObjectType && p.GrowsOn is null))
+            // W1936: a fruit grows on a plant that the table spawns itself (and that grows on nothing). A2804: exactly one of
+            // object_type and plant_with; by a flag, at least one plant with it is spawned on its own.
+            if (rule.GrowsOn is { } grows)
             {
-                problems.Add($"spawn rule '{rule.ObjectType}' grows on '{grows.ObjectType}', which no spawn rule places on its own");
+                if ((grows.ObjectType is null) == (grows.PlantWith is null))
+                {
+                    problems.Add($"spawn rule '{rule.ObjectType}' needs exactly one of grows_on object_type and plant_with");
+                }
+                else if (!PlantsOf(grows, objects).Any(plant => spawns.Spawns.Any(p => p.ObjectType == plant && p.GrowsOn is null)))
+                {
+                    problems.Add($"spawn rule '{rule.ObjectType}' grows on '{grows.ObjectType ?? grows.PlantWith.ToString()}', which no spawn rule places on its own");
+                }
             }
 
-            // Review GW1 #468: a thing hangs at one plant's height - every hanging rule of a type names the same plant.
-            if (rule.GrowsOn?.Hangs is not null && spawns.Spawns.Any(p => p.ObjectType == rule.ObjectType && p.GrowsOn?.Hangs is not null && p.GrowsOn.ObjectType != rule.GrowsOn.ObjectType))
+            // Review GW1 #468: every hanging rule of a type names the same plants (A2804: a thing hangs at its own plant's height).
+            if (rule.GrowsOn?.Hangs is not null && spawns.Spawns.Any(p => p.ObjectType == rule.ObjectType && p.GrowsOn?.Hangs is not null
+                && (p.GrowsOn.ObjectType != rule.GrowsOn.ObjectType || p.GrowsOn.PlantWith != rule.GrowsOn.PlantWith)))
             {
                 problems.Add($"spawn rules let '{rule.ObjectType}' hang on different plants");
             }

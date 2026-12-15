@@ -83,6 +83,6 @@ public sealed class RockFaceGenTests
         var island = WorldGenerator.Generate(content.WorldGen, content.Objects, "start_island", 1);
         // The full hash in the message, so a deliberate world change can be taken over (like the golden world hashes).
         var hash = island.Hash();
-        Assert.True(hash == "816cdde50c7ed178706badf6de847fda0e1b90ff57d92addd5d373486b208470", $"version-3 hash changed: {hash}");
+        Assert.True(hash == "31403a71311ca638683ab3b46de821cfb11e2ed57165f9f600ce5e8ca351e489", $"version-3 hash changed: {hash}");
     }
 }

@@ -13,6 +13,21 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class FireHeatByProperty
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("property")]
+        public string Property { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("heat_tenth_c")]
+        public int HeatTenthC { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("heat_radius_cm")]
+        public int HeatRadiusCm { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class FireLightning
     {
 
@@ -237,6 +252,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("felt")]
         public System.Collections.Generic.ICollection<FireFelt>? Felt { get; set; } = default!;
+
+        /// <summary>
+        /// A3045 (D898 R4, GWTL #50381): what a type warms when it has no heat of its own in the catalog - the first entry whose TRUE property the type has gives heat_tenth_c and heat_radius_cm (an invented thing carries only properties; a heated stone is hot). A type with its own heat keeps it. Absent = only the catalog's heat.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("heat_by_property")]
+        public System.Collections.Generic.ICollection<FireHeatByProperty>? HeatByProperty { get; set; } = default!;
 
         /// <summary>
         /// What a fire leaves where it burnt down (not when rain put it out): the burnt type and what is left.

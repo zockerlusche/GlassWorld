@@ -94,6 +94,32 @@ public sealed class ClimbingTests
         Assert.Equal(body.CaptureUp(), [new UpInhabitant(inhabitant.Id, carrier.Id, 300, host.World.Tick + 100)]);
     }
 
+    [Fact]
+    public void AnEggHighInATreeIsReachedByClimbingLikeAnApple()
+    {
+        // A2804 (GWTL #48326): an egg in a crown is reached the same way as fruit - its plant is the tree it grows on.
+        var (host, events, inhabitant, _) = Island();
+        var body = host.Body!;
+        var reach = Content.InhabitantModel.Reach!.HeightCm;
+        var egg = host.Objects.All.First(o => o.TypeId == "egg" && host.Map!.AboveCm(o.Id) > reach
+            && body.CarrierOf(o) is { } tree && Content.Objects.Params(tree.TypeId).GripPermille >= Content.Body!.Climbing!.MinGripPermille);
+        var carrier = body.CarrierOf(egg)!;
+        Assert.True(Content.Objects.Params(carrier.TypeId).NestPossible == true, carrier.TypeId);
+
+        Run(host, inhabitant, "eat", egg);
+        Assert.Contains(events, e => e.Kind == InhabitantsSystem.OutOfReach && e.TargetId == egg.Id && e.Detail == InhabitantsSystem.TooHigh);
+        for (var tries = 0; tries < 20 && body.ClimbedCm(inhabitant.Id) == 0; tries++)
+        {
+            Run(host, inhabitant, "climb", egg);
+            host.World.Run(1);
+        }
+
+        Assert.True(body.ClimbedCm(inhabitant.Id) > 0, "it got up");
+        var before = events.Count(e => e.Kind == InhabitantsSystem.OutOfReach);
+        Run(host, inhabitant, "eat", egg);
+        Assert.Equal(before, events.Count(e => e.Kind == InhabitantsSystem.OutOfReach));
+    }
+
     private static (SimulationHost Host, List<WorldEvent> Events, Inhabitant Inhabitant, WorldObject High) Island()
     {
         var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 23, new SilentPort(), "de", "start_island");
