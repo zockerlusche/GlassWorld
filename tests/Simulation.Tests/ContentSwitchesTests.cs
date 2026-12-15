@@ -26,14 +26,35 @@ public sealed class ContentSwitchesTests
     }
 
     [Fact]
-    public void ASwitchSetsItsValueAndNothingElseCanBeSet()
+    public void ASwitchSetsItsValueOnACopyAndNothingElseCanBeSet()
     {
         var content = ContentSet.Load(ContentDirectory);
-        ContentSwitches.Apply(content, new Dictionary<string, string> { [Stores] = "true" });
-        Assert.True(content.Body!.Stores!.Enabled);
+        var switched = ContentSwitches.With(content, new Dictionary<string, string> { [Stores] = "true" });
+        Assert.True(switched.Body!.Stores!.Enabled);
+        Assert.False(content.Body!.Stores!.Enabled);
+        Assert.NotSame(content.Body, switched.Body);
+        Assert.Same(content.Objects, switched.Objects); // only the switched part is copied
+        Assert.Same(content, ContentSwitches.With(content, new Dictionary<string, string>()));
 
-        Assert.Throws<ArgumentException>(() => ContentSwitches.Apply(content, new Dictionary<string, string> { ["body.stores.conditions"] = "x" }));
-        Assert.Throws<ArgumentException>(() => ContentSwitches.Apply(content, new Dictionary<string, string> { [Stores] = "yes" }));
+        Assert.Throws<ArgumentException>(() => ContentSwitches.With(content, new Dictionary<string, string> { ["body.stores.conditions"] = "x" }));
+        Assert.Throws<ArgumentException>(() => ContentSwitches.With(content, new Dictionary<string, string> { [Stores] = "yes" }));
+    }
+
+    [Fact]
+    public void AWorldWithASwitchLeavesTheSharedContentAsItWasForTheNextWorld()
+    {
+        // Review GWTL #50594: one loaded content for several worlds - a world with the stores on, then one without.
+        var content = ContentSet.Load(ContentDirectory);
+        var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
+        var a = SimulationHost.Assemble(content, settings, new World(3, content.Calendar), new MockDecisionPort(), "de", null, null, null, On());
+        var b = SimulationHost.Assemble(content, settings, new World(3, content.Calendar), new MockDecisionPort(), "de");
+
+        Assert.NotNull(a.Stores);
+        Assert.Contains("stores", a.World.SystemNames);
+        Assert.True(a.Content.Body!.Stores!.Enabled);
+        Assert.Null(b.Stores);
+        Assert.DoesNotContain("stores", b.World.SystemNames);
+        Assert.False(content.Body!.Stores!.Enabled);
     }
 
     [Fact]

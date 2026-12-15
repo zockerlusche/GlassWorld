@@ -200,10 +200,11 @@ public sealed class SimulationHost
         ArgumentNullException.ThrowIfNull(world);
         options ??= new SimulationHostOptions();
 
-        // A2843 (D3723 B10): the data switches of this world, before anything reads the content.
+        // A2843 (D3723 B10): the data switches of this world, before anything reads the content - on a copy, so the
+        // content passed in (shared by tests, kept by the game for the next world) stays as it was.
         if (options.Spec?.Switches is { Count: > 0 } switches)
         {
-            ContentSwitches.Apply(content, switches);
+            content = ContentSwitches.With(content, switches);
         }
 
         // A1773 (B2805 'Erweitert'): the further controls - for the island and, for tides and animals, the running world.
