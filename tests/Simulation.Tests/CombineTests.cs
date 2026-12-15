@@ -55,8 +55,13 @@ public sealed class CombineTests
         var rule = ContractSerializer.Deserialize<CombinationRules>(File.ReadAllText(Path.Combine(ContentDirectory, "rules", "combinations.json")))
             .Rules.Single(r => r.Id == "fire_by_friction");
         Assert.Contains(Content.Value.InhabitantModel.Skills, sk => sk.Id == rule.SuccessBySkill!.Skill);
+        Assert.Equal("fire_making", rule.SuccessBySkill!.Skill); // A1384 (GWTL #48291): a skill of its own, practised by tending the fire.
         var (host, events) = World();
         host.Inhabitants.SkillLevel = (_, _) => level;
+
+        // A1384 (GWTL #48395): every try practises the rule's skill, whether it works or not.
+        var practised = new List<(string Skill, double Gain)>();
+        host.Inhabitants.Practise = (_, skill, gain, _) => practised.Add((skill, gain));
         var wood = host.Objects.Spawn("dry_wood", new Position(1, 0));
         var stick = host.Objects.Spawn("driftwood", new Position(1.2, 0));
         var fires = 0;
@@ -88,6 +93,32 @@ public sealed class CombineTests
 
         Assert.True(fires >= least && fires <= most, $"fires {fires}; events: " + string.Join("; ", events.Take(12).Select(e => $"{e.Kind} {e.Action} {e.TargetType} {e.Detail} {e.Outcome}")));
         Assert.Equal(fires, events.Count(e => e.Kind == InhabitantsSystem.Combined && e.Detail == "fire_by_friction"));
+        Assert.Equal(40, practised.Count);
+        Assert.All(practised, p => Assert.Equal((rule.Practises!.Skill, rule.Practises.Gain), p));
+        Assert.Equal(rule.SuccessBySkill!.Skill, rule.Practises!.Skill);
+    }
+
+    [Fact]
+    public void TryingFireByFrictionRaisesFireMakingEvenWhenNoFireComes()
+    {
+        // A1384 (GWTL #48395): wired in the host - the tries themselves train the skill the rule rolls on.
+        var (host, _) = World();
+        var before = host.SkillLevels.Level(Actor, "fire_making");
+        var wood = host.Objects.Spawn("dry_wood", new Position(1, 0));
+        var stick = host.Objects.Spawn("driftwood", new Position(1.2, 0));
+        for (var tryNo = 0; tryNo < 5; tryNo++)
+        {
+            host.Inhabitants.Get(Actor).Resting.Clear();
+            host.Inhabitants.Get(Actor).Repeat = null;
+            var tinder = host.Objects.Spawn("dry_grass", new Position(1.4, 0));
+            host.Inhabitants.Get(Actor).Activity = new Activity(Combine, wood.Id, wood.Position, null, Partners: [stick.Id, tinder.Id]);
+            for (var i = 0; i < 2000 && host.Inhabitants.Get(Actor).Activity is { Action: Combine }; i++)
+            {
+                host.World.Run(1);
+            }
+        }
+
+        Assert.True(host.SkillLevels.Level(Actor, "fire_making") > before, "five tries made the actor better at making fire");
     }
 
     [Fact]

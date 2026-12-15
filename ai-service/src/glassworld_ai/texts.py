@@ -43,6 +43,8 @@ class NounList:
 class TextCatalog:
     texts: dict[str, dict[str, str]]  # locale -> key -> text
     noun_lists: dict[str, NounList] = field(default_factory=lambda: {})
+    # A2842: the shared general words per language (content/language/general_words.json).
+    shared_words: dict[str, tuple[str, ...]] = field(default_factory=lambda: {})
 
     @classmethod
     def load(cls, i18n_dir: Path) -> TextCatalog:
@@ -57,7 +59,12 @@ class TextCatalog:
                 frozenset(str(n) for n in data["nouns"]),
                 {str(k): str(v) for k, v in dict(data.get("irregular_plurals", {})).items()},
             )
-        return cls(texts, lists)
+        shared: dict[str, tuple[str, ...]] = {}
+        general = i18n_dir.parent / "language" / "general_words.json"
+        if general.exists():
+            data = json.loads(general.read_text(encoding="utf-8"))
+            shared = {lang: tuple(str(w) for w in data.get(lang, [])) for lang in ("de", "en")}
+        return cls(texts, lists, shared)
 
     def nouns(self, locale: str) -> NounList | None:
         """The noun list of a language without capitalised nouns, None for German (capitals)."""

@@ -48,6 +48,27 @@ namespace GlassWorld.Contracts
         public int DurationMinutes { get; set; } = default!;
 
         /// <summary>
+        /// A1384 (B5 R18): the skill whose level shapes this action - with duration_by_level and/or chance_by_level. Omitted = the level does not matter.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("skill")]
+        public string? Skill { get; set; } = default!;
+
+        /// <summary>
+        /// A1384 (R18): points [skill level, permille of duration_minutes], linear in between, constant outside - the skilled are quicker. Needs skill.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("duration_by_level")]
+        public System.Collections.Generic.ICollection<System.Collections.Generic.ICollection<double>>? DurationByLevel { get; set; } = default!;
+
+        /// <summary>
+        /// A1384 (R18): points [skill level, permille] - the share of tries that work (a roll of the seed, the actor, the action, the target and the tick); a failed try brings none of the action's effects. Same curve form as success_by_skill of the combination rules. Needs skill.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("chance_by_level")]
+        public System.Collections.Generic.ICollection<System.Collections.Generic.ICollection<double>>? ChanceByLevel { get; set; } = default!;
+
+        /// <summary>
         /// Distance to the target at which the action can start.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("reach_m")]

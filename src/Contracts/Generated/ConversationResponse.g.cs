@@ -30,6 +30,13 @@ namespace GlassWorld.Contracts
         public VoiceTip? Tip { get; set; } = default!;
 
         /// <summary>
+        /// A1805 (B2830 points 2-5): only with kind idea - what the player suggests the inhabitant could try, in the fixed form of an assumption: an action of the vocabulary, the thing (a plain type id of speaker.sees or speaker.knowledge), an optional second thing (target) and the property the player expects. The core checks it as A1797 (the things known or seen, the action allowed) and makes it an idea on the normal way, rooted in the voice - a tip gives nothing; the inhabitant tries it only when the idea ripens, and how it goes moves its trust in the voice.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("tip_idea")]
+        public VoiceTipIdea? TipIdea { get; set; } = default!;
+
+        /// <summary>
         /// Only with kind naming: the type of the thing (a plain type id of speaker.sees) and the word as the player wrote it (1-3 words). The same word in both languages: it is the inhabitant's own word, not a translation.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -50,6 +57,24 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("value")]
         public bool Value { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class VoiceTipIdea
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("action")]
+        public string Action { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("thing")]
+        public string Thing { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("target")]
+        public string? Target { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("expected")]
+        public string Expected { get; set; } = default!;
 
     }
 

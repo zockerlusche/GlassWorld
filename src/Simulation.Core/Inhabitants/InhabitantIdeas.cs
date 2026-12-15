@@ -15,6 +15,12 @@ public static class IdeaRootKinds
 
     /// <summary>Another idea.</summary>
     public const string Idea = "idea";
+
+    /// <summary>
+    /// A1805 (B2830): the voice - the idea came from a tip of the player (id = the player). It is no subject of the
+    /// inhabitant's knowledge: it stays with the idea while it grows and is never sent to the AI as a subject.
+    /// </summary>
+    public const string Voice = "voice";
 }
 
 /// <summary>
@@ -72,7 +78,9 @@ public sealed class InhabitantIdeas
         if (index >= 0)
         {
             var old = _ideas[index];
-            idea = old with { Text = text, Roots = roots, Strength = Math.Min(1.0, old.Strength + grow), Tick = tick };
+            // A1805: an idea from the voice stays one from the voice when the look back lets it grow.
+            var kept = old.Roots.Where(r => r.Kind == IdeaRootKinds.Voice && !roots.Contains(r)).ToList();
+            idea = old with { Text = text, Roots = [.. roots, .. kept], Strength = Math.Min(1.0, old.Strength + grow), Tick = tick };
             _ideas[index] = idea;
             return idea;
         }

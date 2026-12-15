@@ -598,6 +598,94 @@ public sealed class ConversationTests : IDisposable
         Assert.Equal(0.5, untouched.Relationships.Get(ConversationSystem.PlayerId, default).Trust, 9);
     }
 
+    [Fact]
+    public void ASuggestionBecomesAnIdeaRootedInTheVoiceOnlyForThingsItKnowsAndActionsOfTheWorld()
+    {
+        // A1805 (B2830 points 2-5): nothing is given - an idea on the normal way, as strong as a tip is believed; what is
+        // foreign to its world (a thing it neither sees nor knows, an action that does not exist) falls out.
+        var (host, id) = Host();
+        var who = host.Inhabitants.Get(id);
+        var flint = host.Objects.Spawn("flint", new GlassWorld.Simulation.Objects.Position(who.Position.X + 1, who.Position.Z));
+        var pyrite = host.Objects.Spawn("pyrite", new GlassWorld.Simulation.Objects.Position(who.Position.X, who.Position.Z + 1));
+        who.Relationships.Set(ConversationSystem.PlayerId, new GlassWorld.Simulation.Objects.Relation(0.5, 0.6, 0.3));
+        host.World.Step();
+        var events = Collect(host);
+        host.Conversation.Port = new IdeaPort("combine", flint.TypeId, pyrite.TypeId, "sparks");
+        Say(host, id, "Schlag den Feuerstein auf den Pyrit, das gibt Funken.");
+        host.World.Run(2);
+
+        var idea = Assert.Single(who.Ideas.Ideas);
+        Assert.Equal(
+            [new IdeaRoot(IdeaRootKinds.Type, flint.TypeId), new IdeaRoot(IdeaRootKinds.Type, pyrite.TypeId), new IdeaRoot(IdeaRootKinds.Voice, ConversationSystem.PlayerId)],
+            idea.Roots);
+        Assert.False(idea.Tried);
+        Assert.True(idea.Strength > 0 && idea.Strength <= host.Content.Conversation.Tip!.Max + 1e-9);
+        var said = Assert.Single(events, e => e.Kind == ConversationSystem.VoiceIdea);
+        Assert.Equal($"combine|{flint.TypeId}|{pyrite.TypeId}|sparks", said.Detail);
+
+        // Foreign to its world: a thing it neither sees nor knows, an action that does not exist.
+        host.World.Run(2);
+        host.Conversation.Port = new IdeaPort("combine", "never_seen_here", null, "sparks");
+        Say(host, id, "Probier das.");
+        host.World.Run(2);
+        host.Conversation.Port = new IdeaPort("teleport", flint.TypeId, null, "sparks");
+        Say(host, id, "Probier das.");
+        host.World.Run(2);
+        Assert.Single(who.Ideas.Ideas);
+
+        // Review GW1 #47921: the idea's text goes to the AI - a runtime type never by its id.
+        const string made = "inv_0123456789ab";
+        who.Beliefs.Set(made, "portable", true, 0.8);
+        host.World.Run(2);
+        host.Conversation.Port = new IdeaPort("combine", made, flint.TypeId, "sharp");
+        Say(host, id, "Probier das.");
+        host.World.Run(2);
+        var second = who.Ideas.Ideas.Single(i => i.Id != idea.Id);
+        Assert.DoesNotContain(made, second.Text, StringComparison.Ordinal);
+        Assert.Contains(flint.TypeId, second.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnIdeaOfTheVoiceStaysOneWhenItGrowsAndIsNeverSentAsASubject()
+    {
+        // A1805: the voice root is no subject of its knowledge - it stays with the idea when the look back lets it grow.
+        var (host, id) = Host();
+        var who = host.Inhabitants.Get(id);
+        var idea = who.Ideas.Take(null, "What if I combine the flint? (the voice said so)", [new IdeaRoot(IdeaRootKinds.Type, "flint"), new IdeaRoot(IdeaRootKinds.Voice, ConversationSystem.PlayerId)], 10, 0.2, 0, 8);
+        var grown = who.Ideas.Take(idea.Id, "What if I strike the flint?", [new IdeaRoot(IdeaRootKinds.Type, "flint")], 20, 0.2, 0.1, 8);
+        Assert.Contains(new IdeaRoot(IdeaRootKinds.Voice, ConversationSystem.PlayerId), grown.Roots);
+        Assert.Equal(0.3, grown.Strength, 9);
+    }
+
+    private sealed class IdeaPort(string action, string thing, string? target, string expected) : IConversationPort
+    {
+        private readonly Queue<PortMessage> _ready = new();
+
+        public void Send(string requestId, string requestJson)
+        {
+            var request = ContractSerializer.Deserialize<ConversationRequest>(requestJson);
+            var response = new ConversationResponse
+            {
+                ContractVersion = request.ContractVersion,
+                RequestId = request.RequestId,
+                Tick = request.Tick,
+                Outcome = ConversationResponseOutcome.Reply,
+                Reply = new GeneratedText { Locale = request.DisplayLocale, Text = "Hm." },
+                Voice = new VoiceClass { Kind = ConversationSystem.IdeaKind, TipIdea = new VoiceTipIdea { Action = action, Thing = thing, Target = target, Expected = expected } },
+                Rationale = "test",
+                Meta = new ResponseMeta { Source = ResponseMetaSource.Mock, Model = "test", LatencyMs = 0, Attempts = 1 },
+            };
+            _ready.Enqueue(new PortMessage(requestId, ContractSerializer.Serialize(response), IsError: false));
+        }
+
+        public IReadOnlyList<PortMessage> Receive(long tick)
+        {
+            var messages = _ready.ToList();
+            _ready.Clear();
+            return messages;
+        }
+    }
+
     private sealed class TipPort(string type, string property, bool value) : IConversationPort
     {
         private readonly Queue<PortMessage> _ready = new();

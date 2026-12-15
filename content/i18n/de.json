@@ -2043,6 +2043,10 @@
       "text": "Hinweis"
     },
     {
+      "key": "vocab.voice_kind.idea",
+      "text": "Vorschlag"
+    },
+    {
       "key": "vocab.voice_kind.other",
       "text": "Anderes"
     },
@@ -2407,6 +2411,10 @@
       "text": "Lehren"
     },
     {
+      "key": "vocab.skill.fire_making",
+      "text": "Feuermachen"
+    },
+    {
       "key": "vocab.skill.inventing",
       "text": "Erfinden"
     },
@@ -2725,6 +2733,10 @@
     {
       "key": "vocab.event.voice_believed",
       "text": "Hat der Stimme etwas geglaubt"
+    },
+    {
+      "key": "vocab.event.voice_idea",
+      "text": "Hat einen Vorschlag der Stimme als Idee mitgenommen"
     },
     {
       "key": "vocab.event.object_moved",

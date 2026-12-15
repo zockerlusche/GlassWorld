@@ -20,6 +20,10 @@ public sealed class CombinationRuleSet
     /// <summary>Rule ids in evaluation order (ordinal).</summary>
     public IEnumerable<string> RuleIds => _rules.Select(r => r.Id);
 
+    /// <summary>A1384: the skills the rules name (success by skill, practice per try), for the load check.</summary>
+    public IEnumerable<(string Rule, string Skill)> SkillsNamed =>
+        _rules.SelectMany(r => new[] { r.SuccessBySkill?.Skill, r.Practises?.Skill }.OfType<string>().Select(s => (r.Id, s)));
+
     /// <summary>Builds and cross-checks the rules against catalog and action vocabulary.</summary>
     public static CombinationRuleSet Create(IEnumerable<CombinationRules> files, ObjectCatalog catalog, Vocabulary actionVocabulary)
     {

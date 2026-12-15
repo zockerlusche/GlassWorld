@@ -23,6 +23,12 @@ public sealed partial class InhabitantsSystem
     public Func<string, string, double>? SkillLevel { get; set; }
 
     /// <summary>
+    /// A1384 (GWTL #48395): practice by a rule's try (inhabitant, skill, gain, tick) - set by the host to the skill levels;
+    /// null = rules practise nothing of their own.
+    /// </summary>
+    public Action<string, string, double, long>? Practise { get; set; }
+
+    /// <summary>
     /// What comes of things put together that no combination rule fits (B2687 K2: processing rules,
     /// the world's judged rules, a job for an unknown try); set by the host. Returns whether anything
     /// came of it. Null = nothing.
@@ -111,6 +117,13 @@ public sealed partial class InhabitantsSystem
         }
 
         var (rule, assignment) = matches[0];
+
+        // A1384: the try practises the rule's skill, whether it works or not.
+        if (rule.Practises is { } practises)
+        {
+            Practise?.Invoke(inhabitant.Id, practises.Skill, practises.Gain, world.Tick);
+        }
+
         if (rule.SuccessBySkill is { } success && SkillLevel is { } levelOf)
         {
             // A1533 (D711: fire by friction - long, dependent on skill): only a share of the tries works, by the actor's

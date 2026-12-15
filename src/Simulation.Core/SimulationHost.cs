@@ -353,6 +353,7 @@ public sealed class SimulationHost
         {
             animals = new Nature.AnimalStockSystem(tweaks.Apply(animalData), world.Calendar.TicksPerDay, BiomesOn(map.Map));
             nature.FactorOf = animals.FactorOf;
+            nature.FactorsByBiome = animals.FactorsByBiome;
             world.Add(animals);
         }
 
@@ -667,6 +668,7 @@ public sealed class SimulationHost
         inventions.WorldSeed = world.Seed;
         inhabitants.SkillLevel = skillLevels.Level; // A1533: fire by friction works by the actor's skill
         inhabitants.Reported += skillLevels.Observe;
+        inhabitants.Practise = skillLevels.Practise; // A1384: a rule's try practises its skill (fire by friction)
 
         // A stuck building asks the decider what to do (A1373 step 2, D850): the core offers, the decider chooses.
         inventions.Escalate = (w, inhabitantId, typeId, _) => decisions.AskBuildStuck(w, inhabitantId, typeId);
@@ -761,6 +763,9 @@ public sealed class SimulationHost
         var expressions = content.Vocabularies[VocabularyKind.Expression].Entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
         var conversation = new Simulation.Player.ConversationSystem(content.Conversation, content.Knowledge, inhabitants, player, decisions, content.Inventions.Guard, expressions, displayLocale, world.Calendar.Settings.TicksPerHour) { Diary = diary, ValidateRequests = options.ValidateRequests };
         conversation.PropertyKnown = objects.Catalog.PropertyVocabulary.Contains;
+        // A1805: an action of the world (a reserved word does not exist yet, B9 R26).
+        var worldActions = content.Vocabularies[VocabularyKind.Action].Entries.Where(e => e.Reserved != true).Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+        conversation.ActionKnown = worldActions.Contains;
         inhabitants.Reported += conversation.Observe;
         decisions.RegisterCommand(Simulation.Player.ConversationSystem.SendText, conversation.Check, conversation.Apply);
 

@@ -75,10 +75,10 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
     }
 
     /// <summary>
-    /// Whether a used-up place has grown back (type, gone since, now, regrow ticks): the nature takt with seasons
-    /// and drought (A1380); null = by the clock, as before.
+    /// Whether a used-up place has grown back (type, biome of its cell, gone since, now, regrow ticks): the nature takt with
+    /// seasons and drought (A1380) and the animals in that biome (A2968); null = by the clock, as before.
     /// </summary>
-    public Func<string, long, long, long, bool>? Grown { get; set; }
+    public Func<string, string?, long, long, long, bool>? Grown { get; set; }
 
     /// <summary>Places that grow back, in the order they were placed.</summary>
     public IReadOnlyList<Occurrence> Occurrences => _occurrences;
@@ -86,8 +86,8 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
     /// <summary>A1380 N2: the overuse data (nature settings); null = no overuse.</summary>
     public Contracts.NatureOveruse? Overuse { get; set; }
 
-    /// <summary>A1380 N2: the growth of a type between two ticks in permille-ticks (the nature takt); null = by the clock.</summary>
-    public Func<string, long, long, long>? GrowthBetween { get; set; }
+    /// <summary>A1380 N2: the growth of a type in a biome between two ticks in permille-ticks (the nature takt); null = by the clock.</summary>
+    public Func<string, string?, long, long, long>? GrowthBetween { get; set; }
 
     private readonly SortedDictionary<(int X, int Z), List<long>> _harvests = [];
     private readonly SortedDictionary<(int X, int Z), List<BareSpan>> _bare = [];
@@ -226,7 +226,8 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
     /// </summary>
     private bool GrownWithBare(Occurrence place, long since, long now, long regrowTicks, List<BareSpan> spans, Contracts.NatureOveruse o)
     {
-        long Growth(long from, long to) => GrowthBetween?.Invoke(place.TypeId, from, to) ?? (Math.Max(0, to - from) * 1000);
+        var biome = BiomeOfPlace(place);
+        long Growth(long from, long to) => GrowthBetween?.Invoke(place.TypeId, biome, from, to) ?? (Math.Max(0, to - from) * 1000);
         var full = Growth(since, now) * 1000;
         var lacking = 0L;
         foreach (var span in spans)
@@ -1078,7 +1079,10 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
     private bool GrownBy(Occurrence place, long now, long ticks) =>
         Overuse is { } overuse && _bare.TryGetValue(FieldOf(place, overuse), out var bareSpans)
             ? GrownWithBare(place, place.GoneSinceTick!.Value, now, ticks, bareSpans, overuse)
-            : Grown?.Invoke(place.TypeId, place.GoneSinceTick!.Value, now, ticks) ?? now - place.GoneSinceTick!.Value >= ticks;
+            : Grown?.Invoke(place.TypeId, BiomeOfPlace(place), place.GoneSinceTick!.Value, now, ticks) ?? now - place.GoneSinceTick!.Value >= ticks;
+
+    /// <summary>A2968: the biome of a place's cell (the growth of what animals leave behind follows them), or null off the map.</summary>
+    private string? BiomeOfPlace(Occurrence place) => Map.Contains(place.X, place.Z) ? Map.BiomeAt(place.X, place.Z) : null;
 
     /// <summary>A1380 (R14): the stage thing standing in the place's cell (the first by id), or null.</summary>
     private WorldObject? StageAt(Occurrence place, string stage) =>

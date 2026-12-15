@@ -38,10 +38,10 @@ from jsonschema import Draft202012Validator
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.grounding import (
     checks_nouns,
+    general_words,
     judged_things,
     noun_list,
     request_words,
-    settings_words,
     unknown_nouns,
 )
 from glassworld_ai.jobs import JobOutcome
@@ -368,6 +368,7 @@ def output_schema(
         {"type": "string", "enum": roots} if roots else {"type": "string", "enum": ["none"]}
     )
     by_service = _flag(settings, "kept_by_service", False)
+    must_name = _flag(settings, "calling_names_required", False)
     unnamed = unnamed_callings(job) if _flag(settings, "calling_names", False) else []
     naming: dict[str, Any] = (
         {
@@ -395,7 +396,9 @@ def output_schema(
             k
             for k in ["summary", "kept", "dream", "ideas", "intentions", "morning_mood"]
             if not (by_service and k == "kept")
-        ],
+        ]
+        # A2836: with an unnamed calling the answer always carries the list (it may be empty).
+        + (["calling_names"] if naming and must_name else []),
         "properties": {
             "summary": {
                 "type": "string",
@@ -486,7 +489,7 @@ class Shown:
                 job.model_dump(mode="json"),
                 texts,
                 self._locale,
-                settings_words(settings, "general_words", self._locale),
+                general_words(settings, self._locale, texts),
             )
             self._world = judged_things(settings, texts, self._locale)
             self._nouns = noun_list(texts, self._locale)

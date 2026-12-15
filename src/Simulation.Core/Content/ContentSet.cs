@@ -216,6 +216,13 @@ public sealed class ContentSet
             calendar.Settings.TicksPerHour,
             Ids(vocabularies, VocabularyKind.Event),
             model.Start.Traits.Select(t => t.Id).ToHashSet(StringComparer.Ordinal));
+        // A1384 (R18): an action's table by level names a skill the inhabitants have.
+        var skillIds = model.Skills.Select(k => k.Id).ToHashSet(StringComparer.Ordinal);
+        if (actions.Actions.Select(a => (Action: a, Skilled: actions.Skilled(a))).FirstOrDefault(a => a.Skilled is { } k && !skillIds.Contains(k.Skill)) is { Skilled: { } unknownSkill } wrong)
+        {
+            throw new InvalidDataException($"Action '{wrong.Action}' is shaped by unknown skill '{unknownSkill.Skill}'.");
+        }
+
         var knowledge = LoadKnowledge(contentDirectory, vocabularies, objects, actions, model);
         var brain = new UtilityBrain(
             ContractSerializer.Deserialize<UtilityWeights>(File.ReadAllText(Path.Combine(contentDirectory, "behaviour", "utility.json"))),
@@ -298,6 +305,11 @@ public sealed class ContentSet
         CheckWriting(writing, Ids(vocabularies, VocabularyKind.Writing_medium), Ids(vocabularies, VocabularyKind.Weather), Ids(vocabularies, VocabularyKind.Property), Ids(vocabularies, VocabularyKind.Trait), Ids(vocabularies, VocabularyKind.Biome));
         var skillPractice = ContractSerializer.Deserialize<SkillPractice>(File.ReadAllText(Path.Combine(contentDirectory, "skills", "practice.json")));
         CheckSkills(model, skillPractice, Ids(vocabularies, VocabularyKind.Skill), Ids(vocabularies, VocabularyKind.Action));
+        if (combinations.SkillsNamed.FirstOrDefault(r => !model.Skills.Any(s => s.Id == r.Skill)) is { Rule: not null } unknownRuleSkill)
+        {
+            // A1384: a rule's success and practice name a skill the inhabitants have.
+            throw new InvalidDataException($"Combination rule '{unknownRuleSkill.Rule}' names unknown skill '{unknownRuleSkill.Skill}'.");
+        }
         var fieldsPath = Path.Combine(contentDirectory, "skills", "fields.json");
         var activityFields = File.Exists(fieldsPath) ? ContractSerializer.Deserialize<ActivityFields>(File.ReadAllText(fieldsPath)) : null;
         if (activityFields is not null)
