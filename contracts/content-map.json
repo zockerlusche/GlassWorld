@@ -179,6 +179,10 @@
       "schema": "fire-settings"
     },
     {
+      "pattern": "light/*.json",
+      "schema": "light-settings"
+    },
+    {
       "pattern": "look/palette.json",
       "schema": "look-palette"
     },

@@ -20,7 +20,8 @@ namespace GlassWorld.Simulation.Tests;
 public sealed class InventionNameInRequestsTests
 {
     private const string Need = "thirst";
-    private static readonly string ContentDirectory = Path.Combine(TestData.Root, "content");
+    // A1689: which invention names a request carries, not how far one sees - the world starts at midnight, so the content here has no light data.
+    private static readonly string ContentDirectory = TestData.ContentWithoutLight;
     private static readonly ContentSet Content = ContentSet.Load(ContentDirectory);
 
     // Test data from the start catalogue: the invention is made of the first, its step of the last.
