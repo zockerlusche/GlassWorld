@@ -1,0 +1,2631 @@
+{
+  "description": "A2843 (D3723 B10): shared cases of the generation-job mocks. The AI service's mocks (test_mock_jobs.py) and the core's headless MockJobPort (MockJobPortTests) must both give 'result' for 'job', with the words of content/ai/mock-jobs.json. Numbers compare by value.",
+  "cases": [
+    {
+      "id": "question_not_understood",
+      "job": {
+        "contract_version": "0.2",
+        "request_id": "7d1e2f30-4a5b-4c6d-8e9f-0a1b2c3d4e5f",
+        "tick": 1210,
+        "seed": 300,
+        "display_locale": "de",
+        "kind": "question",
+        "priority": 40,
+        "inhabitant": "inh-0001",
+        "object": null,
+        "payload": {
+          "question": {
+            "question": "can_i_eat",
+            "subject": {
+              "kind": "type",
+              "id": "red_berry_bush"
+            },
+            "inhabitant": {
+              "id": "inh-0001",
+              "needs": [
+                {
+                  "id": "hunger",
+                  "value": 0.18
+                },
+                {
+                  "id": "sleep",
+                  "value": 0.55
+                },
+                {
+                  "id": "thirst",
+                  "value": 0.7
+                }
+              ],
+              "mood": [
+                {
+                  "id": "boredom",
+                  "value": 0.3
+                },
+                {
+                  "id": "sadness",
+                  "value": 0.2
+                }
+              ],
+              "will_to_live": 0.8,
+              "traits": [
+                {
+                  "id": "courage",
+                  "value": 0.35
+                },
+                {
+                  "id": "curiosity",
+                  "value": 0.8
+                },
+                {
+                  "id": "patience",
+                  "value": 0.4
+                }
+              ],
+              "memory": {
+                "summary": "Woke up alone on a beach. Found a stream. Met another person yesterday who seems friendly.",
+                "recent": [
+                  {
+                    "tick": 1100,
+                    "kind": "met_inhabitant",
+                    "about": {
+                      "kind": "inhabitant",
+                      "id": "inh-0002"
+                    }
+                  },
+                  {
+                    "tick": 1150,
+                    "kind": "drank",
+                    "about": {
+                      "kind": "type",
+                      "id": "spring_water"
+                    }
+                  }
+                ]
+              },
+              "knowledge": [
+                {
+                  "subject": {
+                    "kind": "type",
+                    "id": "apple_tree"
+                  },
+                  "property": "edible",
+                  "value": true,
+                  "confidence": 0.6,
+                  "source": "heard",
+                  "told_by": "inh-0002",
+                  "tick": 1120
+                },
+                {
+                  "subject": {
+                    "kind": "type",
+                    "id": "spring_water"
+                  },
+                  "property": "drinkable",
+                  "value": true,
+                  "confidence": 1.0,
+                  "source": "experienced",
+                  "told_by": null,
+                  "tick": 1150
+                }
+              ],
+              "relationships": [
+                {
+                  "other": "inh-0002",
+                  "affection": 0.4,
+                  "trust": 0.6,
+                  "respect": 0.5
+                }
+              ],
+              "habits": [
+                {
+                  "action": "drink",
+                  "time_of_day": "day",
+                  "about": {
+                    "kind": "type",
+                    "id": "spring_water"
+                  },
+                  "strength": 0.3
+                }
+              ]
+            },
+            "perception": [
+              "portable"
+            ]
+          }
+        }
+      },
+      "result": {
+        "question": {
+          "understood": false,
+          "guesses": [],
+          "idea": null,
+          "thought": {
+            "locale": "de",
+            "text": "Was ist das nur? Ich verstehe es nicht."
+          },
+          "rationale": "Mock: not understood (seed)."
+        }
+      }
+    },
+    {
+      "id": "question_guess_de",
+      "job": {
+        "contract_version": "0.2",
+        "request_id": "7d1e2f30-4a5b-4c6d-8e9f-0a1b2c3d4e5f",
+        "tick": 1210,
+        "seed": 301,
+        "display_locale": "de",
+        "kind": "question",
+        "priority": 40,
+        "inhabitant": "inh-0001",
+        "object": null,
+        "payload": {
+          "question": {
+            "question": "can_i_eat",
+            "subject": {
+              "kind": "type",
+              "id": "red_berry_bush"
+            },
+            "inhabitant": {
+              "id": "inh-0001",
+              "needs": [
+                {
+                  "id": "hunger",
+                  "value": 0.18
+                },
+                {
+                  "id": "sleep",
+                  "value": 0.55
+                },
+                {
+                  "id": "thirst",
+                  "value": 0.7
+                }
+              ],
+              "mood": [
+                {
+                  "id": "boredom",
+                  "value": 0.3
+                },
+                {
+                  "id": "sadness",
+                  "value": 0.2
+                }
+              ],
+              "will_to_live": 0.8,
+              "traits": [
+                {
+                  "id": "courage",
+                  "value": 0.35
+                },
+                {
+                  "id": "curiosity",
+                  "value": 0.8
+                },
+                {
+                  "id": "patience",
+                  "value": 0.4
+                }
+              ],
+              "memory": {
+                "summary": "Woke up alone on a beach. Found a stream. Met another person yesterday who seems friendly.",
+                "recent": [
+                  {
+                    "tick": 1100,
+                    "kind": "met_inhabitant",
+                    "about": {
+                      "kind": "inhabitant",
+                      "id": "inh-0002"
+                    }
+                  },
+                  {
+                    "tick": 1150,
+                    "kind": "drank",
+                    "about": {
+                      "kind": "type",
+                      "id": "spring_water"
+                    }
+                  }
+                ]
+              },
+              "knowledge": [
+                {
+                  "subject": {
+                    "kind": "type",
+                    "id": "apple_tree"
+                  },
+                  "property": "edible",
+                  "value": true,
+                  "confidence": 0.6,
+                  "source": "heard",
+                  "told_by": "inh-0002",
+                  "tick": 1120
+                },
+                {
+                  "subject": {
+                    "kind": "type",
+                    "id": "spring_water"
+                  },
+                  "property": "drinkable",
+                  "value": true,
+                  "confidence": 1.0,
+                  "source": "experienced",
+                  "told_by": null,
+                  "tick": 1150
+                }
+              ],
+              "relationships": [
+                {
+                  "other": "inh-0002",
+                  "affection": 0.4,
+                  "trust": 0.6,
+                  "respect": 0.5
+                }
+              ],
+              "habits": [
+                {
+                  "action": "drink",
+                  "time_of_day": "day",
+                  "about": {
+                    "kind": "type",
+                    "id": "spring_water"
+                  },
+                  "strength": 0.3
+                }
+              ]
+            },
+            "perception": [
+              "portable"
+            ]
+          }
+        }
+      },
+      "result": {
+        "question": {
+          "understood": true,
+          "guesses": [
+            {
+              "property": "portable",
+              "value": true,
+              "confidence": 0.3
+            }
+          ],
+          "idea": "inspect",
+          "thought": {
+            "locale": "de",
+            "text": "Hm, vielleicht... ich schaue genauer."
+          },
+          "rationale": "Mock: cautious guess (seed)."
+        }
+      }
+    },
+    {
+      "id": "question_guess_en",
+      "job": {
+        "contract_version": "0.2",
+        "request_id": "7d1e2f30-4a5b-4c6d-8e9f-0a1b2c3d4e5f",
+        "tick": 1210,
+        "seed": 302,
+        "display_locale": "en",
+        "kind": "question",
+        "priority": 40,
+        "inhabitant": "inh-0001",
+        "object": null,
+        "payload": {
+          "question": {
+            "question": "can_i_eat",
+            "subject": {
+              "kind": "type",
+              "id": "red_berry_bush"
+            },
+            "inhabitant": {
+              "id": "inh-0001",
+              "needs": [
+                {
+                  "id": "hunger",
+                  "value": 0.18
+                },
+                {
+                  "id": "sleep",
+                  "value": 0.55
+                },
+                {
+                  "id": "thirst",
+                  "value": 0.7
+                }
+              ],
+              "mood": [
+                {
+                  "id": "boredom",
+                  "value": 0.3
+                },
+                {
+                  "id": "sadness",
+                  "value": 0.2
+                }
+              ],
+              "will_to_live": 0.8,
+              "traits": [
+                {
+                  "id": "courage",
+                  "value": 0.35
+                },
+                {
+                  "id": "curiosity",
+                  "value": 0.8
+                },
+                {
+                  "id": "patience",
+                  "value": 0.4
+                }
+              ],
+              "memory": {
+                "summary": "Woke up alone on a beach. Found a stream. Met another person yesterday who seems friendly.",
+                "recent": [
+                  {
+                    "tick": 1100,
+                    "kind": "met_inhabitant",
+                    "about": {
+                      "kind": "inhabitant",
+                      "id": "inh-0002"
+                    }
+                  },
+                  {
+                    "tick": 1150,
+                    "kind": "drank",
+                    "about": {
+                      "kind": "type",
+                      "id": "spring_water"
+                    }
+                  }
+                ]
+              },
+              "knowledge": [
+                {
+                  "subject": {
+                    "kind": "type",
+                    "id": "apple_tree"
+                  },
+                  "property": "edible",
+                  "value": true,
+                  "confidence": 0.6,
+                  "source": "heard",
+                  "told_by": "inh-0002",
+                  "tick": 1120
+                },
+                {
+                  "subject": {
+                    "kind": "type",
+                    "id": "spring_water"
+                  },
+                  "property": "drinkable",
+                  "value": true,
+                  "confidence": 1.0,
+                  "source": "experienced",
+                  "told_by": null,
+                  "tick": 1150
+                }
+              ],
+              "relationships": [
+                {
+                  "other": "inh-0002",
+                  "affection": 0.4,
+                  "trust": 0.6,
+                  "respect": 0.5
+                }
+              ],
+              "habits": [
+                {
+                  "action": "drink",
+                  "time_of_day": "day",
+                  "about": {
+                    "kind": "type",
+                    "id": "spring_water"
+                  },
+                  "strength": 0.3
+                }
+              ]
+            },
+            "perception": [
+              "portable"
+            ]
+          }
+        }
+      },
+      "result": {
+        "question": {
+          "understood": true,
+          "guesses": [
+            {
+              "property": "portable",
+              "value": true,
+              "confidence": 0.3
+            }
+          ],
+          "idea": "inspect",
+          "thought": {
+            "locale": "en",
+            "text": "Hm, maybe... I will look closer."
+          },
+          "rationale": "Mock: cautious guess (seed)."
+        }
+      }
+    },
+    {
+      "id": "question_nothing_noticed",
+      "job": {
+        "contract_version": "0.2",
+        "request_id": "7d1e2f30-4a5b-4c6d-8e9f-0a1b2c3d4e5f",
+        "tick": 1210,
+        "seed": 304,
+        "display_locale": "de",
+        "kind": "question",
+        "priority": 40,
+        "inhabitant": "inh-0001",
+        "object": null,
+        "payload": {
+          "question": {
+            "question": "can_i_eat",
+            "subject": {
+              "kind": "type",
+              "id": "red_berry_bush"
+            },
+            "inhabitant": {
+              "id": "inh-0001",
+              "needs": [
+                {
+                  "id": "hunger",
+                  "value": 0.18
+                },
+                {
+                  "id": "sleep",
+                  "value": 0.55
+                },
+                {
+                  "id": "thirst",
+                  "value": 0.7
+                }
+              ],
+              "mood": [
+                {
+                  "id": "boredom",
+                  "value": 0.3
+                },
+                {
+                  "id": "sadness",
+                  "value": 0.2
+                }
+              ],
+              "will_to_live": 0.8,
+              "traits": [
+                {
+                  "id": "courage",
+                  "value": 0.35
+                },
+                {
+                  "id": "curiosity",
+                  "value": 0.8
+                },
+                {
+                  "id": "patience",
+                  "value": 0.4
+                }
+              ],
+              "memory": {
+                "summary": "Woke up alone on a beach. Found a stream. Met another person yesterday who seems friendly.",
+                "recent": [
+                  {
+                    "tick": 1100,
+                    "kind": "met_inhabitant",
+                    "about": {
+                      "kind": "inhabitant",
+                      "id": "inh-0002"
+                    }
+                  },
+                  {
+                    "tick": 1150,
+                    "kind": "drank",
+                    "about": {
+                      "kind": "type",
+                      "id": "spring_water"
+                    }
+                  }
+                ]
+              },
+              "knowledge": [
+                {
+                  "subject": {
+                    "kind": "type",
+                    "id": "apple_tree"
+                  },
+                  "property": "edible",
+                  "value": true,
+                  "confidence": 0.6,
+                  "source": "heard",
+                  "told_by": "inh-0002",
+                  "tick": 1120
+                },
+                {
+                  "subject": {
+                    "kind": "type",
+                    "id": "spring_water"
+                  },
+                  "property": "drinkable",
+                  "value": true,
+                  "confidence": 1.0,
+                  "source": "experienced",
+                  "told_by": null,
+                  "tick": 1150
+                }
+              ],
+              "relationships": [
+                {
+                  "other": "inh-0002",
+                  "affection": 0.4,
+                  "trust": 0.6,
+                  "respect": 0.5
+                }
+              ],
+              "habits": [
+                {
+                  "action": "drink",
+                  "time_of_day": "day",
+                  "about": {
+                    "kind": "type",
+                    "id": "spring_water"
+                  },
+                  "strength": 0.3
+                }
+              ]
+            },
+            "perception": []
+          }
+        }
+      },
+      "result": {
+        "question": {
+          "understood": true,
+          "guesses": [],
+          "idea": "inspect",
+          "thought": {
+            "locale": "de",
+            "text": "Hm, vielleicht... ich schaue genauer."
+          },
+          "rationale": "Mock: cautious guess (seed)."
+        }
+      }
+    },
+    {
+      "id": "question_made_thing",
+      "job": {
+        "contract_version": "0.2",
+        "request_id": "7d1e2f30-4a5b-4c6d-8e9f-0a1b2c3d4e5f",
+        "tick": 1210,
+        "seed": 77,
+        "display_locale": "de",
+        "kind": "question",
+        "priority": 40,
+        "inhabitant": "inh-0001",
+        "object": null,
+        "payload": {
+          "question": {
+            "question": "what_is",
+            "subject": {
+              "kind": "type",
+              "id": "inv_3fa2c19b7e04"
+            },
+            "inhabitant": {
+              "id": "inh-0001",
+              "needs": [
+                {
+                  "id": "hunger",
+                  "value": 0.18
+                },
+                {
+                  "id": "sleep",
+                  "value": 0.55
+                },
+                {
+                  "id": "thirst",
+                  "value": 0.7
+                }
+              ],
+              "mood": [
+                {
+                  "id": "boredom",
+                  "value": 0.3
+                },
+                {
+                  "id": "sadness",
+                  "value": 0.2
+                }
+              ],
+              "will_to_live": 0.8,
+              "traits": [
+                {
+                  "id": "courage",
+                  "value": 0.35
+                },
+                {
+                  "id": "curiosity",
+                  "value": 0.8
+                },
+                {
+                  "id": "patience",
+                  "value": 0.4
+                }
+              ],
+              "memory": {
+                "summary": "Woke up alone on a beach. Found a stream. Met another person yesterday who seems friendly.",
+                "recent": [
+                  {
+                    "tick": 1100,
+                    "kind": "met_inhabitant",
+                    "about": {
+                      "kind": "inhabitant",
+                      "id": "inh-0002"
+                    }
+                  },
+                  {
+                    "tick": 1150,
+                    "kind": "drank",
+                    "about": {
+                      "kind": "type",
+                      "id": "spring_water"
+                    }
+                  }
+                ]
+              },
+              "knowledge": [
+                {
+                  "subject": {
+                    "kind": "type",
+                    "id": "apple_tree"
+                  },
+                  "property": "edible",
+                  "value": true,
+                  "confidence": 0.6,
+                  "source": "heard",
+                  "told_by": "inh-0002",
+                  "tick": 1120
+                },
+                {
+                  "subject": {
+                    "kind": "type",
+                    "id": "spring_water"
+                  },
+                  "property": "drinkable",
+                  "value": true,
+                  "confidence": 1.0,
+                  "source": "experienced",
+                  "told_by": null,
+                  "tick": 1150
+                }
+              ],
+              "relationships": [
+                {
+                  "other": "inh-0002",
+                  "affection": 0.4,
+                  "trust": 0.6,
+                  "respect": 0.5
+                }
+              ],
+              "habits": [
+                {
+                  "action": "drink",
+                  "time_of_day": "day",
+                  "about": {
+                    "kind": "type",
+                    "id": "spring_water"
+                  },
+                  "strength": 0.3
+                }
+              ]
+            },
+            "perception": [
+              "container"
+            ],
+            "label": {
+              "de": "Wasserschale",
+              "en": "water bowl"
+            }
+          }
+        }
+      },
+      "result": {
+        "question": {
+          "understood": true,
+          "guesses": [
+            {
+              "property": "container",
+              "value": true,
+              "confidence": 0.3
+            }
+          ],
+          "idea": "inspect",
+          "thought": {
+            "locale": "de",
+            "text": "Hm, vielleicht... ich schaue genauer."
+          },
+          "rationale": "Mock: cautious guess (seed)."
+        }
+      }
+    },
+    {
+      "id": "memory_condense",
+      "job": {
+        "contract_version": "0.2",
+        "request_id": "5c4d3e2f-1a0b-8c9d-8e7f-6a5b4c3d2e1f",
+        "tick": 1210,
+        "seed": 77,
+        "display_locale": "de",
+        "kind": "memory",
+        "priority": 10,
+        "inhabitant": "inh-0001",
+        "object": null,
+        "payload": {
+          "memory": {
+            "summary": "Woke up alone on a beach. Found a stream with fresh water.",
+            "events": [
+              {
+                "tick": 1100,
+                "kind": "met_inhabitant",
+                "about": {
+                  "kind": "inhabitant",
+                  "id": "inh-0002"
+                },
+                "formative": true,
+                "label": {
+                  "de": "Mira",
+                  "en": "Mira"
+                }
+              },
+              {
+                "tick": 1150,
+                "kind": "drank",
+                "about": {
+                  "kind": "type",
+                  "id": "spring_water"
+                },
+                "formative": false,
+                "times": 4,
+                "outcome": "done"
+              },
+              {
+                "tick": 1180,
+                "kind": "felt_pain",
+                "about": {
+                  "kind": "type",
+                  "id": "red_berry_bush"
+                },
+                "formative": true
+              }
+            ],
+            "max_chars": 600
+          }
+        }
+      },
+      "result": {
+        "memory": {
+          "summary": "met inhabitant (tick 1100). felt pain (tick 1180). Woke up alone on a beach. Found a stream with fresh water. drank (tick 1150).",
+          "kept": [
+            1100,
+            1180
+          ]
+        }
+      }
+    },
+    {
+      "id": "memory_cut_to_budget",
+      "job": {
+        "contract_version": "0.2",
+        "request_id": "5c4d3e2f-1a0b-8c9d-8e7f-6a5b4c3d2e1f",
+        "tick": 1210,
+        "seed": 77,
+        "display_locale": "de",
+        "kind": "memory",
+        "priority": 10,
+        "inhabitant": "inh-0001",
+        "object": null,
+        "payload": {
+          "memory": {
+            "summary": "Yesterday I walked to the spring and drank. Then I found a sharp stone near the beach and kept it. Yesterday I walked to the spring and drank. Then I found a sharp stone near the beach and kept it. Yesterday I walked to the spring and drank. Then I found a sharp stone near the beach and kept it. ",
+            "events": [
+              {
+                "tick": 1100,
+                "kind": "met_inhabitant",
+                "about": {
+                  "kind": "inhabitant",
+                  "id": "inh-0002"
+                },
+                "formative": true,
+                "label": {
+                  "de": "Mira",
+                  "en": "Mira"
+                }
+              },
+              {
+                "tick": 1150,
+                "kind": "drank",
+                "about": {
+                  "kind": "type",
+                  "id": "spring_water"
+                },
+                "formative": false,
+                "times": 4,
+                "outcome": "done"
+              },
+              {
+                "tick": 1180,
+                "kind": "felt_pain",
+                "about": {
+                  "kind": "type",
+                  "id": "red_berry_bush"
+                },
+                "formative": true
+              }
+            ],
+            "max_chars": 100
+          }
+        }
+      },
+      "result": {
+        "memory": {
+          "summary": "met inhabitant (tick 1100). felt pain (tick 1180). Yesterday I walked to the spring and drank. Then",
+          "kept": [
+            1100,
+            1180
+          ]
+        }
+      }
+    },
+    {
+      "id": "review_flint",
+      "job": {
+        "contract_version": "0.2",
+        "tick": 2600,
+        "seed": 4242,
+        "display_locale": "de",
+        "request_id": "5b2e8c1d-7f40-4a6e-9c31-2d8e4f6a1584",
+        "kind": "review",
+        "priority": 20,
+        "inhabitant": "inh-000002",
+        "object": null,
+        "payload": {
+          "review": {
+            "events": [
+              {
+                "tick": 1500,
+                "kind": "inspect",
+                "about": {
+                  "kind": "type",
+                  "id": "flint"
+                },
+                "formative": false,
+                "outcome": "found_out"
+              },
+              {
+                "tick": 1900,
+                "kind": "eat",
+                "about": {
+                  "kind": "type",
+                  "id": "hazelnut"
+                },
+                "formative": true,
+                "outcome": "done"
+              }
+            ],
+            "memory": "Woke on the beach. Met Mira. Spring water is good to drink.",
+            "memory_max_chars": 600,
+            "dream_max_chars": 220,
+            "mood": "joy",
+            "tones": [
+              "calm",
+              "joyful",
+              "curious",
+              "uneasy"
+            ],
+            "knowledge": [
+              {
+                "subject": {
+                  "kind": "type",
+                  "id": "flint"
+                },
+                "property": "sharp",
+                "value": true,
+                "confidence": 0.8,
+                "source": "seen",
+                "told_by": null,
+                "tick": 1500
+              },
+              {
+                "subject": {
+                  "kind": "type",
+                  "id": "hazelnut"
+                },
+                "property": "edible",
+                "value": true,
+                "confidence": 1.0,
+                "source": "experienced",
+                "told_by": null,
+                "tick": 1900
+              }
+            ],
+            "ideas": [],
+            "needs": [
+              {
+                "id": "hunger",
+                "value": 0.7
+              },
+              {
+                "id": "purpose",
+                "value": 0.4
+              }
+            ],
+            "traits": [
+              {
+                "id": "creativity",
+                "value": 0.7
+              },
+              {
+                "id": "curiosity",
+                "value": 0.6
+              }
+            ],
+            "actions": [
+              "inspect",
+              "show",
+              "teach",
+              "explore",
+              "use"
+            ],
+            "max_new_ideas": 1,
+            "max_intentions": 2
+          }
+        }
+      },
+      "result": {
+        "review": {
+          "summary": "Woke on the beach. Met Mira. Spring water is good to drink. Today: inspect, eat.",
+          "kept": [
+            1900
+          ],
+          "dream": {
+            "text": {
+              "locale": "de",
+              "text": "Ich träume, und alles ist ruhig."
+            },
+            "tone": "calm",
+            "about": null
+          },
+          "ideas": [],
+          "intentions": [],
+          "morning_mood": null
+        }
+      }
+    },
+    {
+      "id": "review_english",
+      "job": {
+        "contract_version": "0.2",
+        "tick": 2600,
+        "seed": 4242,
+        "display_locale": "en",
+        "request_id": "5b2e8c1d-7f40-4a6e-9c31-2d8e4f6a1584",
+        "kind": "review",
+        "priority": 20,
+        "inhabitant": "inh-000002",
+        "object": null,
+        "payload": {
+          "review": {
+            "events": [
+              {
+                "tick": 1500,
+                "kind": "inspect",
+                "about": {
+                  "kind": "type",
+                  "id": "flint"
+                },
+                "formative": false,
+                "outcome": "found_out"
+              },
+              {
+                "tick": 1900,
+                "kind": "eat",
+                "about": {
+                  "kind": "type",
+                  "id": "hazelnut"
+                },
+                "formative": true,
+                "outcome": "done"
+              }
+            ],
+            "memory": "Woke on the beach. Met Mira. Spring water is good to drink.",
+            "memory_max_chars": 600,
+            "dream_max_chars": 220,
+            "mood": "joy",
+            "tones": [
+              "calm",
+              "joyful",
+              "curious",
+              "uneasy"
+            ],
+            "knowledge": [
+              {
+                "subject": {
+                  "kind": "type",
+                  "id": "flint"
+                },
+                "property": "sharp",
+                "value": true,
+                "confidence": 0.8,
+                "source": "seen",
+                "told_by": null,
+                "tick": 1500
+              },
+              {
+                "subject": {
+                  "kind": "type",
+                  "id": "hazelnut"
+                },
+                "property": "edible",
+                "value": true,
+                "confidence": 1.0,
+                "source": "experienced",
+                "told_by": null,
+                "tick": 1900
+              }
+            ],
+            "ideas": [],
+            "needs": [
+              {
+                "id": "hunger",
+                "value": 0.7
+              },
+              {
+                "id": "purpose",
+                "value": 0.4
+              }
+            ],
+            "traits": [
+              {
+                "id": "creativity",
+                "value": 0.7
+              },
+              {
+                "id": "curiosity",
+                "value": 0.6
+              }
+            ],
+            "actions": [
+              "inspect",
+              "show",
+              "teach",
+              "explore",
+              "use"
+            ],
+            "max_new_ideas": 1,
+            "max_intentions": 2
+          }
+        }
+      },
+      "result": {
+        "review": {
+          "summary": "Woke on the beach. Met Mira. Spring water is good to drink. Today: inspect, eat.",
+          "kept": [
+            1900
+          ],
+          "dream": {
+            "text": {
+              "locale": "en",
+              "text": "I dream, and everything is calm."
+            },
+            "tone": "calm",
+            "about": null
+          },
+          "ideas": [],
+          "intentions": [],
+          "morning_mood": null
+        }
+      }
+    },
+    {
+      "id": "review_short_memory",
+      "job": {
+        "contract_version": "0.2",
+        "tick": 2600,
+        "seed": 4242,
+        "display_locale": "de",
+        "request_id": "5b2e8c1d-7f40-4a6e-9c31-2d8e4f6a1584",
+        "kind": "review",
+        "priority": 20,
+        "inhabitant": "inh-000002",
+        "object": null,
+        "payload": {
+          "review": {
+            "events": [
+              {
+                "tick": 1500,
+                "kind": "inspect",
+                "about": {
+                  "kind": "type",
+                  "id": "flint"
+                },
+                "formative": false,
+                "outcome": "found_out"
+              },
+              {
+                "tick": 1900,
+                "kind": "eat",
+                "about": {
+                  "kind": "type",
+                  "id": "hazelnut"
+                },
+                "formative": true,
+                "outcome": "done"
+              }
+            ],
+            "memory": "Yesterday I walked to the spring and drank. Then I found a sharp stone near the beach and kept it. Yesterday I walked to the spring and drank. Then I found a sharp stone near the beach and kept it. Yesterday I walked to the spring and drank. Then I found a sharp stone near the beach and kept it. ",
+            "memory_max_chars": 100,
+            "dream_max_chars": 220,
+            "mood": "joy",
+            "tones": [
+              "calm",
+              "joyful",
+              "curious",
+              "uneasy"
+            ],
+            "knowledge": [
+              {
+                "subject": {
+                  "kind": "type",
+                  "id": "flint"
+                },
+                "property": "sharp",
+                "value": true,
+                "confidence": 0.8,
+                "source": "seen",
+                "told_by": null,
+                "tick": 1500
+              },
+              {
+                "subject": {
+                  "kind": "type",
+                  "id": "hazelnut"
+                },
+                "property": "edible",
+                "value": true,
+                "confidence": 1.0,
+                "source": "experienced",
+                "told_by": null,
+                "tick": 1900
+              }
+            ],
+            "ideas": [],
+            "needs": [
+              {
+                "id": "hunger",
+                "value": 0.7
+              },
+              {
+                "id": "purpose",
+                "value": 0.4
+              }
+            ],
+            "traits": [
+              {
+                "id": "creativity",
+                "value": 0.7
+              },
+              {
+                "id": "curiosity",
+                "value": 0.6
+              }
+            ],
+            "actions": [
+              "inspect",
+              "show",
+              "teach",
+              "explore",
+              "use"
+            ],
+            "max_new_ideas": 1,
+            "max_intentions": 2
+          }
+        }
+      },
+      "result": {
+        "review": {
+          "summary": "to the spring and drank. Then I found a sharp stone near the beach and kept it. Today: inspect, eat.",
+          "kept": [
+            1900
+          ],
+          "dream": {
+            "text": {
+              "locale": "de",
+              "text": "Ich träume, und alles ist ruhig."
+            },
+            "tone": "calm",
+            "about": null
+          },
+          "ideas": [],
+          "intentions": [],
+          "morning_mood": null
+        }
+      }
+    },
+    {
+      "id": "invention_water_vessel",
+      "job": {
+        "contract_version": "0.2",
+        "tick": 1210,
+        "seed": 77,
+        "display_locale": "de",
+        "request_id": "1a2b3c4d-5e6f-8a7b-9c8d-0e1f2a3b4c5d",
+        "kind": "invention",
+        "priority": 30,
+        "inhabitant": "inh-0001",
+        "object": null,
+        "payload": {
+          "invention": {
+            "trigger": "need",
+            "want": "thirst",
+            "subject": null,
+            "inhabitant": {
+              "id": "inh-0001",
+              "needs": [
+                {
+                  "id": "hunger",
+                  "value": 0.18
+                },
+                {
+                  "id": "sleep",
+                  "value": 0.55
+                },
+                {
+                  "id": "thirst",
+                  "value": 0.7
+                }
+              ],
+              "mood": [
+                {
+                  "id": "boredom",
+                  "value": 0.3
+                },
+                {
+                  "id": "sadness",
+                  "value": 0.2
+                }
+              ],
+              "will_to_live": 0.8,
+              "traits": [
+                {
+                  "id": "courage",
+                  "value": 0.35
+                },
+                {
+                  "id": "curiosity",
+                  "value": 0.8
+                },
+                {
+                  "id": "patience",
+                  "value": 0.4
+                }
+              ],
+              "memory": {
+                "summary": "Woke up alone on a beach. Found a stream. Met another person yesterday who seems friendly.",
+                "recent": [
+                  {
+                    "tick": 1100,
+                    "kind": "met_inhabitant",
+                    "about": {
+                      "kind": "inhabitant",
+                      "id": "inh-0002"
+                    }
+                  },
+                  {
+                    "tick": 1150,
+                    "kind": "drank",
+                    "about": {
+                      "kind": "type",
+                      "id": "spring_water"
+                    }
+                  }
+                ]
+              },
+              "knowledge": [
+                {
+                  "subject": {
+                    "kind": "type",
+                    "id": "apple_tree"
+                  },
+                  "property": "edible",
+                  "value": true,
+                  "confidence": 0.6,
+                  "source": "heard",
+                  "told_by": "inh-0002",
+                  "tick": 1120
+                },
+                {
+                  "subject": {
+                    "kind": "type",
+                    "id": "spring_water"
+                  },
+                  "property": "drinkable",
+                  "value": true,
+                  "confidence": 1.0,
+                  "source": "experienced",
+                  "told_by": null,
+                  "tick": 1150
+                }
+              ],
+              "relationships": [
+                {
+                  "other": "inh-0002",
+                  "affection": 0.4,
+                  "trust": 0.6,
+                  "respect": 0.5
+                }
+              ],
+              "habits": [
+                {
+                  "action": "drink",
+                  "time_of_day": "day",
+                  "about": {
+                    "kind": "type",
+                    "id": "spring_water"
+                  },
+                  "strength": 0.3
+                }
+              ]
+            },
+            "materials": [
+              {
+                "type": "clay_lump",
+                "observed": [
+                  "malleable"
+                ]
+              },
+              {
+                "type": "dry_branch",
+                "observed": [
+                  "burnable",
+                  "portable"
+                ]
+              }
+            ],
+            "tech_level": "building",
+            "limits": {
+              "max_size_m": 1.0,
+              "max_parts": 12,
+              "max_rounds": 2
+            }
+          }
+        }
+      },
+      "result": {
+        "invention": {
+          "decision": "approve",
+          "invention": {
+            "name": {
+              "de": "Ding aus clay lump",
+              "en": "Thing of clay lump"
+            },
+            "purpose": "add_fuel",
+            "category": "object",
+            "materials": [
+              "clay_lump"
+            ],
+            "size_m": {
+              "x": 0.3,
+              "y": 0.3,
+              "z": 0.3
+            },
+            "steps": [
+              {
+                "process": "shape",
+                "materials": [
+                  "clay_lump"
+                ]
+              },
+              {
+                "process": "dry",
+                "materials": [
+                  "clay_lump"
+                ]
+              }
+            ],
+            "introduces": [],
+            "tech_level": "building"
+          },
+          "rounds": [
+            {
+              "round": 1,
+              "decision": "approve",
+              "reasons": [],
+              "note": "Mock: approved."
+            }
+          ],
+          "sound": null,
+          "thought": null
+        }
+      }
+    },
+    {
+      "id": "invention_made_material",
+      "job": {
+        "contract_version": "0.2",
+        "tick": 1210,
+        "seed": 77,
+        "display_locale": "de",
+        "request_id": "1a2b3c4d-5e6f-8a7b-9c8d-0e1f2a3b4c5d",
+        "kind": "invention",
+        "priority": 30,
+        "inhabitant": "inh-0001",
+        "object": null,
+        "payload": {
+          "invention": {
+            "trigger": "need",
+            "want": "thirst",
+            "subject": null,
+            "inhabitant": {
+              "id": "inh-0001",
+              "needs": [
+                {
+                  "id": "hunger",
+                  "value": 0.18
+                },
+                {
+                  "id": "sleep",
+                  "value": 0.55
+                },
+                {
+                  "id": "thirst",
+                  "value": 0.7
+                }
+              ],
+              "mood": [
+                {
+                  "id": "boredom",
+                  "value": 0.3
+                },
+                {
+                  "id": "sadness",
+                  "value": 0.2
+                }
+              ],
+              "will_to_live": 0.8,
+              "traits": [
+                {
+                  "id": "courage",
+                  "value": 0.35
+                },
+                {
+                  "id": "curiosity",
+                  "value": 0.8
+                },
+                {
+                  "id": "patience",
+                  "value": 0.4
+                }
+              ],
+              "memory": {
+                "summary": "Woke up alone on a beach. Found a stream. Met another person yesterday who seems friendly.",
+                "recent": [
+                  {
+                    "tick": 1100,
+                    "kind": "met_inhabitant",
+                    "about": {
+                      "kind": "inhabitant",
+                      "id": "inh-0002"
+                    }
+                  },
+                  {
+                    "tick": 1150,
+                    "kind": "drank",
+                    "about": {
+                      "kind": "type",
+                      "id": "spring_water"
+                    }
+                  }
+                ]
+              },
+              "knowledge": [
+                {
+                  "subject": {
+                    "kind": "type",
+                    "id": "apple_tree"
+                  },
+                  "property": "edible",
+                  "value": true,
+                  "confidence": 0.6,
+                  "source": "heard",
+                  "told_by": "inh-0002",
+                  "tick": 1120
+                },
+                {
+                  "subject": {
+                    "kind": "type",
+                    "id": "spring_water"
+                  },
+                  "property": "drinkable",
+                  "value": true,
+                  "confidence": 1.0,
+                  "source": "experienced",
+                  "told_by": null,
+                  "tick": 1150
+                }
+              ],
+              "relationships": [
+                {
+                  "other": "inh-0002",
+                  "affection": 0.4,
+                  "trust": 0.6,
+                  "respect": 0.5
+                }
+              ],
+              "habits": [
+                {
+                  "action": "drink",
+                  "time_of_day": "day",
+                  "about": {
+                    "kind": "type",
+                    "id": "spring_water"
+                  },
+                  "strength": 0.3
+                }
+              ]
+            },
+            "materials": [
+              {
+                "type": "clay_lump",
+                "observed": [
+                  "malleable"
+                ]
+              },
+              {
+                "type": "dry_branch",
+                "observed": [
+                  "burnable",
+                  "portable"
+                ]
+              },
+              {
+                "type": "inv_3fa2c19b7e04",
+                "observed": [
+                  "container",
+                  "crafted"
+                ],
+                "label": {
+                  "de": "Wasserschale",
+                  "en": "water bowl"
+                }
+              }
+            ],
+            "tech_level": "building",
+            "limits": {
+              "max_size_m": 1.0,
+              "max_parts": 12,
+              "max_rounds": 2
+            }
+          }
+        }
+      },
+      "result": {
+        "invention": {
+          "decision": "approve",
+          "invention": {
+            "name": {
+              "de": "Ding aus clay lump",
+              "en": "Thing of clay lump"
+            },
+            "purpose": "add_fuel",
+            "category": "object",
+            "materials": [
+              "clay_lump"
+            ],
+            "size_m": {
+              "x": 0.3,
+              "y": 0.3,
+              "z": 0.3
+            },
+            "steps": [
+              {
+                "process": "shape",
+                "materials": [
+                  "clay_lump"
+                ]
+              },
+              {
+                "process": "dry",
+                "materials": [
+                  "clay_lump"
+                ]
+              }
+            ],
+            "introduces": [],
+            "tech_level": "building"
+          },
+          "rounds": [
+            {
+              "round": 1,
+              "decision": "approve",
+              "reasons": [],
+              "note": "Mock: approved."
+            }
+          ],
+          "sound": null,
+          "thought": null
+        }
+      }
+    },
+    {
+      "id": "invention_unknown_want",
+      "job": {
+        "contract_version": "0.2",
+        "tick": 1210,
+        "seed": 77,
+        "display_locale": "de",
+        "request_id": "1a2b3c4d-5e6f-8a7b-9c8d-0e1f2a3b4c5d",
+        "kind": "invention",
+        "priority": 30,
+        "inhabitant": "inh-0001",
+        "object": null,
+        "payload": {
+          "invention": {
+            "trigger": "need",
+            "want": "zz_not_an_action",
+            "subject": null,
+            "inhabitant": {
+              "id": "inh-0001",
+              "needs": [
+                {
+                  "id": "hunger",
+                  "value": 0.18
+                },
+                {
+                  "id": "sleep",
+                  "value": 0.55
+                },
+                {
+                  "id": "thirst",
+                  "value": 0.7
+                }
+              ],
+              "mood": [
+                {
+                  "id": "boredom",
+                  "value": 0.3
+                },
+                {
+                  "id": "sadness",
+                  "value": 0.2
+                }
+              ],
+              "will_to_live": 0.8,
+              "traits": [
+                {
+                  "id": "courage",
+                  "value": 0.35
+                },
+                {
+                  "id": "curiosity",
+                  "value": 0.8
+                },
+                {
+                  "id": "patience",
+                  "value": 0.4
+                }
+              ],
+              "memory": {
+                "summary": "Woke up alone on a beach. Found a stream. Met another person yesterday who seems friendly.",
+                "recent": [
+                  {
+                    "tick": 1100,
+                    "kind": "met_inhabitant",
+                    "about": {
+                      "kind": "inhabitant",
+                      "id": "inh-0002"
+                    }
+                  },
+                  {
+                    "tick": 1150,
+                    "kind": "drank",
+                    "about": {
+                      "kind": "type",
+                      "id": "spring_water"
+                    }
+                  }
+                ]
+              },
+              "knowledge": [
+                {
+                  "subject": {
+                    "kind": "type",
+                    "id": "apple_tree"
+                  },
+                  "property": "edible",
+                  "value": true,
+                  "confidence": 0.6,
+                  "source": "heard",
+                  "told_by": "inh-0002",
+                  "tick": 1120
+                },
+                {
+                  "subject": {
+                    "kind": "type",
+                    "id": "spring_water"
+                  },
+                  "property": "drinkable",
+                  "value": true,
+                  "confidence": 1.0,
+                  "source": "experienced",
+                  "told_by": null,
+                  "tick": 1150
+                }
+              ],
+              "relationships": [
+                {
+                  "other": "inh-0002",
+                  "affection": 0.4,
+                  "trust": 0.6,
+                  "respect": 0.5
+                }
+              ],
+              "habits": [
+                {
+                  "action": "drink",
+                  "time_of_day": "day",
+                  "about": {
+                    "kind": "type",
+                    "id": "spring_water"
+                  },
+                  "strength": 0.3
+                }
+              ]
+            },
+            "materials": [
+              {
+                "type": "clay_lump",
+                "observed": [
+                  "malleable"
+                ]
+              },
+              {
+                "type": "dry_branch",
+                "observed": [
+                  "burnable",
+                  "portable"
+                ]
+              }
+            ],
+            "tech_level": "building",
+            "limits": {
+              "max_size_m": 1.0,
+              "max_parts": 12,
+              "max_rounds": 2
+            }
+          }
+        }
+      },
+      "result": {
+        "invention": {
+          "decision": "approve",
+          "invention": {
+            "name": {
+              "de": "Ding aus clay lump",
+              "en": "Thing of clay lump"
+            },
+            "purpose": "add_fuel",
+            "category": "object",
+            "materials": [
+              "clay_lump"
+            ],
+            "size_m": {
+              "x": 0.3,
+              "y": 0.3,
+              "z": 0.3
+            },
+            "steps": [
+              {
+                "process": "shape",
+                "materials": [
+                  "clay_lump"
+                ]
+              },
+              {
+                "process": "dry",
+                "materials": [
+                  "clay_lump"
+                ]
+              }
+            ],
+            "introduces": [],
+            "tech_level": "building"
+          },
+          "rounds": [
+            {
+              "round": 1,
+              "decision": "approve",
+              "reasons": [],
+              "note": "Mock: approved."
+            }
+          ],
+          "sound": null,
+          "thought": null
+        }
+      }
+    },
+    {
+      "id": "invention_small_limit",
+      "job": {
+        "contract_version": "0.2",
+        "tick": 1210,
+        "seed": 77,
+        "display_locale": "de",
+        "request_id": "1a2b3c4d-5e6f-8a7b-9c8d-0e1f2a3b4c5d",
+        "kind": "invention",
+        "priority": 30,
+        "inhabitant": "inh-0001",
+        "object": null,
+        "payload": {
+          "invention": {
+            "trigger": "need",
+            "want": "thirst",
+            "subject": null,
+            "inhabitant": {
+              "id": "inh-0001",
+              "needs": [
+                {
+                  "id": "hunger",
+                  "value": 0.18
+                },
+                {
+                  "id": "sleep",
+                  "value": 0.55
+                },
+                {
+                  "id": "thirst",
+                  "value": 0.7
+                }
+              ],
+              "mood": [
+                {
+                  "id": "boredom",
+                  "value": 0.3
+                },
+                {
+                  "id": "sadness",
+                  "value": 0.2
+                }
+              ],
+              "will_to_live": 0.8,
+              "traits": [
+                {
+                  "id": "courage",
+                  "value": 0.35
+                },
+                {
+                  "id": "curiosity",
+                  "value": 0.8
+                },
+                {
+                  "id": "patience",
+                  "value": 0.4
+                }
+              ],
+              "memory": {
+                "summary": "Woke up alone on a beach. Found a stream. Met another person yesterday who seems friendly.",
+                "recent": [
+                  {
+                    "tick": 1100,
+                    "kind": "met_inhabitant",
+                    "about": {
+                      "kind": "inhabitant",
+                      "id": "inh-0002"
+                    }
+                  },
+                  {
+                    "tick": 1150,
+                    "kind": "drank",
+                    "about": {
+                      "kind": "type",
+                      "id": "spring_water"
+                    }
+                  }
+                ]
+              },
+              "knowledge": [
+                {
+                  "subject": {
+                    "kind": "type",
+                    "id": "apple_tree"
+                  },
+                  "property": "edible",
+                  "value": true,
+                  "confidence": 0.6,
+                  "source": "heard",
+                  "told_by": "inh-0002",
+                  "tick": 1120
+                },
+                {
+                  "subject": {
+                    "kind": "type",
+                    "id": "spring_water"
+                  },
+                  "property": "drinkable",
+                  "value": true,
+                  "confidence": 1.0,
+                  "source": "experienced",
+                  "told_by": null,
+                  "tick": 1150
+                }
+              ],
+              "relationships": [
+                {
+                  "other": "inh-0002",
+                  "affection": 0.4,
+                  "trust": 0.6,
+                  "respect": 0.5
+                }
+              ],
+              "habits": [
+                {
+                  "action": "drink",
+                  "time_of_day": "day",
+                  "about": {
+                    "kind": "type",
+                    "id": "spring_water"
+                  },
+                  "strength": 0.3
+                }
+              ]
+            },
+            "materials": [
+              {
+                "type": "clay_lump",
+                "observed": [
+                  "malleable"
+                ]
+              },
+              {
+                "type": "dry_branch",
+                "observed": [
+                  "burnable",
+                  "portable"
+                ]
+              }
+            ],
+            "tech_level": "building",
+            "limits": {
+              "max_size_m": 0.12,
+              "max_parts": 12,
+              "max_rounds": 2
+            }
+          }
+        }
+      },
+      "result": {
+        "invention": {
+          "decision": "approve",
+          "invention": {
+            "name": {
+              "de": "Ding aus clay lump",
+              "en": "Thing of clay lump"
+            },
+            "purpose": "add_fuel",
+            "category": "object",
+            "materials": [
+              "clay_lump"
+            ],
+            "size_m": {
+              "x": 0.12,
+              "y": 0.12,
+              "z": 0.12
+            },
+            "steps": [
+              {
+                "process": "shape",
+                "materials": [
+                  "clay_lump"
+                ]
+              },
+              {
+                "process": "dry",
+                "materials": [
+                  "clay_lump"
+                ]
+              }
+            ],
+            "introduces": [],
+            "tech_level": "building"
+          },
+          "rounds": [
+            {
+              "round": 1,
+              "decision": "approve",
+              "reasons": [],
+              "note": "Mock: approved."
+            }
+          ],
+          "sound": null,
+          "thought": null
+        }
+      }
+    },
+    {
+      "id": "build_plan_bowl",
+      "job": {
+        "contract_version": "0.2",
+        "tick": 1210,
+        "seed": 77,
+        "display_locale": "de",
+        "request_id": "2b3c4d5e-6f7a-8b8c-9d0e-1f2a3b4c5d6e",
+        "kind": "build_plan",
+        "priority": 30,
+        "inhabitant": "inh-0001",
+        "object": null,
+        "payload": {
+          "build_plan": {
+            "invention": {
+              "name": {
+                "de": "Lehmschale",
+                "en": "Clay bowl"
+              },
+              "purpose": "drink",
+              "category": "object",
+              "materials": [
+                "clay_lump"
+              ],
+              "size_m": {
+                "x": 0.25,
+                "y": 0.12,
+                "z": 0.25
+              },
+              "steps": [
+                {
+                  "process": "shape",
+                  "materials": [
+                    "clay_lump"
+                  ]
+                },
+                {
+                  "process": "fire",
+                  "materials": [
+                    "clay_lump"
+                  ]
+                }
+              ],
+              "introduces": [
+                "container",
+                "hard"
+              ],
+              "tech_level": "building"
+            },
+            "shapes": [
+              "hemisphere_open",
+              "cylinder",
+              "ring"
+            ],
+            "colors": [
+              "clay_brown",
+              "ash_grey"
+            ],
+            "max_parts": 12
+          }
+        }
+      },
+      "result": {
+        "build_plan": {
+          "parts": [
+            {
+              "shape": "hemisphere_open",
+              "size_m": {
+                "x": 0.225,
+                "y": 0.06,
+                "z": 0.225
+              },
+              "position_m": {
+                "x": 0,
+                "y": 0.03,
+                "z": 0
+              },
+              "rotation_y_deg": 0,
+              "material": "clay_lump",
+              "color": "clay_brown",
+              "step": 1
+            },
+            {
+              "shape": "hemisphere_open",
+              "size_m": {
+                "x": 0.225,
+                "y": 0.06,
+                "z": 0.225
+              },
+              "position_m": {
+                "x": 0,
+                "y": 0.09,
+                "z": 0
+              },
+              "rotation_y_deg": 0,
+              "material": "clay_lump",
+              "color": "clay_brown",
+              "step": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "process_char_wood",
+      "job": {
+        "contract_version": "0.2",
+        "tick": 1210,
+        "seed": 77,
+        "display_locale": "de",
+        "request_id": "3c4d5e6f-7a8b-8c9d-8e0f-1a2b3c4d5e6f",
+        "kind": "process",
+        "priority": 30,
+        "inhabitant": "inh-0001",
+        "object": null,
+        "payload": {
+          "process": {
+            "process": "char",
+            "inputs": [
+              {
+                "type": "dry_branch",
+                "observed": [
+                  "burnable"
+                ]
+              }
+            ],
+            "tool": null,
+            "heat_level": "glowing",
+            "tech_level": "building",
+            "inhabitant": {
+              "id": "inh-0001",
+              "needs": [
+                {
+                  "id": "hunger",
+                  "value": 0.18
+                },
+                {
+                  "id": "sleep",
+                  "value": 0.55
+                },
+                {
+                  "id": "thirst",
+                  "value": 0.7
+                }
+              ],
+              "mood": [
+                {
+                  "id": "boredom",
+                  "value": 0.3
+                },
+                {
+                  "id": "sadness",
+                  "value": 0.2
+                }
+              ],
+              "will_to_live": 0.8,
+              "traits": [
+                {
+                  "id": "courage",
+                  "value": 0.35
+                },
+                {
+                  "id": "curiosity",
+                  "value": 0.8
+                },
+                {
+                  "id": "patience",
+                  "value": 0.4
+                }
+              ],
+              "memory": {
+                "summary": "Woke up alone on a beach. Found a stream. Met another person yesterday who seems friendly.",
+                "recent": [
+                  {
+                    "tick": 1100,
+                    "kind": "met_inhabitant",
+                    "about": {
+                      "kind": "inhabitant",
+                      "id": "inh-0002"
+                    }
+                  },
+                  {
+                    "tick": 1150,
+                    "kind": "drank",
+                    "about": {
+                      "kind": "type",
+                      "id": "spring_water"
+                    }
+                  }
+                ]
+              },
+              "knowledge": [
+                {
+                  "subject": {
+                    "kind": "type",
+                    "id": "apple_tree"
+                  },
+                  "property": "edible",
+                  "value": true,
+                  "confidence": 0.6,
+                  "source": "heard",
+                  "told_by": "inh-0002",
+                  "tick": 1120
+                },
+                {
+                  "subject": {
+                    "kind": "type",
+                    "id": "spring_water"
+                  },
+                  "property": "drinkable",
+                  "value": true,
+                  "confidence": 1.0,
+                  "source": "experienced",
+                  "told_by": null,
+                  "tick": 1150
+                }
+              ],
+              "relationships": [
+                {
+                  "other": "inh-0002",
+                  "affection": 0.4,
+                  "trust": 0.6,
+                  "respect": 0.5
+                }
+              ],
+              "habits": [
+                {
+                  "action": "drink",
+                  "time_of_day": "day",
+                  "about": {
+                    "kind": "type",
+                    "id": "spring_water"
+                  },
+                  "strength": 0.3
+                }
+              ]
+            },
+            "signature": {
+              "process": "char",
+              "inputs": [
+                [
+                  "burnable"
+                ]
+              ],
+              "tool": null,
+              "heat_level": "glowing"
+            }
+          }
+        }
+      },
+      "result": {
+        "process": {
+          "feasible": false,
+          "rule": null,
+          "rationale": "Mock: no new rule."
+        }
+      }
+    },
+    {
+      "id": "chronicle_day",
+      "job": {
+        "contract_version": "0.2",
+        "tick": 2600,
+        "seed": 4242,
+        "display_locale": "de",
+        "request_id": "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d",
+        "kind": "chronicle",
+        "priority": 5,
+        "inhabitant": null,
+        "object": null,
+        "payload": {
+          "chronicle": {
+            "day": 3,
+            "entries": [
+              {
+                "kind": "first_meeting",
+                "text_key": "msg.chronicle.first_meeting",
+                "inhabitant": {
+                  "id": "inh-000001",
+                  "label": "Joro"
+                },
+                "target": {
+                  "id": "inh-000002",
+                  "label": "Rena"
+                },
+                "action": null
+              },
+              {
+                "kind": "first_use",
+                "text_key": "msg.chronicle.first_use",
+                "inhabitant": {
+                  "id": "inh-000002",
+                  "label": "Rena"
+                },
+                "target": {
+                  "id": "obj-000017",
+                  "label": "Feuerstein"
+                },
+                "action": null
+              }
+            ],
+            "max_chars": 280
+          }
+        }
+      },
+      "result": {
+        "chronicle": {
+          "narrative": null
+        }
+      }
+    },
+    {
+      "id": "dialogue_elin_joro",
+      "job": {
+        "contract_version": "0.2",
+        "request_id": "5c1d2e3f-4a5b-8c6d-9e0f-1a2b3c4d5e6f",
+        "tick": 1210,
+        "seed": 77,
+        "display_locale": "de",
+        "priority": 40,
+        "inhabitant": "inh-000001",
+        "object": null,
+        "kind": "dialogue",
+        "payload": {
+          "dialogue": {
+            "speakers": [
+              {
+                "inhabitant": {
+                  "id": "inh-000001",
+                  "needs": [
+                    {
+                      "id": "hunger",
+                      "value": 0.18
+                    },
+                    {
+                      "id": "sleep",
+                      "value": 0.55
+                    },
+                    {
+                      "id": "thirst",
+                      "value": 0.7
+                    }
+                  ],
+                  "mood": [
+                    {
+                      "id": "boredom",
+                      "value": 0.3
+                    },
+                    {
+                      "id": "sadness",
+                      "value": 0.2
+                    }
+                  ],
+                  "will_to_live": 0.8,
+                  "traits": [
+                    {
+                      "id": "courage",
+                      "value": 0.35
+                    },
+                    {
+                      "id": "curiosity",
+                      "value": 0.8
+                    },
+                    {
+                      "id": "patience",
+                      "value": 0.4
+                    }
+                  ],
+                  "memory": {
+                    "summary": "Woke up alone on a beach. Found a stream. Met another person yesterday who seems friendly.",
+                    "recent": [
+                      {
+                        "tick": 1100,
+                        "kind": "met_inhabitant",
+                        "about": {
+                          "kind": "inhabitant",
+                          "id": "inh-0002"
+                        }
+                      },
+                      {
+                        "tick": 1150,
+                        "kind": "drank",
+                        "about": {
+                          "kind": "type",
+                          "id": "spring_water"
+                        }
+                      }
+                    ]
+                  },
+                  "knowledge": [
+                    {
+                      "subject": {
+                        "kind": "type",
+                        "id": "apple_tree"
+                      },
+                      "property": "edible",
+                      "value": true,
+                      "confidence": 0.6,
+                      "source": "heard",
+                      "told_by": "inh-0002",
+                      "tick": 1120
+                    },
+                    {
+                      "subject": {
+                        "kind": "type",
+                        "id": "spring_water"
+                      },
+                      "property": "drinkable",
+                      "value": true,
+                      "confidence": 1.0,
+                      "source": "experienced",
+                      "told_by": null,
+                      "tick": 1150
+                    }
+                  ],
+                  "relationships": [
+                    {
+                      "other": "inh-000002",
+                      "affection": 0.7,
+                      "trust": 0.8,
+                      "respect": 0.5
+                    }
+                  ],
+                  "habits": [
+                    {
+                      "action": "drink",
+                      "time_of_day": "day",
+                      "about": {
+                        "kind": "type",
+                        "id": "spring_water"
+                      },
+                      "strength": 0.3
+                    }
+                  ],
+                  "name": "Elin"
+                },
+                "calls_other": {
+                  "de": "Joro",
+                  "en": "Joro"
+                },
+                "last_thought": {
+                  "locale": "de",
+                  "text": "Die Haselnüsse schmecken heute süß."
+                }
+              },
+              {
+                "inhabitant": {
+                  "id": "inh-000002",
+                  "needs": [
+                    {
+                      "id": "hunger",
+                      "value": 0.18
+                    },
+                    {
+                      "id": "sleep",
+                      "value": 0.55
+                    },
+                    {
+                      "id": "thirst",
+                      "value": 0.7
+                    }
+                  ],
+                  "mood": [
+                    {
+                      "id": "boredom",
+                      "value": 0.3
+                    },
+                    {
+                      "id": "sadness",
+                      "value": 0.2
+                    }
+                  ],
+                  "will_to_live": 0.8,
+                  "traits": [
+                    {
+                      "id": "courage",
+                      "value": 0.35
+                    },
+                    {
+                      "id": "curiosity",
+                      "value": 0.8
+                    },
+                    {
+                      "id": "patience",
+                      "value": 0.4
+                    }
+                  ],
+                  "memory": {
+                    "summary": "Woke up alone on a beach. Found a stream. Met another person yesterday who seems friendly.",
+                    "recent": [
+                      {
+                        "tick": 1100,
+                        "kind": "met_inhabitant",
+                        "about": {
+                          "kind": "inhabitant",
+                          "id": "inh-0002"
+                        }
+                      },
+                      {
+                        "tick": 1150,
+                        "kind": "drank",
+                        "about": {
+                          "kind": "type",
+                          "id": "spring_water"
+                        }
+                      }
+                    ]
+                  },
+                  "knowledge": [
+                    {
+                      "subject": {
+                        "kind": "type",
+                        "id": "apple_tree"
+                      },
+                      "property": "edible",
+                      "value": true,
+                      "confidence": 0.6,
+                      "source": "heard",
+                      "told_by": "inh-0002",
+                      "tick": 1120
+                    },
+                    {
+                      "subject": {
+                        "kind": "type",
+                        "id": "spring_water"
+                      },
+                      "property": "drinkable",
+                      "value": true,
+                      "confidence": 1.0,
+                      "source": "experienced",
+                      "told_by": null,
+                      "tick": 1150
+                    }
+                  ],
+                  "relationships": [
+                    {
+                      "other": "inh-000001",
+                      "affection": 0.7,
+                      "trust": 0.8,
+                      "respect": 0.5
+                    }
+                  ],
+                  "habits": [
+                    {
+                      "action": "drink",
+                      "time_of_day": "day",
+                      "about": {
+                        "kind": "type",
+                        "id": "spring_water"
+                      },
+                      "strength": 0.3
+                    }
+                  ],
+                  "name": "Joro"
+                },
+                "calls_other": null
+              }
+            ],
+            "max_turns": 4,
+            "max_words": 14,
+            "expressions": [
+              "laugh",
+              "cheer",
+              "wave"
+            ]
+          }
+        }
+      },
+      "result": {
+        "dialogue": {
+          "turns": []
+        }
+      }
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
+from conftest import MOCK_WORDS
 from glassworld_ai.jobs import JobFailedError, JobOutcome
 from glassworld_ai.review import MockReviews
 from glassworld_ai.review_testset import (
@@ -24,7 +25,7 @@ class FlakyReviews:
 
     def __init__(self) -> None:
         self.calls = 0
-        self.mock = MockReviews()
+        self.mock = MockReviews(MOCK_WORDS)
 
     async def __call__(self, job: GenerationJob) -> JobOutcome:
         self.calls += 1

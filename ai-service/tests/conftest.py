@@ -16,11 +16,14 @@ from glassworld_ai.app import create_app
 from glassworld_ai.config import Settings, load_settings
 from glassworld_ai.decider.backends import Decider, MockDecider
 from glassworld_ai.hardware import Gpu, HardwareInfo
+from glassworld_ai.mock_words import MockWords
 from glassworld_ai.probes import DOWN, DependencyState, OllamaState
 
 TEST_HOST = "testserver"
 TOKEN = "test-session-token"
 SERVICE_DIR = Path(__file__).resolve().parents[1]
+# A2843: the mocks' words, from the repository's content (content/ai/mock-jobs.json).
+MOCK_WORDS = MockWords.load(SERVICE_DIR.parent / "content")
 
 
 @dataclass

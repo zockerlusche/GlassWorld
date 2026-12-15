@@ -18,7 +18,7 @@ from typing import Any, cast
 import httpx
 import pytest
 
-from conftest import TEST_HOST, TOKEN, FakeProbes, post
+from conftest import MOCK_WORDS, TEST_HOST, TOKEN, FakeProbes, post
 from glassworld_ai.app import create_app
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.config import Settings
@@ -278,7 +278,7 @@ def test_replay_answers_from_the_call_log(settings: Settings) -> None:
 
 
 def test_mock_is_deterministic_and_may_not_understand(settings: Settings) -> None:
-    mock = MockQuestions(_vocab(settings))
+    mock = MockQuestions(_vocab(settings), MOCK_WORDS)
     validator = ContractValidator(settings.schemas_dir)
     seen: set[bool] = set()
     for seed in range(6):
@@ -329,7 +329,7 @@ def test_jobs_respect_the_tier_gate(settings: Settings) -> None:
         probes=FakeProbes(),
         hardware=weak,
         decider=MockDecider(),
-        job_handlers={"question": MockQuestions(_vocab(settings))},
+        job_handlers={"question": MockQuestions(_vocab(settings), MOCK_WORDS)},
     )
     body = post(app, "/jobs", JOB_DATA).json()
     assert (body["code"], body["retryable"]) == ("model_unavailable", False)
