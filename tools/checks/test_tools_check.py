@@ -114,6 +114,11 @@ def test_the_long_run_runs_every_seed_and_ends_red_with_seed_and_reason(
 
     def fake(command: list[str]) -> subprocess.CompletedProcess[str]:
         seen.append(command)
+        if "replay" in command:
+            # A2843: the replay of a green run ends on its FINAL hash.
+            return subprocess.CompletedProcess(
+                command, 0, "REPLAY_OK hash=0a1b ticks=46080 content=c\n", ""
+            )
         red = command[command.index("--seed") + 1] == "7"
         return subprocess.CompletedProcess(
             command, 2 if red else 0, RED_RUN if red else GREEN_RUN, ""
@@ -126,9 +131,22 @@ def test_the_long_run_runs_every_seed_and_ends_red_with_seed_and_reason(
     out = io.StringIO()
     assert check.run_long((1, 7), 32, out, fake) == 1
     lines: list[str] = out.getvalue().strip().splitlines()
-    assert [c[c.index("--seed") + 1] for c in seen] == ["1", "7"]
-    assert all(c[c.index("--ai") + 1] == "mock" and "start_island" in c for c in seen)
+    runs = [c for c in seen if "replay" not in c]
+    # Every seed, then the first again with the stores on; each green run saved and replayed.
+    assert [c[c.index("--seed") + 1] for c in runs] == ["1", "7", "1"]
+    assert all(
+        c[c.index("--ai") + 1] == "mock" and "start_island" in c and "--save" in c for c in runs
+    )
+    assert (
+        "--set" not in runs[0] and runs[2][runs[2].index("--set") + 1] == "body.stores.enabled=true"
+    )
+    replays = [c for c in seen if "replay" in c]
+    assert [r[r.index("--save") + 1] for r in replays] == [
+        runs[0][runs[0].index("--save") + 1],
+        runs[2][runs[2].index("--save") + 1],
+    ]
     assert any(ln.startswith("LANG seed=1 OK") for ln in lines)
+    assert any(ln.startswith("LANG seed=1+stores OK") for ln in lines)
     assert any(ln.startswith("LANG seed=7 FAIL") for ln in lines)
     assert lines[-1].startswith("CHECK_RED lang: seed 7 (longest 331 h (limit 72 h) fading 2)")
     assert sum(ln.startswith("CHECK_") for ln in lines) == 1
@@ -138,12 +156,26 @@ def test_the_long_run_runs_every_seed_and_ends_red_with_seed_and_reason(
     assert green.getvalue().strip().splitlines()[-1].startswith("CHECK_GREEN lang")
 
 
+def test_a_long_run_whose_replay_ends_elsewhere_is_red() -> None:
+    """A2843 (D3723 B10, equation c): the replay from seed and log ends on the run's FINAL hash."""
+    check = _check()
+    assert check.replay_reason(GREEN_RUN, "REPLAY_OK hash=0a1b ticks=46080 content=c") is None
+    assert check.replay_reason(GREEN_RUN, "REPLAY_OK hash=ffff ticks=46080 content=c") == (
+        "replay: REPLAY_OK hash=ffff ticks=46080 content=c"
+    )
+    assert check.replay_reason(GREEN_RUN, "REPLAY_DIFF tick=end parts=inhabitants content=c") == (
+        "replay: REPLAY_DIFF tick=end parts=inhabitants content=c"
+    )
+    assert check.replay_reason(GREEN_RUN, "") == "replay: no REPLAY line"
+
+
 def test_lang_lists_its_runs_and_refuses_bad_options(capsys: pytest.CaptureFixture[str]) -> None:
     check = _check()
     assert check.main(["--lang", "--seeds", "2,5", "--days", "4", "--list"]) == 0
     listed = capsys.readouterr().out.splitlines()
     assert listed[0].startswith(" 1. build headless")
-    assert "--seed 2 --days 4 --ai mock" in listed[1] and "--seed 5" in listed[2]
+    assert "--seed 2 --days 4 --ai mock" in listed[1] and "replay --save" in listed[2]
+    assert "--seed 5" in listed[3] and "--set body.stores.enabled=true" in listed[5]
     for bad in (["--lang", "--kurz"], ["--lang", "--seeds", "x"], ["--lang", "--days", "0"]):
         with pytest.raises(SystemExit):
             check.main(bad)
