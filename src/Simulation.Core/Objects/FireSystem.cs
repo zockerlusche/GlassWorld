@@ -40,6 +40,7 @@ public sealed class FireSystem : IWorldSystem, IOptionalWorldState
     // Burning things that took hold from a fire near them (B5 R46) - only they make a big fire (review GW2 #398).
     private readonly SortedSet<string> _caught = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ObjectParams?> _params = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (int HeatTenthC, int RadiusCm)?> _heat = new(StringComparer.Ordinal);
 
     /// <summary>Creates the system.</summary>
     /// <param name="content">The content catalog (type params).</param>
@@ -429,7 +430,7 @@ public sealed class FireSystem : IWorldSystem, IOptionalWorldState
         var total = 0.0;
         foreach (var ofType in _objects.ByType)
         {
-            if (ofType.Objects.Count == 0 || ParamsOf(ofType.TypeId) is not { HeatTenthC: { } heat, HeatRadiusCm: { } radiusCm } || radiusCm <= 0)
+            if (ofType.Objects.Count == 0 || HeatOf(ofType.TypeId) is not (var heat, var radiusCm) || radiusCm <= 0)
             {
                 continue;
             }
@@ -459,7 +460,7 @@ public sealed class FireSystem : IWorldSystem, IOptionalWorldState
         var parts = new List<(WorldObject, int)>();
         foreach (var ofType in _objects.ByType)
         {
-            if (ofType.Objects.Count == 0 || ParamsOf(ofType.TypeId) is not { HeatTenthC: { } heat, HeatRadiusCm: { } radiusCm } || radiusCm <= 0)
+            if (ofType.Objects.Count == 0 || HeatOf(ofType.TypeId) is not (var heat, var radiusCm) || radiusCm <= 0)
             {
                 continue;
             }
@@ -679,6 +680,27 @@ public sealed class FireSystem : IWorldSystem, IOptionalWorldState
 
     /// <summary>Game minutes as ticks.</summary>
     private long Ticks(int minutes) => (long)minutes * _ticksPerHour / 60;
+
+    /// <summary>
+    /// A3045 (D898 R4): the heat of a type and its reach - its own (through the root of a changed thing), else the data's
+    /// default for the first of its TRUE properties that has one (an invented hot thing, a heated stone); null = no heat.
+    /// </summary>
+    private (int HeatTenthC, int RadiusCm)? HeatOf(string typeId)
+    {
+        if (_heat.TryGetValue(typeId, out var known))
+        {
+            return known;
+        }
+
+        (int, int)? heat = ParamsOf(typeId) is { HeatTenthC: { } own, HeatRadiusCm: { } ownRadius }
+            ? (own, ownRadius)
+            : Settings?.HeatByProperty is { Count: > 0 } defaults && _objects.Catalog.Contains(typeId)
+                && defaults.FirstOrDefault(d => _objects.Catalog.TrueProperties(typeId).Contains(d.Property)) is { } byProperty
+                ? (byProperty.HeatTenthC, byProperty.HeatRadiusCm)
+                : null;
+        _heat[typeId] = heat;
+        return heat;
+    }
 
     /// <summary>The params of a type, through the root of a changed thing; null for types without any (inventions).</summary>
     private ObjectParams? ParamsOf(string typeId)
