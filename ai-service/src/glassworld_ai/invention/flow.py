@@ -19,7 +19,7 @@ import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, ClassVar, Protocol, cast
+from typing import Any, Protocol, cast
 
 from jsonschema import Draft202012Validator
 
@@ -32,6 +32,7 @@ from glassworld_ai.llm.jobcall import (
     fail,
 )
 from glassworld_ai.llm.ollama import OllamaClient
+from glassworld_ai.mock_words import MockWords
 from glassworld_ai.prompts import PromptTemplate, RenderedPrompt
 from glassworld_ai.queue import ModelQueue
 from glassworld_ai.vocabulary import Vocabulary
@@ -635,22 +636,23 @@ class ReplayInventions:
 
 class MockInventions:
     """Deterministic stand-in for CI and core tests: a small object from the first material,
-    approved in round 1, no sound. Not a real idea; only for wiring."""
+    approved in round 1, no sound. Not a real idea; only for wiring. Steps, size and name come
+    from content/ai/mock-jobs.json (A2843, shared cases with the core's MockJobPort)."""
 
-    STEPS: ClassVar[list[str]] = ["shape", "dry"]
-
-    def __init__(self, vocab: Vocabulary) -> None:
+    def __init__(self, vocab: Vocabulary, words: MockWords) -> None:
         self._vocab = vocab
+        self._words = words
 
     async def __call__(self, job: GenerationJob) -> JobOutcome:
         payload = _payload(job)
         first = plain_id(payload.materials[0].type)
-        processes = [p for p in self.STEPS if p in self._vocab.ids("process")] or self._vocab.ids(
+        rule = self._words.data.invention
+        processes = [p for p in rule.steps if p in self._vocab.ids("process")] or self._vocab.ids(
             "process"
         )[:2]
-        size = min(0.3, float(payload.limits.max_size_m))
+        size = min(rule.max_size_m, float(payload.limits.max_size_m))
         invention = {
-            "name": {"de": "Ding aus " + humanize(first), "en": "Thing of " + humanize(first)},
+            "name": self._words.names(humanize(first)),
             "purpose": plain_id(payload.want)
             if plain_id(payload.want) in self._vocab.ids("action")
             else self._vocab.ids("action")[0],

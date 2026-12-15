@@ -614,35 +614,4 @@ public sealed partial class BuildingTests : IDisposable
     /// <summary>B2680: within the hours after nightfall the compute night waits for the sleepers (jobs/phases.json).</summary>
     private static bool Waiting(GlassWorld.Simulation.Time.WorldCalendar calendar, long tick) =>
         Content.Value.Inventions.Build.WaitForSleepersHours is { } wait && calendar.MinutesSinceNightfall(tick) is { } since && since < wait * 60;
-
-    private sealed class ScriptedJobPort : IJobPort
-    {
-        private readonly Queue<PortMessage> _ready = new();
-
-        public List<GenerationJob> Submitted { get; } = [];
-
-        /// <summary>Every submitted job as it left the core, by request id.</summary>
-        public Dictionary<string, string> Json { get; } = new(StringComparer.Ordinal);
-
-        public List<(string Phase, long Tick, bool Force)> Phases { get; } = [];
-
-        public void Submit(string requestId, string jobJson)
-        {
-            Json[requestId] = jobJson;
-            Submitted.Add(ContractSerializer.Deserialize<GenerationJob>(jobJson));
-        }
-
-        public void Answer(GenerationJob job, JobStatus status) => _ready.Enqueue(new PortMessage(job.RequestId, ContractSerializer.Serialize(status), IsError: false));
-
-        public void AnswerError(string requestId, string json) => _ready.Enqueue(new PortMessage(requestId, json, IsError: true));
-
-        public IReadOnlyList<PortMessage> Receive(long tick)
-        {
-            var ready = _ready.ToList();
-            _ready.Clear();
-            return ready;
-        }
-
-        public void SetPhase(string phase, long tick, bool force) => Phases.Add((phase, tick, force));
-    }
 }

@@ -359,6 +359,14 @@
       "schema": "mock-weights"
     },
     {
+      "pattern": "ai/mock-jobs.json",
+      "schema": "mock-jobs"
+    },
+    {
+      "pattern": "headless/switches.json",
+      "schema": "data-switches"
+    },
+    {
       "pattern": "trace/settings.json",
       "schema": "trace-settings"
     },

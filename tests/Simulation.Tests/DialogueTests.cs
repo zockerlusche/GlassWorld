@@ -35,7 +35,7 @@ public sealed class DialogueTests : IDisposable
 
         Talk(host, "inh-000001", "inh-000002");
 
-        var job = Assert.Single(port.Dialogue);
+        var job = Assert.Single(port.Submitted);
         Assert.Empty(ContractValidator.Validate("generation-job", port.Json[job.RequestId]));
         Assert.Equal((JobKind.Dialogue, Settings.JobPriority, Locale.De), (job.Kind, job.Priority, job.DisplayLocale));
         var payload = job.Payload.Dialogue!;
@@ -59,7 +59,7 @@ public sealed class DialogueTests : IDisposable
 
         Talk(host, "inh-000001", "inh-000002");
 
-        var job = Assert.Single(port.Dialogue);
+        var job = Assert.Single(port.Submitted);
         var joroState = job.Payload.Dialogue!.Speakers.First().Inhabitant;
         Assert.Contains(joroState.Knowledge, k => k.Subject.Id == "red_berry" && k.Property == "edible");
         Assert.Empty(ContractValidator.Validate("generation-job", port.Json[job.RequestId]));
@@ -74,12 +74,12 @@ public sealed class DialogueTests : IDisposable
 
         // The other one begins, within the hour: the same pair, no second job.
         Talk(host, "inh-000002", "inh-000001");
-        Assert.Single(port.Dialogue);
+        Assert.Single(port.Submitted);
 
         host.World.Run((int)Math.Ceiling(Settings.PerPairHours * host.World.Calendar.Settings.TicksPerHour));
         Talk(host, "inh-000002", "inh-000001");
-        Assert.Equal(2, port.Dialogue.Count);
-        Assert.Equal("inh-000002", port.Dialogue[1].Payload.Dialogue!.Speakers.First().Inhabitant.Id);
+        Assert.Equal(2, port.Submitted.Count);
+        Assert.Equal("inh-000002", port.Submitted[1].Payload.Dialogue!.Speakers.First().Inhabitant.Id);
     }
 
     [Fact]
@@ -94,12 +94,12 @@ public sealed class DialogueTests : IDisposable
         host.Budget.Note(host.World.Tick);
 
         Talk(host, "inh-000001", "inh-000002");
-        Assert.Empty(port.Dialogue);
+        Assert.Empty(port.Submitted);
 
         // An hour later there is room again, and the talk counts.
         host.World.Run(host.World.Calendar.Settings.TicksPerHour);
         Talk(host, "inh-000001", "inh-000002");
-        Assert.Single(port.Dialogue);
+        Assert.Single(port.Submitted);
         Assert.False(host.Budget.HasRoom(host.World.Tick));
     }
 
@@ -114,12 +114,12 @@ public sealed class DialogueTests : IDisposable
         host.World.Step();
         Assert.True(host.Budget.HasRoom(host.World.Tick));
         Talk(host, "inh-000001", "inh-000002");
-        Assert.Empty(port.Dialogue);
+        Assert.Empty(port.Submitted);
 
         host.Decisions.Submit(new PlayerCommand(AiPace.SetFollowed, "inh-000002"));
         host.World.Step();
         Talk(host, "inh-000001", "inh-000002");
-        Assert.Single(port.Dialogue);
+        Assert.Single(port.Submitted);
     }
 
     [Theory]
@@ -131,7 +131,7 @@ public sealed class DialogueTests : IDisposable
         var (host, port) = World();
         host.Inhabitants.Report(new WorldEvent(InhabitantsSystem.ActionStarted, host.World.Tick, "inh-000001", action, target));
 
-        Assert.Empty(port.Dialogue);
+        Assert.Empty(port.Submitted);
         Assert.False(host.Dialogue.HasState);
     }
 
@@ -141,7 +141,7 @@ public sealed class DialogueTests : IDisposable
         var (host, port) = World();
         var said = Said(host);
         Talk(host, "inh-000001", "inh-000002");
-        var job = Assert.Single(port.Dialogue);
+        var job = Assert.Single(port.Submitted);
 
         port.Answer(job, Turns(job, ("inh-000001", "Rena, hast du das gesehen?"), ("inh-000002", "Ja! Schön, nicht?"), ("inh-000001", "Morgen schauen wir zusammen.")));
         host.World.Step();
@@ -166,7 +166,7 @@ public sealed class DialogueTests : IDisposable
         var (host, port) = World();
         var said = Said(host);
         Talk(host, "inh-000001", "inh-000002");
-        var job = Assert.Single(port.Dialogue);
+        var job = Assert.Single(port.Submitted);
 
         var second = fault switch
         {
@@ -195,7 +195,7 @@ public sealed class DialogueTests : IDisposable
         var (host, port) = World();
         var said = Said(host);
         Talk(host, "inh-000001", "inh-000002");
-        var job = Assert.Single(port.Dialogue);
+        var job = Assert.Single(port.Submitted);
         var status = Turns(job, ("inh-000001", "Hallo!"), ("inh-000002", "Hallo!"));
         status.Result!.Dialogue!.Turns.ElementAt(0).Expression = "no_such_expression";
         status.Result.Dialogue.Turns.ElementAt(1).Expression = job.Payload.Dialogue!.Expressions.First();
@@ -212,7 +212,7 @@ public sealed class DialogueTests : IDisposable
         var (host, port) = World();
         var said = Said(host);
         Talk(host, "inh-000001", "inh-000002");
-        var job = Assert.Single(port.Dialogue);
+        var job = Assert.Single(port.Submitted);
 
         // The systems see the tick before it rises: the job is older than the window in the second tick after it.
         host.World.Run((int)Math.Ceiling(Settings.AnswerWithinHours * host.World.Calendar.Settings.TicksPerHour) + 2);
@@ -231,7 +231,7 @@ public sealed class DialogueTests : IDisposable
         // no open talk and fell to the inventions as a contract violation - a line the live run never had.
         var (host, port) = World();
         Talk(host, "inh-000001", "inh-000002");
-        Assert.Single(port.Dialogue);
+        Assert.Single(port.Submitted);
         var ticks = (int)Math.Ceiling(Settings.AnswerWithinHours * host.World.Calendar.Settings.TicksPerHour) + 5;
         host.World.Run(ticks);
 
@@ -250,7 +250,7 @@ public sealed class DialogueTests : IDisposable
     {
         var (host, port) = World();
         Talk(host, "inh-000001", "inh-000002");
-        var job = Assert.Single(port.Dialogue);
+        var job = Assert.Single(port.Submitted);
         var (silentHost, _) = World();
         Talk(silentHost, "inh-000001", "inh-000002");
 
@@ -271,12 +271,12 @@ public sealed class DialogueTests : IDisposable
     {
         var (host, port) = World();
         Talk(host, "inh-000001", "inh-000002");
-        var job = Assert.Single(port.Dialogue);
+        var job = Assert.Single(port.Submitted);
         host.World.Run(3);
 
         var path = Path.Combine(_directory, "dialogue.db");
         SaveGameStore.Save(path, StateCodec.Capture(host));
-        var loadedPort = new ScriptedJobPort();
+        var loadedPort = new ScriptedJobPort(Keep);
         var loaded = StateCodec.Restore(Factory(loadedPort), SaveGameStore.Load(path));
         Assert.Equal(host.Dialogue.Jobs, loaded.Dialogue.Jobs);
         Assert.Equal(host.Dialogue.Capture().LastTalk, loaded.Dialogue.Capture().LastTalk);
@@ -317,7 +317,7 @@ public sealed class DialogueTests : IDisposable
 
     private static (SimulationHost Host, ScriptedJobPort Port) World()
     {
-        var port = new ScriptedJobPort();
+        var port = new ScriptedJobPort(Keep);
         var host = SimulationHost.CreateEmpty(ContentDirectory, 21, new SilentDecisionPort(), "de", port);
         Name(host);
         return (host, port);
@@ -378,37 +378,6 @@ public sealed class DialogueTests : IDisposable
         public IReadOnlyList<PortMessage> Receive(long tick) => [];
     }
 
-    private sealed class ScriptedJobPort : IJobPort
-    {
-        private readonly Queue<PortMessage> _ready = new();
-
-        /// <summary>Dialogue jobs in the order they were sent; other kinds are left out.</summary>
-        public List<GenerationJob> Dialogue { get; } = [];
-
-        public Dictionary<string, string> Json { get; } = new(StringComparer.Ordinal);
-
-        public void Submit(string requestId, string jobJson)
-        {
-            Json[requestId] = jobJson;
-            if (ContractSerializer.Deserialize<GenerationJob>(jobJson) is { Kind: JobKind.Dialogue } job)
-            {
-                Dialogue.Add(job);
-            }
-        }
-
-        public void Answer(GenerationJob job, JobStatus status) => _ready.Enqueue(new PortMessage(job.RequestId, ContractSerializer.Serialize(status), IsError: false));
-
-        public void AnswerUnchecked(GenerationJob job, JobStatus status) => _ready.Enqueue(new PortMessage(job.RequestId, ContractSerializer.Serialize(status, validate: false), IsError: false));
-
-        public IReadOnlyList<PortMessage> Receive(long tick)
-        {
-            var ready = _ready.ToList();
-            _ready.Clear();
-            return ready;
-        }
-
-        public void SetPhase(string phase, long tick, bool force = false)
-        {
-        }
-    }
+    /// <summary>Only dialogue jobs count as submitted here.</summary>
+    private static bool Keep(GenerationJob job) => job.Kind == JobKind.Dialogue;
 }

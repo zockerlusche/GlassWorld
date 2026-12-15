@@ -67,6 +67,7 @@ from glassworld_ai.llm.ollama import (
 )
 from glassworld_ai.memory.condense import MockMemory, OllamaMemory, ReplayMemory
 from glassworld_ai.milestone import MockMilestones, OllamaMilestones, ReplayMilestones
+from glassworld_ai.mock_words import MockWords
 from glassworld_ai.model3d import Model3dJobs, load_model3d_settings
 from glassworld_ai.model_setup import ModelSetup, load_catalog
 from glassworld_ai.ollama_setup import OllamaSetup, load_runtime
@@ -1114,16 +1115,17 @@ def _offline_handlers(settings: Settings) -> dict[str, Handler]:
     """Handlers that need no model client: mock and replay."""
     vocab = Vocabulary.load(settings.content_dir / "vocabulary")
     if settings.decider_backend == "mock":
+        words = MockWords.load(settings.content_dir)
         return {
-            "question": MockQuestions(vocab),
+            "question": MockQuestions(vocab, words),
             "memory": MockMemory(),
             "dream": MockDreams(),
             "milestone": MockMilestones(),
             "chronicle": MockChronicles(),
-            "review": MockReviews(),
+            "review": MockReviews(words),
             "dialogue": MockDialogues(),
             "process": MockProcesses(),
-            "invention": MockInventions(vocab),
+            "invention": MockInventions(vocab, words),
             "build_plan": MockBuilder(),
         }
     if settings.decider_backend == "replay":

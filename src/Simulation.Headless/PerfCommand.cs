@@ -10,7 +10,7 @@ namespace GlassWorld.Simulation.Headless;
 /// <summary>Which decider a measurement runs with.</summary>
 internal enum PerfDecider
 {
-    /// <summary>The deterministic mock: every question is answered at the next tick (what CI runs).</summary>
+    /// <summary>The deterministic mocks: every question is answered at the next tick, every job by the job mock (what CI runs).</summary>
     Mock,
 
     /// <summary>Nobody answers: every question runs into its deadline.</summary>
@@ -51,6 +51,12 @@ internal sealed record PerfOptions(ulong Seed, long Days, long? Ticks, int? Inha
     /// tests and check runs do.
     /// </summary>
     public bool ValidateRequests { get; init; }
+
+    /// <summary>
+    /// A2843: with the mock decider the job mock answers the jobs as well - the world of <c>run --ai mock</c>. Off only
+    /// where a test measures the decider alone (its pacing), without jobs sharing the hourly AI budget.
+    /// </summary>
+    public bool MockJobs { get; init; } = true;
 
     /// <summary>Default of <see cref="RuntimeWarmupSeconds"/>.</summary>
     public const double DefaultRuntimeWarmupSeconds = 6;
@@ -287,8 +293,11 @@ internal static class PerfCommand
         }
 
         var port = new TimedDecisionPort(decider, timer);
+
+        // A2843: with the mock decider the jobs are answered by the mock as well - the world of `run --ai mock`.
+        var jobs = options.Decider == PerfDecider.Mock && options.MockJobs ? MockJobPort.FromContent(options.ContentDirectory) : null;
         var host = SimulationHost.CreateGeneratedWorld(
-            options.ContentDirectory, options.Seed, port, "de", options.Preset, options: new SimulationHostOptions { ValidateRequests = options.ValidateRequests }, inhabitants: options.Inhabitants);
+            options.ContentDirectory, options.Seed, port, "de", options.Preset, jobs, new SimulationHostOptions { ValidateRequests = options.ValidateRequests }, inhabitants: options.Inhabitants);
         host.World.Probe = timer;
         return (host, timer, port);
     }

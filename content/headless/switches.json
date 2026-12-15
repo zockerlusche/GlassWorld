@@ -1,0 +1,9 @@
+{
+  "contract_version": "0.2",
+  "switches": [
+    {
+      "key": "body.stores.enabled",
+      "description": "The parameter core's stores (stamina, health) and their conditions (content/body/settings.json stores, D1203)."
+    }
+  ]
+}

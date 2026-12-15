@@ -199,6 +199,14 @@ public sealed class SimulationHost
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(world);
         options ??= new SimulationHostOptions();
+
+        // A2843 (D3723 B10): the data switches of this world, before anything reads the content - on a copy, so the
+        // content passed in (shared by tests, kept by the game for the next world) stays as it was.
+        if (options.Spec?.Switches is { Count: > 0 } switches)
+        {
+            content = ContentSwitches.With(content, switches);
+        }
+
         // A1773 (B2805 'Erweitert'): the further controls - for the island and, for tides and animals, the running world.
         var tweaks = options.Tweaks ?? options.Spec?.Tweaks ?? GlassWorld.Simulation.Map.WorldTweaks.None;
         var types = new WorldTypeCatalog(content.Objects);

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/data-switches.schema.json",
+  "title": "DataSwitches",
+  "description": "A2843 (D3723 B10): the data values a headless run may set for one world with --set KEY=VALUE (scenario runs: the parameter core on and off). Only keys listed here can be set; a key is the path to a value of the loaded content (first the content part, then the JSON names below it). The world keeps the set values in its specification, so its save game, a load and a replay build the same world; a save game without them has none set.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "switches"],
+  "properties": {
+    "contract_version": { "$ref": "common.schema.json#/$defs/ContractVersion" },
+    "switches": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/DataSwitch" }
+    }
+  },
+  "$defs": {
+    "DataSwitch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "description"],
+      "properties": {
+        "key": {
+          "description": "Path of the value, e.g. body.stores.enabled (content part body, its JSON names stores, enabled).",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+          "maxLength": 120
+        },
+        "description": { "description": "What the value switches.", "type": "string", "minLength": 1, "maxLength": 280 }
+      }
+    }
+  }
+}

@@ -8,7 +8,6 @@ JobFailedError with a ServiceError code. A handler never invents an answer when 
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import ClassVar
 
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.jobs import JobOutcome
@@ -20,6 +19,7 @@ from glassworld_ai.llm.jobcall import (
     recorded_answers,
 )
 from glassworld_ai.llm.ollama import OllamaClient
+from glassworld_ai.mock_words import MockWords
 from glassworld_ai.prompts import PromptTemplate
 from glassworld_ai.questions.context import build_values, question_payload
 from glassworld_ai.questions.output import ModelAnswer, ModelGuess, output_schema, parse_answer
@@ -118,28 +118,27 @@ class OllamaQuestions:
 class MockQuestions:
     """Deterministic stand-in for CI and core tests.
 
-    seed % 3 == 0: not understood. Otherwise one cautious guess about the first thing noticed
-    (or no guess), idea "inspect".
+    seed % n == 0: not understood. Otherwise one cautious guess about the first thing noticed
+    (or no guess), with the idea if the action vocabulary has it. n, the confidence, the idea and
+    the thoughts come from content/ai/mock-jobs.json (A2843: the same rule as the core's headless
+    MockJobPort, shared cases tests/mock/job-cases.json).
     """
 
-    THOUGHTS: ClassVar[dict[str, tuple[str, str]]] = {
-        "de": ("Was ist das nur? Ich verstehe es nicht.", "Hm, vielleicht... ich schaue genauer."),
-        "en": ("What is this? I do not understand it.", "Hm, maybe... I will look closer."),
-    }
-
-    def __init__(self, vocab: Vocabulary) -> None:
+    def __init__(self, vocab: Vocabulary, words: MockWords) -> None:
         self._vocab = vocab
+        self._words = words
 
     async def __call__(self, job: GenerationJob) -> JobOutcome:
         payload = question_payload(job)
         locale = plain_id(job.display_locale)
-        puzzled, guessing = self.THOUGHTS.get(locale, self.THOUGHTS["en"])
-        if job.seed % 3 == 0:
+        puzzled, guessing = self._words.thoughts(locale)
+        rule = self._words.data.question
+        if job.seed % rule.not_understood_every == 0:
             answer = ModelAnswer("Mock: not understood (seed).", False, (), None, puzzled)
         else:
             noticed = sorted(plain_id(p) for p in payload.perception)
-            guesses = (ModelGuess(noticed[0], True, 0.3),) if noticed else ()
-            idea = "inspect" if "inspect" in self._vocab.ids("action") else None
+            guesses = (ModelGuess(noticed[0], True, rule.guess_confidence),) if noticed else ()
+            idea = rule.idea if rule.idea in self._vocab.ids("action") else None
             answer = ModelAnswer("Mock: cautious guess (seed).", True, guesses, idea, guessing)
         return JobOutcome(_result(locale, answer), "mock", "mock", None, 0, 1)
 

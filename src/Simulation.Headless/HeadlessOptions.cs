@@ -70,7 +70,7 @@ internal sealed record EventFilter(bool All, IReadOnlySet<string> Kinds)
 internal sealed record HeadlessOptions(ulong Seed, long Days, string ContentDirectory, string? SavePath, bool Quiet, string? Trace, long TraceDays, string? Preset)
 {
     /// <summary>Usage line for errors.</summary>
-    public const string Usage = "Use --seed N --days N --content DIR --load FILE --save FILE --preset P --climate C --quiet --trace ID --trace-days N --ai live|mock --tick-ms N --speed N --until KIND[:COUNT] --events KIND,...|all --log-json FILE --learning-log DIR --run-trace DIR.";
+    public const string Usage = "Use --seed N --days N --content DIR --load FILE --save FILE --preset P --climate C --quiet --trace ID --trace-days N --ai live|mock --tick-ms N --speed N --until KIND[:COUNT] --events KIND,...|all --log-json FILE --learning-log DIR --run-trace DIR --set KEY=VALUE.";
 
     /// <summary>Decider: mock (default) or the live AI service.</summary>
     public AiMode Ai { get; init; } = AiMode.Mock;
@@ -109,6 +109,13 @@ internal sealed record HeadlessOptions(ulong Seed, long Days, string ContentDire
     /// </summary>
     public string? LoadPath { get; init; }
 
+    /// <summary>
+    /// A2843 (D3723 B10): data values set for the new world (<c>--set KEY=VALUE</c>, repeatable; keys of
+    /// content/headless/switches.json). The world keeps them in its specification, so its save, a load and a replay
+    /// build the same world. Empty = the data as shipped.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Switches { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
     /// <summary>Parses the arguments; throws <see cref="ArgumentException"/> on unknown or bad arguments.</summary>
     /// <param name="args">Command line arguments.</param>
     /// <param name="findContent">Finds the content folder when <c>--content</c> is missing.</param>
@@ -134,6 +141,7 @@ internal sealed record HeadlessOptions(ulong Seed, long Days, string ContentDire
         UntilCondition? until = null;
         EventFilter? events = null;
         string? logJson = null;
+        var switches = new SortedDictionary<string, string>(StringComparer.Ordinal);
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -198,6 +206,15 @@ internal sealed record HeadlessOptions(ulong Seed, long Days, string ContentDire
                 case "--log-json":
                     logJson = Value(args, ref i);
                     break;
+                case "--set":
+                    var pair = Value(args, ref i);
+                    var equals = pair.IndexOf('=', StringComparison.Ordinal);
+                    if (equals <= 0 || equals == pair.Length - 1 || !switches.TryAdd(pair[..equals], pair[(equals + 1)..]))
+                    {
+                        throw new ArgumentException($"--set needs KEY=VALUE, each key once, not '{pair}'.");
+                    }
+
+                    break;
                 default:
                     throw new ArgumentException($"Unknown argument '{args[i]}'. {Usage}");
             }
@@ -208,9 +225,9 @@ internal sealed record HeadlessOptions(ulong Seed, long Days, string ContentDire
             throw new ArgumentException("--days must not be negative.");
         }
 
-        if (load is not null && (seedGiven || preset is not null || climate is not null))
+        if (load is not null && (seedGiven || preset is not null || climate is not null || switches.Count > 0))
         {
-            throw new ArgumentException("--load continues a save game: seed, preset and climate come from it (leave out --seed, --preset, --climate).");
+            throw new ArgumentException("--load continues a save game: seed, preset, climate and data switches come from it (leave out --seed, --preset, --climate, --set).");
         }
 
         return new HeadlessOptions(seed, days, content ?? (findContent ?? ContentFolder.Find)(), save, quiet, trace, traceDays, preset)
@@ -225,6 +242,7 @@ internal sealed record HeadlessOptions(ulong Seed, long Days, string ContentDire
             LearningLogFolder = learningLog,
             RunTraceFolder = runTrace,
             LoadPath = load,
+            Switches = switches,
         };
     }
 

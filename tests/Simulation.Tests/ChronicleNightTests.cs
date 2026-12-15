@@ -30,7 +30,7 @@ public sealed class ChronicleNightTests : IDisposable
         var (host, port) = World();
         RunIntoTheNight(host);
 
-        Assert.Empty(port.Chronicle);
+        Assert.Empty(port.Submitted);
         Assert.False(host.ChronicleNight.HasState);
     }
 
@@ -43,7 +43,7 @@ public sealed class ChronicleNightTests : IDisposable
 
         RunIntoTheNight(host);
 
-        var job = Assert.Single(port.Chronicle);
+        var job = Assert.Single(port.Submitted);
         Assert.Empty(ContractValidator.Validate("generation-job", port.Json[job.RequestId]));
         var settings = Content.Value.Chronicle.Narrative!;
         Assert.Equal((JobKind.Chronicle, settings.JobPriority, Locale.De, (string?)null), (job.Kind, job.Priority, job.DisplayLocale, job.Inhabitant));
@@ -60,7 +60,7 @@ public sealed class ChronicleNightTests : IDisposable
         // The next nightfall without new entries sends nothing again.
         host.World.Step();
         RunIntoTheNight(host);
-        Assert.Single(port.Chronicle);
+        Assert.Single(port.Submitted);
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public sealed class ChronicleNightTests : IDisposable
         var (host, port) = World();
         Meet(host);
         RunIntoTheNight(host);
-        var job = Assert.Single(port.Chronicle);
+        var job = Assert.Single(port.Submitted);
 
         port.Answer(job, Told(job, "Am ersten Tag begegneten sich Joro und Rena."));
         host.World.Step();
@@ -80,7 +80,7 @@ public sealed class ChronicleNightTests : IDisposable
 
         var path = Path.Combine(_directory, "chronicle.db");
         SaveGameStore.Save(path, StateCodec.Capture(host));
-        var loaded = StateCodec.Restore(Factory(new ScriptedJobPort()), SaveGameStore.Load(path));
+        var loaded = StateCodec.Restore(Factory(new ScriptedJobPort(Keep)), SaveGameStore.Load(path));
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
         Assert.Equal(host.ChronicleNight.Narratives, loaded.ChronicleNight.Narratives);
     }
@@ -95,7 +95,7 @@ public sealed class ChronicleNightTests : IDisposable
         var (host, port) = World();
         Meet(host);
         RunIntoTheNight(host);
-        var job = Assert.Single(port.Chronicle);
+        var job = Assert.Single(port.Submitted);
 
         switch (answer)
         {
@@ -118,7 +118,7 @@ public sealed class ChronicleNightTests : IDisposable
 
         Assert.Empty(host.ChronicleNight.Narratives);
         Assert.Empty(host.ChronicleNight.Jobs);
-        Assert.Single(port.Chronicle);
+        Assert.Single(port.Submitted);
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public sealed class ChronicleNightTests : IDisposable
 
     private static (SimulationHost Host, ScriptedJobPort Port) World()
     {
-        var port = new ScriptedJobPort();
+        var port = new ScriptedJobPort(Keep);
         var host = SimulationHost.CreateEmpty(ContentDirectory, 21, new SilentDecisionPort(), "de", port);
         Name(host);
         return (host, port);
@@ -205,39 +205,6 @@ public sealed class ChronicleNightTests : IDisposable
         public IReadOnlyList<PortMessage> Receive(long tick) => [];
     }
 
-    private sealed class ScriptedJobPort : IJobPort
-    {
-        private readonly Queue<PortMessage> _ready = new();
-
-        /// <summary>Chronicle jobs in the order they were sent; other kinds are left out.</summary>
-        public List<GenerationJob> Chronicle { get; } = [];
-
-        public Dictionary<string, string> Json { get; } = new(StringComparer.Ordinal);
-
-        public void Submit(string requestId, string jobJson)
-        {
-            Json[requestId] = jobJson;
-            if (ContractSerializer.Deserialize<GenerationJob>(jobJson) is { Kind: JobKind.Chronicle } job)
-            {
-                Chronicle.Add(job);
-            }
-        }
-
-        public void Answer(GenerationJob job, JobStatus status) => _ready.Enqueue(new PortMessage(job.RequestId, ContractSerializer.Serialize(status), IsError: false));
-
-        public void AnswerUnchecked(GenerationJob job, JobStatus status) => _ready.Enqueue(new PortMessage(job.RequestId, ContractSerializer.Serialize(status, validate: false), IsError: false));
-
-        public void AnswerError(string requestId, string json) => _ready.Enqueue(new PortMessage(requestId, json, IsError: true));
-
-        public IReadOnlyList<PortMessage> Receive(long tick)
-        {
-            var ready = _ready.ToList();
-            _ready.Clear();
-            return ready;
-        }
-
-        public void SetPhase(string phase, long tick, bool force = false)
-        {
-        }
-    }
+    /// <summary>Only chronicle jobs count as submitted here.</summary>
+    private static bool Keep(GenerationJob job) => job.Kind == JobKind.Chronicle;
 }

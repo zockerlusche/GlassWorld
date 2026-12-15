@@ -9,7 +9,7 @@ internal interface IAiConnection : IDisposable
     /// <summary>Decider port.</summary>
     IDecisionPort Decisions { get; }
 
-    /// <summary>Job port, or null (generation jobs dormant, like the game with the mock).</summary>
+    /// <summary>Job port, or null (generation jobs dormant).</summary>
     IJobPort? Jobs { get; }
 
     /// <summary>True while at least one question or job is out with the AI and not answered yet.</summary>
@@ -19,14 +19,17 @@ internal interface IAiConnection : IDisposable
 /// <summary>The AI service could not be started (exit code 4).</summary>
 internal sealed class AiUnavailableException(string message, Exception inner) : Exception(message, inner);
 
-/// <summary>The mock decider, no job port: the deterministic run CI uses.</summary>
+/// <summary>
+/// The mock decider and the mock job port (A2843): the deterministic run CI uses - inventions, the compute night,
+/// the chronicle night, process judgements and dialogues run end to end, by the rules of the AI service's mocks.
+/// </summary>
 internal sealed class MockConnection(string contentDirectory) : IAiConnection
 {
     /// <inheritdoc/>
     public IDecisionPort Decisions { get; } = MockDecisionPort.FromContent(contentDirectory);
 
     /// <inheritdoc/>
-    public IJobPort? Jobs => null;
+    public IJobPort? Jobs { get; } = MockJobPort.FromContent(contentDirectory);
 
     /// <inheritdoc/>
     public bool Busy => false;

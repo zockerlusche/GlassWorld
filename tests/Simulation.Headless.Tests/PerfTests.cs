@@ -66,9 +66,13 @@ public sealed class PerfTests
     public void APacedMockHandsOverOneAnswerAtATime()
     {
         // Twelve inhabitants ask at once; one model answers one question every five ticks, oldest first.
+        // A2843 (review GWTL #50500): the decider alone, without the job mock - a dialogue job counts in the same
+        // hourly AI budget as a question and would let the flood meet the paced run's count, so the pacing showed
+        // nothing (L9980). Without jobs the flood answers more than one model every five ticks can.
         string[] run = ["--inhabitants", "12", "--ticks", "100", "--warmup-ticks", "0", "--runtime-warmup-seconds", "0", "--content", Content];
-        var flood = PerfCommand.Measure(PerfOptions.Parse([.. run]));
-        var paced = PerfCommand.Measure(PerfOptions.Parse([.. run, "--answer-every", "5"]));
+        PerfOptions Options(params string[] more) => PerfOptions.Parse([.. run, .. more]) with { MockJobs = false };
+        var flood = PerfCommand.Measure(Options());
+        var paced = PerfCommand.Measure(Options("--answer-every", "5"));
         Assert.True(flood.Answers > 20, $"{flood.Answers} answers");
         Assert.InRange(paced.Answers, 15, 20);
         // The day's AI budget (decider throughput day_share, A1824: 0.5) can cap both runs at the same number of
@@ -78,7 +82,7 @@ public sealed class PerfTests
         // meet at the data's limit in both runs, since questions that only wait count there as well (A1551).
         Assert.True(paced.Requests - paced.Answers > flood.Requests - flood.Answers);
         Assert.True(paced.OpenQuestions >= flood.OpenQuestions);
-        Assert.Equal(paced.Hash, PerfCommand.Measure(PerfOptions.Parse([.. run, "--answer-every", "5"])).Hash);
+        Assert.Equal(paced.Hash, PerfCommand.Measure(Options("--answer-every", "5")).Hash);
         Assert.Contains(" decider=mock answer_every=5 ", PerfCommand.Lines(paced), StringComparison.Ordinal);
         Assert.Throws<ArgumentException>(() => PerfOptions.Parse(["--ai", "silent", "--answer-every", "5"], () => "c"));
     }

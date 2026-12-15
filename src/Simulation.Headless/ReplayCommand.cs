@@ -81,7 +81,8 @@ internal static class ReplayCommand
         var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(contentDirectory, "decider", "settings.json")));
 
         // The saved world's hash: restoring gives exactly the state that was saved (ADR-0003).
-        var savedHash = StateCodec.Restore(new SimulationHostFactory(content, settings, MockDecisionPort.FromContent(contentDirectory), DecisionsSystem.DefaultDisplayLocale), saved).World.StateHash();
+        var savedWorld = StateCodec.Restore(new SimulationHostFactory(content, settings, MockDecisionPort.FromContent(contentDirectory), DecisionsSystem.DefaultDisplayLocale), saved).World;
+        var savedHash = savedWorld.StateHash();
 
         var decisionLog = new DecisionLog();
         foreach (var entry in saved.DecisionLog)
@@ -101,9 +102,11 @@ internal static class ReplayCommand
         var askAtNight = settings.Triggers.Where(t => t.Enabled && t.Ask == TriggerAsk.Night).Select(t => t.Kind.ToString()).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var jobs = HadJobs(saved.Inventions) || saved.Questions.Any(q => q.RequestId.Length == 0 && askAtNight.Contains(q.Kind)) ? new ReplayJobPort(jobLog) : null;
         var port = new ReplayDecisionPort(decisionLog);
+        // A2843: the world's specification brings its data switches (and the rest of what the world was made with).
+        var made = new SimulationHostOptions { Spec = saved.Spec };
         var host = saved.WorldPreset is null
-            ? SimulationHost.CreatePlaceholderWorld(contentDirectory, saved.Seed, port, DecisionsSystem.DefaultDisplayLocale, jobs)
-            : SimulationHost.CreateGeneratedWorld(contentDirectory, saved.Seed, port, DecisionsSystem.DefaultDisplayLocale, saved.WorldPreset, jobs);
+            ? SimulationHost.CreatePlaceholderWorld(contentDirectory, saved.Seed, port, DecisionsSystem.DefaultDisplayLocale, jobs, made)
+            : SimulationHost.CreateGeneratedWorld(contentDirectory, saved.Seed, port, DecisionsSystem.DefaultDisplayLocale, saved.WorldPreset, jobs, made);
         if (saved.IslandHash is not null && host.Map?.IslandHash != saved.IslandHash)
         {
             // The data generate another island than the saved one: the replay cannot start alike.
@@ -131,7 +134,7 @@ internal static class ReplayCommand
         var hash = host.World.StateHash();
         return hash == savedHash
             ? new ReplayResult(ExitCodes.Ok, string.Create(CultureInfo.InvariantCulture, $"REPLAY_OK hash={hash} ticks={host.World.Tick}{suffix}"))
-            : new ReplayResult(ExitCodes.ReplayDiff, "REPLAY_DIFF tick=end" + suffix);
+            : new ReplayResult(ExitCodes.ReplayDiff, "REPLAY_DIFF tick=end parts=" + string.Join(',', World.DifferentParts(savedWorld.StateHashes(), host.World.StateHashes())) + suffix);
     }
 
     /// <summary>True if the saved run had a job port: only then does the invention system leave a trace.</summary>

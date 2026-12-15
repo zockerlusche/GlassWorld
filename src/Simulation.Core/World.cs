@@ -176,30 +176,85 @@ public sealed class World
         }
     }
 
+    /// <summary>Part name of the seed and tick in <see cref="StateHashes"/>.</summary>
+    public const string WorldPart = "world";
+
+    /// <summary>Part name of the random streams in <see cref="StateHashes"/>.</summary>
+    public const string RandomPart = "random";
+
     /// <summary>SHA-256 over the complete world state (tick, seed, streams, systems).</summary>
     public string StateHash()
     {
         using var hasher = new StateHasher();
-        hasher.Section("world").Write(Seed).Write(Tick);
-        hasher.Section("random");
+        WriteWorld(hasher);
+        WriteRandom(hasher);
+        foreach (var system in StatefulSystems())
+        {
+            WriteSystem(hasher, system);
+        }
+
+        return hasher.Finish();
+    }
+
+    /// <summary>
+    /// A2843 (D3723 B10/B17): one hash per part of the state, in the order <see cref="StateHash"/> writes them - seed and
+    /// tick (<see cref="WorldPart"/>), the random streams (<see cref="RandomPart"/>), then every system that has state,
+    /// by its name. Each part is hashed with the same section and values as in <see cref="StateHash"/>, so when two
+    /// worlds differ, the parts that differ name the system that broke.
+    /// </summary>
+    public IReadOnlyList<(string Part, string Hash)> StateHashes()
+    {
+        var parts = new List<(string Part, string Hash)> { (WorldPart, Hash(WriteWorld)), (RandomPart, Hash(WriteRandom)) };
+        foreach (var system in StatefulSystems())
+        {
+            parts.Add((system.Name, Hash(h => WriteSystem(h, system))));
+        }
+
+        return parts;
+
+        static string Hash(Action<StateHasher> write)
+        {
+            using var hasher = new StateHasher();
+            write(hasher);
+            return hasher.Finish();
+        }
+    }
+
+    /// <summary>
+    /// The parts whose hashes differ between two lists of <see cref="StateHashes"/> (also a part only one list has), in
+    /// the order of <paramref name="expected"/>, then those only <paramref name="actual"/> has.
+    /// </summary>
+    public static IReadOnlyList<string> DifferentParts(IReadOnlyList<(string Part, string Hash)> expected, IReadOnlyList<(string Part, string Hash)> actual)
+    {
+        ArgumentNullException.ThrowIfNull(expected);
+        ArgumentNullException.ThrowIfNull(actual);
+        var theirs = actual.ToDictionary(p => p.Part, p => p.Hash, StringComparer.Ordinal);
+        var ours = expected.Select(p => p.Part).ToHashSet(StringComparer.Ordinal);
+        return
+        [
+            .. expected.Where(p => !theirs.TryGetValue(p.Part, out var hash) || hash != p.Hash).Select(p => p.Part),
+            .. actual.Where(p => !ours.Contains(p.Part)).Select(p => p.Part),
+        ];
+    }
+
+    private IEnumerable<IWorldSystem> StatefulSystems() => _systems.Where(s => s is not IOptionalWorldState { HasState: false });
+
+    private void WriteWorld(StateHasher hasher) => hasher.Section(WorldPart).Write(Seed).Write(Tick);
+
+    private void WriteRandom(StateHasher hasher)
+    {
+        hasher.Section(RandomPart);
         var streams = Random.Snapshot();
         hasher.Write(streams.Count);
         foreach (var (name, state) in streams)
         {
             hasher.Write(name).Write(state.State).Write(state.Increment);
         }
+    }
 
-        foreach (var system in _systems)
-        {
-            if (system is IOptionalWorldState { HasState: false })
-            {
-                continue;
-            }
-
-            hasher.Section("system:" + system.Name);
-            system.WriteState(hasher);
-        }
-
-        return hasher.Finish();
+    private static void WriteSystem(StateHasher hasher, IWorldSystem system)
+    {
+        hasher.Section("system:" + system.Name);
+        system.WriteState(hasher);
     }
 }
