@@ -107,13 +107,19 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "object_type",
         "within_cells"
       ],
       "properties": {
         "object_type": {
-          "description": "The plant the thing grows on (a type another spawn rule places).",
+          "description": "The plant the thing grows on (a type another spawn rule places). Exactly one of object_type and plant_with is set (checked at load).",
           "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "plant_with": {
+          "description": "A2804 (GWTL #48326, D1105 H4): the thing grows on every plant whose type has this flag in the object catalog (nest_possible: an egg in the crown of any tree birds may nest in; B2741: from the animal stock through the nature takt, never placed for a purpose). At least one such type must be placed by a spawn rule of its own.",
+          "type": "string",
+          "enum": [
+            "nest_possible"
+          ]
         },
         "within_cells": {
           "description": "Largest distance from the plant in cells, each axis (the crown of a tree, the reach of a bush).",
