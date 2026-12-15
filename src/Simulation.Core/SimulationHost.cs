@@ -665,6 +665,7 @@ public sealed class SimulationHost
         inventions.WorldSeed = world.Seed;
         inhabitants.SkillLevel = skillLevels.Level; // A1533: fire by friction works by the actor's skill
         inhabitants.Reported += skillLevels.Observe;
+        inhabitants.Practise = skillLevels.Practise; // A1384: a rule's try practises its skill (fire by friction)
 
         // A stuck building asks the decider what to do (A1373 step 2, D850): the core offers, the decider chooses.
         inventions.Escalate = (w, inhabitantId, typeId, _) => decisions.AskBuildStuck(w, inhabitantId, typeId);
