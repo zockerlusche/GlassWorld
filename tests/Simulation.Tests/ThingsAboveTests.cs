@@ -55,7 +55,9 @@ public sealed class ThingsAboveTests
     {
         // A2804 (GWTL #48326/#48335, D1105 section 4b): eggs grow on any plant birds may nest in (nest_possible) - the reed
         // has no crown height, so its egg lies on the ground as before; in a tree the egg hangs at that tree's height.
-        var host = Island();
+        // The water rules may use bank trees as well, so the first of a few fixed seeds with both kinds is taken.
+        var host = new ulong[] { 23, 1, 7, 2026 }.Select(Island).First(h => h.Objects.All.Any(o => o.TypeId == "egg" && h.Map!.PlantOf(o)?.TypeId == "reed")
+            && h.Objects.All.Any(o => o.TypeId == "egg" && h.Map!.PlantOf(o) is { } p && p.TypeId != "reed"));
         var map = host.Map!;
         var content = host.Content;
         var (min, max, falls, heights) = map.Hangs["egg"];
@@ -78,9 +80,11 @@ public sealed class ThingsAboveTests
         Assert.All(eggs, o => Assert.True(map.GrowsInPlace(o.Id)));
     }
 
-    private static SimulationHost Island()
+    private static SimulationHost Island() => Island(23);
+
+    private static SimulationHost Island(ulong seed)
     {
-        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 23, new MockDecisionPort(), "de", "start_island");
+        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, seed, new MockDecisionPort(), "de", "start_island");
         host.World.Run(1);
         return host;
     }
