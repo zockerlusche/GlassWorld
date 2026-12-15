@@ -1,9 +1,11 @@
+using System.Text.Json;
 using GlassWorld.Contracts;
 using GlassWorld.Contracts.Validation;
 using GlassWorld.Simulation.Behaviour;
 using GlassWorld.Simulation.Content;
 using GlassWorld.Simulation.Decisions;
 using GlassWorld.Simulation.Inhabitants;
+using GlassWorld.Simulation.Night;
 using GlassWorld.Simulation.Objects;
 using GlassWorld.Simulation.State;
 
@@ -83,6 +85,64 @@ public sealed class NightReviewTests
         var intention = Assert.Single(a.Ideas.Intentions);
         Assert.Equal(("show", "type", "hazelnut"), (intention.Action, intention.AboutKind, intention.AboutId));
         Assert.Contains(host.Inventions.Log.Entries, e => e.RequestId == job.RequestId && e.Note is { } n && n.Contains("idea", StringComparison.Ordinal) && n.Contains("intention", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ACheckedDreamIsReportedOnceAndOnlyWhenTheLookBackIsApplied()
+    {
+        // A3042 (rest of A2785, B2776): the core reports `dreamed` only from the applied look back - not while the job
+        // is out (the game holds the world through the dream scene, so the first step after the answer is the end of
+        // that held night) - with the dream's text and tone, and never a second time.
+        var (host, a, port) = World();
+        var events = new List<WorldEvent>();
+        host.Inhabitants.Reported += events.Add;
+        RunIntoTheNight(host);
+        var job = Assert.Single(port.Submitted);
+
+        host.World.Run(30);
+        Assert.DoesNotContain(events, e => e.Kind == NightJobsSystem.DreamEvent);
+
+        port.Answer(job, Status(job, new ReviewResult
+        {
+            Summary = "Found a sharp stone.",
+            Kept = [.. job.Payload.Review!.Events.Where(e => e.Formative).Select(e => e.Tick)],
+            Dream = new DreamResult { Text = new GeneratedText { Locale = Locale.De, Text = "Ich träume vom Strand." }, Tone = "calm", About = null },
+        }));
+        var tick = host.World.Tick;
+        host.World.Step();
+
+        var dream = Assert.Single(events, e => e.Kind == NightJobsSystem.DreamEvent);
+        Assert.Equal((tick, a.Id, "Ich träume vom Strand.", "calm"), (dream.Tick, dream.InhabitantId, dream.Text, dream.Detail));
+        Assert.Equal("Found a sharp stone.", a.Memory.Summary);
+
+        host.World.Run(host.World.Calendar.TicksPerDay);
+        Assert.Single(events, e => e.Kind == NightJobsSystem.DreamEvent);
+    }
+
+    [Fact]
+    public void ADreamTheContentGuardRefusesIsNotReportedAndTheRestOfTheLookBackStands()
+    {
+        // A3042: the core checks the dream again (the service did already); a refused dream leaves no `dreamed`, while
+        // the memory and an idea of the same look back still hold.
+        var (host, a, port) = World();
+        var events = new List<WorldEvent>();
+        host.Inhabitants.Reported += events.Add;
+        RunIntoTheNight(host);
+        var job = Assert.Single(port.Submitted);
+
+        port.Answer(job, Status(job, new ReviewResult
+        {
+            Summary = "Found a sharp stone.",
+            Kept = [.. job.Payload.Review!.Events.Where(e => e.Formative).Select(e => e.Tick)],
+            Dream = new DreamResult { Text = new GeneratedText { Locale = Locale.En, Text = "I dream of " + BlockedWord() + "." }, Tone = "calm", About = null },
+            Ideas = [new ReviewIdeaResult { Id = null, Text = "The sharp stone might open a nut.", Roots = [Type("flint"), Type("hazelnut")], Thought = null }],
+        }));
+        host.World.Step();
+        host.World.Run(host.World.Calendar.TicksPerDay);
+
+        Assert.DoesNotContain(events, e => e.Kind == NightJobsSystem.DreamEvent);
+        Assert.Equal("Found a sharp stone.", a.Memory.Summary);
+        Assert.Equal([new IdeaRoot("type", "flint"), new IdeaRoot("type", "hazelnut")], Assert.Single(a.Ideas.Ideas).Roots);
     }
 
     [Fact]
@@ -234,6 +294,12 @@ public sealed class NightReviewTests
         callings);
 
     private static Subject Type(string id) => new() { Kind = SubjectKind.Type, Id = id };
+
+    private static string BlockedWord()
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(ShippedContent, "safety", "rules.json")));
+        return doc.RootElement.GetProperty("categories")[0].GetProperty("terms_en")[0].GetString()!;
+    }
 
     private static JobStatus Status(GenerationJob job, ReviewResult result) => new()
     {
