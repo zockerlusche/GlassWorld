@@ -425,6 +425,7 @@ Each release gets its own section (version and date); until then changes collect
 
 ### Changed
 
+- Heat by property (A3045, D898 R4): a type without heat of its own in the catalog warms by the default of its first TRUE property in `fire/settings.json` `heat_by_property` (`hot`: 6 C within 1.5 m, placeholder) - an invented hot thing or a heated stone warms the air near it and is felt near; a type with its own heat (the fire) keeps it. The catalog's spark is hot and now warms briefly where it is.
 - No .NET build node stays behind after a build (A2977, B3067): `Directory.Build.rsp` passes `-nodeReuse:false` to every build and test below the repository; `tools/check.py` restores once, runs every later dotnet step with `--no-restore` and ends with `dotnet build-server shutdown`, also when a step was red or the run was interrupted (`--list` names it).
 - A rule's try practises its skill (A1384, GWTL #48395): a combination rule may name `practises {skill, gain}`; every try of it practises that skill, whether it worked or not, on top of what the action practises. Fire by friction practises fire making (0.01, placeholder) - so the tries themselves make the next one likelier, not only adding fuel to a fire that already burns. Rule skills are checked at load.
 - Fire making is a skill of its own (A1384, GWTL #48291): `fire_making` (DE Feuermachen) in `inhabitants/model.json`, practised by adding fuel (`skills/practice.json`) and belonging to the field fire; fire by friction rolls its `success_by_skill` on it instead of inventing. Data only.
