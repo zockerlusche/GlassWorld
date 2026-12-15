@@ -162,6 +162,33 @@ public sealed class RunTests : IDisposable
     }
 
     [Fact]
+    public void ADataSwitchTravelsWithTheSaveIntoLoadAndReplay()
+    {
+        // A2843 (D3723 B10): the parameter core on for one run - the save keeps the switch in the world's
+        // specification, so the load and the replay build the same world.
+        var save = Path.Combine(_folder, "stores.db");
+        var (code, lines) = Run("--days", "1", "--quiet", "--save", save, "--set", "body.stores.enabled=true");
+        Assert.Equal(ExitCodes.Ok, code);
+        Assert.Contains(lines, l => l.EndsWith("hash after load identical", StringComparison.Ordinal));
+        var final = lines[^1].Split(' ')[1];
+        Assert.NotEqual(Run("--days", "1", "--quiet").Lines[^1].Split(' ')[1], final);
+
+        var output = new StringWriter();
+        Assert.Equal(ExitCodes.Ok, ReplayCommand.Run(["--save", save, "--content", Content], output));
+        Assert.StartsWith($"REPLAY_OK {final} ", output.ToString().Trim(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OnlyListedDataSwitchesCanBeSetAndOnlyForANewWorld()
+    {
+        Assert.Throws<ArgumentException>(() => Run("--days", "0", "--quiet", "--set", "body.stores.conditions=x"));
+        Assert.Throws<ArgumentException>(() => HeadlessOptions.Parse(["--set", "body.stores.enabled"], () => Content));
+        Assert.Throws<ArgumentException>(() => HeadlessOptions.Parse(["--set", "a.b=1", "--set", "a.b=2"], () => Content));
+        Assert.Throws<ArgumentException>(() => HeadlessOptions.Parse(["--load", "x.db", "--set", "body.stores.enabled=true"], () => Content));
+        Assert.Equal("true", HeadlessOptions.Parse(["--set", "body.stores.enabled=true"], () => Content).Switches["body.stores.enabled"]);
+    }
+
+    [Fact]
     public void ALoadedSaveHasItsHashAndTwoContinuationsOfItAgree()
     {
         // A1591 (B10 K1): the headless run continues a save game as the game does; same hash at load, deterministic on.

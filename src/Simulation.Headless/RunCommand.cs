@@ -81,10 +81,12 @@ internal sealed class RunCommand
         GlassWorld.Simulation.Data.RunTraceWriter? trace = null;
         try
         {
+            // A2843: the data switches travel in the world's specification (save, load, replay).
+            var spec = options.Switches.Count > 0 ? new WorldSpec(Switches: options.Switches) : null;
             var created = options.LoadPath is { } load ? Load(options, load, connection, output)
                 : options.Preset is null
-                ? SimulationHost.CreatePlaceholderWorld(options.ContentDirectory, options.Seed, connection.Decisions, "de", connection.Jobs)
-                : SimulationHost.CreateGeneratedWorld(options.ContentDirectory, options.Seed, connection.Decisions, "de", options.Preset, connection.Jobs, new SimulationHostOptions { Climate = options.Climate });
+                ? SimulationHost.CreatePlaceholderWorld(options.ContentDirectory, options.Seed, connection.Decisions, "de", connection.Jobs, new SimulationHostOptions { Spec = spec })
+                : SimulationHost.CreateGeneratedWorld(options.ContentDirectory, options.Seed, connection.Decisions, "de", options.Preset, connection.Jobs, new SimulationHostOptions { Climate = options.Climate, Spec = spec });
             CheckKinds(options, created);
 
             // From here on the run counts: FINAL is printed even if it ends with an exception.

@@ -359,6 +359,10 @@
       "schema": "mock-jobs"
     },
     {
+      "pattern": "headless/switches.json",
+      "schema": "data-switches"
+    },
+    {
       "pattern": "trace/settings.json",
       "schema": "trace-settings"
     },
