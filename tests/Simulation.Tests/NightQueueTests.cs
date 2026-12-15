@@ -35,7 +35,7 @@ public sealed class NightQueueTests : IDisposable
         Submit(router, "j1", "process", 10, "inh-000001");
         Submit(router, "q1", "question", 10, "inh-000001");
 
-        Assert.Equal(["q1"], port.Sent);
+        Assert.Equal(["q1"], port.SubmittedIds);
         Assert.Equal(1, queue.HeldFor("inh-000001"));
         Assert.True(queue.HasState);
 
@@ -43,7 +43,7 @@ public sealed class NightQueueTests : IDisposable
         clock.Begins = true;
         queue.Advance(clock.World);
 
-        Assert.Equal(["q1", "j1"], port.Sent);
+        Assert.Equal(["q1", "j1"], port.SubmittedIds);
         Assert.Empty(queue.Held);
         Assert.False(queue.HasState);
     }
@@ -58,7 +58,7 @@ public sealed class NightQueueTests : IDisposable
         clock.Night = true;
         Submit(router, "b", "invention", 10, "inh-000001");
 
-        Assert.Equal(["a", "b"], port.Sent);
+        Assert.Equal(["a", "b"], port.SubmittedIds);
         Assert.Empty(queue.Held);
     }
 
@@ -85,7 +85,7 @@ public sealed class NightQueueTests : IDisposable
 
         // top (40, inh-000002) first; then a 20 of inh-000001, which got none yet (a1); then both have one, so the
         // oldest 20 (a2 before b1).
-        Assert.Equal(["top", "a1", "a2"], port.Sent);
+        Assert.Equal(["top", "a1", "a2"], port.SubmittedIds);
         Assert.Equal(["b1", "low"], queue.Held.Select(h => h.RequestId));
         Assert.All(queue.Held, h => Assert.Equal(1, h.Nights));
 
@@ -93,11 +93,11 @@ public sealed class NightQueueTests : IDisposable
         clock.Night = false;
         clock.Begins = false;
         queue.Advance(clock.World);
-        Assert.Equal(3, port.Sent.Count);
+        Assert.Equal(3, port.SubmittedIds.Count);
         clock.Night = true;
         clock.Begins = true;
         queue.Advance(clock.World);
-        Assert.Equal(["top", "a1", "a2", "b1", "low"], port.Sent);
+        Assert.Equal(["top", "a1", "a2", "b1", "low"], port.SubmittedIds);
     }
 
     [Fact]
@@ -107,19 +107,19 @@ public sealed class NightQueueTests : IDisposable
         queue.NightOnly = true;
         Submit(router, "x", "sound", 10, "inh-000001");
         Submit(router, "y", "image", 30, "inh-000002");
-        Assert.Empty(port.Sent);
+        Assert.Empty(port.SubmittedIds);
 
         queue.NightOnly = false;
         queue.Advance(clock.World);
 
-        Assert.Equal(["y", "x"], port.Sent);
+        Assert.Equal(["y", "x"], port.SubmittedIds);
         Assert.Empty(queue.Held);
     }
 
     [Fact]
     public void TheDayModeIsALoggedCommandThatALoadedWorldKeeps()
     {
-        var host = SimulationHost.CreateEmpty(ContentDirectory, 21, new SilentDecisionPort(), "de", new RecordingPort());
+        var host = SimulationHost.CreateEmpty(ContentDirectory, 21, new SilentDecisionPort(), "de", new ScriptedJobPort());
         Assert.False(host.Decisions.Submit(new PlayerCommand(NightQueueSystem.DayModeCommand, null) { Text = "sometimes" }).Accepted);
         Assert.True(host.Decisions.Submit(new PlayerCommand(NightQueueSystem.DayModeCommand, null) { Text = NightQueueSystem.DayModeNightOnly }).Accepted);
         host.World.Step();
@@ -128,7 +128,7 @@ public sealed class NightQueueTests : IDisposable
         host.NightQueue.Restore(new NightQueueState([new HeldJob("held-1", "process", 10, "inh-000001", 0, 1, "{\"kind\":\"process\"}")]));
         var path = Path.Combine(_directory, "queue.db");
         SaveGameStore.Save(path, StateCodec.Capture(host));
-        var loaded = StateCodec.Restore(Factory(new RecordingPort()), SaveGameStore.Load(path));
+        var loaded = StateCodec.Restore(Factory(new ScriptedJobPort()), SaveGameStore.Load(path));
 
         Assert.True(loaded.NightQueue.NightOnly);
         Assert.Equal(host.NightQueue.Held, loaded.NightQueue.Held);
@@ -138,7 +138,7 @@ public sealed class NightQueueTests : IDisposable
     [Fact]
     public void ByDayInNightOnlyATalkHasNoWordsNoDialogueJobGoesOut()
     {
-        var port = new RecordingPort();
+        var port = new ScriptedJobPort();
         var host = SimulationHost.CreateEmpty(ContentDirectory, 21, new SilentDecisionPort(), "de", port);
         Name(host);
         while (host.NightJobs.IsNightNow(host.World))
@@ -171,9 +171,10 @@ public sealed class NightQueueTests : IDisposable
         router.Rest.Submit(id, $"{{\"request_id\":\"{id}\",\"kind\":\"{kind}\",\"priority\":{priority},\"tick\":{tick},\"inhabitant\":{who}}}");
     }
 
-    private static (NightQueueSystem Queue, RecordingPort Port, Clock Clock, JobRouter Router) Queue(NightQueue? settings = null)
+    private static (NightQueueSystem Queue, ScriptedJobPort Port, Clock Clock, JobRouter Router) Queue(NightQueue? settings = null)
     {
-        var port = new RecordingPort();
+        // The test sends hand-made job lines (request id, kind, priority, tick, inhabitant), no contract jobs.
+        var port = new ScriptedJobPort(checkContract: false);
         var host = SimulationHost.CreateEmpty(ContentDirectory, 21, new SilentDecisionPort(), "de");
         var clock = new Clock(host.World);
         var router = new JobRouter(port);
@@ -226,25 +227,5 @@ public sealed class NightQueueTests : IDisposable
         }
 
         public IReadOnlyList<PortMessage> Receive(long tick) => [];
-    }
-
-    private sealed class RecordingPort : IJobPort
-    {
-        public List<string> Sent { get; } = [];
-
-        public List<string> Kinds { get; } = [];
-
-        public void Submit(string requestId, string jobJson)
-        {
-            Sent.Add(requestId);
-            using var doc = System.Text.Json.JsonDocument.Parse(jobJson);
-            Kinds.Add(doc.RootElement.GetProperty("kind").GetString()!);
-        }
-
-        public IReadOnlyList<PortMessage> Receive(long tick) => [];
-
-        public void SetPhase(string phase, long tick, bool force = false)
-        {
-        }
     }
 }

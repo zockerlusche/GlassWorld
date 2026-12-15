@@ -226,7 +226,7 @@ public sealed class BedtimeTests
     [Fact]
     public void TheServiceHearsNightWhenAllSleepOrAtTheLimitNotAtNightfall()
     {
-        var port = new PhasePort();
+        var port = new ScriptedJobPort();
         var host = SimulationHost.CreateEmpty(ContentDirectory, 9, new MockDecisionPort(), "de", port);
         var thirsty = Person("inh-000001", new Position(0, 0));
         host.Inhabitants.Add(thirsty);
@@ -253,7 +253,7 @@ public sealed class BedtimeTests
     {
         // A1798 (Marcel W2243): the compute night falls about midnight - not right at nightfall when all lie down early.
         var notBeforeMinute = Content.Inventions.Build.NotBeforeMinute!.Value;
-        var port = new PhasePort();
+        var port = new ScriptedJobPort();
         var host = SimulationHost.CreateEmpty(ContentDirectory, 9, new MockDecisionPort(), "de", port);
         var sleeper = Person("inh-000001", new Position(0, 0));
         host.Inhabitants.Add(sleeper);
@@ -286,7 +286,7 @@ public sealed class BedtimeTests
     public void OnceAllSleepTheNightHoldsEvenIfOneWakes()
     {
         // Review GW2 #339: the night is signalled when all sleep and holds until dawn, whoever wakes in between.
-        var port = new PhasePort();
+        var port = new ScriptedJobPort();
         var host = SimulationHost.CreateEmpty(ContentDirectory, 9, new MockDecisionPort(), "de", port);
         var a = Person("inh-000001", new Position(0, 0));
         var b = Person("inh-000002", new Position(20, 0));
@@ -324,18 +324,5 @@ public sealed class BedtimeTests
         var model = Content.InhabitantModel;
         return new Inhabitant(id, "female", 1, at, model.Needs.ToDictionary(n => n.Id, _ => 1.0, StringComparer.Ordinal),
             model.Moods.ToDictionary(m => m.Id, m => m.Baseline, StringComparer.Ordinal), model.Start.Traits.ToDictionary(t => t.Id, t => (t.Min + t.Max) / 2, StringComparer.Ordinal), model.WillToLive.Start);
-    }
-
-    private sealed class PhasePort : IJobPort
-    {
-        public List<(string Phase, long Tick, bool Force)> Phases { get; } = [];
-
-        public void Submit(string requestId, string jobJson)
-        {
-        }
-
-        public IReadOnlyList<PortMessage> Receive(long tick) => [];
-
-        public void SetPhase(string phase, long tick, bool force) => Phases.Add((phase, tick, force));
     }
 }
