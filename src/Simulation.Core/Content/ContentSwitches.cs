@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reflection;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace GlassWorld.Simulation.Content;
@@ -9,18 +10,48 @@ namespace GlassWorld.Simulation.Content;
 /// <c>--set KEY=VALUE</c> and a world keeps in its specification. Only keys of <c>content/headless/switches.json</c>
 /// can be set. A key is a path: the content part first (<c>body</c> for <see cref="ContentSet.Body"/>), then the JSON
 /// names below it (<c>stores</c>, <c>enabled</c>). The value is read as the value's type (true/false, a number in
-/// invariant culture, a text). Nothing here decides an outcome: it only lets a run use other data.
+/// invariant culture, a text). Nothing here decides an outcome: it only lets a run use other data. The content passed in
+/// is never changed (review GWTL #50594): one loaded content serves several worlds - the tests' shared content, the
+/// game's content for a loaded world with switches and the next new world without.
 /// </summary>
 public static class ContentSwitches
 {
     /// <summary>The data file of the allowed switches, under the content folder.</summary>
     public const string DataFile = "headless/switches.json";
 
-    /// <summary>Sets every switch on <paramref name="content"/>; throws on a key that is not allowed or a value that does not fit.</summary>
-    public static void Apply(ContentSet content, IReadOnlyDictionary<string, string> switches)
+    private static readonly MethodInfo ShallowCopy = typeof(object).GetMethod(nameof(MemberwiseClone), BindingFlags.NonPublic | BindingFlags.Instance)!;
+
+    /// <summary>
+    /// The content with the switches set, as a copy: the content set itself shallow, every part a switch touches (the
+    /// first name of its key) deep, so <paramref name="content"/> stays as it was. Without switches the content itself.
+    /// Throws on a key that is not allowed or a value that does not fit.
+    /// </summary>
+    public static ContentSet With(ContentSet content, IReadOnlyDictionary<string, string> switches)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(switches);
+        if (switches.Count == 0)
+        {
+            return content;
+        }
+
+        var copy = (ContentSet)ShallowCopy.Invoke(content, null)!;
+        foreach (var part in switches.Keys.Select(k => k.Split('.')[0]).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
+        {
+            if (typeof(ContentSet).GetProperty(Pascal(part), BindingFlags.Public | BindingFlags.Instance) is { } property
+                && property.GetValue(content) is { } value)
+            {
+                property.SetValue(copy, JsonSerializer.Deserialize(JsonSerializer.Serialize(value, value.GetType()), value.GetType()));
+            }
+        }
+
+        Apply(copy, switches);
+        return copy;
+    }
+
+    /// <summary>Sets every switch on <paramref name="content"/> in place (only ever on a copy, see <see cref="With"/>).</summary>
+    private static void Apply(ContentSet content, IReadOnlyDictionary<string, string> switches)
+    {
         foreach (var (key, value) in switches.OrderBy(s => s.Key, StringComparer.Ordinal))
         {
             if (content.Switches?.Switches.Any(s => s.Key == key) != true)
