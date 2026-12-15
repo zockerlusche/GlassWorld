@@ -38,8 +38,8 @@
       "source": "B2772, B2839",
       "kind": "mood_driver_lift_per_day",
       "min_lift": 0.3,
-      "exempt_sensations": ["too_cold", "too_warm", "dark"],
-      "exempt_reason": "A1786: feeling cold or hot alone makes no lasting frustration - only together with a neglected need; A1689 (R36, GWTL #50504): the dark lets fear rise only a little and it settles again - a calm world"
+      "exempt_sensations": ["too_cold", "too_warm"],
+      "exempt_reason": "A1786: feeling cold or hot alone makes no lasting frustration - only together with a neglected need"
     }
   ]
 }
