@@ -52,6 +52,12 @@ internal sealed record PerfOptions(ulong Seed, long Days, long? Ticks, int? Inha
     /// </summary>
     public bool ValidateRequests { get; init; }
 
+    /// <summary>
+    /// A2843: with the mock decider the job mock answers the jobs as well - the world of <c>run --ai mock</c>. Off only
+    /// where a test measures the decider alone (its pacing), without jobs sharing the hourly AI budget.
+    /// </summary>
+    public bool MockJobs { get; init; } = true;
+
     /// <summary>Default of <see cref="RuntimeWarmupSeconds"/>.</summary>
     public const double DefaultRuntimeWarmupSeconds = 6;
 
@@ -289,7 +295,7 @@ internal static class PerfCommand
         var port = new TimedDecisionPort(decider, timer);
 
         // A2843: with the mock decider the jobs are answered by the mock as well - the world of `run --ai mock`.
-        var jobs = options.Decider == PerfDecider.Mock ? MockJobPort.FromContent(options.ContentDirectory) : null;
+        var jobs = options.Decider == PerfDecider.Mock && options.MockJobs ? MockJobPort.FromContent(options.ContentDirectory) : null;
         var host = SimulationHost.CreateGeneratedWorld(
             options.ContentDirectory, options.Seed, port, "de", options.Preset, jobs, new SimulationHostOptions { ValidateRequests = options.ValidateRequests }, inhabitants: options.Inhabitants);
         host.World.Probe = timer;
