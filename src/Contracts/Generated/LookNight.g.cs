@@ -13,6 +13,33 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     /// <summary>
+    /// A2789 (B2579/B2580, Marcel F5637 = B, GWTL #48007): the sleepers breathe and snore softly while the dream scene shows - one breath of the synth recipe every every_s seconds (real time; a pause holds it), the variants in turn, as loud as volume_db and fading with the scene's darkness. Only while someone sleeps. Left out = the sleepers stay silent (B2575).
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class NightSnoreSettings
+    {
+
+        /// <summary>
+        /// Id of the synth recipe (content/sound/synth_recipes.json).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("sound")]
+        public string Sound { get; set; } = default!;
+
+        /// <summary>
+        /// Seconds from one breath to the next (the recipe's length plus a short pause).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("every_s")]
+        public double EveryS { get; set; } = default!;
+
+        /// <summary>
+        /// Volume of a breath on the ambience bus, in dB (quiet: a calm world, B2466).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("volume_db")]
+        public double VolumeDb { get; set; } = default!;
+
+    }
+
+    /// <summary>
     /// Dream images of the night scene (B2579, D637 R11/R13): things the night's jobs are about appear softly, spread over the screen, and fade again. Only real jobs of this night are shown; an empty queue shows none. The limits keep it calm: with min_gap_s at least 0.7 s there are never more than three changes of brightness per second (protection for light-sensitive players), whatever the other values say.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -197,6 +224,10 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("dreams")]
         public NightDreams Dreams { get; set; } = new NightDreams();
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("snore")]
+        public NightSnoreSettings? Snore { get; set; } = default!;
 
     }
 

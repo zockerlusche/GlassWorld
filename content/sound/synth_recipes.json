@@ -1405,6 +1405,43 @@
       "variants": 4,
       "pitch_variation": 0.04,
       "gain_variation": 0.08
+    },
+    {
+      "id": "sleep.snore",
+      "bus": "ambience",
+      "duration_s": 4.2,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.13,
+          "attack_s": 1.4,
+          "decay_s": 0.4,
+          "sustain": 0.5,
+          "release_s": 1.8,
+          "lowpass_hz": 520,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "saw",
+          "start_hz": 78,
+          "end_hz": 70,
+          "gain": 0.05,
+          "attack_s": 0.5,
+          "decay_s": 0.4,
+          "sustain": 0.6,
+          "release_s": 0.9,
+          "lowpass_hz": 320,
+          "offset_s": 1.9,
+          "tremolo_hz": 21
+        }
+      ],
+      "variants": 3,
+      "pitch_variation": 0.04,
+      "gain_variation": 0.08
     }
   ]
 }

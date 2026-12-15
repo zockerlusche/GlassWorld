@@ -96,9 +96,38 @@
     },
     "dreams": {
       "$ref": "#/$defs/NightDreams"
+    },
+    "snore": {
+      "$ref": "#/$defs/NightSnoreSettings"
     }
   },
   "$defs": {
+    "NightSnoreSettings": {
+      "description": "A2789 (B2579/B2580, Marcel F5637 = B, GWTL #48007): the sleepers breathe and snore softly while the dream scene shows - one breath of the synth recipe every every_s seconds (real time; a pause holds it), the variants in turn, as loud as volume_db and fading with the scene's darkness. Only while someone sleeps. Left out = the sleepers stay silent (B2575).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sound", "every_s", "volume_db"],
+      "properties": {
+        "sound": {
+          "description": "Id of the synth recipe (content/sound/synth_recipes.json).",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+          "maxLength": 64
+        },
+        "every_s": {
+          "description": "Seconds from one breath to the next (the recipe's length plus a short pause).",
+          "type": "number",
+          "minimum": 2,
+          "maximum": 30
+        },
+        "volume_db": {
+          "description": "Volume of a breath on the ambience bus, in dB (quiet: a calm world, B2466).",
+          "type": "number",
+          "minimum": -60,
+          "maximum": 0
+        }
+      }
+    },
     "NightDreams": {
       "description": "Dream images of the night scene (B2579, D637 R11/R13): things the night's jobs are about appear softly, spread over the screen, and fade again. Only real jobs of this night are shown; an empty queue shows none. The limits keep it calm: with min_gap_s at least 0.7 s there are never more than three changes of brightness per second (protection for light-sensitive players), whatever the other values say.",
       "type": "object",

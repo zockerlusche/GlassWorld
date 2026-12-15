@@ -44,6 +44,7 @@ public partial class WorldAudio : Node3D
 
     // Signals to the player (B8 R17): the knock at the glass sounds at the glass, without a place in the world.
     private AudioStreamPlayer? _glass;
+    private AudioStreamPlayer? _scene; // A2789: the sleepers' breath in the night scene (not placed in the world)
 
     /// <summary>
     /// Ground height in metres at (x, z) for the sound positions (island mode: the drawn ground, so a sound
@@ -165,6 +166,8 @@ public partial class WorldAudio : Node3D
         }
 
         _ambience = new AmbienceDirector(RetroAudio.Library!, _mixer.Mix.Ambience);
+        _scene = new AudioStreamPlayer { Bus = BusName(MixBusId.Ambience), VolumeDb = -80 };
+        AddChild(_scene);
         for (var i = 0; i < 2; i++)
         {
             _ambiencePlayers[i] = new AudioStreamPlayer { Bus = BusName(MixBusId.Ambience), VolumeDb = -80 };
@@ -294,6 +297,32 @@ public partial class WorldAudio : Node3D
             _glass.Stop();
             _glass.Stream = null;
         }
+
+        if (_scene is not null)
+        {
+            _scene.Stop();
+            _scene.Stream = null;
+        }
+    }
+
+    /// <summary>
+    /// A2789: one breath of the sleepers in the night scene (look/night.json snore) on the ambience bus, not placed in the
+    /// world - the scene is a picture over the island. Quiet by the data, fading with the scene; silent when the ambience
+    /// bus is off or the recipe is unknown.
+    /// </summary>
+    public void PlayScene(GlassWorld.Presentation.World.SnoreBreath breath)
+    {
+        ArgumentNullException.ThrowIfNull(breath);
+        if (_silenced || _scene is null || Off(MixBusId.Ambience) || breath.Gain <= 0.0001
+            || RetroAudio.Library is not { } library || library.Recipes.Recipes.All(r => r.Id != breath.Sound))
+        {
+            return;
+        }
+
+        var variant = breath.Variant % Math.Max(1, library.Recipe(breath.Sound).Variants);
+        _scene.Stream = Stream(breath.Sound, variant);
+        _scene.VolumeDb = (float)(breath.VolumeDb + (20 * Math.Log10(breath.Gain)));
+        _scene.Play();
     }
 
     /// <summary>Smoke run only: the master bus has its limiter (B8 R7).</summary>

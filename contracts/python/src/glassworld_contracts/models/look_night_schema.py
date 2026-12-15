@@ -11,6 +11,30 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import common_schema
 
 
+class NightSnoreSettings(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    sound: str = Field(
+        ...,
+        description='Id of the synth recipe (content/sound/synth_recipes.json).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$',
+    )
+    every_s: float = Field(
+        ...,
+        description="Seconds from one breath to the next (the recipe's length plus a short pause).",
+        ge=2.0,
+        le=30.0,
+    )
+    volume_db: float = Field(
+        ...,
+        description='Volume of a breath on the ambience bus, in dB (quiet: a calm world, B2466).',
+        ge=-60.0,
+        le=0.0,
+    )
+
+
 class Show(StrEnum):
     none = 'none'
     symbol = 'symbol'
@@ -161,3 +185,4 @@ class LookNight(BaseModel):
         le=200.0,
     )
     dreams: NightDreams
+    snore: NightSnoreSettings | None = None

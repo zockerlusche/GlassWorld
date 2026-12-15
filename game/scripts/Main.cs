@@ -753,6 +753,7 @@ public partial class Main : Node3D
             _screen = new GameScreen { Name = "GameScreen" };
             AddChild(_screen);
             _screen.Setup(_world, _style);
+            _screen.NightSound = breath => _audio?.PlayScene(breath);
 
             // The debug view (B2-6 R31): its own control on the screen's layer, hidden until F12.
             var debug = new GwDebugOverlay { Name = DebugOverlayName };
