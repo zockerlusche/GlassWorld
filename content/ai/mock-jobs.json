@@ -1,0 +1,51 @@
+{
+  "contract_version": "0.2",
+  "fallback_locale": "en",
+  "question": {
+    "not_understood_every": 3,
+    "guess_confidence": 0.3,
+    "idea": "inspect",
+    "thoughts": [
+      {
+        "locale": "de",
+        "puzzled": "Was ist das nur? Ich verstehe es nicht.",
+        "guessing": "Hm, vielleicht... ich schaue genauer."
+      },
+      {
+        "locale": "en",
+        "puzzled": "What is this? I do not understand it.",
+        "guessing": "Hm, maybe... I will look closer."
+      }
+    ]
+  },
+  "review": {
+    "tone": "calm",
+    "dreams": [
+      {
+        "locale": "de",
+        "text": "Ich träume, und alles ist ruhig."
+      },
+      {
+        "locale": "en",
+        "text": "I dream, and everything is calm."
+      }
+    ]
+  },
+  "invention": {
+    "steps": [
+      "shape",
+      "dry"
+    ],
+    "max_size_m": 0.3,
+    "names": [
+      {
+        "locale": "de",
+        "text": "Ding aus {material}"
+      },
+      {
+        "locale": "en",
+        "text": "Thing of {material}"
+      }
+    ]
+  }
+}

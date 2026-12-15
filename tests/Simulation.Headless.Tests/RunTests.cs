@@ -70,10 +70,11 @@ public sealed class RunTests : IDisposable
     public void TheSummaryCountsTheRequestsAndTheOnesTheServiceRefused()
     {
         // ADR-0009: a check run validates what it sends, and its summary names the requests the service refused.
+        // A2843: the mock answers the jobs too, so a day sends jobs (the night's look back, dialogues, ...).
         var (code, lines) = Run("--days", "1", "--quiet");
         Assert.Equal(ExitCodes.Ok, code);
         var requests = Assert.Single(lines, l => l.StartsWith("requests  ", StringComparison.Ordinal));
-        Assert.Matches("^requests  decisions [1-9][0-9]*  jobs 0  conversations 0  rejected 0$", requests);
+        Assert.Matches("^requests  decisions [1-9][0-9]*  jobs [1-9][0-9]*  conversations 0  rejected 0$", requests);
     }
 
     [Fact]

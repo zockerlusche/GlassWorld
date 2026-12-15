@@ -11,7 +11,7 @@ from typing import Any, cast
 import httpx
 import pytest
 
-from conftest import TEST_HOST, TOKEN, FakeProbes
+from conftest import MOCK_WORDS, TEST_HOST, TOKEN, FakeProbes
 from glassworld_ai.app import create_app
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.config import Settings
@@ -235,7 +235,7 @@ def test_replay_reproduces_the_rounds(settings: Settings) -> None:
 
 
 def test_mock_is_valid_and_deterministic(settings: Settings) -> None:
-    mock = MockInventions(_vocab(settings))
+    mock = MockInventions(_vocab(settings), MOCK_WORDS)
     first, second = asyncio.run(mock(JOB)), asyncio.run(mock(JOB))
     assert first == second
     assert ContractValidator(settings.schemas_dir).errors("job-status", _status(first.result)) == []

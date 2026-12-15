@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/mock-jobs.schema.json",
+  "title": "MockJobs",
+  "description": "A2843 (D3723 B10): words and values of the generation-job mocks. The AI service's mocks and the headless run's MockJobPort answer by the same rules (tests/mock/job-cases.json) and take these data from content/ai/mock-jobs.json, so a mock run of the core and the service with its mock backend give the same answers. Only for runs without a model (CI, tests, headless); no player sees these texts in a real game.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "fallback_locale",
+    "question",
+    "review",
+    "invention"
+  ],
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/ContractVersion"
+    },
+    "fallback_locale": {
+      "description": "Language of the words when the job's display locale has none.",
+      "$ref": "common.schema.json#/$defs/Locale"
+    },
+    "question": {
+      "$ref": "#/$defs/MockQuestionAnswers"
+    },
+    "review": {
+      "$ref": "#/$defs/MockReviewAnswers"
+    },
+    "invention": {
+      "$ref": "#/$defs/MockInventionAnswers"
+    }
+  },
+  "$defs": {
+    "MockQuestionAnswers": {
+      "description": "Question jobs: every n-th seed (seed mod n == 0) is not understood; otherwise one cautious guess about the first property noticed (none if nothing was noticed), with the idea if the action vocabulary has it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "not_understood_every",
+        "guess_confidence",
+        "idea",
+        "thoughts"
+      ],
+      "properties": {
+        "not_understood_every": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "guess_confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "idea": {
+          "description": "Action id offered as the idea.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "thoughts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/MockQuestionThoughts"
+          }
+        }
+      }
+    },
+    "MockReviewAnswers": {
+      "description": "Review jobs (the nightly look back): the summary grows by the day's kinds, one calm dream, no idea, no intention (those are the model's; the mock never invents them).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tone",
+        "dreams"
+      ],
+      "properties": {
+        "tone": {
+          "description": "Tone of the dream if the job offers it, else the job's first tone.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "dreams": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/MockLocalText"
+          }
+        }
+      }
+    },
+    "MockInventionAnswers": {
+      "description": "Invention jobs: a small object from the first material, approved in round 1, no sound.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "steps",
+        "max_size_m",
+        "names"
+      ],
+      "properties": {
+        "steps": {
+          "description": "Process ids for the two steps, the ones the process vocabulary has, in this order (none: its first two).",
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
+        },
+        "max_size_m": {
+          "description": "Edge of the cube, at most the job's own limit.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "names": {
+          "description": "The thing's name in each language; {material} is the first material, its id in words.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/MockLocalText"
+          }
+        }
+      }
+    },
+    "MockLocalText": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "locale",
+        "text"
+      ],
+      "properties": {
+        "locale": {
+          "$ref": "common.schema.json#/$defs/Locale"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 280
+        }
+      }
+    },
+    "MockQuestionThoughts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "locale",
+        "puzzled",
+        "guessing"
+      ],
+      "properties": {
+        "locale": {
+          "$ref": "common.schema.json#/$defs/Locale"
+        },
+        "puzzled": {
+          "description": "Thought when the question was not understood.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 280
+        },
+        "guessing": {
+          "description": "Thought with the cautious guess.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 280
+        }
+      }
+    }
+  }
+}
