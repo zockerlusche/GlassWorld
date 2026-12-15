@@ -398,5 +398,47 @@ internal sealed class RunCommand
             output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"      pos ({i.Position.X:F0},{i.Position.Z:F0}) apple {food:F0} m  edible-belief {(i.Beliefs.TryGet("apple", "edible", out var b) ? b.Value + "/" + b.Confidence.ToString("F2", CultureInfo.InvariantCulture) : "none")}"));
             output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"      {i.Id} {i.Sex,-6} will {i.WillToLive:F2}  neglect {i.NeglectTicks / ticksPerHour,4} h  low: {string.Join(", ", lowest)}  doing {i.Activity?.Action ?? "-"}"));
         }
+
+        WriteNature(host, output);
+    }
+
+    /// <summary>
+    /// A1386 (B5 R27): what the living world did that day, for the acceptance - the season (only in this protocol, never to
+    /// the AI), felt temperature and warmth over the inhabitants, complaints, the places used up and grown back by type,
+    /// still water frozen, the animal stocks and the skill levels. Parts the world does not have are left out.
+    /// </summary>
+    private static void WriteNature(SimulationHost host, TextWriter output)
+    {
+        var world = host.World;
+        var people = host.Inhabitants.All.ToList();
+        var felt = people.Select(i => host.Inhabitants.FeltTenthC(world, i)).OfType<int>().ToList();
+        var warmth = people.Where(i => i.Needs.ContainsKey("warmth")).Select(i => i.Needs["warmth"]).DefaultIfEmpty(double.NaN).Min();
+        var feltText = felt.Count == 0 ? "-" : string.Create(CultureInfo.InvariantCulture, $"{felt.Min() / 10.0:F1}/{felt.Average() / 10.0:F1} C");
+        var ice = host.Nature?.IceOnStillWater(world.Tick) == true ? "ice" : "open";
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"      b5 season {world.Now.SeasonId}  felt min/mean {feltText}  warmth min {warmth:F2}  still water {ice}"));
+
+        var complaints = host.Conditions is { } conditions
+            ? people.SelectMany(i => conditions.Felt(i.Id).Select(c => i.Id + ":" + c.Condition)).ToList()
+            : [];
+        output.WriteLine($"      b5 complaints {(complaints.Count == 0 ? "-" : string.Join(", ", complaints))}");
+
+        if (host.Map is { } map)
+        {
+            var places = map.Occurrences.GroupBy(o => o.TypeId, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Ordinal)
+                .Select(g => string.Create(CultureInfo.InvariantCulture, $"{g.Key} {g.Count(o => o.GoneSinceTick is null)}/{g.Count()}"));
+            output.WriteLine($"      b5 places standing/all {string.Join(", ", places)}");
+        }
+
+        if (host.Animals is { } animals)
+        {
+            var stocks = animals.Capture().Stock.Select(s => string.Create(CultureInfo.InvariantCulture, $"{s.Key} {s.Value / 1000}"));
+            output.WriteLine($"      b5 animals {string.Join(", ", stocks)}");
+        }
+
+        foreach (var i in people)
+        {
+            var skills = host.Skills.All.Select(k => string.Create(CultureInfo.InvariantCulture, $"{k.Id} {host.SkillLevels.Level(i.Id, k.Id):F2}"));
+            output.WriteLine($"      b5 skills {i.Id} {string.Join(", ", skills)}");
+        }
     }
 }

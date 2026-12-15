@@ -244,7 +244,7 @@ public sealed class SimulationHost
                 GrowsOn = content.WorldGen.Spawns.Spawns
                     .Where(r => r.GrowsOn?.Hangs is not null)
                     .GroupBy(r => r.ObjectType, StringComparer.Ordinal)
-                    .ToDictionary(g => g.Key, g => (g.First().GrowsOn!.ObjectType, g.First().GrowsOn!.WithinCells), StringComparer.Ordinal),
+                    .ToDictionary(g => g.Key, g => (WorldGenContent.PlantsOf(g.First().GrowsOn!, content.Objects), g.First().GrowsOn!.WithinCells), StringComparer.Ordinal),
 
                 // D1105 H2: what hangs in a crown, from the spawn data and the plant's height.
                 // A1380 N2: overuse of field cells (nature data).
@@ -280,8 +280,11 @@ public sealed class SimulationHost
                         g =>
                         {
                             var grows = g.First().GrowsOn!;
-                            var height = content.Objects.Contains(grows.ObjectType) ? content.Objects.Params(grows.ObjectType).ShadeHeightCm ?? 0 : 0;
-                            return (grows.Hangs!.MinPermille, grows.Hangs.MaxPermille, grows.Hangs.FallsPerDayPermille, height);
+                            // A2804: each plant its own height (an egg hangs in the crown of the tree it grows on).
+                            IReadOnlyDictionary<string, int> heights = WorldGenContent.PlantsOf(grows, content.Objects)
+                                .Where(content.Objects.Contains)
+                                .ToDictionary(p => p, p => content.Objects.Params(p).ShadeHeightCm ?? 0, StringComparer.Ordinal);
+                            return (grows.Hangs!.MinPermille, grows.Hangs.MaxPermille, grows.Hangs.FallsPerDayPermille, heights);
                         },
                         StringComparer.Ordinal),
                 NodeBudget = preset.Pathfinding.NodeBudget,

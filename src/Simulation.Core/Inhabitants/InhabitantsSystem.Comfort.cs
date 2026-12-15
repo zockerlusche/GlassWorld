@@ -288,6 +288,17 @@ public sealed partial class InhabitantsSystem
     }
 
     /// <summary>
+    /// A1386 (B5 R27): the felt temperature of an inhabitant now, in tenths of a degree, for the acceptance run and the
+    /// headless report (read only); null without air data.
+    /// </summary>
+    public int? FeltTenthC(World world, Inhabitant inhabitant)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        return AirAt?.Invoke(world, inhabitant.Position) is { } air ? Felt(world, inhabitant, air) : null;
+    }
+
+    /// <summary>
     /// The felt temperature of an inhabitant: the air plus the heat of things around it, plus the sun and minus
     /// the cooling of being wet (B5-11), in tenths of a degree.
     /// </summary>

@@ -16,7 +16,8 @@ public sealed class ThingsAboveTests
     {
         var host = Island();
         var map = host.Map!;
-        var (min, max, _, plant) = map.Hangs["apple"];
+        var (min, max, _, plants) = map.Hangs["apple"];
+        var plant = Assert.Single(plants.Values);
         var hanging = host.Objects.All.Where(o => o.TypeId == "apple" && map.GrowsInPlace(o.Id)).ToList();
         Assert.NotEmpty(hanging);
         var heights = hanging.Select(o => map.AboveCm(o.Id)).ToList();
@@ -49,9 +50,41 @@ public sealed class ThingsAboveTests
         Assert.True(host.Decisions.AboveCm!(apple.Id) > 0);
     }
 
-    private static SimulationHost Island()
+    [Fact]
+    public void AnEggInTheReedsStaysOnTheGroundAnEggInATreeHangsInItsCrownAndBothGrowBack()
     {
-        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 23, new MockDecisionPort(), "de", "start_island");
+        // A2804 (GWTL #48326/#48335, D1105 section 4b): eggs grow on any plant birds may nest in (nest_possible) - the reed
+        // has no crown height, so its egg lies on the ground as before; in a tree the egg hangs at that tree's height.
+        // The water rules may use bank trees as well, so the first of a few fixed seeds with both kinds is taken.
+        var host = new ulong[] { 23, 1, 7, 2026 }.Select(Island).First(h => h.Objects.All.Any(o => o.TypeId == "egg" && h.Map!.PlantOf(o)?.TypeId == "reed")
+            && h.Objects.All.Any(o => o.TypeId == "egg" && h.Map!.PlantOf(o) is { } p && p.TypeId != "reed"));
+        var map = host.Map!;
+        var content = host.Content;
+        var (min, max, falls, heights) = map.Hangs["egg"];
+        Assert.Equal(0, falls);
+        var eggs = host.Objects.All.Where(o => o.TypeId == "egg" && map.GrowsInPlace(o.Id)).ToList();
+        var inReeds = eggs.Where(o => map.PlantOf(o)?.TypeId == "reed").ToList();
+        var inTrees = eggs.Where(o => map.PlantOf(o) is { } p && p.TypeId != "reed").ToList();
+        Assert.NotEmpty(inReeds);
+        Assert.NotEmpty(inTrees);
+        Assert.All(inReeds, o => Assert.Equal(0, map.AboveCm(o.Id)));
+        Assert.All(inTrees, o =>
+        {
+            var tree = map.PlantOf(o)!;
+            Assert.True(content.Objects.Params(tree.TypeId).NestPossible == true, tree.TypeId);
+            var height = heights[tree.TypeId];
+            Assert.InRange(map.AboveCm(o.Id), (height * min / 1000) + 1, height * max / 1000);
+        });
+
+        // Both are places that grow back (through the nesting group of the nature takt, from the animal stock).
+        Assert.All(eggs, o => Assert.True(map.GrowsInPlace(o.Id)));
+    }
+
+    private static SimulationHost Island() => Island(23);
+
+    private static SimulationHost Island(ulong seed)
+    {
+        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, seed, new MockDecisionPort(), "de", "start_island");
         host.World.Run(1);
         return host;
     }
