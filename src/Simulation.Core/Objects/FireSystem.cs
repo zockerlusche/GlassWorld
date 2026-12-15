@@ -41,6 +41,7 @@ public sealed class FireSystem : IWorldSystem, IOptionalWorldState
     private readonly SortedSet<string> _caught = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ObjectParams?> _params = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (int HeatTenthC, int RadiusCm)?> _heat = new(StringComparer.Ordinal);
+    private FireSettings? _settings;
 
     /// <summary>Creates the system.</summary>
     /// <param name="content">The content catalog (type params).</param>
@@ -70,8 +71,19 @@ public sealed class FireSystem : IWorldSystem, IOptionalWorldState
     /// <summary>The air at a place (precipitation puts fires out); null = no weather, fires only burn down.</summary>
     public Func<World, Position, Air?>? AirAt { get; init; }
 
-    /// <summary>Drying, spreading and remains (B5-10); null = fires only burn down or go out (as before).</summary>
-    public FireSettings? Settings { get; set; }
+    /// <summary>
+    /// Drying, spreading and remains (B5-10); null = fires only burn down or go out (as before). Setting it forgets the heat
+    /// known per type (review GWTL #678: the heat defaults by property come from here).
+    /// </summary>
+    public FireSettings? Settings
+    {
+        get => _settings;
+        set
+        {
+            _settings = value;
+            _heat.Clear();
+        }
+    }
 
     /// <summary>The nature takt: how long the island has been dry (R51); null = things are wet only while it rains.</summary>
     public NatureSystem? Nature { get; init; }

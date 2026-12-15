@@ -69,10 +69,13 @@ public sealed class FireTests
     {
         // A3045 (D898 R4, GWTL #50381): an invented thing carries only properties - with 'hot' it warms by the data's default.
         var host = World();
-        host.Fire.Settings = Content.Value.Fire;
         var byHot = Content.Value.Fire!.HeatByProperty!.Single(d => d.Property == "hot");
         host.Types.Register("inv-warm-stone", ["hot", "hard", "portable"]);
         host.Objects.Spawn("inv-warm-stone", new Position(0, 0));
+
+        // Review GWTL #678: asked before the settings come, it warms nothing - and once they come, it warms.
+        Assert.Equal(0, host.Fire.HeatAt(new Position(0, 0)));
+        host.Fire.Settings = Content.Value.Fire;
         Assert.Equal(byHot.HeatTenthC, host.Fire.HeatAt(new Position(0, 0)));
         Assert.Equal(0, host.Fire.HeatAt(new Position((byHot.HeatRadiusCm / 100.0) + 0.1, 0)));
 
