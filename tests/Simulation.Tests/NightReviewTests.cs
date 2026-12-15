@@ -315,7 +315,7 @@ public sealed class NightReviewTests
 
     private static (SimulationHost Host, Inhabitant A, ScriptedJobPort Port) World()
     {
-        var port = new ScriptedJobPort();
+        var port = new ScriptedJobPort(Keep);
         var host = SimulationHost.CreateEmpty(OwnContent.Value, 21, new SilentDecisionPort(), "de", port);
         var model = Content.Value.InhabitantModel;
         var a = new Inhabitant(
@@ -378,34 +378,6 @@ public sealed class NightReviewTests
         public IReadOnlyList<PortMessage> Receive(long tick) => [];
     }
 
-    private sealed class ScriptedJobPort : IJobPort
-    {
-        private readonly Queue<PortMessage> _ready = new();
-
-        public List<GenerationJob> Submitted { get; } = [];
-
-        public Dictionary<string, string> Json { get; } = new(StringComparer.Ordinal);
-
-        public void Submit(string requestId, string jobJson)
-        {
-            Json[requestId] = jobJson;
-            if (ContractSerializer.Deserialize<GenerationJob>(jobJson) is { Kind: JobKind.Memory or JobKind.Review or JobKind.Question } job)
-            {
-                Submitted.Add(job);
-            }
-        }
-
-        public void Answer(GenerationJob job, JobStatus status) => _ready.Enqueue(new PortMessage(job.RequestId, ContractSerializer.Serialize(status), IsError: false));
-
-        public IReadOnlyList<PortMessage> Receive(long tick)
-        {
-            var ready = _ready.ToList();
-            _ready.Clear();
-            return ready;
-        }
-
-        public void SetPhase(string phase, long tick, bool force = false)
-        {
-        }
-    }
+    /// <summary>Night jobs (memory, review, question) count as submitted here; other kinds are left out.</summary>
+    private static bool Keep(GenerationJob job) => job.Kind is JobKind.Memory or JobKind.Review or JobKind.Question;
 }

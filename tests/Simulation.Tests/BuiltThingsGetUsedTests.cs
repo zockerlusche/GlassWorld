@@ -666,27 +666,4 @@ public sealed class BuiltThingsGetUsedTests : IDisposable
 
         public IReadOnlyList<PortMessage> Receive(long tick) => [];
     }
-
-    /// <summary>Records submitted jobs; outcomes are handed in by the test.</summary>
-    private sealed class ScriptedJobPort : IJobPort
-    {
-        private readonly Queue<PortMessage> _ready = new();
-
-        public List<GenerationJob> Submitted { get; } = [];
-
-        public void Submit(string requestId, string jobJson) => Submitted.Add(ContractSerializer.Deserialize<GenerationJob>(jobJson));
-
-        public void Answer(GenerationJob job, JobStatus status) => _ready.Enqueue(new PortMessage(job.RequestId, ContractSerializer.Serialize(status), IsError: false));
-
-        public IReadOnlyList<PortMessage> Receive(long tick)
-        {
-            var ready = _ready.ToList();
-            _ready.Clear();
-            return ready;
-        }
-
-        public void SetPhase(string phase, long tick, bool force)
-        {
-        }
-    }
 }

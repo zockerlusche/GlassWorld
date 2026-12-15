@@ -46,7 +46,7 @@ public sealed class NightJobsTests : IDisposable
         Assert.InRange(shipped.CondenseAt, 1, shipped.JobMaxFormative);
         foreach (var (entries, jobs) in new[] { (shipped.CondenseAt - 1, 0), (shipped.CondenseAt, 1) })
         {
-            var port = new ScriptedJobPort();
+            var port = new ScriptedJobPort(Keep);
             var host = SimulationHost.CreateEmpty(ShippedContent, 21, new SilentDecisionPort(), "de", port);
             var a = Person(host, "inh-000001", new Position(0, 0));
             for (var i = 0; i < entries; i++)
@@ -565,7 +565,7 @@ public sealed class NightJobsTests : IDisposable
         var path = Path.Combine(_directory, "night.db");
         SaveGameStore.Save(path, StateCodec.Capture(host));
         Assert.Equal(SaveGameStore.SchemaVersion, SaveGameStore.VersionOf(path));
-        var loadedPort = new ScriptedJobPort();
+        var loadedPort = new ScriptedJobPort(Keep);
         var loaded = StateCodec.Restore(Factory(loadedPort, new SilentDecisionPort()), SaveGameStore.Load(path));
 
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
@@ -594,7 +594,7 @@ public sealed class NightJobsTests : IDisposable
         Assert.Contains(b.Memory.Events, e => e.Condensed);
         Assert.Contains(b.Memory.Events, e => e.AboutKind is null && !e.Condensed);
         SaveGameStore.Save(path, StateCodec.Capture(loaded));
-        var again = StateCodec.Restore(Factory(new ScriptedJobPort(), new SilentDecisionPort()), SaveGameStore.Load(path));
+        var again = StateCodec.Restore(Factory(new ScriptedJobPort(Keep), new SilentDecisionPort()), SaveGameStore.Load(path));
         Assert.Equal(loaded.World.StateHash(), again.World.StateHash());
         Assert.Equal(b.Memory.Events, again.Inhabitants.Get(a.Id).Memory.Events);
         Assert.Equal(loaded.NightJobs.QuestionJobs, again.NightJobs.QuestionJobs);
@@ -618,7 +618,7 @@ public sealed class NightJobsTests : IDisposable
             command.ExecuteNonQuery();
         }
 
-        var loaded = StateCodec.Restore(Factory(new ScriptedJobPort(), new SilentDecisionPort()), SaveGameStore.Load(path));
+        var loaded = StateCodec.Restore(Factory(new ScriptedJobPort(Keep), new SilentDecisionPort()), SaveGameStore.Load(path));
 
         Assert.All(loaded.Inhabitants.All, i => Assert.False(i.Memory.HasState));
         Assert.False(loaded.NightJobs.HasState);
@@ -642,7 +642,7 @@ public sealed class NightJobsTests : IDisposable
             return (host, a);
         }
 
-        var port = new ScriptedJobPort();
+        var port = new ScriptedJobPort(Keep);
         var (original, a) = Start(port);
         RunIntoTheNight(original);
         var first = port.Submitted[0];
@@ -866,7 +866,7 @@ public sealed class NightJobsTests : IDisposable
         saved.World.Run(5);
         var path = Path.Combine(_directory, "night-question.db");
         SaveGameStore.Save(path, StateCodec.Capture(saved));
-        var factory = new SimulationHostFactory(Content.Value, Asking(TriggerKind.Unknown_object, TriggerAsk.Night), new SilentDecisionPort(), "de", new ScriptedJobPort());
+        var factory = new SimulationHostFactory(Content.Value, Asking(TriggerKind.Unknown_object, TriggerAsk.Night), new SilentDecisionPort(), "de", new ScriptedJobPort(Keep));
         var loaded = StateCodec.Restore(factory, SaveGameStore.Load(path));
         Assert.Equal(saved.World.StateHash(), loaded.World.StateHash());
         Assert.Equal(string.Empty, Assert.Single(loaded.Decisions.Open).RequestId);
@@ -896,7 +896,7 @@ public sealed class NightJobsTests : IDisposable
         // Saved and loaded: the last logged switch counts, the world hashes the same.
         var path = Path.Combine(_directory, "learn-by-day.db");
         SaveGameStore.Save(path, StateCodec.Capture(host));
-        var factory = new SimulationHostFactory(Content.Value, Asking(TriggerKind.Unknown_object, TriggerAsk.Night), new SilentDecisionPort(), "de", new ScriptedJobPort());
+        var factory = new SimulationHostFactory(Content.Value, Asking(TriggerKind.Unknown_object, TriggerAsk.Night), new SilentDecisionPort(), "de", new ScriptedJobPort(Keep));
         var loaded = StateCodec.Restore(factory, SaveGameStore.Load(path));
         Assert.True(loaded.Decisions.LearnByDay);
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
@@ -934,8 +934,8 @@ public sealed class NightJobsTests : IDisposable
         static (string Hash, IReadOnlyList<DecisionLogEntry> Log, int MemoryEvents) Run(DeciderSettings? settings, bool jobs)
         {
             var host = settings is null
-                ? SimulationHost.CreateEmpty(ContentDirectory, 9, MockDecisionPort.FromContent(ContentDirectory), "de", jobs ? new ScriptedJobPort() : null)
-                : SimulationHost.Assemble(Content.Value, settings, new World(9, Content.Value.Calendar), MockDecisionPort.FromContent(ContentDirectory), "de", null, jobs ? new ScriptedJobPort() : null);
+                ? SimulationHost.CreateEmpty(ContentDirectory, 9, MockDecisionPort.FromContent(ContentDirectory), "de", jobs ? new ScriptedJobPort(Keep) : null)
+                : SimulationHost.Assemble(Content.Value, settings, new World(9, Content.Value.Calendar), MockDecisionPort.FromContent(ContentDirectory), "de", null, jobs ? new ScriptedJobPort(Keep) : null);
             var model = Content.Value.InhabitantModel;
             host.Inhabitants.Add(new Inhabitant(
                 "inh-000001",
@@ -982,7 +982,7 @@ public sealed class NightJobsTests : IDisposable
     [Fact]
     public void TheRouterGivesEverySystemItsOwnOutcomesOnce()
     {
-        var inner = new ScriptedJobPort();
+        var inner = new ScriptedJobPort(Keep);
         var router = new JobRouter(inner);
         var mine = new HashSet<string>(StringComparer.Ordinal) { "a", "c" };
         var claimed = router.Claim(mine.Contains);
@@ -1027,7 +1027,7 @@ public sealed class NightJobsTests : IDisposable
     /// </summary>
     private static (SimulationHost Host, Inhabitant A, ScriptedJobPort Port) World(bool question = true, IJobPort? jobs = null, bool looked = true, DeciderSettings? settings = null, IDecisionPort? decisions = null)
     {
-        var port = jobs as ScriptedJobPort ?? new ScriptedJobPort();
+        var port = jobs as ScriptedJobPort ?? new ScriptedJobPort(Keep);
         var host = settings is null
             ? SimulationHost.CreateEmpty(ContentDirectory, 21, decisions ?? new SilentDecisionPort(), "de", jobs ?? port)
             : SimulationHost.Assemble(Content.Value, settings, new World(21, Content.Value.Calendar), decisions ?? new SilentDecisionPort(), "de", null, jobs ?? port);
@@ -1193,43 +1193,6 @@ public sealed class NightJobsTests : IDisposable
         public IReadOnlyList<PortMessage> Receive(long tick) => [];
     }
 
-    /// <summary>Records submitted jobs; outcomes are handed in by the test.</summary>
-    private sealed class ScriptedJobPort : IJobPort
-    {
-        private readonly Queue<PortMessage> _ready = new();
-
-        /// <summary>Night jobs (memory, question) in the order they were sent; other kinds are left out.</summary>
-        public List<GenerationJob> Submitted { get; } = [];
-
-        public List<string> SubmittedIds { get; } = [];
-
-        public Dictionary<string, string> Json { get; } = new(StringComparer.Ordinal);
-
-        public List<(string Phase, long Tick, bool Force)> Phases { get; } = [];
-
-        public void Submit(string requestId, string jobJson)
-        {
-            SubmittedIds.Add(requestId);
-            Json[requestId] = jobJson;
-            if (jobJson.Contains("\"kind\"", StringComparison.Ordinal) && ContractSerializer.Deserialize<GenerationJob>(jobJson) is { Kind: JobKind.Memory or JobKind.Question } job)
-            {
-                Submitted.Add(job);
-            }
-        }
-
-        public void Answer(GenerationJob job, JobStatus status) => _ready.Enqueue(new PortMessage(job.RequestId, ContractSerializer.Serialize(status), IsError: false));
-
-        public void AnswerRaw(string requestId, string json) => _ready.Enqueue(new PortMessage(requestId, json, IsError: false));
-
-        public void AnswerError(string requestId, string json) => _ready.Enqueue(new PortMessage(requestId, json, IsError: true));
-
-        public IReadOnlyList<PortMessage> Receive(long tick)
-        {
-            var ready = _ready.ToList();
-            _ready.Clear();
-            return ready;
-        }
-
-        public void SetPhase(string phase, long tick, bool force = false) => Phases.Add((phase, tick, force));
-    }
+    /// <summary>Night jobs (memory, question) count as submitted here; other kinds are left out.</summary>
+    private static bool Keep(GenerationJob job) => job.Kind is JobKind.Memory or JobKind.Question;
 }
