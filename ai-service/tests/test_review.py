@@ -9,6 +9,7 @@ from typing import Any, cast
 
 import pytest
 
+from conftest import MOCK_WORDS
 from glassworld_ai.llm.jobcall import InvalidOutputError
 from glassworld_ai.prompts import load_prompt
 from glassworld_ai.review import (
@@ -153,7 +154,7 @@ def test_formative_events_must_be_kept() -> None:
 
 
 def test_the_mock_invents_no_idea_and_fits_the_contract() -> None:
-    outcome = asyncio.run(MockReviews()(JOB))
+    outcome = asyncio.run(MockReviews(MOCK_WORDS)(JOB))
     review = cast(dict[str, Any], outcome.result["review"])
     assert review["ideas"] == [] and review["intentions"] == [] and review["kept"] == [1900]
     schema = output_schema(JOB, MOODS)

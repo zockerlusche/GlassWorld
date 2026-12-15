@@ -69,7 +69,10 @@ public sealed class PerfTests
         string[] run = ["--inhabitants", "12", "--ticks", "100", "--warmup-ticks", "0", "--runtime-warmup-seconds", "0", "--content", Content];
         var flood = PerfCommand.Measure(PerfOptions.Parse([.. run]));
         var paced = PerfCommand.Measure(PerfOptions.Parse([.. run, "--answer-every", "5"]));
-        Assert.True(flood.Answers > 20, $"{flood.Answers} answers");
+        // A2843: the mock answers the jobs too, and a dialogue job counts in the same hourly AI budget as a question
+        // (DialogueSystem, Budget.Note) - the flood now meets the budget at the paced run's count (L9980: sent 20,
+        // answered 20, 24 open), never below it.
+        Assert.True(flood.Answers >= paced.Answers, $"{flood.Answers} answers, paced {paced.Answers}");
         Assert.InRange(paced.Answers, 15, 20);
         // The day's AI budget (decider throughput day_share, A1824: 0.5) can cap both runs at the same number of
         // requests; a slow model never gets more of them, and it answers fewer (above, below).

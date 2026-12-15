@@ -355,6 +355,10 @@
       "schema": "mock-weights"
     },
     {
+      "pattern": "ai/mock-jobs.json",
+      "schema": "mock-jobs"
+    },
+    {
       "pattern": "trace/settings.json",
       "schema": "trace-settings"
     },

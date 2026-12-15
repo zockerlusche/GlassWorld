@@ -53,6 +53,7 @@ from glassworld_ai.llm.jobcall import (
     recorded_answers,
 )
 from glassworld_ai.llm.ollama import OllamaClient
+from glassworld_ai.mock_words import MockWords
 from glassworld_ai.prompts import PromptTemplate
 from glassworld_ai.queue import ModelQueue
 from glassworld_ai.safety import TextGuard
@@ -696,12 +697,12 @@ class OllamaReviews:
 
 class MockReviews:
     """Deterministic stand-in: the summary grows by the day's kinds, a calm dream, no idea, no
-    intention (ideas and intentions are the model's; the mock never invents them)."""
+    intention (ideas and intentions are the model's; the mock never invents them). The dream and
+    its tone come from content/ai/mock-jobs.json (A2843, shared cases with the core's
+    MockJobPort)."""
 
-    DREAMS: dict[str, str] = {  # noqa: RUF012 - constant table
-        "de": "Ich träume, und alles ist ruhig.",
-        "en": "I dream, and everything is calm.",
-    }
+    def __init__(self, words: MockWords) -> None:
+        self._words = words
 
     async def __call__(self, job: GenerationJob) -> JobOutcome:
         payload = review_payload(job)
@@ -713,8 +714,8 @@ class MockReviews:
         locale = plain_id(job.display_locale)
         tones = [plain_id(t) for t in payload.tones]
         dream = {
-            "text": {"locale": locale, "text": self.DREAMS.get(locale, self.DREAMS["en"])},
-            "tone": "calm" if "calm" in tones else tones[0],
+            "text": {"locale": locale, "text": self._words.dream(locale)},
+            "tone": tone if (tone := self._words.data.review.tone) in tones else tones[0],
             "about": None,
         }
         result = {
