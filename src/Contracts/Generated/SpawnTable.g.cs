@@ -73,10 +73,19 @@ namespace GlassWorld.Contracts
     {
 
         /// <summary>
-        /// The plant the thing grows on (a type another spawn rule places).
+        /// The plant the thing grows on (a type another spawn rule places). Exactly one of object_type and plant_with is set (checked at load).
         /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("object_type")]
-        public string ObjectType { get; set; } = default!;
+        public string? ObjectType { get; set; } = default!;
+
+        /// <summary>
+        /// A2804 (GWTL #48326, D1105 H4): the thing grows on every plant whose type has this flag in the object catalog (nest_possible: an egg in the crown of any tree birds may nest in; B2741: from the animal stock through the nature takt, never placed for a purpose). At least one such type must be placed by a spawn rule of its own.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("plant_with")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<SpawnGrowsOnPlantWith>))]
+        public SpawnGrowsOnPlantWith? PlantWith { get; set; } = default!;
 
         /// <summary>
         /// Largest distance from the plant in cells, each axis (the crown of a tree, the reach of a bush).
@@ -214,6 +223,16 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("shallow")]
         Shallow = 0,
+
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public enum SpawnGrowsOnPlantWith
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("nest_possible")]
+        Nest_possible = 0,
 
 
     }
