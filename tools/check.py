@@ -27,6 +27,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -57,6 +58,30 @@ SHORT_PROJECTS = ("tests/Contracts.Tests", "tests/AiClient.Tests", "tests/Locali
 LONG_PRESET = "start_island"
 LONG_SEEDS = (1, 3, 7)
 LONG_DAYS = 32
+# A2843 (D3723 B10): every long run is saved and replayed - the replay must end on the run's FINAL
+# hash (equation c), the runner itself checks the load of the save (hash after load). The first seed
+# runs a second time with the parameter core's stores on (a data switch,
+# content/headless/switches.json).
+LONG_SWITCHED = ("stores", ("body.stores.enabled=true",))
+
+
+@dataclass(frozen=True)
+class LongRun:
+    """One long run: its seed and the data switches it sets (none = the data as shipped)."""
+
+    seed: int
+    label: str = ""
+    switches: tuple[str, ...] = ()
+
+    @property
+    def name(self) -> str:
+        return f"{self.seed}+{self.label}" if self.label else str(self.seed)
+
+
+def long_runs(seeds: tuple[int, ...]) -> list[LongRun]:
+    """Every seed as shipped, then the first seed with the switches of LONG_SWITCHED."""
+    label, switches = LONG_SWITCHED
+    return [LongRun(s) for s in seeds] + ([LongRun(seeds[0], label, switches)] if seeds else [])
 
 
 @dataclass(frozen=True)
@@ -189,9 +214,11 @@ def long_build_step() -> Step:
     )
 
 
-def long_run_command(seed: int, days: int) -> list[str]:
-    """--lang: one headless run without AI (the built runner, no rebuild)."""
-    return [
+def long_run_command(
+    seed: int, days: int, save: str | None = None, switches: tuple[str, ...] = ()
+) -> list[str]:
+    """--lang: one headless run without AI (the built runner, no rebuild), saved to `save`."""
+    command = [
         "dotnet",
         "run",
         "--project",
@@ -210,6 +237,39 @@ def long_run_command(seed: int, days: int) -> list[str]:
         "mock",
         "--quiet",
     ]
+    if save is not None:
+        command += ["--save", save]
+    for switch in switches:
+        command += ["--set", switch]
+    return command
+
+
+def replay_command(save: str) -> list[str]:
+    """--lang: the replay of a saved long run from its seed and log (the built runner)."""
+    return [
+        "dotnet",
+        "run",
+        "--project",
+        "src/Simulation.Headless",
+        "-c",
+        "Release",
+        "--no-build",
+        "--",
+        "replay",
+        "--save",
+        save,
+    ]
+
+
+def replay_reason(run_output: str, replay_output: str) -> str | None:
+    """None if the replay ends on the run's FINAL hash, else why not."""
+    final = next(
+        (ln.split()[1] for ln in reversed(run_output.splitlines()) if ln.startswith("FINAL ")), None
+    )
+    line = next((ln.strip() for ln in replay_output.splitlines() if ln.startswith("REPLAY_")), "")
+    if final is not None and line.startswith(f"REPLAY_OK {final} "):
+        return None
+    return f"replay: {line or 'no REPLAY line'}"[:200]
 
 
 def long_reason(output: str, code: int) -> str:
@@ -259,23 +319,41 @@ def run_long(
 
     call = runner or default
     red: list[str] = []
-    for seed in seeds:
-        print(
-            f"== lang seed {seed}: {LONG_PRESET}, {days} days, mock decider", file=out, flush=True
-        )
-        run_started = time.monotonic()
-        result = call(long_run_command(seed, days))
-        seconds = time.monotonic() - run_started
-        output = (result.stdout or "") + (result.stderr or "")
-        if result.returncode == 0 and "ACCEPTANCE_OK" in output:
-            neglect = next(
-                (ln.strip() for ln in output.splitlines() if ln.startswith("neglect ")), ""
+    with tempfile.TemporaryDirectory(prefix="gw-lang-") as folder:
+        for planned in long_runs(seeds):
+            switched = f", {' '.join(planned.switches)}" if planned.switches else ""
+            print(
+                f"== lang seed {planned.name}: {LONG_PRESET}, {days} days, mock AI{switched}",
+                file=out,
+                flush=True,
             )
-            print(f"LANG seed={seed} OK ({seconds:.0f}s) {neglect}", file=out, flush=True)
-        else:
-            reason = long_reason(output, result.returncode)
-            print(f"LANG seed={seed} FAIL ({seconds:.0f}s) {reason}", file=out, flush=True)
-            red.append(f"seed {seed} ({reason})")
+            run_started = time.monotonic()
+            save = str(Path(folder) / f"seed-{planned.name}.db")
+            result = call(long_run_command(planned.seed, days, save, planned.switches))
+            output = (result.stdout or "") + (result.stderr or "")
+            reason = (
+                None
+                if result.returncode == 0 and "ACCEPTANCE_OK" in output
+                else long_reason(output, result.returncode)
+            )
+            if reason is None:
+                replayed = call(replay_command(save))
+                reason = replay_reason(output, (replayed.stdout or "") + (replayed.stderr or ""))
+            seconds = time.monotonic() - run_started
+            if reason is None:
+                neglect = next(
+                    (ln.strip() for ln in output.splitlines() if ln.startswith("neglect ")), ""
+                )
+                print(
+                    f"LANG seed={planned.name} OK ({seconds:.0f}s, replayed) {neglect}",
+                    file=out,
+                    flush=True,
+                )
+            else:
+                print(
+                    f"LANG seed={planned.name} FAIL ({seconds:.0f}s) {reason}", file=out, flush=True
+                )
+                red.append(f"seed {planned.name} ({reason})")
     total = time.monotonic() - started
     if red:
         print(f"CHECK_RED lang: {'; '.join(red)} ({total:.0f}s)", file=out, flush=True)
@@ -360,9 +438,13 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--days must be at least 1")
         if args.list:
             print(f" 1. {long_build_step().name}: {' '.join(long_build_step().command)}")
-            for number, seed in enumerate(args.seeds, 2):
-                command = " ".join(long_run_command(seed, args.days))
-                print(f"{number:2}. lang seed {seed}: {command}")
+            for number, planned in enumerate(long_runs(args.seeds), 2):
+                save = f"<temp>/seed-{planned.name}.db"
+                command = " ".join(
+                    long_run_command(planned.seed, args.days, save, planned.switches)
+                )
+                print(f"{number:2}. lang seed {planned.name}: {command}")
+                print(f"    then: {' '.join(replay_command(save))}")
             return 0
         try:
             return run_long(args.seeds, args.days)
