@@ -84,12 +84,13 @@ def shut_down_build_servers(
     if shutil.which(SHUTDOWN.command[0]) is None:
         return 0
     env = dict(os.environ, DOTNET_NOLOGO="true", DOTNET_CLI_TELEMETRY_OPTOUT="true")
-    call = runner or (
-        lambda command: subprocess.call(
+
+    def quiet(command: list[str]) -> int:
+        return subprocess.call(
             command, cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
         )
-    )
-    code = call(SHUTDOWN.command)
+
+    code = (runner or quiet)(SHUTDOWN.command)
     state = "ok" if code == 0 else f"exit {code}"
     print(f"== {SHUTDOWN.name}: {state}", file=out, flush=True)
     return code
@@ -142,8 +143,10 @@ def short_steps() -> list[Step]:
         Step("dotnet restore", ["dotnet", "restore"]),
         # Whitespace only: the build checks the code style itself (EnforceCodeStyleInBuild,
         # TreatWarningsAsErrors in Directory.Build.props), the full format pass takes ~90 s.
+        # B3067 (A2977): restored once above, every later dotnet step without its own restore.
         Step(
-            "dotnet format (whitespace)", ["dotnet", "format", "whitespace", "--verify-no-changes"]
+            "dotnet format (whitespace)",
+            ["dotnet", "format", "whitespace", "--verify-no-changes", "--no-restore"],
         ),
         Step("dotnet build", ["dotnet", "build", "--no-restore", "-c", "Release"]),
         Step(
