@@ -33,7 +33,7 @@ public sealed class InventionTests : IDisposable
     [Fact]
     public void ALastingLackBecomesAnInventionJobWithTheInhabitantsViewOfTheMaterials()
     {
-        var port = new ScriptedJobPort();
+        var port = new ScriptedJobPort(Keep);
         var host = World(port, 11);
         var inhabitant = host.Inhabitants.All.Single();
 
@@ -66,7 +66,7 @@ public sealed class InventionTests : IDisposable
     {
         // B2687 step 2 (R28): nothing lacks, but an own idea grew ripe - it becomes the wish (trigger idea) with the
         // idea in the job; an unripe idea, or one built on something no longer believed, does not. Tried once only.
-        var port = new ScriptedJobPort();
+        var port = new ScriptedJobPort(Keep);
         var host = World(port, 13);
         var inhabitant = host.Inhabitants.All.Single();
         foreach (var need in inhabitant.Needs.Keys.ToList())
@@ -100,7 +100,7 @@ public sealed class InventionTests : IDisposable
     {
         // A1805 (B2830 point 5): the voice suggested it; the inhabitant tried it when the idea ripened. An invention
         // proves the tip (trust rises by the data), a refused one does not (it falls) - on the voice_tested way.
-        var port = new ScriptedJobPort();
+        var port = new ScriptedJobPort(Keep);
         var host = World(port, 13);
         var inhabitant = host.Inhabitants.All.Single();
         foreach (var need in inhabitant.Needs.Keys.ToList())
@@ -157,7 +157,7 @@ public sealed class InventionTests : IDisposable
     [Fact]
     public void AnApprovedInventionBecomesARuntimeTypeThatRulesJudgeByItsProperties()
     {
-        var port = new ScriptedJobPort();
+        var port = new ScriptedJobPort(Keep);
         var host = World(port, 12);
         RunUntilJob(host, port);
         var job = port.Submitted.Single();
@@ -222,7 +222,7 @@ public sealed class InventionTests : IDisposable
     [InlineData(true)]
     public void TheInventorsThoughtIsShownOnlyIfTheContentGuardAllowsIt(bool blocked)
     {
-        var port = new ScriptedJobPort();
+        var port = new ScriptedJobPort(Keep);
         var host = World(port, 12);
         RunUntilJob(host, port);
         var job = port.Submitted.Single();
@@ -241,7 +241,7 @@ public sealed class InventionTests : IDisposable
     [Fact]
     public void ARefusedInventionLeavesNoTypeClosesTheWishAndWaitsForTheCooldown()
     {
-        var port = new ScriptedJobPort();
+        var port = new ScriptedJobPort(Keep);
         var host = World(port, 13);
         RunUntilJob(host, port);
         var job = port.Submitted.Single();
@@ -263,7 +263,7 @@ public sealed class InventionTests : IDisposable
     [Fact]
     public void ARetryableErrorKeepsTheWishAndSendsItAgainWithANewRequestId()
     {
-        var port = new ScriptedJobPort();
+        var port = new ScriptedJobPort(Keep);
         var host = World(port, 14);
         RunUntilJob(host, port);
         var first = port.Submitted.Single();
@@ -281,7 +281,7 @@ public sealed class InventionTests : IDisposable
     [Fact]
     public void SaveAndLoadKeepInventionsRuntimeTypesWishesAndChronicle()
     {
-        var port = new ScriptedJobPort();
+        var port = new ScriptedJobPort(Keep);
         var host = World(port, 15);
         RunUntilJob(host, port);
         var job = port.Submitted.Single();
@@ -347,7 +347,7 @@ public sealed class InventionTests : IDisposable
     [Fact]
     public void AReplayFromSeedAndLogsGivesTheSameHash()
     {
-        var port = new ScriptedJobPort();
+        var port = new ScriptedJobPort(Keep);
         var original = World(port, 16);
         RunUntilJob(original, port);
         var job = port.Submitted.Single();
@@ -472,7 +472,7 @@ public sealed class InventionTests : IDisposable
     [Fact]
     public void AnInventionMappedToAShelterShelters()
     {
-        var port = new ScriptedJobPort();
+        var port = new ScriptedJobPort(Keep);
         var host = World(port, 16);
         RunUntilJob(host, port);
         var job = port.Submitted.Single();
@@ -534,7 +534,7 @@ public sealed class InventionTests : IDisposable
     public void AnApprovedInventionBringsItsNewSkillIntoTheRegister()
     {
         // A1372 (B4b R11): introduces_abilities -> skill register, saved with the world; a duplicate is dropped.
-        var port = new ScriptedJobPort();
+        var port = new ScriptedJobPort(Keep);
         var host = World(port, 12);
         RunUntilJob(host, port);
         var job = port.Submitted.Single();
@@ -645,39 +645,9 @@ public sealed class InventionTests : IDisposable
         return doc.RootElement.GetProperty("categories")[0].GetProperty("terms_en")[0].GetString()!;
     }
 
-    /// <summary>Records submitted jobs; outcomes are handed in by the test.</summary>
-    private sealed class ScriptedJobPort : IJobPort
-    {
-        private readonly Queue<PortMessage> _ready = new();
-
-        public List<GenerationJob> Submitted { get; } = [];
-
-        /// <summary>Every submitted job as it left the core, by request id.</summary>
-        public Dictionary<string, string> Json { get; } = new(StringComparer.Ordinal);
-
-        public void Submit(string requestId, string jobJson)
-        {
-            var job = ContractSerializer.Deserialize<GenerationJob>(jobJson);
-            if (job.Kind is JobKind.Memory or JobKind.Dream or JobKind.Review)
-            {
-                // The night's memory and dream jobs of the thirsty test inhabitant are not what these tests are
-                // about (B2681: kept awake by thirst it sleeps later and remembers more, so they can come first).
-                return;
-            }
-
-            Json[requestId] = jobJson;
-            Submitted.Add(job);
-        }
-
-        public void Answer(GenerationJob job, JobStatus status) => _ready.Enqueue(new PortMessage(job.RequestId, ContractSerializer.Serialize(status), IsError: false));
-
-        public void AnswerError(string requestId, string json) => _ready.Enqueue(new PortMessage(requestId, json, IsError: true));
-
-        public IReadOnlyList<PortMessage> Receive(long tick)
-        {
-            var ready = _ready.ToList();
-            _ready.Clear();
-            return ready;
-        }
-    }
+    /// <summary>
+    /// The night's memory and dream jobs of the thirsty test inhabitant are not what these tests are about (B2681:
+    /// kept awake by thirst it sleeps later and remembers more, so they can come first).
+    /// </summary>
+    private static bool Keep(GenerationJob job) => job.Kind is not (JobKind.Memory or JobKind.Dream or JobKind.Review);
 }
