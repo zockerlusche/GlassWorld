@@ -30,6 +30,10 @@ public partial class GameScreen : CanvasLayer
     private readonly VBoxContainer _nightText = new() { Name = "NightText", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Label _nightProgress = new() { ThemeTypeVariation = UiTheme.OnDarkLabel, AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled, HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
     private NightScene? _night;
+    private NightSnore? _snore;
+
+    /// <summary>A2789: plays one breath of the sleepers in the night scene (set by the game to the world audio).</summary>
+    public Action<SnoreBreath>? NightSound { get; set; }
     private DreamImages? _dreams;
     private readonly Dictionary<string, Control> _dreamNodes = new(StringComparer.Ordinal);
     private readonly HashSet<string> _dreamFailed = new(StringComparer.Ordinal);
@@ -192,6 +196,7 @@ public partial class GameScreen : CanvasLayer
         _night = new NightScene(nightLook);
         _nightLook = nightLook;
         _dreams = new DreamImages(nightLook.Dreams);
+        _snore = new NightSnore(nightLook.Snore);
 
         // Pictures the service made lie in its output folder, like the made sounds (GW2 #206).
         _dreamFolder = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(GlassWorld.Presentation.Audio.InventionSounds.DefaultFolder(
@@ -2571,6 +2576,13 @@ public partial class GameScreen : CanvasLayer
         if (_night.Darkness > 0)
         {
             RaiseNight();
+        }
+
+        // A2789 (Marcel F5637 = B): the sleepers breathe and snore softly while the scene shows.
+        var sleepers = _feed.Snapshot.Inhabitants.Count(i => i.Action is { } act && _nightLook!.SleepActions.Contains(act));
+        if (_snore?.Update(sceneDelta, _night.SceneShown, Math.Clamp(_night.Darkness / Math.Max(_nightDarkness, 0.01), 0, 1), sleepers) is { } breath)
+        {
+            NightSound?.Invoke(breath);
         }
 
         _nightText.Visible = _night.SceneShown;
