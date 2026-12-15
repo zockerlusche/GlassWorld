@@ -1,0 +1,4 @@
+# B3067 (A2977): MSBuild reads this file on every build and test below this folder.
+# No build nodes stay behind after a build - several agents build in parallel on one machine,
+# and idle nodes kept memory and file locks long after their build had ended.
+-nodeReuse:false
