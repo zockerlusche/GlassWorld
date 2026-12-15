@@ -40,6 +40,7 @@ public sealed class DurabilitySystem : IWorldSystem, IOptionalWorldState
     private readonly SortedSet<string> _usedNow = new(StringComparer.Ordinal);
     private readonly FrozenSet<string> _useActions;
     private bool _started;
+    private bool _loaded;
 
     /// <summary>Creates the system.</summary>
     public DurabilitySystem(DurabilitySettings data, WorldObjects objects, int ticksPerHour, ulong seed, NatureSystem? nature)
@@ -56,7 +57,9 @@ public sealed class DurabilitySystem : IWorldSystem, IOptionalWorldState
         // Things that come before the first tick (the island, a test's setup) count as start things (seeded age).
         _objects.Spawned += thing =>
         {
-            if (_started)
+            // A1689 (found by the B5 year run): a loaded world is no new start - what comes in the first step after a
+            // load, before this system's turn, is placed then, as in the running world.
+            if (_started || _loaded)
             {
                 Track(thing, _now);
             }
@@ -321,8 +324,10 @@ public sealed class DurabilitySystem : IWorldSystem, IOptionalWorldState
             _extra[thing.Id] = thing.WearPermille;
         }
 
-        _now = tick;
+        // _now is the tick of the last step this system saw (the step before the save's tick), as in the running world.
+        _now = Math.Max(0, tick - 1);
         _started = false;
+        _loaded = true;
         _queue.Clear();
         _dueOf.Clear();
     }
@@ -361,7 +366,10 @@ public sealed class DurabilitySystem : IWorldSystem, IOptionalWorldState
         // In its last hour it is looked at every tick, so its end is the first tick its wear reaches 1000 - the same in a
         // running and a loaded world, whenever it was queued (GW2 #492: before, the end came a tick or two apart).
         var delay = Math.Max(1L, rest * 1000 / fastest);
-        var due = now + (delay <= _ticksPerHour ? 1 : delay);
+
+        // A1689 (found by the B5 year run): a thing already worn out when it is queued (a loaded world queues everything
+        // anew) ends in this step, as in the running world, whose queue held it for this tick - not a tick later.
+        var due = wear >= 1000 ? now : now + (delay <= _ticksPerHour ? 1 : delay);
         _queue.Add((due, thing.Id));
         _dueOf[thing.Id] = due;
     }
