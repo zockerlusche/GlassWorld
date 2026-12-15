@@ -81,7 +81,8 @@ internal static class ReplayCommand
         var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(contentDirectory, "decider", "settings.json")));
 
         // The saved world's hash: restoring gives exactly the state that was saved (ADR-0003).
-        var savedHash = StateCodec.Restore(new SimulationHostFactory(content, settings, MockDecisionPort.FromContent(contentDirectory), DecisionsSystem.DefaultDisplayLocale), saved).World.StateHash();
+        var savedWorld = StateCodec.Restore(new SimulationHostFactory(content, settings, MockDecisionPort.FromContent(contentDirectory), DecisionsSystem.DefaultDisplayLocale), saved).World;
+        var savedHash = savedWorld.StateHash();
 
         var decisionLog = new DecisionLog();
         foreach (var entry in saved.DecisionLog)
@@ -131,7 +132,7 @@ internal static class ReplayCommand
         var hash = host.World.StateHash();
         return hash == savedHash
             ? new ReplayResult(ExitCodes.Ok, string.Create(CultureInfo.InvariantCulture, $"REPLAY_OK hash={hash} ticks={host.World.Tick}{suffix}"))
-            : new ReplayResult(ExitCodes.ReplayDiff, "REPLAY_DIFF tick=end" + suffix);
+            : new ReplayResult(ExitCodes.ReplayDiff, "REPLAY_DIFF tick=end parts=" + string.Join(',', World.DifferentParts(savedWorld.StateHashes(), host.World.StateHashes())) + suffix);
     }
 
     /// <summary>True if the saved run had a job port: only then does the invention system leave a trace.</summary>

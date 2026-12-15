@@ -347,6 +347,11 @@ internal sealed class RunCommand
                 SaveGameStore.Load(options.SavePath));
             var same = loaded.World.StateHash() == host.World.StateHash();
             output.WriteLine($"save  {options.SavePath}  hash after load {(same ? "identical" : "DIFFERENT")}");
+            if (!same)
+            {
+                // A2843 (D3723 B10): which parts of the state the load did not bring back.
+                output.WriteLine("DIFF parts=" + string.Join(',', World.DifferentParts(host.World.StateHashes(), loaded.World.StateHashes())));
+            }
             ok &= same;
         }
 
