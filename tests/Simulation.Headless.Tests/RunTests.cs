@@ -52,6 +52,21 @@ public sealed class RunTests : IDisposable
     }
 
     [Fact]
+    public void EveryDayReportsTheLivingWorldOfB5()
+    {
+        // A1386 (B5 R27): per game day the season (protocol only), felt temperature and warmth, complaints, places,
+        // animal stocks and skill levels.
+        var (code, lines) = Run("--days", "2", "--preset", "start_island");
+        Assert.Equal(ExitCodes.Ok, code);
+        Assert.Equal(2, lines.Count(l => l.StartsWith("b5 season ", StringComparison.Ordinal)));
+        Assert.Contains(lines, l => l.StartsWith("b5 season spring  felt min/mean ", StringComparison.Ordinal) && l.Contains(" C  warmth min ", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.StartsWith("b5 complaints ", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.StartsWith("b5 places standing/all ", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.StartsWith("b5 animals ", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.StartsWith("b5 skills ", StringComparison.Ordinal) && l.Contains("fire_making ", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void TheSummaryCountsTheRequestsAndTheOnesTheServiceRefused()
     {
         // ADR-0009: a check run validates what it sends, and its summary names the requests the service refused.

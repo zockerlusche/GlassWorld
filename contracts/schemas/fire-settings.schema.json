@@ -37,6 +37,12 @@
       "maxItems": 8,
       "items": { "$ref": "#/$defs/FireFelt" }
     },
+    "heat_by_property": {
+      "description": "A3045 (D898 R4, GWTL #50381): what a type warms when it has no heat of its own in the catalog - the first entry whose TRUE property the type has gives heat_tenth_c and heat_radius_cm (an invented thing carries only properties; a heated stone is hot). A type with its own heat keeps it. Absent = only the catalog's heat.",
+      "type": "array",
+      "maxItems": 16,
+      "items": { "$ref": "#/$defs/FireHeatByProperty" }
+    },
     "remains": {
       "description": "What a fire leaves where it burnt down (not when rain put it out): the burnt type and what is left.",
       "type": "array",
@@ -45,6 +51,16 @@
     }
   },
   "$defs": {
+    "FireHeatByProperty": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["property", "heat_tenth_c", "heat_radius_cm"],
+      "properties": {
+        "property": { "$ref": "common.schema.json#/$defs/VocabId" },
+        "heat_tenth_c": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "heat_radius_cm": { "type": "integer", "minimum": 1, "maximum": 10000 }
+      }
+    },
     "FireLightning": {
         "type": "object", "additionalProperties": false, "required": ["weather", "per_hour_permille", "min_height_cm", "becomes"],
         "properties": {

@@ -10,6 +10,20 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import common_schema
 
 
+class FireHeatByProperty(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    property: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    heat_tenth_c: int = Field(..., ge=0, le=10000)
+    heat_radius_cm: int = Field(..., ge=1, le=10000)
+
+
 class FireLightning(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -208,6 +222,11 @@ class FireSettings(BaseModel):
         None,
         description='B5 R47: a sensation the inhabitants feel near fire - this many burning things within the radius (a campfire alone is not a big fire).',
         max_length=8,
+    )
+    heat_by_property: list[FireHeatByProperty] | None = Field(
+        None,
+        description="A3045 (D898 R4, GWTL #50381): what a type warms when it has no heat of its own in the catalog - the first entry whose TRUE property the type has gives heat_tenth_c and heat_radius_cm (an invented thing carries only properties; a heated stone is hot). A type with its own heat keeps it. Absent = only the catalog's heat.",
+        max_length=16,
     )
     remains: list[FireRemains] | None = Field(
         None,

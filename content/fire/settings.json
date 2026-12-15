@@ -8,6 +8,9 @@
     { "below_tenth_c": null, "hours": 1 }
   ],
   "lightning": { "weather": ["thunderstorm"], "per_hour_permille": 300, "min_height_cm": 600, "becomes": "fire" },
+  "heat_by_property": [
+    { "property": "hot", "heat_tenth_c": 60, "heat_radius_cm": 150 }
+  ],
   "spread": {
     "every_minutes": 10,
     "radius_cm": 250,
