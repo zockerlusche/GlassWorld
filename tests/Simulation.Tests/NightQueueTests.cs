@@ -173,7 +173,8 @@ public sealed class NightQueueTests : IDisposable
 
     private static (NightQueueSystem Queue, ScriptedJobPort Port, Clock Clock, JobRouter Router) Queue(NightQueue? settings = null)
     {
-        var port = new ScriptedJobPort();
+        // The test sends hand-made job lines (request id, kind, priority, tick, inhabitant), no contract jobs.
+        var port = new ScriptedJobPort(checkContract: false);
         var host = SimulationHost.CreateEmpty(ContentDirectory, 21, new SilentDecisionPort(), "de");
         var clock = new Clock(host.World);
         var router = new JobRouter(port);
