@@ -56,6 +56,9 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
     private readonly Dictionary<string, string[]> _biomes;
     private readonly HashSet<string> _sensations;
     private readonly List<Creature> _creatures = [];
+    private readonly double _bucketM;
+    private readonly Dictionary<(int X, int Z), List<int>> _buckets = [];
+    private bool _bucketsStale = true;
     private IReadOnlyList<Watcher>? _seenTick;
     private long _seenAt = -1;
 
@@ -93,6 +96,7 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
             s => biomesOf.TryGetValue(s.Id, out var list) ? list.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray() : [],
             StringComparer.Ordinal);
         _sensations = data.Species.SelectMany(s => s.Felt ?? []).Select(f => f.Sensation).ToHashSet(StringComparer.Ordinal);
+        _bucketM = Math.Max(1.0, data.Species.SelectMany(s => s.Felt ?? []).Select(f => f.RadiusCm / 100.0).DefaultIfEmpty(1.0).Max());
     }
 
     /// <inheritdoc/>
@@ -125,28 +129,70 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
 
     /// <summary>
     /// Whether a sensation of the data is felt at a place: an animal whose species names it is within its radius.
-    /// Unknown sensations: false (fast, nothing is searched).
+    /// Unknown sensations: false (fast, nothing is searched). Only the animals in the 3 x 3 squares (as wide as the largest
+    /// felt radius) around the place are looked at (review GW1 #51085: 100 inhabitants ask every tick).
     /// </summary>
     public bool Feels(Position at, string sensation)
     {
-        if (!_sensations.Contains(sensation))
+        if (!_sensations.Contains(sensation) || _creatures.Count == 0)
         {
             return false;
         }
 
-        foreach (var creature in _creatures)
+        if (_bucketsStale)
         {
-            foreach (var felt in _species[creature.Species].Felt ?? [])
+            Bucket();
+        }
+
+        var (bx, bz) = BucketOf(at);
+        for (var dz = -1; dz <= 1; dz++)
+        {
+            for (var dx = -1; dx <= 1; dx++)
             {
-                if (string.Equals(felt.Sensation, sensation, StringComparison.Ordinal)
-                    && Distance(PositionOf(creature), at) <= felt.RadiusCm / 100.0)
+                if (!_buckets.TryGetValue((bx + dx, bz + dz), out var indices))
                 {
-                    return true;
+                    continue;
+                }
+
+                foreach (var i in indices)
+                {
+                    var creature = _creatures[i];
+                    foreach (var felt in _species[creature.Species].Felt ?? [])
+                    {
+                        if (string.Equals(felt.Sensation, sensation, StringComparison.Ordinal)
+                            && Distance(PositionOf(creature), at) <= felt.RadiusCm / 100.0)
+                        {
+                            return true;
+                        }
+                    }
                 }
             }
         }
 
         return false;
+    }
+
+    private (int X, int Z) BucketOf(Position at) => ((int)Math.Floor(at.X / _bucketM), (int)Math.Floor(at.Z / _bucketM));
+
+    private void Bucket()
+    {
+        foreach (var list in _buckets.Values)
+        {
+            list.Clear();
+        }
+
+        for (var i = 0; i < _creatures.Count; i++)
+        {
+            var key = BucketOf(PositionOf(_creatures[i]));
+            if (!_buckets.TryGetValue(key, out var list))
+            {
+                _buckets[key] = list = [];
+            }
+
+            list.Add(i);
+        }
+
+        _bucketsStale = false;
     }
 
     /// <inheritdoc/>
@@ -159,6 +205,7 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
         }
 
         var random = world.Random.Get(Name);
+        _bucketsStale = true;
         if (world.Tick % _data.SpawnEveryTicks == 0)
         {
             var watchers = Watchers(world.Tick);
@@ -206,6 +253,7 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
             .OrderBy(c => c.Id, StringComparer.Ordinal));
         NextNumber = Math.Max(1, state.NextNumber);
         _seenAt = -1;
+        _bucketsStale = true;
     }
 
     private IReadOnlyList<Watcher> Watchers(long tick)

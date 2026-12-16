@@ -2,5 +2,112 @@
   "contract_version": "0.2",
   "max_total": 60,
   "spawn_every_ticks": 60,
-  "species": []
+  "species": [
+    {
+      "id": "deer",
+      "representatives_per_animal_permille": 250,
+      "max_near_inhabitant": 2,
+      "appear_within_cm": 6000,
+      "age_days": {
+        "min": 30,
+        "max": 200
+      },
+      "lifespan_days": {
+        "min": 300,
+        "max": 400
+      },
+      "shy_cm": 2500,
+      "flee_cells_per_step": 3,
+      "wander_every_ticks": 20,
+      "stay_permille": 700,
+      "group": {
+        "min": 1,
+        "max": 3
+      },
+      "felt": [
+        {
+          "sensation": "wild_animal_near",
+          "radius_cm": 800
+        }
+      ]
+    },
+    {
+      "id": "boar",
+      "representatives_per_animal_permille": 250,
+      "max_near_inhabitant": 1,
+      "appear_within_cm": 6000,
+      "age_days": {
+        "min": 30,
+        "max": 200
+      },
+      "lifespan_days": {
+        "min": 300,
+        "max": 400
+      },
+      "shy_cm": 1200,
+      "flee_cells_per_step": 2,
+      "wander_every_ticks": 15,
+      "stay_permille": 600,
+      "group": {
+        "min": 1,
+        "max": 4
+      },
+      "felt": [
+        {
+          "sensation": "rough_animal_near",
+          "radius_cm": 600
+        }
+      ]
+    },
+    {
+      "id": "fox",
+      "representatives_per_animal_permille": 250,
+      "max_near_inhabitant": 1,
+      "appear_within_cm": 6000,
+      "age_days": {
+        "min": 30,
+        "max": 150
+      },
+      "lifespan_days": {
+        "min": 200,
+        "max": 300
+      },
+      "shy_cm": 2000,
+      "flee_cells_per_step": 3,
+      "wander_every_ticks": 12,
+      "stay_permille": 500,
+      "group": {
+        "min": 1,
+        "max": 1
+      }
+    },
+    {
+      "id": "hare",
+      "representatives_per_animal_permille": 250,
+      "max_near_inhabitant": 2,
+      "appear_within_cm": 6000,
+      "age_days": {
+        "min": 10,
+        "max": 100
+      },
+      "lifespan_days": {
+        "min": 150,
+        "max": 250
+      },
+      "shy_cm": 1500,
+      "flee_cells_per_step": 4,
+      "wander_every_ticks": 8,
+      "stay_permille": 650,
+      "group": {
+        "min": 1,
+        "max": 2
+      },
+      "felt": [
+        {
+          "sensation": "wild_animal_near",
+          "radius_cm": 800
+        }
+      ]
+    }
+  ]
 }
