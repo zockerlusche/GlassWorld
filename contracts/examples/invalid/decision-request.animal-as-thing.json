@@ -118,14 +118,14 @@
         "species": "deer",
         "distance_m": 12,
         "direction": "northeast",
-        "state": "grazing",
+        "state": "calm",
         "type": "deer"
       },
       {
         "species": "boar",
         "distance_m": 18,
         "direction": "west",
-        "state": "fleeing"
+        "state": "moving_away"
       }
     ]
   },

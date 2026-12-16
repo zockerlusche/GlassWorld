@@ -3275,11 +3275,11 @@
       "text": "Medium"
     },
     {
-      "key": "vocab.animal_state.grazing",
+      "key": "vocab.animal_state.calm",
       "text": "Calm"
     },
     {
-      "key": "vocab.animal_state.fleeing",
+      "key": "vocab.animal_state.moving_away",
       "text": "Moving away"
     },
     {

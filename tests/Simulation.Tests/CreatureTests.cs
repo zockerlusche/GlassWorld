@@ -339,7 +339,7 @@ public sealed class CreatureTests
         host.Decisions.AnimalsWithin = (_, _) => [("cre-000002", "boar", new Position(at.X + 9, at.Z), true), ("cre-000001", "deer", new Position(at.X, at.Z - 3), false)];
         var seen = host.Decisions.Animals(asker)!;
         Assert.Equal(["deer", "boar"], seen.Select(a => a.Species));
-        Assert.Equal(("grazing", "fleeing"), (seen[0].State, seen[1].State));
+        Assert.Equal(("calm", "moving_away"), (seen[0].State, seen[1].State));
         Assert.Equal((5.0, 10.0), (seen[0].DistanceM, seen[1].DistanceM));
         Assert.NotEqual(seen[0].Direction, seen[1].Direction);
         Assert.All(seen, a => Assert.Null(a.Label)); // no word of its own for an animal yet

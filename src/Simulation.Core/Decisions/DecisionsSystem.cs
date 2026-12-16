@@ -1837,7 +1837,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 Species = a.Animal.Species,
                 DistanceM = Math.Round(a.Distance / round, MidpointRounding.AwayFromZero) * round,
                 Direction = DirectionOf(inhabitant.Position, a.Animal.At),
-                State = a.Animal.Fleeing ? "fleeing" : "grazing",
+                State = a.Animal.Fleeing ? "moving_away" : "calm",
             })];
     }
 

@@ -3,11 +3,11 @@
   "kind": "animal_state",
   "entries": [
     {
-      "id": "grazing",
+      "id": "calm",
       "description": "The animal is calm where it is: it grazes, sniffs or stands."
     },
     {
-      "id": "fleeing",
+      "id": "moving_away",
       "description": "The animal moves away from someone: it wants distance and is left alone."
     }
   ]
