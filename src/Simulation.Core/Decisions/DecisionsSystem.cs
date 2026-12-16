@@ -195,6 +195,12 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>Question kind and occasion: where to build an approved invention (A1373, D827 R15).</summary>
     public const string BuildSite = "build_site";
 
+    /// <summary>A2839 (D3723 B14): the places an inhabitant remembers how it felt at, nearest first (the body's memory); set by the host.</summary>
+    public Func<Inhabitant, IReadOnlyList<(string Felt, Position At, long Tick)>>? FeltPlacesNear { get; set; }
+
+    /// <summary>A2839: the remembered places' distances are rounded to this many metres in the request.</summary>
+    public double FeltRoundToM { get; set; } = 1;
+
     /// <summary>Question kind and occasion: another asked this inhabitant to stay together for good (A1390 PR2, B9 R7); subject = who asked.</summary>
     public const string PartnershipProposed = "partnership_proposed";
 
@@ -1847,6 +1853,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 // A1691 (B5 R34/R35): what shows only as an outline beyond its sight, and where it last saw the others.
                 Outlines = Outlines(world, inhabitant),
                 RememberedInhabitants = Remembered(world, inhabitant, others),
+                FeltPlaces = FeltPlaces(world, inhabitant), // A2839 (B14): where it remembers how it felt (none = absent)
                 Animals = Animals(inhabitant), // A2805 PR3: the wild animals it sees (none = absent)
             },
             Options = [.. options.Select(o => new Option
@@ -1897,6 +1904,28 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 Direction = DirectionOf(inhabitant.Position, a.Animal.At),
                 State = a.Animal.Fleeing ? "moving_away" : "calm",
             })];
+    }
+
+    /// <summary>
+    /// A2839 (D3723 B14, B5 R32): the places the asker remembers how it felt at - what it felt, one of eight directions, a
+    /// rounded distance, hours ago; nearest first. Null without such a memory. No hint what to do with it (B2584).
+    /// </summary>
+    internal List<FeltPlaceRemembered>? FeltPlaces(World world, Inhabitant inhabitant)
+    {
+        if (FeltPlacesNear?.Invoke(inhabitant) is not { Count: > 0 } places)
+        {
+            return null;
+        }
+
+        var round = FeltRoundToM > 0 ? FeltRoundToM : 1;
+        var perHour = Math.Max(1, world.Calendar.Settings.TicksPerHour);
+        return [.. places.Select(p => new FeltPlaceRemembered
+        {
+            Felt = p.Felt,
+            Direction = DirectionOf(inhabitant.Position, p.At),
+            DistanceM = Math.Round(Distance(inhabitant.Position, p.At) / round, MidpointRounding.AwayFromZero) * round,
+            HoursAgo = (int)Math.Min(1_000_000, Math.Max(0, (world.Tick - p.Tick) / perHour)),
+        })];
     }
 
     /// <summary>

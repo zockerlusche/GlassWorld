@@ -39,7 +39,7 @@
     { "system": "dialogue", "kind": "job", "id": "dialogue" },
     { "system": "look_epoch", "kind": "ui", "file": "game/scripts/WorldPresenter.Island.cs", "text": "snapshot.LookEpoch" },
     { "system": "material_ideas", "kind": "event", "id": "idea" },
-    { "system": "body", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "placeBody.ReturnPlaceFor" }
+    { "system": "body", "kind": "request", "path": "perception.felt_places" }
   ],
   "gaps": [
     {

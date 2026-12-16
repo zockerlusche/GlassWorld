@@ -120,6 +120,13 @@ namespace GlassWorld.Contracts
         public System.Collections.Generic.ICollection<PerceivedAnimal>? Animals { get; set; } = default!;
 
         /// <summary>
+        /// A2839 (D3723 B14, B5 R32): places this inhabitant remembers how it felt at (its own experience: cold, dry in the rain, slept well ...) - the nearest few, not where it stands: what it felt, a direction, a rounded distance, how many hours ago. No hint what to do with it. Optional: absent without such a memory, and from an older core.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("felt_places")]
+        public System.Collections.Generic.ICollection<FeltPlaceRemembered>? FeltPlaces { get; set; } = default!;
+
+        /// <summary>
         /// Other inhabitants out of sight, where this inhabitant last saw them (B5 R35): how long ago and in which direction. Inhabitants in sight are in 'inhabitants' only. Optional; absent = none stated.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -383,6 +390,36 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("label")]
         public LocalizedName? Label { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class FeltPlaceRemembered
+    {
+
+        /// <summary>
+        /// An id of the vocabulary 'felt': how it felt there.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("felt")]
+        public string Felt { get; set; } = default!;
+
+        /// <summary>
+        /// An id of the vocabulary 'direction': where the place lies, seen from here.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("direction")]
+        public string Direction { get; set; } = default!;
+
+        /// <summary>
+        /// Distance to the place's middle, rounded (the body data's round_to_m).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("distance_m")]
+        public double DistanceM { get; set; } = default!;
+
+        /// <summary>
+        /// Whole game hours since it felt that way there.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("hours_ago")]
+        public int HoursAgo { get; set; } = default!;
 
     }
 

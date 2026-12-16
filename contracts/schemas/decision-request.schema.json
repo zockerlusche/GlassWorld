@@ -205,6 +205,12 @@
             "$ref": "#/$defs/PerceivedAnimal"
           }
         },
+        "felt_places": {
+          "description": "A2839 (D3723 B14, B5 R32): places this inhabitant remembers how it felt at (its own experience: cold, dry in the rain, slept well ...) - the nearest few, not where it stands: what it felt, a direction, a rounded distance, how many hours ago. No hint what to do with it. Optional: absent without such a memory, and from an older core.",
+          "type": "array",
+          "maxItems": 16,
+          "items": { "$ref": "#/$defs/FeltPlaceRemembered" }
+        },
         "remembered_inhabitants": {
           "description": "Other inhabitants out of sight, where this inhabitant last saw them (B5 R35): how long ago and in which direction. Inhabitants in sight are in 'inhabitants' only. Optional; absent = none stated.",
           "type": "array",
@@ -516,6 +522,17 @@
           "description": "What THIS inhabitant calls this kind of animal, by its own knowledge only (GW2 #51147: no prior knowledge). Absent while it has no word of its own for it - today always.",
           "$ref": "common.schema.json#/$defs/LocalizedName"
         }
+      }
+    },
+    "FeltPlaceRemembered": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["felt", "direction", "distance_m", "hours_ago"],
+      "properties": {
+        "felt": { "description": "An id of the vocabulary 'felt': how it felt there.", "$ref": "common.schema.json#/$defs/VocabId" },
+        "direction": { "description": "An id of the vocabulary 'direction': where the place lies, seen from here.", "$ref": "common.schema.json#/$defs/VocabId" },
+        "distance_m": { "description": "Distance to the place's middle, rounded (the body data's round_to_m).", "type": "number", "minimum": 0, "maximum": 100000 },
+        "hours_ago": { "description": "Whole game hours since it felt that way there.", "type": "integer", "minimum": 0, "maximum": 1000000 }
       }
     },
     "RememberedInhabitant": {

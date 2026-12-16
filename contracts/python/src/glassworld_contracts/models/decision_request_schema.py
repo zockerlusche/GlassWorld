@@ -229,6 +229,36 @@ class PerceivedAnimal(BaseModel):
     )
 
 
+class FeltPlaceRemembered(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    felt: str = Field(
+        ...,
+        description="An id of the vocabulary 'felt': how it felt there.",
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    direction: str = Field(
+        ...,
+        description="An id of the vocabulary 'direction': where the place lies, seen from here.",
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    distance_m: float = Field(
+        ...,
+        description="Distance to the place's middle, rounded (the body data's round_to_m).",
+        ge=0.0,
+        le=100000.0,
+    )
+    hours_ago: int = Field(
+        ...,
+        description='Whole game hours since it felt that way there.',
+        ge=0,
+        le=1000000,
+    )
+
+
 class RememberedInhabitant(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -376,6 +406,11 @@ class Perception(BaseModel):
         None,
         description='A2805 (TH138, B2536): the wild animals this inhabitant sees now, nearest first. They live and are no things: no option ever takes one as its target. Optional; absent = none in sight (also from an older core).',
         max_length=8,
+    )
+    felt_places: list[FeltPlaceRemembered] | None = Field(
+        None,
+        description='A2839 (D3723 B14, B5 R32): places this inhabitant remembers how it felt at (its own experience: cold, dry in the rain, slept well ...) - the nearest few, not where it stands: what it felt, a direction, a rounded distance, how many hours ago. No hint what to do with it. Optional: absent without such a memory, and from an older core.',
+        max_length=16,
     )
     remembered_inhabitants: list[RememberedInhabitant] | None = Field(
         None,

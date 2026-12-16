@@ -566,11 +566,7 @@
     "wet": "wet",
     "kept_dry": "dry_in_rain",
     "rested_well": "slept_well",
-    "return_to": [
-      { "felt": "dry_in_rain", "action": "sleep", "within_m": 40, "when_raining": true },
-      { "felt": "dry_in_rain", "action": "idle", "within_m": 20, "when_raining": true },
-      { "felt": "slept_well", "action": "sleep", "within_m": 40 }
-    ]
+    "in_request": { "max": 4, "round_to_m": 5 }
   },
   "wind": {
     "cool_tenth_c": 40,
