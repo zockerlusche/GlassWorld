@@ -399,7 +399,7 @@ def test_youth_protection_is_the_first_thing_the_model_reads(
 ) -> None:
     """A2792 (B2732): guard v6 and inventor v8 put the youth-protection rule before anything else,
     whatever the player's language: no weapons, nobody kills an animal (not even cutting one up),
-    and tools for material and plants stay fine (B2676) - named without a thing of the world (D763)."""
+    and tools for material and plants stay fine (B2676), named without a thing of the world."""
     from glassworld_ai.invention.flow import guard_values, inventor_values
 
     vocab = _vocab(settings)
