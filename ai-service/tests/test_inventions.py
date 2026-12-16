@@ -393,6 +393,33 @@ def test_guard_v5_asks_whether_the_inhabitant_can_come_to_it(settings: Settings)
     assert "beyond_knowledge" not in old.system
 
 
+@pytest.mark.parametrize(("prompt", "version"), [("guard/invention", 6), ("invention/invent", 8)])
+def test_youth_protection_is_the_first_thing_the_model_reads(
+    settings: Settings, prompt: str, version: int
+) -> None:
+    """A2792 (B2732): guard v6 and inventor v8 put the youth-protection rule before anything else,
+    whatever the player's language: no weapons, nobody kills an animal (not even cutting one up),
+    and tools for material and plants stay fine (B2676), named without a thing of the world."""
+    from glassworld_ai.invention.flow import guard_values, inventor_values
+
+    vocab = _vocab(settings)
+    safety = safety_categories(settings.content_dir)
+    template = load_prompt(settings.prompts_dir, prompt, version)
+    for locale in ("de", "en"):
+        job = GenerationJob.model_validate({**JOB_DATA, "display_locale": locale})
+        values = (
+            guard_values(job, BOWL, 1, vocab, safety, template.settings)
+            if prompt.startswith("guard")
+            else inventor_values(job, template, vocab, "")
+        )
+        system = template.render(values).system.lstrip()
+        first = system.split("\n\n")[0]
+        assert system.startswith("Youth protection comes first and always holds"), locale
+        for phrase in ("No weapons", "Nobody here kills an animal", "cut up", "material or plants"):
+            assert phrase in first, (locale, phrase)
+        assert first.index("Nobody here kills an animal") < system.index("You are the")
+
+
 def test_v6_says_what_the_inhabitant_knows_about_its_materials(settings: Settings) -> None:
     """A1582 (R8): its own beliefs with their source, also a 'not'; never the truth (GW1 #372)."""
     from glassworld_ai.invention.flow import inventor_values
