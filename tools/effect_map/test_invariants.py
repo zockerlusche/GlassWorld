@@ -196,12 +196,30 @@ def test_love_may_stay_high_for_long(tmp_path: Path) -> None:
     assert _status(_trace(tmp_path, lines), "inv05")[0] == "ok"
 
 
-def test_a_changed_character_fails_inv18(tmp_path: Path) -> None:
+def test_a_trait_without_an_effect_that_changes_fails_inv18(tmp_path: Path) -> None:
+    # patience has no trait effect in the data: it must never move.
     folder = _trace(
         tmp_path, [_snap(0, [_soul("eat", traits=0.5)]), _snap(TPH, [_soul("eat", traits=0.6)])]
     )
     status, detail = _status(folder, "inv18")
-    assert status == "FAIL" and "inh-000001" in detail
+    assert status == "FAIL" and "inh-000001 patience" in detail
+
+
+def test_drive_rising_by_its_event_effects_holds_inv18(tmp_path: Path) -> None:
+    # A3067 (GWTL #50852, B2728): success strengthens drive through the data's event effects.
+    first, second = _soul("eat"), _soul("eat")
+    first["traits"] = {"patience": 0.5, "drive": 0.40}
+    second["traits"] = {"patience": 0.5, "drive": 0.42}
+    status, detail = _status(_trace(tmp_path, [_snap(0, [first]), _snap(TPH, [second])]), "inv18")
+    assert status == "ok" and "drive" in detail
+
+
+def test_drive_falling_fails_inv18(tmp_path: Path) -> None:
+    first, second = _soul("eat"), _soul("eat")
+    first["traits"] = {"drive": 0.42}
+    second["traits"] = {"drive": 0.40}
+    status, detail = _status(_trace(tmp_path, [_snap(0, [first]), _snap(TPH, [second])]), "inv18")
+    assert status == "FAIL" and "no such effect" in detail
 
 
 def test_the_will_changing_at_midday_fails_inv19(tmp_path: Path) -> None:

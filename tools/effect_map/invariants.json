@@ -123,8 +123,8 @@
     },
     {
       "id": "inv18",
-      "text": "The character never changes after birth",
-      "kind": "traits_never_change"
+      "text": "The character changes only through the data's event effects (B2728/D1086): a trait without a trait effect never, one with only in the effect's direction and never past its start max (A3067, GWTL #50852)",
+      "kind": "traits_change_only_by_event_effects"
     },
     {
       "id": "inv19",

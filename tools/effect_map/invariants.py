@@ -245,18 +245,53 @@ def cold_frustration_needs_a_second_need(trace: Trace, invariant: Json) -> tuple
     )
 
 
-def traits_never_change(trace: Trace, _: Json) -> tuple[bool | None, str]:
+def trait_effects() -> tuple[dict[str, set[int]], dict[str, float]]:
+    """The data's trait effects: trait -> the signs its effects push it (+1/-1), and each trait's start max."""
+    signs: dict[str, set[int]] = defaultdict(set)
+    folder = Path(__file__).resolve().parents[2] / "content" / "effects"
+    for path in sorted(folder.glob("*.json")):
+        data = cast(Json, json.loads(path.read_text(encoding="utf-8")))
+        effects = [
+            e
+            for block in cast(list[Json], data.get("rules", []))
+            + cast(list[Json], data.get("event_effects", []))
+            for e in cast(list[Json], block.get("effects", []))
+        ]
+        for effect in effects:
+            if effect.get("kind") == "trait" and float(effect.get("delta", 0)) != 0:
+                signs[str(effect["id"])].add(1 if float(effect["delta"]) > 0 else -1)
+    model = load("inhabitants/model.json")
+    most = {
+        str(t["id"]): float(t["max"])
+        for t in cast(list[Json], cast(Json, model["start"])["traits"])
+    }
+    return signs, most
+
+
+def traits_change_only_by_event_effects(trace: Trace, _: Json) -> tuple[bool | None, str]:
+    """A3067 (GWTL #50852, B2728/D1086): a trait moves only as the data's trait effects move it."""
     rows = _series(trace, "traits")
     if not rows:
         return None, "no traits in the snapshots (trace from before GW4 #554)"
-    changed = [
-        ident
-        for ident, seq in rows.items()
-        if len({json.dumps(w["traits"], sort_keys=True) for _, w in seq}) > 1
-    ]
-    return not changed, f"{len(rows)} inhabitants" + (
-        f"; changed: {', '.join(changed[:3])}" if changed else "; every character stayed"
-    )
+    signs, most = trait_effects()
+    wrong: list[str] = []
+    moved: set[str] = set()
+    for ident, seq in rows.items():
+        for (_, a), (_, b) in pairwise(seq):
+            before = cast(dict[str, float], a["traits"])
+            after = cast(dict[str, float], b["traits"])
+            for trait, value in after.items():
+                was = float(before.get(trait, value))
+                if float(value) == was:
+                    continue
+                moved.add(trait)
+                sign = 1 if float(value) > was else -1
+                if sign not in signs.get(trait, set()):
+                    wrong.append(f"{ident} {trait} {was:.3f}->{float(value):.3f} (no such effect)")
+                elif sign > 0 and float(value) > max(most.get(trait, 1.0), was) + 1e-9:
+                    wrong.append(f"{ident} {trait} {float(value):.3f} past its start max")
+    detail = f"{len(rows)} inhabitants; moved by effects: {', '.join(sorted(moved)) or 'none'}"
+    return not wrong, detail + (f"; wrong: {'; '.join(wrong[:3])}" if wrong else "")
 
 
 def will_changes_only_at_night(trace: Trace, invariant: Json) -> tuple[bool | None, str]:
@@ -299,7 +334,7 @@ CHECKS = {
     "invented_things_have_an_event": invented_things_have_an_event,
     "max_hours_mood_above": max_hours_mood_above,
     "cold_frustration_needs_a_second_need": cold_frustration_needs_a_second_need,
-    "traits_never_change": traits_never_change,
+    "traits_change_only_by_event_effects": traits_change_only_by_event_effects,
     "will_changes_only_at_night": will_changes_only_at_night,
 }
 
