@@ -1,0 +1,6 @@
+{
+  "contract_version": "0.2",
+  "max_total": 60,
+  "spawn_every_ticks": 60,
+  "species": []
+}

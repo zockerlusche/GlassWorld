@@ -1,0 +1,285 @@
+using GlassWorld.Contracts;
+using GlassWorld.Simulation.Content;
+using GlassWorld.Simulation.Map;
+using GlassWorld.Simulation.Nature;
+using GlassWorld.Simulation.Objects;
+
+namespace GlassWorld.Simulation.Tests;
+
+/// <summary>
+/// A3091 (TH138, B2536, concept D4421, GWTL #51071): single animals in the core as the visible representatives of the
+/// stock near the inhabitants - they appear and go only where nobody sees them, never more than the stock gives, move
+/// away from a near inhabitant and stay in their biomes, without any birth or death event; saved and hashed, and the
+/// same seed gives the same animals. A test species only (A2805 brings the real ones).
+/// </summary>
+public sealed class CreatureTests
+{
+    private const int CellCm = 200;
+    private const int Size = 60;
+    private static readonly string ContentDirectory = Path.Combine(TestData.Root, "content");
+    private static readonly Lazy<ContentSet> Content = new(() => ContentSet.Load(ContentDirectory));
+
+    /// <summary>A 60 x 60 meadow (2 m cells) with a pond in the north-west corner and a strip of forest in the east.</summary>
+    private static readonly WorldMap Map = BuildMap();
+
+    private static WorldMap BuildMap()
+    {
+        var builder = new WorldMapBuilder(1, Size, Size, ["meadow", "forest"]);
+        for (var z = 0; z < Size; z++)
+        {
+            for (var x = 0; x < Size; x++)
+            {
+                var pond = x < 6 && z < 6;
+                var forest = x >= Size - 5;
+                builder.Set(x, z, new MapCell(30, pond ? WaterKind.Fresh : WaterKind.None, pond ? 2 : 0, -1, 400, 150, (byte)(forest ? 1 : 0), 1000));
+            }
+        }
+
+        return builder.Build();
+    }
+
+    private static NatureCreatures Data(int shyCm = 1200, int stay = 500, int maxTotal = 60, int perAnimal = 1000, int maxNear = 3) => new()
+    {
+        ContractVersion = "0.2",
+        MaxTotal = maxTotal,
+        SpawnEveryTicks = 10,
+        Species =
+        [
+            new CreatureSpecies
+            {
+                Id = "deer_test",
+                RepresentativesPerAnimalPermille = perAnimal,
+                MaxNearInhabitant = maxNear,
+                AppearWithinCm = 6000,
+                AgeDays = new CreatureDays { Min = 1, Max = 3 },
+                LifespanDays = new CreatureDays { Min = 5, Max = 5 },
+                ShyCm = shyCm,
+                FleeCellsPerStep = 2,
+                WanderEveryTicks = 3,
+                StayPermille = stay,
+                Group = new CreatureCount { Min = 1, Max = 2 },
+                Felt = [new CreatureFelt { Sensation = "near_fire", RadiusCm = 500 }],
+            },
+        ],
+    };
+
+    private sealed class Island
+    {
+        public required World World { get; init; }
+
+        public required CreatureSystem Creatures { get; init; }
+
+        public List<Watcher> Watchers { get; } = [];
+
+        public long Stock { get; set; } = 10;
+
+        public void Run(long ticks)
+        {
+            for (var i = 0; i < ticks; i++)
+            {
+                World.Step();
+            }
+        }
+    }
+
+    private static Island Make(NatureCreatures? data = null, ulong seed = 7, double sightM = 20)
+    {
+        var world = new World(seed, Content.Value.Calendar);
+        Island? island = null;
+        var creatures = new CreatureSystem(
+            data ?? Data(),
+            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["deer_test"] = ["meadow"] },
+            (species, biome) => species == "deer_test" && biome == "meadow" ? island!.Stock : 0,
+            Map,
+            CellCm,
+            world.Calendar.TicksPerDay,
+            () => island!.Watchers);
+        island = new Island { World = world, Creatures = creatures };
+        island.Watchers.Add(new Watcher(new Position(60, 60), sightM));
+        world.Add(creatures);
+        return island;
+    }
+
+    private static double Distance(Position a, Position b) => Math.Sqrt(((a.X - b.X) * (a.X - b.X)) + ((a.Z - b.Z) * (a.Z - b.Z)));
+
+    [Fact]
+    public void AnimalsAppearOnlyOutOfSightInTheirBiomeOnDryLandAndNeverMoreThanTheLimits()
+    {
+        var island = Make();
+        var watcher = island.Watchers[0];
+        island.Run(1);
+        var first = island.Creatures.All;
+        Assert.NotEmpty(first);
+        Assert.All(first, c => Assert.True(Distance(island.Creatures.PositionOf(c), watcher.At) > watcher.SightM, "appeared in sight"));
+
+        island.Run(400);
+        var all = island.Creatures.All;
+        Assert.InRange(all.Count, 1, 3); // max_near_inhabitant 3 around the only inhabitant (stock 10 would allow 10)
+        Assert.All(all, c =>
+        {
+            Assert.Equal("meadow", Map.BiomeAt(c.X, c.Z));
+            Assert.Equal(WaterKind.None, Map.Cell(c.X, c.Z).Water);
+        });
+        Assert.Equal(all.Select(c => c.Id).Order(StringComparer.Ordinal), all.Select(c => c.Id));
+    }
+
+    [Fact]
+    public void NoMemberOfAGroupAppearsInSightNotEvenAtTheEdgeOfIt()
+    {
+        // Review GW1 #51085: groups of five, not shy and grazing (nobody moves after appearing); the sight reaches to just
+        // inside the ring where animals may appear, so neighbour cells and places within a cell lie at its edge.
+        var data = Data(shyCm: 0, stay: 1000, perAnimal: 1000, maxNear: 20);
+        var species = data.Species.First();
+        species.Group = new CreatureCount { Min = 5, Max = 5 };
+        for (ulong seed = 1; seed <= 30; seed++)
+        {
+            var island = Make(data, seed, sightM: 21.5);
+            island.Stock = 40;
+            island.Run(41);
+            var watcher = island.Watchers[0];
+            Assert.All(island.Creatures.All, c => Assert.True(
+                Distance(island.Creatures.PositionOf(c), watcher.At) > watcher.SightM,
+                $"seed {seed}: {c.Id} appeared in sight at {Distance(island.Creatures.PositionOf(c), watcher.At):0.00} m"));
+        }
+    }
+
+    [Fact]
+    public void TheStockLimitsThemAndWhenItFallsTheExtraGoOnlyUnseen()
+    {
+        var island = Make(Data(maxNear: 10));
+        island.Stock = 2;
+        island.Run(300);
+        Assert.InRange(island.Creatures.All.Count, 1, 2);
+
+        // The stock falls to nothing while the inhabitant stands right among the animals: they stay until it looks away.
+        var among = island.Creatures.PositionOf(island.Creatures.All[0]);
+        island.Watchers[0] = new Watcher(among, 200);
+        island.Stock = 0;
+        island.Run(30);
+        Assert.NotEmpty(island.Creatures.All);
+
+        island.Watchers[0] = new Watcher(among, 0.01);
+        island.Run(30);
+        Assert.Empty(island.Creatures.All);
+    }
+
+    [Fact]
+    public void AnOldAnimalGoesUnseenAndNothingReportsABirthOrADeath()
+    {
+        var island = Make(sightM: 1); // it may graze anywhere: nobody sees it go
+        island.Run(5);
+        var first = island.Creatures.All[0];
+        var day = island.World.Calendar.TicksPerDay;
+        Assert.InRange(CreatureSystem.AgeTicks(first, island.World.Tick), 1 * day, (3 * day) + 5);
+
+        island.Run(6 * day);
+        Assert.DoesNotContain(island.Creatures.All, c => c.Id == first.Id); // lifespan 5 days: gone
+        Assert.All(island.Creatures.All, c => Assert.True(CreatureSystem.AgeTicks(c, island.World.Tick) < c.LifespanTicks));
+    }
+
+    [Fact]
+    public void AShyAnimalMovesAwayFromTheNearInhabitantAndOneThatIsNotStays()
+    {
+        foreach (var (shy, expectAway) in new[] { (1200, true), (0, false) })
+        {
+            var island = Make(Data(shyCm: shy, stay: 1000));
+            island.Run(1);
+            var deer = island.Creatures.All[0];
+            var at = island.Creatures.PositionOf(deer);
+
+            // The inhabitant walks up to two metres beside it (it would see it now; the animal does not go).
+            var near = new Position(at.X + 2, at.Z);
+            island.Watchers[0] = new Watcher(near, 30);
+            island.Run(12);
+            var after = island.Creatures.All.Single(c => c.Id == deer.Id);
+            var moved = Distance(island.Creatures.PositionOf(after), near) - Distance(at, near);
+            if (expectAway)
+            {
+                Assert.True(moved > 2, $"a shy animal moves away ({moved:0.0} m)");
+                Assert.Equal("meadow", Map.BiomeAt(after.X, after.Z));
+            }
+            else
+            {
+                Assert.Equal((deer.X, deer.Z), (after.X, after.Z)); // stay 1000, not shy: it grazes
+            }
+        }
+    }
+
+    [Fact]
+    public void TheSameSeedGivesTheSameAnimalsAndTheSavedStateComesBackWithTheSameHash()
+    {
+        var a = Make(seed: 11);
+        var b = Make(seed: 11);
+        a.Run(500);
+        b.Run(500);
+        Assert.Equal(a.Creatures.All, b.Creatures.All);
+        Assert.Equal(a.World.StateHash(), b.World.StateHash());
+
+        var copy = Make(seed: 11);
+        copy.Creatures.Restore(a.Creatures.Capture());
+        Assert.Equal(a.Creatures.All, copy.Creatures.All);
+        Assert.Equal(a.Creatures.NextNumber, copy.Creatures.NextNumber);
+
+        var other = Make(seed: 12);
+        other.Run(500);
+        Assert.NotEqual(a.Creatures.All, other.Creatures.All);
+    }
+
+    [Fact]
+    public void WithoutSpeciesNothingHappensAndNothingEntersTheHash()
+    {
+        var island = Make(new NatureCreatures { ContractVersion = "0.2", MaxTotal = 60, SpawnEveryTicks = 10, Species = [] });
+        island.Run(100);
+        Assert.Empty(island.Creatures.All);
+        Assert.False(island.Creatures.HasState);
+    }
+
+    [Fact]
+    public void AnInhabitantFeelsAnAnimalNearByTheData()
+    {
+        var island = Make();
+        island.Run(1);
+        var at = island.Creatures.PositionOf(island.Creatures.All[0]);
+        Assert.True(island.Creatures.Feels(new Position(at.X + 3, at.Z), "near_fire"));
+        Assert.False(island.Creatures.Feels(island.Watchers[0].At, "near_fire")); // they appeared beyond its sight
+        Assert.False(island.Creatures.Feels(at, "dark")); // a sensation the data do not name
+    }
+
+    [Fact]
+    public void BrokenCreatureDataAreRefusedAtLoad()
+    {
+        var data = Data();
+        var species = data.Species.First();
+        species.LifespanDays = new CreatureDays { Min = 9, Max = 2 };
+        species.Felt = [new CreatureFelt { Sensation = "no_such_feeling", RadiusCm = 100 }];
+        data.Species.Add(new CreatureSpecies
+        {
+            Id = "unicorn",
+            RepresentativesPerAnimalPermille = 1,
+            MaxNearInhabitant = 1,
+            AppearWithinCm = 1000,
+            AgeDays = new CreatureDays { Min = 1, Max = 1 },
+            LifespanDays = new CreatureDays { Min = 2, Max = 2 },
+            ShyCm = 0,
+            FleeCellsPerStep = 0,
+            WanderEveryTicks = 1,
+            StayPermille = 0,
+            Group = new CreatureCount { Min = 1, Max = 1 },
+        });
+
+        var problems = ContentSet.CreatureProblems(data, new HashSet<string>(["deer_test"], StringComparer.Ordinal), new HashSet<string>(["near_fire"], StringComparer.Ordinal));
+        Assert.Contains("species 'deer_test' lifespan_days min above max", problems);
+        Assert.Contains("species 'deer_test' is felt as unknown sensation 'no_such_feeling'", problems);
+        Assert.Contains("species 'unicorn' has no stock in nature/animals.json", problems);
+    }
+
+    [Fact]
+    public void TheShippedDataLoadAndNameNoSpeciesYet()
+    {
+        // A2805 brings deer, boar, fox and hare; until then the island has no single animals and its hashes stay.
+        Assert.NotNull(Content.Value.Creatures);
+        Assert.Empty(Content.Value.Creatures!.Species);
+        var host = SimulationHost.CreateEmpty(ContentDirectory, 3, new Decisions.MockDecisionPort(), "de");
+        Assert.Null(host.Creatures);
+    }
+}

@@ -648,6 +648,12 @@ public static class SaveGameStore
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("animals", JsonSerializer.Serialize(s.Animals, Json)));
         }
 
+        if (s.Creatures is not null)
+        {
+            // A3091: the single animals; no entry = none.
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("creatures", JsonSerializer.Serialize(s.Creatures, Json)));
+        }
+
         if (s.Placed is not null)
         {
             // Things that came after the world start (durability, D711 section 5); no entry = none.
@@ -1038,6 +1044,7 @@ public static class SaveGameStore
             Nature = meta.TryGetValue("nature_packed", out var naturePacked) ? NatureSeriesCodec.Unpack(JsonSerializer.Deserialize<PackedNature>(naturePacked, Json)!)
                 : meta.TryGetValue("nature", out var nature) ? JsonSerializer.Deserialize<Simulation.Nature.NatureState>(nature, Json) : null,
             Animals = meta.TryGetValue("animals", out var animals) ? JsonSerializer.Deserialize<Simulation.Nature.AnimalStockState>(animals, Json) : null,
+            Creatures = meta.TryGetValue("creatures", out var creatures) ? JsonSerializer.Deserialize<Simulation.Nature.CreatureState>(creatures, Json) : null,
             Placed = meta.TryGetValue("placed", out var placed) ? JsonSerializer.Deserialize<List<Simulation.Objects.PlacedThing>>(placed, Json) : null,
             Dug = meta.TryGetValue("dug", out var dug) ? JsonSerializer.Deserialize<List<Simulation.Objects.DugCell>>(dug, Json) : null,
             Used = meta.TryGetValue("used", out var used) ? JsonSerializer.Deserialize<List<Simulation.Objects.UsedThing>>(used, Json) : null,

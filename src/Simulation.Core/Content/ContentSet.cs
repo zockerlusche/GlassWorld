@@ -142,6 +142,9 @@ public sealed class ContentSet
     /// <summary>The animal stocks (content/nature/animals.json, B4b K4); null without the file.</summary>
     public NatureAnimals? Animals { get; init; }
 
+    /// <summary>A3091: the single animals as representatives of the stocks (content/nature/creatures.json); null without the file.</summary>
+    public NatureCreatures? Creatures { get; init; }
+
     /// <summary>How long things last by material class (content/durability/settings.json, D711 section 5); null without the file.</summary>
     public DurabilitySettings? Durability { get; init; }
 
@@ -407,6 +410,7 @@ public sealed class ContentSet
                 ? ContractSerializer.Deserialize<FamilySettings>(File.ReadAllText(Path.Combine(contentDirectory, "family", "settings.json")))
                 : null,
             Animals = LoadAnimals(contentDirectory, Ids(vocabularies, VocabularyKind.Biome), TextGuard.FromJson(File.ReadAllText(Path.Combine(contentDirectory, "safety", "rules.json")))),
+            Creatures = LoadCreatures(contentDirectory, Ids(vocabularies, VocabularyKind.Sensation)),
             Appearance = LoadAppearance(
                 contentDirectory,
                 [.. calendar.Settings.Seasons.Select(s => s.Id)],
@@ -800,6 +804,7 @@ public sealed class ContentSet
     [
         ["nature", "animals.json"],
         ["nature", "settings.json"],
+        ["nature", "creatures.json"],
         ["fauna", "ambient.json"],
         ["sound", "animals.json"],
     ];
@@ -894,6 +899,45 @@ public sealed class ContentSet
         }
 
         return animals;
+    }
+
+    /// <summary>
+    /// A3091: the single animals (content/nature/creatures.json; none without the file) - every species once and one of
+    /// the stock (content/nature/animals.json), ranges with min not above max, every felt sensation in the vocabulary.
+    /// The words are checked with the other animal files (A2802).
+    /// </summary>
+    internal static NatureCreatures? LoadCreatures(string contentDirectory, HashSet<string> sensations)
+    {
+        var path = Path.Combine(contentDirectory, "nature", "creatures.json");
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var creatures = ContractSerializer.Deserialize<NatureCreatures>(File.ReadAllText(path));
+        var stockFile = Path.Combine(contentDirectory, "nature", "animals.json");
+        var stock = File.Exists(stockFile)
+            ? ContractSerializer.Deserialize<NatureAnimals>(File.ReadAllText(stockFile)).Species.Select(s => s.Id).ToHashSet(StringComparer.Ordinal)
+            : [];
+        var problems = CreatureProblems(creatures, stock, sensations);
+        if (problems.Count > 0)
+        {
+            throw new InvalidDataException("Creatures: " + string.Join("; ", problems) + ".");
+        }
+
+        return creatures;
+    }
+
+    /// <summary>A3091: what is wrong with the single-animal data (empty = fine).</summary>
+    internal static List<string> CreatureProblems(NatureCreatures creatures, IReadOnlySet<string> stock, IReadOnlySet<string> sensations)
+    {
+        ArgumentNullException.ThrowIfNull(creatures);
+        return [.. creatures.Species.GroupBy(s => s.Id, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => $"species '{g.Key}' twice")
+            .Concat(creatures.Species.Where(s => !stock.Contains(s.Id)).Select(s => $"species '{s.Id}' has no stock in nature/animals.json"))
+            .Concat(creatures.Species.Where(s => s.AgeDays.Min > s.AgeDays.Max).Select(s => $"species '{s.Id}' age_days min above max"))
+            .Concat(creatures.Species.Where(s => s.LifespanDays.Min > s.LifespanDays.Max).Select(s => $"species '{s.Id}' lifespan_days min above max"))
+            .Concat(creatures.Species.Where(s => s.Group.Min > s.Group.Max).Select(s => $"species '{s.Id}' group min above max"))
+            .Concat(creatures.Species.SelectMany(s => (s.Felt ?? []).Where(f => !sensations.Contains(f.Sensation)).Select(f => $"species '{s.Id}' is felt as unknown sensation '{f.Sensation}'")))];
     }
 
     /// <summary>

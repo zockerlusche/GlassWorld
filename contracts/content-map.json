@@ -151,6 +151,10 @@
       "schema": "nature-animals"
     },
     {
+      "pattern": "nature/creatures.json",
+      "schema": "nature-creatures"
+    },
+    {
       "pattern": "durability/*.json",
       "schema": "durability-settings"
     },
