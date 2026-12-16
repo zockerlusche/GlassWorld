@@ -87,6 +87,10 @@
       "$ref": "#/$defs/BodyFeltPlaces"
     },
     "experience_every_minutes": { "type": "integer", "minimum": 1, "maximum": 1440, "description": "How often, in game minutes, what is felt near things is taken in." },
+    "rest_place": {
+      "description": "A1690 (B5 R48): while an inhabitant sleeps or rests, the core rates the place from the TRUE properties of the things near it, whether it lies dry and whether the air is in its comfort zone (weights in permille, at most 1000 together). The rating fills the comfort need, scales the recovery of the need the data name, and from well_from_permille the inhabitant feels the sensation the data name. No rule what is comfortable - the inhabitant only feels it. Absent = places are not rated.",
+      "$ref": "#/$defs/BodyRestPlace"
+    },
     "worn": {
       "description": "K4 (B2752): a worn thing with this true property adds warmth to the air its wearer feels (tenths of a degree). Warmth only through the material, never through the function.",
       "$ref": "#/$defs/BodyWorn"
@@ -99,6 +103,33 @@
     }
   },
   "$defs": {
+    "BodyRestPlace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actions", "radius_cm", "weights", "dry_permille", "in_zone_permille", "comfort_need", "comfort_per_hour", "scales_need", "factor_by_rating", "well_from_permille", "sensation_well"],
+      "properties": {
+        "actions": { "description": "The actions that rest at a place (vocabulary action).", "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/VocabId" } },
+        "radius_cm": { "description": "Things within this distance make the place.", "type": "integer", "minimum": 0, "maximum": 1000 },
+        "weights": { "description": "Each TRUE property found on a thing near counts once with its permille.", "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/BodyRestWeight" } },
+        "dry_permille": { "description": "Counted when the inhabitant is not wet.", "type": "integer", "minimum": 0, "maximum": 1000 },
+        "in_zone_permille": { "description": "Counted when the air feels comfortable to it (its comfort zone).", "type": "integer", "minimum": 0, "maximum": 1000 },
+        "comfort_need": { "description": "The need the rating fills (vocabulary need).", "$ref": "common.schema.json#/$defs/VocabId" },
+        "comfort_per_hour": { "description": "What a place rated 1000 adds to that need per hour of rest (less by the rating).", "type": "number", "minimum": 0, "maximum": 1 },
+        "scales_need": { "description": "The need whose recovery while resting is scaled by factor_by_rating (sleep).", "$ref": "common.schema.json#/$defs/VocabId" },
+        "factor_by_rating": { "description": "Points [rating permille, factor permille], linear in between: the recovery of scales_need at a place of that rating.", "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 5000 } } },
+        "well_from_permille": { "description": "From this rating the inhabitant feels sensation_well while it rests.", "type": "integer", "minimum": 0, "maximum": 1000 },
+        "sensation_well": { "description": "The sensation of resting well (vocabulary sensation), for a mood driver.", "$ref": "common.schema.json#/$defs/VocabId" }
+      }
+    },
+    "BodyRestWeight": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["property", "permille"],
+      "properties": {
+        "property": { "$ref": "common.schema.json#/$defs/VocabId" },
+        "permille": { "type": "integer", "minimum": 0, "maximum": 1000 }
+      }
+    },
     "BodyStores": {
       "type": "object", "additionalProperties": false, "required": ["enabled", "stamina", "health", "carry_kg", "default_carry_kg"],
       "properties": {

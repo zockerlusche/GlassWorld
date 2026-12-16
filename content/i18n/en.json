@@ -127,6 +127,10 @@
       "text": "Clean"
     },
     {
+      "key": "ui.card.need.comfort",
+      "text": "Comfort"
+    },
+    {
       "key": "ui.card.need.purpose",
       "text": "Purpose"
     },
@@ -1575,6 +1579,10 @@
       "text": "Cleanliness"
     },
     {
+      "key": "vocab.need.comfort",
+      "text": "Comfort"
+    },
+    {
       "key": "vocab.need.purpose",
       "text": "Purpose"
     },
@@ -1693,6 +1701,10 @@
     {
       "key": "vocab.property.hot",
       "text": "Hot"
+    },
+    {
+      "key": "vocab.property.soft",
+      "text": "Soft"
     },
     {
       "key": "vocab.property.insulating",
@@ -3085,6 +3097,10 @@
     {
       "key": "vocab.felt.dry_in_rain",
       "text": "Dry in the rain"
+    },
+    {
+      "key": "vocab.sensation.rested_well",
+      "text": "Resting well"
     },
     {
       "key": "vocab.sensation.too_cold",

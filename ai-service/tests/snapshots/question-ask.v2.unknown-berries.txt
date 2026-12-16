@@ -99,6 +99,7 @@ Character:
 - sharp (Has a sharp edge or point; cuts or pricks.)
 - sheltering (Gives shelter from wind and rain.)
 - smoulders (Glows hot and long without a big flame.)
+- soft (Soft to lie on: it gives way under the body.)
 - sparks (Throws sparks.)
 - splittable (Splits into flat pieces.)
 - sticky (Sticks things together.)

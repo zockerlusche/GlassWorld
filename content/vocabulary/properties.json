@@ -185,6 +185,10 @@
     {
       "id": "metallic",
       "description": "Shines and rings bright when struck."
+    },
+    {
+      "id": "soft",
+      "description": "Soft to lie on: it gives way under the body."
     }
   ]
 }
