@@ -24,7 +24,7 @@ public sealed class WeatherSightTests : IDisposable
     private const string Water = "spring_water";
     private const string Drinkable = "drinkable";
     private const string Thirst = "thirst";
-    private static readonly string ContentDirectory = Path.Combine(TestData.Root, "content");
+    private static readonly string ContentDirectory = TestData.ContentWithoutLight; // A1689: the weather alone decides here
     private static readonly Lazy<ContentSet> Content = new(() => ContentSet.Load(ContentDirectory));
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "glassworld-tests-" + Path.GetRandomFileName());
 

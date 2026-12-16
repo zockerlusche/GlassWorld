@@ -464,6 +464,36 @@ public sealed class FireSystem : IWorldSystem, IOptionalWorldState
     }
 
     /// <summary>
+    /// A1689 (B5 R44): the light the things around a place give there, in permille - each type with light_radius_cm and
+    /// light_permille gives its light at its own place, falling off linearly to nothing at its radius, by how strongly it burns.
+    /// </summary>
+    public int LightAt(Position at)
+    {
+        var total = 0.0;
+        foreach (var ofType in _objects.ByType)
+        {
+            if (ofType.Objects.Count == 0 || ParamsOf(ofType.TypeId) is not { LightPermille: { } light, LightRadiusCm: { } radiusCm } || radiusCm <= 0)
+            {
+                continue;
+            }
+
+            var radius = radiusCm / 100.0;
+            foreach (var thing in ofType.Objects)
+            {
+                var dx = thing.Position.X - at.X;
+                var dz = thing.Position.Z - at.Z;
+                var distance = Math.Sqrt((dx * dx) + (dz * dz));
+                if (distance < radius)
+                {
+                    total += light * (1.0 - (distance / radius)) * StrengthPermille(thing.Id) / 1000.0;
+                }
+            }
+        }
+
+        return (int)Math.Round(total, MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>
     /// B5 R37: each thing that warms a place and by how much, in tenths of a degree (the parts of
     /// <see cref="HeatAt"/>), in id order.
     /// </summary>
