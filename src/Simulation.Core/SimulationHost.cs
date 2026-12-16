@@ -881,6 +881,10 @@ public sealed class SimulationHost
                     && (water.Water != WaterKind.Salt || map.Tides is not { Active: true } tides || water.WaterDepth + tides.LevelUnitsAt(world.Tick) > 0),
             };
 
+            // A2839 (D3723 B14): the place memory is read by the decider - its request lists the places it remembers.
+            decisions.FeltPlacesNear = body.FeltPlacesNear;
+            decisions.FeltRoundToM = bodyData.FeltPlaces?.InRequest?.RoundToM ?? 1;
+
             // A2403: a hot thing lying in water cools fast - the same water as for the body.
             if (processes is not null)
             {

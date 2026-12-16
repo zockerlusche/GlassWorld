@@ -89,6 +89,14 @@ class BodyDryingBand(BaseModel):
     )
 
 
+class InRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    max: int = Field(..., ge=1, le=16)
+    round_to_m: int = Field(..., ge=1, le=100)
+
+
 class Felt(StrEnum):
     warmth = 'warmth'
     kept_dry = 'kept_dry'
@@ -440,6 +448,26 @@ class FromComfortItem(BaseModel):
     )
 
 
+class ReturnToItem(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    felt: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    action: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    within_m: float = Field(..., ge=0.0, le=1000.0)
+    when_raining: bool | None = None
+
+
 class BodyFeltPlaces(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -484,6 +512,15 @@ class BodyFeltPlaces(BaseModel):
         description="A3083 (B5 R48, R37): the feeling of a place where it rests well (rest_place's rating at least well_from) - before everything else, so 'here I slept well' stays with the place; omitted = none.",
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    in_request: InRequest | None = Field(
+        None,
+        description='A2839 (D3723 B14, B5 R32, GWTL #51245): the reader of the place memory is the decider - its request lists the nearest remembered places (not the cell it stands in) with what it felt there, a direction, a distance rounded to round_to_m and how many hours ago; at most max. No rule what to do with it (B2584). Omitted = the memory is not in the request.',
+    )
+    return_to: list[ReturnToItem] | None = Field(
+        None,
+        description="A2839 (D3723 B14, B5 R32): the reader of the place memory - about to start one of these actions with no target, an inhabitant that remembers a place it felt this way within within_m (and is not in it) goes there first; when_raining only while it rains where it stands. The first fitting entry wins, the nearest such place (its cell's centre, dry ground only). Its own experience, no rule what to feel; omitted = the memory is not read.",
+        max_length=8,
     )
 
 
