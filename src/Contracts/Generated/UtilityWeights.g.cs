@@ -199,6 +199,20 @@ namespace GlassWorld.Contracts
         public double? OwnPlaceRadiusM { get; set; } = default!;
 
         /// <summary>
+        /// A1391 PR1 (B9 R13): the weight is multiplied by the factor of the inhabitant's life phase (vocabulary life_stage); a phase not listed = 1. How readily, never what.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("by_stage")]
+        public System.Collections.Generic.ICollection<By_stage>? ByStage { get; set; } = default!;
+
+        /// <summary>
+        /// A1391 PR1 (B9 R13): the weight is multiplied by each of these curves over a mood of the inhabitant (0..1) - its state of mind. Absent = 1.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("by_mood")]
+        public System.Collections.Generic.ICollection<By_mood>? ByMood { get; set; } = default!;
+
+        /// <summary>
         /// A2049 (Invariant 18, B2728): the weight is multiplied by each of these trait factors - how readily, never what. Absent = 1.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -297,6 +311,33 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonStringEnumMemberName("familiar")]
         Familiar = 0,
 
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class By_stage
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("stage")]
+        public string Stage { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("factor")]
+        public double Factor { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class By_mood
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("mood")]
+        public string Mood { get; set; } = default!;
+
+        /// <summary>
+        /// Points [mood value, factor] with ascending mood value in 0..1.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("curve")]
+        public System.Collections.Generic.ICollection<System.Collections.Generic.ICollection<double>> Curve { get; set; } = new System.Collections.ObjectModel.Collection<System.Collections.Generic.ICollection<double>>();
 
     }
 }

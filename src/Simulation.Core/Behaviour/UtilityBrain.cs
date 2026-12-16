@@ -701,7 +701,44 @@ public sealed class UtilityBrain
     /// <summary>The trait's value (0 if the inhabitant lacks it), or 1 without a trait; times the data's trait curves (A2049).</summary>
     private static double TraitFactor(Inhabitant inhabitant, Consideration c) =>
         (c.Trait is { } trait ? inhabitant.Traits.GetValueOrDefault(trait, 0.0) : 1.0)
-        * Behaviour.TraitFactor.Product(c.ByTrait, inhabitant.Traits); // A2049: how readily, by the data's curves
+        * Behaviour.TraitFactor.Product(c.ByTrait, inhabitant.Traits) // A2049: how readily, by the data's curves
+        * StageFactor(inhabitant, c) * MoodFactor(inhabitant, c); // A1391 PR1 (B9 R13): and by life phase and state of mind
+
+    /// <summary>A1391 PR1 (B9 R13): the data's factor for the inhabitant's life phase (a phase not listed = 1).</summary>
+    private static double StageFactor(Inhabitant inhabitant, Consideration c)
+    {
+        if (c.ByStage is not { Count: > 0 } stages || inhabitant.LifeStage is not { } stage)
+        {
+            return 1.0;
+        }
+
+        foreach (var entry in stages)
+        {
+            if (string.Equals(entry.Stage, stage, StringComparison.Ordinal))
+            {
+                return entry.Factor;
+            }
+        }
+
+        return 1.0;
+    }
+
+    /// <summary>A1391 PR1 (B9 R13): the product of the data's curves over the inhabitant's moods (absent = 1).</summary>
+    private static double MoodFactor(Inhabitant inhabitant, Consideration c)
+    {
+        if (c.ByMood is not { Count: > 0 } moods)
+        {
+            return 1.0;
+        }
+
+        var factor = 1.0;
+        foreach (var entry in moods)
+        {
+            factor *= new Curve(entry.Curve).At(inhabitant.Moods.GetValueOrDefault(entry.Mood, 0.0));
+        }
+
+        return factor;
+    }
 
     /// <summary>
     /// The surest belief that some type has the property, times what the inhabitant would avoid in it
