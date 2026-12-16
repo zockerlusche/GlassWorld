@@ -43,7 +43,8 @@
         "birth_hour": { "description": "The hour of the day the child is born on the last day of the expectation (PR3b).", "type": "integer", "minimum": 0, "maximum": 23 },
         "window_hours": { "description": "Both consents within this many game hours; no answer by then - the wish lapses, never a silent yes.", "type": "integer", "minimum": 1, "maximum": 10000 },
         "ask_again_hours": { "description": "Asked again after this many game hours while the wish is open. Default 2.", "type": "integer", "minimum": 1, "maximum": 1000 },
-        "cooldown_hours": { "description": "After a declined or lapsed wish, or no child from it, the same two are not offered it again for this many game hours. Default 0.", "type": "integer", "minimum": 0, "maximum": 100000 }
+        "cooldown_hours": { "description": "After a declined or lapsed wish, or no child from it, the same two are not offered it again for this many game hours. Default 0.", "type": "integer", "minimum": 0, "maximum": 100000 },
+        "cradle_type": { "description": "A1390 PR3b: the object type laid down beside a newborn (a cradle); omitted = none.", "$ref": "common.schema.json#/$defs/VocabId" }
       }
     },
     "FamilyPartnership": {

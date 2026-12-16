@@ -54,6 +54,12 @@ class FamilyChild(BaseModel):
         ge=0,
         le=100000,
     )
+    cradle_type: str | None = Field(
+        None,
+        description='A1390 PR3b: the object type laid down beside a newborn (a cradle); omitted = none.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
 
 
 class FamilyPartnership(BaseModel):

@@ -66,6 +66,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("cooldown_hours")]
         public int? CooldownHours { get; set; } = default!;
 
+        /// <summary>
+        /// A1390 PR3b: the object type laid down beside a newborn (a cradle); omitted = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("cradle_type")]
+        public string? CradleType { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
