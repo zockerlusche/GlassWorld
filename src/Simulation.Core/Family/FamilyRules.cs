@@ -95,6 +95,9 @@ public sealed class FamilyRules
     /// <summary>The partnership rule of the data, or null without one.</summary>
     public FamilyPartnership? Partnership => _family.Partnership;
 
+    /// <summary>A1390 PR3: the rule for a wish for a child, or null without one.</summary>
+    public FamilyChild? Child => _family.Child;
+
     private static bool Fond(Inhabitant from, Inhabitant to, FamilyPartnership rule) =>
         from.Relationships.Get(to.Id, NoRelation) is var relation && relation.Affection >= rule.MinAffection && relation.Trust >= rule.MinTrust;
 

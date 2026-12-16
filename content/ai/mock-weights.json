@@ -105,6 +105,14 @@
     {
       "action": "wish_child",
       "permille": 1000
+    },
+    {
+      "action": "accept_child",
+      "permille": 1000
+    },
+    {
+      "action": "decline_child",
+      "permille": 1000
     }
   ]
 }

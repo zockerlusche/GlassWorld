@@ -198,11 +198,17 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>Question kind and occasion: another asked this inhabitant to stay together for good (A1390 PR2, B9 R7); subject = who asked.</summary>
     public const string PartnershipProposed = "partnership_proposed";
 
-    /// <summary>A1390 PR2: the options of a proposal question (accept/decline towards who asked) for (asked, proposer); set by the family system.</summary>
-    public Func<string, string, IReadOnlyList<(string Action, string? TargetId)>>? ProposalOptions { get; set; }
+    /// <summary>Question kind and occasion: one's partner wishes for a child (A1390 PR3, B9 R8); subject = who wished.</summary>
+    public const string ChildWished = "child_wished";
 
-    /// <summary>A1390 PR2: a proposal question was answered - (asked, proposer, chosen action, tick); no walk, the family system decides.</summary>
-    public Action<string, string, string, long>? ProposalAnswered { get; set; }
+    /// <summary>A1390 PR2/PR3: the options of a question of two (accept/decline towards who asked) for (kind, asked, proposer); set by the family system.</summary>
+    public Func<string, string, string, IReadOnlyList<(string Action, string? TargetId)>>? ProposalOptions { get; set; }
+
+    /// <summary>A1390 PR2/PR3: a question of two was answered - (world, kind, asked, proposer, chosen action); no walk, the family system decides.</summary>
+    public Action<World, string, string, string, string>? ProposalAnswered { get; set; }
+
+    // A1390: the question kinds the family system asks two about (a proposal, a wish for a child).
+    private static bool OfTwo(string kind) => kind is PartnershipProposed or ChildWished;
 
     /// <summary>A1390 PR2: whether a family action towards another is offered (proposing, parting) - by the family system's rules.</summary>
     public Func<Inhabitant, string, Inhabitant, bool>? FamilyOffers { get; set; }
@@ -1351,8 +1357,8 @@ public sealed partial class DecisionsSystem : IWorldSystem
             ? Shuffled(stuck(inhabitant.Id, subject), OrderSeed(world.Seed, questionId))
             : kind == BuildSite && SiteOptions is { } sites
             ? Shuffled(sites(inhabitant.Id, subject), OrderSeed(world.Seed, questionId))
-            : kind == PartnershipProposed && ProposalOptions is { } proposal
-            ? Shuffled(proposal(inhabitant.Id, subject), OrderSeed(world.Seed, questionId))
+            : OfTwo(kind) && ProposalOptions is { } proposal
+            ? Shuffled(proposal(kind, inhabitant.Id, subject), OrderSeed(world.Seed, questionId))
             : BuildOptionsFor(kind, inhabitant, target, world.Tick, others, things, OrderSeed(world.Seed, questionId), out partners);
         probe?.Leave(PartRequestOptions);
         probe?.Enter(PartRequestBuild);
@@ -1379,9 +1385,9 @@ public sealed partial class DecisionsSystem : IWorldSystem
         }
 
         // A1390 PR2: who asked to stay together - by the name the one asked knows, never a judgement.
-        if (kind == PartnershipProposed)
+        if (OfTwo(kind))
         {
-            request.Occasion = PartnershipProposed;
+            request.Occasion = kind;
             request.Proposal = new PartnershipProposal
             {
                 Proposer = subject,
@@ -1490,25 +1496,35 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// (<see cref="ProposalOptions"/>). Within the step's limit and the hour's budget like any day decision; false if it did
     /// not go out now (the family system asks again later, within the proposal's window).
     /// </summary>
-    public bool AskPartnership(World world, string askedId, string proposerId)
+    public bool AskPartnership(World world, string askedId, string proposerId) => AskPair(world, PartnershipProposed, askedId, proposerId);
+
+    /// <summary>
+    /// A1390 PR2/PR3: asks one of two about the other's wish (<paramref name="kind"/>: a proposal or a wish for a child) - accept
+    /// or decline towards who asked (<see cref="ProposalOptions"/>). Within the step's limit and the hour's budget; false if it
+    /// did not go out now (the family system asks again later, within the window).
+    /// </summary>
+    public bool AskPair(World world, string kind, string askedId, string proposerId)
     {
         ArgumentNullException.ThrowIfNull(world);
-        if (!MaySend(world) || !HasBudget(world, askedId, PartnershipProposed) || ProposalOptions is null || IsAskingPartnership(askedId, proposerId))
+        if (!OfTwo(kind) || !MaySend(world) || !HasBudget(world, askedId, kind) || ProposalOptions is null || IsAskingPair(kind, askedId, proposerId))
         {
             return false;
         }
 
         _counter++;
         var questionId = string.Create(CultureInfo.InvariantCulture, $"q-{_counter:000000}");
-        var question = Send(world, _inhabitants.Get(askedId), questionId, PartnershipProposed, proposerId, null);
+        var question = Send(world, _inhabitants.Get(askedId), questionId, kind, proposerId, null);
         AddOpen(question);
         _inhabitants.Report(new WorldEvent("question_opened", world.Tick, askedId, null, question.Id));
         return true;
     }
 
     /// <summary>Whether a proposal question of an inhabitant about who asked is open (A1390 PR2).</summary>
-    public bool IsAskingPartnership(string askedId, string proposerId) =>
-        _openOf.GetValueOrDefault(askedId)?.Any(q => q.Kind == PartnershipProposed && q.Subject == proposerId) == true;
+    public bool IsAskingPartnership(string askedId, string proposerId) => IsAskingPair(PartnershipProposed, askedId, proposerId);
+
+    /// <summary>Whether a question of two of this kind to an inhabitant about who asked is open (A1390 PR3).</summary>
+    public bool IsAskingPair(string kind, string askedId, string proposerId) =>
+        _openOf.GetValueOrDefault(askedId)?.Any(q => q.Kind == kind && q.Subject == proposerId) == true;
 
     /// <summary>Whether a stuck-building question of an inhabitant about an invention type is open (A1373 step 2).</summary>
     public bool IsAskingAboutBuilding(string inhabitantId, string typeId) =>
@@ -2219,11 +2235,11 @@ public sealed partial class DecisionsSystem : IWorldSystem
         }
 
         // A1390 PR2: a proposal's answer is a choice of the heart - nobody walks for it; the family system decides.
-        if (question.Kind == PartnershipProposed)
+        if (OfTwo(question.Kind))
         {
             Log.Add(new DecisionLogEntry(DecisionLogKind.Response, message.RequestId, world.Tick, message.Json, null));
             Close(world, question, "question_answered");
-            ProposalAnswered?.Invoke(question.InhabitantId, question.Subject, action, world.Tick);
+            ProposalAnswered?.Invoke(world, question.Kind, question.InhabitantId, question.Subject, action);
             if (response.Thought is { } proposalThought && _guard.Check(proposalThought.Text).Allowed)
             {
                 _inhabitants.Report(new WorldEvent("thought", world.Tick, inhabitant.Id, action, targetId) { Text = proposalThought.Text });

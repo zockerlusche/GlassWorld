@@ -10,6 +10,52 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import common_schema
 
 
+class FamilyChild(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    stages: list[common_schema.VocabId] = Field(
+        ...,
+        description='Life stages (vocabulary life_stage) that may wish for a child.',
+        max_length=8,
+        min_length=1,
+    )
+    min_health: float = Field(
+        ...,
+        description="Least health 0..1 of each (only measured with the body's stores; otherwise not checked).",
+        ge=0.0,
+        le=1.0,
+    )
+    min_will_to_live: float = Field(..., ge=0.0, le=1.0)
+    min_days_between_births: int = Field(..., ge=0, le=3650)
+    conception_permille: int = Field(..., ge=0, le=1000)
+    expecting_days: int = Field(..., ge=1, le=3650)
+    birth_hour: int = Field(
+        ...,
+        description='The hour of the day the child is born on the last day of the expectation (PR3b).',
+        ge=0,
+        le=23,
+    )
+    window_hours: int = Field(
+        ...,
+        description='Both consents within this many game hours; no answer by then - the wish lapses, never a silent yes.',
+        ge=1,
+        le=10000,
+    )
+    ask_again_hours: int | None = Field(
+        None,
+        description='Asked again after this many game hours while the wish is open. Default 2.',
+        ge=1,
+        le=1000,
+    )
+    cooldown_hours: int | None = Field(
+        None,
+        description='After a declined or lapsed wish, or no child from it, the same two are not offered it again for this many game hours. Default 0.',
+        ge=0,
+        le=100000,
+    )
+
+
 class FamilyPartnership(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -60,6 +106,10 @@ class FamilySettings(BaseModel):
         None,
         description='A1390 (B9 R7 protection rule): actions of courting and partnership. Never offered to - or carried out for - an inhabitant outside the partnership stages, asker or target; an answer with one anyway is refused and logged (youth_protection).',
         max_length=16,
+    )
+    child: FamilyChild | None = Field(
+        None,
+        description='A1390 PR3 (B9 R8): when two partners may wish for a child and what follows - both in these stages, health and will to live at least the minimums, the last birth of each at least min_days_between_births ago, nobody of them expecting, the population below the cap. Both consents within window_hours, then one draw from the stream family/conception/<pair> against conception_permille: a hit is an expectation of expecting_days, the birth on its last day at birth_hour (PR3b). Placeholders (TL).',
     )
     partnership: FamilyPartnership | None = Field(
         None,

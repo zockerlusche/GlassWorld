@@ -184,6 +184,14 @@
       "sound": null
     },
     {
+      "action": "accept_child",
+      "sound": null
+    },
+    {
+      "action": "decline_child",
+      "sound": null
+    },
+    {
       "action": "care",
       "sound": null
     },

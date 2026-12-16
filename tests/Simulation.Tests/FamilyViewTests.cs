@@ -37,14 +37,15 @@ public sealed class FamilyViewTests
     {
         // R26: no word in the contract the core cannot carry out - an action is offered only once a step gives it a timing.
         var actions = Content.Value.Vocabularies[VocabularyKind.Action].Entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
-        string[] family = ["court", "wish_child", "care", "bury", "name_person", "sail"];
+        string[] family = ["court", "care", "bury", "name_person", "sail"];
         Assert.All(family, a => Assert.Contains(a, actions));
         Assert.DoesNotContain(Content.Value.Actions.OfferedActions, a => family.Contains(a));
         Assert.All(family, a => Assert.True(Content.Value.Vocabularies[VocabularyKind.Action].Entries.Single(e => e.Id == a).Reserved == true));
         Assert.DoesNotContain(family, a => Content.Value.Inventions.Actions.Contains(a));
 
-        // A1390 PR2: proposing and parting exist now (offered by the family rules), but never as an invention's purpose.
-        string[] partnership = ["propose_partnership", "end_partnership"];
+        // A1390 PR2/PR3: proposing, parting and wishing for a child exist now (offered by the family rules), but never as an
+        // invention's purpose.
+        string[] partnership = ["propose_partnership", "end_partnership", "wish_child"];
         Assert.All(partnership, a => Assert.Contains(a, Content.Value.Actions.OfferedActions));
         Assert.DoesNotContain(partnership, a => Content.Value.Inventions.Actions.Contains(a));
     }
