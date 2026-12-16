@@ -38,7 +38,8 @@
     { "system": "conversation", "kind": "reader", "file": "src/Simulation.Core/Player/ConversationSystem.cs", "text": "Understanding = memory.Understanding" },
     { "system": "dialogue", "kind": "job", "id": "dialogue" },
     { "system": "look_epoch", "kind": "ui", "file": "game/scripts/WorldPresenter.Island.cs", "text": "snapshot.LookEpoch" },
-    { "system": "material_ideas", "kind": "event", "id": "idea" }
+    { "system": "material_ideas", "kind": "event", "id": "idea" },
+    { "system": "body", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "placeBody.ReturnPlaceFor" }
   ],
   "gaps": [
     {
@@ -47,20 +48,6 @@
       "task": "A1816",
       "symbols": ["\\.Stamina\\(", "\\.Health\\("],
       "allowed": ["src/Simulation.Core/Inhabitants/StoresSystem.cs"]
-    },
-    {
-      "system": "inhabitants",
-      "state": "felt places (D3723 B14)",
-      "task": "A2839",
-      "symbols": ["FeltPlaces"],
-      "allowed": [
-        "src/Simulation.Core/Inhabitants/Inhabitant.cs",
-        "src/Simulation.Core/Inhabitants/BodySystem.cs",
-        "src/Simulation.Core/State/SaveState.cs",
-        "src/Simulation.Data/SaveGameStore.cs",
-        "src/Simulation.Core/Content/ContentSet.cs",
-        "src/Contracts/Generated/BodySettings.g.cs"
-      ]
     }
   ]
 }

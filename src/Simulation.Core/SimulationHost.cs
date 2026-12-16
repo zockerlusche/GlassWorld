@@ -881,6 +881,10 @@ public sealed class SimulationHost
                     && (water.Water != WaterKind.Salt || map.Tides is not { Active: true } tides || water.WaterDepth + tides.LevelUnitsAt(world.Tick) > 0),
             };
 
+            // A2839 (D3723 B14): the place memory is read - before an action with no target, a place it felt good at for it.
+            var placeBody = body;
+            inhabitants.ReturnPlace = (w, who, action) => placeBody.ReturnPlaceFor(w, who, action, at => map.DryGroundNear(at, 0) == at);
+
             // A2403: a hot thing lying in water cools fast - the same water as for the body.
             if (processes is not null)
             {

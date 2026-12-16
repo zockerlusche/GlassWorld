@@ -314,7 +314,21 @@
         },
         "wet": { "$ref": "common.schema.json#/$defs/VocabId", "description": "The feeling while it is wet there (before the comfort level); omitted = none." },
         "kept_dry": { "$ref": "common.schema.json#/$defs/VocabId", "description": "The feeling when a thing there kept it dry in the rain (before everything else); omitted = none." },
-        "rested_well": { "$ref": "common.schema.json#/$defs/VocabId", "description": "A3083 (B5 R48, R37): the feeling of a place where it rests well (rest_place's rating at least well_from) - before everything else, so 'here I slept well' stays with the place; omitted = none." }
+        "rested_well": { "$ref": "common.schema.json#/$defs/VocabId", "description": "A3083 (B5 R48, R37): the feeling of a place where it rests well (rest_place's rating at least well_from) - before everything else, so 'here I slept well' stays with the place; omitted = none." },
+        "return_to": {
+          "description": "A2839 (D3723 B14, B5 R32): the reader of the place memory - about to start one of these actions with no target, an inhabitant that remembers a place it felt this way within within_m (and is not in it) goes there first; when_raining only while it rains where it stands. The first fitting entry wins, the nearest such place (its cell's centre, dry ground only). Its own experience, no rule what to feel; omitted = the memory is not read.",
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["felt", "action", "within_m"],
+            "properties": {
+              "felt": { "$ref": "common.schema.json#/$defs/VocabId" },
+              "action": { "$ref": "common.schema.json#/$defs/VocabId" },
+              "within_m": { "type": "number", "minimum": 0, "maximum": 1000 },
+              "when_raining": { "type": "boolean" }
+            }
+          }
+        }
       }
     },
     "BodyExperience": {

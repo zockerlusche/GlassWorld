@@ -465,6 +465,64 @@ public sealed partial class BodySystem : IWorldSystem, IOptionalWorldState
         inhabitant.RememberFelt(place, new FeltPlace(felt, world.Tick), places.Max, (long)places.ForgetHours * _ticksPerHour);
     }
 
+    /// <summary>
+    /// A2839 (D3723 B14, B5 R32): the reader of the place memory. About to start <paramref name="action"/> with no target,
+    /// where does the inhabitant go first? The first entry of the data's return_to for this action (when_raining only in
+    /// the rain where it stands) whose feeling it remembers at a place within within_m that is not the cell it stands in:
+    /// the centre of the nearest such cell (ties by the place key), on dry ground only (<paramref name="dry"/>). Null:
+    /// it starts where it is.
+    /// </summary>
+    public Position? ReturnPlaceFor(World world, Inhabitant inhabitant, string action, Func<Position, bool>? dry = null)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        if (_data.FeltPlaces is not { ReturnTo: { Count: > 0 } returns } places || inhabitant.FeltPlaces.Count == 0)
+        {
+            return null;
+        }
+
+        var cell = places.CellM;
+        var hereX = (long)Math.Floor(inhabitant.Position.X / cell);
+        var hereZ = (long)Math.Floor(inhabitant.Position.Z / cell);
+        bool? raining = null;
+        foreach (var entry in returns)
+        {
+            if (!string.Equals(entry.Action, action, StringComparison.Ordinal)
+                || (entry.WhenRaining == true && !(raining ??= AirAt?.Invoke(world, inhabitant.Position) is { Precipitation: true })))
+            {
+                continue;
+            }
+
+            Position? best = null;
+            var bestDistance = double.MaxValue;
+            foreach (var (place, felt) in inhabitant.FeltPlaces)
+            {
+                if (!string.Equals(felt.Felt, entry.Felt, StringComparison.Ordinal) || place.Split('/') is not [var xs, var zs]
+                    || !long.TryParse(xs, System.Globalization.CultureInfo.InvariantCulture, out var x)
+                    || !long.TryParse(zs, System.Globalization.CultureInfo.InvariantCulture, out var z) || (x == hereX && z == hereZ))
+                {
+                    continue;
+                }
+
+                var centre = new Position((x + 0.5) * cell, (z + 0.5) * cell);
+                var dx = centre.X - inhabitant.Position.X;
+                var dz = centre.Z - inhabitant.Position.Z;
+                var distance = Math.Sqrt((dx * dx) + (dz * dz));
+                if (distance <= entry.WithinM && distance < bestDistance && dry?.Invoke(centre) != false)
+                {
+                    (best, bestDistance) = (centre, distance);
+                }
+            }
+
+            if (best is not null)
+            {
+                return best;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Whether a thing with the shelter property is near (it keeps the rain off; B2773: and makes one feel safe).</summary>
     public bool Sheltered(Position at)
     {

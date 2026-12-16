@@ -511,6 +511,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     public Func<Position, double, Position?>? DryGroundNear { get; set; }
 
     /// <summary>
+    /// A2839 (D3723 B14): where an inhabitant about to start an action with no target goes first - a place it remembers
+    /// feeling good at for it (the body's place memory), or null to start where it is. Set by the host.
+    /// </summary>
+    public Func<World, Inhabitant, string, Position?>? ReturnPlace { get; set; }
+
+    /// <summary>
     /// How far the inhabitants see right now (B2594: the weather lowers it; B5 adds the light); full sight
     /// when the host sets none. Every system that asks what an inhabitant perceives reads it here.
     /// </summary>
@@ -1561,6 +1567,15 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                     Yield(inhabitant, from, listener);
                 }
 
+                return;
+            }
+
+            // A2839 (B14): about to start an action with no target, a place it remembers feeling good at for it comes first
+            // (the data's return_to) - it walks there, and starts once it stands in that place's cell.
+            if (target is null && listener is null && ReturnPlace?.Invoke(world, inhabitant, activity.Action) is { } remembered
+                && remembered != activity.Destination)
+            {
+                inhabitant.Activity = activity with { Destination = remembered, Route = null };
                 return;
             }
 
