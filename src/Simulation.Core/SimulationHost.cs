@@ -365,6 +365,21 @@ public sealed class SimulationHost
             world.Add(animals);
         }
 
+        // A3091 (D4421): single animals as the visible representatives of the stocks near the inhabitants. Only when the data
+        // name species; the watchers are set once the inhabitants exist (below).
+        Nature.CreatureSystem? creatures = null;
+        Func<IReadOnlyList<Nature.Watcher>> watchers = () => [];
+        if (content.Creatures is { Species.Count: > 0 } creatureData && animals is not null && content.Animals is { } stockData && map is not null)
+        {
+            var onIsland = BiomesOn(map.Map);
+            var biomesOf = stockData.Species.ToDictionary(
+                s => s.Id,
+                s => (IReadOnlyList<string>)[.. s.Biomes.Where(onIsland.Contains)],
+                StringComparer.Ordinal);
+            creatures = new Nature.CreatureSystem(creatureData, biomesOf, animals.StockOf, map.Map, map.CellSizeCm, world.Calendar.TicksPerDay, () => watchers());
+            world.Add(creatures);
+        }
+
         // The air where an inhabitant stands (B2582, comfort zone): the island-wide weather's temperature, with
         // the height drop of the inhabitant's own cell in place of the one of the start cells. Integers only.
         // Worlds without a climate (placeholder) have no air temperature.
@@ -627,8 +642,12 @@ public sealed class SimulationHost
         inhabitants.RestPlace = content.Body?.RestPlace; // A1690 (R48): resting places are rated
         inhabitants.Feels = (inhabitant, sensation) => fire.Feels(inhabitant.Position, sensation) || inhabitants.FeelsComfort(world, inhabitant, sensation)
             || inhabitants.RestsWell(world, inhabitant, sensation)
+            || creatures?.Feels(inhabitant.Position, sensation) == true // A3091: near an animal, by the data
             || (sensation == "dark" && inhabitants.Sight.DarkAt(inhabitant.Position)); // A1689 (R36): dark where it is
         inhabitants.Sight.SourcesAt = fire.LightAt; // A1689 (R44): fires light the place around them
+
+        // A3091: the animals appear and go only where no inhabitant sees (the light where it stands, A1689).
+        watchers = () => [.. inhabitants.All.Select(i => new Nature.Watcher(i.Position, inhabitants.SightRadiusMAt(i.Position)))];
         fire.Caught = (w, thing, burning) =>
         {
             foreach (var seer in inhabitants.All.ToList())
@@ -1018,6 +1037,7 @@ public sealed class SimulationHost
             Milestones = milestones,
             Nature = nature,
             Animals = animals,
+            Creatures = creatures,
             ChronicleNight = chronicleNight,
             Conversation = conversation,
             Dialogue = dialogue,
@@ -1424,6 +1444,9 @@ public sealed class SimulationHost
 
     /// <summary>The animal stocks (B4b K4); null without animal data or nature takt.</summary>
     public Nature.AnimalStockSystem? Animals { get; private init; }
+
+    /// <summary>A3091: the single animals near the inhabitants (null when the data name no species).</summary>
+    public Nature.CreatureSystem? Creatures { get; private init; }
 
 
     /// <summary>The biomes the island really has (a stock of a species lives only there).</summary>
