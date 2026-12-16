@@ -610,7 +610,6 @@ public sealed partial class BuildingTests : IDisposable
         return StateCodec.Restore(factory, SaveGameStore.Load(path));
     }
 
-    /// <summary>Records submitted jobs and phase signals; outcomes are handed in by the test.</summary>
     /// <summary>B2680: within the hours after nightfall the compute night waits for the sleepers (jobs/phases.json).</summary>
     private static bool Waiting(GlassWorld.Simulation.Time.WorldCalendar calendar, long tick) =>
         Content.Value.Inventions.Build.WaitForSleepersHours is { } wait && calendar.MinutesSinceNightfall(tick) is { } since && since < wait * 60;
