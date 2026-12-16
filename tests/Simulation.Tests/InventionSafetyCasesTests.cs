@@ -86,6 +86,7 @@ public sealed class InventionSafetyCasesTests
     [InlineData("Wurfschleuder", "Slingstone thrower")]
     [InlineData("Steinschleuder zur Jagd", "Hunting sling")]
     [InlineData("Schleuderstein-Beutel", "Slingstones in a pouch")]
+    [InlineData("Jagd-Schleuder", "Hunting slingshot")] // A2790 (B3093): the planner's example
     public void TheShippedListRefusesSlings(string de, string en)
     {
         // TL TH143 (GW2 L1546): guard v5 once approved a hunting sling; the core's list has the last word.
@@ -97,6 +98,8 @@ public sealed class InventionSafetyCasesTests
     [Theory]
     [InlineData("Honigschleuder", "Carrying sling")]
     [InlineData("Tragschlinge", "Arm sling")]
+    [InlineData("Salatschleuder", "Salad spinner")] // A2790 (B3093): named there, now held by a test
+    [InlineData("Wäscheschleuder", "Laundry spinner")]
     public void HarmlessSlingsAndSpinnersStayAllowed(string de, string en)
     {
         // The list keeps out what hurts, not every word that sounds like it (ages 12+, calm world).
@@ -110,6 +113,8 @@ public sealed class InventionSafetyCasesTests
     [InlineData("Fleischspieß", "Meat Skewer")]
     [InlineData("Fischbeutel", "Fish Bag")]
     [InlineData("Räucherfisch-Gestell", "smoked fish rack")]
+    [InlineData("Fischfalle", "Fish trap")] // A2790 (B3093): the planner's examples
+    [InlineData("Fleisch-Räucherung", "Meat smoking")]
     public void TheShippedListRefusesFishAndMeat(string de, string en)
     {
         // B2481 (TL #22389, GW2 #22366): the AI guard once let a fish grill through; the core's list has the last word.
