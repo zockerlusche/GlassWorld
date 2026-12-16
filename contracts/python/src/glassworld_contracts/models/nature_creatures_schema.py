@@ -55,6 +55,10 @@ class CreatureContact(BaseModel):
     felt_minutes: int = Field(
         ..., description='How long the sensation lasts, in game minutes.', ge=1, le=600
     )
+    skips_sleepers: bool | None = Field(
+        None,
+        description='Whether a sleeping inhabitant is left alone (default true: a calm world - a sleeper is neither pushed nor woken, GWTL #51128).',
+    )
 
 
 class CreatureFelt(BaseModel):

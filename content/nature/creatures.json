@@ -57,7 +57,8 @@
         "chance_per_hour_permille": 200,
         "event": "bumped_by_animal",
         "sensation": "bumped_by_animal",
-        "felt_minutes": 120
+        "felt_minutes": 120,
+        "skips_sleepers": true
       },
       "felt": [
         {
