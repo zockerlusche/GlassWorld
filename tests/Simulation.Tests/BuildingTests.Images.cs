@@ -1,6 +1,7 @@
 using GlassWorld.Contracts;
 using GlassWorld.Contracts.Validation;
 using GlassWorld.Simulation.Data;
+using GlassWorld.Simulation.Inventions;
 using GlassWorld.Simulation.State;
 
 namespace GlassWorld.Simulation.Tests;
@@ -45,7 +46,7 @@ public sealed partial class BuildingTests
         Assert.Equal(data.Priority, job.Priority);
         // A2794 (B2927): the subject is the checked name and its materials, nothing else - no player text, no free words.
         var invention = host.Inventions.Invention(typeId)!;
-        var materials = invention.Materials.Select(m => m.Replace('_', ' ')).Distinct(StringComparer.Ordinal);
+        var materials = Invention().Materials.Select(m => m.Replace('_', ' ')).Distinct(StringComparer.Ordinal); // as Invented approved it
         Assert.Equal($"{invention.Name.En}, made of {string.Join(", ", materials)}", image.Subject);
         Assert.Null(host.Inventions.ImageOf(typeId));
 
