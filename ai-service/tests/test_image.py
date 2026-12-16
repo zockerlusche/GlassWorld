@@ -260,6 +260,19 @@ def test_image_jobs_wait_for_the_night_and_then_run(settings: Settings) -> None:
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize("subject", ["Butcher knife, made of flint", "A weapon, made of fieldstone"])
+def test_a_subject_with_a_word_of_b3096_is_refused(settings: Settings, subject: str) -> None:
+    """A2794 (B2927, B3096): the image prompt's words go through the same blocklist as texts - a
+    name the core would refuse anyway is refused here too, before any picture is made."""
+    guard = TextGuard.from_file(REPO / "content/safety/rules.json")
+    handler = MockImages(SETTINGS, settings.prompts_dir, settings.log_dir.parent / "images", lambda: "standard", guard)
+    bad = JOB.model_copy(deep=True)
+    bad.payload.image.subject = subject  # type: ignore[union-attr]
+    with pytest.raises(JobFailedError) as error:
+        asyncio.run(handler(bad))
+    assert (error.value.code, error.value.retryable) == ("bad_request", False)
+
+
 def test_the_subject_passes_the_content_guard(settings: Settings) -> None:
     guard = TextGuard.from_file(REPO / "content/safety/rules.json")
     out = settings.log_dir.parent / "images"
