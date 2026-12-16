@@ -3,6 +3,7 @@
   "actions": [
     { "action": "eat", "destination": "here", "duration_minutes": 10, "reach_m": 1.5 },
     { "action": "drink", "destination": "here", "duration_minutes": 5, "reach_m": 1.5 },
+    { "action": "wash", "destination": "here", "duration_minutes": 10, "reach_m": 1.5 },
     { "action": "sleep", "destination": "here", "duration_minutes": 480, "reach_m": 0, "gradual": true, "wake_after_minutes": 60 },
     { "action": "inspect", "destination": "here", "duration_minutes": 5, "reach_m": 2 },
     { "action": "pick_up", "destination": "here", "duration_minutes": 1, "reach_m": 1.0, "holds": true },
@@ -42,6 +43,9 @@
       { "kind": "mood", "id": "joy", "delta": -0.2 },
       { "kind": "will_to_live", "id": "will_to_live", "delta": -0.05 }
     ] },
+    { "action": "wash", "requires_property": "drinkable", "consumes_target": false, "effects": [
+      { "kind": "need", "id": "cleanliness", "delta": 0.6 }
+    ] },
     { "action": "drink", "requires_property": "drinkable", "consumes_target": false, "effects": [
       { "kind": "need", "id": "thirst", "delta": 0.5 }
     ] },
@@ -80,11 +84,14 @@
     { "action": "use", "requires_property": "hot", "requires_also": "crafted", "consumes_target": false, "effects": [
       { "kind": "need", "id": "warmth", "delta": 0.2 }
     ] },
-    { "action": "dig", "requires_property": null, "consumes_target": false, "effects": [] },
+    { "action": "dig", "requires_property": null, "consumes_target": false, "effects": [
+      { "kind": "need", "id": "cleanliness", "delta": -0.04 }
+    ] },
     { "action": "write", "requires_property": null, "consumes_target": false, "effects": [] },
     { "action": "read", "requires_property": null, "consumes_target": false, "effects": [] },
     { "action": "build_step", "requires_property": null, "consumes_target": true, "effects": [
-      { "kind": "need", "id": "purpose", "delta": 0.05 }
+      { "kind": "need", "id": "purpose", "delta": 0.05 },
+      { "kind": "need", "id": "cleanliness", "delta": -0.03 }
     ] },
     { "action": "warn", "requires_property": null, "consumes_target": false, "effects": [
       { "kind": "need", "id": "company", "delta": 0.03, "listener_share": 0.5 },
