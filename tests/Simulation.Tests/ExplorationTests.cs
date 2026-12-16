@@ -20,7 +20,8 @@ public sealed class ExplorationTests : IDisposable
 {
     private const string Preset = "start_island";
     private const string Curiosity = "curiosity";
-    private static readonly string ContentDirectory = Path.Combine(TestData.Root, "content");
+    // A1689: the exploration mechanic (reveal, frontier, views) by day; the world starts at midnight, and how the light shortens the reveal at night is LightAndSightTests'.
+    private static readonly string ContentDirectory = TestData.ContentWithoutLight;
     private static readonly Lazy<ContentSet> Content = new(() => ContentSet.Load(ContentDirectory));
     private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "glassworld-tests-" + Path.GetRandomFileName());

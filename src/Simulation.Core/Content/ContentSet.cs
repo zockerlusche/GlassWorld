@@ -157,6 +157,9 @@ public sealed class ContentSet
     /// <summary>Drying, spreading and remains of fire (B5-10, D1084); null = fires only burn down or go out.</summary>
     public FireSettings? Fire { get; init; }
 
+    /// <summary>A1689 (B5 R33/R36/R44): daylight, moonlight, light sources and the sight by them; null = the weather alone decides the sight.</summary>
+    public LightSettings? Light { get; init; }
+
     /// <summary>The milestones of the world (content/milestones/catalog.json, B2598); null = none.</summary>
     public MilestoneCatalog? Milestones { get; init; }
 
@@ -375,6 +378,9 @@ public sealed class ContentSet
             Milestones = milestones,
             Fire = File.Exists(Path.Combine(contentDirectory, "fire", "settings.json"))
                 ? ContractSerializer.Deserialize<FireSettings>(File.ReadAllText(Path.Combine(contentDirectory, "fire", "settings.json")))
+                : null,
+            Light = File.Exists(Path.Combine(contentDirectory, "light", "settings.json"))
+                ? ContractSerializer.Deserialize<LightSettings>(File.ReadAllText(Path.Combine(contentDirectory, "light", "settings.json")))
                 : null,
             Body = LoadBody(contentDirectory, vocabularies),
             Aging = LoadAging(contentDirectory, vocabularies),

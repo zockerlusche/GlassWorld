@@ -597,7 +597,6 @@ public sealed partial class DecisionsSystem : IWorldSystem
             // unknown_inhabitant_max_asks times already does not hide a second one (review GW3 #207).
             // Nobody asks who a sleeper is (W1744): every answer would be an action on a sleeper, which the
             // rule checker cancels; the question comes when the other is awake and in sight again.
-            var radius = _inhabitants.SightRadiusM;
             var cooldown = (long)_settings.AskCooldownHours * world.Calendar.Settings.TicksPerHour;
             var maxAsks = _settings.UnknownInhabitantMaxAsks ?? int.MaxValue;
             var everyone = _inhabitants.Ordered;
@@ -613,6 +612,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 // asked of each is AskableStranger and MayAsk, piece by piece: a name not known, awake, not
                 // asked about too often; room (above), no question open about them, not cooling down.
                 var subjects = _openOf.GetValueOrDefault(inhabitant.Id);
+                var radius = _inhabitants.SightRadiusMAt(inhabitant.Position); // A1689: the light where the asker stands
                 Inhabitant? stranger = null;
                 var nearest = double.MaxValue;
                 for (var i = 0; i < everyone.Count; i++)
@@ -954,7 +954,8 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// </summary>
     private WorldObject? NearestUnknown(World world, Inhabitant inhabitant)
     {
-        var radiusSquared = _inhabitants.SightRadiusM * _inhabitants.SightRadiusM;
+        var sightHere = _inhabitants.SightRadiusMAt(inhabitant.Position);
+        var radiusSquared = sightHere * sightHere;
         WorldObject? best = null;
         var bestDistance = double.MaxValue;
         var position = inhabitant.Position;
@@ -1025,7 +1026,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// </summary>
     private List<WorldObject> Perceived(Inhabitant inhabitant)
     {
-        var radius = _inhabitants.SightRadiusM;
+        var radius = _inhabitants.SightRadiusMAt(inhabitant.Position);
         var position = inhabitant.Position;
         var all = _objects.Ordered;
         var inSight = _thingsInSight;
@@ -1738,7 +1739,10 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 Weather = WeatherSource is { } source ? [.. source.Conditions] : [.. _settings.FallbackEnvironment.Weather],
 
                 // B2594: how far it sees right now; what lies beyond is not in the perception lists.
-                VisibilityM = Math.Round(_inhabitants.SightRadiusM, 1),
+                VisibilityM = Math.Round(_inhabitants.SightRadiusMAt(inhabitant.Position), 1),
+
+                // A1689 (B5 R33): the light where it stands (day, dusk, night, or lit by a fire near).
+                Light = _inhabitants.Sight.LevelAt(inhabitant.Position),
 
                 // A1379: how warm it feels to this inhabitant, the same felt value its warmth need uses.
                 Comfort = _inhabitants.ComfortLevelOf(world, inhabitant),
@@ -2032,7 +2036,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>Other inhabitants within the perception radius as it is right now (B2594), nearest first, ties by id.</summary>
     private List<Inhabitant> PerceivedInhabitants(Inhabitant inhabitant)
     {
-        var radius = _inhabitants.SightRadiusM;
+        var radius = _inhabitants.SightRadiusMAt(inhabitant.Position);
         var position = inhabitant.Position;
         var everyone = _inhabitants.Ordered;
         var inSight = _othersInSight;

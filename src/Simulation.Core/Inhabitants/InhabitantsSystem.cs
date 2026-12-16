@@ -522,6 +522,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// </summary>
     public double SightRadiusM => Sight.Metres(_brain.Weights.PerceptionRadiusM);
 
+    /// <summary>A1689 (B5 R33): how far an inhabitant sees from where it stands right now (the light near it counts).</summary>
+    public double SightRadiusMAt(Position at) => Sight.MetresAt(_brain.Weights.PerceptionRadiusM, at);
+
     /// <summary>
     /// What an inhabitant can aim at right now (B2594), the one answer for the routine's goals and for the
     /// check whether it sees anything that helps: every thing it sees (within <see cref="SightRadiusM"/>)
@@ -548,7 +551,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     {
         ArgumentNullException.ThrowIfNull(inhabitant);
         var radius = _brain.Weights.PerceptionRadiusM;
-        var sight = Sight.Metres(radius);
+        var sight = Sight.MetresAt(radius, inhabitant.Position);
         _objects.Within(inhabitant.Position, sight, aim);
         if (sight < radius)
         {
@@ -2161,7 +2164,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// </summary>
     private List<Inhabitant> InSight(Inhabitant inhabitant)
     {
-        var sight = SightRadiusM;
+        var sight = SightRadiusMAt(inhabitant.Position);
         var seen = new List<Inhabitant>();
         foreach (var other in _ordered)
         {
@@ -2178,7 +2181,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <summary>Whether an inhabitant sees another right now: within the sight of this tick (B2594).</summary>
     private bool Sees(Inhabitant inhabitant, Inhabitant other)
     {
-        var sight = SightRadiusM;
+        var sight = SightRadiusMAt(inhabitant.Position);
         return DistanceSquared(inhabitant.Position, other.Position) <= sight * sight;
     }
 
