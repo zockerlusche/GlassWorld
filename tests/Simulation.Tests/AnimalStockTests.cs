@@ -119,6 +119,10 @@ public sealed class AnimalStockTests : IDisposable
 
         Assert.Equal(original.World.StateHash(), loaded.World.StateHash());
         Assert.Equal(original.Animals.FactorOf("grazing", 0), loaded.Animals!.FactorOf("grazing", 0));
+
+        // A2805: the wild animals near the inhabitants come back as they were (meta 'creatures').
+        Assert.NotEmpty(original.Creatures!.All);
+        Assert.Equal(original.Creatures.All, loaded.Creatures!.All);
     }
 
     private static NatureAnimals Wandering(int wanderPermille, int evenOutPermille) => new()

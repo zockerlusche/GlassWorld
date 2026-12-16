@@ -142,6 +142,9 @@ public sealed class ContentSet
     /// <summary>The animal stocks (content/nature/animals.json, B4b K4); null without the file.</summary>
     public NatureAnimals? Animals { get; init; }
 
+    /// <summary>A3091: the single animals as representatives of the stocks (content/nature/creatures.json); null without the file.</summary>
+    public NatureCreatures? Creatures { get; init; }
+
     /// <summary>How long things last by material class (content/durability/settings.json, D711 section 5); null without the file.</summary>
     public DurabilitySettings? Durability { get; init; }
 
@@ -407,6 +410,7 @@ public sealed class ContentSet
                 ? ContractSerializer.Deserialize<FamilySettings>(File.ReadAllText(Path.Combine(contentDirectory, "family", "settings.json")))
                 : null,
             Animals = LoadAnimals(contentDirectory, Ids(vocabularies, VocabularyKind.Biome), TextGuard.FromJson(File.ReadAllText(Path.Combine(contentDirectory, "safety", "rules.json")))),
+            Creatures = LoadCreatures(contentDirectory, Ids(vocabularies, VocabularyKind.Sensation), Ids(vocabularies, VocabularyKind.Event)),
             Appearance = LoadAppearance(
                 contentDirectory,
                 [.. calendar.Settings.Seasons.Select(s => s.Id)],
@@ -800,6 +804,7 @@ public sealed class ContentSet
     [
         ["nature", "animals.json"],
         ["nature", "settings.json"],
+        ["nature", "creatures.json"],
         ["fauna", "ambient.json"],
         ["sound", "animals.json"],
     ];
@@ -895,6 +900,64 @@ public sealed class ContentSet
 
         return animals;
     }
+
+    /// <summary>
+    /// A3091: the single animals (content/nature/creatures.json; none without the file) - every species once and one of
+    /// the stock (content/nature/animals.json), ranges with min not above max, every felt sensation in the vocabulary.
+    /// The words are checked with the other animal files (A2802).
+    /// </summary>
+    internal static NatureCreatures? LoadCreatures(string contentDirectory, HashSet<string> sensations, HashSet<string> events)
+    {
+        var path = Path.Combine(contentDirectory, "nature", "creatures.json");
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var creatures = ContractSerializer.Deserialize<NatureCreatures>(File.ReadAllText(path));
+        var stockFile = Path.Combine(contentDirectory, "nature", "animals.json");
+        var stock = File.Exists(stockFile)
+            ? ContractSerializer.Deserialize<NatureAnimals>(File.ReadAllText(stockFile)).Species.Select(s => s.Id).ToHashSet(StringComparer.Ordinal)
+            : [];
+        var bodyFile = Path.Combine(contentDirectory, "body", "settings.json");
+        var complaints = File.Exists(bodyFile) ? ContractSerializer.Deserialize<BodySettings>(File.ReadAllText(bodyFile)).Stores?.Conditions?.ToList() ?? [] : [];
+        var problems = CreatureProblems(creatures, stock, sensations, events, complaints);
+        if (problems.Count > 0)
+        {
+            throw new InvalidDataException("Creatures: " + string.Join("; ", problems) + ".");
+        }
+
+        return creatures;
+    }
+
+    /// <summary>A3091: what is wrong with the single-animal data (empty = fine).</summary>
+    internal static List<string> CreatureProblems(
+        NatureCreatures creatures,
+        IReadOnlySet<string> stock,
+        IReadOnlySet<string> sensations,
+        IReadOnlySet<string>? events = null,
+        IReadOnlyList<BodyCondition>? complaints = null)
+    {
+        ArgumentNullException.ThrowIfNull(creatures);
+        // A2805 (B2536 'never deadly'): a complaint an animal's push starts costs at most PushHealthLimitPermille health in
+        // its whole course and grows into nothing else.
+        var pushEvents = creatures.Species.Select(s => s.Contact?.Event).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var pushed = (complaints ?? []).Where(c => (c.OnEvents ?? []).Any(e => pushEvents.Contains(e.Event))).ToList();
+        var contactProblems = creatures.Species.Where(s => s.Contact is { } c && events is not null && !events.Contains(c.Event)).Select(s => $"species '{s.Id}' pushes with unknown event '{s.Contact!.Event}'")
+            .Concat(creatures.Species.Where(s => s.Contact is { } c && !sensations.Contains(c.Sensation)).Select(s => $"species '{s.Id}' pushes with unknown sensation '{s.Contact!.Sensation}'"))
+            .Concat(pushed.Where(c => (long)c.Hours * Math.Max(0, -c.HealthPerHour) > PushHealthLimitPermille).Select(c => $"complaint '{c.Id}' after a push costs more than {PushHealthLimitPermille} permille health"))
+            .Concat(pushed.Where(c => (complaints ?? []).Any(o => o.GrowsFrom?.Condition == c.Id)).Select(c => $"complaint '{c.Id}' after a push grows into another"));
+        return [.. creatures.Species.GroupBy(s => s.Id, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => $"species '{g.Key}' twice")
+            .Concat(creatures.Species.Where(s => !stock.Contains(s.Id)).Select(s => $"species '{s.Id}' has no stock in nature/animals.json"))
+            .Concat(creatures.Species.Where(s => s.AgeDays.Min > s.AgeDays.Max).Select(s => $"species '{s.Id}' age_days min above max"))
+            .Concat(creatures.Species.Where(s => s.LifespanDays.Min > s.LifespanDays.Max).Select(s => $"species '{s.Id}' lifespan_days min above max"))
+            .Concat(creatures.Species.Where(s => s.Group.Min > s.Group.Max).Select(s => $"species '{s.Id}' group min above max"))
+            .Concat(creatures.Species.SelectMany(s => (s.Felt ?? []).Where(f => !sensations.Contains(f.Sensation)).Select(f => $"species '{s.Id}' is felt as unknown sensation '{f.Sensation}'")))
+            .Concat(contactProblems)];
+    }
+
+    /// <summary>A2805: the most health (permille) a complaint after an animal's push may cost in its whole course.</summary>
+    internal const int PushHealthLimitPermille = 50;
 
     /// <summary>
     /// The base functions (D827 R31, content/invention/base_functions.json; none without the file): every id once, every

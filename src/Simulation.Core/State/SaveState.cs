@@ -189,6 +189,9 @@ public sealed record SaveState(
     /// <summary>The animal stocks (B4b K4); null = none.</summary>
     public Nature.AnimalStockState? Animals { get; init; }
 
+    /// <summary>A3091: the single animals (only when there were any).</summary>
+    public Nature.CreatureState? Creatures { get; init; }
+
 
     /// <summary>Things that came after the world start, with the tick they came (D711 section 5); null = none.</summary>
     public IReadOnlyList<Objects.PlacedThing>? Placed { get; init; }
@@ -318,6 +321,7 @@ public static class StateCodec
             Forgetting = host.Forgetting.HasState ? host.Forgetting.Capture() : null,
             Nature = host.Nature is { HasState: true } nature ? nature.Capture() : null,
             Animals = host.Animals is { HasState: true } animals ? animals.Capture() : null,
+            Creatures = host.Creatures is { HasState: true } creatures ? creatures.Capture() : null,
             Placed = host.Durability is { HasState: true } durability ? durability.Capture() : null,
             Dug = host.Digging is { HasState: true } digging ? digging.Capture() : null,
             Used = host.Durability?.CaptureUses() is { Count: > 0 } used ? used : null,
@@ -525,6 +529,7 @@ public static class StateCodec
         host.Forgetting.Restore(state.Forgetting);
         host.Nature?.Restore(state.Nature);
         host.Animals?.Restore(state.Animals);
+        host.Creatures?.Restore(state.Creatures);
         host.Durability?.Restore(state.Placed, state.Tick, state.Used);
         host.Digging?.Restore(state.Dug);
         host.Body?.Restore(state.Wet);

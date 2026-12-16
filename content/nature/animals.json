@@ -78,6 +78,139 @@
           "loss_per_day_permille": 40
         }
       ]
+    },
+    {
+      "id": "deer",
+      "groups": [
+        "grazing"
+      ],
+      "biomes": [
+        "forest",
+        "meadow"
+      ],
+      "cap_per_biome": 12,
+      "start_permille": 500,
+      "growth_per_day_permille": 30,
+      "even_out_per_day_permille": 20,
+      "seasons": [
+        {
+          "season": "spring",
+          "permille": 2000
+        },
+        {
+          "season": "summer",
+          "permille": 1000
+        },
+        {
+          "season": "autumn",
+          "permille": 500
+        },
+        {
+          "season": "winter",
+          "permille": 0,
+          "loss_per_day_permille": 40
+        }
+      ]
+    },
+    {
+      "id": "boar",
+      "groups": [
+        "grazing"
+      ],
+      "biomes": [
+        "forest",
+        "swamp"
+      ],
+      "cap_per_biome": 8,
+      "start_permille": 500,
+      "growth_per_day_permille": 30,
+      "even_out_per_day_permille": 20,
+      "seasons": [
+        {
+          "season": "spring",
+          "permille": 2000
+        },
+        {
+          "season": "summer",
+          "permille": 1000
+        },
+        {
+          "season": "autumn",
+          "permille": 500
+        },
+        {
+          "season": "winter",
+          "permille": 0,
+          "loss_per_day_permille": 40
+        }
+      ]
+    },
+    {
+      "id": "fox",
+      "groups": [
+        "moult"
+      ],
+      "biomes": [
+        "forest",
+        "meadow",
+        "field"
+      ],
+      "cap_per_biome": 6,
+      "start_permille": 500,
+      "growth_per_day_permille": 30,
+      "even_out_per_day_permille": 20,
+      "seasons": [
+        {
+          "season": "spring",
+          "permille": 2000
+        },
+        {
+          "season": "summer",
+          "permille": 1000
+        },
+        {
+          "season": "autumn",
+          "permille": 500
+        },
+        {
+          "season": "winter",
+          "permille": 0,
+          "loss_per_day_permille": 40
+        }
+      ]
+    },
+    {
+      "id": "hare",
+      "groups": [
+        "grazing"
+      ],
+      "biomes": [
+        "meadow",
+        "field"
+      ],
+      "cap_per_biome": 20,
+      "start_permille": 500,
+      "growth_per_day_permille": 30,
+      "even_out_per_day_permille": 20,
+      "seasons": [
+        {
+          "season": "spring",
+          "permille": 2000
+        },
+        {
+          "season": "summer",
+          "permille": 1000
+        },
+        {
+          "season": "autumn",
+          "permille": 500
+        },
+        {
+          "season": "winter",
+          "permille": 0,
+          "loss_per_day_permille": 40
+        }
+      ]
     }
   ]
 }

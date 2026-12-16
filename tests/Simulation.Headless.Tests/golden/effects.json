@@ -6,6 +6,7 @@
     { "system": "weather", "kind": "request", "path": "environment.weather" },
     { "system": "nature", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "Grown" },
     { "system": "animals", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "FactorOf" },
+    { "system": "creatures", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "creatures?.Feels" },
     { "system": "objects", "kind": "request", "path": "perception.objects[].type" },
     { "system": "ai_budget", "kind": "reader", "file": "src/Simulation.Core/Decisions/DecisionsSystem.cs", "text": "Budget.HasRoom" },
     { "system": "decisions", "kind": "event", "id": "question_opened" },

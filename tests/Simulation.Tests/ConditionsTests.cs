@@ -135,6 +135,24 @@ public sealed class ConditionsTests
         Assert.Null(off.Conditions);
     }
 
+    [Fact]
+    public void AnAnimalsPushGivesABruiseThatPassesWithinHoursAndCostsLittleHealth()
+    {
+        // A2805 (B2536 'slightly dangerous, never deadly'): with the complaints on, the push of a boar (the event the creature
+        // system reports) starts a bruise of the data; it costs at most the load limit and ends after its course.
+        var (world, _, inhabitants, stores, conditions, content) = Bare(_ => { });
+        var pushed = inhabitants.Get("inh-000001");
+        pushed.Activity = new Activity("idle", null, pushed.Position, 1_000_000);
+
+        inhabitants.Report(new WorldEvent("bumped_by_animal", world.Tick, pushed.Id, null, "cre-000001") { TargetType = "boar" });
+        Assert.Equal(["bruised"], conditions.Of(pushed.Id));
+
+        var rule = Rule(content, "bruised");
+        world.Run((rule.Hours * world.Calendar.Settings.TicksPerHour) + 2);
+        Assert.Empty(conditions.Of(pushed.Id));
+        Assert.True(1 - stores.Health(pushed.Id) <= ContentSet.PushHealthLimitPermille / 1000.0, $"{stores.Health(pushed.Id):0.000}");
+    }
+
     private static BodyCondition Rule(ContentSet content, string id) => content.Body!.Stores!.Conditions!.Single(c => c.Id == id);
 
     private static ContentSet On(Action<ContentSet> change)

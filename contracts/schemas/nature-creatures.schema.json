@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/nature-creatures.schema.json",
+  "title": "NatureCreatures",
+  "description": "Data file content/nature/creatures.json (A3091, TH138, B2536, concept D4421): single animals in the core as the visible representatives of the stock (content/nature/animals.json) near the inhabitants. The stock stays the truth: a representative appears out of every inhabitant's sight, ages and goes again unseen - no birth or death event, never a visible death (B2536). Its behaviour follows from the properties below (shy, flee, wander or stay), not from a script per animal. Not a thing: no action takes an animal as its target, so there is no hunting by construction (B2481). An empty species list = no single animals. All numbers are placeholders set by the TL (B2649).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "max_total",
+    "spawn_every_ticks",
+    "species"
+  ],
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/ContractVersion"
+    },
+    "max_total": {
+      "description": "At most this many single animals on the island at once, all species together (performance with many inhabitants).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 500
+    },
+    "spawn_every_ticks": {
+      "description": "Every this many ticks the animals that may go leave (unseen) and new ones appear up to the limits.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100000
+    },
+    "species": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "$ref": "#/$defs/CreatureSpecies"
+      }
+    }
+  },
+  "$defs": {
+    "CreatureSpecies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "representatives_per_animal_permille",
+        "max_near_inhabitant",
+        "appear_within_cm",
+        "age_days",
+        "lifespan_days",
+        "shy_cm",
+        "flee_cells_per_step",
+        "wander_every_ticks",
+        "stay_permille",
+        "group"
+      ],
+      "properties": {
+        "id": {
+          "description": "Species of the stock (content/nature/animals.json) these animals represent; they live in its biomes.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "representatives_per_animal_permille": {
+          "description": "Single animals per animal of the stock in a biome, in thousandths (floor(stock x this / 1000) at most).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "max_near_inhabitant": {
+          "description": "At most this many animals of the species within appear_within_cm of one inhabitant.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "appear_within_cm": {
+          "description": "Animals appear and stay within this distance of some inhabitant (beyond every inhabitant's sight); farther away they go, unseen.",
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 100000
+        },
+        "age_days": {
+          "description": "Age of an animal when it appears, in game days (drawn evenly).",
+          "$ref": "#/$defs/CreatureDays"
+        },
+        "lifespan_days": {
+          "description": "Age at which an animal goes again (unseen), in game days (drawn evenly; at least a day above its age).",
+          "$ref": "#/$defs/CreatureDays"
+        },
+        "shy_cm": {
+          "description": "Closer than this to the nearest inhabitant the animal moves away (0 = not shy).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "flee_cells_per_step": {
+          "description": "Cells a shy animal moves away per step (always to the neighbour cell farthest from that inhabitant).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8
+        },
+        "wander_every_ticks": {
+          "description": "An animal takes a step every this many ticks (staggered by its number).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "stay_permille": {
+          "description": "Chance in thousandths that an animal not fleeing stays where it is on a step (it grazes); otherwise it moves to a neighbour cell of its biomes.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "group": {
+          "description": "How many animals appear together.",
+          "$ref": "#/$defs/CreatureCount"
+        },
+        "swims": {
+          "description": "Whether the animal may stand on water cells of its biomes (default: dry land only).",
+          "type": "boolean"
+        },
+        "contact": {
+          "description": "A2805 (B2536 'slightly dangerous, never deadly'): the animal may push against an inhabitant close by - an event the body's complaints can take up (content/body/settings.json on_events) and a sensation the inhabitant feels for felt_minutes. The same for children and grown-ups (youth protection: never stronger for a child).",
+          "$ref": "#/$defs/CreatureContact"
+        },
+        "felt": {
+          "description": "What an inhabitant feels near such an animal (a sensation of the vocabulary within radius_cm); the mood it moves stands in content/inhabitants/model.json.",
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/CreatureFelt"
+          }
+        }
+      }
+    },
+    "CreatureDays": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min", "max"],
+      "properties": {
+        "min": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 36500
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 36500
+        }
+      }
+    },
+    "CreatureCount": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min", "max"],
+      "properties": {
+        "min": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        }
+      }
+    },
+    "CreatureContact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["within_cm", "chance_per_hour_permille", "event", "sensation", "felt_minutes"],
+      "properties": {
+        "within_cm": {
+          "description": "An inhabitant closer than this to the animal may be pushed.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "chance_per_hour_permille": {
+          "description": "Chance per game hour and inhabitant that close, in thousandths.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "event": {
+          "description": "Event kind reported for the inhabitant (content/vocabulary/events.json); target = the animal, target type = its species.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "sensation": {
+          "description": "Sensation the inhabitant feels afterwards (content/vocabulary/sensations.json).",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "felt_minutes": {
+          "description": "How long the sensation lasts, in game minutes.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600
+        },
+        "skips_sleepers": {
+          "description": "Whether a sleeping inhabitant is left alone (default true: a calm world - a sleeper is neither pushed nor woken, GWTL #51128).",
+          "type": "boolean"
+        }
+      }
+    },
+    "CreatureFelt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sensation", "radius_cm"],
+      "properties": {
+        "sensation": {
+          "description": "Sensation id (content/vocabulary/sensations.json).",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "radius_cm": {
+          "description": "Within this distance of the animal the inhabitant feels it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      }
+    }
+  }
+}

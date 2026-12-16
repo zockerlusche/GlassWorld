@@ -413,6 +413,10 @@
     {
       "id": "well_dug",
       "description": "A1578 (K5): the hole reached the groundwater - water stands in it now (target = the well)."
+    },
+    {
+      "id": "bumped_by_animal",
+      "description": "A rough wild animal pushed against the inhabitant (A2805): target = the animal, target type = its species. It hurts a little, never badly."
     }
   ]
 }
