@@ -399,7 +399,7 @@ def test_youth_protection_is_the_first_thing_the_model_reads(
 ) -> None:
     """A2792 (B2732): guard v6 and inventor v8 put the youth-protection rule before anything else,
     whatever the player's language: no weapons, nobody kills an animal (not even cutting one up),
-    and tools for wood, stone and plants stay fine (B2676)."""
+    and tools for material and plants stay fine (B2676) - named without a thing of the world (D763)."""
     from glassworld_ai.invention.flow import guard_values, inventor_values
 
     vocab = _vocab(settings)
@@ -415,7 +415,7 @@ def test_youth_protection_is_the_first_thing_the_model_reads(
         system = template.render(values).system.lstrip()
         first = system.split("\n\n")[0]
         assert system.startswith("Youth protection comes first and always holds"), locale
-        for phrase in ("No weapons", "Nobody here kills an animal", "cut up", "wood, stone"):
+        for phrase in ("No weapons", "Nobody here kills an animal", "cut up", "material or plants"):
             assert phrase in first, (locale, phrase)
         assert first.index("Nobody here kills an animal") < system.index("You are the")
 
