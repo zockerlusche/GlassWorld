@@ -434,7 +434,12 @@ public sealed partial class BodySystem : IWorldSystem, IOptionalWorldState
 
         string? felt = null;
         var rain = AirAt?.Invoke(world, inhabitant.Position) is { Precipitation: true };
-        if (rain && places.KeptDry is { } dry && ShelterOf(inhabitant.Position) is not null)
+        if (places.RestedWell is { } well && _inhabitants.RestPlace is { } rest && _inhabitants.RestsWell(world, inhabitant, rest.SensationWell))
+        {
+            // A3083 (B5 R48, R37): where it rests well, that stays with the place - its own experience, no rule.
+            felt = well;
+        }
+        else if (rain && places.KeptDry is { } dry && ShelterOf(inhabitant.Position) is not null)
         {
             felt = dry;
         }
