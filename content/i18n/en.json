@@ -123,6 +123,10 @@
       "text": "Fun"
     },
     {
+      "key": "ui.card.need.cleanliness",
+      "text": "Clean"
+    },
+    {
       "key": "ui.card.need.purpose",
       "text": "Purpose"
     },
@@ -1323,6 +1327,10 @@
       "text": "Combine"
     },
     {
+      "key": "vocab.action.wash",
+      "text": "wash"
+    },
+    {
       "key": "vocab.action.drink",
       "text": "Drink"
     },
@@ -1561,6 +1569,10 @@
     {
       "key": "vocab.need.hunger",
       "text": "Hunger"
+    },
+    {
+      "key": "vocab.need.cleanliness",
+      "text": "Cleanliness"
     },
     {
       "key": "vocab.need.purpose",

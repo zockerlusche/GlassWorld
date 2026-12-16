@@ -852,7 +852,7 @@ public sealed class SimulationHost
                 processes.InWater = body.InWater;
             }
             inhabitants.BodyTenthC = body.FeltTenthC;
-            inhabitants.Sheltered = inhabitant => body.Sheltered(inhabitant.Position);
+            inhabitants.Sheltered = inhabitant => body.ShelteredNow(inhabitant.Position); // A1690: the things as they are now (asked before the body's step)
             if (bodyData.Climbing is { } climbing)
             {
                 // D1105 H3b: climbing what gives grip; the decider is offered it only where it can mean something.

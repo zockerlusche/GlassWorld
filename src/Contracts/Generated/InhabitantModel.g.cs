@@ -35,6 +35,25 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("decay_when")]
         public NeedDecayWhen? DecayWhen { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("rises_in_rain")]
+        public NeedRisesInRain? RisesInRain { get; set; } = default!;
+
+    }
+
+    /// <summary>
+    /// A1690 (B5 R40): while it rains or snows where the inhabitant stands and nothing shelters it, the need rises by per_hour - but only up to up_to (rain cleans only partly). Absent = the rain does nothing to it.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class NeedRisesInRain
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("per_hour")]
+        public double PerHour { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("up_to")]
+        public double UpTo { get; set; } = default!;
+
     }
 
     /// <summary>

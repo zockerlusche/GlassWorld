@@ -491,6 +491,18 @@ public sealed partial class BodySystem : IWorldSystem, IOptionalWorldState
         return any;
     }
 
+    /// <summary>
+    /// A1690: as <see cref="Sheltered"/>, but asked of the things as they are now, without the per-tick memory - for other
+    /// systems that ask before this one's step (a remembered answer from the step before would part a loaded world from
+    /// the running one, whose memory is not saved).
+    /// </summary>
+    public bool ShelteredNow(Position at)
+    {
+        var near = new List<WorldObject>();
+        _objects.Within(at, _data.Wetness.ShelterRadiusCm / 100.0, near);
+        return near.Exists(thing => _objects.Catalog.Contains(thing.TypeId) && _objects.Catalog.HasProperty(thing.TypeId, _data.Wetness.ShelterProperty));
+    }
+
     private const int MostRememberedPlaces = 4096;
     private readonly Dictionary<Position, bool> _shelteredAt = [];
 
