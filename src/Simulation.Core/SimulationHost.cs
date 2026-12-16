@@ -971,7 +971,7 @@ public sealed class SimulationHost
             var stageAllows = decisions.ActionAllowed;
             decisions.ActionAllowed = (who, action) => stageAllows?.Invoke(who, action) != false && family.MayOffer(who, action, inhabitants.All.Count());
             decisions.Refusal = family.RefusalOf;
-            familySystem = new Family.FamilySystem(family, inhabitants, decisions, world.Calendar.Settings.TicksPerHour);
+            familySystem = new Family.FamilySystem(family, inhabitants, decisions, world.Calendar.Settings.TicksPerHour, world.Calendar.TicksPerDay);
             world.Add(familySystem);
         }
         // A1816 (D1203 v3 layer 2): the body's stores - only with the switch on; off, the world and its hashes stay as they were.
@@ -986,6 +986,10 @@ public sealed class SimulationHost
             };
             world.Add(stores);
             inhabitants.LiftRefusal = stores.LiftRefusal;
+            if (familySystem is not null)
+            {
+                familySystem.HealthOf = stores.Health; // A1390 PR3: a wish for a child needs health (only measured with the stores)
+            }
 
             // A1816 step 2 (R23): complaints of the data, after the stores (they cost health there).
             if (storesData.Conditions is { Count: > 0 } conditionRules)

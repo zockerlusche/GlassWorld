@@ -4647,6 +4647,22 @@
       "text": "trennt sich"
     },
     {
+      "key": "vocab.action.accept_child",
+      "text": "Kinderwunsch annehmen"
+    },
+    {
+      "key": "ui.activity.accept_child",
+      "text": "sagt ja zum Kinderwunsch"
+    },
+    {
+      "key": "vocab.action.decline_child",
+      "text": "Kinderwunsch ablehnen"
+    },
+    {
+      "key": "ui.activity.decline_child",
+      "text": "sagt freundlich nein"
+    },
+    {
       "key": "vocab.action.wish_child",
       "text": "Kinderwunsch äußern"
     },
