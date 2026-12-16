@@ -23,9 +23,32 @@
     },
     "inhabitant_size": { "description": "The size class of another inhabitant beyond sight (vocabulary outline_size).", "$ref": "common.schema.json#/$defs/VocabId" },
     "round_to_m": { "description": "Outline distances are rounded to this many metres.", "type": "number", "minimum": 1, "maximum": 1000 },
-    "max_outlines": { "description": "At most this many outlines per request, the nearest first.", "type": "integer", "minimum": 0, "maximum": 16 }
+    "max_outlines": { "description": "At most this many outlines per request, the nearest first.", "type": "integer", "minimum": 0, "maximum": 16 },
+    "hearing": {
+      "description": "A1691 part 2 (B5 R35): what is heard beyond sight becomes an outline with a direction - an inhabitant doing a loud action (calls: talking, warning) or a thing with a loud TRUE property (fire, water), each within its range. Absent = nothing is heard.",
+      "$ref": "#/$defs/PerceptionHearing"
+    }
   },
   "$defs": {
+    "PerceptionHearing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["size", "actions", "properties"],
+      "properties": {
+        "size": { "description": "The outline size of what is only heard (vocabulary outline_size).", "$ref": "common.schema.json#/$defs/VocabId" },
+        "actions": { "description": "Loud actions of other inhabitants and how far they are heard.", "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/PerceptionLoud" } },
+        "properties": { "description": "Loud TRUE properties of things and how far they are heard.", "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/PerceptionLoud" } }
+      }
+    },
+    "PerceptionLoud": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "range_m"],
+      "properties": {
+        "id": { "description": "An action (vocabulary action) or a property (vocabulary property).", "$ref": "common.schema.json#/$defs/VocabId" },
+        "range_m": { "type": "number", "minimum": 0, "maximum": 1000 }
+      }
+    },
     "PerceptionSize": {
       "type": "object",
       "additionalProperties": false,
