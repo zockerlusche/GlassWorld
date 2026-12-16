@@ -32,10 +32,24 @@ namespace GlassWorld.Contracts
         public int MaxPartners { get; set; } = default!;
 
         /// <summary>
-        /// Both consents within this many game hours (at least one compute night).
+        /// Both consents within this many game hours (at least one compute night): a proposal not answered by then lapses - never a silent yes.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("window_hours")]
         public int WindowHours { get; set; } = default!;
+
+        /// <summary>
+        /// A1390 PR2: while a proposal is open and its question went unanswered, the one asked is asked again after this many game hours. Default 2.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("ask_again_hours")]
+        public int? AskAgainHours { get; set; } = default!;
+
+        /// <summary>
+        /// A1390 PR2: after a declined or lapsed proposal, or a parting, the same two are not offered a proposal again for this many game hours. Default 0.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("cooldown_hours")]
+        public int? CooldownHours { get; set; } = default!;
 
         /// <summary>
         /// Kinship relations (vocabulary kinship) that bar a partnership beyond the fixed parents, children and siblings.

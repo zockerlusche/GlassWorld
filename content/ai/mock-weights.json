@@ -35,6 +35,14 @@
       "permille": 1000
     },
     {
+      "action": "accept_partnership",
+      "permille": 1000
+    },
+    {
+      "action": "decline_partnership",
+      "permille": 1000
+    },
+    {
       "action": "found_settlement",
       "permille": 1000
     },

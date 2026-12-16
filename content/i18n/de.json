@@ -4615,6 +4615,22 @@
       "text": "wirbt um jemanden"
     },
     {
+      "key": "vocab.action.accept_partnership",
+      "text": "Partnerschaft annehmen"
+    },
+    {
+      "key": "ui.activity.accept_partnership",
+      "text": "sagt ja zum Zusammenbleiben"
+    },
+    {
+      "key": "vocab.action.decline_partnership",
+      "text": "Partnerschaft ablehnen"
+    },
+    {
+      "key": "ui.activity.decline_partnership",
+      "text": "sagt freundlich nein"
+    },
+    {
       "key": "vocab.action.propose_partnership",
       "text": "Partnerschaft vorschlagen"
     },

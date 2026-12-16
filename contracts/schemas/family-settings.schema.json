@@ -34,7 +34,9 @@
         "min_affection": { "type": "number", "minimum": 0, "maximum": 1 },
         "min_trust": { "type": "number", "minimum": 0, "maximum": 1 },
         "max_partners": { "type": "integer", "minimum": 1, "maximum": 8 },
-        "window_hours": { "description": "Both consents within this many game hours (at least one compute night).", "type": "integer", "minimum": 1, "maximum": 10000 },
+        "window_hours": { "description": "Both consents within this many game hours (at least one compute night): a proposal not answered by then lapses - never a silent yes.", "type": "integer", "minimum": 1, "maximum": 10000 },
+        "ask_again_hours": { "description": "A1390 PR2: while a proposal is open and its question went unanswered, the one asked is asked again after this many game hours. Default 2.", "type": "integer", "minimum": 1, "maximum": 1000 },
+        "cooldown_hours": { "description": "A1390 PR2: after a declined or lapsed proposal, or a parting, the same two are not offered a proposal again for this many game hours. Default 0.", "type": "integer", "minimum": 0, "maximum": 100000 },
         "more_kin": { "description": "Kinship relations (vocabulary kinship) that bar a partnership beyond the fixed parents, children and siblings.", "type": "array", "maxItems": 8, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/VocabId" } }
       }
     }

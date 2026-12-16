@@ -234,6 +234,9 @@ public sealed record SaveState(
     /// <summary>The day requests of the last game hour (A1587); null = none counted.</summary>
     public Decisions.AiBudgetState? AiBudget { get; init; }
 
+    /// <summary>A1390 PR2: open proposals and resting pairs; null when there are none (and in older saves).</summary>
+    public Family.FamilyState? Family { get; init; }
+
     /// <summary>The night queue (A1766): jobs held by day for the night; null = none.</summary>
     public Night.NightQueueState? NightQueue { get; init; }
 }
@@ -333,6 +336,7 @@ public static class StateCodec
             ChronicleNight = host.ChronicleNight.HasState ? host.ChronicleNight.Capture() : null,
             Dialogue = host.Dialogue.HasState ? host.Dialogue.Capture() : null,
             AiBudget = host.Budget.HasState ? host.Budget.Capture() : null,
+            Family = host.Family is { HasState: true } family ? family.Capture() : null,
             NightQueue = host.NightQueue.HasState ? host.NightQueue.Capture() : null,
         };
     }
@@ -539,6 +543,7 @@ public static class StateCodec
         host.ChronicleNight.Restore(state.ChronicleNight);
         host.Dialogue.Restore(state.Dialogue);
         host.Budget.Restore(state.AiBudget);
+        host.Family?.Restore(state.Family);
         host.NightQueue.Restore(state.NightQueue);
         host.UseLoggedPlayerSettings();
         return host;

@@ -952,6 +952,7 @@ public sealed class SimulationHost
         }
 
         AgingSystem? agingSystem = null;
+        Family.FamilySystem? familySystem = null;
         // B9 R1: inhabitants age (data: life/aging.json) - after the core systems; the phase decides which actions the
         // decider may offer.
         if (content.Aging is { } agingData)
@@ -970,6 +971,8 @@ public sealed class SimulationHost
             var stageAllows = decisions.ActionAllowed;
             decisions.ActionAllowed = (who, action) => stageAllows?.Invoke(who, action) != false && family.MayOffer(who, action, inhabitants.All.Count());
             decisions.Refusal = family.RefusalOf;
+            familySystem = new Family.FamilySystem(family, inhabitants, decisions, world.Calendar.Settings.TicksPerHour);
+            world.Add(familySystem);
         }
         // A1816 (D1203 v3 layer 2): the body's stores - only with the switch on; off, the world and its hashes stay as they were.
         StoresSystem? stores = null;
@@ -1031,6 +1034,7 @@ public sealed class SimulationHost
             Weather = weather,
             LookEpoch = lookEpoch,
             Exploration = exploration,
+            Family = familySystem,
             Options = options,
             SkillLevels = skillLevels,
             NightJobs = nightJobs,
@@ -1370,6 +1374,9 @@ public sealed class SimulationHost
     /// union of them that is never covered again. Null on worlds without an island.
     /// </summary>
     public Exploration.ExplorationSystem? Exploration { get; private init; }
+
+    /// <summary>A1390 PR2: proposals and partnerships (content/family/settings.json); null without the file.</summary>
+    public Family.FamilySystem? Family { get; private init; }
 
     /// <summary>The look epoch of the world (B2-5 R16).</summary>
     public Look.LookEpochSystem LookEpoch { get; private init; } = null!;

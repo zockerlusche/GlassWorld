@@ -172,6 +172,14 @@
       "sound": null
     },
     {
+      "action": "accept_partnership",
+      "sound": null
+    },
+    {
+      "action": "decline_partnership",
+      "sound": null
+    },
+    {
       "action": "wish_child",
       "sound": null
     },

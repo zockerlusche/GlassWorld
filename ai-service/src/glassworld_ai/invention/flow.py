@@ -121,7 +121,7 @@ def invention_schema(
                     "en": {"type": "string", "minLength": 1, "maxLength": 40},
                 },
             },
-            "purpose": _strings(vocab.general_ids("action")),
+            "purpose": _strings(vocab.purpose_ids("action")),
             "category": {"type": "string", "enum": ["object", "building"]},
             "materials": {
                 "type": "array",
@@ -379,7 +379,7 @@ def inventor_values(
             f"- {vocab_line(vocab, 'process', p)}" for p in vocab.ids("process")
         ),
         "properties": ", ".join(vocab.ids("property")),
-        "actions": ", ".join(vocab.general_ids("action")),
+        "actions": ", ".join(vocab.purpose_ids("action")),
         "max_size": f"{payload.limits.max_size_m:g}",
         "thought_language": language,
         "feedback": feedback,
@@ -661,7 +661,7 @@ class MockInventions:
             "name": self._words.names(humanize(first)),
             "purpose": plain_id(payload.want)
             if plain_id(payload.want) in self._vocab.ids("action")
-            else self._vocab.ids("action")[0],
+            else self._vocab.purpose_ids("action")[0],
             "category": "object",
             "materials": [first],
             "size_m": {"x": size, "y": size, "z": size},

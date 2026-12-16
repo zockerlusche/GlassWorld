@@ -25,9 +25,21 @@ class FamilyPartnership(BaseModel):
     max_partners: int = Field(..., ge=1, le=8)
     window_hours: int = Field(
         ...,
-        description='Both consents within this many game hours (at least one compute night).',
+        description='Both consents within this many game hours (at least one compute night): a proposal not answered by then lapses - never a silent yes.',
         ge=1,
         le=10000,
+    )
+    ask_again_hours: int | None = Field(
+        None,
+        description='A1390 PR2: while a proposal is open and its question went unanswered, the one asked is asked again after this many game hours. Default 2.',
+        ge=1,
+        le=1000,
+    )
+    cooldown_hours: int | None = Field(
+        None,
+        description='A1390 PR2: after a declined or lapsed proposal, or a parting, the same two are not offered a proposal again for this many game hours. Default 0.',
+        ge=0,
+        le=100000,
     )
     more_kin: list[common_schema.VocabId] | None = Field(
         None,

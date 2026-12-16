@@ -28,15 +28,20 @@ internal sealed class MockJobPort : IJobPort
 
     private readonly MockJobs _data;
     private readonly string[] _actions;
+
+    // The purpose of an invention whose want is no action: the first action a thing may be for (no occasion, not reserved,
+    // not no_invention - A1390 PR2), as the service's mock takes it.
+    private readonly string _fallbackPurpose;
     private readonly string[] _processes;
     private readonly HashSet<string> _nightKinds;
     private readonly List<(string RequestId, string Kind, string Json)> _waiting = [];
     private bool _night;
 
-    public MockJobPort(MockJobs data, IEnumerable<string> actions, IEnumerable<string> processes, IEnumerable<string> nightKinds)
+    public MockJobPort(MockJobs data, IEnumerable<string> actions, IEnumerable<string> processes, IEnumerable<string> nightKinds, IEnumerable<string>? purposes = null)
     {
         _data = data ?? throw new ArgumentNullException(nameof(data));
         _actions = [.. actions.Order(StringComparer.Ordinal)];
+        _fallbackPurpose = purposes?.Order(StringComparer.Ordinal).FirstOrDefault() ?? _actions[0];
         _processes = [.. processes.Order(StringComparer.Ordinal)];
         _nightKinds = new HashSet<string>(nightKinds, StringComparer.Ordinal);
     }
@@ -50,7 +55,9 @@ internal sealed class MockJobPort : IJobPort
             data,
             Ids(contentDirectory, "actions.json"),
             Ids(contentDirectory, "processes.json"),
-            plan.Kinds.Where(k => k.When == KindPlanWhen.Night).Select(k => Wire(k.Kind)));
+            plan.Kinds.Where(k => k.When == KindPlanWhen.Night).Select(k => Wire(k.Kind)),
+            ContractSerializer.Deserialize<Vocabulary>(File.ReadAllText(Path.Combine(contentDirectory, "vocabulary", "actions.json"))).Entries
+                .Where(e => e.OnlyWhen is null && e.Reserved != true && e.NoInvention != true).Select(e => e.Id));
     }
 
     /// <inheritdoc/>
@@ -219,7 +226,7 @@ internal sealed class MockJobPort : IJobPort
         var invention = new JsonObject
         {
             ["name"] = name,
-            ["purpose"] = _actions.Contains(want, StringComparer.Ordinal) ? want : _actions[0],
+            ["purpose"] = _actions.Contains(want, StringComparer.Ordinal) ? want : _fallbackPurpose,
             ["category"] = "object",
             ["materials"] = new JsonArray(first),
             ["size_m"] = new JsonObject { ["x"] = size, ["y"] = size, ["z"] = size },

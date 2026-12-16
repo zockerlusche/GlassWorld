@@ -20,7 +20,7 @@ public sealed class SystemOrderTests
     private static readonly string[] PlaceholderOff =
     [
         "objects", "ai_budget", "decisions", "inhabitants", "player", "invention", "night_jobs", "night_queue",
-        "processes", "fire", "forgetting", "census", "activities", "aging", "milestones", "chronicle",
+        "processes", "fire", "forgetting", "census", "activities", "aging", "family", "milestones", "chronicle",
         "chronicle_night", "writing", "skills", "needs", "skill_levels", "mailbox", "favourites", "conversation",
         "dialogue", "look_epoch", "material_ideas", "failure_questions"
     ];
@@ -28,7 +28,7 @@ public sealed class SystemOrderTests
     private static readonly string[] PlaceholderStores =
     [
         "objects", "ai_budget", "decisions", "inhabitants", "player", "invention", "night_jobs", "night_queue",
-        "processes", "fire", "forgetting", "census", "activities", "aging", "stores", "conditions", "milestones",
+        "processes", "fire", "forgetting", "census", "activities", "aging", "family", "stores", "conditions", "milestones",
         "chronicle", "chronicle_night", "writing", "skills", "needs", "skill_levels", "mailbox", "favourites",
         "conversation", "dialogue", "look_epoch", "material_ideas", "failure_questions"
     ];
@@ -37,7 +37,7 @@ public sealed class SystemOrderTests
     [
         "worldmap", "weather", "nature", "animals", "creatures", "objects", "ai_budget", "decisions", "inhabitants", "exploration",
         "player", "invention", "night_jobs", "night_queue", "processes", "fire", "digging", "body", "forgetting",
-        "census", "activities", "aging", "durability", "milestones", "chronicle", "chronicle_night", "writing",
+        "census", "activities", "aging", "family", "durability", "milestones", "chronicle", "chronicle_night", "writing",
         "skills", "needs", "skill_levels", "mailbox", "favourites", "conversation", "dialogue", "look_epoch",
         "material_ideas", "failure_questions"
     ];
@@ -46,7 +46,7 @@ public sealed class SystemOrderTests
     [
         "worldmap", "weather", "nature", "animals", "creatures", "objects", "ai_budget", "decisions", "inhabitants", "exploration",
         "player", "invention", "night_jobs", "night_queue", "processes", "fire", "digging", "body", "forgetting",
-        "census", "activities", "aging", "stores", "conditions", "durability", "milestones", "chronicle",
+        "census", "activities", "aging", "family", "stores", "conditions", "durability", "milestones", "chronicle",
         "chronicle_night", "writing", "skills", "needs", "skill_levels", "mailbox", "favourites", "conversation",
         "dialogue", "look_epoch", "material_ideas", "failure_questions"
     ];

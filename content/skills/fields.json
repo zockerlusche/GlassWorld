@@ -140,6 +140,8 @@
         "court",
         "propose_partnership",
         "end_partnership",
+        "accept_partnership",
+        "decline_partnership",
         "wish_child",
         "quarrel",
         "apologize",
