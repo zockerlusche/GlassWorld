@@ -393,6 +393,25 @@ def test_guard_v5_asks_whether_the_inhabitant_can_come_to_it(settings: Settings)
     assert "beyond_knowledge" not in old.system
 
 
+def test_v9_and_the_schema_say_which_axis_is_the_height(settings: Settings) -> None:
+    """A3072 (L10150): the inventor put the thickness of flat things into z, the builder
+    (y = height) laid them flat and broke the room. v9 and the output schema name the axes."""
+    from glassworld_ai.invention.flow import invention_schema, inventor_values
+
+    vocab = _vocab(settings)
+    job = GenerationJob.model_validate(JOB_DATA)
+    v9 = load_prompt(settings.prompts_dir, "invention/invent", 9)
+    system = v9.render(inventor_values(job, v9, vocab, "")).system
+    assert "y the HEIGHT (up from the ground)" in system
+    assert "Something flat that\n  lies on the ground has a small y" in system
+    assert system.lstrip().startswith("Youth protection comes first")  # as v8 (A2792)
+    v8 = load_prompt(settings.prompts_dir, "invention/invent", 8)
+    assert "HEIGHT" not in v8.render(inventor_values(job, v8, vocab, "")).system
+    axes = invention_schema(vocab, ["flint"], ["tool"], 1.0)["properties"]["size_m"]["properties"]
+    assert "HEIGHT" in axes["y"]["description"] and "width" in axes["x"]["description"]
+    assert "depth" in axes["z"]["description"]
+
+
 @pytest.mark.parametrize(("prompt", "version"), [("guard/invention", 6), ("invention/invent", 8)])
 def test_youth_protection_is_the_first_thing_the_model_reads(
     settings: Settings, prompt: str, version: int
