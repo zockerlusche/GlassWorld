@@ -421,6 +421,13 @@ public sealed class UtilityBrain
                 urgency *= Calm(inhabitant);
             }
 
+            if (c.TargetInhabitant is { NeedOfTarget: { } ofTarget } aimed)
+            {
+                // A1390 PR4 (B9 R9): the other's own need is the input (a baby's hunger) - a consideration, no rule.
+                Cared(inhabitant, c, aimed, curve, ofTarget, inSight ?? [], options);
+                continue;
+            }
+
             if (c.TargetInhabitant is not null)
             {
                 Company(inhabitant, c, urgency, inSight ?? [], givenUp, searching, options);
@@ -530,6 +537,33 @@ public sealed class UtilityBrain
     /// inhabitant in sight (nearer scores higher, ties by id), else the search action while the inhabitant
     /// knows someone familiar and sees none of them. Only its own relationships decide who is familiar.
     /// </summary>
+    /// <summary>
+    /// A1390 PR4 (B9 R9): a consideration whose input is the other's need - for every familiar one in sight in the data's stages
+    /// and awake, weight x curve(its need) x the inhabitant's trait factors x nearness. Never for oneself.
+    /// </summary>
+    private void Cared(Inhabitant inhabitant, Consideration c, InhabitantTarget aimed, Curve curve, string need, IReadOnlyList<Inhabitant> inSight, List<Candidate> options)
+    {
+        if (_familiarity is not { } familiarity)
+        {
+            return;
+        }
+
+        foreach (var other in inSight)
+        {
+            if (ReferenceEquals(other, inhabitant) || familiarity.Asleep(other) || !familiarity.Familiar(inhabitant, other.Id)
+                || (aimed.Stages is { Count: > 0 } stages && (other.LifeStage is not { } stage || !stages.Contains(stage))))
+            {
+                continue;
+            }
+
+            var score = c.Weight * curve.At(other.Needs.GetValueOrDefault(need, 1.0)) * TraitFactor(inhabitant, c) * DistanceFactor(inhabitant.Position, other.Position);
+            if (score > 0)
+            {
+                options.Add(new Candidate(c.Action, other.Id, score));
+            }
+        }
+    }
+
     private void Company(Inhabitant inhabitant, Consideration c, double urgency, IReadOnlyList<Inhabitant> inSight, IReadOnlySet<string> givenUp, ISet<string>? searching, List<Candidate> options)
     {
         if (urgency <= 0 || _familiarity is not { } familiarity)

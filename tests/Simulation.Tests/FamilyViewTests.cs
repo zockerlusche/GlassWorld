@@ -37,7 +37,7 @@ public sealed class FamilyViewTests
     {
         // R26: no word in the contract the core cannot carry out - an action is offered only once a step gives it a timing.
         var actions = Content.Value.Vocabularies[VocabularyKind.Action].Entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
-        string[] family = ["court", "care", "bury", "name_person", "sail"];
+        string[] family = ["court", "bury", "name_person", "sail"];
         Assert.All(family, a => Assert.Contains(a, actions));
         Assert.DoesNotContain(Content.Value.Actions.OfferedActions, a => family.Contains(a));
         Assert.All(family, a => Assert.True(Content.Value.Vocabularies[VocabularyKind.Action].Entries.Single(e => e.Id == a).Reserved == true));
@@ -48,5 +48,10 @@ public sealed class FamilyViewTests
         string[] partnership = ["propose_partnership", "end_partnership", "wish_child"];
         Assert.All(partnership, a => Assert.Contains(a, Content.Value.Actions.OfferedActions));
         Assert.DoesNotContain(partnership, a => Content.Value.Inventions.Actions.Contains(a));
+
+        // A1390 PR4: care is offered now too; for now no invention's purpose either (no_invention: the prompts stay as GW2
+        // measured them - whether a thing may be made for care, e.g. a cradle, is a later decision).
+        Assert.Contains("care", Content.Value.Actions.OfferedActions);
+        Assert.DoesNotContain("care", (IEnumerable<string>)Content.Value.Inventions.Actions);
     }
 }

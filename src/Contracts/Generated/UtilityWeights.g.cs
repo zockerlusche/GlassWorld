@@ -92,6 +92,20 @@ namespace GlassWorld.Contracts
     {
 
         /// <summary>
+        /// A1390 PR4 (B9 R9): only others in these life stages (vocabulary life_stage); omitted = any.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("stages")]
+        public System.Collections.Generic.ICollection<string>? Stages { get; set; } = default!;
+
+        /// <summary>
+        /// A1390 PR4 (B9 R9): the curve's input is this need of the other (e.g. a baby's hunger), not the inhabitant's own; omitted = the consideration's need as usual.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("need_of_target")]
+        public string? NeedOfTarget { get; set; } = default!;
+
+        /// <summary>
         /// familiar = the inhabitant's own relationship to the other reaches togetherness.min_trust and togetherness.min_affection of the inhabitant model (the one definition of familiar; start values count while no relationship is kept), and the other is not asleep by togetherness.sleep_action. Needs the togetherness section (checked at load).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("relation")]

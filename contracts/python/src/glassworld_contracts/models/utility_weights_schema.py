@@ -79,6 +79,18 @@ class InhabitantTarget(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
+    stages: list[common_schema.VocabId] | None = Field(
+        None,
+        description='A1390 PR4 (B9 R9): only others in these life stages (vocabulary life_stage); omitted = any.',
+        max_length=8,
+        min_length=1,
+    )
+    need_of_target: str | None = Field(
+        None,
+        description="A1390 PR4 (B9 R9): the curve's input is this need of the other (e.g. a baby's hunger), not the inhabitant's own; omitted = the consideration's need as usual.",
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
     relation: Relation = Field(
         ...,
         description="familiar = the inhabitant's own relationship to the other reaches togetherness.min_trust and togetherness.min_affection of the inhabitant model (the one definition of familiar; start values count while no relationship is kept), and the other is not asleep by togetherness.sleep_action. Needs the togetherness section (checked at load).",

@@ -83,7 +83,8 @@
         "kind": { "description": "trait (D1086, B2728): a trait of the inhabitant, at most its start range's max - used by event_effects (success strengthens).", "type": "string", "enum": ["need", "mood", "will_to_live", "trait"] },
         "id": { "description": "Need, mood or trait id; ignored for will_to_live.", "$ref": "common.schema.json#/$defs/VocabId" },
         "delta": { "type": "number", "minimum": -1, "maximum": 1 },
-        "listener_share": { "description": "Share of the delta the other participant of an action aimed at an inhabitant (the listener) gets as well, 0..1 (TL #20190); omitted = 0, only the actor.", "type": "number", "minimum": 0, "maximum": 1 }
+        "listener_share": { "description": "Share of the delta the other participant of an action aimed at an inhabitant (the listener) gets as well, 0..1 (TL #20190); omitted = 0, only the actor.", "type": "number", "minimum": 0, "maximum": 1 },
+        "listener_only": { "description": "A1390 PR4 (B9 R9): the whole delta reaches only the other participant (the listener), not the actor - e.g. care feeds the baby, not the one who feeds it; listener_share is then not used. Omitted = false.", "type": "boolean" }
       }
     }
   }

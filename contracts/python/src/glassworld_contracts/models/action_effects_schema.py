@@ -161,6 +161,10 @@ class Effect(BaseModel):
         ge=0.0,
         le=1.0,
     )
+    listener_only: bool | None = Field(
+        None,
+        description='A1390 PR4 (B9 R9): the whole delta reaches only the other participant (the listener), not the actor - e.g. care feeds the baby, not the one who feeds it; listener_share is then not used. Omitted = false.',
+    )
 
 
 class EventEffect(BaseModel):

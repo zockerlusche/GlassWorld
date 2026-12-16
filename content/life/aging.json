@@ -6,8 +6,26 @@
   },
   "phases": [
     {
-      "id": "child",
+      "id": "baby",
       "from_years": 0,
+      "decides": false,
+      "actions": [
+        "sleep",
+        "idle"
+      ]
+    },
+    {
+      "id": "toddler",
+      "from_years": 1,
+      "decides": false,
+      "actions": [
+        "sleep",
+        "idle"
+      ]
+    },
+    {
+      "id": "child",
+      "from_years": 3,
       "actions": [
         "*"
       ]

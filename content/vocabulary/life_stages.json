@@ -3,6 +3,14 @@
   "kind": "life_stage",
   "entries": [
     {
+      "id": "baby",
+      "description": "Newborn, in its first year: sleeps and rests, others look after it."
+    },
+    {
+      "id": "toddler",
+      "description": "Small, up to three years: sleeps and rests, others look after it."
+    },
+    {
       "id": "child",
       "description": "Young, still growing."
     },

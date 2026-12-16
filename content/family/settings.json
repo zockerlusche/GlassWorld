@@ -22,5 +22,14 @@
     "window_hours": 36,
     "ask_again_hours": 2,
     "cooldown_hours": 72
+  },
+  "care": {
+    "stages": ["baby", "toddler"],
+    "min_trust": 0.5,
+    "start_relationship": { "affection": 0.8, "trust": 0.8, "respect": 0.5 },
+    "neglect_after_hours": 12,
+    "will_per_hour": 0.002,
+    "trust_per_hour": 0.002,
+    "will_floor": 0.3
   }
 }

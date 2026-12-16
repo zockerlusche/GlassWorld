@@ -56,6 +56,15 @@
       "additionalProperties": false,
       "required": ["relation"],
       "properties": {
+        "stages": {
+          "description": "A1390 PR4 (B9 R9): only others in these life stages (vocabulary life_stage); omitted = any.",
+          "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true,
+          "items": { "$ref": "common.schema.json#/$defs/VocabId" }
+        },
+        "need_of_target": {
+          "description": "A1390 PR4 (B9 R9): the curve's input is this need of the other (e.g. a baby's hunger), not the inhabitant's own; omitted = the consideration's need as usual.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
         "relation": {
           "description": "familiar = the inhabitant's own relationship to the other reaches togetherness.min_trust and togetherness.min_affection of the inhabitant model (the one definition of familiar; start values count while no relationship is kept), and the other is not asleep by togetherness.sleep_action. Needs the togetherness section (checked at load).",
           "type": "string",

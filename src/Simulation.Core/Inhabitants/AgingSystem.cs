@@ -96,6 +96,13 @@ public sealed class AgingSystem : IWorldSystem
             || phase.Actions.Contains(action, StringComparer.Ordinal);
     }
 
+    /// <summary>A1390 PR4 (B9 R9): whether the decider is asked for the inhabitant in its life phase (data: decides; true without one).</summary>
+    public bool Decides(Inhabitant inhabitant)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        return inhabitant.LifeStage is not { } stage || _phases.FirstOrDefault(p => p.Id == stage)?.Decides != false;
+    }
+
     /// <summary>The age in whole life years at <paramref name="tick"/> of someone born at <paramref name="bornTick"/>.</summary>
     public int AgeAt(long bornTick, long tick) => (int)Math.Max(0, Math.Floor((tick - bornTick) / TicksPerYear));
 
