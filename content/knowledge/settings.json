@@ -69,7 +69,7 @@
     "busy_need_below": 0.2
   },
   "start_relationships": {
-    "partners": { "affection": 0.6, "trust": 0.7, "respect": 0.5 },
+    "partners": { "affection": 0.1, "trust": 0.2, "respect": 0.3 },
     "strangers": { "affection": 0.1, "trust": 0.2, "respect": 0.3 }
   },
   "relationship_changes": {

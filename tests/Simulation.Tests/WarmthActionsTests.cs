@@ -46,6 +46,7 @@ public sealed class WarmthActionsTests
         host.World.Run(1);
         var all = host.Inhabitants.All.ToList();
         var (one, other) = (all[0], all[1]);
+        TestData.Acquaint(one, other); // B2937: the cold draws to someone familiar - these two have found each other
         other.Position = new Position(one.Position.X + 8, one.Position.Z);
         var none = new HashSet<string>(StringComparer.Ordinal);
 

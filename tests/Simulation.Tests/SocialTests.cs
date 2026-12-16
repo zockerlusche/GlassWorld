@@ -103,6 +103,7 @@ public sealed class SocialTests
         };
         world.Add(objects).Add(inhabitants);
         inhabitants.SpawnStartInhabitants(world, [a, b, new(60, 60), new(-60, -60)]);
+        TestData.AcquaintStartPairs(inhabitants.All); // B2937: togetherness needs someone familiar - the start pairs have found each other
         foreach (var inhabitant in inhabitants.All)
         {
             inhabitant.Activity = new Activity("idle", null, inhabitant.Position, 1_000);

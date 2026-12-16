@@ -341,6 +341,13 @@ public sealed class InventionTests : IDisposable
             {
                 inhabitant.Relationships.Remove(other);
             }
+
+            // ... and its start pairs had met at the start (the rule before B2937), which the migration to schema 10 restores
+            // for such a file - so this world stands for one of that build (A3096).
+            foreach (var partner in host.Inhabitants.All.Where(o => o != inhabitant && o.Group == inhabitant.Group))
+            {
+                inhabitant.Met.Add(partner.Id);
+            }
         }
 
         var path = Path.Combine(_directory, "v1.db");
@@ -361,7 +368,9 @@ public sealed class InventionTests : IDisposable
         }
 
         var loaded = StateCodec.Restore(Factory(new ReplayJobPort(new DecisionLog()), new MockDecisionPort()), SaveGameStore.Load(path));
-        Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+        // A B1 build kept no chronicle (its table is dropped above); since B2937 (A3096) the start pairs' first meeting is in the
+        // chronicle of this run, so the chronicle is the one part a schema-1 file cannot carry - every other part loads alike.
+        Assert.Equal(["chronicle"], Simulation.World.DifferentParts(host.World.StateHashes(), loaded.World.StateHashes()));
         Assert.Equal(1, SaveGameStore.VersionOf(path));
     }
 

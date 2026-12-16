@@ -534,6 +534,7 @@ public sealed class CompanyRoutineTests
     private static SimulationHost Island(ulong seed, long ticks = 0)
     {
         var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, seed, new SilentPort(), "de", "start_island");
+        TestData.AcquaintStartPairs(host.Inhabitants.All); // B2937: a familiar partner to seek company with
         host.World.Run(ticks);
         return host;
     }
@@ -551,6 +552,7 @@ public sealed class CompanyRoutineTests
         };
         world.Add(objects).Add(inhabitants);
         inhabitants.SpawnStartInhabitants(world, at);
+        TestData.AcquaintStartPairs(inhabitants.All); // B2937: the routine seeks someone familiar - here the start pairs have found each other
         var events = new List<WorldEvent>();
         inhabitants.Reported += events.Add;
         return (world, inhabitants, events);

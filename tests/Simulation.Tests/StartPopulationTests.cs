@@ -63,10 +63,10 @@ public sealed class StartPopulationTests
         Assert.Equal(100, everyone.Count);
         Assert.Equal(Enumerable.Range(1, 100).Select(n => $"inh-{n:000000}"), everyone.Select(i => i.Id));
 
-        // Fifty pairs, a woman and a man each, who have met each other and nobody else (as the data's pairs).
+        // Fifty pairs, a woman and a man each, who have met nobody yet - not even each other (B2937, A3096).
         Assert.All(everyone.GroupBy(i => i.Group), pair => Assert.Equal(["female", "male"], pair.Select(i => i.Sex)));
         Assert.Equal(Enumerable.Range(1, 50), everyone.Select(i => i.Group).Distinct());
-        Assert.All(everyone, i => Assert.Equal(everyone.Where(o => o.Group == i.Group && o != i).Select(o => o.Id), i.Met));
+        Assert.All(everyone, i => Assert.Empty(i.Met));
         Assert.All(everyone, i => Assert.NotNull(i.Name));
 
         // Everybody stands on a dry cell of its start place's walkable area, nobody on another's cell or on a thing.

@@ -195,6 +195,8 @@ public sealed class InhabitantDiaryTests : IDisposable
     private static SimulationHost Restore(SaveState state)
     {
         var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
-        return StateCodec.Restore(new SimulationHostFactory(Content.Value, settings, new MockDecisionPort(), "de"), state);
+        var loaded = StateCodec.Restore(new SimulationHostFactory(Content.Value, settings, new MockDecisionPort(), "de"), state);
+        loaded.ResendPendingAfterLoad(); // every loader does (GWTL #50680): a question out at the save goes out again (A3096: one is now)
+        return loaded;
     }
 }
