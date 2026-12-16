@@ -127,6 +127,10 @@
       "text": "Sauberkeit"
     },
     {
+      "key": "ui.card.need.comfort",
+      "text": "Bequem"
+    },
+    {
       "key": "ui.card.need.purpose",
       "text": "Sinn"
     },
@@ -1575,6 +1579,10 @@
       "text": "Sauberkeit"
     },
     {
+      "key": "vocab.need.comfort",
+      "text": "Bequemlichkeit"
+    },
+    {
       "key": "vocab.need.purpose",
       "text": "Sinn"
     },
@@ -1693,6 +1701,10 @@
     {
       "key": "vocab.property.hot",
       "text": "Heiß"
+    },
+    {
+      "key": "vocab.property.soft",
+      "text": "Weich"
     },
     {
       "key": "vocab.property.insulating",
@@ -3085,6 +3097,10 @@
     {
       "key": "vocab.felt.dry_in_rain",
       "text": "Trocken im Regen"
+    },
+    {
+      "key": "vocab.sensation.rested_well",
+      "text": "Gut gebettet"
     },
     {
       "key": "vocab.sensation.too_cold",

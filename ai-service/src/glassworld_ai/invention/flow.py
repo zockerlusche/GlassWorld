@@ -133,7 +133,13 @@ def invention_schema(
                 "type": "object",
                 "additionalProperties": False,
                 "required": ["x", "y", "z"],
-                "properties": {"x": axis, "y": axis, "z": axis},
+                # A3072 (L10150): which axis is the height - the builder lays the thing out on the
+                # ground by these axes (builder/plan: y is the height).
+                "properties": {
+                    "x": {**axis, "description": "width in metres"},
+                    "y": {**axis, "description": "HEIGHT in metres (up from the ground)"},
+                    "z": {**axis, "description": "depth in metres"},
+                },
             },
             "steps": {
                 "type": "array",

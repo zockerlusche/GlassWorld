@@ -13,6 +13,90 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class BodyRestPlace
+    {
+
+        /// <summary>
+        /// The actions that rest at a place (vocabulary action).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("actions")]
+        public System.Collections.Generic.ICollection<string> Actions { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        /// <summary>
+        /// Things within this distance make the place.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("radius_cm")]
+        public int RadiusCm { get; set; } = default!;
+
+        /// <summary>
+        /// Each TRUE property found on a thing near counts once with its permille.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("weights")]
+        public System.Collections.Generic.ICollection<BodyRestWeight> Weights { get; set; } = new System.Collections.ObjectModel.Collection<BodyRestWeight>();
+
+        /// <summary>
+        /// Counted when the inhabitant is not wet.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("dry_permille")]
+        public int DryPermille { get; set; } = default!;
+
+        /// <summary>
+        /// Counted when the air feels comfortable to it (its comfort zone).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("in_zone_permille")]
+        public int InZonePermille { get; set; } = default!;
+
+        /// <summary>
+        /// The need the rating fills (vocabulary need).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("comfort_need")]
+        public string ComfortNeed { get; set; } = default!;
+
+        /// <summary>
+        /// What a place rated 1000 adds to that need per hour of rest (less by the rating).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("comfort_per_hour")]
+        public double ComfortPerHour { get; set; } = default!;
+
+        /// <summary>
+        /// The need whose recovery while resting is scaled by factor_by_rating (sleep).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("scales_need")]
+        public string ScalesNeed { get; set; } = default!;
+
+        /// <summary>
+        /// Points [rating permille, factor permille], linear in between: the recovery of scales_need at a place of that rating.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("factor_by_rating")]
+        public System.Collections.Generic.ICollection<System.Collections.Generic.ICollection<double>> FactorByRating { get; set; } = new System.Collections.ObjectModel.Collection<System.Collections.Generic.ICollection<double>>();
+
+        /// <summary>
+        /// From this rating the inhabitant feels sensation_well while it rests.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("well_from_permille")]
+        public int WellFromPermille { get; set; } = default!;
+
+        /// <summary>
+        /// The sensation of resting well (vocabulary sensation), for a mood driver.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("sensation_well")]
+        public string SensationWell { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class BodyRestWeight
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("property")]
+        public string Property { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("permille")]
+        public int Permille { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class BodyStores
     {
 
@@ -502,6 +586,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("experience_every_minutes")]
         public int? ExperienceEveryMinutes { get; set; } = default!;
+
+        /// <summary>
+        /// A1690 (B5 R48): while an inhabitant sleeps or rests, the core rates the place from the TRUE properties of the things near it, whether it lies dry and whether the air is in its comfort zone (weights in permille, at most 1000 together). The rating fills the comfort need, scales the recovery of the need the data name, and from well_from_permille the inhabitant feels the sensation the data name. No rule what is comfortable - the inhabitant only feels it. Absent = places are not rated.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("rest_place")]
+        public BodyRestPlace? RestPlace { get; set; } = default!;
 
         /// <summary>
         /// K4 (B2752): a worn thing with this true property adds warmth to the air its wearer feels (tenths of a degree). Warmth only through the material, never through the function.

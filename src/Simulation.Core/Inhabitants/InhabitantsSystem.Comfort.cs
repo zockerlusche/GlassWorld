@@ -32,6 +32,58 @@ public sealed partial class InhabitantsSystem
     /// </summary>
     public Func<Inhabitant, string, bool>? Feels { get; set; }
 
+    /// <summary>A1690 (B5 R48): how a resting place is rated (body data rest_place); null = places are not rated.</summary>
+    public Contracts.BodyRestPlace? RestPlace { get; set; }
+
+    /// <summary>A1690: how wet an inhabitant is in permille (the body's wetness, set by the host); null = never wet.</summary>
+    public Func<string, int>? WetPermilleOf { get; set; }
+
+    /// <summary>
+    /// A1690 (B5 R48): the rating of the place an inhabitant rests at, 0..1000 - each TRUE property of the data's weights that
+    /// a thing near has (counted once), lying dry, the air in its comfort zone. Asked of the world as it is now (no memory).
+    /// </summary>
+    public int RestRating(World world, Inhabitant inhabitant)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        if (RestPlace is not { } rest)
+        {
+            return 0;
+        }
+
+        var rating = 0;
+        if (rest.Weights.Count > 0 && rest.RadiusCm > 0)
+        {
+            var near = new List<WorldObject>();
+            _objects.Within(inhabitant.Position, rest.RadiusCm / 100.0, near);
+            foreach (var weight in rest.Weights)
+            {
+                if (near.Exists(o => _objects.HeldBy(o.Id) is null && _objects.Catalog.Contains(o.TypeId) && _objects.Catalog.HasProperty(o.TypeId, weight.Property)))
+                {
+                    rating += weight.Permille;
+                }
+            }
+        }
+
+        if ((WetPermilleOf?.Invoke(inhabitant.Id) ?? 0) == 0)
+        {
+            rating += rest.DryPermille;
+        }
+
+        if (string.Equals(ComfortLevelOf(world, inhabitant), "comfortable", StringComparison.Ordinal))
+        {
+            rating += rest.InZonePermille;
+        }
+
+        return Math.Min(1000, rating);
+    }
+
+    /// <summary>A1690: whether the inhabitant rests now at a place rated at least the data's well_from (the sensation rested_well).</summary>
+    public bool RestsWell(World world, Inhabitant inhabitant, string sensation) =>
+        RestPlace is { } rest && string.Equals(sensation, rest.SensationWell, StringComparison.Ordinal)
+        && inhabitant.Activity is { RemainingTicks: not null } a && rest.Actions.Contains(a.Action, StringComparer.Ordinal)
+        && RestRating(world, inhabitant) >= rest.WellFromPermille;
+
     /// <summary>
     /// B3057 (A2812): a factor on the own search for a need (inhabitant id, need), set by the host from the player's
     /// recent help; null = 1. Passed to the brain's scratch like <see cref="Feels"/>.
