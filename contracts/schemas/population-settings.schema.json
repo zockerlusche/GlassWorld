@@ -12,6 +12,19 @@
     "contract_version": {
       "$ref": "common.schema.json#/$defs/ContractVersion"
     },
+    "cap": {
+      "description": "A1390 (B9 R25): the technical limit of inhabitants (Leitbild: 100). At it the core does not offer the actions of cap_withholds (a wish for a child, later arrivals) - so no wish is refused.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "cap_withholds": {
+      "description": "A1390 (B9 R25): actions (vocabulary action) not offered while the population is at the cap.",
+      "type": "array",
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": { "$ref": "common.schema.json#/$defs/VocabId" }
+    },
     "census": {
       "description": "A1343 8c (D957 section 8): the daily census the statistics tab draws - one entry per game day (population, will to live, knowledge, inventions), the last days_kept days. Omitted = no census.",
       "type": "object",

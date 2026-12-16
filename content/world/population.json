@@ -1,4 +1,10 @@
 {
   "contract_version": "0.2",
-  "census": { "days_kept": 365 }
+  "cap": 100,
+  "cap_withholds": [
+    "wish_child"
+  ],
+  "census": {
+    "days_kept": 365
+  }
 }

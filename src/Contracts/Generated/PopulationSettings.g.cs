@@ -23,6 +23,20 @@ namespace GlassWorld.Contracts
         public string ContractVersion { get; set; } = default!;
 
         /// <summary>
+        /// A1390 (B9 R25): the technical limit of inhabitants (Leitbild: 100). At it the core does not offer the actions of cap_withholds (a wish for a child, later arrivals) - so no wish is refused.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("cap")]
+        public int? Cap { get; set; } = default!;
+
+        /// <summary>
+        /// A1390 (B9 R25): actions (vocabulary action) not offered while the population is at the cap.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("cap_withholds")]
+        public System.Collections.Generic.ICollection<string>? CapWithholds { get; set; } = default!;
+
+        /// <summary>
         /// A1343 8c (D957 section 8): the daily census the statistics tab draws - one entry per game day (population, will to live, knowledge, inventions), the last days_kept days. Omitted = no census.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

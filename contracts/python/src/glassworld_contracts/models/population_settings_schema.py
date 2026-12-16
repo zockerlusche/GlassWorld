@@ -7,6 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import common_schema
+
 
 class Census(BaseModel):
     model_config = ConfigDict(
@@ -27,6 +29,17 @@ class PopulationSettings(BaseModel):
     contract_version: Literal['0.2'] = Field(
         ...,
         description='Contract version. Incompatible changes require a new major version and an ADR.',
+    )
+    cap: int | None = Field(
+        None,
+        description='A1390 (B9 R25): the technical limit of inhabitants (Leitbild: 100). At it the core does not offer the actions of cap_withholds (a wish for a child, later arrivals) - so no wish is refused.',
+        ge=1,
+        le=10000,
+    )
+    cap_withholds: list[common_schema.VocabId] | None = Field(
+        None,
+        description='A1390 (B9 R25): actions (vocabulary action) not offered while the population is at the cap.',
+        max_length=8,
     )
     census: Census | None = Field(
         None,

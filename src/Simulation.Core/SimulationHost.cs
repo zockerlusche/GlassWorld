@@ -930,6 +930,16 @@ public sealed class SimulationHost
             agingSystem = aging;
             decisions.ActionAllowed = aging.Allows;
         }
+
+        // A1390 (B9 R7, R25): the family frame - romantic actions only between those who may court and are not close kin,
+        // a wish for a child not offered at the population cap.
+        if (content.Family is { } familyData)
+        {
+            var family = new Family.FamilyRules(familyData, content.Population, new Family.FirstGenerationView(inhabitants, world.Calendar.TicksPerDay));
+            var stageAllows = decisions.ActionAllowed;
+            decisions.ActionAllowed = (who, action) => stageAllows?.Invoke(who, action) != false && family.MayOffer(who, action, inhabitants.All.Count());
+            decisions.Refusal = family.RefusalOf;
+        }
         // A1816 (D1203 v3 layer 2): the body's stores - only with the switch on; off, the world and its hashes stay as they were.
         StoresSystem? stores = null;
         ConditionsSystem? conditions = null;
