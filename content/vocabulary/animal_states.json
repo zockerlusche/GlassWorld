@@ -1,0 +1,14 @@
+{
+  "contract_version": "0.2",
+  "kind": "animal_state",
+  "entries": [
+    {
+      "id": "calm",
+      "description": "The animal is calm where it is: it grazes, sniffs or stands."
+    },
+    {
+      "id": "moving_away",
+      "description": "The animal moves away from someone: it wants distance and is left alone."
+    }
+  ]
+}

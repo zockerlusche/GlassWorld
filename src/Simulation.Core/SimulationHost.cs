@@ -655,6 +655,10 @@ public sealed class SimulationHost
         if (creatures is not null)
         {
             creatures.Pushed = inhabitants.Report; // A2805: the body's complaints may take a push up (on_events)
+            var seenBy = creatures;
+            decisions.AnimalsWithin = (at, radius) => [.. seenBy.All // A2805 PR3: what the asker sees goes into its request
+                .Select(c => (c.Id, c.Species, At: seenBy.PositionOf(c), c.Fleeing))
+                .Where(c => Math.Sqrt(((c.At.X - at.X) * (c.At.X - at.X)) + ((c.At.Z - at.Z) * (c.At.Z - at.Z))) <= radius)];
         }
         fire.Caught = (w, thing, burning) =>
         {

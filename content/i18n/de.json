@@ -3275,6 +3275,14 @@
       "text": "Mittelgroß"
     },
     {
+      "key": "vocab.animal_state.calm",
+      "text": "Ruhig"
+    },
+    {
+      "key": "vocab.animal_state.moving_away",
+      "text": "Weicht aus"
+    },
+    {
       "key": "vocab.vital.air",
       "text": "Luft"
     },

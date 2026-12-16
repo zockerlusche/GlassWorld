@@ -225,5 +225,9 @@ namespace GlassWorld.Contracts
         Life_stage = 31,
 
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("animal_state")]
+        Animal_state = 32,
+
+
     }
 }
