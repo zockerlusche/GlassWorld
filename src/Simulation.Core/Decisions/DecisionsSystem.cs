@@ -1779,6 +1779,10 @@ public sealed partial class DecisionsSystem : IWorldSystem
                         Called = i.Name is { } name && inhabitant.KnownNames.Contains(i.Id) ? new CalledAs { Name = name, Label = null } : null,
                         LifeStage = i.LifeStage,
                     })],
+
+                // A1691 (B5 R34/R35): what shows only as an outline beyond its sight, and where it last saw the others.
+                Outlines = Outlines(world, inhabitant),
+                RememberedInhabitants = Remembered(world, inhabitant, others),
             },
             Options = [.. options.Select(o => new Option
             {
@@ -1788,6 +1792,142 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 Partners = partners is not null && partners.TryGetValue(o.OptionId, out var with) ? [.. with.Order(StringComparer.Ordinal)] : [],
                 Topic = TopicOf(inhabitant, o.Action, o.TargetId),
             })],
+        };
+    }
+
+    /// <summary>A1691 (B5 R34): the perception data (set by the host); null = no outlines and no last-seen places are told.</summary>
+    public Contracts.PerceptionSettings? Perception { get; set; }
+
+    /// <summary>
+    /// A1691 (B5 R34): things of a size class and other inhabitants beyond the asker's sight but within its far range -
+    /// size, one of eight directions, a rounded distance, never a type; nearest first, at most the data's number. Null without data.
+    /// </summary>
+    private List<PerceivedOutline>? Outlines(World world, Inhabitant inhabitant)
+    {
+        if (Perception is not { } data || data.MaxOutlines <= 0)
+        {
+            return null;
+        }
+
+        var sight = _inhabitants.SightRadiusMAt(inhabitant.Position);
+        var far = new Behaviour.Curve(data.FarBySight).At(sight);
+        if (far <= sight)
+        {
+            return null;
+        }
+
+        var found = new List<(double Distance, string Size, Position At, string Id)>();
+        var near = new List<WorldObject>();
+        _objects.Within(inhabitant.Position, far, near);
+        foreach (var thing in near)
+        {
+            var distance = Distance(inhabitant.Position, thing.Position);
+            if (distance > sight && distance <= far && _objects.HeldBy(thing.Id) is null && SizeOf(data, thing.TypeId) is { } size)
+            {
+                found.Add((distance, size, thing.Position, thing.Id));
+            }
+        }
+
+        foreach (var other in _inhabitants.Ordered)
+        {
+            var distance = Distance(inhabitant.Position, other.Position);
+            if (!ReferenceEquals(other, inhabitant) && distance > sight && distance <= far)
+            {
+                found.Add((distance, data.InhabitantSize, other.Position, other.Id));
+            }
+        }
+
+        return [.. found.OrderBy(f => f.Distance).ThenBy(f => f.Id, StringComparer.Ordinal).Take(data.MaxOutlines)
+            .Select(f => new PerceivedOutline
+            {
+                Size = f.Size,
+                Direction = DirectionOf(inhabitant.Position, f.At),
+                DistanceM = Math.Round(f.Distance / data.RoundToM, MidpointRounding.AwayFromZero) * data.RoundToM,
+            })];
+    }
+
+    /// <summary>A1691: the size class of a type by its params (the data's first fitting entry), or null for a small thing.</summary>
+    private string? SizeOf(Contracts.PerceptionSettings data, string typeId)
+    {
+        var root = Content?.Contains(typeId) == true ? Content.Params(typeId) : null;
+        if (root is null)
+        {
+            return null;
+        }
+
+        foreach (var size in data.Sizes)
+        {
+            if ((size.FromHeightCm is { } height && root.ShadeHeightCm >= height) || (size.FromRadiusCm is { } radius && root.ObstacleRadiusCm >= radius))
+            {
+                return size.Size;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>A1691: the object catalog of the content (types and their params), set by the host; null = no params known.</summary>
+    public Objects.ObjectCatalog? Content { get; set; }
+
+    /// <summary>
+    /// A1691 (B5 R35): the other inhabitants out of sight that the asker saw before - how many whole hours ago and in which
+    /// direction from here. Null without data or when there is none.
+    /// </summary>
+    private List<RememberedInhabitant>? Remembered(World world, Inhabitant inhabitant, IReadOnlyList<Inhabitant> inSight)
+    {
+        if (Perception is null || inhabitant.LastSeen.Count == 0)
+        {
+            return null;
+        }
+
+        var ticksPerHour = Math.Max(1, world.Calendar.Settings.TicksPerHour);
+        var list = inhabitant.LastSeen
+            .Where(s => !inSight.Any(i => i.Id == s.Key))
+            .OrderBy(s => s.Key, StringComparer.Ordinal)
+            .Take(32)
+            .Select(s => new RememberedInhabitant
+            {
+                Id = s.Key,
+                HoursAgo = (int)Math.Min(1_000_000, (world.Tick - s.Value.Tick) / ticksPerHour),
+                Direction = DirectionOf(inhabitant.Position, s.Value.Position),
+            })
+            .ToList();
+        return list.Count > 0 ? list : null;
+    }
+
+    /// <summary>
+    /// A1691: one of the eight map directions (vocabulary direction) from one place to another: east is +X, north is -Z (the map
+    /// as it is drawn); the inhabitants know no compass, the words only tell outlines apart (GW2 #22472).
+    /// </summary>
+    private static string DirectionOf(Position from, Position to)
+    {
+        var dx = to.X - from.X;
+        var north = from.Z - to.Z;
+        if (Math.Abs(dx) < 1e-9 && Math.Abs(north) < 1e-9)
+        {
+            return "north";
+        }
+
+        // Eight sectors of 45 degrees by the slope, without trigonometry (banned in the core): tan(22.5) ~ 0.4142.
+        const double Tan22 = 0.41421356237;
+        var ax = Math.Abs(dx);
+        var an = Math.Abs(north);
+        if (an >= ax / Tan22)
+        {
+            return north > 0 ? "north" : "south";
+        }
+
+        if (ax >= an / Tan22)
+        {
+            return dx > 0 ? "east" : "west";
+        }
+
+        return (north > 0, dx > 0) switch
+        {
+            (true, true) => "northeast",
+            (true, false) => "northwest",
+            (false, true) => "southeast",
+            _ => "southwest",
         };
     }
 
