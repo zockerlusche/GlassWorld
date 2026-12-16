@@ -74,6 +74,24 @@
       "footprint_width_m": 0.35
     },
     {
+      "id": "cradle", "reach": "low",
+      "types": [
+        "cradle"
+      ],
+      "shape": "log",
+      "colors": [
+        "driftwood",
+        "straw"
+      ],
+      "size_m": 0.7,
+      "size_jitter": 0.05,
+      "lift_m": 0.0,
+      "rest": "centre",
+      "align": "ground",
+      "footprint_m": 0.7,
+      "footprint_width_m": 0.4
+    },
+    {
       "id": "tree_stump", "reach": "low",
       "types": [
         "tree_stump"
