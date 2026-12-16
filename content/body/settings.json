@@ -564,7 +564,8 @@
       }
     ],
     "wet": "wet",
-    "kept_dry": "dry_in_rain"
+    "kept_dry": "dry_in_rain",
+    "rested_well": "slept_well"
   },
   "wind": {
     "cool_tenth_c": 40,

@@ -62,6 +62,27 @@ public sealed class InventionTests : IDisposable
     }
 
     [Fact]
+    public void AComfortLowForLongBecomesAWishLikeAnyOtherLack()
+    {
+        // A3083 (B5 R48 rest, GWTL #50848): resting badly for long is a lack like any other - the trigger looks at every
+        // need, comfort among them; what would help is the inventor's idea, never the core's.
+        var port = new ScriptedJobPort(Keep);
+        var host = World(port, 11);
+        var inhabitant = host.Inhabitants.All.Single();
+        inhabitant.Needs[Need] = 1.0;
+        inhabitant.Needs["comfort"] = 0.0;
+        var limit = (Content.Value.Inventions.Settings.Trigger.HoursBelow + 2) * host.World.Calendar.Settings.TicksPerHour;
+        for (var i = 0; i < limit && !port.Submitted.Any(j => j.Kind == JobKind.Invention); i++)
+        {
+            host.World.Step();
+        }
+
+        var job = port.Submitted.FirstOrDefault(j => j.Kind == JobKind.Invention);
+        Assert.True(job is not null, "jobs: " + string.Join(", ", port.Submitted.Select(j => j.Kind)));
+        Assert.Equal("comfort", job!.Payload.Invention!.Want);
+    }
+
+    [Fact]
     public void WithoutALackARipeIdeaWhoseRootsItStillBelievesBecomesAWishOnce()
     {
         // B2687 step 2 (R28): nothing lacks, but an own idea grew ripe - it becomes the wish (trigger idea) with the
