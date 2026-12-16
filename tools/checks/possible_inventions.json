@@ -192,20 +192,6 @@
       "reason": "base sound 'a wooden door creaking open' - as above"
     },
     {
-      "path": "prompts/guard/invention.v4.toml",
-      "word": "axe",
-      "status": "open",
-      "owner": "GW2",
-      "reason": "'a hand axe, a knife, a scraper' as allowed tool examples - removed in guard v6 (B2732); released v4 is not edited"
-    },
-    {
-      "path": "prompts/guard/invention.v4.toml",
-      "word": "knife",
-      "status": "open",
-      "owner": "GW2",
-      "reason": "as above"
-    },
-    {
       "path": "prompts/builder/plan.v2.toml",
       "word": "lid",
       "status": "open",
