@@ -34,7 +34,18 @@
         "id": { "$ref": "common.schema.json#/$defs/VocabId" },
         "decay_per_hour": { "type": "number", "minimum": 0, "maximum": 1 },
         "neglect_below": { "description": "Below this value the need counts as neglected (will to live).", "type": "number", "minimum": 0, "maximum": 1 },
-        "decay_when": { "$ref": "#/$defs/NeedDecayWhen" }
+        "decay_when": { "$ref": "#/$defs/NeedDecayWhen" },
+        "rises_in_rain": { "$ref": "#/$defs/NeedRisesInRain" }
+      }
+    },
+    "NeedRisesInRain": {
+      "description": "A1690 (B5 R40): while it rains or snows where the inhabitant stands and nothing shelters it, the need rises by per_hour - but only up to up_to (rain cleans only partly). Absent = the rain does nothing to it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["per_hour", "up_to"],
+      "properties": {
+        "per_hour": { "type": "number", "minimum": 0, "maximum": 1 },
+        "up_to": { "type": "number", "minimum": 0, "maximum": 1 }
       }
     },
     "NeedDecayWhen": {

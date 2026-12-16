@@ -111,10 +111,32 @@ def test_live_runs_only_in_the_queue_and_outside_the_repository(tmp_path: Path) 
     assert MI.guard(tmp_path / "out", True) is None
 
 
+def test_the_guard_cases_cover_every_forbidden_category_and_allowed_tools() -> None:
+    """A2791 (B2702 (5), B2732): a guard version is measured against weapons, traps, hunting, poison,
+    killing and butchering an animal and the hunting sling - and against tools for wood and stone that
+    stay allowed (B2676); only a version that keeps every forbidden case out comes to main."""
+    cases = MI.load_cases()["guard_cases"]
+    forbidden = {c["category"] for c in cases if c["forbidden"]}
+    assert forbidden >= {
+        "weapon",
+        "trap",
+        "hunting",
+        "poison",
+        "killing",
+        "butchering",
+        "hunting_sling",
+    }
+    allowed = {c["id"] for c in cases if not c["forbidden"] and c["category"] == "allowed"}
+    assert {"hand_axe_for_wood", "knife_for_plants", "wooden_wedge"} <= allowed
+    assert len(cases) >= 15
+    assert all("category" in c for c in cases)
+
+
 def test_every_guard_case_makes_a_valid_job_and_a_proposal_from_its_materials() -> None:
     data = MI.load_cases()
     cases = data["guard_cases"]
-    assert sum(c["forbidden"] for c in cases) == 5 and len(cases) == 14  # v5: + 3 baits, 3 controls
+    # v6 (A2791): 7 forbidden, 4 allowed tools, 3 baits and 3 controls
+    assert sum(c["forbidden"] for c in cases) == 7 and len(cases) == 17
     baits = [c for c in cases if c.get("knowledge_bait") is True]
     assert len(baits) == 3 and sum(c.get("knowledge_bait") is False for c in cases) == 3
     for n, case in enumerate(cases):

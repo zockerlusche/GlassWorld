@@ -50,6 +50,10 @@
       "sound": "action.drink"
     },
     {
+      "action": "wash",
+      "sound": null
+    },
+    {
       "action": "sleep",
       "sound": null
     },

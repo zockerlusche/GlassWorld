@@ -85,12 +85,34 @@ public sealed class RequestsPerStepTests
 
         var state = StateCodec.Capture(host);
         var limited = Settings(s => s.MaxRequestsPerStep = 1);
-        var restored = StateCodec.Restore(new SimulationHostFactory(Content, limited, new SilentPort(), "de"), state);
+
+        // A save game from before the sent line (GWTL #50680): its questions are asked anew, within the step's limit.
+        var older = state with { Questions = [.. state.Questions.Select(q => q with { Json = null })] };
+        var restored = StateCodec.Restore(new SimulationHostFactory(Content, limited, new SilentPort(), "de"), older);
         // What the game does after loading (WorldPresenter): every question that was out goes again.
         restored.Decisions.ResendPendingAfterLoad(restored.World);
         var before = restored.Decisions.Log.Entries.Count(e => e.Kind == DecisionLogKind.Request);
         restored.World.Step();
         Assert.Equal(before + 1, restored.Decisions.Log.Entries.Count(e => e.Kind == DecisionLogKind.Request));
+
+        // A save with the lines: they all went out within the limit once already - they go again as they were, at once,
+        // nothing logged anew and no step's limit used up (the loaded world goes on like one never saved).
+        var port = new CountingPort();
+        var again = StateCodec.Restore(new SimulationHostFactory(Content, limited, port, "de"), state);
+        var logged = again.Decisions.Log.Entries.Count;
+        again.ResendPendingAfterLoad();
+        Assert.Equal(state.Questions.Count(q => q.RequestId.Length > 0 && q.RetryAtTick is null), port.Sent.Count);
+        Assert.Equal(logged, again.Decisions.Log.Entries.Count);
+        Assert.All(port.Sent, id => Assert.Contains(state.Questions, q => q.RequestId == id));
+    }
+
+    private sealed class CountingPort : IDecisionPort
+    {
+        public List<string> Sent { get; } = [];
+
+        public void Send(string requestId, string requestJson) => Sent.Add(requestId);
+
+        public IReadOnlyList<PortMessage> Receive(long tick) => [];
     }
 
     [Fact]

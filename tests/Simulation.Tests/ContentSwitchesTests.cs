@@ -71,6 +71,7 @@ public sealed class ContentSwitchesTests
             var loaded = StateCodec.Restore(Factory(), SaveGameStore.Load(path));
             Assert.NotNull(loaded.Stores);
             Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+            loaded.ResendPendingAfterLoad(); // every loader does (GWTL #50680): what was out goes out again as it was
             host.World.Run(60);
             loaded.World.Run(60);
             Assert.Equal(host.World.StateHash(), loaded.World.StateHash());

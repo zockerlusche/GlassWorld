@@ -11,6 +11,7 @@
     { "id": "drop", "description": "Put down a carried object.", "target": "object" },
     { "id": "eat", "description": "Eat an object.", "target": "object" },
     { "id": "drink", "description": "Drink from an object or water source.", "target": "object" },
+    { "id": "wash", "description": "Wash oneself with water from an object or water source.", "target": "object" },
     { "id": "sleep", "description": "Lie down and sleep to restore energy.", "target": "none" },
     { "id": "approach", "description": "Walk towards another inhabitant.", "target": "inhabitant" },
     { "id": "talk_to", "spoken": true, "description": "Start a conversation with another inhabitant.", "target": "inhabitant" },

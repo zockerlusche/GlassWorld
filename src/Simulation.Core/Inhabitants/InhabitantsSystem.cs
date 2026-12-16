@@ -1286,6 +1286,13 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 }
 
                 inhabitant.Needs[need.Id] = Math.Clamp(value - PerTick(need.DecayPerHour * NeedFactor(inhabitant, need.Id)), 0.0, 1.0);
+
+                // A1690 (B5 R40): out in the rain, unsheltered, the need rises - only up to the data's up_to.
+                if (need.RisesInRain is { } rain && inhabitant.Needs[need.Id] < rain.UpTo
+                    && AirAt?.Invoke(world, inhabitant.Position) is { Precipitation: true } && Sheltered?.Invoke(inhabitant) != true)
+                {
+                    inhabitant.Needs[need.Id] = Math.Min(rain.UpTo, inhabitant.Needs[need.Id] + PerTick(rain.PerHour));
+                }
             }
         }
 

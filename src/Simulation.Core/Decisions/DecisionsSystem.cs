@@ -19,7 +19,10 @@ namespace GlassWorld.Simulation.Decisions;
 /// <param name="Options">Options offered (option id → action, target), to check the answer against.</param>
 /// <param name="RetryAtTick">After a retryable error: tick at which the question is sent again (B2487).</param>
 /// <param name="Partners">Option id → the things that option uses together with its target (combine, B2687); null when no option has any.</param>
-public sealed record OpenQuestion(string Id, string InhabitantId, string Kind, string Subject, string RequestId, long AskedTick, IReadOnlyList<(string OptionId, string Action, string? TargetId)> Options, long? RetryAtTick = null, IReadOnlyDictionary<string, IReadOnlyList<string>>? Partners = null)
+/// <param name="Json">GWTL #50680 (D3723 B10 equation b, like A3066 for the night jobs): the request line as it was sent - after
+/// loading it goes out again as it was (same request id, same content), so the loaded world goes on like one never saved.
+/// Not hashed: it follows from the hashed state at its tick. Null for a question never sent and in save games from before.</param>
+public sealed record OpenQuestion(string Id, string InhabitantId, string Kind, string Subject, string RequestId, long AskedTick, IReadOnlyList<(string OptionId, string Action, string? TargetId)> Options, long? RetryAtTick = null, IReadOnlyDictionary<string, IReadOnlyList<string>>? Partners = null, string? Json = null)
 {
     /// <summary>The things an option uses together with its target (combine, B2687); empty for all others.</summary>
     public IReadOnlyList<string> PartnersOf(string optionId) =>
@@ -384,16 +387,28 @@ public sealed partial class DecisionsSystem : IWorldSystem
     }
 
     /// <summary>
-    /// After loading with a live decider: questions whose request went to the previous process will never
-    /// be answered, so they are sent again at the next tick (B2487). Not used for hash comparisons.
+    /// After loading: questions whose request went to the previous process never reach the new port by themselves.
+    /// GWTL #50680 (D3723 B10 equation b, as A3066 for the night jobs): each goes out again as it was sent - the same
+    /// request id and line, in the order they first went out, before the first step, nothing logged again, its tick
+    /// and deadline as they were - so the loaded world goes on like one that was never saved (the AI service takes the
+    /// same id with the same content again). A question of a save game from before, which kept no line, is sent anew
+    /// at the next tick as before (B2487).
     /// </summary>
     public void ResendPendingAfterLoad(World world)
     {
         ArgumentNullException.ThrowIfNull(world);
         // A question that waits for the night was never sent: nothing to send again.
-        foreach (var question in _open.Values.Where(q => q.RetryAtTick is null && q.RequestId.Length > 0).ToList())
+        foreach (var question in _open.Values.Where(q => q.RetryAtTick is null && q.RequestId.Length > 0)
+            .OrderBy(q => q.AskedTick).ThenBy(q => q.Id, StringComparer.Ordinal).ToList())
         {
-            SetOpen(question with { RetryAtTick = world.Tick });
+            if (question.Json is { } json)
+            {
+                _port.Send(question.RequestId, json);
+            }
+            else
+            {
+                SetOpen(question with { RetryAtTick = world.Tick });
+            }
         }
     }
 
@@ -1372,7 +1387,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
         Log.Add(new DecisionLogEntry(DecisionLogKind.Request, requestId, world.Tick, json, null));
         _port.Send(requestId, json);
         probe?.Leave(PartRequest);
-        return new OpenQuestion(questionId, inhabitant.Id, kind, subject, requestId, world.Tick, options, Partners: partners);
+        return new OpenQuestion(questionId, inhabitant.Id, kind, subject, requestId, world.Tick, options, Partners: partners, Json: json);
     }
 
     /// <summary>Sends a question again after a retryable error, with the current state and a new request id.</summary>
