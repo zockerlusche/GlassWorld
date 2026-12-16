@@ -71,6 +71,7 @@ public sealed class CreatureMotion(LookCreatures look)
                     MoveS = _look.MoveS,
                     AppearedAt = seconds,
                     Young = young,
+                    Yaw = StartYaw(c.Id),
                 };
                 continue;
             }
@@ -116,6 +117,18 @@ public sealed class CreatureMotion(LookCreatures look)
         }
 
         return shown;
+    }
+
+    /// <summary>A fixed facing for a new animal from its id (review GW1 #51141: not all looking the same way), FNV-1a.</summary>
+    private static double StartYaw(string id)
+    {
+        var hash = 2166136261u;
+        foreach (var ch in id)
+        {
+            hash = unchecked((hash ^ ch) * 16777619u);
+        }
+
+        return hash % 360 * Math.PI / 180;
     }
 
     private static (double X, double Z) Where(Tracked t, double seconds)

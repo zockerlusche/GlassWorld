@@ -96,7 +96,6 @@ public sealed record InhabitantSnapshot(
     public double NeglectHours { get; init; }
 }
 
-/// <summary>Read-only picture of the world at one tick.</summary>
 /// <summary>A2805 PR4: one single animal as the presentation sees it (a copy, R15a).</summary>
 /// <param name="Id">Core id (cre-...).</param>
 /// <param name="Species">Species.</param>
@@ -105,6 +104,7 @@ public sealed record InhabitantSnapshot(
 /// <param name="AgeDays">How old it is, in whole game days.</param>
 public sealed record CreatureSnapshot(string Id, string Species, Position Position, bool Fleeing, long AgeDays);
 
+/// <summary>Read-only picture of the world at one tick.</summary>
 /// <param name="Time">World time.</param>
 /// <param name="Inhabitants">Inhabitants in id order.</param>
 /// <param name="Objects">Objects in id order.</param>
