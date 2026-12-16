@@ -131,6 +131,9 @@ def test_the_long_run_runs_every_seed_and_ends_red_with_seed_and_reason(
         return 0  # the build step is not run here
 
     monkeypatch.setattr(check, "build_headless", built)
+    monkeypatch.setattr(
+        check, "known_violations", dict
+    )  # no known violation: the fake traces break none
     out = io.StringIO()
     assert check.run_long((1, 7), 32, out, fake) == 1
     lines: list[str] = out.getvalue().strip().splitlines()
@@ -172,14 +175,31 @@ def test_a_long_run_whose_replay_ends_elsewhere_is_red() -> None:
     assert check.replay_reason(GREEN_RUN, "") == "replay: no REPLAY line"
 
 
-def test_a_long_run_whose_trace_breaks_an_invariant_is_red() -> None:
-    """A2843 PR 5 (D3723 B10 point 5): invariants.json on a long run's trace; n/a passes."""
+def test_a_long_run_breaking_an_unknown_invariant_is_red_a_known_one_is_reported() -> None:
+    """A2843 PR 5 (D3723 B10 point 5, GWTL #50661): invariants.json on a long run's trace;
+    a known violation (with its task) is reported, an unknown one is red."""
     check = _check()
-    assert check.invariants_reason(0, "inv01 ok\ninv02 n/a") is None
-    assert check.invariants_reason(1, "inv01 ok\nFAIL  inv14 idle 45 min\nFAIL  inv05 x") == (
-        "invariants: inv05, inv14 FAIL"
-    )
+    known = {"inv05": "A1816", "inv18": "A3067"}
+    assert check.invariants_failed(0, "inv01 ok\ninv02 n/a") == set()
+    failed = check.invariants_failed(1, "inv01 ok\nFAIL  inv14 idle 45 min\nFAIL  inv05 x")
+    assert failed == {"inv05", "inv14"}
+    assert check.invariants_failed(2, "boom") == {"exit 2"}
+    assert check.invariants_reason(failed, known) == "invariants: inv14 FAIL"
+    assert check.invariants_reason({"inv05", "inv18"}, known) is None
+    assert check.known_note({"inv05", "inv18", "inv14"}, known) == "inv05 (A1816); inv18 (A3067)"
     assert check.invariants_command("t")[-2:] == ["tools/effect_map/invariants.py", "t"]
+
+
+def test_a_known_violation_that_no_long_run_breaks_any_more_must_leave_the_list() -> None:
+    """GWTL #50661: the list only shrinks - healed in every run means red until it is taken out."""
+    check = _check()
+    known = {"inv05": "A1816", "inv18": "A3067"}
+    assert check.healed_reasons([{"inv05", "inv18"}, {"inv05"}], known) == []
+    healed = check.healed_reasons([{"inv05"}, {"inv05"}], known)
+    assert len(healed) == 1 and healed[0].startswith("inv18 holds in every run - A3067 healed it")
+    assert check.healed_reasons([], known) == []
+    shipped = check.known_violations()
+    assert shipped and all(t.startswith("A") for t in shipped.values())
 
 
 def test_lang_lists_its_runs_and_refuses_bad_options(capsys: pytest.CaptureFixture[str]) -> None:

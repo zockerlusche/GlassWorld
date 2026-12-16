@@ -23,6 +23,7 @@ The steps mirror .github/workflows/ci.yml; change them together with it.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -284,12 +285,47 @@ def invariants_command(trace: str) -> list[str]:
     return [_python(), "tools/effect_map/invariants.py", trace]
 
 
-def invariants_reason(code: int, output: str) -> str | None:
-    """None if no invariant failed (n/a does not fail), else the failed ones."""
-    if code == 0:
-        return None
-    failed = sorted({m.group(1) for m in re.finditer(r"FAIL\s+(inv\d+)", output)})
-    return f"invariants: {', '.join(failed) or f'exit {code}'} FAIL"
+KNOWN_VIOLATIONS = ROOT / "tools" / "effect_map" / "known_violations.json"
+
+
+def known_violations(path: Path = KNOWN_VIOLATIONS) -> dict[str, str]:
+    """Invariant id to the open task that heals it (GWTL #50661); empty without the file."""
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {str(k): str(v) for k, v in data["violations"].items()}
+
+
+def invariants_failed(code: int, output: str) -> set[str]:
+    """The invariants a trace breaks (n/a passes); an exit naming none counts as 'exit N'."""
+    failed = {m.group(1) for m in re.finditer(r"FAIL\s+(inv\d+)", output)}
+    return failed or ({f"exit {code}"} if code != 0 else set())
+
+
+def invariants_reason(failed: set[str], known: dict[str, str]) -> str | None:
+    """None if every broken invariant is a known violation, else the unknown ones."""
+    unknown = sorted(failed - known.keys())
+    return f"invariants: {', '.join(unknown)} FAIL" if unknown else None
+
+
+def known_note(failed: set[str], known: dict[str, str]) -> str:
+    """The known violations of a run, by task - reported so their course stays visible."""
+    by_task: dict[str, list[str]] = {}
+    for ident in sorted(failed & known.keys()):
+        by_task.setdefault(known[ident], []).append(ident)
+    return "; ".join(f"{', '.join(ids)} ({task})" for task, ids in sorted(by_task.items()))
+
+
+def healed_reasons(runs: list[set[str]], known: dict[str, str]) -> list[str]:
+    """A known violation that no run broke is healed: it has to leave the list (it only shrinks)."""
+    if not runs:
+        return []
+    broken = set().union(*runs)
+    return [
+        f"{ident} holds in every run - {task} healed it: take it out of {KNOWN_VIOLATIONS.name}"
+        for ident, task in sorted(known.items())
+        if ident not in broken
+    ]
 
 
 def long_reason(output: str, code: int) -> str:
@@ -339,6 +375,8 @@ def run_long(
 
     call = runner or default
     red: list[str] = []
+    known = known_violations()
+    violations: list[set[str]] = []
     with tempfile.TemporaryDirectory(prefix="gw-lang-") as folder:
         for planned in long_runs(seeds):
             switched = f", {' '.join(planned.switches)}" if planned.switches else ""
@@ -360,11 +398,15 @@ def run_long(
             if reason is None:
                 replayed = call(replay_command(save))
                 reason = replay_reason(output, (replayed.stdout or "") + (replayed.stderr or ""))
+            note = ""
             if reason is None:
                 checked = call(invariants_command(trace))
-                reason = invariants_reason(
+                failed = invariants_failed(
                     checked.returncode, (checked.stdout or "") + (checked.stderr or "")
                 )
+                violations.append(failed)
+                reason = invariants_reason(failed, known)
+                note = known_note(failed, known)
             seconds = time.monotonic() - run_started
             if reason is None:
                 neglect = next(
@@ -375,11 +417,14 @@ def run_long(
                     file=out,
                     flush=True,
                 )
+                if note:
+                    print(f"     known violations: {note}", file=out, flush=True)
             else:
                 print(
                     f"LANG seed={planned.name} FAIL ({seconds:.0f}s) {reason}", file=out, flush=True
                 )
                 red.append(f"seed {planned.name} ({reason})")
+    red += healed_reasons(violations, known)
     total = time.monotonic() - started
     if red:
         print(f"CHECK_RED lang: {'; '.join(red)} ({total:.0f}s)", file=out, flush=True)
