@@ -420,9 +420,10 @@ internal sealed class RunCommand
         var people = host.Inhabitants.All.ToList();
         var felt = people.Select(i => host.Inhabitants.FeltTenthC(world, i)).OfType<int>().ToList();
         var warmth = people.Where(i => i.Needs.ContainsKey("warmth")).Select(i => i.Needs["warmth"]).DefaultIfEmpty(double.NaN).Min();
+        var clean = people.Where(i => i.Needs.ContainsKey("cleanliness")).Select(i => i.Needs["cleanliness"]).DefaultIfEmpty(double.NaN).Min();
         var feltText = felt.Count == 0 ? "-" : string.Create(CultureInfo.InvariantCulture, $"{felt.Min() / 10.0:F1}/{felt.Average() / 10.0:F1} C");
         var ice = host.Nature?.IceOnStillWater(world.Tick) == true ? "ice" : "open";
-        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"      b5 season {world.Now.SeasonId}  felt min/mean {feltText}  warmth min {warmth:F2}  still water {ice}"));
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"      b5 season {world.Now.SeasonId}  felt min/mean {feltText}  warmth min {warmth:F2}  cleanliness min {clean:F2}  still water {ice}"));
 
         var complaints = host.Conditions is { } conditions
             ? people.SelectMany(i => conditions.Felt(i.Id).Select(c => i.Id + ":" + c.Condition)).ToList()

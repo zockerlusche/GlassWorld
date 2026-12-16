@@ -8,7 +8,8 @@
     { "id": "safety", "decay_per_hour": 0.0, "neglect_below": 0.1, "decay_when": { "per_hour": 0.02, "recover_per_hour": 0.02, "day_phases": ["night"], "alone_m": 10, "unsheltered": true } },
     { "id": "company", "decay_per_hour": 0.01, "neglect_below": 0.0 },
     { "id": "fun", "decay_per_hour": 0.02, "neglect_below": 0.0 },
-    { "id": "purpose", "decay_per_hour": 0.005, "neglect_below": 0.0 }
+    { "id": "purpose", "decay_per_hour": 0.005, "neglect_below": 0.0 },
+    { "id": "cleanliness", "decay_per_hour": 0.004, "neglect_below": 0.0, "rises_in_rain": { "per_hour": 0.05, "up_to": 0.6 } }
   ],
   "skills": [
     { "id": "building", "start_level_min": 0, "start_level_max": 0.2 },

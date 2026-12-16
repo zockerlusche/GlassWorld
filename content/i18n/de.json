@@ -123,6 +123,10 @@
       "text": "Spaß"
     },
     {
+      "key": "ui.card.need.cleanliness",
+      "text": "Sauberkeit"
+    },
+    {
       "key": "ui.card.need.purpose",
       "text": "Sinn"
     },
@@ -1323,6 +1327,10 @@
       "text": "Kombinieren"
     },
     {
+      "key": "vocab.action.wash",
+      "text": "waschen"
+    },
+    {
       "key": "vocab.action.drink",
       "text": "Trinken"
     },
@@ -1561,6 +1569,10 @@
     {
       "key": "vocab.need.hunger",
       "text": "Hunger"
+    },
+    {
+      "key": "vocab.need.cleanliness",
+      "text": "Sauberkeit"
     },
     {
       "key": "vocab.need.purpose",

@@ -374,7 +374,8 @@ public static class StateCodec
                 saved.Sex,
                 saved.Group,
                 saved.Position,
-                new Dictionary<string, double>(saved.Needs, StringComparer.Ordinal),
+                // A1690 (B5 R25): a need the save does not know yet (cleanliness) starts full, as in a new world.
+                WithNewNeeds(saved.Needs, host.Content.InhabitantModel),
                 new Dictionary<string, double>(saved.Moods, StringComparer.Ordinal),
                 // A2049: a trait the model no longer has (diligence, B2873 E6: gone into drive) is left behind on load.
                 saved.Traits.Where(t => host.Content.InhabitantModel.Start.Traits.Any(r => r.Id == t.Key)).ToDictionary(t => t.Key, t => t.Value, StringComparer.Ordinal),
@@ -518,6 +519,18 @@ public static class StateCodec
         host.NightQueue.Restore(state.NightQueue);
         host.UseLoggedPlayerSettings();
         return host;
+    }
+
+    /// <summary>A1690 (B5 R25): the saved needs, with every need of the model the save does not know added full.</summary>
+    private static Dictionary<string, double> WithNewNeeds(IReadOnlyDictionary<string, double> saved, Contracts.InhabitantModel model)
+    {
+        var needs = new Dictionary<string, double>(saved, StringComparer.Ordinal);
+        foreach (var need in model.Needs)
+        {
+            needs.TryAdd(need.Id, 1.0);
+        }
+
+        return needs;
     }
 }
 
