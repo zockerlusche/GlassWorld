@@ -1,0 +1,12 @@
+{
+  "description": "A2843 (D3723 B10 point 5, GWTL #50661): invariants of invariants.json that today's long runs (tools/check.py --lang, 32 days on the island) still break, each with the open task that heals it. A listed violation is reported per run but does not turn the run red; an unlisted one does. Once a listed invariant holds in every long run, check --lang turns red until it leaves this list - the list only shrinks.",
+  "violations": {
+    "inv05": "A1816",
+    "inv06": "A1816",
+    "inv08": "A1816",
+    "inv13": "A1816",
+    "inv14": "A1816",
+    "inv18": "A3067",
+    "inv19": "A3067"
+  }
+}
