@@ -97,6 +97,45 @@ class InhabitantTarget(BaseModel):
     )
 
 
+class ByStageItem(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    stage: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    factor: float = Field(..., ge=0.0, le=10.0)
+
+
+type CurveItem3Item = Annotated[float, Field(..., ge=0.0, le=10.0)]
+
+
+type CurveItem3 = Annotated[
+    list[CurveItem3Item], Field(..., max_length=2, min_length=2)
+]
+
+
+class ByMoodItem(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    mood: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    curve: list[CurveItem3] = Field(
+        ...,
+        description='Points [mood value, factor] with ascending mood value in 0..1.',
+        max_length=16,
+        min_length=2,
+    )
+
+
 type NoveltyCurveItemItem = Annotated[float, Field(..., ge=0.0, le=1.0)]
 
 
@@ -116,11 +155,11 @@ type NoveltyCurve = Annotated[
 ]
 
 
-type CurveItem3Item = Annotated[float, Field(..., ge=0.0, le=1.0)]
+type CurveItem4Item = Annotated[float, Field(..., ge=0.0, le=1.0)]
 
 
-type CurveItem3 = Annotated[
-    list[CurveItem3Item], Field(..., max_length=2, min_length=2)
+type CurveItem4 = Annotated[
+    list[CurveItem4Item], Field(..., max_length=2, min_length=2)
 ]
 
 
@@ -181,6 +220,16 @@ class Consideration(BaseModel):
         ge=0.0,
         le=100.0,
     )
+    by_stage: list[ByStageItem] | None = Field(
+        None,
+        description="A1391 PR1 (B9 R13): the weight is multiplied by the factor of the inhabitant's life phase (vocabulary life_stage); a phase not listed = 1. How readily, never what.",
+        max_length=8,
+    )
+    by_mood: list[ByMoodItem] | None = Field(
+        None,
+        description='A1391 PR1 (B9 R13): the weight is multiplied by each of these curves over a mood of the inhabitant (0..1) - its state of mind. Absent = 1.',
+        max_length=4,
+    )
     by_trait: list[common_schema.TraitCurve] | None = Field(
         None,
         description='A2049 (Invariant 18, B2728): the weight is multiplied by each of these trait factors - how readily, never what. Absent = 1.',
@@ -198,7 +247,7 @@ class Consideration(BaseModel):
         None,
         description="Exploring (TL #19921): the action is offered on every perceived object, scaled by this curve over the novelty of the object's type (1 - the inhabitant's surest belief about it; 1 = knows nothing). It yields to pressing needs: scaled by 1 - the highest urgency of the needs that can be neglected, and 0 while one is below its neglect threshold. Needs target_property and search_action null. Absent or null = no exploring.",
     )
-    curve: list[CurveItem3] = Field(
+    curve: list[CurveItem4] = Field(
         ...,
         description='Points [x, y] with ascending x in 0..1.',
         max_length=16,
