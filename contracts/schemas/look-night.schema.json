@@ -121,7 +121,7 @@
           "maximum": 30
         },
         "volume_db": {
-          "description": "Volume of a breath on the ambience bus, in dB (quiet: a calm world, B2466).",
+          "description": "Volume of a breath on the recipe's bus (voices: the sleepers' voices, the player's voices slider), in dB (quiet: a calm world, B2466).",
           "type": "number",
           "minimum": -60,
           "maximum": 0

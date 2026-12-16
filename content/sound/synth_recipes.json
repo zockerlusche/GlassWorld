@@ -1408,7 +1408,7 @@
     },
     {
       "id": "sleep.snore",
-      "bus": "ambience",
+      "bus": "voices",
       "duration_s": 4.2,
       "loop": false,
       "layers": [

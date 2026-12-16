@@ -166,7 +166,7 @@ public partial class WorldAudio : Node3D
         }
 
         _ambience = new AmbienceDirector(RetroAudio.Library!, _mixer.Mix.Ambience);
-        _scene = new AudioStreamPlayer { Bus = BusName(MixBusId.Ambience), VolumeDb = -80 };
+        _scene = new AudioStreamPlayer { Bus = BusName(MixBusId.Voices), VolumeDb = -80 };
         AddChild(_scene);
         for (var i = 0; i < 2; i++)
         {
@@ -306,20 +306,28 @@ public partial class WorldAudio : Node3D
     }
 
     /// <summary>
-    /// A2789: one breath of the sleepers in the night scene (look/night.json snore) on the ambience bus, not placed in the
-    /// world - the scene is a picture over the island. Quiet by the data, fading with the scene; silent when the ambience
-    /// bus is off or the recipe is unknown.
+    /// A2789: one breath of the sleepers in the night scene (look/night.json snore) on its recipe's bus (voices: the
+    /// sleepers' voices, heard with the player's voices slider), not placed in the world - the scene is a picture over the
+    /// island. Quiet by the data, fading with the scene; silent when that bus is off or the recipe is unknown.
     /// </summary>
     public void PlayScene(GlassWorld.Presentation.World.SnoreBreath breath)
     {
         ArgumentNullException.ThrowIfNull(breath);
-        if (_silenced || _scene is null || Off(MixBusId.Ambience) || breath.Gain <= 0.0001
+        if (_silenced || _scene is null || breath.Gain <= 0.0001
             || RetroAudio.Library is not { } library || library.Recipes.Recipes.All(r => r.Id != breath.Sound))
         {
             return;
         }
 
-        var variant = breath.Variant % Math.Max(1, library.Recipe(breath.Sound).Variants);
+        var recipe = library.Recipe(breath.Sound);
+        var bus = SoundDirector.BusOf(recipe.Bus);
+        if (Off(bus))
+        {
+            return;
+        }
+
+        var variant = breath.Variant % Math.Max(1, recipe.Variants);
+        _scene.Bus = BusName(bus);
         _scene.Stream = Stream(breath.Sound, variant);
         _scene.VolumeDb = (float)(breath.VolumeDb + (20 * Math.Log10(breath.Gain)));
         _scene.Play();
