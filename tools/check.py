@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -215,7 +216,11 @@ def long_build_step() -> Step:
 
 
 def long_run_command(
-    seed: int, days: int, save: str | None = None, switches: tuple[str, ...] = ()
+    seed: int,
+    days: int,
+    save: str | None = None,
+    switches: tuple[str, ...] = (),
+    trace: str | None = None,
 ) -> list[str]:
     """--lang: one headless run without AI (the built runner, no rebuild), saved to `save`."""
     command = [
@@ -239,6 +244,8 @@ def long_run_command(
     ]
     if save is not None:
         command += ["--save", save]
+    if trace is not None:
+        command += ["--run-trace", trace]
     for switch in switches:
         command += ["--set", switch]
     return command
@@ -270,6 +277,19 @@ def replay_reason(run_output: str, replay_output: str) -> str | None:
     if final is not None and line.startswith(f"REPLAY_OK {final} "):
         return None
     return f"replay: {line or 'no REPLAY line'}"[:200]
+
+
+def invariants_command(trace: str) -> list[str]:
+    """--lang: the invariants of tools/effect_map/invariants.json on a long run's trace (A2843)."""
+    return [_python(), "tools/effect_map/invariants.py", trace]
+
+
+def invariants_reason(code: int, output: str) -> str | None:
+    """None if no invariant failed (n/a does not fail), else the failed ones."""
+    if code == 0:
+        return None
+    failed = sorted({m.group(1) for m in re.finditer(r"FAIL\s+(inv\d+)", output)})
+    return f"invariants: {', '.join(failed) or f'exit {code}'} FAIL"
 
 
 def long_reason(output: str, code: int) -> str:
@@ -329,7 +349,8 @@ def run_long(
             )
             run_started = time.monotonic()
             save = str(Path(folder) / f"seed-{planned.name}.db")
-            result = call(long_run_command(planned.seed, days, save, planned.switches))
+            trace = str(Path(folder) / f"seed-{planned.name}-trace")
+            result = call(long_run_command(planned.seed, days, save, planned.switches, trace))
             output = (result.stdout or "") + (result.stderr or "")
             reason = (
                 None
@@ -339,13 +360,18 @@ def run_long(
             if reason is None:
                 replayed = call(replay_command(save))
                 reason = replay_reason(output, (replayed.stdout or "") + (replayed.stderr or ""))
+            if reason is None:
+                checked = call(invariants_command(trace))
+                reason = invariants_reason(
+                    checked.returncode, (checked.stdout or "") + (checked.stderr or "")
+                )
             seconds = time.monotonic() - run_started
             if reason is None:
                 neglect = next(
                     (ln.strip() for ln in output.splitlines() if ln.startswith("neglect ")), ""
                 )
                 print(
-                    f"LANG seed={planned.name} OK ({seconds:.0f}s, replayed) {neglect}",
+                    f"LANG seed={planned.name} OK ({seconds:.0f}s, replayed, invariants) {neglect}",
                     file=out,
                     flush=True,
                 )
@@ -440,11 +466,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f" 1. {long_build_step().name}: {' '.join(long_build_step().command)}")
             for number, planned in enumerate(long_runs(args.seeds), 2):
                 save = f"<temp>/seed-{planned.name}.db"
+                trace = f"<temp>/seed-{planned.name}-trace"
                 command = " ".join(
-                    long_run_command(planned.seed, args.days, save, planned.switches)
+                    long_run_command(planned.seed, args.days, save, planned.switches, trace)
                 )
                 print(f"{number:2}. lang seed {planned.name}: {command}")
                 print(f"    then: {' '.join(replay_command(save))}")
+                print(f"    then: {' '.join(invariants_command(trace))}")
             return 0
         try:
             return run_long(args.seeds, args.days)

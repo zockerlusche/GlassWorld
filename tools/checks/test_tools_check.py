@@ -114,6 +114,9 @@ def test_the_long_run_runs_every_seed_and_ends_red_with_seed_and_reason(
 
     def fake(command: list[str]) -> subprocess.CompletedProcess[str]:
         seen.append(command)
+        if any(part.endswith("invariants.py") for part in command):
+            # A2843 PR 5: the invariants on the run's trace hold.
+            return subprocess.CompletedProcess(command, 0, "inv01 ok\n", "")
         if "replay" in command:
             # A2843: the replay of a green run ends on its FINAL hash.
             return subprocess.CompletedProcess(
@@ -131,7 +134,7 @@ def test_the_long_run_runs_every_seed_and_ends_red_with_seed_and_reason(
     out = io.StringIO()
     assert check.run_long((1, 7), 32, out, fake) == 1
     lines: list[str] = out.getvalue().strip().splitlines()
-    runs = [c for c in seen if "replay" not in c]
+    runs = [c for c in seen if "replay" not in c and not c[-2].endswith("invariants.py")]
     # Every seed, then the first again with the stores on; each green run saved and replayed.
     assert [c[c.index("--seed") + 1] for c in runs] == ["1", "7", "1"]
     assert all(
@@ -169,13 +172,24 @@ def test_a_long_run_whose_replay_ends_elsewhere_is_red() -> None:
     assert check.replay_reason(GREEN_RUN, "") == "replay: no REPLAY line"
 
 
+def test_a_long_run_whose_trace_breaks_an_invariant_is_red() -> None:
+    """A2843 PR 5 (D3723 B10 point 5): invariants.json on a long run's trace; n/a passes."""
+    check = _check()
+    assert check.invariants_reason(0, "inv01 ok\ninv02 n/a") is None
+    assert check.invariants_reason(1, "inv01 ok\nFAIL  inv14 idle 45 min\nFAIL  inv05 x") == (
+        "invariants: inv05, inv14 FAIL"
+    )
+    assert check.invariants_command("t")[-2:] == ["tools/effect_map/invariants.py", "t"]
+
+
 def test_lang_lists_its_runs_and_refuses_bad_options(capsys: pytest.CaptureFixture[str]) -> None:
     check = _check()
     assert check.main(["--lang", "--seeds", "2,5", "--days", "4", "--list"]) == 0
     listed = capsys.readouterr().out.splitlines()
     assert listed[0].startswith(" 1. build headless")
     assert "--seed 2 --days 4 --ai mock" in listed[1] and "replay --save" in listed[2]
-    assert "--seed 5" in listed[3] and "--set body.stores.enabled=true" in listed[5]
+    assert "invariants.py" in listed[3] and "--run-trace" in listed[1]
+    assert "--seed 5" in listed[4] and "--set body.stores.enabled=true" in listed[7]
     for bad in (["--lang", "--kurz"], ["--lang", "--seeds", "x"], ["--lang", "--days", "0"]):
         with pytest.raises(SystemExit):
             check.main(bad)
