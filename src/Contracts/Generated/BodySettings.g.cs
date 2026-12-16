@@ -424,6 +424,20 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("rested_well")]
         public string? RestedWell { get; set; } = default!;
 
+        /// <summary>
+        /// A2839 (D3723 B14, B5 R32, GWTL #51245): the reader of the place memory is the decider - its request lists the nearest remembered places (not the cell it stands in) with what it felt there, a direction, a distance rounded to round_to_m and how many hours ago; at most max. No rule what to do with it (B2584). Omitted = the memory is not in the request.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("in_request")]
+        public InRequest? InRequest { get; set; } = default!;
+
+        /// <summary>
+        /// A2839 (D3723 B14, B5 R32): the reader of the place memory - about to start one of these actions with no target, an inhabitant that remembers a place it felt this way within within_m (and is not in it) goes there first; when_raining only while it rains where it stands. The first fitting entry wins, the nearest such place (its cell's centre, dry ground only). Its own experience, no rule what to feel; omitted = the memory is not read.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("return_to")]
+        public System.Collections.Generic.ICollection<Return_to>? ReturnTo { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -713,6 +727,36 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("felt")]
         public string Felt { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class InRequest
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("max")]
+        public int Max { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("round_to_m")]
+        public int RoundToM { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Return_to
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("felt")]
+        public string Felt { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("action")]
+        public string Action { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("within_m")]
+        public double WithinM { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("when_raining")]
+        public bool? WhenRaining { get; set; } = default!;
 
     }
 

@@ -106,6 +106,20 @@
         "distance_m": 20
       }
     ],
+    "felt_places": [
+      {
+        "felt": "dry_in_rain",
+        "direction": "north",
+        "distance_m": 15,
+        "hours_ago": 20
+      },
+      {
+        "felt": "slept_well",
+        "direction": "east",
+        "distance_m": 30,
+        "hours_ago": 9
+      }
+    ],
     "remembered_inhabitants": [
       {
         "id": "inh-0002",

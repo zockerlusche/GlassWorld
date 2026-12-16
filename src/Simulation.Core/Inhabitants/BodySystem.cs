@@ -465,6 +465,42 @@ public sealed partial class BodySystem : IWorldSystem, IOptionalWorldState
         inhabitant.RememberFelt(place, new FeltPlace(felt, world.Tick), places.Max, (long)places.ForgetHours * _ticksPerHour);
     }
 
+    /// <summary>
+    /// A2839 (D3723 B14, B5 R32, GWTL #51245): the place memory for the decider's request - the nearest remembered places of
+    /// the inhabitant (the middle of each place cell, not the cell it stands in) with what it felt there and when, at most the
+    /// data's in_request.max, nearest first (ties by the place key). Empty without the data or a memory. Only experience - what
+    /// to make of it is the decider's (B2584).
+    /// </summary>
+    public IReadOnlyList<(string Felt, Position At, long Tick)> FeltPlacesNear(Inhabitant inhabitant)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        if (_data.FeltPlaces is not { InRequest: { } listed } places || inhabitant.FeltPlaces.Count == 0)
+        {
+            return [];
+        }
+
+        var cell = places.CellM;
+        var hereX = (long)Math.Floor(inhabitant.Position.X / cell);
+        var hereZ = (long)Math.Floor(inhabitant.Position.Z / cell);
+        var found = new List<(double Distance, string Key, string Felt, Position At, long Tick)>();
+        foreach (var (place, felt) in inhabitant.FeltPlaces)
+        {
+            if (place.Split('/') is not [var xs, var zs]
+                || !long.TryParse(xs, System.Globalization.CultureInfo.InvariantCulture, out var x)
+                || !long.TryParse(zs, System.Globalization.CultureInfo.InvariantCulture, out var z) || (x == hereX && z == hereZ))
+            {
+                continue;
+            }
+
+            var centre = new Position((x + 0.5) * cell, (z + 0.5) * cell);
+            var dx = centre.X - inhabitant.Position.X;
+            var dz = centre.Z - inhabitant.Position.Z;
+            found.Add((Math.Sqrt((dx * dx) + (dz * dz)), place, felt.Felt, centre, felt.Tick));
+        }
+
+        return [.. found.OrderBy(f => f.Distance).ThenBy(f => f.Key, StringComparer.Ordinal).Take(listed.Max).Select(f => (f.Felt, f.At, f.Tick))];
+    }
+
     /// <summary>Whether a thing with the shelter property is near (it keeps the rain off; B2773: and makes one feel safe).</summary>
     public bool Sheltered(Position at)
     {
