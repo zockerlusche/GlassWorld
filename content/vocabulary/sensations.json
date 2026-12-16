@@ -21,6 +21,14 @@
     {
       "id": "rested_well",
       "description": "Resting at a good place: soft, dry, sheltered, the air just right."
+    },
+    {
+      "id": "wild_animal_near",
+      "description": "A calm wild animal is close by: a deer or a hare the inhabitant can watch."
+    },
+    {
+      "id": "rough_animal_near",
+      "description": "A rough wild animal is close by: a boar that may push against it."
     }
   ]
 }

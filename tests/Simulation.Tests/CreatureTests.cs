@@ -274,12 +274,17 @@ public sealed class CreatureTests
     }
 
     [Fact]
-    public void TheShippedDataLoadAndNameNoSpeciesYet()
+    public void TheShippedDataBringDeerBoarFoxAndHareAndTheIslandHasThem()
     {
-        // A2805 brings deer, boar, fox and hare; until then the island has no single animals and its hashes stay.
-        Assert.NotNull(Content.Value.Creatures);
-        Assert.Empty(Content.Value.Creatures!.Species);
-        var host = SimulationHost.CreateEmpty(ContentDirectory, 3, new Decisions.MockDecisionPort(), "de");
-        Assert.Null(host.Creatures);
+        // A2805 (B2536, GWTL #51105): the four wild animals of stage 2, each a stock of its own; deer and hare are a joy to
+        // watch, the boar is rough - the fox is felt as nothing.
+        var data = Content.Value.Creatures!;
+        Assert.Equal(["boar", "deer", "fox", "hare"], data.Species.Select(s => s.Id).Order(StringComparer.Ordinal));
+        Assert.All(data.Species, s => Assert.Contains(Content.Value.Animals!.Species, a => a.Id == s.Id));
+        Assert.Equal("rough_animal_near", data.Species.Single(s => s.Id == "boar").Felt!.Single().Sensation);
+        Assert.Null(data.Species.Single(s => s.Id == "fox").Felt);
+
+        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 7, new Decisions.MockDecisionPort(), "de", "start_island");
+        Assert.NotNull(host.Creatures);
     }
 }

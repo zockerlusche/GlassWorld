@@ -3115,6 +3115,14 @@
       "text": "Too warm"
     },
     {
+      "key": "vocab.sensation.wild_animal_near",
+      "text": "Wild animal near"
+    },
+    {
+      "key": "vocab.sensation.rough_animal_near",
+      "text": "Boar near"
+    },
+    {
       "key": "vocab.soil.loam",
       "text": "Loam"
     },

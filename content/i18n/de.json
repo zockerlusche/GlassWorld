@@ -3115,6 +3115,14 @@
       "text": "Zu warm"
     },
     {
+      "key": "vocab.sensation.wild_animal_near",
+      "text": "Wildtier in der Nähe"
+    },
+    {
+      "key": "vocab.sensation.rough_animal_near",
+      "text": "Wildschwein in der Nähe"
+    },
+    {
       "key": "vocab.soil.loam",
       "text": "Lehmerde"
     },
