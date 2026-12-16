@@ -39,8 +39,9 @@ public sealed partial class InhabitantsSystem
     }
 
     /// <summary>
-    /// The start inhabitants (F5249): members of the same start group have met and are partners, the others
-    /// are strangers (knowledge data: start_relationships; without it the relationships stay unset).
+    /// The start inhabitants: B2937 (F5385 = A) - the two of a start pair wake up close together but do not know each other;
+    /// nobody has met anybody yet, they find each other through what they do. The relationships start from the knowledge
+    /// data (start_relationships: partners for the same start group, strangers for the others; without it they stay unset).
     /// </summary>
     private void MeetStartGroups()
     {
@@ -50,11 +51,6 @@ public sealed partial class InhabitantsSystem
             foreach (var b in _ordered.Where(b => b != a))
             {
                 var partners = a.Group == b.Group;
-                if (partners)
-                {
-                    a.Met.Add(b.Id);
-                }
-
                 if (starts is not null)
                 {
                     var r = partners ? starts.Partners : starts.Strangers;
@@ -64,20 +60,6 @@ public sealed partial class InhabitantsSystem
         }
     }
 
-    /// <summary>
-    /// The members of each start group have met (B4a R8, F5249); used at the start and after loading, where
-    /// a state without meetings (older saves, snapshots) must not let partners meet again.
-    /// </summary>
-    public void RememberStartGroups()
-    {
-        foreach (var a in _ordered)
-        {
-            foreach (var b in _ordered.Where(b => b != a && b.Group == a.Group))
-            {
-                a.Met.Add(b.Id);
-            }
-        }
-    }
 
     /// <summary>
     /// First meetings (B4a R8): two inhabitants that see each other (within the sight of this tick) and have

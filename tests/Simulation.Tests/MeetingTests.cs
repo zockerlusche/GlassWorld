@@ -24,22 +24,25 @@ public sealed class MeetingTests
         File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
 
     [Fact]
-    public void PartnersStartAsKnownAndTheOtherPairAsStrangersBelowTheTogethernessThresholds()
+    public void APairOfTheStartWakesUpCloseButDoesNotKnowEachOtherYet()
     {
         var (_, inhabitants, _) = NewWorld();
         var (a, b, c) = (inhabitants.Get("inh-000001"), inhabitants.Get("inh-000002"), inhabitants.Get("inh-000003"));
         Assert.Equal(a.Group, b.Group);
         Assert.NotEqual(a.Group, c.Group);
 
+        // B2937 (F5385 = A): the two of a start pair wake up close together, but they do not know each other - their
+        // relationship starts like that of strangers; they find each other through what they do (A1390 PR2).
         Assert.Equal(Of(Starts.Partners), a.Relationships.Get(b.Id, default));
+        Assert.Equal(Of(Starts.Strangers), Of(Starts.Partners));
         Assert.Equal(Of(Starts.Strangers), a.Relationships.Get(c.Id, default));
         Assert.Equal(Of(Starts.Strangers), c.Relationships.Get(a.Id, default));
-        Assert.Contains(b.Id, a.Met);
+        Assert.DoesNotContain(b.Id, a.Met);
         Assert.DoesNotContain(c.Id, a.Met);
 
         var together = Content.InhabitantModel.Togetherness!;
         Assert.True(Starts.Strangers.Trust < together.MinTrust || Starts.Strangers.Affection < together.MinAffection, "an unknown human is not company");
-        Assert.True(Starts.Partners.Trust >= together.MinTrust && Starts.Partners.Affection >= together.MinAffection);
+        Assert.True(Starts.Partners.Trust < together.MinTrust || Starts.Partners.Affection < together.MinAffection, "a start partner is no company yet either (B2937)");
         Assert.True(Changes.FadeTo.Trust >= together.MinTrust && Changes.FadeTo.Affection >= together.MinAffection, "partners stay familiar as closeness fades");
     }
 
@@ -67,13 +70,15 @@ public sealed class MeetingTests
             }
         };
         var ticksPerDay = host.World.Calendar.TicksPerDay;
-        for (var t = 0; t < 3 * ticksPerDay && meetings.Count == 0; t++)
+        // B2937: the two of a pair meet too (they wake up close together, but strangers) - the meeting across the pairs is looked for.
+        bool Across(WorldEvent e) => host.Inhabitants.Get(e.InhabitantId).Group != host.Inhabitants.Get(e.TargetId!).Group;
+        for (var t = 0; t < 3 * ticksPerDay && !meetings.Any(Across); t++)
         {
             host.World.Step();
         }
 
-        Assert.NotEmpty(meetings);
-        var first = meetings[0];
+        Assert.Contains(meetings, Across);
+        var first = meetings.First(Across);
         var (one, other) = (host.Inhabitants.Get(first.InhabitantId), host.Inhabitants.Get(first.TargetId!));
         Assert.NotEqual(one.Group, other.Group);
         Assert.Contains(other.Id, one.Met);
@@ -103,13 +108,14 @@ public sealed class MeetingTests
         var (world, inhabitants, events) = NewWorld();
         var (a, c) = (inhabitants.Get("inh-000001"), inhabitants.Get("inh-000003"));
         world.Step();
-        Assert.DoesNotContain(events, e => e.Kind == InhabitantsSystem.FirstMeeting);
+        // B2937: a and its partner (and c and its own) wake up close and meet now; a and c, far apart, not yet.
+        Assert.DoesNotContain(events, e => e.Kind == InhabitantsSystem.FirstMeeting && ((e.InhabitantId == a.Id && e.TargetId == c.Id) || (e.InhabitantId == c.Id && e.TargetId == a.Id)));
 
         c.Position = new Position(a.Position.X + (inhabitants.SightRadiusM * 0.5), a.Position.Z);
         world.Step();
         world.Step();
 
-        var met = Assert.Single(events, e => e.Kind == InhabitantsSystem.FirstMeeting && e.InhabitantId == a.Id);
+        var met = Assert.Single(events, e => e.Kind == InhabitantsSystem.FirstMeeting && e.InhabitantId == a.Id && e.TargetId == c.Id);
         Assert.Equal((a.Id, c.Id), (met.InhabitantId, met.TargetId));
         Assert.Contains(c.Id, a.Met);
         Assert.Contains(a.Id, c.Met);
@@ -152,6 +158,7 @@ public sealed class MeetingTests
     {
         var (_, inhabitants, _) = NewWorld();
         var (a, b, c) = (inhabitants.Get("inh-000001"), inhabitants.Get("inh-000002"), inhabitants.Get("inh-000003"));
+        TestData.Acquaint(a, b); // B2937: a pair that has found each other - its trust ends approaching
         var approach = Knowledge.Meeting!.Options.Single(o => o.Action == "approach" && o.MaxTrust is not null);
         var talk = Knowledge.Meeting.Options.Single(o => o.Action == "talk_to");
 
@@ -233,13 +240,13 @@ public sealed class MeetingTests
     }
 
     [Fact]
-    public void LoadingAStateWithoutMeetingsNeverLetsPartnersMeetAgain()
+    public void ASaveKeepsWhoHasMetWhomSoNobodyMeetsTwice()
     {
-        // Review GW3 #207: a state from a path without meetings (older saves, snapshots) keeps the start groups met.
+        // B2937 (A3096): the start pairs meet once they see each other; who has met whom comes from the save alone
+        // (before, loading added the start groups as met - review GW3 #207 - which B2937 ends).
         var host = SimulationHost.CreatePlaceholderWorld(ContentDirectory, 5, new MockDecisionPort(), "de");
         host.World.Run(10);
         var state = StateCodec.Capture(host);
-        state = state with { Inhabitants = [.. state.Inhabitants.Select(i => i with { Met = null })] };
 
         var loaded = StateCodec.Restore(new SimulationHostFactory(Content, Settings, new MockDecisionPort(), "de"), state);
         var meetings = new List<WorldEvent>();

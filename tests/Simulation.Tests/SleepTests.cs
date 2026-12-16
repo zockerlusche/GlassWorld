@@ -186,6 +186,7 @@ public sealed class SleepTests
     {
         // A1498 (B2828, Marcel 15a: one lay in the stream).
         var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 23, new MockDecisionPort(), "de", "start_island");
+        TestData.AcquaintStartPairs(host.Inhabitants.All); // B2937: sleeping near someone familiar needs a pair that has found each other
         var map = host.Map!;
         var within = Content.InhabitantModel.Togetherness!.DryGroundWithinM!.Value;
         var sleeper = host.Inhabitants.All.First();

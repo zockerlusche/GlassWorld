@@ -475,9 +475,7 @@ public static class StateCodec
             host.Inhabitants.Add(inhabitant);
         }
 
-        // B4a R8: the members of a start group have always met, also where a state carries no meetings
-        // (review GW3 #207), so loading never makes partners meet a second time.
-        host.Inhabitants.RememberStartGroups();
+        // B2937 (A3096): a start pair has not met at the start any more - who met whom comes from the save alone.
 
         // B9 R1 (review GW3 #437): age and phase follow from the ticks of birth - set at once, not at the first step.
         host.Aging?.Refresh(state.Tick);

@@ -5,6 +5,34 @@ namespace GlassWorld.Simulation.Tests;
 /// <summary>Access to the repository's content files for tests.</summary>
 internal static class TestData
 {
+    /// <summary>
+    /// B2937 (A3096): the two of a start pair no longer know each other at the start. A test that needs two who have found
+    /// each other (company, togetherness, warmth) makes them so: this relationship and met both ways.
+    /// </summary>
+    public static readonly Objects.Relation FoundEachOther = new(0.6, 0.7, 0.5);
+
+    /// <summary>B2937 (A3096): makes two inhabitants a pair that has found each other (met both ways, <see cref="FoundEachOther"/>).</summary>
+    public static void Acquaint(Inhabitants.Inhabitant a, Inhabitants.Inhabitant b)
+    {
+        a.Met.Add(b.Id);
+        b.Met.Add(a.Id);
+        a.Relationships.Set(b.Id, FoundEachOther);
+        b.Relationships.Set(a.Id, FoundEachOther);
+    }
+
+    /// <summary>B2937 (A3096): the members of each start group have found each other (for tests built on familiar pairs).</summary>
+    public static void AcquaintStartPairs(IEnumerable<Inhabitants.Inhabitant> all)
+    {
+        var list = all.ToList();
+        foreach (var a in list)
+        {
+            foreach (var b in list.Where(b => b != a && b.Group == a.Group && string.CompareOrdinal(a.Id, b.Id) < 0))
+            {
+                Acquaint(a, b);
+            }
+        }
+    }
+
     private static readonly Lazy<string> RootPath = new(() =>
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
