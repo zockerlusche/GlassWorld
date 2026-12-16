@@ -1,0 +1,64 @@
+{
+  "description": "A2843 (D3723 B10 point 5, B4, B14): every system of the composed world with hashed state has an observable effect. Kinds: event (an event kind seen in the island run of EffectsTests), request (a field path of a decider request sent in that run), job (a job kind sent, optionally with a payload path), reader (code where another part of the core reads the state: file and a text it contains), ui (only the presentation reads it - the player sees it; GWTL #50647). reader and ui are checked statically: the file still contains the text. 'unhashed' lists systems without state in the hash. A known gap is state without any effect yet, with its open task: it holds while none of its symbols appears outside the allowed files, and the test fails once one does - then the gap leaves this list.",
+  "unhashed": ["census", "failure_questions"],
+  "effects": [
+    { "system": "worldmap", "kind": "request", "path": "perception.objects[].above_m" },
+    { "system": "weather", "kind": "request", "path": "environment.weather" },
+    { "system": "nature", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "Grown" },
+    { "system": "animals", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "FactorOf" },
+    { "system": "objects", "kind": "request", "path": "perception.objects[].type" },
+    { "system": "ai_budget", "kind": "reader", "file": "src/Simulation.Core/Decisions/DecisionsSystem.cs", "text": "Budget.HasRoom" },
+    { "system": "decisions", "kind": "event", "id": "question_opened" },
+    { "system": "inhabitants", "kind": "request", "path": "inhabitant.needs[].value" },
+    { "system": "exploration", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "FrontierOf" },
+    { "system": "player", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "SearchFactor" },
+    { "system": "invention", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "InventedName" },
+    { "system": "night_jobs", "kind": "job", "id": "review" },
+    { "system": "night_queue", "kind": "reader", "file": "src/Simulation.Core/Night/NightQueueSystem.cs", "text": "SendHeld" },
+    { "system": "processes", "kind": "job", "id": "process" },
+    { "system": "fire", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "HeatAt" },
+    { "system": "digging", "kind": "event", "id": "dug" },
+    { "system": "body", "kind": "request", "path": "environment.wet" },
+    { "system": "forgetting", "kind": "reader", "file": "src/Simulation.Core/Inhabitants/ForgettingSystem.cs", "text": "inhabitant.Beliefs.Set" },
+    { "system": "activities", "kind": "request", "path": "inhabitant.recent_days[].fields" },
+    { "system": "aging", "kind": "request", "path": "inhabitant.life_stage" },
+    { "system": "conditions", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "decisions.FeltOf = felt.Felt" },
+    { "system": "durability", "kind": "reader", "file": "src/Simulation.Core/Objects/DurabilitySystem.cs", "text": "_objects.Remove(thing.Id)" },
+    { "system": "milestones", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "TechLevel" },
+    { "system": "chronicle", "kind": "job", "id": "chronicle" },
+    { "system": "chronicle_night", "kind": "ui", "file": "game/ui/screens/GameScreen.cs", "text": "ChronicleNight.Narratives" },
+    { "system": "writing", "kind": "request", "path": "options[].topic" },
+    { "system": "skills", "kind": "reader", "file": "src/Simulation.Core/Inhabitants/SkillLevelsSystem.cs", "text": "_register" },
+    { "system": "needs", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "RuntimeNeeds" },
+    { "system": "skill_levels", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "SkillOf" },
+    { "system": "mailbox", "kind": "ui", "file": "src/Game.Presentation/World/WorldFeed.cs", "text": "_host.Mailbox.Open" },
+    { "system": "favourites", "kind": "ui", "file": "src/Game.Presentation/World/WorldFeed.cs", "text": "_host.Favourites.IsFavourite" },
+    { "system": "conversation", "kind": "reader", "file": "src/Simulation.Core/Player/ConversationSystem.cs", "text": "Understanding = memory.Understanding" },
+    { "system": "dialogue", "kind": "job", "id": "dialogue" },
+    { "system": "look_epoch", "kind": "ui", "file": "game/scripts/WorldPresenter.Island.cs", "text": "snapshot.LookEpoch" },
+    { "system": "material_ideas", "kind": "event", "id": "idea" }
+  ],
+  "gaps": [
+    {
+      "system": "stores",
+      "state": "stamina and health of the parameter core (D3723 B4)",
+      "task": "A1816",
+      "symbols": ["\\.Stamina\\(", "\\.Health\\("],
+      "allowed": ["src/Simulation.Core/Inhabitants/StoresSystem.cs"]
+    },
+    {
+      "system": "inhabitants",
+      "state": "felt places (D3723 B14)",
+      "task": "A2839",
+      "symbols": ["FeltPlaces"],
+      "allowed": [
+        "src/Simulation.Core/Inhabitants/Inhabitant.cs",
+        "src/Simulation.Core/Inhabitants/BodySystem.cs",
+        "src/Simulation.Core/State/SaveState.cs",
+        "src/Simulation.Data/SaveGameStore.cs",
+        "src/Simulation.Core/Content/ContentSet.cs",
+        "src/Contracts/Generated/BodySettings.g.cs"
+      ]
+    }
+  ]
+}

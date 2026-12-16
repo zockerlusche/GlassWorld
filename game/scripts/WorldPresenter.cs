@@ -219,10 +219,8 @@ public partial class WorldPresenter : Node3D
         var factory = new SimulationHostFactory(ContentSet.Load(contentDirectory), settings, decisions, UiLocale(), _jobPort, HostOptions());
         var host = StateCodec.Restore(factory, SaveGameStore.Load(savePath));
         HashAtLoad = host.World.StateHash();
-        host.Decisions.ResendPendingAfterLoad(host.World);
-
-        // The same for the night's memory and question jobs: they went to the previous process.
-        host.NightJobs.ResendPendingAfterLoad();
+        // What was out with the AI service goes out again (decisions, night and chronicle jobs, A3066).
+        host.ResendPendingAfterLoad();
         Begin(host, savePath);
     }
 

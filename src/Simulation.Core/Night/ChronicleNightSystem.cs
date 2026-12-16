@@ -25,7 +25,9 @@ public sealed record DayNarrative(long Day, long Tick, long FirstSeq, long LastS
 /// <param name="LastSeq">Last entry sent.</param>
 /// <param name="MaxChars">Length limit sent.</param>
 /// <param name="Locale">Language asked for (de/en).</param>
-public sealed record ChronicleJob(string RequestId, long Day, long FirstSeq, long LastSeq, int MaxChars, string Locale);
+/// <param name="Json">A3066: the job line as it was sent - after loading it goes out again as it was (same request id,
+/// same content). Not hashed: it follows from the hashed state at its tick. Null in save games from before.</param>
+public sealed record ChronicleJob(string RequestId, long Day, long FirstSeq, long LastSeq, int MaxChars, string Locale, string? Json = null);
 
 /// <summary>Complete state (save games): request counter, entries sent through, open jobs, narratives.</summary>
 /// <param name="Counter">Request counter.</param>
@@ -160,6 +162,19 @@ public sealed class ChronicleNightSystem : IWorldSystem, IOptionalWorldState
     /// <summary>Takes the complete state.</summary>
     public ChronicleNightState Capture() => new(_counter, _sentThrough, [.. _jobs.Values], [.. _narratives.Values]);
 
+    /// <summary>
+    /// A3066 (D3723 B10 equation b): after loading, every open job goes out again as it was sent - the same request id
+    /// and line, oldest first, nothing logged again - so the loaded world goes on like one that was never saved. A job of
+    /// a save game from before, which kept no line, stays open as before (its day is simply not told).
+    /// </summary>
+    public void ResendPendingAfterLoad()
+    {
+        foreach (var job in _jobs.Values.Where(j => j.Json is not null).OrderBy(j => j.Day).ThenBy(j => j.RequestId, StringComparer.Ordinal))
+        {
+            _port?.Submit(job.RequestId, job.Json!);
+        }
+    }
+
     /// <summary>Restores a captured state (null = a save game from before: nothing was told yet).</summary>
     public void Restore(ChronicleNightState? state)
     {
@@ -223,7 +238,7 @@ public sealed class ChronicleNightSystem : IWorldSystem, IOptionalWorldState
         var json = ContractSerializer.Serialize(job, ValidateRequests);
         Log.Add(new DecisionLogEntry(DecisionLogKind.JobRequest, requestId, world.Tick, json, null));
         _port!.Submit(requestId, json);
-        _jobs[requestId] = new ChronicleJob(requestId, day, told[0].Seq, told[^1].Seq, settings.MaxChars, DisplayLocale.ToLowerInvariant());
+        _jobs[requestId] = new ChronicleJob(requestId, day, told[0].Seq, told[^1].Seq, settings.MaxChars, DisplayLocale.ToLowerInvariant(), json);
     }
 
     /// <summary>One entry as the chronicle shows it; null when its inhabitant has no name to tell it by.</summary>

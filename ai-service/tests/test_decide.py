@@ -102,6 +102,18 @@ def test_mock_decider_is_deterministic(settings: Settings) -> None:
     assert post(app, "/decide", REQUEST).json() == post(app, "/decide", REQUEST).json()
 
 
+def test_the_same_request_sent_again_after_a_load_is_answered_alike(settings: Settings) -> None:
+    # GWTL #50680 (A3068): after loading, the core sends an open question again with the same
+    # request_id and line; /decide keeps no register of ids, so it answers again - the same
+    # answer, no duplicate refused.
+    app = make_app(settings)
+    first = post(app, "/decide", REQUEST)
+    again = post(app, "/decide", REQUEST)
+    assert (first.status_code, again.status_code) == (200, 200)
+    assert first.json() == again.json()
+    assert again.json()["request_id"] == REQUEST["request_id"]
+
+
 # --- request validation and access --------------------------------------------------------
 
 

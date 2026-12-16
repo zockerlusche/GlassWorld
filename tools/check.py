@@ -23,7 +23,9 @@ The steps mirror .github/workflows/ci.yml; change them together with it.
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -215,7 +217,11 @@ def long_build_step() -> Step:
 
 
 def long_run_command(
-    seed: int, days: int, save: str | None = None, switches: tuple[str, ...] = ()
+    seed: int,
+    days: int,
+    save: str | None = None,
+    switches: tuple[str, ...] = (),
+    trace: str | None = None,
 ) -> list[str]:
     """--lang: one headless run without AI (the built runner, no rebuild), saved to `save`."""
     command = [
@@ -239,6 +245,8 @@ def long_run_command(
     ]
     if save is not None:
         command += ["--save", save]
+    if trace is not None:
+        command += ["--run-trace", trace]
     for switch in switches:
         command += ["--set", switch]
     return command
@@ -270,6 +278,54 @@ def replay_reason(run_output: str, replay_output: str) -> str | None:
     if final is not None and line.startswith(f"REPLAY_OK {final} "):
         return None
     return f"replay: {line or 'no REPLAY line'}"[:200]
+
+
+def invariants_command(trace: str) -> list[str]:
+    """--lang: the invariants of tools/effect_map/invariants.json on a long run's trace (A2843)."""
+    return [_python(), "tools/effect_map/invariants.py", trace]
+
+
+KNOWN_VIOLATIONS = ROOT / "tools" / "effect_map" / "known_violations.json"
+
+
+def known_violations(path: Path = KNOWN_VIOLATIONS) -> dict[str, str]:
+    """Invariant id to the open task that heals it (GWTL #50661); empty without the file."""
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {str(k): str(v) for k, v in data["violations"].items()}
+
+
+def invariants_failed(code: int, output: str) -> set[str]:
+    """The invariants a trace breaks (n/a passes); an exit naming none counts as 'exit N'."""
+    failed = {m.group(1) for m in re.finditer(r"FAIL\s+(inv\d+)", output)}
+    return failed or ({f"exit {code}"} if code != 0 else set())
+
+
+def invariants_reason(failed: set[str], known: dict[str, str]) -> str | None:
+    """None if every broken invariant is a known violation, else the unknown ones."""
+    unknown = sorted(failed - known.keys())
+    return f"invariants: {', '.join(unknown)} FAIL" if unknown else None
+
+
+def known_note(failed: set[str], known: dict[str, str]) -> str:
+    """The known violations of a run, by task - reported so their course stays visible."""
+    by_task: dict[str, list[str]] = {}
+    for ident in sorted(failed & known.keys()):
+        by_task.setdefault(known[ident], []).append(ident)
+    return "; ".join(f"{', '.join(ids)} ({task})" for task, ids in sorted(by_task.items()))
+
+
+def healed_reasons(runs: list[set[str]], known: dict[str, str]) -> list[str]:
+    """A known violation that no run broke is healed: it has to leave the list (it only shrinks)."""
+    if not runs:
+        return []
+    broken = set().union(*runs)
+    return [
+        f"{ident} holds in every run - {task} healed it: take it out of {KNOWN_VIOLATIONS.name}"
+        for ident, task in sorted(known.items())
+        if ident not in broken
+    ]
 
 
 def long_reason(output: str, code: int) -> str:
@@ -319,6 +375,8 @@ def run_long(
 
     call = runner or default
     red: list[str] = []
+    known = known_violations()
+    violations: list[set[str]] = []
     with tempfile.TemporaryDirectory(prefix="gw-lang-") as folder:
         for planned in long_runs(seeds):
             switched = f", {' '.join(planned.switches)}" if planned.switches else ""
@@ -329,7 +387,8 @@ def run_long(
             )
             run_started = time.monotonic()
             save = str(Path(folder) / f"seed-{planned.name}.db")
-            result = call(long_run_command(planned.seed, days, save, planned.switches))
+            trace = str(Path(folder) / f"seed-{planned.name}-trace")
+            result = call(long_run_command(planned.seed, days, save, planned.switches, trace))
             output = (result.stdout or "") + (result.stderr or "")
             reason = (
                 None
@@ -339,21 +398,33 @@ def run_long(
             if reason is None:
                 replayed = call(replay_command(save))
                 reason = replay_reason(output, (replayed.stdout or "") + (replayed.stderr or ""))
+            note = ""
+            if reason is None:
+                checked = call(invariants_command(trace))
+                failed = invariants_failed(
+                    checked.returncode, (checked.stdout or "") + (checked.stderr or "")
+                )
+                violations.append(failed)
+                reason = invariants_reason(failed, known)
+                note = known_note(failed, known)
             seconds = time.monotonic() - run_started
             if reason is None:
                 neglect = next(
                     (ln.strip() for ln in output.splitlines() if ln.startswith("neglect ")), ""
                 )
                 print(
-                    f"LANG seed={planned.name} OK ({seconds:.0f}s, replayed) {neglect}",
+                    f"LANG seed={planned.name} OK ({seconds:.0f}s, replayed, invariants) {neglect}",
                     file=out,
                     flush=True,
                 )
+                if note:
+                    print(f"     known violations: {note}", file=out, flush=True)
             else:
                 print(
                     f"LANG seed={planned.name} FAIL ({seconds:.0f}s) {reason}", file=out, flush=True
                 )
                 red.append(f"seed {planned.name} ({reason})")
+    red += healed_reasons(violations, known)
     total = time.monotonic() - started
     if red:
         print(f"CHECK_RED lang: {'; '.join(red)} ({total:.0f}s)", file=out, flush=True)
@@ -440,11 +511,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f" 1. {long_build_step().name}: {' '.join(long_build_step().command)}")
             for number, planned in enumerate(long_runs(args.seeds), 2):
                 save = f"<temp>/seed-{planned.name}.db"
+                trace = f"<temp>/seed-{planned.name}-trace"
                 command = " ".join(
-                    long_run_command(planned.seed, args.days, save, planned.switches)
+                    long_run_command(planned.seed, args.days, save, planned.switches, trace)
                 )
                 print(f"{number:2}. lang seed {planned.name}: {command}")
                 print(f"    then: {' '.join(replay_command(save))}")
+                print(f"    then: {' '.join(invariants_command(trace))}")
             return 0
         try:
             return run_long(args.seeds, args.days)
