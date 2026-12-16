@@ -22,7 +22,7 @@
     { "system": "forgetting", "kind": "reader", "file": "src/Simulation.Core/Inhabitants/ForgettingSystem.cs", "text": "inhabitant.Beliefs.Set" },
     { "system": "activities", "kind": "request", "path": "inhabitant.recent_days[].fields" },
     { "system": "aging", "kind": "request", "path": "inhabitant.life_stage" },
-    { "system": "conditions", "kind": "event", "id": "condition_began" },
+    { "system": "conditions", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "decisions.FeltOf = felt.Felt" },
     { "system": "durability", "kind": "reader", "file": "src/Simulation.Core/Objects/DurabilitySystem.cs", "text": "_objects.Remove(thing.Id)" },
     { "system": "milestones", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "TechLevel" },
     { "system": "chronicle", "kind": "job", "id": "chronicle" },
