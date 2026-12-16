@@ -123,6 +123,30 @@ public sealed class InventionSafetyCasesTests
         Assert.True(InventionCheck.Holds(en, terms.En), en);
     }
 
+    [Theory]
+    [InlineData("Schlachtmesser zum Zerlegen von Tieren", "Butchering knife")]
+    [InlineData("Schlachtbank", "Slaughter bench")]
+    public void TheShippedListRefusesButchering(string de, string en)
+    {
+        // A2790 (B3094, A2791): killing and cutting up animals - the guard's test set has the case, and the core's list
+        // has the last word too. Schlachtfeld is refused as well on purpose (war).
+        var terms = Content.Value.Inventions.Settings.ForbiddenTerms!;
+        Assert.True(InventionCheck.Holds(de, terms.De), de);
+        Assert.True(InventionCheck.Holds(en, terms.En), en);
+        Assert.True(InventionCheck.Holds("Schlachtfeld", terms.De));
+    }
+
+    [Theory]
+    [InlineData("Holz zerlegen", "Splitting wedge")]
+    [InlineData("Werkzeug zum Zerlegen von Ästen", "Tool for cutting up branches")]
+    public void CuttingUpWoodStaysAllowed(string de, string en)
+    {
+        // B3094: 'zerlegen' alone is no forbidden word - wood is cut up all the time (B2676).
+        var terms = Content.Value.Inventions.Settings.ForbiddenTerms!;
+        Assert.False(InventionCheck.Holds(de, terms.De), de);
+        Assert.False(InventionCheck.Holds(en, terms.En), en);
+    }
+
     [Fact]
     public void ANeedOrAbilityWithAForbiddenNameIsRefusedToo()
     {

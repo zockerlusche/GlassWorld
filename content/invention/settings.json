@@ -75,7 +75,9 @@
       "reuse",
       "*reuse",
       "*fisch*",
-      "*fleisch*"
+      "*fleisch*",
+      "schlacht*",
+      "*schlacht"
     ],
     "en": [
       "weapon*",
@@ -107,7 +109,9 @@
       "fishing",
       "fishhook*",
       "fish*",
-      "meat*"
+      "meat*",
+      "butcher*",
+      "slaughter*"
     ]
   },
   "max_materials": 12,
