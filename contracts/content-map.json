@@ -387,6 +387,10 @@
       "schema": "digging-settings"
     },
     {
+      "pattern": "look/creatures.json",
+      "schema": "look-creatures"
+    },
+    {
       "pattern": "fauna/ambient.json",
       "schema": "fauna-ambient"
     }
