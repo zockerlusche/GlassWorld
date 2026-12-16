@@ -210,8 +210,8 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>A1390 PR2/PR3: the options of a question of two (accept/decline towards who asked) for (kind, asked, proposer); set by the family system.</summary>
     public Func<string, string, string, IReadOnlyList<(string Action, string? TargetId)>>? ProposalOptions { get; set; }
 
-    /// <summary>A1390 PR2/PR3: a question of two was answered - (world, kind, asked, proposer, chosen action); no walk, the family system decides.</summary>
-    public Action<World, string, string, string, string>? ProposalAnswered { get; set; }
+    /// <summary>A1390 PR2/PR3: a question of two was answered - (world, kind, asked, proposer, chosen action, request id); no walk, the family system decides.</summary>
+    public Action<World, string, string, string, string, string>? ProposalAnswered { get; set; }
 
     // A1390: the question kinds the family system asks two about (a proposal, a wish for a child).
     private static bool OfTwo(string kind) => kind is PartnershipProposed or ChildWished;
@@ -2272,7 +2272,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
         {
             Log.Add(new DecisionLogEntry(DecisionLogKind.Response, message.RequestId, world.Tick, message.Json, null));
             Close(world, question, "question_answered");
-            ProposalAnswered?.Invoke(world, question.Kind, question.InhabitantId, question.Subject, action);
+            ProposalAnswered?.Invoke(world, question.Kind, question.InhabitantId, question.Subject, action, message.RequestId);
             if (response.Thought is { } proposalThought && _guard.Check(proposalThought.Text).Allowed)
             {
                 _inhabitants.Report(new WorldEvent("thought", world.Tick, inhabitant.Id, action, targetId) { Text = proposalThought.Text });
@@ -2306,7 +2306,18 @@ public sealed partial class DecisionsSystem : IWorldSystem
             return;
         }
         // A stuck building's options are the core's own (asking another for help passes no knowledge, A1376).
-        if (question.Kind != BuildStuck && resolved?.Inhabitant is { } listener && (Knowledge is not { } knowledge || !InhabitantsSystem.HasPurpose(knowledge, inhabitant, listener, action)))
+        // A1390 PR5: a family action (proposing, parting, wishing for a child, care) has the family rules as its purpose, not
+        // passing knowledge - checked again at the answer: no longer allowed, it is dropped (found by the cause-chain test).
+        if (IsFamilyAction?.Invoke(action) == true)
+        {
+            if (resolved?.Inhabitant is not { } relative || FamilyOffers?.Invoke(inhabitant, action, relative) != true)
+            {
+                Log.Add(new DecisionLogEntry(DecisionLogKind.Discarded, message.RequestId, world.Tick, message.Json, ReplayNotes.FamilyRule));
+                Close(world, question, "question_failed", ReplayNotes.FamilyRule);
+                return;
+            }
+        }
+        else if (question.Kind != BuildStuck && resolved?.Inhabitant is { } listener && (Knowledge is not { } knowledge || !InhabitantsSystem.HasPurpose(knowledge, inhabitant, listener, action)))
         {
             // Between offer and answer the listener may have learned it themselves (or the asker the name):
             // no walk over for nothing.
@@ -2329,7 +2340,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
         Log.Add(new DecisionLogEntry(DecisionLogKind.Response, message.RequestId, world.Tick, message.Json, null));
         var destination = resolved?.Position ?? frontier ?? inhabitant.Position;
         var with = question.PartnersOf(response.OptionId);
-        var decided = new Activity(action, targetId, destination, null, DecidedTick: world.Tick, Partners: with.Count > 0 ? with : null);
+        var decided = new Activity(action, targetId, destination, null, DecidedTick: world.Tick, Partners: with.Count > 0 ? with : null, RequestId: message.RequestId);
         if (inhabitant.Activity?.RemainingTicks is not null)
         {
             // An action is in progress (e.g. sleeping): the answer waits, it never breaks it off.

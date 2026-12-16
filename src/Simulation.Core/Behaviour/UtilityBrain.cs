@@ -533,11 +533,6 @@ public sealed class UtilityBrain
     }
 
     /// <summary>
-    /// Options of a consideration with an inhabitant target (W1744): the action on every familiar, waking
-    /// inhabitant in sight (nearer scores higher, ties by id), else the search action while the inhabitant
-    /// knows someone familiar and sees none of them. Only its own relationships decide who is familiar.
-    /// </summary>
-    /// <summary>
     /// A1390 PR4 (B9 R9): a consideration whose input is the other's need - for every familiar one in sight in the data's stages
     /// and awake, weight x curve(its need) x the inhabitant's trait factors x nearness. Never for oneself.
     /// </summary>
@@ -564,6 +559,11 @@ public sealed class UtilityBrain
         }
     }
 
+    /// <summary>
+    /// Options of a consideration with an inhabitant target (W1744): the action on every familiar, waking
+    /// inhabitant in sight (nearer scores higher, ties by id), else the search action while the inhabitant
+    /// knows someone familiar and sees none of them. Only its own relationships decide who is familiar.
+    /// </summary>
     private void Company(Inhabitant inhabitant, Consideration c, double urgency, IReadOnlyList<Inhabitant> inSight, IReadOnlySet<string> givenUp, ISet<string>? searching, List<Candidate> options)
     {
         if (urgency <= 0 || _familiarity is not { } familiarity)

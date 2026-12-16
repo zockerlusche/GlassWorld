@@ -48,6 +48,23 @@ public sealed record WorldEvent(string Kind, long Tick, string InhabitantId, str
 
     /// <summary>A1735: how many turns the talk has (all that passed the core's checks); null outside a talk.</summary>
     public int? Turns { get; init; }
+
+    /// <summary>A1390 PR5 (B9 R29, A2): with action_finished, the decider's request that chose the action; null for the routine's.</summary>
+    public string? RequestId { get; init; }
+
+    /// <summary>A1390 PR5 (B9 R29, A2): what an event of the family came from - requests, the core's check, the stream and its draw.</summary>
+    public EventCauses? Causes { get; init; }
+}
+
+/// <summary>
+/// A1390 PR5 (B9 R29, A2): the cause chain of an event - the decider's requests it rests on (an action the routine chose is
+/// named <see cref="Routine"/>), the core's check that let it happen, the random stream and the value drawn from it, and an
+/// earlier event it follows from. Not state: it travels with the event into the trace (tools/trace_events checks it).
+/// </summary>
+public sealed record EventCauses(IReadOnlyList<string> RequestIds, string? Check = null, string? Stream = null, long? Drawn = null, string? FromEvent = null)
+{
+    /// <summary>Stands for an action the routine chose, not the decider (it has no request).</summary>
+    public const string Routine = "routine";
 }
 
 /// <summary>
@@ -1784,7 +1801,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         // One measure for the repetition guard and for what the inhabitant remembers of the action.
         var outcome = ActionOutcomes.Of(effect, learned);
         var limit = CountRepeat(world, inhabitant, activity, changed: !ActionOutcomes.WithoutEffect(outcome));
-        Report(new WorldEvent(ActionFinished, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = limit ? RepeatLimit : null, TargetType = target?.TypeId, Outcome = outcome });
+        Report(new WorldEvent(ActionFinished, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = limit ? RepeatLimit : null, TargetType = target?.TypeId, Outcome = outcome, RequestId = activity.RequestId });
         inhabitant.Activity = null;
     }
 
