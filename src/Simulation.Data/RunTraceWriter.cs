@@ -215,6 +215,30 @@ public sealed class RunTraceWriter : IDisposable
                 json.WriteNumber("turns", turns);
             }
 
+            WriteOptional(json, "request_id", e.RequestId);
+
+            // A1390 PR5 (B9 R29, A2): an event's cause chain, for tools/trace_events.
+            if (e.Causes is { } causes)
+            {
+                json.WriteStartObject("causes");
+                json.WriteStartArray("request_ids");
+                foreach (var id in causes.RequestIds)
+                {
+                    json.WriteStringValue(id);
+                }
+
+                json.WriteEndArray();
+                WriteOptional(json, "check", causes.Check);
+                WriteOptional(json, "stream", causes.Stream);
+                if (causes.Drawn is { } drawn)
+                {
+                    json.WriteNumber("drawn", drawn);
+                }
+
+                WriteOptional(json, "from_event", causes.FromEvent);
+                json.WriteEndObject();
+            }
+
             // Where the target thing is (A1373, Marcel's stone cup 15a): a built thing stands at its site, which can lie
             // metres from where its builder finished - the line says both.
             if (e.TargetId is { } targetId && _host.Objects.TryGet(targetId, out var target))

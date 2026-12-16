@@ -10,7 +10,7 @@ namespace GlassWorld.Simulation.Family;
 /// A1390 PR2/PR3: an open wish of two - who asked whom, when, when the one asked was last asked, and what about (the question
 /// kind: a proposal, or a wish for a child; null in saves from before PR3 = a proposal).
 /// </summary>
-public sealed record SavedProposal(string From, string To, long Tick, long? AskedTick, string? Kind = null);
+public sealed record SavedProposal(string From, string To, long Tick, long? AskedTick, string? Kind = null, string? FromRequest = null);
 
 /// <summary>A1390 PR2/PR3: two who are not offered such a wish again before a tick (ordered pair a &lt; b; kind null = a proposal).</summary>
 public sealed record SavedCooldown(string A, string B, long Until, string? Kind = null);
@@ -238,7 +238,7 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
     /// The decider answered a question of two: a yes to a proposal with the rules still met - partners; a yes to a wish for a
     /// child with the rules still met - one draw decides whether a child is expected; otherwise the pair rests.
     /// </summary>
-    public void Answered(World world, string kind, string askedId, string proposerId, string action)
+    public void Answered(World world, string kind, string askedId, string proposerId, string action, string requestId)
     {
         ArgumentNullException.ThrowIfNull(world);
         var at = _proposals.FindIndex(p => p.From == proposerId && p.To == askedId && (p.Kind ?? Proposal) == kind);
@@ -247,7 +247,10 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             return;
         }
 
+        var wish = _proposals[at];
         _proposals.RemoveAt(at);
+        // A1390 PR5 (A2): both consents - the wish's request (or the routine) and the answer's.
+        IReadOnlyList<string> consents = [wish.FromRequest ?? EventCauses.Routine, requestId];
         if (!_inhabitants.TryGet(proposerId, out var proposer) || !_inhabitants.TryGet(askedId, out var asked))
         {
             return;
@@ -257,7 +260,7 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         {
             proposer.Partners.Add(asked.Id);
             asked.Partners.Add(proposer.Id);
-            _inhabitants.Report(new WorldEvent(Partnered, world.Tick, proposer.Id, null, asked.Id));
+            _inhabitants.Report(new WorldEvent(Partnered, world.Tick, proposer.Id, null, asked.Id) { Causes = new EventCauses(consents, "may_partner") });
             return;
         }
 
@@ -265,10 +268,12 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         {
             // Both said yes: one draw from the pair's own stream - a hit is an expectation, a miss rests the pair.
             var (a, b) = Pair(proposer.Id, asked.Id);
-            if (world.Random.Get($"family/conception/{a}|{b}").NextInt(0, 1000) < rule.ConceptionPermille)
+            var stream = $"family/conception/{a}|{b}";
+            var drawn = world.Random.Get(stream).NextInt(0, 1000);
+            if (drawn < rule.ConceptionPermille)
             {
                 _expecting.Add(new SavedExpecting(a, b, world.Tick, world.Tick + ((long)rule.ExpectingDays * _ticksPerDay)));
-                _inhabitants.Report(new WorldEvent(ChildExpected, world.Tick, proposer.Id, null, asked.Id));
+                _inhabitants.Report(new WorldEvent(ChildExpected, world.Tick, proposer.Id, null, asked.Id) { Causes = new EventCauses(consents, "may_wish_child", stream, drawn) });
                 return;
             }
         }
@@ -294,6 +299,12 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             if (p.Kind is { } kind && kind != Proposal)
             {
                 hasher.Write(kind);
+            }
+
+            // A1390 PR5: the request the wish came from, where there is one.
+            if (p.FromRequest is { } fromRequest)
+            {
+                hasher.Write("from_request").Write(fromRequest);
             }
         }
 
@@ -417,7 +428,8 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
                 _births.Select(b => NumberOf(b.Child)).DefaultIfEmpty(0).Max()) + 1);
             _nextNumber = number + 1;
             var id = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"inh-{number:000000}");
-            var sex = world.Random.Get("family/birth").NextInt(0, 2) == 0 ? "female" : "male";
+            var sexDrawn = world.Random.Get("family/birth").NextInt(0, 2);
+            var sex = sexDrawn == 0 ? "female" : "male";
             var child = _inhabitants.AddChild(world, id, sex, beside.Group, beside.Position);
             _births.Add(new SavedBirth(child.Id, due.A, due.B, world.Tick));
             _caredAt[child.Id] = world.Tick;
@@ -444,7 +456,11 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
                 LayDown?.Invoke(cradle, beside.Position);
             }
 
-            _inhabitants.Report(new WorldEvent(Born, world.Tick, child.Id, null, beside.Id));
+            // A1390 PR5 (A2): a birth follows from its expectation (pair and tick), the due day is the core's check.
+            _inhabitants.Report(new WorldEvent(Born, world.Tick, child.Id, null, beside.Id)
+            {
+                Causes = new EventCauses([], "expecting_due", "family/birth", sexDrawn, $"{ChildExpected}:{due.A}|{due.B}@{due.SinceTick}"),
+            });
         }
     }
 
@@ -505,12 +521,12 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         if (worldEvent.Action == Propose && _rules.MayPartner(actor, other) && !Pending(Proposal, actor.Id, other.Id) && !Rests(Proposal, actor.Id, other.Id, worldEvent.Tick))
         {
             // The first consent: carried out, the other one is asked (Advance).
-            _proposals.Add(new SavedProposal(actor.Id, other.Id, worldEvent.Tick, null));
+            _proposals.Add(new SavedProposal(actor.Id, other.Id, worldEvent.Tick, null, FromRequest: worldEvent.RequestId));
         }
         else if (worldEvent.Action == Wish && MayWishChild(actor, other, worldEvent.Tick) && !Pending(ChildWish, actor.Id, other.Id) && !Rests(ChildWish, actor.Id, other.Id, worldEvent.Tick))
         {
             // A1390 PR3: the first consent to a child - the partner is asked in its own question.
-            _proposals.Add(new SavedProposal(actor.Id, other.Id, worldEvent.Tick, null, ChildWish));
+            _proposals.Add(new SavedProposal(actor.Id, other.Id, worldEvent.Tick, null, ChildWish, worldEvent.RequestId));
         }
         else if (worldEvent.Action == Care && _caredAt.ContainsKey(other.Id))
         {
@@ -520,7 +536,10 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         else if (worldEvent.Action == End && actor.Partners.Remove(other.Id))
         {
             other.Partners.Remove(actor.Id);
-            _inhabitants.Report(new WorldEvent(PartnershipEnded, worldEvent.Tick, actor.Id, null, other.Id));
+            _inhabitants.Report(new WorldEvent(PartnershipEnded, worldEvent.Tick, actor.Id, null, other.Id)
+            {
+                Causes = new EventCauses([worldEvent.RequestId ?? EventCauses.Routine], "partners"),
+            });
             Rest(Proposal, actor.Id, other.Id, worldEvent.Tick);
         }
     }

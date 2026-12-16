@@ -59,7 +59,7 @@ public sealed class AgingSystem : IWorldSystem
                 Refresh(inhabitant, world.Tick);
                 if (before is not null && inhabitant.LifeStage != before)
                 {
-                    _inhabitants.Report(new WorldEvent(StageChanged, world.Tick, inhabitant.Id, null, null) { Detail = inhabitant.LifeStage });
+                    _inhabitants.Report(new WorldEvent(StageChanged, world.Tick, inhabitant.Id, null, null) { Detail = inhabitant.LifeStage, Causes = new EventCauses([], "age") });
                 }
             }
         }
