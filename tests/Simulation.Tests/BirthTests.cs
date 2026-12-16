@@ -109,6 +109,29 @@ public sealed class BirthTests : IDisposable
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
     }
 
+    [Fact]
+    public void WhenTheHighestIdIsGoneTheNextChildStillGetsANewId()
+    {
+        // Review GWTL #51284: an inhabitant that goes (death comes with A1392) takes its id along - never given again.
+        var (host, a, b) = Partners();
+        Expect(host, a, b, dueInTicks: host.World.Calendar.Settings.TicksPerHour);
+        var first = BornWithin(host, days: 2);
+        Assert.Equal("inh-000003", first.Id);
+
+        // A world where the first child is no more (a save without it): the family still knows it was born.
+        host.World.Step();
+        var state = StateCodec.Capture(host);
+        state = state with { Inhabitants = [.. state.Inhabitants.Where(i => i.Id != first.Id)] };
+        var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
+        var loaded = StateCodec.Restore(new SimulationHostFactory(host.Content, settings, new SilentPort(), "de"), state);
+        Assert.False(loaded.Inhabitants.TryGet(first.Id, out _));
+
+        var (la, lb) = (loaded.Inhabitants.Get(a.Id), loaded.Inhabitants.Get(b.Id));
+        Expect(loaded, la, lb, dueInTicks: loaded.World.Calendar.Settings.TicksPerHour);
+        var second = BornWithin(loaded, days: 2);
+        Assert.Equal("inh-000004", second.Id);
+    }
+
     private static void Expect(SimulationHost host, Inhabitant a, Inhabitant b, long dueInTicks)
     {
         var state = host.Family!.Capture();

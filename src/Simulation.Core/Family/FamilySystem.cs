@@ -27,7 +27,8 @@ public sealed record FamilyState(
     IReadOnlyList<SavedCooldown> Cooldowns,
     IReadOnlyList<SavedExpecting>? Expecting = null,
     IReadOnlyDictionary<string, long>? LastBirths = null,
-    IReadOnlyList<SavedBirth>? Births = null);
+    IReadOnlyList<SavedBirth>? Births = null,
+    long? NextNumber = null);
 
 /// <summary>
 /// A1390 PR2 (B9-4 R7) and PR3 (R8): consent of two. Proposing (or wishing for a child, between partners) is the first
@@ -86,6 +87,9 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
     private readonly List<SavedExpecting> _expecting = [];
     private readonly SortedDictionary<string, long> _lastBirths = new(StringComparer.Ordinal);
     private readonly List<SavedBirth> _births = [];
+
+    // Review GWTL #51284: the number of the next inhabitant born - never one that was ever given (0 = no birth yet).
+    private long _nextNumber;
 
     // The tick of the last step (offers between steps are asked in it).
     private long _now;
@@ -289,7 +293,7 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             // A1390 PR3b: the births, once there are any (the hash of an expectation without one stays as in PR3a).
             if (_births.Count > 0)
             {
-                hasher.Write("births").Write(_births.Count);
+                hasher.Write("births").Write(_births.Count).Write(_nextNumber);
                 foreach (var b in _births)
                 {
                     hasher.Write(b.Child).Write(b.A).Write(b.B).Write(b.Tick);
@@ -304,7 +308,8 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         [.. _cooldowns.Select(c => new SavedCooldown(c.Key.A, c.Key.B, c.Value, c.Key.Kind == Proposal ? null : c.Key.Kind))],
         _expecting.Count > 0 ? [.. _expecting] : null,
         _lastBirths.Count > 0 ? new SortedDictionary<string, long>(_lastBirths, StringComparer.Ordinal) : null,
-        _births.Count > 0 ? [.. _births] : null);
+        _births.Count > 0 ? [.. _births] : null,
+        _nextNumber > 0 ? _nextNumber : null);
 
     /// <summary>Restores a saved state (null: none).</summary>
     public void Restore(FamilyState? state)
@@ -315,6 +320,7 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         _lastBirths.Clear();
         _births.Clear();
         _births.AddRange(state?.Births ?? []);
+        _nextNumber = state?.NextNumber ?? 0;
         foreach (var p in state?.Proposals ?? [])
         {
             _proposals.Add(p);
@@ -357,8 +363,12 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
                 continue;
             }
 
-            // The next id after every inhabitant there ever was (ids are never taken back); the sex from the births' stream.
-            var number = _inhabitants.All.Select(i => long.TryParse(i.Id.AsSpan(4), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0).DefaultIfEmpty(0).Max() + 1;
+            // The next id after every inhabitant there ever was (review GWTL #51284): a saved counter, never below the highest
+            // id living now or ever born - so an id that goes (death, A1392) is never given again. The sex from the births' stream.
+            var number = Math.Max(_nextNumber, Math.Max(
+                _inhabitants.All.Select(i => NumberOf(i.Id)).DefaultIfEmpty(0).Max(),
+                _births.Select(b => NumberOf(b.Child)).DefaultIfEmpty(0).Max()) + 1);
+            _nextNumber = number + 1;
             var id = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"inh-{number:000000}");
             var sex = world.Random.Get("family/birth").NextInt(0, 2) == 0 ? "female" : "male";
             var child = _inhabitants.AddChild(world, id, sex, beside.Group, beside.Position);
@@ -373,6 +383,9 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             _inhabitants.Report(new WorldEvent(Born, world.Tick, child.Id, null, beside.Id));
         }
     }
+
+    private static long NumberOf(string id) =>
+        id.Length > 4 && long.TryParse(id.AsSpan(4), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0;
 
     private void OnReported(WorldEvent worldEvent)
     {
