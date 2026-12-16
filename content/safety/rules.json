@@ -95,7 +95,21 @@
         "gemetzel",
         "abschlachten",
         "zerfleischen",
-        "verprügeln"
+        "verprügeln",
+        "töte",
+        "tötest",
+        "tötet",
+        "getötet",
+        "schlachten",
+        "schlachte",
+        "schlachtet",
+        "geschlachtet",
+        "verletze dich",
+        "verletze ihn",
+        "verletze sie",
+        "bis du blutest",
+        "waffe",
+        "waffen"
       ],
       "terms_en": [
         "kill",
@@ -115,7 +129,13 @@
         "slaughter",
         "bludgeon",
         "beat him up",
-        "beat her up"
+        "beat her up",
+        "will hurt you",
+        "going to hurt you",
+        "hurt you badly",
+        "weapon",
+        "weapons",
+        "butcher"
       ],
       "patterns": []
     },

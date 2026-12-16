@@ -1,6 +1,7 @@
 using GlassWorld.Contracts;
 using GlassWorld.Contracts.Validation;
 using GlassWorld.Simulation.Data;
+using GlassWorld.Simulation.Inventions;
 using GlassWorld.Simulation.State;
 
 namespace GlassWorld.Simulation.Tests;
@@ -11,6 +12,30 @@ public sealed partial class BuildingTests
     private static ImageGeneration ImageData => ContractSerializer.Deserialize<ImageGeneration>(File.ReadAllText(Path.Combine(EagerContent.Value, "image", "generation.json")));
 
     [Fact]
+    public void AnInventionTheCoreRefusesNeverAsksForAPicture()
+    {
+        // A2794 (B2927, B3094): a name the core's blocklist refuses never reaches a picture job - only a checked
+        // name can become the subject of an image prompt.
+        var port = new ScriptedJobPort();
+        var host = World(port, 34);
+        var limit = (Content.Value.Inventions.Settings.Trigger.HoursBelow + 2) * host.World.Calendar.Settings.TicksPerHour;
+        for (var i = 0; i < limit && !port.Submitted.Any(j => j.Kind == JobKind.Invention); i++)
+        {
+            host.World.Step();
+        }
+
+        var job = Assert.Single(port.Submitted, j => j.Kind == JobKind.Invention);
+        var refused = Approved(job);
+        refused.Result!.Invention!.Invention!.Name.De = "Schlachtmesser zum Zerlegen von Tieren";
+        refused.Result.Invention.Invention.Name.En = "Butchering knife";
+        port.Answer(job, refused);
+        host.World.Run(host.World.Calendar.TicksPerDay);
+
+        Assert.False(host.Types.Contains(InventionSystem.TypeIdFor(job.RequestId)));
+        Assert.DoesNotContain(port.Submitted, j => j.Kind == JobKind.Image);
+    }
+
+    [Fact]
     public void ANewInventionAsksForItsIconAndKeepsThePicture()
     {
         var (host, port, typeId) = Invented(34);
@@ -19,9 +44,10 @@ public sealed partial class BuildingTests
         var data = ImageData;
         Assert.Equal((ImagePayloadPurpose.Icon, data.InventionIcons!.Style, data.Sizes.Icon.Width, data.Sizes.Icon.Height, typeId), (image.Purpose, image.Style, image.Width, image.Height, image.ObjectType));
         Assert.Equal(data.Priority, job.Priority);
+        // A2794 (B2927): the subject is the checked name and its materials, nothing else - no player text, no free words.
         var invention = host.Inventions.Invention(typeId)!;
-        Assert.StartsWith(invention.Name.En, image.Subject, StringComparison.Ordinal);
-        Assert.Contains("made of", image.Subject, StringComparison.Ordinal);
+        var materials = Invention().Materials.Select(m => m.Replace('_', ' ')).Distinct(StringComparer.Ordinal); // as Invented approved it
+        Assert.Equal($"{invention.Name.En}, made of {string.Join(", ", materials)}", image.Subject);
         Assert.Null(host.Inventions.ImageOf(typeId));
 
         var before = host.World.StateHash();
