@@ -52,6 +52,13 @@
         "min": 1,
         "max": 4
       },
+      "contact": {
+        "within_cm": 150,
+        "chance_per_hour_permille": 200,
+        "event": "bumped_by_animal",
+        "sensation": "bumped_by_animal",
+        "felt_minutes": 120
+      },
       "felt": [
         {
           "sensation": "rough_animal_near",

@@ -18,15 +18,23 @@ namespace GlassWorld.Simulation.Nature;
 /// <param name="Fleeing">Whether it moved away from an inhabitant on its last step.</param>
 public sealed record Creature(string Id, string Species, int X, int Z, int OffsetX, int OffsetZ, long BornTick, long LifespanTicks, bool Fleeing);
 
+/// <summary>A2805: an inhabitant feels a sensation after an animal pushed it, until a tick.</summary>
+/// <param name="InhabitantId">Who was pushed.</param>
+/// <param name="Sensation">What it feels.</param>
+/// <param name="UntilTick">Until this tick (exclusive).</param>
+public sealed record CreatureContactFelt(string InhabitantId, string Sensation, long UntilTick);
+
 /// <summary>The single animals as saved (A3091).</summary>
 /// <param name="Creatures">The animals in id order.</param>
 /// <param name="NextNumber">Number of the next animal to appear.</param>
-public sealed record CreatureState(IReadOnlyList<Creature> Creatures, long NextNumber);
+/// <param name="Felt">A2805: what the pushed inhabitants still feel (null in saves from before).</param>
+public sealed record CreatureState(IReadOnlyList<Creature> Creatures, long NextNumber, IReadOnlyList<CreatureContactFelt>? Felt = null);
 
 /// <summary>Someone who sees: an inhabitant's place and how far it sees there.</summary>
 /// <param name="At">Where it stands.</param>
 /// <param name="SightM">How far it sees, in metres.</param>
-public readonly record struct Watcher(Position At, double SightM);
+/// <param name="Id">Its id (for what it feels after a push; empty in tests that only watch).</param>
+public readonly record struct Watcher(Position At, double SightM, string Id = "");
 
 /// <summary>
 /// A3091 (TH138, B2536, concept D4421): single animals in the core as the visible representatives of the stock
@@ -56,6 +64,7 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
     private readonly Dictionary<string, string[]> _biomes;
     private readonly HashSet<string> _sensations;
     private readonly List<Creature> _creatures = [];
+    private readonly SortedDictionary<string, CreatureContactFelt> _felt = new(StringComparer.Ordinal);
     private readonly double _bucketM;
     private readonly Dictionary<(int X, int Z), List<int>> _buckets = [];
     private bool _bucketsStale = true;
@@ -103,7 +112,17 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
     public string Name => "creatures";
 
     /// <inheritdoc/>
-    public bool HasState => _creatures.Count > 0 || NextNumber > 1;
+    public bool HasState => _creatures.Count > 0 || NextNumber > 1 || _felt.Count > 0;
+
+    /// <summary>Ticks per game hour (for the contact chance per hour); 60 unless the host sets the calendar's.</summary>
+    public int TicksPerHour { get; init; } = 60;
+
+    /// <summary>A2805: reports an animal's push (the inhabitants' event stream; the body's complaints may take it up).</summary>
+    public Action<Inhabitants.WorldEvent>? Pushed { get; set; }
+
+    /// <summary>A2805: whether an inhabitant still feels a sensation after a push, at a tick.</summary>
+    public bool FeelsAfterContact(string inhabitantId, string sensation, long tick) =>
+        _felt.TryGetValue(inhabitantId, out var felt) && felt.UntilTick > tick && string.Equals(felt.Sensation, sensation, StringComparison.Ordinal);
 
     /// <summary>Number of the next animal to appear.</summary>
     public long NextNumber { get; private set; } = 1;
@@ -222,6 +241,44 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
                 _creatures[i] = Step(creature, species, Watchers(world.Tick), random);
             }
         }
+
+        Contact(world.Tick, random);
+    }
+
+    /// <summary>
+    /// A2805: an animal with contact data may push an inhabitant closer than within_cm - per tick the hourly chance spread
+    /// over the hour's ticks, the same for everybody (youth protection: never stronger for a child). It reports the event
+    /// and the inhabitant feels the sensation for felt_minutes. Animals in id order, inhabitants in the order given.
+    /// </summary>
+    private void Contact(long tick, Pcg32 random)
+    {
+        foreach (var gone in _felt.Where(f => f.Value.UntilTick <= tick).Select(f => f.Key).ToList())
+        {
+            _felt.Remove(gone);
+        }
+
+        foreach (var creature in _creatures)
+        {
+            if (_species[creature.Species].Contact is not { } contact || contact.ChancePerHourPermille <= 0)
+            {
+                continue;
+            }
+
+            var at = PositionOf(creature);
+            foreach (var watcher in Watchers(tick))
+            {
+                if (watcher.Id.Length == 0 || Distance(at, watcher.At) > contact.WithinCm / 100.0)
+                {
+                    continue;
+                }
+
+                if (random.NextInt(0, 1000 * Math.Max(1, TicksPerHour)) < contact.ChancePerHourPermille)
+                {
+                    _felt[watcher.Id] = new CreatureContactFelt(watcher.Id, contact.Sensation, tick + Math.Max(1, (long)contact.FeltMinutes * TicksPerHour / 60));
+                    Pushed?.Invoke(new Inhabitants.WorldEvent(contact.Event, tick, watcher.Id, null, creature.Id) { TargetType = creature.Species });
+                }
+            }
+        }
     }
 
     /// <inheritdoc/>
@@ -234,10 +291,20 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
             hasher.Write(c.Id).Write(c.Species).Write(c.X).Write(c.Z).Write(c.OffsetX).Write(c.OffsetZ)
                 .Write(c.BornTick).Write(c.LifespanTicks).Write(c.Fleeing);
         }
+
+        // A2805: what the pushed still feel - only when anyone does (the hash of worlds without pushes stays).
+        if (_felt.Count > 0)
+        {
+            hasher.Write(_felt.Count);
+            foreach (var f in _felt.Values)
+            {
+                hasher.Write(f.InhabitantId).Write(f.Sensation).Write(f.UntilTick);
+            }
+        }
     }
 
     /// <summary>The state to save.</summary>
-    public CreatureState Capture() => new([.. _creatures], NextNumber);
+    public CreatureState Capture() => new([.. _creatures], NextNumber, _felt.Count > 0 ? [.. _felt.Values] : null);
 
     /// <summary>Takes a saved state; animals of species no longer in the data, or off the map, are left out.</summary>
     public void Restore(CreatureState? state)
@@ -252,6 +319,12 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
             .Where(c => _species.ContainsKey(c.Species) && _map.Contains(c.X, c.Z))
             .OrderBy(c => c.Id, StringComparer.Ordinal));
         NextNumber = Math.Max(1, state.NextNumber);
+        _felt.Clear();
+        foreach (var f in state.Felt ?? [])
+        {
+            _felt[f.InhabitantId] = f;
+        }
+
         _seenAt = -1;
         _bucketsStale = true;
     }

@@ -13,6 +13,10 @@
     {
       "id": "fever",
       "description": "Fever: hot cheeks, weak, needs rest."
+    },
+    {
+      "id": "bruised",
+      "description": "A bruise: a sore spot after a push, gone in a few hours."
     }
   ]
 }

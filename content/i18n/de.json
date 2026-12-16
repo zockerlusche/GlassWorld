@@ -3123,6 +3123,10 @@
       "text": "Wildschwein in der Nähe"
     },
     {
+      "key": "vocab.sensation.bumped_by_animal",
+      "text": "Angerempelt"
+    },
+    {
       "key": "vocab.soil.loam",
       "text": "Lehmerde"
     },
@@ -3285,6 +3289,10 @@
     {
       "key": "vocab.condition.fever",
       "text": "Fieber"
+    },
+    {
+      "key": "vocab.condition.bruised",
+      "text": "Blauer Fleck"
     },
     {
       "key": "ui.toast.look",
@@ -4849,6 +4857,10 @@
     {
       "key": "vocab.event.well_dug",
       "text": "Wasser im Loch"
+    },
+    {
+      "key": "vocab.event.bumped_by_animal",
+      "text": "Von einem Tier angerempelt"
     },
     {
       "key": "vocab.object.pit",

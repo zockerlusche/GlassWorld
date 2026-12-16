@@ -3123,6 +3123,10 @@
       "text": "Boar near"
     },
     {
+      "key": "vocab.sensation.bumped_by_animal",
+      "text": "Bumped"
+    },
+    {
       "key": "vocab.soil.loam",
       "text": "Loam"
     },
@@ -3285,6 +3289,10 @@
     {
       "key": "vocab.condition.fever",
       "text": "Fever"
+    },
+    {
+      "key": "vocab.condition.bruised",
+      "text": "Bruise"
     },
     {
       "key": "ui.toast.look",
@@ -4849,6 +4857,10 @@
     {
       "key": "vocab.event.well_dug",
       "text": "Water in the hole"
+    },
+    {
+      "key": "vocab.event.bumped_by_animal",
+      "text": "Bumped by an animal"
     },
     {
       "key": "vocab.object.pit",

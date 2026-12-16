@@ -29,6 +29,10 @@
     {
       "id": "rough_animal_near",
       "description": "A rough wild animal is close by: a boar that may push against it."
+    },
+    {
+      "id": "bumped_by_animal",
+      "description": "A wild animal pushed against the inhabitant a short while ago."
     }
   ]
 }

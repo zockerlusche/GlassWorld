@@ -115,6 +115,10 @@
           "description": "Whether the animal may stand on water cells of its biomes (default: dry land only).",
           "type": "boolean"
         },
+        "contact": {
+          "description": "A2805 (B2536 'slightly dangerous, never deadly'): the animal may push against an inhabitant close by - an event the body's complaints can take up (content/body/settings.json on_events) and a sensation the inhabitant feels for felt_minutes. The same for children and grown-ups (youth protection: never stronger for a child).",
+          "$ref": "#/$defs/CreatureContact"
+        },
         "felt": {
           "description": "What an inhabitant feels near such an animal (a sensation of the vocabulary within radius_cm); the mood it moves stands in content/inhabitants/model.json.",
           "type": "array",
@@ -156,6 +160,39 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 20
+        }
+      }
+    },
+    "CreatureContact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["within_cm", "chance_per_hour_permille", "event", "sensation", "felt_minutes"],
+      "properties": {
+        "within_cm": {
+          "description": "An inhabitant closer than this to the animal may be pushed.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "chance_per_hour_permille": {
+          "description": "Chance per game hour and inhabitant that close, in thousandths.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "event": {
+          "description": "Event kind reported for the inhabitant (content/vocabulary/events.json); target = the animal, target type = its species.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "sensation": {
+          "description": "Sensation the inhabitant feels afterwards (content/vocabulary/sensations.json).",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "felt_minutes": {
+          "description": "How long the sensation lasts, in game minutes.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600
         }
       }
     },

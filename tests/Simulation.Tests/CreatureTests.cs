@@ -246,6 +246,60 @@ public sealed class CreatureTests
     }
 
     [Fact]
+    public void ARoughAnimalPushesWhoComesCloseAndItIsFeltForAWhileAndSaved()
+    {
+        // A2805: a boar-like test animal that neither flees nor moves pushes an inhabitant standing right beside it - the
+        // event goes to the inhabitants' stream (the body's complaints may take it up; in the shipped game they are off and
+        // only the sensation takes effect), the sensation lasts felt_minutes and is part of the saved state.
+        var data = Data(shyCm: 0, stay: 1000);
+        var species = data.Species.First();
+        species.Contact = new CreatureContact { WithinCm = 150, ChancePerHourPermille = 1000, Event = "bumped_by_animal", Sensation = "bumped_by_animal", FeltMinutes = 30 };
+        var island = Make(data);
+        island.Run(1);
+        var animal = island.Creatures.All[0];
+        var events = new List<Inhabitants.WorldEvent>();
+        island.Creatures.Pushed = events.Add;
+        island.Watchers[0] = new Watcher(island.Creatures.PositionOf(animal), 0.01, "inh-000001");
+
+        var hour = island.Creatures.TicksPerHour;
+        for (var i = 0; i < 6 * hour && events.Count == 0; i++)
+        {
+            island.Run(1);
+        }
+
+        var push = Assert.Single(events);
+        Assert.Equal(("bumped_by_animal", "inh-000001", "deer_test"), (push.Kind, push.InhabitantId, push.TargetType));
+        Assert.True(island.Creatures.FeelsAfterContact("inh-000001", "bumped_by_animal", island.World.Tick));
+        Assert.False(island.Creatures.FeelsAfterContact("inh-000002", "bumped_by_animal", island.World.Tick));
+
+        // It walks off (far from every animal): the sensation lasts its 30 minutes, then it is gone.
+        island.Watchers[0] = new Watcher(new Position(1000, 1000), 0.01, "inh-000001");
+        var saved = island.Creatures.Capture();
+        island.Run((30 * hour / 60) - 2);
+        Assert.True(island.Creatures.FeelsAfterContact("inh-000001", "bumped_by_animal", island.World.Tick));
+        island.Run(3);
+        Assert.False(island.Creatures.FeelsAfterContact("inh-000001", "bumped_by_animal", island.World.Tick));
+        Assert.NotNull(saved.Felt);
+
+        var copy = Make(data);
+        copy.Creatures.Restore(saved);
+        Assert.True(copy.Creatures.FeelsAfterContact("inh-000001", "bumped_by_animal", push.Tick + 1));
+        Assert.True(copy.Creatures.HasState);
+    }
+
+    [Fact]
+    public void AComplaintAfterAPushThatCouldHurtMuchIsRefused()
+    {
+        var data = Data();
+        data.Species.First().Contact = new CreatureContact { WithinCm = 100, ChancePerHourPermille = 100, Event = "bumped_by_animal", Sensation = "near_fire", FeltMinutes = 10 };
+        var harsh = new BodyCondition { Id = "broken", Hours = 100, HealthPerHour = -10, Severity = 1, OnEvents = [new On_events { Event = "bumped_by_animal", ChancePermille = 1000 }] };
+        var problems = ContentSet.CreatureProblems(data, new HashSet<string>(["deer_test"], StringComparer.Ordinal), new HashSet<string>(["near_fire"], StringComparer.Ordinal), new HashSet<string>(["walked"], StringComparer.Ordinal), [harsh]);
+        Assert.Contains($"complaint 'broken' after a push costs more than {ContentSet.PushHealthLimitPermille} permille health", problems);
+        Assert.Contains("species 'deer_test' pushes with unknown event 'bumped_by_animal'", problems);
+        Assert.Empty(ContentSet.CreatureProblems(Content.Value.Creatures!, Content.Value.Animals!.Species.Select(s => s.Id).ToHashSet(StringComparer.Ordinal), new HashSet<string>(["wild_animal_near", "rough_animal_near", "bumped_by_animal"], StringComparer.Ordinal), null, [.. Content.Value.Body!.Stores!.Conditions!]));
+    }
+
+    [Fact]
     public void BrokenCreatureDataAreRefusedAtLoad()
     {
         var data = Data();

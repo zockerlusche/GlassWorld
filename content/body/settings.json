@@ -625,6 +625,14 @@
         "severity": 0.7,
         "grows_from": { "condition": "cold", "after_hours": 24, "chance_per_hour_permille": 5 },
         "heal": { "rest_permille": 1000, "rest_actions": ["idle"], "near_property": "healing", "near_radius_cm": 150, "near_permille": 500 }
+      },
+      {
+        "id": "bruised",
+        "hours": 4,
+        "health_per_hour": -1,
+        "severity": 0.2,
+        "on_events": [{ "event": "bumped_by_animal", "chance_permille": 1000 }],
+        "heal": { "rest_permille": 500, "rest_actions": ["idle"], "near_property": "healing", "near_radius_cm": 150, "near_permille": 500 }
       }
     ]
   },
