@@ -324,6 +324,27 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         Reported?.Invoke(worldEvent);
     }
 
+    /// <summary>A1390 PR3b (B9 R8): adds a newborn inhabitant beside a parent (id, sex and group given by the family system).</summary>
+    public Inhabitant AddChild(World world, string id, string sex, int group, Position at)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        // A1390 PR3b (B9 R8): a newborn - full needs, the moods' baselines, a character drawn in the start ranges from its own
+        // stream (inheritance comes with B9-2), the will to live of a start, born now (the aging makes it a baby).
+        var rng = world.Random.Get($"inhabitant/{id}/start");
+        var traits = _model.Start.Traits.ToDictionary(t => t.Id, t => t.Min + ((t.Max - t.Min) * rng.NextDouble()), StringComparer.Ordinal);
+        var needs = _model.Needs.ToDictionary(n => n.Id, _ => 1.0, StringComparer.Ordinal);
+        var moods = _model.Moods.ToDictionary(m => m.Id, m => m.Baseline, StringComparer.Ordinal);
+        var child = new Inhabitant(id, sex, group, at, needs, moods, traits, _model.WillToLive.Start) { BornTick = world.Tick };
+        if (Looks is { } looks)
+        {
+            var place = ClothingAt?.Invoke(world, at) ?? ClothingContext.Unknown;
+            child.Appearance = Appearance.Draw(looks, RandomStreams.Create(world.Seed, $"inhabitant/{id}/appearance"), 0, sex, place);
+        }
+
+        Add(child);
+        return child;
+    }
+
     /// <summary>
     /// Creates the start inhabitants from the world seed (B2503): traits and start needs are drawn from
     /// the data ranges with one stream per inhabitant, so the same seed always gives the same people.

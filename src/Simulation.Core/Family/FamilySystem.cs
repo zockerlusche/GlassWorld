@@ -1,6 +1,7 @@
 using GlassWorld.Contracts;
 using GlassWorld.Simulation.Decisions;
 using GlassWorld.Simulation.Inhabitants;
+using GlassWorld.Simulation.Objects;
 using GlassWorld.Simulation.State;
 
 namespace GlassWorld.Simulation.Family;
@@ -17,12 +18,17 @@ public sealed record SavedCooldown(string A, string B, long Until, string? Kind 
 /// <summary>A1390 PR3 (B9 R8): two who expect a child - since when, and the day it is due (ordered pair a &lt; b).</summary>
 public sealed record SavedExpecting(string A, string B, long SinceTick, long DueTick);
 
-/// <summary>A1390 PR2/PR3: the family system's saved state (expectations and last births null in saves from before PR3).</summary>
+/// <summary>A1390 PR3b (B9 R8): a child born to two (ordered pair a &lt; b), when.</summary>
+public sealed record SavedBirth(string Child, string A, string B, long Tick);
+
+/// <summary>A1390 PR2/PR3: the family system's saved state (expectations, last births and births null in saves from before).</summary>
 public sealed record FamilyState(
     IReadOnlyList<SavedProposal> Proposals,
     IReadOnlyList<SavedCooldown> Cooldowns,
     IReadOnlyList<SavedExpecting>? Expecting = null,
-    IReadOnlyDictionary<string, long>? LastBirths = null);
+    IReadOnlyDictionary<string, long>? LastBirths = null,
+    IReadOnlyList<SavedBirth>? Births = null,
+    long? NextNumber = null);
 
 /// <summary>
 /// A1390 PR2 (B9-4 R7) and PR3 (R8): consent of two. Proposing (or wishing for a child, between partners) is the first
@@ -65,6 +71,9 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
     /// <summary>A1390 PR3: event - a child is expected (private, not in the chronicle; target = the other parent).</summary>
     public const string ChildExpected = "child_expected";
 
+    /// <summary>A1390 PR3b: event - an inhabitant is born (inhabitant = the child, target = the parent it lies beside).</summary>
+    public const string Born = "born";
+
     private const string Proposal = DecisionsSystem.PartnershipProposed;
     private const string ChildWish = DecisionsSystem.ChildWished;
 
@@ -77,6 +86,10 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
     private readonly SortedDictionary<(string Kind, string A, string B), long> _cooldowns = [];
     private readonly List<SavedExpecting> _expecting = [];
     private readonly SortedDictionary<string, long> _lastBirths = new(StringComparer.Ordinal);
+    private readonly List<SavedBirth> _births = [];
+
+    // Review GWTL #51284: the number of the next inhabitant born - never one that was ever given (0 = no birth yet).
+    private long _nextNumber;
 
     // The tick of the last step (offers between steps are asked in it).
     private long _now;
@@ -100,7 +113,13 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
     public string Name => "family";
 
     /// <inheritdoc/>
-    public bool HasState => _proposals.Count > 0 || _cooldowns.Count > 0 || _expecting.Count > 0 || _lastBirths.Count > 0;
+    public bool HasState => _proposals.Count > 0 || _cooldowns.Count > 0 || _expecting.Count > 0 || _lastBirths.Count > 0 || _births.Count > 0;
+
+    /// <summary>A1390 PR3b: lays a thing of a type down at a place (the cradle beside a newborn); set by the host.</summary>
+    public Action<string, Position>? LayDown { get; set; }
+
+    /// <summary>A1390 PR3b: the children born, in order.</summary>
+    public IReadOnlyList<SavedBirth> Births => _births;
 
     /// <summary>A1390 PR3: an inhabitant's health 0..1, or null where it is not measured (without the body's stores); set by the host.</summary>
     public Func<string, double>? HealthOf { get; set; }
@@ -154,6 +173,7 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             _cooldowns.Remove(key);
         }
 
+        BirthsDue(world);
         for (var i = 0; i < _proposals.Count; i++)
         {
             var proposal = _proposals[i];
@@ -256,7 +276,7 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             }
         }
 
-        if (_expecting.Count > 0 || _lastBirths.Count > 0)
+        if (_expecting.Count > 0 || _lastBirths.Count > 0 || _births.Count > 0)
         {
             hasher.Write("expecting").Write(_expecting.Count);
             foreach (var e in _expecting)
@@ -269,6 +289,16 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             {
                 hasher.Write(who).Write(tick);
             }
+
+            // A1390 PR3b: the births, once there are any (the hash of an expectation without one stays as in PR3a).
+            if (_births.Count > 0)
+            {
+                hasher.Write("births").Write(_births.Count).Write(_nextNumber);
+                foreach (var b in _births)
+                {
+                    hasher.Write(b.Child).Write(b.A).Write(b.B).Write(b.Tick);
+                }
+            }
         }
     }
 
@@ -277,7 +307,9 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         [.. _proposals],
         [.. _cooldowns.Select(c => new SavedCooldown(c.Key.A, c.Key.B, c.Value, c.Key.Kind == Proposal ? null : c.Key.Kind))],
         _expecting.Count > 0 ? [.. _expecting] : null,
-        _lastBirths.Count > 0 ? new SortedDictionary<string, long>(_lastBirths, StringComparer.Ordinal) : null);
+        _lastBirths.Count > 0 ? new SortedDictionary<string, long>(_lastBirths, StringComparer.Ordinal) : null,
+        _births.Count > 0 ? [.. _births] : null,
+        _nextNumber > 0 ? _nextNumber : null);
 
     /// <summary>Restores a saved state (null: none).</summary>
     public void Restore(FamilyState? state)
@@ -286,6 +318,9 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         _cooldowns.Clear();
         _expecting.Clear();
         _lastBirths.Clear();
+        _births.Clear();
+        _births.AddRange(state?.Births ?? []);
+        _nextNumber = state?.NextNumber ?? 0;
         foreach (var p in state?.Proposals ?? [])
         {
             _proposals.Add(p);
@@ -306,6 +341,51 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             _lastBirths[who] = tick;
         }
     }
+
+    /// <summary>
+    /// A1390 PR3b (B9 R8): an expectation whose day has come ends with a birth at the data's birth hour - a new inhabitant
+    /// beside the first parent still there (or the other), a cradle beside it when the data name one, the event born. The cap
+    /// does not hold a birth back (only new wishes). Without either parent the expectation ends without a birth.
+    /// </summary>
+    private void BirthsDue(World world)
+    {
+        if (_expecting.Count == 0 || _rules.Child is not { } rule || world.Now.Hour != rule.BirthHour || world.Now.Minute != 0)
+        {
+            return;
+        }
+
+        foreach (var due in _expecting.Where(e => world.Tick >= e.DueTick).ToList())
+        {
+            _expecting.Remove(due);
+            var beside = _inhabitants.TryGet(due.A, out var a) ? a : _inhabitants.TryGet(due.B, out var b) ? b : null;
+            if (beside is null)
+            {
+                continue;
+            }
+
+            // The next id after every inhabitant there ever was (review GWTL #51284): a saved counter, never below the highest
+            // id living now or ever born - so an id that goes (death, A1392) is never given again. The sex from the births' stream.
+            var number = Math.Max(_nextNumber, Math.Max(
+                _inhabitants.All.Select(i => NumberOf(i.Id)).DefaultIfEmpty(0).Max(),
+                _births.Select(b => NumberOf(b.Child)).DefaultIfEmpty(0).Max()) + 1);
+            _nextNumber = number + 1;
+            var id = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"inh-{number:000000}");
+            var sex = world.Random.Get("family/birth").NextInt(0, 2) == 0 ? "female" : "male";
+            var child = _inhabitants.AddChild(world, id, sex, beside.Group, beside.Position);
+            _births.Add(new SavedBirth(child.Id, due.A, due.B, world.Tick));
+            _lastBirths[due.A] = world.Tick;
+            _lastBirths[due.B] = world.Tick;
+            if (rule.CradleType is { } cradle)
+            {
+                LayDown?.Invoke(cradle, beside.Position);
+            }
+
+            _inhabitants.Report(new WorldEvent(Born, world.Tick, child.Id, null, beside.Id));
+        }
+    }
+
+    private static long NumberOf(string id) =>
+        id.Length > 4 && long.TryParse(id.AsSpan(4), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0;
 
     private void OnReported(WorldEvent worldEvent)
     {

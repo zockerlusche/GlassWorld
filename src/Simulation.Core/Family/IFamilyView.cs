@@ -36,6 +36,72 @@ public interface IFamilyView
 }
 
 /// <summary>
+/// A1390 PR3b (B9 R4/R8): the family view once children are born - partners from the inhabitants, parents, children and
+/// siblings (sharing a parent) from the births the family system keeps. Nobody deceased yet (that comes with death, B9-2).
+/// </summary>
+public sealed class FamilyTreeView(InhabitantsSystem inhabitants, long ticksPerDay, Func<IReadOnlyList<SavedBirth>> births) : IFamilyView
+{
+    /// <summary>The relations of the vocabulary kinship this view gives.</summary>
+    public const string Partner = "partner";
+
+    /// <summary>A parent of the inhabitant.</summary>
+    public const string Parent = "parent";
+
+    /// <summary>A child of the inhabitant.</summary>
+    public const string Child = "child";
+
+    /// <summary>Another child of one of its parents.</summary>
+    public const string Sibling = "sibling";
+
+    /// <inheritdoc/>
+    public IReadOnlyList<FamilyTie> FamilyOf(string inhabitantId)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitantId);
+        var ties = new List<FamilyTie>();
+        if (inhabitants.TryGet(inhabitantId, out var who))
+        {
+            ties.AddRange(who.Partners.Select(p => new FamilyTie { Other = p, Relation = Partner, Deceased = false }));
+        }
+
+        var all = births();
+        var own = all.FirstOrDefault(b => b.Child == inhabitantId);
+        if (own is not null)
+        {
+            ties.Add(new FamilyTie { Other = own.A, Relation = Parent, Deceased = false });
+            ties.Add(new FamilyTie { Other = own.B, Relation = Parent, Deceased = false });
+            ties.AddRange(all.Where(b => b.Child != inhabitantId && (b.A == own.A || b.B == own.B || b.A == own.B || b.B == own.A))
+                .Select(b => new FamilyTie { Other = b.Child, Relation = Sibling, Deceased = false }));
+        }
+
+        ties.AddRange(all.Where(b => b.A == inhabitantId || b.B == inhabitantId).Select(b => new FamilyTie { Other = b.Child, Relation = Child, Deceased = false }));
+        return ties;
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<FamilyNode> Tree(string inhabitantId, int generations)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitantId);
+        if (!inhabitants.TryGet(inhabitantId, out var who))
+        {
+            return [];
+        }
+
+        var day = who.BornTick is { } born ? (long?)Math.Floor(born / (double)Math.Max(1, ticksPerDay)) : null;
+        var parents = births().FirstOrDefault(b => b.Child == inhabitantId) is { } own ? new[] { own.A, own.B } : [];
+        return [new FamilyNode(who.Id, who.Name, who.LifeStage, day, null, parents)];
+    }
+
+    /// <inheritdoc/>
+    public double? ReputationOf(string inhabitantId) => null;
+
+    /// <inheritdoc/>
+    public string? SettlementOf(string inhabitantId) => null;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<CultureEntry> CultureKnownBy(string inhabitantId) => [];
+}
+
+/// <summary>
 /// The family view before families exist (B9-1b): everyone is alone in its tree with its own node, nobody has kin,
 /// reputation, settlement or culture yet.
 /// </summary>

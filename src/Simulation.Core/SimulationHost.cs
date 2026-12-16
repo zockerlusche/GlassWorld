@@ -971,11 +971,15 @@ public sealed class SimulationHost
         // a wish for a child not offered at the population cap.
         if (content.Family is { } familyData)
         {
-            var family = new Family.FamilyRules(familyData, content.Population, new Family.FirstGenerationView(inhabitants, world.Calendar.TicksPerDay));
+            var tree = new Family.FamilyTreeView(inhabitants, world.Calendar.TicksPerDay, () => familySystem?.Births ?? []);
+            var family = new Family.FamilyRules(familyData, content.Population, tree);
             var stageAllows = decisions.ActionAllowed;
             decisions.ActionAllowed = (who, action) => stageAllows?.Invoke(who, action) != false && family.MayOffer(who, action, inhabitants.All.Count());
             decisions.Refusal = family.RefusalOf;
-            familySystem = new Family.FamilySystem(family, inhabitants, decisions, world.Calendar.Settings.TicksPerHour, world.Calendar.TicksPerDay);
+            familySystem = new Family.FamilySystem(family, inhabitants, decisions, world.Calendar.Settings.TicksPerHour, world.Calendar.TicksPerDay)
+            {
+                LayDown = (type, at) => objects.Spawn(type, at), // A1390 PR3b: the cradle beside a newborn
+            };
             world.Add(familySystem);
         }
         // A1816 (D1203 v3 layer 2): the body's stores - only with the switch on; off, the world and its hashes stay as they were.
@@ -1052,7 +1056,9 @@ public sealed class SimulationHost
             Aging = agingSystem,
             Activities = activities,
             Census = census,
-            FamilyView = new Family.FirstGenerationView(inhabitants, world.Calendar.TicksPerDay),
+            FamilyView = familySystem is { } births
+                ? new Family.FamilyTreeView(inhabitants, world.Calendar.TicksPerDay, () => births.Births)
+                : new Family.FirstGenerationView(inhabitants, world.Calendar.TicksPerDay),
             Forgetting = forgetting,
             Durability = durability,
             Body = body,
