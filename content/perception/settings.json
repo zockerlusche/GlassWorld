@@ -9,5 +9,10 @@
   ],
   "inhabitant_size": "medium",
   "round_to_m": 5,
-  "max_outlines": 8
+  "max_outlines": 8,
+  "hearing": {
+    "size": "heard",
+    "actions": [ { "id": "talk_to", "range_m": 30 }, { "id": "warn", "range_m": 50 } ],
+    "properties": [ { "id": "hot", "range_m": 15 } ]
+  }
 }

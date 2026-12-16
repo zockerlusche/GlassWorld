@@ -3255,6 +3255,10 @@
       "text": "Large"
     },
     {
+      "key": "vocab.outline_size.heard",
+      "text": "Heard"
+    },
+    {
       "key": "vocab.outline_size.medium",
       "text": "Medium"
     },

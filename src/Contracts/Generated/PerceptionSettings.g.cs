@@ -13,6 +13,45 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class PerceptionHearing
+    {
+
+        /// <summary>
+        /// The outline size of what is only heard (vocabulary outline_size).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("size")]
+        public string Size { get; set; } = default!;
+
+        /// <summary>
+        /// Loud actions of other inhabitants and how far they are heard.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("actions")]
+        public System.Collections.Generic.ICollection<PerceptionLoud> Actions { get; set; } = new System.Collections.ObjectModel.Collection<PerceptionLoud>();
+
+        /// <summary>
+        /// Loud TRUE properties of things and how far they are heard.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("properties")]
+        public System.Collections.Generic.ICollection<PerceptionLoud> Properties { get; set; } = new System.Collections.ObjectModel.Collection<PerceptionLoud>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class PerceptionLoud
+    {
+
+        /// <summary>
+        /// An action (vocabulary action) or a property (vocabulary property).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("id")]
+        public string Id { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("range_m")]
+        public double RangeM { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class PerceptionSize
     {
 
@@ -68,6 +107,13 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("max_outlines")]
         public int MaxOutlines { get; set; } = default!;
+
+        /// <summary>
+        /// A1691 part 2 (B5 R35): what is heard beyond sight becomes an outline with a direction - an inhabitant doing a loud action (calls: talking, warning) or a thing with a loud TRUE property (fire, water), each within its range. Absent = nothing is heard.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("hearing")]
+        public PerceptionHearing? Hearing { get; set; } = default!;
 
     }
 }

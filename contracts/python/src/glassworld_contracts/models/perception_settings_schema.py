@@ -15,6 +15,19 @@ type FarBySightItem = Annotated[
 ]
 
 
+class PerceptionLoud(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(
+        ...,
+        description='An action (vocabulary action) or a property (vocabulary property).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    range_m: float = Field(..., ge=0.0, le=1000.0)
+
+
 class PerceptionSize(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -27,6 +40,28 @@ class PerceptionSize(BaseModel):
     )
     from_height_cm: int | None = Field(None, ge=0, le=100000)
     from_radius_cm: int | None = Field(None, ge=0, le=100000)
+
+
+class PerceptionHearing(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    size: str = Field(
+        ...,
+        description='The outline size of what is only heard (vocabulary outline_size).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    actions: list[PerceptionLoud] = Field(
+        ...,
+        description='Loud actions of other inhabitants and how far they are heard.',
+        max_length=16,
+    )
+    properties: list[PerceptionLoud] = Field(
+        ...,
+        description='Loud TRUE properties of things and how far they are heard.',
+        max_length=16,
+    )
 
 
 class PerceptionSettings(BaseModel):
@@ -65,4 +100,8 @@ class PerceptionSettings(BaseModel):
         description='At most this many outlines per request, the nearest first.',
         ge=0,
         le=16,
+    )
+    hearing: PerceptionHearing | None = Field(
+        None,
+        description='A1691 part 2 (B5 R35): what is heard beyond sight becomes an outline with a direction - an inhabitant doing a loud action (calls: talking, warning) or a thing with a loud TRUE property (fire, water), each within its range. Absent = nothing is heard.',
     )

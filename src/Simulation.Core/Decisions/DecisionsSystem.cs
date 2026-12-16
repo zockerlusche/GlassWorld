@@ -1808,7 +1808,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// A1691 (B5 R34): things of a size class and other inhabitants beyond the asker's sight but within its far range -
     /// size, one of eight directions, a rounded distance, never a type; nearest first, at most the data's number. Null without data.
     /// </summary>
-    private List<PerceivedOutline>? Outlines(World world, Inhabitant inhabitant)
+    internal List<PerceivedOutline>? Outlines(World world, Inhabitant inhabitant)
     {
         if (Perception is not { } data || data.MaxOutlines <= 0)
         {
@@ -1817,14 +1817,14 @@ public sealed partial class DecisionsSystem : IWorldSystem
 
         var sight = _inhabitants.SightRadiusMAt(inhabitant.Position);
         var far = new Behaviour.Curve(data.FarBySight).At(sight);
-        if (far <= sight)
-        {
-            return null;
-        }
 
         var found = new List<(double Distance, string Size, Position At, string Id)>();
         var near = new List<WorldObject>();
-        _objects.Within(inhabitant.Position, far, near);
+        if (far > sight)
+        {
+            _objects.Within(inhabitant.Position, far, near);
+        }
+
         foreach (var thing in near)
         {
             var distance = Distance(inhabitant.Position, thing.Position);
@@ -1843,6 +1843,12 @@ public sealed partial class DecisionsSystem : IWorldSystem
             }
         }
 
+        // A1691 part 2 (R35): beyond sight what is heard - a call of another, a loud thing - shows as an outline too.
+        if (data.Hearing is { } hearing)
+        {
+            Heard(inhabitant, sight, hearing, found);
+        }
+
         return [.. found.OrderBy(f => f.Distance).ThenBy(f => f.Id, StringComparer.Ordinal).Take(data.MaxOutlines)
             .Select(f => new PerceivedOutline
             {
@@ -1850,6 +1856,49 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 Direction = DirectionOf(inhabitant.Position, f.At),
                 DistanceM = Math.Round(f.Distance / data.RoundToM, MidpointRounding.AwayFromZero) * data.RoundToM,
             })];
+    }
+
+    /// <summary>
+    /// A1691 part 2 (B5 R35): another inhabitant doing a loud action, or a thing with a loud TRUE property, beyond sight but
+    /// within its own range - heard, not seen: an outline of the data's heard size (once per source, the seen one wins).
+    /// </summary>
+    private void Heard(Inhabitant inhabitant, double sight, Contracts.PerceptionHearing hearing, List<(double Distance, string Size, Position At, string Id)> found)
+    {
+        foreach (var other in _inhabitants.Ordered)
+        {
+            if (ReferenceEquals(other, inhabitant) || other.Activity is not { RemainingTicks: not null } doing
+                || hearing.Actions.FirstOrDefault(a => string.Equals(a.Id, doing.Action, StringComparison.Ordinal)) is not { } loud)
+            {
+                continue;
+            }
+
+            var distance = Distance(inhabitant.Position, other.Position);
+            if (distance > sight && distance <= loud.RangeM && !found.Exists(f => f.Id == other.Id))
+            {
+                found.Add((distance, hearing.Size, other.Position, other.Id));
+            }
+        }
+
+        if (hearing.Properties.Count == 0)
+        {
+            return;
+        }
+
+        var near = new List<WorldObject>();
+        _objects.Within(inhabitant.Position, hearing.Properties.Max(p => p.RangeM), near);
+        foreach (var thing in near)
+        {
+            var distance = Distance(inhabitant.Position, thing.Position);
+            if (distance <= sight || found.Exists(f => f.Id == thing.Id) || !_objects.Catalog.Contains(thing.TypeId))
+            {
+                continue;
+            }
+
+            if (hearing.Properties.Any(p => distance <= p.RangeM && _objects.Catalog.HasProperty(thing.TypeId, p.Id)))
+            {
+                found.Add((distance, hearing.Size, thing.Position, thing.Id));
+            }
+        }
     }
 
     /// <summary>A1691: the size class of a type by its params (the data's first fitting entry), or null for a small thing.</summary>
