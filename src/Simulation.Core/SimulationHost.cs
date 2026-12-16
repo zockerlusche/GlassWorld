@@ -655,6 +655,10 @@ public sealed class SimulationHost
         if (creatures is not null)
         {
             creatures.Pushed = inhabitants.Report; // A2805: the body's complaints may take a push up (on_events)
+            var seenBy = creatures;
+            decisions.AnimalsWithin = (at, radius) => [.. seenBy.All // A2805 PR3: what the asker sees goes into its request
+                .Select(c => (c.Id, c.Species, At: seenBy.PositionOf(c), c.Fleeing))
+                .Where(c => Math.Sqrt(((c.At.X - at.X) * (c.At.X - at.X)) + ((c.At.Z - at.Z) * (c.At.Z - at.Z))) <= radius)];
         }
         fire.Caught = (w, thing, burning) =>
         {
@@ -1358,7 +1362,12 @@ public sealed class SimulationHost
             .OrderBy(r => r.Tick)];
 
     /// <summary>Read-only snapshot for the UI.</summary>
-    public WorldSnapshot Snapshot() => WorldView.Snapshot(World, Inhabitants, Objects, Decisions, Body) with { Weather = WeatherSystem?.Read(World), LookEpoch = LookEpoch.Current, Tide = Map?.TideAt(World.Tick), ExploredVersion = Exploration?.Version, ComputeNight = Inventions.IsComputeNight };
+    public WorldSnapshot Snapshot() => WorldView.Snapshot(World, Inhabitants, Objects, Decisions, Body) with { Weather = WeatherSystem?.Read(World), LookEpoch = LookEpoch.Current, Tide = Map?.TideAt(World.Tick), ExploredVersion = Exploration?.Version, ComputeNight = Inventions.IsComputeNight, Creatures = CreatureSnapshots() };
+
+    /// <summary>A2805 PR4: copies of the single animals for the presentation (empty without any).</summary>
+    private IReadOnlyList<CreatureSnapshot> CreatureSnapshots() => Creatures is not { } creatures || creatures.All.Count == 0
+        ? []
+        : [.. creatures.All.Select(c => new CreatureSnapshot(c.Id, c.Species, creatures.PositionOf(c), c.Fleeing, GlassWorld.Simulation.Nature.CreatureSystem.AgeTicks(c, World.Tick) / World.Calendar.TicksPerDay))];
 
     /// <summary>
     /// Cloud cover and exploring (B2-6 R14): the cells every inhabitant has seen and the player's view, the

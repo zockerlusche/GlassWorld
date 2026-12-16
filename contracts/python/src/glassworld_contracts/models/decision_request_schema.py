@@ -198,6 +198,37 @@ class PerceivedOutline(BaseModel):
     )
 
 
+class PerceivedAnimal(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    species: str = Field(
+        ...,
+        description="Species id (content/nature/creatures.json), like an object's type - data, not a word for the inhabitant.",
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    distance_m: float = Field(
+        ..., description='Distance in metres, rounded by the core.', ge=0.0, le=10000.0
+    )
+    direction: str = Field(
+        ...,
+        description="An id of the vocabulary 'direction' (map axes), as for outlines.",
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    state: str = Field(
+        ...,
+        description="An id of the vocabulary 'animal_state': calm where it is, or moving away from someone.",
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    label: common_schema.LocalizedName | None = Field(
+        None,
+        description='What THIS inhabitant calls this kind of animal, by its own knowledge only (GW2 #51147: no prior knowledge). Absent while it has no word of its own for it - today always.',
+    )
+
+
 class RememberedInhabitant(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -340,6 +371,11 @@ class Perception(BaseModel):
         None,
         description='Things beyond the sight range that show only as an outline (B5 R34, B2583): size, direction and a rounded distance, never a type or a property. Optional; absent = none stated.',
         max_length=16,
+    )
+    animals: list[PerceivedAnimal] | None = Field(
+        None,
+        description='A2805 (TH138, B2536): the wild animals this inhabitant sees now, nearest first. They live and are no things: no option ever takes one as its target. Optional; absent = none in sight (also from an older core).',
+        max_length=8,
     )
     remembered_inhabitants: list[RememberedInhabitant] | None = Field(
         None,

@@ -41,6 +41,7 @@ public partial class WorldPresenter
     private readonly Dictionary<string, MeshInstance3D> _marks = new(StringComparer.Ordinal);
     private GrassView? _grassView;
     private AmbientFaunaView? _faunaView;
+    private CreatureView? _creatureView;
     private Presentation.Audio.HourTime? _livingAt;
     private IReadOnlyList<SoundForAnimal>? _living;
     private CloudCover? _cover;
@@ -579,6 +580,9 @@ public partial class WorldPresenter
             (x, z) => Presentation.Ui.DebugOverlayModel.BiomeAt(_host?.Map, x, z),
             SurfaceFor(terrain.UnitM));
         AddChild(_faunaView);
+        // A2805 PR4: the single animals of the core (deer, boar, fox, hare) - glide, fade in and out.
+        _creatureView = CreatureView.Create(Read<LookCreatures>(content, "look", "creatures.json"), SurfaceFor(terrain.UnitM));
+        AddChild(_creatureView);
         AddChild(_nature);
 
         // Cloud cover over what the player has not seen yet (B2-6 R25); the land a new or loaded world
@@ -704,6 +708,7 @@ public partial class WorldPresenter
         _focusRing = null;
         _grassView = null;
         _faunaView = null;
+        _creatureView = null;
         _cover = null;
         _nature = null;
         _rig = null;
@@ -880,6 +885,11 @@ public partial class WorldPresenter
             {
                 _faunaView.Frozen = _freeze.Frozen;
             }
+
+            if (_creatureView is not null)
+            {
+                _creatureView.Frozen = _freeze.Frozen;
+            }
         }
 
         if (ticks > 0)
@@ -897,6 +907,7 @@ public partial class WorldPresenter
         }
 
         var snapshot = _host.Snapshot();
+        _creatureView?.Show(snapshot.Creatures);
         (_seasonSeen, _weatherSeen, _epochSeen, _tideSeen) = (snapshot.Time.SeasonId, snapshot.Weather, snapshot.LookEpoch, snapshot.Tide);
         if (_host.Exploration is { } exploration)
         {

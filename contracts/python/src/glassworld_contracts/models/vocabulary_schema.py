@@ -42,6 +42,7 @@ class Kind(StrEnum):
     sensation = 'sensation'
     felt = 'felt'
     life_stage = 'life_stage'
+    animal_state = 'animal_state'
 
 
 class Target(StrEnum):
