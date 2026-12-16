@@ -9,6 +9,10 @@
     {
       "id": "medium",
       "description": "Something about the size of a person."
+    },
+    {
+      "id": "heard",
+      "description": "Something only heard, not seen: a voice or a sound from that direction."
     }
   ]
 }

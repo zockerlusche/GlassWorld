@@ -73,10 +73,44 @@ public sealed class OutlinesTests : IDisposable
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
     }
 
-    private static (SimulationHost Host, RecordingPort Port) World()
+    [Fact]
+    public void AVoiceBeyondSightIsHeardFromItsDirectionAndAQuietOneIsNot()
+    {
+        // A content copy without the far range (far = sight): only what is heard shows beyond sight.
+        var copy = Path.Combine(_directory, "content");
+        foreach (var file in Directory.GetFiles(ContentDirectory, "*", SearchOption.AllDirectories))
+        {
+            var to = Path.Combine(copy, Path.GetRelativePath(ContentDirectory, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            File.Copy(file, to);
+        }
+
+        var settings = Path.Combine(copy, "perception", "settings.json");
+        File.WriteAllText(settings, File.ReadAllText(settings).Replace("\"far_by_sight\": [[0, 0], [10, 40], [60, 150]]", "\"far_by_sight\": [[0, 0], [1000, 0]]", StringComparison.Ordinal));
+        var (host, _) = World(copy);
+        var asker = host.Inhabitants.All.First();
+        var other = host.Inhabitants.All.Last();
+        var hearing = host.Content.Perception!.Hearing!;
+        var talk = hearing.Actions.Single(a => a.Id == "warn");
+        var sight = host.Inhabitants.SightRadiusMAt(asker.Position);
+        Assert.True(talk.RangeM > sight + 2, $"a warning is heard ({talk.RangeM} m) beyond sight ({sight:0.0} m) at this hour");
+
+        // Quiet, beyond sight: nothing. Warning there: heard, from the west.
+        var at = new Position(asker.Position.X - ((sight + talk.RangeM) / 2), asker.Position.Z);
+        other.Position = at;
+        // (Asked of the decisions directly: the silent port answers no request, so a second question would not go out.)
+        Assert.Empty(host.Decisions.Outlines(host.World, asker) ?? []);
+        other.Activity = new Activity("warn", null, at, null) with { RemainingTicks = 100 };
+        var outlines = host.Decisions.Outlines(host.World, asker)!;
+        var heard = Assert.Single(outlines);
+        Assert.Equal(hearing.Size, heard.Size);
+        Assert.Equal("west", heard.Direction);
+    }
+
+    private static (SimulationHost Host, RecordingPort Port) World(string? content = null)
     {
         var port = new RecordingPort();
-        var host = SimulationHost.CreateEmpty(ContentDirectory, 5, port, "de");
+        var host = SimulationHost.CreateEmpty(content ?? ContentDirectory, 5, port, "de");
         var model = host.Content.InhabitantModel;
         for (var i = 1; i <= 2; i++)
         {
