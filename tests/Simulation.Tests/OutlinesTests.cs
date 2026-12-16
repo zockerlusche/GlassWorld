@@ -1,0 +1,112 @@
+using GlassWorld.Contracts;
+using GlassWorld.Simulation.Data;
+using GlassWorld.Simulation.Decisions;
+using GlassWorld.Simulation.Inhabitants;
+using GlassWorld.Simulation.Objects;
+using GlassWorld.Simulation.State;
+
+namespace GlassWorld.Simulation.Tests;
+
+/// <summary>
+/// A1691 (B5-15, R34/R35; acceptance 15): beyond its sight an inhabitant makes out only outlines of big things and of
+/// others - size, direction, a rounded distance, never a type - and it remembers where it last saw each other one.
+/// </summary>
+public sealed class OutlinesTests : IDisposable
+{
+    private static readonly string ContentDirectory = Path.Combine(TestData.Root, "content");
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "gw-outlines-" + Guid.NewGuid().ToString("N"));
+
+    public OutlinesTests() => Directory.CreateDirectory(_directory);
+
+    public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    [Fact]
+    public void BeyondSightABigThingAndAnotherShowOnlyAsOutlinesWithSizeDirectionAndRoundedDistance()
+    {
+        var (host, port) = World();
+        var asker = host.Inhabitants.All.First();
+        var other = host.Inhabitants.All.Last();
+        var sight = host.Inhabitants.SightRadiusMAt(asker.Position);
+        var data = host.Content.Perception!;
+        var far = new Behaviour.Curve(data.FarBySight).At(sight);
+        Assert.True(far > sight + 4, $"far {far} beyond sight {sight}");
+
+        // A tree east beyond sight, the other inhabitant north beyond sight, a pebble (no size) beyond sight too.
+        var between = (sight + far) / 2;
+        host.Objects.Spawn("birch_tree", new Position(asker.Position.X + between, asker.Position.Z));
+        host.Objects.Spawn("flint", new Position(asker.Position.X + between, asker.Position.Z + 1));
+        other.Position = new Position(asker.Position.X, asker.Position.Z - between);
+
+        var request = Ask(host, port, asker);
+        var outlines = request.Perception.Outlines!;
+        Assert.Contains(outlines, o => o.Direction == "east" && o.Size is "large" or "medium" && o.DistanceM % data.RoundToM == 0);
+        Assert.Contains(outlines, o => o.Direction == "north" && o.Size == data.InhabitantSize);
+        Assert.Equal(2, outlines.Count);
+        Assert.DoesNotContain(request.Perception.Inhabitants!, i => i.Id == other.Id);
+    }
+
+    [Fact]
+    public void AnInhabitantRemembersWhereItLastSawAnotherAndTheSaveKeepsIt()
+    {
+        var (host, port) = World();
+        var asker = host.Inhabitants.All.First();
+        var other = host.Inhabitants.All.Last();
+        other.Position = new Position(asker.Position.X + 3, asker.Position.Z);
+        host.World.Run(2);
+        Assert.True(asker.LastSeen.ContainsKey(other.Id));
+        var seenAt = asker.LastSeen[other.Id];
+
+        // The other goes far away, out of sight and beyond the far range: the asker still knows where it saw it, and when.
+        other.Activity = null;
+        other.Position = new Position(asker.Position.X - 400, asker.Position.Z);
+        host.World.Run(host.World.Calendar.Settings.TicksPerHour * 2);
+        Assert.Equal(seenAt.Tick, asker.LastSeen[other.Id].Tick);
+        var remembered = Assert.Single(Ask(host, port, asker).Perception.RememberedInhabitants!, r => r.Id == other.Id);
+        Assert.True(remembered.HoursAgo >= 2);
+
+        // Saved and loaded: the same last-seen places, the same hash.
+        var path = Path.Combine(_directory, "seen.db");
+        SaveGameStore.Save(path, StateCodec.Capture(host));
+        var settings = Contracts.Validation.ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
+        var loaded = StateCodec.Restore(new SimulationHostFactory(host.Content, settings, new MockDecisionPort(), "de"), SaveGameStore.Load(path));
+        Assert.Equal(asker.LastSeen[other.Id], loaded.Inhabitants.Get(asker.Id).LastSeen[other.Id]);
+        Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+    }
+
+    private static (SimulationHost Host, RecordingPort Port) World()
+    {
+        var port = new RecordingPort();
+        var host = SimulationHost.CreateEmpty(ContentDirectory, 5, port, "de");
+        var model = host.Content.InhabitantModel;
+        for (var i = 1; i <= 2; i++)
+        {
+            host.Inhabitants.Add(new Inhabitant($"inh-00000{i}", i == 1 ? "female" : "male", 1, new Position(0, 0), model.Needs.ToDictionary(n => n.Id, _ => 1.0, StringComparer.Ordinal),
+                model.Moods.ToDictionary(m => m.Id, m => m.Baseline, StringComparer.Ordinal),
+                model.Start.Traits.ToDictionary(t => t.Id, t => (t.Min + t.Max) / 2, StringComparer.Ordinal), model.WillToLive.Start));
+        }
+
+        return (host, port);
+    }
+
+    private static DecisionRequest Ask(SimulationHost host, RecordingPort port, Inhabitant asker)
+    {
+        // The player's click asks the decider at once (as in WeatherSightTests); the request is what it perceives now.
+        var before = port.Requests.Count;
+        Assert.True(host.Decisions.Submit(new PlayerCommand(DecisionsSystem.InhabitantClicked, asker.Id)).Accepted);
+        for (var tick = 0; tick < 5 && !port.Requests.Skip(before).Any(r => r.Inhabitant.Id == asker.Id); tick++)
+        {
+            host.World.Step();
+        }
+
+        return port.Requests.Skip(before).First(r => r.Inhabitant.Id == asker.Id);
+    }
+
+    private sealed class RecordingPort : IDecisionPort
+    {
+        public List<DecisionRequest> Requests { get; } = [];
+
+        public void Send(string requestId, string requestJson) => Requests.Add(Contracts.Validation.ContractSerializer.Deserialize<DecisionRequest>(requestJson));
+
+        public IReadOnlyList<PortMessage> Receive(long tick) => [];
+    }
+}

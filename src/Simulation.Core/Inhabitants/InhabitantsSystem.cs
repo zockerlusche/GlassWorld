@@ -762,6 +762,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         ReleaseHeldThoughts(world);
         var together = Together();
         Meet(world);
+        SeeEachOther(world);
         Bond();
         probe?.Leave(PartMeeting);
         foreach (var inhabitant in _ordered)
@@ -2198,6 +2199,31 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         }
 
         return seen;
+    }
+
+    /// <summary>
+    /// A1691 (B5 R35): every inhabitant notes where it sees each other one now (place and tick) - its own last-seen
+    /// memory, saved and hashed. The sight is the observer's where it stands (light, weather), taken once per observer.
+    /// </summary>
+    private void SeeEachOther(World world)
+    {
+        if (_ordered.Count < 2)
+        {
+            return;
+        }
+
+        foreach (var observer in _ordered)
+        {
+            var sight = SightRadiusMAt(observer.Position);
+            var squared = sight * sight;
+            foreach (var other in _ordered)
+            {
+                if (!ReferenceEquals(other, observer) && DistanceSquared(observer.Position, other.Position) <= squared)
+                {
+                    observer.LastSeen[other.Id] = new SeenAt(other.Position, world.Tick);
+                }
+            }
+        }
     }
 
     /// <summary>Whether an inhabitant sees another right now: within the sight of this tick (B2594).</summary>

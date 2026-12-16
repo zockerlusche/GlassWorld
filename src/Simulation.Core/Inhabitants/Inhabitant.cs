@@ -50,6 +50,9 @@ public readonly record struct PlaceMemory(string TypeId, Position Position, long
 /// <param name="Tick">When it felt so.</param>
 public readonly record struct FeltPlace(string Felt, long Tick);
 
+/// <summary>A1691 (B5 R35): where another inhabitant was seen last, and at which tick.</summary>
+public readonly record struct SeenAt(Position Position, long Tick);
+
 /// <summary>
 /// What an imprinting counter counts (B4a R6): an action, what it was about (kind <c>type</c> or
 /// <c>inhabitant</c> and its id; both empty for an action without a target) and the time of day it began.
@@ -229,6 +232,9 @@ public sealed class Inhabitant
     /// </summary>
     public SortedDictionary<string, FeltPlace> FeltPlaces { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>A1691 (B5 R35): where and when this inhabitant last saw each other inhabitant (by id). Saved and hashed.</summary>
+    public SortedDictionary<string, SeenAt> LastSeen { get; } = new(StringComparer.Ordinal);
+
     /// <summary>
     /// Remembers how a place felt (R32): the newest feeling replaces the old one; feelings older than
     /// <paramref name="forgetTicks"/> are forgotten, and beyond <paramref name="max"/> places the oldest (ties by place).
@@ -334,6 +340,16 @@ public sealed class Inhabitant
         if (Worn is { } worn)
         {
             hasher.Write("worn").Write(worn);
+        }
+
+        // A1691 (B5 R35): where the others were last seen, once anyone was.
+        if (LastSeen.Count > 0)
+        {
+            hasher.Write("last_seen").Write(LastSeen.Count);
+            foreach (var (other, seen) in LastSeen)
+            {
+                hasher.Write(other).Write(seen.Position.X).Write(seen.Position.Z).Write(seen.Tick);
+            }
         }
 
         // Felt places only once there are any (B5 R32), so states without them keep their hashes.

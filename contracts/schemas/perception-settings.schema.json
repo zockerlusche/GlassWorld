@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/perception-settings.schema.json",
+  "title": "PerceptionSettings",
+  "description": "Data file content/perception/settings.json (B5 R34/R35, A1691): what an inhabitant makes out beyond its sight - outlines of big things and of others between its sight and its far range (size class, direction, rounded distance; never a type), and where it last saw each other inhabitant. No state of its own; the last-seen places are the inhabitants'.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "far_by_sight", "sizes", "inhabitant_size", "round_to_m", "max_outlines"],
+  "properties": {
+    "contract_version": { "$ref": "common.schema.json#/$defs/ContractVersion" },
+    "far_by_sight": {
+      "description": "The far range by the sight range where the inhabitant stands: points [sight metres, far metres], linear in between, constant outside.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 10000 } }
+    },
+    "sizes": {
+      "description": "The size class of a thing by its type's params, the first that fits (vocabulary outline_size): from_height_cm compares shade_height_cm, from_radius_cm obstacle_radius_cm; a type that fits none shows no outline.",
+      "type": "array",
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/PerceptionSize" }
+    },
+    "inhabitant_size": { "description": "The size class of another inhabitant beyond sight (vocabulary outline_size).", "$ref": "common.schema.json#/$defs/VocabId" },
+    "round_to_m": { "description": "Outline distances are rounded to this many metres.", "type": "number", "minimum": 1, "maximum": 1000 },
+    "max_outlines": { "description": "At most this many outlines per request, the nearest first.", "type": "integer", "minimum": 0, "maximum": 16 }
+  },
+  "$defs": {
+    "PerceptionSize": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["size"],
+      "properties": {
+        "size": { "$ref": "common.schema.json#/$defs/VocabId" },
+        "from_height_cm": { "type": "integer", "minimum": 0, "maximum": 100000 },
+        "from_radius_cm": { "type": "integer", "minimum": 0, "maximum": 100000 }
+      }
+    }
+  }
+}
