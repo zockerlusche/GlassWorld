@@ -160,6 +160,9 @@ public sealed class ContentSet
     /// <summary>A1689 (B5 R33/R36/R44): daylight, moonlight, light sources and the sight by them; null = the weather alone decides the sight.</summary>
     public LightSettings? Light { get; init; }
 
+    /// <summary>A1691 (B5 R34/R35): outlines beyond sight and where others were last seen; null = neither is told.</summary>
+    public PerceptionSettings? Perception { get; init; }
+
     /// <summary>The milestones of the world (content/milestones/catalog.json, B2598); null = none.</summary>
     public MilestoneCatalog? Milestones { get; init; }
 
@@ -381,6 +384,9 @@ public sealed class ContentSet
                 : null,
             Light = File.Exists(Path.Combine(contentDirectory, "light", "settings.json"))
                 ? ContractSerializer.Deserialize<LightSettings>(File.ReadAllText(Path.Combine(contentDirectory, "light", "settings.json")))
+                : null,
+            Perception = File.Exists(Path.Combine(contentDirectory, "perception", "settings.json"))
+                ? ContractSerializer.Deserialize<PerceptionSettings>(File.ReadAllText(Path.Combine(contentDirectory, "perception", "settings.json")))
                 : null,
             Body = LoadBody(contentDirectory, vocabularies),
             Aging = LoadAging(contentDirectory, vocabularies),

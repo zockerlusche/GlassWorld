@@ -448,6 +448,8 @@ public sealed class SimulationHost
         var decisions = new DecisionsSystem(settings, inhabitants, objects, actions, content.Brain, content.Vocabularies[VocabularyKind.Action], port, content.Inventions.Guard, displayLocale)
         {
             WeatherSource = weather,
+            Perception = content.Perception, // A1691 (B5 R34/R35): outlines and where others were last seen
+            Content = content.Objects,
             Knowledge = content.Knowledge,
 
             // A1487: questions wait for the night only where the night can answer them (a job port).

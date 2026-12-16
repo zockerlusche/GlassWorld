@@ -494,6 +494,13 @@ public static class SaveGameStore
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("born", JsonSerializer.Serialize(born, Json)));
         }
 
+        // A1691 (B5 R35): where each inhabitant last saw the others, by inhabitant id; older saves have no entry.
+        var seen = s.Inhabitants.Where(i => i.LastSeen is not null).ToDictionary(i => i.Id, i => i.LastSeen!, StringComparer.Ordinal);
+        if (seen.Count > 0)
+        {
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("last_seen", JsonSerializer.Serialize(seen, Json)));
+        }
+
         // How places felt (B5 R32) by inhabitant id; older saves have no entry.
         var felt = s.Inhabitants.Where(i => i.FeltPlaces is not null).ToDictionary(i => i.Id, i => i.FeltPlaces!, StringComparer.Ordinal);
         if (felt.Count > 0)
@@ -936,6 +943,9 @@ public static class SaveGameStore
         var bornTicks = meta.TryGetValue("born", out var bornJson)
             ? JsonSerializer.Deserialize<Dictionary<string, long>>(bornJson, Json) ?? []
             : [];
+        var lastSeen = meta.TryGetValue("last_seen", out var seenJson)
+            ? JsonSerializer.Deserialize<Dictionary<string, List<SavedSeen>>>(seenJson, Json) ?? []
+            : [];
         var feltPlaces = meta.TryGetValue("felt_places", out var feltJson)
             ? JsonSerializer.Deserialize<Dictionary<string, List<SavedFeltPlace>>>(feltJson, Json) ?? []
             : [];
@@ -979,7 +989,8 @@ public static class SaveGameStore
                     heldThings.GetValueOrDefault(r.GetString(0)),
                     bornTicks.TryGetValue(r.GetString(0), out var bornTick) ? bornTick : null,
                     wornThings.GetValueOrDefault(r.GetString(0)),
-                    ownPlaces.TryGetValue(r.GetString(0), out var ownPlace) ? ownPlace : null)),
+                    ownPlaces.TryGetValue(r.GetString(0), out var ownPlace) ? ownPlace : null,
+                    lastSeen.GetValueOrDefault(r.GetString(0)))),
             long.Parse(meta["question_counter"], CultureInfo.InvariantCulture),
             Query(c, "SELECT data FROM questions ORDER BY id", r => JsonSerializer.Deserialize<SavedQuestion>(r.GetString(0))!),
             Query(c, "SELECT key, tick FROM last_asked ORDER BY key", r => new KeyValuePair<string, long>(r.GetString(0), r.GetInt64(1))),

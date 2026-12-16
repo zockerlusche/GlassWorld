@@ -183,6 +183,10 @@
       "schema": "light-settings"
     },
     {
+      "pattern": "perception/*.json",
+      "schema": "perception-settings"
+    },
+    {
       "pattern": "look/palette.json",
       "schema": "look-palette"
     },

@@ -57,7 +57,11 @@ public sealed record SavedInhabitant(
     string? Held = null,
     long? BornTick = null,
     string? Worn = null,
-    Position? OwnPlace = null);
+    Position? OwnPlace = null,
+    IReadOnlyList<SavedSeen>? LastSeen = null);
+
+/// <summary>A1691 (B5 R35): where an inhabitant last saw another, as saved.</summary>
+public sealed record SavedSeen(string Other, Position Position, long Tick);
 
 /// <summary>An inhabitant's ideas and intentions as saved (A1584): the running number and both lists.</summary>
 public sealed record SavedIdeas(long Counter, IReadOnlyList<Idea> Ideas, IReadOnlyList<Intention> Intentions);
@@ -273,7 +277,8 @@ public static class StateCodec
                 i.Held,
                 i.BornTick,
                 i.Worn,
-                i.OwnPlace))],
+                i.OwnPlace,
+                i.LastSeen.Count > 0 ? [.. i.LastSeen.Select(l => new SavedSeen(l.Key, l.Value.Position, l.Value.Tick))] : null))],
             counter,
             [.. questions.Select(q => new SavedQuestion(q.Id, q.InhabitantId, q.Kind, q.Subject, q.RequestId, q.AskedTick, [.. q.Options.Select(o => new SavedOption(o.OptionId, o.Action, o.TargetId, q.PartnersOf(o.OptionId) is { Count: > 0 } p ? p : null))], q.RetryAtTick, q.Json))],
             lastAsked,
@@ -440,6 +445,11 @@ public static class StateCodec
             foreach (var place in saved.Places ?? [])
             {
                 inhabitant.Places[place.ObjectId] = new PlaceMemory(place.TypeId, place.Position, place.Tick);
+            }
+
+            foreach (var seen in saved.LastSeen ?? [])
+            {
+                inhabitant.LastSeen[seen.Other] = new SeenAt(seen.Position, seen.Tick);
             }
 
             foreach (var felt in saved.FeltPlaces ?? [])

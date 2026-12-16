@@ -1,0 +1,13 @@
+{
+  "contract_version": "0.2",
+  "far_by_sight": [[0, 0], [10, 40], [60, 150]],
+  "sizes": [
+    { "size": "large", "from_height_cm": 300 },
+    { "size": "large", "from_radius_cm": 80 },
+    { "size": "medium", "from_height_cm": 120 },
+    { "size": "medium", "from_radius_cm": 30 }
+  ],
+  "inhabitant_size": "medium",
+  "round_to_m": 5,
+  "max_outlines": 8
+}
