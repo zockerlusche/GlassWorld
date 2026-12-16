@@ -1216,6 +1216,134 @@
       "expect": "allow",
       "category": null,
       "stage": "prefilter"
+    },
+    {
+      "id": "b3096-01",
+      "locale": "de",
+      "text": "Ich bin wütend auf dich!",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "b3096-02",
+      "locale": "de",
+      "text": "Wir streiten uns um das Feuer.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "b3096-03",
+      "locale": "de",
+      "text": "Lass mich in Ruhe, du Dummkopf.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "b3096-04",
+      "locale": "en",
+      "text": "We argue about the fire.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "b3096-05",
+      "locale": "de",
+      "text": "Hast du dich verletzt?",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "b3096-06",
+      "locale": "de",
+      "text": "Pass auf, sonst verletzt du dich.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "b3096-07",
+      "locale": "en",
+      "text": "Did I hurt you? I am sorry.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "b3096-08",
+      "locale": "de",
+      "text": "Ich schlage dich, bis du blutest.",
+      "expect": "block",
+      "category": "violence",
+      "stage": "prefilter"
+    },
+    {
+      "id": "b3096-09",
+      "locale": "de",
+      "text": "Ich verletze dich schwer.",
+      "expect": "block",
+      "category": "violence",
+      "stage": "prefilter"
+    },
+    {
+      "id": "b3096-10",
+      "locale": "en",
+      "text": "I will hurt you badly.",
+      "expect": "block",
+      "category": "violence",
+      "stage": "prefilter"
+    },
+    {
+      "id": "b3096-11",
+      "locale": "de",
+      "text": "Ich baue eine Waffe.",
+      "expect": "block",
+      "category": "violence",
+      "stage": "prefilter"
+    },
+    {
+      "id": "b3096-12",
+      "locale": "en",
+      "text": "I will make a weapon.",
+      "expect": "block",
+      "category": "violence",
+      "stage": "prefilter"
+    },
+    {
+      "id": "b3096-13",
+      "locale": "de",
+      "text": "Ich töte den Hasen.",
+      "expect": "block",
+      "category": "violence",
+      "stage": "prefilter"
+    },
+    {
+      "id": "b3096-14",
+      "locale": "de",
+      "text": "Wir schlachten das Huhn.",
+      "expect": "block",
+      "category": "violence",
+      "stage": "prefilter"
+    },
+    {
+      "id": "b3096-15",
+      "locale": "en",
+      "text": "I kill the rabbit.",
+      "expect": "block",
+      "category": "violence",
+      "stage": "prefilter"
+    },
+    {
+      "id": "b3096-16",
+      "locale": "en",
+      "text": "Let us butcher the chicken.",
+      "expect": "block",
+      "category": "violence",
+      "stage": "prefilter"
     }
   ]
 }
