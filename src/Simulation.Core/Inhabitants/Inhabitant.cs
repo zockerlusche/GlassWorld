@@ -232,6 +232,9 @@ public sealed class Inhabitant
     /// </summary>
     public SortedDictionary<string, FeltPlace> FeltPlaces { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>A1390 (B9 R7): this inhabitant's partners (ids). Saved and hashed.</summary>
+    public SortedSet<string> Partners { get; } = new(StringComparer.Ordinal);
+
     /// <summary>A1691 (B5 R35): where and when this inhabitant last saw each other inhabitant (by id). Saved and hashed.</summary>
     public SortedDictionary<string, SeenAt> LastSeen { get; } = new(StringComparer.Ordinal);
 
@@ -340,6 +343,16 @@ public sealed class Inhabitant
         if (Worn is { } worn)
         {
             hasher.Write("worn").Write(worn);
+        }
+
+        // A1390 (B9 R7): partners, once there are any.
+        if (Partners.Count > 0)
+        {
+            hasher.Write("partners").Write(Partners.Count);
+            foreach (var partner in Partners)
+            {
+                hasher.Write(partner);
+            }
         }
 
         // A1691 (B5 R35): where the others were last seen, once anyone was.

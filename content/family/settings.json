@@ -1,3 +1,12 @@
 {
-  "contract_version": "0.2"
+  "contract_version": "0.2",
+  "romantic_actions": ["court", "propose_partnership", "end_partnership", "wish_child"],
+  "partnership": {
+    "stages": ["adult", "elder"],
+    "min_affection": 0.7,
+    "min_trust": 0.6,
+    "max_partners": 1,
+    "window_hours": 36,
+    "more_kin": []
+  }
 }

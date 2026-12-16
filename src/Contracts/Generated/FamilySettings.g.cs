@@ -12,8 +12,42 @@ namespace GlassWorld.Contracts
 {
     #pragma warning disable // Disable all warnings
 
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class FamilyPartnership
+    {
+
+        /// <summary>
+        /// Life stages (vocabulary life_stage) that may form a partnership.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("stages")]
+        public System.Collections.Generic.ICollection<string> Stages { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("min_affection")]
+        public double MinAffection { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("min_trust")]
+        public double MinTrust { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("max_partners")]
+        public int MaxPartners { get; set; } = default!;
+
+        /// <summary>
+        /// Both consents within this many game hours (at least one compute night).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("window_hours")]
+        public int WindowHours { get; set; } = default!;
+
+        /// <summary>
+        /// Kinship relations (vocabulary kinship) that bar a partnership beyond the fixed parents, children and siblings.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("more_kin")]
+        public System.Collections.Generic.ICollection<string>? MoreKin { get; set; } = default!;
+
+    }
+
     /// <summary>
-    /// Data file content/family/settings.json (B9-4, D1049 v2): partnership, wish for a child, expecting, birth, care and the limit. Empty until B9-4 fills it; placeholders for the TL then.
+    /// Data file content/family/settings.json (B9-4, D1049 v2): partnership, wish for a child, expecting, birth, care and the limit. A1390 PR1: the partnership frame and the romantic actions (youth protection); placeholders for the TL.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class FamilySettings
@@ -21,6 +55,20 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("contract_version")]
         public string ContractVersion { get; set; } = default!;
+
+        /// <summary>
+        /// A1390 (B9 R7 protection rule): actions of courting and partnership. Never offered to - or carried out for - an inhabitant outside the partnership stages, asker or target; an answer with one anyway is refused and logged (youth_protection).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("romantic_actions")]
+        public System.Collections.Generic.ICollection<string>? RomanticActions { get; set; } = default!;
+
+        /// <summary>
+        /// A1390 (B9 R7): when two inhabitants may become partners - both in these life stages, each one's affection and trust towards the other at least the thresholds, no close kin (parents, children, siblings always; more by more_kin), fewer partners than max_partners each. Both consents must fall within window_hours (at least one compute night, PR2).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("partnership")]
+        public FamilyPartnership? Partnership { get; set; } = default!;
 
     }
 }

@@ -7,6 +7,34 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import common_schema
+
+
+class FamilyPartnership(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    stages: list[common_schema.VocabId] = Field(
+        ...,
+        description='Life stages (vocabulary life_stage) that may form a partnership.',
+        max_length=8,
+        min_length=1,
+    )
+    min_affection: float = Field(..., ge=0.0, le=1.0)
+    min_trust: float = Field(..., ge=0.0, le=1.0)
+    max_partners: int = Field(..., ge=1, le=8)
+    window_hours: int = Field(
+        ...,
+        description='Both consents within this many game hours (at least one compute night).',
+        ge=1,
+        le=10000,
+    )
+    more_kin: list[common_schema.VocabId] | None = Field(
+        None,
+        description='Kinship relations (vocabulary kinship) that bar a partnership beyond the fixed parents, children and siblings.',
+        max_length=8,
+    )
+
 
 class FamilySettings(BaseModel):
     model_config = ConfigDict(
@@ -15,4 +43,13 @@ class FamilySettings(BaseModel):
     contract_version: Literal['0.2'] = Field(
         ...,
         description='Contract version. Incompatible changes require a new major version and an ADR.',
+    )
+    romantic_actions: list[common_schema.VocabId] | None = Field(
+        None,
+        description='A1390 (B9 R7 protection rule): actions of courting and partnership. Never offered to - or carried out for - an inhabitant outside the partnership stages, asker or target; an answer with one anyway is refused and logged (youth_protection).',
+        max_length=16,
+    )
+    partnership: FamilyPartnership | None = Field(
+        None,
+        description="A1390 (B9 R7): when two inhabitants may become partners - both in these life stages, each one's affection and trust towards the other at least the thresholds, no close kin (parents, children, siblings always; more by more_kin), fewer partners than max_partners each. Both consents must fall within window_hours (at least one compute night, PR2).",
     )

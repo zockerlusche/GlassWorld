@@ -210,6 +210,12 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>Whether the asker's life phase allows an action (B9 R1, data); null = every action.</summary>
     public Func<Inhabitant, string, bool>? ActionAllowed { get; set; }
 
+    /// <summary>
+    /// A1390 (B9 R7): the core's refusal of an action towards another inhabitant (family rules) - a note, or null when allowed.
+    /// Such an option is never offered, and an answer with it anyway is refused and logged with the note.
+    /// </summary>
+    public Func<Inhabitant, string, Inhabitant?, string?>? Refusal { get; set; }
+
     /// <summary>A1373 step 2 (set by the host): what a stuck building's request tells the decider (inhabitant, invention type).</summary>
     public Func<string, string, StuckBuilding?>? StuckContext { get; set; }
 
@@ -1573,7 +1579,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                             _passable[(action, other.Id)] = carried;
                         }
 
-                        if (purpose && !Rests(asker, action, other.Id, tick))
+                        if (purpose && !Rests(asker, action, other.Id, tick) && Refusal?.Invoke(asker, action, other) is null)
                         {
                             (isIntended ? first : meetingOption is not null ? meeting : passOn).Add((action, other.Id, null));
                         }
@@ -2108,6 +2114,14 @@ public sealed partial class DecisionsSystem : IWorldSystem
 
         var inhabitant = _inhabitants.Get(question.InhabitantId);
         var (_, action, targetId) = chosen[0];
+
+        // A1390 (B9 R7): what the family rules refuse is refused whatever the decider answered - logged with its note.
+        if (Refusal?.Invoke(inhabitant, action, resolved?.Inhabitant) is { } refused)
+        {
+            Log.Add(new DecisionLogEntry(DecisionLogKind.Discarded, message.RequestId, world.Tick, message.Json, refused));
+            Close(world, question, "question_failed", refused);
+            return;
+        }
 
         // A1373: a chosen build site is a choice of the mind - it moves the site, nobody walks for it.
         if (question.Kind == BuildSite)

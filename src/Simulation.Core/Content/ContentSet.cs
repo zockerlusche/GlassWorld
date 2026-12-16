@@ -133,8 +133,11 @@ public sealed class ContentSet
     /// <summary>The nature takt (content/nature/settings.json, A1380); null without the file.</summary>
     public NatureSettings? Nature { get; init; }
 
-    /// <summary>A1343 8c: population settings (content/world/population.json): the daily census; null without the file.</summary>
+    /// <summary>A1343 8c: population settings (content/world/population.json): the daily census, the cap (A1390 R25); null without the file.</summary>
     public PopulationSettings? Population { get; init; }
+
+    /// <summary>A1390 (B9-4): family settings (content/family/settings.json): partnership frame, romantic actions; null without the file.</summary>
+    public FamilySettings? Family { get; init; }
 
     /// <summary>The animal stocks (content/nature/animals.json, B4b K4); null without the file.</summary>
     public NatureAnimals? Animals { get; init; }
@@ -399,6 +402,9 @@ public sealed class ContentSet
                 : null,
             Population = File.Exists(Path.Combine(contentDirectory, "world", "population.json"))
                 ? ContractSerializer.Deserialize<PopulationSettings>(File.ReadAllText(Path.Combine(contentDirectory, "world", "population.json")))
+                : null,
+            Family = File.Exists(Path.Combine(contentDirectory, "family", "settings.json"))
+                ? ContractSerializer.Deserialize<FamilySettings>(File.ReadAllText(Path.Combine(contentDirectory, "family", "settings.json")))
                 : null,
             Animals = LoadAnimals(contentDirectory, Ids(vocabularies, VocabularyKind.Biome), TextGuard.FromJson(File.ReadAllText(Path.Combine(contentDirectory, "safety", "rules.json")))),
             Appearance = LoadAppearance(

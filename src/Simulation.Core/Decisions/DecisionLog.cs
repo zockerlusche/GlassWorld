@@ -232,6 +232,12 @@ public static class ReplayNotes
     /// <summary>The chosen option was not offered.</summary>
     public const string UnknownOption = "unknown_option";
 
+    /// <summary>
+    /// A1390 (B9 R7): the core refused a romantic action - a child or youth involved, or close kin - whatever the decider
+    /// answered (protection rule, frame not outcome).
+    /// </summary>
+    public const string YouthProtection = "youth_protection";
+
     /// <summary>A passing option (warn, show, teach) no longer had anything to pass on when the answer came.</summary>
     public const string NothingToPass = "nothing_to_pass";
 

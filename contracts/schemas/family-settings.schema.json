@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://glassworld.local/contracts/v0/family-settings.schema.json",
   "title": "FamilySettings",
-  "description": "Data file content/family/settings.json (B9-4, D1049 v2): partnership, wish for a child, expecting, birth, care and the limit. Empty until B9-4 fills it; placeholders for the TL then.",
+  "description": "Data file content/family/settings.json (B9-4, D1049 v2): partnership, wish for a child, expecting, birth, care and the limit. A1390 PR1: the partnership frame and the romantic actions (youth protection); placeholders for the TL.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -11,6 +11,32 @@
   "properties": {
     "contract_version": {
       "$ref": "common.schema.json#/$defs/ContractVersion"
+    },
+    "romantic_actions": {
+      "description": "A1390 (B9 R7 protection rule): actions of courting and partnership. Never offered to - or carried out for - an inhabitant outside the partnership stages, asker or target; an answer with one anyway is refused and logged (youth_protection).",
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": { "$ref": "common.schema.json#/$defs/VocabId" }
+    },
+    "partnership": {
+      "description": "A1390 (B9 R7): when two inhabitants may become partners - both in these life stages, each one's affection and trust towards the other at least the thresholds, no close kin (parents, children, siblings always; more by more_kin), fewer partners than max_partners each. Both consents must fall within window_hours (at least one compute night, PR2).",
+      "$ref": "#/$defs/FamilyPartnership"
+    }
+  },
+  "$defs": {
+    "FamilyPartnership": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stages", "min_affection", "min_trust", "max_partners", "window_hours"],
+      "properties": {
+        "stages": { "description": "Life stages (vocabulary life_stage) that may form a partnership.", "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/VocabId" } },
+        "min_affection": { "type": "number", "minimum": 0, "maximum": 1 },
+        "min_trust": { "type": "number", "minimum": 0, "maximum": 1 },
+        "max_partners": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "window_hours": { "description": "Both consents within this many game hours (at least one compute night).", "type": "integer", "minimum": 1, "maximum": 10000 },
+        "more_kin": { "description": "Kinship relations (vocabulary kinship) that bar a partnership beyond the fixed parents, children and siblings.", "type": "array", "maxItems": 8, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/VocabId" } }
+      }
     }
   }
 }

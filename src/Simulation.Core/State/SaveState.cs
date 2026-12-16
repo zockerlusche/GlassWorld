@@ -58,7 +58,8 @@ public sealed record SavedInhabitant(
     long? BornTick = null,
     string? Worn = null,
     Position? OwnPlace = null,
-    IReadOnlyList<SavedSeen>? LastSeen = null);
+    IReadOnlyList<SavedSeen>? LastSeen = null,
+    IReadOnlyList<string>? Partners = null);
 
 /// <summary>A1691 (B5 R35): where an inhabitant last saw another, as saved.</summary>
 public sealed record SavedSeen(string Other, Position Position, long Tick);
@@ -278,7 +279,8 @@ public static class StateCodec
                 i.BornTick,
                 i.Worn,
                 i.OwnPlace,
-                i.LastSeen.Count > 0 ? [.. i.LastSeen.Select(l => new SavedSeen(l.Key, l.Value.Position, l.Value.Tick))] : null))],
+                i.LastSeen.Count > 0 ? [.. i.LastSeen.Select(l => new SavedSeen(l.Key, l.Value.Position, l.Value.Tick))] : null,
+                i.Partners.Count > 0 ? [.. i.Partners] : null))],
             counter,
             [.. questions.Select(q => new SavedQuestion(q.Id, q.InhabitantId, q.Kind, q.Subject, q.RequestId, q.AskedTick, [.. q.Options.Select(o => new SavedOption(o.OptionId, o.Action, o.TargetId, q.PartnersOf(o.OptionId) is { Count: > 0 } p ? p : null))], q.RetryAtTick, q.Json))],
             lastAsked,
@@ -450,6 +452,11 @@ public static class StateCodec
             foreach (var seen in saved.LastSeen ?? [])
             {
                 inhabitant.LastSeen[seen.Other] = new SeenAt(seen.Position, seen.Tick);
+            }
+
+            foreach (var partner in saved.Partners ?? [])
+            {
+                inhabitant.Partners.Add(partner);
             }
 
             foreach (var felt in saved.FeltPlaces ?? [])
