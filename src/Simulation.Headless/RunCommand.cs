@@ -141,8 +141,7 @@ internal sealed class RunCommand
             output.WriteLine($"LOAD_CONTENT_CHANGED saved={then} now={now}");
         }
 
-        host.Decisions.ResendPendingAfterLoad(host.World);
-        host.NightJobs.ResendPendingAfterLoad();
+        host.ResendPendingAfterLoad();
         return host;
     }
 

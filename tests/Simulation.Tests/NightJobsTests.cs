@@ -683,31 +683,53 @@ public sealed class NightJobsTests : IDisposable
     }
 
     [Fact]
-    public void AfterLoadingWithALiveServiceOpenJobsAreGivenUpAndSentAnew()
+    public void AfterLoadingTheOpenJobsGoOutAgainAsTheyWereSent()
     {
+        // A3066 (D3723 B10 equation b, GWTL #50637): the same request id and the same line, nothing logged again, and
+        // no new job - the answer counts as if the world had never been saved, and the question follows.
+        var (host, a, port) = World();
+        Remember(a, Settings.CondenseAt);
+        RunIntoTheNight(host);
+        var sent = Assert.Single(port.Submitted);
+        Assert.Equal(JobKind.Memory, sent.Kind);
+        var line = port.Json[sent.RequestId];
+        var logged = host.Inventions.Log.Entries.Count(e => e.Kind == DecisionLogKind.JobRequest);
+
+        host.NightJobs.ResendPendingAfterLoad();
+
+        Assert.Equal(2, port.SubmittedIds.Count(id => id == sent.RequestId));
+        Assert.Equal(line, port.Json[sent.RequestId]);
+        Assert.Equal(sent.RequestId, Assert.Single(host.NightJobs.MemoryJobs).RequestId);
+        Assert.Equal(logged, host.Inventions.Log.Entries.Count(e => e.Kind == DecisionLogKind.JobRequest));
+
+        host.World.Step();
+        Assert.Equal(2, port.Submitted.Count);
+        port.Answer(sent, Condensed(sent, "From the service.", []));
+        host.World.Step();
+
+        Assert.Equal("From the service.", a.Memory.Summary);
+        Assert.Equal(JobKind.Question, port.Submitted[^1].Kind);
+    }
+
+    [Fact]
+    public void AJobOfASaveFromBeforeWithoutItsLineIsGivenUpAndSentAnew()
+    {
+        // A save game from before A3066 kept no line: the job is given up and its inhabitant asks anew (B2487).
         var (host, a, port) = World();
         Remember(a, Settings.CondenseAt);
         RunIntoTheNight(host);
         var lost = Assert.Single(port.Submitted);
-        Assert.Equal(JobKind.Memory, lost.Kind);
+        var state = host.NightJobs.Capture();
+        host.NightJobs.Restore(state with { MemoryJobs = [.. state.MemoryJobs.Select(j => j with { Json = null, Order = 0 })] });
 
         host.NightJobs.ResendPendingAfterLoad();
         Assert.Empty(host.NightJobs.MemoryJobs);
         host.World.Step();
 
-        Assert.Equal(2, port.Submitted.Count);
-        var anew = port.Submitted[1];
+        var anew = port.Submitted[^1];
         Assert.Equal(JobKind.Memory, anew.Kind);
         Assert.NotEqual(lost.RequestId, anew.RequestId);
         Assert.Equal(lost.Payload.Memory!.Events.Select(e => e.Tick), anew.Payload.Memory!.Events.Select(e => e.Tick));
-
-        // The old job's answer belongs to nobody any more; the new one counts, and the question follows.
-        port.Answer(lost, Condensed(lost, "From the old process.", []));
-        port.Answer(anew, Condensed(anew, "From the new process.", []));
-        host.World.Step();
-
-        Assert.Equal("From the new process.", a.Memory.Summary);
-        Assert.Equal(JobKind.Question, port.Submitted[2].Kind);
     }
 
     [Fact]
