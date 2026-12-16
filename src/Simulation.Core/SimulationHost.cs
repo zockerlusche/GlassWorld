@@ -651,7 +651,7 @@ public sealed class SimulationHost
         inhabitants.Sight.SourcesAt = fire.LightAt; // A1689 (R44): fires light the place around them
 
         // A3091: the animals appear and go only where no inhabitant sees (the light where it stands, A1689).
-        watchers = () => [.. inhabitants.All.Select(i => new Nature.Watcher(i.Position, inhabitants.SightRadiusMAt(i.Position), i.Id))];
+        watchers = () => [.. inhabitants.All.Select(i => new Nature.Watcher(i.Position, inhabitants.SightRadiusMAt(i.Position), i.Id, inhabitants.IsAsleep(i)))];
         if (creatures is not null)
         {
             creatures.Pushed = inhabitants.Report; // A2805: the body's complaints may take a push up (on_events)

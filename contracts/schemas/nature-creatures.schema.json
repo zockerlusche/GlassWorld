@@ -193,6 +193,10 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 600
+        },
+        "skips_sleepers": {
+          "description": "Whether a sleeping inhabitant is left alone (default true: a calm world - a sleeper is neither pushed nor woken, GWTL #51128).",
+          "type": "boolean"
         }
       }
     },

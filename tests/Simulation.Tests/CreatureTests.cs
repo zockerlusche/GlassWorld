@@ -287,6 +287,33 @@ public sealed class CreatureTests
         Assert.True(copy.Creatures.HasState);
     }
 
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void ASleeperIsLeftAloneUnlessTheDataSayOtherwise(bool? skips, bool pushed)
+    {
+        // GWTL #51128: a calm world - by default (and with true) an animal does not push a sleeper; with false it does.
+        var data = Data(shyCm: 0, stay: 1000);
+        data.Species.First().Contact = new CreatureContact
+        {
+            WithinCm = 150,
+            ChancePerHourPermille = 1000,
+            Event = "bumped_by_animal",
+            Sensation = "bumped_by_animal",
+            FeltMinutes = 30,
+            SkipsSleepers = skips,
+        };
+        var island = Make(data);
+        island.Run(1);
+        var events = new List<Inhabitants.WorldEvent>();
+        island.Creatures.Pushed = events.Add;
+        island.Watchers[0] = new Watcher(island.Creatures.PositionOf(island.Creatures.All[0]), 0.01, "inh-000001", Asleep: true);
+
+        island.Run(6 * island.Creatures.TicksPerHour);
+        Assert.Equal(pushed, events.Count > 0);
+    }
+
     [Fact]
     public void AComplaintAfterAPushThatCouldHurtMuchIsRefused()
     {
