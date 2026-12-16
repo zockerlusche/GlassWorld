@@ -32,7 +32,7 @@ namespace GlassWorld.Contracts
         public double EveryS { get; set; } = default!;
 
         /// <summary>
-        /// Volume of a breath on the ambience bus, in dB (quiet: a calm world, B2466).
+        /// Volume of a breath on the recipe's bus (voices: the sleepers' voices, the player's voices slider), in dB (quiet: a calm world, B2466).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("volume_db")]
         public double VolumeDb { get; set; } = default!;

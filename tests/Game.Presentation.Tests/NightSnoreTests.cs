@@ -1,5 +1,6 @@
 using GlassWorld.Contracts;
 using GlassWorld.Contracts.Validation;
+using GlassWorld.Presentation.Audio;
 using GlassWorld.Presentation.World;
 
 namespace GlassWorld.Presentation.Tests;
@@ -18,13 +19,21 @@ public sealed class NightSnoreTests
     private static readonly SynthRecipes Recipes =
         ContractSerializer.Deserialize<SynthRecipes>(File.ReadAllText(Path.Combine(Content, "sound", "synth_recipes.json")));
 
+    private static readonly SoundMixer Mixer =
+        SoundMixer.FromJson(File.ReadAllText(Path.Combine(Content, "sound", "mix.json")));
+
     [Fact]
-    public void TheShippedSnoreIsAQuietRecipeOfTheSynthOnTheAmbienceBus()
+    public void TheShippedSnoreIsAQuietRecipeOfTheSynthOnTheVoicesBusWhichTheDataLeaveOn()
     {
         var snore = Night.Snore;
         Assert.NotNull(snore);
         var recipe = Assert.Single(Recipes.Recipes, r => r.Id == snore.Sound);
-        Assert.Equal(SynthRecipeBus.Ambience, recipe.Bus);
+
+        // GWTL #50969: a breath is a voice of the sleepers (the player's voices slider); a bus the data switch off
+        // (W1699: ambience, animals) would keep it silent for good.
+        var bus = SoundDirector.BusOf(recipe.Bus);
+        Assert.Equal(MixBusId.Voices, bus);
+        Assert.DoesNotContain(Mixer.Mix.Buses, b => b.Id == bus && b.Off == true);
         Assert.True(recipe.DurationS < snore.EveryS, "a short pause between two breaths");
         Assert.True(snore.VolumeDb <= -12, "quiet: a calm world (B2466)");
     }
