@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import json
 import re
 import time
+from collections import OrderedDict
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -104,6 +106,7 @@ from glassworld_contracts import (
     CONTRACT_VERSION,
     ConversationRequest,
     DecisionRequest,
+    DecisionResponse,
     GenerationJob,
     HealthStatus,
     HelpSuggestionsRequest,
@@ -360,6 +363,8 @@ def create_app(
     app.state.warm_up = "done"
     app.state.ollama = None
     app.state.stopping = False
+    app.state.decided = OrderedDict()  # A3068: answers by request id, for a repeated request
+    app.state.deciding = {}  # A3068: computations under way, by request id
     install_error_handlers(app)
     token = settings.token.get_secret_value() if settings.token else None
     app.middleware("http")(make_access_guard(allowed_hosts, token))
@@ -754,7 +759,7 @@ def create_app(
             )
         current: Decider = app.state.decider
         try:
-            answer = await current.decide(decision_request, deadline)
+            answer = await _decide_once(app, current, decision_request, deadline, body)
         except DecisionError as error:
             return error_response(
                 error.code, str(error), request_id=request_id, tick=decision_request.tick
@@ -906,6 +911,39 @@ def _worn_problems(data: object) -> list[str]:
     ]
     doubled = sorted({s for s in slots if slots.count(s) > 1})
     return [f"inhabitant.worn: more than one part in slot {s}" for s in doubled]
+
+
+DECIDED_KEPT = 512  # answers kept for a repeated request (a load sends the open ones again)
+
+
+async def _decide_once(
+    app: FastAPI, decider: Decider, request: DecisionRequest, deadline: float, body: bytes
+) -> DecisionResponse:
+    """A3068 (A3066, D3723 B10 equation b): the same request - the same id with the same content -
+    is answered once. After loading, the core sends its open questions again as they were; the
+    service gives the answer it gave (or is computing) instead of a second one. The same id with
+    other content is computed anew; errors are not kept (a retry after 'overloaded' computes)."""
+    request_id = str(getattr(request.request_id, "root", request.request_id))
+    digest = hashlib.sha256(json.dumps(json.loads(body), sort_keys=True).encode()).hexdigest()
+    decided: OrderedDict[str, tuple[str, DecisionResponse]] = app.state.decided
+    deciding: dict[str, tuple[str, asyncio.Task[DecisionResponse]]] = app.state.deciding
+    if (kept := decided.get(request_id)) is not None and kept[0] == digest:
+        decided.move_to_end(request_id)
+        return kept[1]
+    running = deciding.get(request_id)
+    if running is None or running[0] != digest:
+        running = (digest, asyncio.ensure_future(decider.decide(request, deadline)))
+        deciding[request_id] = running
+    try:
+        answer = await asyncio.shield(running[1])
+    finally:
+        if running[1].done() and deciding.get(request_id) is running:
+            del deciding[request_id]
+    decided[request_id] = (digest, answer)
+    decided.move_to_end(request_id)
+    while len(decided) > DECIDED_KEPT:
+        decided.popitem(last=False)
+    return answer
 
 
 def _ids_if_valid(data: object) -> tuple[str | None, int | None]:
