@@ -273,11 +273,18 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
                     continue;
                 }
 
+                // Every member is checked where it really stands (its cell and its place within it, review GW1 #51085):
+                // one that someone would see is not added - its number and draws are spent all the same (deterministic).
+                // The group stays in the biome of its first cell.
                 var size = Math.Min(room, random.NextInt(species.Group.Min, Math.Max(species.Group.Min, species.Group.Max) + 1));
                 for (var n = 0; n < size; n++)
                 {
-                    var at = n == 0 ? cell : Neighbour(species, cell, random) ?? cell;
-                    _creatures.Add(Born(species, at, tick, random));
+                    var at = n == 0 ? cell : Neighbour(species, cell, random, biome) ?? cell;
+                    var born = Born(species, at, tick, random);
+                    if (!Seen(PositionOf(born), watchers))
+                    {
+                        _creatures.Add(born);
+                    }
                 }
             }
         }
@@ -363,15 +370,15 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
         return best;
     }
 
-    /// <summary>A random neighbour cell of the species' biomes, or null.</summary>
-    private (int X, int Z)? Neighbour(CreatureSpecies species, (int X, int Z) cell, Pcg32 random)
+    /// <summary>A random neighbour cell of the species' biomes (only of <paramref name="biome"/> when given), or null.</summary>
+    private (int X, int Z)? Neighbour(CreatureSpecies species, (int X, int Z) cell, Pcg32 random, string? biome = null)
     {
         Span<int> fits = stackalloc int[8];
         var count = 0;
         for (var d = 0; d < FlowDirections.All.Count; d++)
         {
             var (dx, dz) = FlowDirections.All[d];
-            if (FitsHere(species, cell.X + dx, cell.Z + dz))
+            if (FitsHere(species, cell.X + dx, cell.Z + dz) && (biome is null || _map.BiomeAt(cell.X + dx, cell.Z + dz) == biome))
             {
                 fits[count++] = d;
             }

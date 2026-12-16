@@ -124,6 +124,26 @@ public sealed class CreatureTests
     }
 
     [Fact]
+    public void NoMemberOfAGroupAppearsInSightNotEvenAtTheEdgeOfIt()
+    {
+        // Review GW1 #51085: groups of five, not shy and grazing (nobody moves after appearing); the sight reaches to just
+        // inside the ring where animals may appear, so neighbour cells and places within a cell lie at its edge.
+        var data = Data(shyCm: 0, stay: 1000, perAnimal: 1000, maxNear: 20);
+        var species = data.Species.First();
+        species.Group = new CreatureCount { Min = 5, Max = 5 };
+        for (ulong seed = 1; seed <= 30; seed++)
+        {
+            var island = Make(data, seed, sightM: 21.5);
+            island.Stock = 40;
+            island.Run(41);
+            var watcher = island.Watchers[0];
+            Assert.All(island.Creatures.All, c => Assert.True(
+                Distance(island.Creatures.PositionOf(c), watcher.At) > watcher.SightM,
+                $"seed {seed}: {c.Id} appeared in sight at {Distance(island.Creatures.PositionOf(c), watcher.At):0.00} m"));
+        }
+    }
+
+    [Fact]
     public void TheStockLimitsThemAndWhenItFallsTheExtraGoOnlyUnseen()
     {
         var island = Make(Data(maxNear: 10));
