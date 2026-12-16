@@ -27,10 +27,10 @@ public sealed class ScenarioSuiteTests : IDisposable
     /// <summary>
     /// Known gaps: saves that do not yet end like the straight run, each with the open task that heals it. While listed,
     /// a break of that save is expected; once it holds, the test fails until the gap leaves this list - the list only
-    /// shrinks. A3066: a save in the compute night with a look back out - the core sends the open night jobs anew after
-    /// loading (new request id), so the loaded run takes another path (L10055).
+    /// shrinks. Empty since A3066: a save in the compute night with a look back out ends alike, since the open night jobs
+    /// go out again after loading as they were sent.
     /// </summary>
-    private static readonly Dictionary<string, string> KnownGaps = new(StringComparer.Ordinal) { ["night"] = "A3066" };
+    private static readonly Dictionary<string, string> KnownGaps = new(StringComparer.Ordinal);
     private static readonly string Content = ContentFolder.Find();
     private static readonly string GoldenFile = Path.Combine(Path.GetDirectoryName(Content)!, "tests", "Simulation.Headless.Tests", "golden", "scenarios.json");
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "gw-scenarios-" + Guid.NewGuid().ToString("N"));
@@ -180,8 +180,7 @@ public sealed class ScenarioSuiteTests : IDisposable
             var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(Content, "decider", "settings.json")));
             var factory = new SimulationHostFactory(ContentSet.Load(Content), settings, MockDecisionPort.FromContent(Content), "de", MockJobPort.FromContent(Content), new SimulationHostOptions { ValidateRequests = true });
             var host = StateCodec.Restore(factory, SaveGameStore.Load(path));
-            host.Decisions.ResendPendingAfterLoad(host.World);
-            host.NightJobs.ResendPendingAfterLoad();
+            host.ResendPendingAfterLoad();
             return host;
         }
     }
