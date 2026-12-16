@@ -16,6 +16,8 @@ from conftest import TOKEN, get, make_app, post
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.config import Settings
 from glassworld_ai.decider.backends import (
+    DecisionError,
+    MockDecider,
     ModelSettings,
     OllamaDecider,
     ReplayDecider,
@@ -25,6 +27,7 @@ from glassworld_ai.prompts import load_prompt
 from glassworld_ai.queue import ModelQueue
 from glassworld_ai.validation import ContractValidator
 from glassworld_ai.vocabulary import Vocabulary
+from glassworld_contracts import DecisionRequest, DecisionResponse
 
 REPO = Path(__file__).resolve().parents[2]
 EXAMPLES = REPO / "contracts" / "examples"
@@ -102,10 +105,74 @@ def test_mock_decider_is_deterministic(settings: Settings) -> None:
     assert post(app, "/decide", REQUEST).json() == post(app, "/decide", REQUEST).json()
 
 
+# --- the same request once (A3068: after loading the core sends its open questions again) -----
+
+
+class _Counting:
+    """The mock decider, counting its computations; fails the first `fail` of them."""
+
+    def __init__(self, fail: int = 0, wait_s: float = 0.0) -> None:
+        self.calls = 0
+        self._fail = fail
+        self._wait_s = wait_s
+        self._mock = MockDecider()
+
+    async def decide(self, request: DecisionRequest, deadline: float) -> DecisionResponse:
+        self.calls += 1
+        await asyncio.sleep(self._wait_s)
+        if self.calls <= self._fail:
+            raise DecisionError("overloaded", "busy")
+        return await self._mock.decide(request, deadline)
+
+
+def _other_id(request: dict[str, Any], n: int) -> dict[str, Any]:
+    rid = str(request["request_id"])
+    return {**request, "request_id": rid[:-2] + f"{n:02x}"}
+
+
+def test_the_same_request_twice_is_answered_once(settings: Settings) -> None:
+    counting = _Counting()
+    app = make_app(settings, decider=counting)
+    first = post(app, "/decide", REQUEST)
+    again = post(app, "/decide", REQUEST)
+    assert (first.status_code, again.status_code) == (200, 200)
+    assert again.json() == first.json()
+    assert counting.calls == 1
+
+
+def test_the_same_request_at_the_same_time_is_computed_once(settings: Settings) -> None:
+    counting = _Counting(wait_s=0.2)
+    app = make_app(settings, decider=counting)
+
+    async def scenario() -> list[dict[str, Any]]:
+        transport = httpx.ASGITransport(app=app)
+        headers = {"x-gw-token": TOKEN}
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as c:
+            calls = [c.post("/decide", json=REQUEST, headers=headers) for _ in range(3)]
+            return [r.json() for r in await asyncio.gather(*calls)]
+
+    answers = asyncio.run(scenario())
+    assert answers[0] == answers[1] == answers[2]
+    assert counting.calls == 1
+
+
+def test_the_same_id_with_other_content_and_a_failed_answer_are_computed_anew(
+    settings: Settings,
+) -> None:
+    counting = _Counting(fail=1)
+    app = make_app(settings, decider=counting)
+    assert post(app, "/decide", REQUEST).status_code == 503  # overloaded: not kept
+    assert post(app, "/decide", REQUEST).status_code == 200
+    assert counting.calls == 2
+    other = {**REQUEST, "deadline_ms": REQUEST["deadline_ms"] + 1}
+    assert post(app, "/decide", other).status_code == 200
+    assert counting.calls == 3
+
+
 def test_the_same_request_sent_again_after_a_load_is_answered_alike(settings: Settings) -> None:
     # GWTL #50680 (A3068): after loading, the core sends an open question again with the same
-    # request_id and line; /decide keeps no register of ids, so it answers again - the same
-    # answer, no duplicate refused.
+    # request_id and line; /decide gives the answer it gave (A3068 #688: answered once) - the
+    # same answer, no duplicate refused.
     app = make_app(settings)
     first = post(app, "/decide", REQUEST)
     again = post(app, "/decide", REQUEST)
@@ -315,7 +382,9 @@ def test_full_queue_and_expired_deadline_at_the_endpoint(settings: Settings) -> 
         transport = httpx.ASGITransport(app=app)
         headers = {"x-gw-token": TOKEN}
         async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as c:
-            calls = [c.post("/decide", json=REQUEST, headers=headers) for _ in range(3)]
+            # Three different requests: the same one three times would be answered once (A3068).
+            requests = [_other_id(REQUEST, n) for n in range(3)]
+            calls = [c.post("/decide", json=r, headers=headers) for r in requests]
             results = await asyncio.gather(*calls)
         return sorted(r.status_code for r in results)
 
