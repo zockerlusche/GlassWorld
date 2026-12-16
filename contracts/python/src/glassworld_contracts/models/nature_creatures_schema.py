@@ -24,6 +24,39 @@ class CreatureCount(BaseModel):
     max: int = Field(..., ge=1, le=20)
 
 
+class CreatureContact(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    within_cm: int = Field(
+        ...,
+        description='An inhabitant closer than this to the animal may be pushed.',
+        ge=0,
+        le=1000,
+    )
+    chance_per_hour_permille: int = Field(
+        ...,
+        description='Chance per game hour and inhabitant that close, in thousandths.',
+        ge=0,
+        le=1000,
+    )
+    event: str = Field(
+        ...,
+        description='Event kind reported for the inhabitant (content/vocabulary/events.json); target = the animal, target type = its species.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    sensation: str = Field(
+        ...,
+        description='Sensation the inhabitant feels afterwards (content/vocabulary/sensations.json).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    felt_minutes: int = Field(
+        ..., description='How long the sensation lasts, in game minutes.', ge=1, le=600
+    )
+
+
 class CreatureFelt(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -106,6 +139,10 @@ class CreatureSpecies(BaseModel):
     swims: bool | None = Field(
         None,
         description='Whether the animal may stand on water cells of its biomes (default: dry land only).',
+    )
+    contact: CreatureContact | None = Field(
+        None,
+        description="A2805 (B2536 'slightly dangerous, never deadly'): the animal may push against an inhabitant close by - an event the body's complaints can take up (content/body/settings.json on_events) and a sensation the inhabitant feels for felt_minutes. The same for children and grown-ups (youth protection: never stronger for a child).",
     )
     felt: list[CreatureFelt] | None = Field(
         None,

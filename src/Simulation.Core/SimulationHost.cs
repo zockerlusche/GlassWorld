@@ -376,7 +376,10 @@ public sealed class SimulationHost
                 s => s.Id,
                 s => (IReadOnlyList<string>)[.. s.Biomes.Where(onIsland.Contains)],
                 StringComparer.Ordinal);
-            creatures = new Nature.CreatureSystem(creatureData, biomesOf, animals.StockOf, map.Map, map.CellSizeCm, world.Calendar.TicksPerDay, () => watchers());
+            creatures = new Nature.CreatureSystem(creatureData, biomesOf, animals.StockOf, map.Map, map.CellSizeCm, world.Calendar.TicksPerDay, () => watchers())
+            {
+                TicksPerHour = world.Calendar.Settings.TicksPerHour,
+            };
             world.Add(creatures);
         }
 
@@ -643,11 +646,16 @@ public sealed class SimulationHost
         inhabitants.Feels = (inhabitant, sensation) => fire.Feels(inhabitant.Position, sensation) || inhabitants.FeelsComfort(world, inhabitant, sensation)
             || inhabitants.RestsWell(world, inhabitant, sensation)
             || creatures?.Feels(inhabitant.Position, sensation) == true // A3091: near an animal, by the data
+            || creatures?.FeelsAfterContact(inhabitant.Id, sensation, world.Tick) == true // A2805: after a push
             || (sensation == "dark" && inhabitants.Sight.DarkAt(inhabitant.Position)); // A1689 (R36): dark where it is
         inhabitants.Sight.SourcesAt = fire.LightAt; // A1689 (R44): fires light the place around them
 
         // A3091: the animals appear and go only where no inhabitant sees (the light where it stands, A1689).
-        watchers = () => [.. inhabitants.All.Select(i => new Nature.Watcher(i.Position, inhabitants.SightRadiusMAt(i.Position)))];
+        watchers = () => [.. inhabitants.All.Select(i => new Nature.Watcher(i.Position, inhabitants.SightRadiusMAt(i.Position), i.Id))];
+        if (creatures is not null)
+        {
+            creatures.Pushed = inhabitants.Report; // A2805: the body's complaints may take a push up (on_events)
+        }
         fire.Caught = (w, thing, burning) =>
         {
             foreach (var seer in inhabitants.All.ToList())

@@ -90,6 +90,13 @@ namespace GlassWorld.Contracts
         public bool? Swims { get; set; } = default!;
 
         /// <summary>
+        /// A2805 (B2536 'slightly dangerous, never deadly'): the animal may push against an inhabitant close by - an event the body's complaints can take up (content/body/settings.json on_events) and a sensation the inhabitant feels for felt_minutes. The same for children and grown-ups (youth protection: never stronger for a child).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("contact")]
+        public CreatureContact? Contact { get; set; } = default!;
+
+        /// <summary>
         /// What an inhabitant feels near such an animal (a sensation of the vocabulary within radius_cm); the mood it moves stands in content/inhabitants/model.json.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -119,6 +126,42 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("max")]
         public int Max { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class CreatureContact
+    {
+
+        /// <summary>
+        /// An inhabitant closer than this to the animal may be pushed.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("within_cm")]
+        public int WithinCm { get; set; } = default!;
+
+        /// <summary>
+        /// Chance per game hour and inhabitant that close, in thousandths.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("chance_per_hour_permille")]
+        public int ChancePerHourPermille { get; set; } = default!;
+
+        /// <summary>
+        /// Event kind reported for the inhabitant (content/vocabulary/events.json); target = the animal, target type = its species.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("event")]
+        public string Event { get; set; } = default!;
+
+        /// <summary>
+        /// Sensation the inhabitant feels afterwards (content/vocabulary/sensations.json).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("sensation")]
+        public string Sensation { get; set; } = default!;
+
+        /// <summary>
+        /// How long the sensation lasts, in game minutes.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("felt_minutes")]
+        public int FeltMinutes { get; set; } = default!;
 
     }
 
