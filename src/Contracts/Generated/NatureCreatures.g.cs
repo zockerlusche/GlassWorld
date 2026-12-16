@@ -163,6 +163,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("felt_minutes")]
         public int FeltMinutes { get; set; } = default!;
 
+        /// <summary>
+        /// Whether a sleeping inhabitant is left alone (default true: a calm world - a sleeper is neither pushed nor woken, GWTL #51128).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("skips_sleepers")]
+        public bool? SkipsSleepers { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]

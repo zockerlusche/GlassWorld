@@ -34,7 +34,8 @@ public sealed record CreatureState(IReadOnlyList<Creature> Creatures, long NextN
 /// <param name="At">Where it stands.</param>
 /// <param name="SightM">How far it sees, in metres.</param>
 /// <param name="Id">Its id (for what it feels after a push; empty in tests that only watch).</param>
-public readonly record struct Watcher(Position At, double SightM, string Id = "");
+/// <param name="Asleep">Whether it sleeps (an animal may leave a sleeper alone, contact.skips_sleepers).</param>
+public readonly record struct Watcher(Position At, double SightM, string Id = "", bool Asleep = false);
 
 /// <summary>
 /// A3091 (TH138, B2536, concept D4421): single animals in the core as the visible representatives of the stock
@@ -267,7 +268,8 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
             var at = PositionOf(creature);
             foreach (var watcher in Watchers(tick))
             {
-                if (watcher.Id.Length == 0 || Distance(at, watcher.At) > contact.WithinCm / 100.0)
+                // A sleeper is left alone unless the data say otherwise (GWTL #51128: neither pushed nor woken).
+                if (watcher.Id.Length == 0 || (watcher.Asleep && contact.SkipsSleepers != false) || Distance(at, watcher.At) > contact.WithinCm / 100.0)
                 {
                     continue;
                 }
