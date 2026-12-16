@@ -29,7 +29,7 @@ class NightSnoreSettings(BaseModel):
     )
     volume_db: float = Field(
         ...,
-        description='Volume of a breath on the ambience bus, in dB (quiet: a calm world, B2466).',
+        description="Volume of a breath on the recipe's bus (voices: the sleepers' voices, the player's voices slider), in dB (quiet: a calm world, B2466).",
         ge=-60.0,
         le=0.0,
     )
