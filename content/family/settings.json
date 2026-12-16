@@ -1,12 +1,14 @@
 {
   "contract_version": "0.2",
-  "romantic_actions": ["court", "propose_partnership", "end_partnership", "wish_child"],
+  "romantic_actions": ["court", "propose_partnership", "end_partnership", "wish_child", "accept_partnership"],
   "partnership": {
     "stages": ["adult", "elder"],
     "min_affection": 0.7,
     "min_trust": 0.6,
     "max_partners": 1,
     "window_hours": 36,
+    "ask_again_hours": 2,
+    "cooldown_hours": 72,
     "more_kin": []
   }
 }

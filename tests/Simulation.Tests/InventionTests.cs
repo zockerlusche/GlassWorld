@@ -518,6 +518,8 @@ public sealed class InventionTests : IDisposable
         Assert.Contains(InventionCheck.MaterialNotPerceived, InventionCheck.Check(Mutate(r => r.Invention!.Steps.First().Materials = ["not_perceived_thing"]), perceived, rules));
         Assert.Contains(InventionCheck.UnknownProperty, InventionCheck.Check(Mutate(r => r.Invention!.Introduces = ["no_such_property"]), perceived, rules));
         Assert.Contains(InventionCheck.UnknownPurpose, InventionCheck.Check(Mutate(r => r.Invention!.Purpose = "no_such_action"), perceived, rules));
+        // A1390 PR2 (B2732): a partnership word exists in the world, but nothing is made for it (no_invention).
+        Assert.Contains(InventionCheck.UnknownPurpose, InventionCheck.Check(Mutate(r => r.Invention!.Purpose = "propose_partnership"), perceived, rules));
         Assert.Contains(InventionCheck.UnknownProcess, InventionCheck.Check(Mutate(r => r.Invention!.Steps.First().Process = "no_such_process"), perceived, rules));
         Assert.Contains(InventionCheck.TechLevel, InventionCheck.Check(Mutate(r => r.Invention!.TechLevel = rules.TechLevels[^1]), perceived, rules));
         Assert.Contains(InventionCheck.TooLarge, InventionCheck.Check(Mutate(r => r.Invention!.SizeM.X = rules.Settings.Limits.MaxSizeM * 2), perceived, rules));

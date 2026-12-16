@@ -68,6 +68,10 @@
       "description": "Why the core asks, when it is not something new or a stuck building (B2663): 'leisure' (the inhabitant is awake, no need presses and it is bored), 'intention' (its morning intention, offered in such a free moment), 'action_failed' (an action failed, A1778) or 'build_site' (where to build, A1373; review GW2 #526). A prompt may say so in a line of its own; it never tells which option to take. Absent otherwise, and from an older core.",
       "$ref": "common.schema.json#/$defs/VocabId"
     },
+    "proposal": {
+      "description": "Only with occasion 'partnership_proposed' (A1390 PR2, B9 R7): who asked to stay together for good - the id and the name the one asked knows for them (null without one: 'the one who asked'). The options are accept_partnership and decline_partnership towards them. Absent otherwise, and from an older core.",
+      "$ref": "#/$defs/PartnershipProposal"
+    },
     "intention": {
       "description": "Only with occasion 'intention' (B2687, A1584): what the inhabitant meant to do this morning (from its nightly look back) - an action, what it is about, and the morning thought it had. The core makes sure that action on a thing of that kind is among the options; the AI may take it up or do something else (PR2). Absent otherwise, and from an older core.",
       "$ref": "#/$defs/MorningIntention"
@@ -78,6 +82,15 @@
     }
   },
   "$defs": {
+    "PartnershipProposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["proposer", "known_name"],
+      "properties": {
+        "proposer": { "description": "The inhabitant who asked.", "$ref": "common.schema.json#/$defs/EntityId" },
+        "known_name": { "description": "The name the one asked knows for the one who asked; null without one.", "type": ["string", "null"], "maxLength": 64 }
+      }
+    },
     "StuckBuilding": {
       "type": "object",
       "additionalProperties": false,

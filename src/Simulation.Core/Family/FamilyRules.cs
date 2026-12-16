@@ -84,10 +84,16 @@ public sealed class FamilyRules
 
     /// <summary>
     /// The core's refusal of an action towards a target (offer and answer alike): a romantic action where the asker or the
-    /// target may not court, or towards close kin - <see cref="YouthProtection"/>; otherwise null (allowed).
+    /// target may not court - <see cref="YouthProtection"/>; towards close kin - <see cref="Decisions.ReplayNotes.CloseKin"/>;
+    /// otherwise null (allowed).
     /// </summary>
     public string? RefusalOf(Inhabitant asker, string action, Inhabitant? target) =>
-        Refuses(asker, action, target) || (IsRomantic(action) && target is not null && AreKin(asker.Id, target.Id)) ? YouthProtection : null;
+        Refuses(asker, action, target) ? YouthProtection
+        : IsRomantic(action) && target is not null && AreKin(asker.Id, target.Id) ? Decisions.ReplayNotes.CloseKin
+        : null;
+
+    /// <summary>The partnership rule of the data, or null without one.</summary>
+    public FamilyPartnership? Partnership => _family.Partnership;
 
     private static bool Fond(Inhabitant from, Inhabitant to, FamilyPartnership rule) =>
         from.Relationships.Get(to.Id, NoRelation) is var relation && relation.Affection >= rule.MinAffection && relation.Trust >= rule.MinTrust;

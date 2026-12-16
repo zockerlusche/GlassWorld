@@ -267,8 +267,8 @@ public sealed class ContentSet
             inventionSettings,
             objects.PropertyVocabulary,
             // An action that exists only in one situation (only_when, e.g. a stuck building) is no invention's purpose.
-            // A reserved word (B9 R26) neither.
-            Required(vocabularies, VocabularyKind.Action).Entries.Where(e => e.OnlyWhen is null && e.Reserved != true).Select(e => e.Id).ToFrozenSet(StringComparer.Ordinal),
+            // A reserved word (B9 R26) neither, nor a word never made for (no_invention: partnership, A1390 PR2).
+            Required(vocabularies, VocabularyKind.Action).Entries.Where(e => e.OnlyWhen is null && e.Reserved != true && e.NoInvention != true).Select(e => e.Id).ToFrozenSet(StringComparer.Ordinal),
             Ids(vocabularies, VocabularyKind.Process).ToFrozenSet(StringComparer.Ordinal),
             [.. Required(vocabularies, VocabularyKind.Tech_level).Entries.Select(e => e.Id)],
             TextGuard.FromJson(File.ReadAllText(Path.Combine(contentDirectory, "safety", "rules.json"))),

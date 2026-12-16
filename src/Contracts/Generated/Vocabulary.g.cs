@@ -48,6 +48,13 @@ namespace GlassWorld.Contracts
         public bool? Reserved { get; set; } = default!;
 
         /// <summary>
+        /// Actions only (A1390 PR2, B2732): a word of the world that is never an invention's purpose - romantic and partnership actions are nothing a thing is made for. The decider may still be offered it; a prompt that lists purposes leaves it out and the core refuses an invention with it. Absent = false.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("no_invention")]
+        public bool? NoInvention { get; set; } = default!;
+
+        /// <summary>
         /// Actions only (A1510, W1728): the inhabitant's thought with this action is said aloud to the one it turns to (introducing, talking, warning, showing, teaching), so the log shows 'says' instead of 'thinks'. Absent = false (a thought).
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

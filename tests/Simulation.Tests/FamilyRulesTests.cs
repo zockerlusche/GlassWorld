@@ -11,7 +11,7 @@ namespace GlassWorld.Simulation.Tests;
 
 /// <summary>
 /// A1390 PR1 (B9-4, R7, R25): the family frame - who may court and become partners, the protection rules for children,
-/// youths and close kin (never offered; an answer with one anyway is refused and logged youth_protection), the population
+/// youths and close kin (never offered; an answer with one anyway is refused and logged youth_protection or close_kin), the population
 /// cap, and the partners kept in the save and the hash.
 /// </summary>
 public sealed class FamilyRulesTests : IDisposable
@@ -115,7 +115,7 @@ public sealed class FamilyRulesTests : IDisposable
         port.Answer(request, option);
         host.World.Step();
 
-        Assert.Contains(host.Decisions.Log.Entries, e => e.Kind == DecisionLogKind.Discarded && e.RequestId == request.RequestId && e.Note == ReplayNotes.YouthProtection);
+        Assert.Contains(host.Decisions.Log.Entries, e => e.Kind == DecisionLogKind.Discarded && e.RequestId == request.RequestId && e.Note == ReplayNotes.CloseKin);
         Assert.DoesNotContain(host.Decisions.Log.Entries, e => e.Kind == DecisionLogKind.Response && e.RequestId == request.RequestId);
     }
 

@@ -195,6 +195,21 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>Question kind and occasion: where to build an approved invention (A1373, D827 R15).</summary>
     public const string BuildSite = "build_site";
 
+    /// <summary>Question kind and occasion: another asked this inhabitant to stay together for good (A1390 PR2, B9 R7); subject = who asked.</summary>
+    public const string PartnershipProposed = "partnership_proposed";
+
+    /// <summary>A1390 PR2: the options of a proposal question (accept/decline towards who asked) for (asked, proposer); set by the family system.</summary>
+    public Func<string, string, IReadOnlyList<(string Action, string? TargetId)>>? ProposalOptions { get; set; }
+
+    /// <summary>A1390 PR2: a proposal question was answered - (asked, proposer, chosen action, tick); no walk, the family system decides.</summary>
+    public Action<string, string, string, long>? ProposalAnswered { get; set; }
+
+    /// <summary>A1390 PR2: whether a family action towards another is offered (proposing, parting) - by the family system's rules.</summary>
+    public Func<Inhabitant, string, Inhabitant, bool>? FamilyOffers { get; set; }
+
+    /// <summary>A1390 PR2: whether an action is a family action, offered by <see cref="FamilyOffers"/> rather than by a need.</summary>
+    public Func<string, bool>? IsFamilyAction { get; set; }
+
     /// <summary>A1373: the options of a build site question (one per place, data order) for (inhabitant, invention type); set by the host.</summary>
     public Func<string, string, IReadOnlyList<(string Action, string? TargetId)>>? SiteOptions { get; set; }
 
@@ -1336,6 +1351,8 @@ public sealed partial class DecisionsSystem : IWorldSystem
             ? Shuffled(stuck(inhabitant.Id, subject), OrderSeed(world.Seed, questionId))
             : kind == BuildSite && SiteOptions is { } sites
             ? Shuffled(sites(inhabitant.Id, subject), OrderSeed(world.Seed, questionId))
+            : kind == PartnershipProposed && ProposalOptions is { } proposal
+            ? Shuffled(proposal(inhabitant.Id, subject), OrderSeed(world.Seed, questionId))
             : BuildOptionsFor(kind, inhabitant, target, world.Tick, others, things, OrderSeed(world.Seed, questionId), out partners);
         probe?.Leave(PartRequestOptions);
         probe?.Enter(PartRequestBuild);
@@ -1359,6 +1376,17 @@ public sealed partial class DecisionsSystem : IWorldSystem
             {
                 sentOptions[sent].Place = order[sent] < places.Count ? places[order[sent]] : null;
             }
+        }
+
+        // A1390 PR2: who asked to stay together - by the name the one asked knows, never a judgement.
+        if (kind == PartnershipProposed)
+        {
+            request.Occasion = PartnershipProposed;
+            request.Proposal = new PartnershipProposal
+            {
+                Proposer = subject,
+                KnownName = _inhabitants.TryGet(subject, out var proposer) && proposer.Name is { } proposerName && inhabitant.KnownNames.Contains(subject) ? proposerName : null,
+            };
         }
 
         // A1778: a failed action says what failed and why (never what would work, PR2).
@@ -1457,6 +1485,31 @@ public sealed partial class DecisionsSystem : IWorldSystem
         return true;
     }
 
+    /// <summary>
+    /// A1390 PR2 (B9 R7): asks the one proposed to whether it says yes - accept or decline towards who asked
+    /// (<see cref="ProposalOptions"/>). Within the step's limit and the hour's budget like any day decision; false if it did
+    /// not go out now (the family system asks again later, within the proposal's window).
+    /// </summary>
+    public bool AskPartnership(World world, string askedId, string proposerId)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        if (!MaySend(world) || !HasBudget(world, askedId, PartnershipProposed) || ProposalOptions is null || IsAskingPartnership(askedId, proposerId))
+        {
+            return false;
+        }
+
+        _counter++;
+        var questionId = string.Create(CultureInfo.InvariantCulture, $"q-{_counter:000000}");
+        var question = Send(world, _inhabitants.Get(askedId), questionId, PartnershipProposed, proposerId, null);
+        AddOpen(question);
+        _inhabitants.Report(new WorldEvent("question_opened", world.Tick, askedId, null, question.Id));
+        return true;
+    }
+
+    /// <summary>Whether a proposal question of an inhabitant about who asked is open (A1390 PR2).</summary>
+    public bool IsAskingPartnership(string askedId, string proposerId) =>
+        _openOf.GetValueOrDefault(askedId)?.Any(q => q.Kind == PartnershipProposed && q.Subject == proposerId) == true;
+
     /// <summary>Whether a stuck-building question of an inhabitant about an invention type is open (A1373 step 2).</summary>
     public bool IsAskingAboutBuilding(string inhabitantId, string typeId) =>
         _openOf.GetValueOrDefault(inhabitantId)?.Any(q => q.Kind == BuildStuck && q.Subject == typeId) == true;
@@ -1516,7 +1569,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
             // A meeting option without a need of its own (approach a stranger) is offered whatever the needs say, as
             // before A1726 gave approach a consideration (cold); options with a need (talk_to) still yield to the
             // considerations as before (review GW2 #479).
-            if (!isIntended && !_brain.NeedSuggests(asker, action, target?.TypeId)
+            if (!isIntended && !_brain.NeedSuggests(asker, action, target?.TypeId) && IsFamilyAction?.Invoke(action) != true
                 && (Knowledge is not { } meets || InhabitantsSystem.MeetingOptionsOf(meets, action)?.Any(o => o.Need is null) != true))
             {
                 continue;
@@ -1571,17 +1624,22 @@ public sealed partial class DecisionsSystem : IWorldSystem
                     // What kind of action it is, is looked up once for all the others; what a passing action
                     // would carry to each of them is kept for the request, which names it (TopicOf).
                     var meetingOption = InhabitantsSystem.MeetingOptionsOf(knowledge, action);
+                    // A1390 PR2: a family action (proposing, parting) has the family rules as its only purpose - it passes
+                    // no knowledge, so a spoken word alone never offers it.
+                    var familyAction = IsFamilyAction?.Invoke(action) == true;
                     foreach (var other in awake)
                     {
-                        var purpose = InhabitantsSystem.HasPurpose(knowledge, asker, other, action, meetingOption, out var passable);
-                        if (passable is { } carried)
+                        var family = familyAction && FamilyOffers?.Invoke(asker, action, other) == true;
+                        (string TypeId, string PropertyId, Belief Belief)? carried = null;
+                        var purpose = familyAction ? family : InhabitantsSystem.HasPurpose(knowledge, asker, other, action, meetingOption, out carried);
+                        if (carried is { } passing)
                         {
-                            _passable[(action, other.Id)] = carried;
+                            _passable[(action, other.Id)] = passing;
                         }
 
                         if (purpose && !Rests(asker, action, other.Id, tick) && Refusal?.Invoke(asker, action, other) is null)
                         {
-                            (isIntended ? first : meetingOption is not null ? meeting : passOn).Add((action, other.Id, null));
+                            (isIntended ? first : meetingOption is not null || family ? meeting : passOn).Add((action, other.Id, null));
                         }
                     }
 
@@ -2120,6 +2178,20 @@ public sealed partial class DecisionsSystem : IWorldSystem
         {
             Log.Add(new DecisionLogEntry(DecisionLogKind.Discarded, message.RequestId, world.Tick, message.Json, refused));
             Close(world, question, "question_failed", refused);
+            return;
+        }
+
+        // A1390 PR2: a proposal's answer is a choice of the heart - nobody walks for it; the family system decides.
+        if (question.Kind == PartnershipProposed)
+        {
+            Log.Add(new DecisionLogEntry(DecisionLogKind.Response, message.RequestId, world.Tick, message.Json, null));
+            Close(world, question, "question_answered");
+            ProposalAnswered?.Invoke(question.InhabitantId, question.Subject, action, world.Tick);
+            if (response.Thought is { } proposalThought && _guard.Check(proposalThought.Text).Allowed)
+            {
+                _inhabitants.Report(new WorldEvent("thought", world.Tick, inhabitant.Id, action, targetId) { Text = proposalThought.Text });
+            }
+
             return;
         }
 

@@ -607,6 +607,16 @@
     },
     {
       "kind": "action",
+      "id": "accept_partnership",
+      "clip": "family_not_yet_made"
+    },
+    {
+      "kind": "action",
+      "id": "decline_partnership",
+      "clip": "family_not_yet_made"
+    },
+    {
+      "kind": "action",
       "id": "wish_child",
       "clip": "family_not_yet_made"
     },

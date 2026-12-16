@@ -13,6 +13,24 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class PartnershipProposal
+    {
+
+        /// <summary>
+        /// The inhabitant who asked.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("proposer")]
+        public string Proposer { get; set; } = default!;
+
+        /// <summary>
+        /// The name the one asked knows for the one who asked; null without one.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("known_name")]
+        public string? KnownName { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class StuckBuilding
     {
 
@@ -472,6 +490,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("occasion")]
         public string? Occasion { get; set; } = default!;
+
+        /// <summary>
+        /// Only with occasion 'partnership_proposed' (A1390 PR2, B9 R7): who asked to stay together for good - the id and the name the one asked knows for them (null without one: 'the one who asked'). The options are accept_partnership and decline_partnership towards them. Absent otherwise, and from an older core.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("proposal")]
+        public PartnershipProposal? Proposal { get; set; } = default!;
 
         /// <summary>
         /// Only with occasion 'intention' (B2687, A1584): what the inhabitant meant to do this morning (from its nightly look back) - an action, what it is about, and the morning thought it had. The core makes sure that action on a thing of that kind is among the options; the AI may take it up or do something else (PR2). Absent otherwise, and from an older core.

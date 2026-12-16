@@ -16,3 +16,15 @@ def test_reserved_family_words_are_never_listed_in_a_prompt() -> None:
         assert word in vocab.ids("action")
         assert word not in general
     assert "eat" in general
+
+
+def test_partnership_words_are_offered_but_never_an_inventions_purpose() -> None:
+    # A1390 PR2 (B2732): proposing and parting exist in the world (the decider may be offered them),
+    # but nothing is made for them - purpose lists leave the no_invention words out.
+    vocab = Vocabulary.load(REPO / "content/vocabulary")
+    general = vocab.general_ids("action")
+    purpose = vocab.purpose_ids("action")
+    for word in ("propose_partnership", "end_partnership"):
+        assert word in general
+        assert word not in purpose
+    assert "eat" in purpose
