@@ -60,6 +60,7 @@ public sealed class ScenarioSuiteTests : IDisposable
         var end = Days * straight.World.Calendar.TicksPerDay;
         var saves = new SortedDictionary<long, (string Kind, string Path)>();
         var night = false;
+        var asking = false;
         while (straight.World.Tick < end)
         {
             var tick = straight.World.Tick;
@@ -75,12 +76,20 @@ public sealed class ScenarioSuiteTests : IDisposable
                 saves[tick] = ("night", Save(straight, $"night-{tick}"));
             }
 
+            // GWTL #50680: a question out with the decider must come back after loading as it was sent.
+            if (!asking && tick > 0 && !saves.ContainsKey(tick) && straight.Decisions.Open.Any(q => q.RequestId.Length > 0 && q.RetryAtTick is null))
+            {
+                asking = true;
+                saves[tick] = ("question", Save(straight, $"question-{tick}"));
+            }
+
             straight.World.Step();
         }
 
         var parts = straight.World.StateHashes();
         var hash = straight.World.StateHash();
         Assert.True(night, $"{name}: no compute night with a job out in {Days} days");
+        Assert.True(asking, $"{name}: no question out with the decider in {Days} days");
 
         // Every equation is checked, and a break of one does not hide the others.
         var problems = new List<string>();
