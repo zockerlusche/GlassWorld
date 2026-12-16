@@ -3275,6 +3275,14 @@
       "text": "Medium"
     },
     {
+      "key": "vocab.animal_state.grazing",
+      "text": "Calm"
+    },
+    {
+      "key": "vocab.animal_state.fleeing",
+      "text": "Moving away"
+    },
+    {
       "key": "vocab.vital.air",
       "text": "Air"
     },

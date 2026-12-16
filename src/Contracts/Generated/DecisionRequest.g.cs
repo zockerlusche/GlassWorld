@@ -95,6 +95,13 @@ namespace GlassWorld.Contracts
         public System.Collections.Generic.ICollection<PerceivedOutline>? Outlines { get; set; } = default!;
 
         /// <summary>
+        /// A2805 (TH138, B2536): the wild animals this inhabitant sees now, nearest first. They live and are no things: no option ever takes one as its target. Optional; absent = none in sight (also from an older core).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("animals")]
+        public System.Collections.Generic.ICollection<PerceivedAnimal>? Animals { get; set; } = default!;
+
+        /// <summary>
         /// Other inhabitants out of sight, where this inhabitant last saw them (B5 R35): how long ago and in which direction. Inhabitants in sight are in 'inhabitants' only. Optional; absent = none stated.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -321,6 +328,43 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("distance_m")]
         public double DistanceM { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class PerceivedAnimal
+    {
+
+        /// <summary>
+        /// Species id (content/nature/creatures.json), like an object's type - data, not a word for the inhabitant.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("species")]
+        public string Species { get; set; } = default!;
+
+        /// <summary>
+        /// Distance in metres, rounded by the core.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("distance_m")]
+        public double DistanceM { get; set; } = default!;
+
+        /// <summary>
+        /// An id of the vocabulary 'direction' (map axes), as for outlines.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("direction")]
+        public string Direction { get; set; } = default!;
+
+        /// <summary>
+        /// An id of the vocabulary 'animal_state': calm where it is, or moving away from someone.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("state")]
+        public string State { get; set; } = default!;
+
+        /// <summary>
+        /// What THIS inhabitant calls this kind of animal, by its own knowledge only (GW2 #51147: no prior knowledge). Absent while it has no word of its own for it - today always.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("label")]
+        public LocalizedName? Label { get; set; } = default!;
 
     }
 

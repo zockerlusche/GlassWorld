@@ -184,6 +184,14 @@
             "$ref": "#/$defs/PerceivedOutline"
           }
         },
+        "animals": {
+          "description": "A2805 (TH138, B2536): the wild animals this inhabitant sees now, nearest first. They live and are no things: no option ever takes one as its target. Optional; absent = none in sight (also from an older core).",
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/PerceivedAnimal"
+          }
+        },
         "remembered_inhabitants": {
           "description": "Other inhabitants out of sight, where this inhabitant last saw them (B5 R35): how long ago and in which direction. Inhabitants in sight are in 'inhabitants' only. Optional; absent = none stated.",
           "type": "array",
@@ -460,6 +468,40 @@
           "type": "number",
           "minimum": 0,
           "maximum": 10000
+        }
+      }
+    },
+    "PerceivedAnimal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "species",
+        "distance_m",
+        "direction",
+        "state"
+      ],
+      "properties": {
+        "species": {
+          "description": "Species id (content/nature/creatures.json), like an object's type - data, not a word for the inhabitant.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "distance_m": {
+          "description": "Distance in metres, rounded by the core.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "direction": {
+          "description": "An id of the vocabulary 'direction' (map axes), as for outlines.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "state": {
+          "description": "An id of the vocabulary 'animal_state': calm where it is, or moving away from someone.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "label": {
+          "description": "What THIS inhabitant calls this kind of animal, by its own knowledge only (GW2 #51147: no prior knowledge). Absent while it has no word of its own for it - today always.",
+          "$ref": "common.schema.json#/$defs/LocalizedName"
         }
       }
     },

@@ -1789,6 +1789,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 // A1691 (B5 R34/R35): what shows only as an outline beyond its sight, and where it last saw the others.
                 Outlines = Outlines(world, inhabitant),
                 RememberedInhabitants = Remembered(world, inhabitant, others),
+                Animals = Animals(inhabitant), // A2805 PR3: the wild animals it sees (none = absent)
             },
             Options = [.. options.Select(o => new Option
             {
@@ -1803,6 +1804,42 @@ public sealed partial class DecisionsSystem : IWorldSystem
 
     /// <summary>A1691 (B5 R34): the perception data (set by the host); null = no outlines and no last-seen places are told.</summary>
     public Contracts.PerceptionSettings? Perception { get; set; }
+
+    /// <summary>A2805 PR3: the single animals within a distance of a place (id, species, where, moving away) - set by the host.</summary>
+    public Func<Position, double, IReadOnlyList<(string Id, string Species, Position At, bool Fleeing)>>? AnimalsWithin { get; set; }
+
+    /// <summary>The most animals a request names (the contract's maxItems).</summary>
+    internal const int MaxAnimals = 8;
+
+    /// <summary>
+    /// A2805 PR3 (GW2 #51147): the animals the asker sees now - species (data, like an object's type), a rounded distance,
+    /// one of eight directions and its state (vocabulary animal_state); nearest first, at most <see cref="MaxAnimals"/>.
+    /// Null (absent) when it sees none, so requests without animals stay as they were.
+    /// </summary>
+    internal List<PerceivedAnimal>? Animals(Inhabitant inhabitant)
+    {
+        if (AnimalsWithin is null)
+        {
+            return null;
+        }
+
+        var seen = AnimalsWithin(inhabitant.Position, _inhabitants.SightRadiusMAt(inhabitant.Position));
+        if (seen.Count == 0)
+        {
+            return null;
+        }
+
+        var round = Perception is { RoundToM: > 0 } data ? data.RoundToM : 1;
+        return [.. seen.Select(a => (Distance: Distance(inhabitant.Position, a.At), Animal: a))
+            .OrderBy(a => a.Distance).ThenBy(a => a.Animal.Id, StringComparer.Ordinal).Take(MaxAnimals)
+            .Select(a => new PerceivedAnimal
+            {
+                Species = a.Animal.Species,
+                DistanceM = Math.Round(a.Distance / round, MidpointRounding.AwayFromZero) * round,
+                Direction = DirectionOf(inhabitant.Position, a.Animal.At),
+                State = a.Animal.Fleeing ? "fleeing" : "grazing",
+            })];
+    }
 
     /// <summary>
     /// A1691 (B5 R34): things of a size class and other inhabitants beyond the asker's sight but within its far range -

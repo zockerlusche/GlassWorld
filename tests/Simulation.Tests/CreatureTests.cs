@@ -327,6 +327,42 @@ public sealed class CreatureTests
     }
 
     [Fact]
+    public void TheDeciderNamesTheAnimalsAnInhabitantSeesNearestFirstAndOnlyThen()
+    {
+        // A2805 PR3 (GW2 #51147): species as data, a rounded distance (perception round_to_m 5), a direction and the state
+        // of the vocabulary animal_state; absent when it sees none, so requests without animals stay as they were.
+        var host = SimulationHost.CreatePlaceholderWorld(ContentDirectory, 5, new Decisions.MockDecisionPort(), "de");
+        var asker = host.Inhabitants.All.First();
+        var at = asker.Position;
+        Assert.Null(host.Decisions.Animals(asker)); // the placeholder world has no single animals
+
+        host.Decisions.AnimalsWithin = (_, _) => [("cre-000002", "boar", new Position(at.X + 9, at.Z), true), ("cre-000001", "deer", new Position(at.X, at.Z - 3), false)];
+        var seen = host.Decisions.Animals(asker)!;
+        Assert.Equal(["deer", "boar"], seen.Select(a => a.Species));
+        Assert.Equal(("grazing", "fleeing"), (seen[0].State, seen[1].State));
+        Assert.Equal((5.0, 10.0), (seen[0].DistanceM, seen[1].DistanceM));
+        Assert.NotEqual(seen[0].Direction, seen[1].Direction);
+        Assert.All(seen, a => Assert.Null(a.Label)); // no word of its own for an animal yet
+
+        host.Decisions.AnimalsWithin = (_, _) => [];
+        Assert.Null(host.Decisions.Animals(asker));
+    }
+
+    [Fact]
+    public void OnTheIslandAnInhabitantIsToldOnlyOfTheAnimalsWithinItsSight()
+    {
+        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 7, new Decisions.MockDecisionPort(), "de", "start_island");
+        host.World.Run(2 * host.World.Calendar.TicksPerDay);
+        foreach (var inhabitant in host.Inhabitants.All)
+        {
+            var sight = host.Inhabitants.SightRadiusMAt(inhabitant.Position);
+            var seen = host.Decisions.Animals(inhabitant) ?? [];
+            var inSight = host.Creatures!.All.Count(c => Math.Sqrt(Math.Pow(host.Creatures.PositionOf(c).X - inhabitant.Position.X, 2) + Math.Pow(host.Creatures.PositionOf(c).Z - inhabitant.Position.Z, 2)) <= sight);
+            Assert.Equal(Math.Min(inSight, 8), seen.Count);
+        }
+    }
+
+    [Fact]
     public void BrokenCreatureDataAreRefusedAtLoad()
     {
         var data = Data();

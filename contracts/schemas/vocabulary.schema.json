@@ -48,7 +48,8 @@
         "condition",
         "sensation",
         "felt",
-        "life_stage"
+        "life_stage",
+        "animal_state"
       ]
     },
     "entries": {
