@@ -11,6 +11,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import common_schema
 
 
+class NeedRisesInRain(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    per_hour: float = Field(..., ge=0.0, le=1.0)
+    up_to: float = Field(..., ge=0.0, le=1.0)
+
+
 class NeedDecayWhen(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -412,6 +420,7 @@ class NeedModel(BaseModel):
         le=1.0,
     )
     decay_when: NeedDecayWhen | None = None
+    rises_in_rain: NeedRisesInRain | None = None
 
 
 class ComfortZone(BaseModel):
