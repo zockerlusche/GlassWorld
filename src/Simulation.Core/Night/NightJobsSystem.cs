@@ -24,7 +24,12 @@ public sealed record SentEvent(long Seq, long Tick, bool Formative);
 /// <param name="MaxChars">The text budget sent with it (the answer is checked against this, not against later data).</param>
 /// <param name="Sent">The events sent, oldest first.</param>
 /// <param name="Review">A1585: sent as a nightly look back (job kind review) instead of a memory job.</param>
-public sealed record MemoryJob(string RequestId, string InhabitantId, long Tick, int MaxChars, IReadOnlyList<SentEvent> Sent, bool Review = false);
+/// <param name="Json">A3066: the job line as it was sent - after loading it goes out again as it was (same request id,
+/// same content), so a loaded world goes on like one that was never saved. Not hashed: it follows from the hashed state
+/// at its tick. Null in save games from before (such jobs are given up and asked anew, as before).</param>
+/// <param name="Order">A3066: its running number among the night jobs (the request counter when it was sent), so the
+/// jobs go out again in the order they first went out. 0 in save games from before. Not hashed, like the line.</param>
+public sealed record MemoryJob(string RequestId, string InhabitantId, long Tick, int MaxChars, IReadOnlyList<SentEvent> Sent, bool Review = false, string? Json = null, long Order = 0);
 
 /// <summary>An open question job: a guess for an open question about an object type.</summary>
 /// <param name="RequestId">The job.</param>
@@ -32,7 +37,9 @@ public sealed record MemoryJob(string RequestId, string InhabitantId, long Tick,
 /// <param name="Tick">Tick it was sent.</param>
 /// <param name="QuestionId">The open question (decisions system).</param>
 /// <param name="TypeId">The object type it is about.</param>
-public sealed record QuestionJob(string RequestId, string InhabitantId, long Tick, string QuestionId, string TypeId);
+/// <param name="Json">A3066: the job line as it was sent (see <see cref="MemoryJob"/>); null in save games from before.</param>
+/// <param name="Order">A3066: its running number among the night jobs; 0 in save games from before.</param>
+public sealed record QuestionJob(string RequestId, string InhabitantId, long Tick, string QuestionId, string TypeId, string? Json = null, long Order = 0);
 
 /// <summary>Complete state of the night jobs (save games).</summary>
 /// <param name="Counter">Request counter.</param>
@@ -288,18 +295,42 @@ public sealed class NightJobsSystem : IWorldSystem, IOptionalWorldState
     }
 
     /// <summary>
-    /// After loading with a live AI service: jobs that went to the previous process will never be answered, so
-    /// they are given up and their inhabitants begin anew at the next tick, memory first (B2487). Not used
-    /// for hash comparisons or replays.
+    /// After loading: the jobs that were out when the world was saved never reach a new port by themselves.
+    /// A3066 (D3723 B10 equation b, GWTL #50637): each goes out again as it was sent - the same request id and the
+    /// same line, in the order they first went out, and nothing is logged again - so the loaded world goes on like one
+    /// that was never saved (the AI service takes the same id with the same content again, jobs.py). A job of a save
+    /// game from before, which kept no line, is given up as before and its inhabitant begins anew at the next tick,
+    /// memory first (B2487); its waiting questions with it.
     /// </summary>
     public void ResendPendingAfterLoad()
     {
-        _resume.UnionWith(_memoryJobs.Values.Select(j => j.InhabitantId));
-        _resume.UnionWith(_questionJobs.Values.Select(j => j.InhabitantId));
-        _resume.UnionWith(_questionsWaiting);
-        _memoryJobs.Clear();
-        _questionJobs.Clear();
-        _questionsWaiting.Clear();
+        var anew = _memoryJobs.Values.Where(j => j.Json is null).Select(j => j.InhabitantId)
+            .Concat(_questionJobs.Values.Where(j => j.Json is null).Select(j => j.InhabitantId))
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var job in _memoryJobs.Values.Where(j => anew.Contains(j.InhabitantId)).ToList())
+        {
+            _memoryJobs.Remove(job.RequestId);
+        }
+
+        foreach (var job in _questionJobs.Values.Where(j => anew.Contains(j.InhabitantId)).ToList())
+        {
+            _questionJobs.Remove(job.RequestId);
+        }
+
+        // A question that waits for a memory job no longer out begins anew with its inhabitant.
+        var waiting = _questionsWaiting.Where(id => anew.Contains(id) || !_memoryJobs.Values.Any(j => j.InhabitantId == id)).ToList();
+        _resume.UnionWith(anew);
+        _resume.UnionWith(waiting);
+        _questionsWaiting.ExceptWith(waiting);
+
+        var again = _memoryJobs.Values.Select(j => (j.Order, j.RequestId, Json: j.Json!))
+            .Concat(_questionJobs.Values.Select(j => (j.Order, j.RequestId, Json: j.Json!)))
+            .OrderBy(j => j.Order)
+            .ThenBy(j => j.RequestId, StringComparer.Ordinal);
+        foreach (var (_, requestId, json) in again)
+        {
+            _port?.Submit(requestId, json);
+        }
     }
 
     private bool IsNight(World world, long tick) =>
@@ -400,11 +431,11 @@ public sealed class NightJobsSystem : IWorldSystem, IOptionalWorldState
                 MaxChars = settings.MaxChars,
             },
         };
-        Send(world, job);
+        var json = Send(world, job);
 
         // What is out with a job stays what it was: a repetition from now on starts a new entry.
         inhabitant.Memory.Seal(batch[^1].Seq);
-        _memoryJobs[job.RequestId] = new MemoryJob(job.RequestId, inhabitant.Id, world.Tick, settings.MaxChars, [.. batch.Select(e => new SentEvent(e.Seq, e.Tick, e.Formative))]);
+        _memoryJobs[job.RequestId] = new MemoryJob(job.RequestId, inhabitant.Id, world.Tick, settings.MaxChars, [.. batch.Select(e => new SentEvent(e.Seq, e.Tick, e.Formative))], Json: json, Order: _counter);
     }
 
     /// <summary>
@@ -487,9 +518,9 @@ public sealed class NightJobsSystem : IWorldSystem, IOptionalWorldState
             }
         }
 
-        Send(world, job);
+        var json = Send(world, job);
         inhabitant.Memory.Seal(batch[^1].Seq);
-        _memoryJobs[job.RequestId] = new MemoryJob(job.RequestId, inhabitant.Id, world.Tick, memory.MaxChars, [.. batch.Select(e => new SentEvent(e.Seq, e.Tick, e.Formative))], Review: true);
+        _memoryJobs[job.RequestId] = new MemoryJob(job.RequestId, inhabitant.Id, world.Tick, memory.MaxChars, [.. batch.Select(e => new SentEvent(e.Seq, e.Tick, e.Formative))], Review: true, Json: json, Order: _counter);
     }
 
     /// <summary>
@@ -659,8 +690,8 @@ public sealed class NightJobsSystem : IWorldSystem, IOptionalWorldState
                         .Take(MaxPerception)],
                 },
             };
-            Send(world, job);
-            _questionJobs[job.RequestId] = new QuestionJob(job.RequestId, inhabitant.Id, world.Tick, question.Id, typeId);
+            var json = Send(world, job);
+            _questionJobs[job.RequestId] = new QuestionJob(job.RequestId, inhabitant.Id, world.Tick, question.Id, typeId, json, _counter);
         }
 
         if (asked + skipped > 0)
@@ -687,11 +718,13 @@ public sealed class NightJobsSystem : IWorldSystem, IOptionalWorldState
         };
     }
 
-    private void Send(World world, GenerationJob job)
+    /// <summary>Sends a job and returns the line as it went out (kept with the open job, A3066).</summary>
+    private string Send(World world, GenerationJob job)
     {
         var json = ContractSerializer.Serialize(job, ValidateRequests);
         Log.Add(new DecisionLogEntry(DecisionLogKind.JobRequest, job.RequestId, world.Tick, json, null));
         _port!.Submit(job.RequestId, json);
+        return json;
     }
 
     private void Apply(World world, PortMessage message)

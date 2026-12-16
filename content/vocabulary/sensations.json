@@ -13,6 +13,10 @@
     {
       "id": "too_warm",
       "description": "It feels too warm: warmer than this inhabitant likes."
+    },
+    {
+      "id": "dark",
+      "description": "It is dark where the inhabitant is: little light from sky or moon, and no light near."
     }
   ]
 }

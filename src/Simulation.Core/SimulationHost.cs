@@ -425,7 +425,7 @@ public sealed class SimulationHost
             Routes = map,
 
             // B2594: the weather lowers how far the inhabitants see (exploring and perceiving alike).
-            Sight = new Sight(weather),
+            Sight = new Sight(weather, content.Light, world),
             Knowledge = content.Knowledge,
             EventKinds = content.EventKinds,
 
@@ -595,9 +595,9 @@ public sealed class SimulationHost
             : null;
         fire.Ended = (w, thing, how) =>
         {
-            var sight = inhabitants.SightRadiusM;
             foreach (var seer in inhabitants.All.ToList())
             {
+                var sight = inhabitants.SightRadiusMAt(seer.Position); // A1689: the light where the seer stands
                 var dx = seer.Position.X - thing.Position.X;
                 var dz = seer.Position.Z - thing.Position.Z;
                 if ((dx * dx) + (dz * dz) <= sight * sight)
@@ -622,12 +622,14 @@ public sealed class SimulationHost
 
         // B5 R47: what the inhabitants feel near fire (a big fire close by) drives their mood by the data.
         // B5 R31: too cold / too warm from the comfort level, by the data.
-        inhabitants.Feels = (inhabitant, sensation) => fire.Feels(inhabitant.Position, sensation) || inhabitants.FeelsComfort(world, inhabitant, sensation);
+        inhabitants.Feels = (inhabitant, sensation) => fire.Feels(inhabitant.Position, sensation) || inhabitants.FeelsComfort(world, inhabitant, sensation)
+            || (sensation == "dark" && inhabitants.Sight.DarkAt(inhabitant.Position)); // A1689 (R36): dark where it is
+        inhabitants.Sight.SourcesAt = fire.LightAt; // A1689 (R44): fires light the place around them
         fire.Caught = (w, thing, burning) =>
         {
-            var sight = inhabitants.SightRadiusM;
             foreach (var seer in inhabitants.All.ToList())
             {
+                var sight = inhabitants.SightRadiusMAt(seer.Position); // A1689: the light where the seer stands
                 var dx = seer.Position.X - burning.Position.X;
                 var dz = seer.Position.Z - burning.Position.Z;
                 if ((dx * dx) + (dz * dz) <= sight * sight)
@@ -1343,6 +1345,19 @@ public sealed class SimulationHost
 
     /// <summary>The inhabitants' work of the compute night: memory jobs, then question jobs (B4a R5, B7).</summary>
     public Night.NightJobsSystem NightJobs { get; private init; } = null!;
+
+    /// <summary>
+    /// A3066 (D3723 B10 equation b): right after a save game is loaded, before the first step - what was out with the AI
+    /// when the world was saved goes out again: the open questions of the decisions, and the night's memory, question
+    /// and chronicle jobs as they were sent (same request id and line). So a loaded world goes on like one that was never
+    /// saved. Every loader calls this one method (game, headless run, tests).
+    /// </summary>
+    public void ResendPendingAfterLoad()
+    {
+        Decisions.ResendPendingAfterLoad(World);
+        NightJobs.ResendPendingAfterLoad();
+        ChronicleNight.ResendPendingAfterLoad();
+    }
 
     /// <summary>Processing of things put together (B2687 K2); null without processing rules.</summary>
     public ProcessSystem? Processes { get; private init; }

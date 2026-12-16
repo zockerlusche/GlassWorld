@@ -1,0 +1,13 @@
+{
+  "contract_version": "0.2",
+  "phase_permille": [
+    { "phase": "dawn", "permille": 450 },
+    { "phase": "day", "permille": 1000 },
+    { "phase": "dusk", "permille": 450 },
+    { "phase": "night", "permille": 40 }
+  ],
+  "moon": { "cycle_days": 28, "full_permille": 160 },
+  "sight_by_light": [[0, 450], [450, 800], [1000, 1000]],
+  "levels": { "day_from_permille": 800, "dusk_from_permille": 300, "lit_from_permille": 150 },
+  "dark_below_permille": 150
+}

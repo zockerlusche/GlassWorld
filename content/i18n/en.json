@@ -3039,6 +3039,10 @@
       "text": "Something caught fire"
     },
     {
+      "key": "vocab.sensation.dark",
+      "text": "Darkness"
+    },
+    {
       "key": "vocab.sensation.near_fire",
       "text": "Fire close by"
     },
