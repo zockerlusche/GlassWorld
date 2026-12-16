@@ -4591,6 +4591,14 @@
       "text": "First child"
     },
     {
+      "key": "vocab.life_stage.baby",
+      "text": "Baby"
+    },
+    {
+      "key": "vocab.life_stage.toddler",
+      "text": "Toddler"
+    },
+    {
       "key": "vocab.life_stage.child",
       "text": "Child"
     },

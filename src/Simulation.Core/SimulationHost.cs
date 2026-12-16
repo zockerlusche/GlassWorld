@@ -965,6 +965,8 @@ public sealed class SimulationHost
             world.Add(aging);
             agingSystem = aging;
             decisions.ActionAllowed = aging.Allows;
+            inhabitants.PhaseAllows = aging.Allows; // A1390 PR4: the routine keeps to the life phase as well (a baby sleeps and rests)
+            decisions.Decides = aging.Decides; // A1390 PR4: nobody asks the decider for a baby
         }
 
         // A1390 (B9 R7, R25): the family frame - romantic actions only between those who may court and are not close kin,

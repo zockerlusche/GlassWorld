@@ -112,7 +112,7 @@ public sealed class ActionRules
             foreach (var effect in onEvent.Effects)
             {
                 Require(Known(effect), $"event effect on unknown {effect.Kind} '{effect.Id}'");
-                Require(effect.ListenerShare is null, $"event effect of '{onEvent.Event}' has a listener_share (an event has no listener)");
+                Require(effect.ListenerShare is null && effect.ListenerOnly != true, $"event effect of '{onEvent.Event}' has a listener_share or listener_only (an event has no listener)");
             }
         }
 

@@ -229,6 +229,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("listener_share")]
         public double? ListenerShare { get; set; } = default!;
 
+        /// <summary>
+        /// A1390 PR4 (B9 R9): the whole delta reaches only the other participant (the listener), not the actor - e.g. care feeds the baby, not the one who feeds it; listener_share is then not used. Omitted = false.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("listener_only")]
+        public bool? ListenerOnly { get; set; } = default!;
+
     }
 
     /// <summary>

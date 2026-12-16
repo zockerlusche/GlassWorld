@@ -32,6 +32,10 @@ class LifePhase(BaseModel):
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
     from_years: int = Field(..., ge=0, le=200)
+    decides: bool | None = Field(
+        None,
+        description="A1390 PR4 (B9 R9): whether the decider is asked for an inhabitant in this phase; false = the routine alone within the phase's actions (a baby). Default true.",
+    )
     actions: list[Action] = Field(
         ...,
         description="Actions (vocabulary action) the decider may offer in this phase; '*' = all.",

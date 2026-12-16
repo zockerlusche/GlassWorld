@@ -28,7 +28,8 @@ public sealed record FamilyState(
     IReadOnlyList<SavedExpecting>? Expecting = null,
     IReadOnlyDictionary<string, long>? LastBirths = null,
     IReadOnlyList<SavedBirth>? Births = null,
-    long? NextNumber = null);
+    long? NextNumber = null,
+    IReadOnlyDictionary<string, long>? CaredAt = null);
 
 /// <summary>
 /// A1390 PR2 (B9-4 R7) and PR3 (R8): consent of two. Proposing (or wishing for a child, between partners) is the first
@@ -74,6 +75,9 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
     /// <summary>A1390 PR3b: event - an inhabitant is born (inhabitant = the child, target = the parent it lies beside).</summary>
     public const string Born = "born";
 
+    /// <summary>A1390 PR4: the action that looks after a baby or a small child.</summary>
+    public const string Care = "care";
+
     private const string Proposal = DecisionsSystem.PartnershipProposed;
     private const string ChildWish = DecisionsSystem.ChildWished;
 
@@ -91,6 +95,9 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
     // Review GWTL #51284: the number of the next inhabitant born - never one that was ever given (0 = no birth yet).
     private long _nextNumber;
 
+    // A1390 PR4: when each baby or small child was last looked after (from its birth on).
+    private readonly SortedDictionary<string, long> _caredAt = new(StringComparer.Ordinal);
+
     // The tick of the last step (offers between steps are asked in it).
     private long _now;
 
@@ -106,14 +113,14 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         _decisions.ProposalOptions = (kind, _, proposer) => kind == ChildWish ? [(AcceptChild, proposer), (DeclineChild, proposer)] : [(Accept, proposer), (Decline, proposer)];
         _decisions.ProposalAnswered = Answered;
         _decisions.FamilyOffers = Offers;
-        _decisions.IsFamilyAction = action => action is Propose or End or Wish;
+        _decisions.IsFamilyAction = action => action is Propose or End or Wish or Care;
     }
 
     /// <inheritdoc/>
     public string Name => "family";
 
     /// <inheritdoc/>
-    public bool HasState => _proposals.Count > 0 || _cooldowns.Count > 0 || _expecting.Count > 0 || _lastBirths.Count > 0 || _births.Count > 0;
+    public bool HasState => _proposals.Count > 0 || _cooldowns.Count > 0 || _expecting.Count > 0 || _lastBirths.Count > 0 || _births.Count > 0 || _caredAt.Count > 0;
 
     /// <summary>A1390 PR3b: lays a thing of a type down at a place (the cradle beside a newborn); set by the host.</summary>
     public Action<string, Position>? LayDown { get; set; }
@@ -140,8 +147,27 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         Propose => _rules.MayPartner(asker, other) && !Pending(Proposal, asker.Id, other.Id) && !Rests(Proposal, asker.Id, other.Id, _now),
         Wish => MayWishChild(asker, other, _now) && !Pending(ChildWish, asker.Id, other.Id) && !Rests(ChildWish, asker.Id, other.Id, _now),
         End => asker.Partners.Contains(other.Id),
+        Care => MayCare(asker, other),
         _ => false,
     };
+
+    /// <summary>
+    /// A1390 PR4 (B9 R9): whether one may look after another - the other in the data's care stages, the one caring not, and
+    /// either its parent or someone whose trust in it is at least the data's min_trust.
+    /// </summary>
+    public bool MayCare(Inhabitant asker, Inhabitant other)
+    {
+        ArgumentNullException.ThrowIfNull(asker);
+        ArgumentNullException.ThrowIfNull(other);
+        if (_rules.Care is not { } rule || ReferenceEquals(asker, other) || other.LifeStage is not { } stage || !rule.Stages.Contains(stage)
+            || (asker.LifeStage is { } own && rule.Stages.Contains(own)))
+        {
+            return false;
+        }
+
+        return _births.Exists(b => b.Child == other.Id && (b.A == asker.Id || b.B == asker.Id))
+            || asker.Relationships.Get(other.Id, new Objects.Relation(-1, -1, -1)).Trust >= rule.MinTrust;
+    }
 
     /// <summary>
     /// A1390 PR3 (B9 R8): whether two may wish for a child now - partners, both in the data's stages, health (where measured)
@@ -174,6 +200,11 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         }
 
         BirthsDue(world);
+        if (world.Tick % _ticksPerHour == 0)
+        {
+            Neglect(world);
+        }
+
         for (var i = 0; i < _proposals.Count; i++)
         {
             var proposal = _proposals[i];
@@ -276,7 +307,7 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             }
         }
 
-        if (_expecting.Count > 0 || _lastBirths.Count > 0 || _births.Count > 0)
+        if (_expecting.Count > 0 || _lastBirths.Count > 0 || _births.Count > 0 || _caredAt.Count > 0)
         {
             hasher.Write("expecting").Write(_expecting.Count);
             foreach (var e in _expecting)
@@ -299,6 +330,16 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
                     hasher.Write(b.Child).Write(b.A).Write(b.B).Write(b.Tick);
                 }
             }
+
+            // A1390 PR4: when the little ones were last looked after.
+            if (_caredAt.Count > 0)
+            {
+                hasher.Write("cared").Write(_caredAt.Count);
+                foreach (var (child, tick) in _caredAt)
+                {
+                    hasher.Write(child).Write(tick);
+                }
+            }
         }
     }
 
@@ -309,7 +350,8 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         _expecting.Count > 0 ? [.. _expecting] : null,
         _lastBirths.Count > 0 ? new SortedDictionary<string, long>(_lastBirths, StringComparer.Ordinal) : null,
         _births.Count > 0 ? [.. _births] : null,
-        _nextNumber > 0 ? _nextNumber : null);
+        _nextNumber > 0 ? _nextNumber : null,
+        _caredAt.Count > 0 ? new SortedDictionary<string, long>(_caredAt, StringComparer.Ordinal) : null);
 
     /// <summary>Restores a saved state (null: none).</summary>
     public void Restore(FamilyState? state)
@@ -321,6 +363,11 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         _births.Clear();
         _births.AddRange(state?.Births ?? []);
         _nextNumber = state?.NextNumber ?? 0;
+        _caredAt.Clear();
+        foreach (var (child, tick) in state?.CaredAt ?? new Dictionary<string, long>())
+        {
+            _caredAt[child] = tick;
+        }
         foreach (var p in state?.Proposals ?? [])
         {
             _proposals.Add(p);
@@ -373,6 +420,23 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             var sex = world.Random.Get("family/birth").NextInt(0, 2) == 0 ? "female" : "male";
             var child = _inhabitants.AddChild(world, id, sex, beside.Group, beside.Position);
             _births.Add(new SavedBirth(child.Id, due.A, due.B, world.Tick));
+            _caredAt[child.Id] = world.Tick;
+
+            // A1390 PR4 (B9 R9): parents and newborn are bound from the start (the data's start relationship).
+            if (_rules.Care?.StartRelationship is { } bond)
+            {
+                var relation = new Objects.Relation(bond.Affection, bond.Trust, bond.Respect);
+                foreach (var parentId in new[] { due.A, due.B })
+                {
+                    if (_inhabitants.TryGet(parentId, out var parent))
+                    {
+                        parent.Relationships.Set(child.Id, relation);
+                        child.Relationships.Set(parent.Id, relation);
+                        parent.Met.Add(child.Id);
+                        child.Met.Add(parent.Id);
+                    }
+                }
+            }
             _lastBirths[due.A] = world.Tick;
             _lastBirths[due.B] = world.Tick;
             if (rule.CradleType is { } cradle)
@@ -381,6 +445,49 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             }
 
             _inhabitants.Report(new WorldEvent(Born, world.Tick, child.Id, null, beside.Id));
+        }
+    }
+
+    /// <summary>
+    /// A1390 PR4 (B9 R9): a baby or small child not looked after for the data's hours loses some will to live (never below the
+    /// data's floor - never deadly this way) and some trust in its parents, by the hour. Grown out of the stages, it is no
+    /// longer watched.
+    /// </summary>
+    private void Neglect(World world)
+    {
+        if (_rules.Care is not { } rule || _caredAt.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var (childId, cared) in _caredAt.ToList())
+        {
+            if (!_inhabitants.TryGet(childId, out var child) || child.LifeStage is not { } stage || !rule.Stages.Contains(stage))
+            {
+                if (child?.LifeStage is not null)
+                {
+                    _caredAt.Remove(childId);
+                }
+
+                continue;
+            }
+
+            if (world.Tick - cared <= (long)rule.NeglectAfterHours * _ticksPerHour)
+            {
+                continue;
+            }
+
+            child.WillToLive = Math.Max(Math.Min(child.WillToLive, rule.WillFloor), child.WillToLive - rule.WillPerHour);
+            foreach (var birth in _births.Where(b => b.Child == childId))
+            {
+                foreach (var parentId in new[] { birth.A, birth.B })
+                {
+                    if (child.Relationships.Get(parentId, new Objects.Relation(-1, -1, -1)) is { Trust: >= 0 } toParent)
+                    {
+                        child.Relationships.Set(parentId, toParent with { Trust = Math.Max(0, toParent.Trust - rule.TrustPerHour) });
+                    }
+                }
+            }
         }
     }
 
@@ -404,6 +511,11 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         {
             // A1390 PR3: the first consent to a child - the partner is asked in its own question.
             _proposals.Add(new SavedProposal(actor.Id, other.Id, worldEvent.Tick, null, ChildWish));
+        }
+        else if (worldEvent.Action == Care && _caredAt.ContainsKey(other.Id))
+        {
+            // A1390 PR4: looked after now.
+            _caredAt[other.Id] = worldEvent.Tick;
         }
         else if (worldEvent.Action == End && actor.Partners.Remove(other.Id))
         {

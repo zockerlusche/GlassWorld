@@ -23,12 +23,37 @@
       "description": "A1390 PR3 (B9 R8): when two partners may wish for a child and what follows - both in these stages, health and will to live at least the minimums, the last birth of each at least min_days_between_births ago, nobody of them expecting, the population below the cap. Both consents within window_hours, then one draw from the stream family/conception/<pair> against conception_permille: a hit is an expectation of expecting_days, the birth on its last day at birth_hour (PR3b). Placeholders (TL).",
       "$ref": "#/$defs/FamilyChild"
     },
+    "care": {
+      "description": "A1390 PR4 (B9 R9): looking after babies and small children - care is offered only towards those in these stages, from their parents or someone whose trust in them is at least min_trust; parents and newborn start with start_relationship. Without care for neglect_after_hours the child's will to live (down to will_floor - never deadly this way) and its trust in its parents sink by the hour. Placeholders (TL).",
+      "$ref": "#/$defs/FamilyCare"
+    },
     "partnership": {
       "description": "A1390 (B9 R7): when two inhabitants may become partners - both in these life stages, each one's affection and trust towards the other at least the thresholds, no close kin (parents, children, siblings always; more by more_kin), fewer partners than max_partners each. Both consents must fall within window_hours (at least one compute night, PR2).",
       "$ref": "#/$defs/FamilyPartnership"
     }
   },
   "$defs": {
+    "FamilyCare": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stages", "min_trust", "start_relationship", "neglect_after_hours", "will_per_hour", "trust_per_hour", "will_floor"],
+      "properties": {
+        "stages": { "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/VocabId" } },
+        "min_trust": { "type": "number", "minimum": 0, "maximum": 1 },
+        "start_relationship": {
+          "type": "object", "additionalProperties": false, "required": ["affection", "trust", "respect"],
+          "properties": {
+            "affection": { "type": "number", "minimum": 0, "maximum": 1 },
+            "trust": { "type": "number", "minimum": 0, "maximum": 1 },
+            "respect": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "neglect_after_hours": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "will_per_hour": { "type": "number", "minimum": 0, "maximum": 1 },
+        "trust_per_hour": { "type": "number", "minimum": 0, "maximum": 1 },
+        "will_floor": { "description": "The child's will to live never sinks below this through missing care (never deadly this way, GWTL #51307).", "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
     "FamilyChild": {
       "type": "object",
       "additionalProperties": false,

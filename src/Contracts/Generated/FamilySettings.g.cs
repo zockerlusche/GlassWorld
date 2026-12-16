@@ -13,6 +13,36 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class FamilyCare
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("stages")]
+        public System.Collections.Generic.ICollection<string> Stages { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("min_trust")]
+        public double MinTrust { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("start_relationship")]
+        public StartRelationship StartRelationship { get; set; } = new StartRelationship();
+
+        [System.Text.Json.Serialization.JsonPropertyName("neglect_after_hours")]
+        public int NeglectAfterHours { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("will_per_hour")]
+        public double WillPerHour { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("trust_per_hour")]
+        public double TrustPerHour { get; set; } = default!;
+
+        /// <summary>
+        /// The child's will to live never sinks below this through missing care (never deadly this way, GWTL #51307).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("will_floor")]
+        public double WillFloor { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class FamilyChild
     {
 
@@ -148,11 +178,33 @@ namespace GlassWorld.Contracts
         public FamilyChild? Child { get; set; } = default!;
 
         /// <summary>
+        /// A1390 PR4 (B9 R9): looking after babies and small children - care is offered only towards those in these stages, from their parents or someone whose trust in them is at least min_trust; parents and newborn start with start_relationship. Without care for neglect_after_hours the child's will to live (down to will_floor - never deadly this way) and its trust in its parents sink by the hour. Placeholders (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("care")]
+        public FamilyCare? Care { get; set; } = default!;
+
+        /// <summary>
         /// A1390 (B9 R7): when two inhabitants may become partners - both in these life stages, each one's affection and trust towards the other at least the thresholds, no close kin (parents, children, siblings always; more by more_kin), fewer partners than max_partners each. Both consents must fall within window_hours (at least one compute night, PR2).
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("partnership")]
         public FamilyPartnership? Partnership { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class StartRelationship
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("affection")]
+        public double Affection { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("trust")]
+        public double Trust { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("respect")]
+        public double Respect { get; set; } = default!;
 
     }
 }

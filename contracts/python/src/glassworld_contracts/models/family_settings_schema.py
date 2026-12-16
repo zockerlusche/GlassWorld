@@ -10,6 +10,33 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import common_schema
 
 
+class StartRelationship(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    affection: float = Field(..., ge=0.0, le=1.0)
+    trust: float = Field(..., ge=0.0, le=1.0)
+    respect: float = Field(..., ge=0.0, le=1.0)
+
+
+class FamilyCare(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    stages: list[common_schema.VocabId] = Field(..., max_length=8, min_length=1)
+    min_trust: float = Field(..., ge=0.0, le=1.0)
+    start_relationship: StartRelationship
+    neglect_after_hours: int = Field(..., ge=1, le=1000)
+    will_per_hour: float = Field(..., ge=0.0, le=1.0)
+    trust_per_hour: float = Field(..., ge=0.0, le=1.0)
+    will_floor: float = Field(
+        ...,
+        description="The child's will to live never sinks below this through missing care (never deadly this way, GWTL #51307).",
+        ge=0.0,
+        le=1.0,
+    )
+
+
 class FamilyChild(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -116,6 +143,10 @@ class FamilySettings(BaseModel):
     child: FamilyChild | None = Field(
         None,
         description='A1390 PR3 (B9 R8): when two partners may wish for a child and what follows - both in these stages, health and will to live at least the minimums, the last birth of each at least min_days_between_births ago, nobody of them expecting, the population below the cap. Both consents within window_hours, then one draw from the stream family/conception/<pair> against conception_permille: a hit is an expectation of expecting_days, the birth on its last day at birth_hour (PR3b). Placeholders (TL).',
+    )
+    care: FamilyCare | None = Field(
+        None,
+        description="A1390 PR4 (B9 R9): looking after babies and small children - care is offered only towards those in these stages, from their parents or someone whose trust in them is at least min_trust; parents and newborn start with start_relationship. Without care for neglect_after_hours the child's will to live (down to will_floor - never deadly this way) and its trust in its parents sink by the hour. Placeholders (TL).",
     )
     partnership: FamilyPartnership | None = Field(
         None,

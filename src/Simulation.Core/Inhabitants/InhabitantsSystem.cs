@@ -532,6 +532,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     public Func<Position, double, Position?>? DryGroundNear { get; set; }
 
     /// <summary>
+    /// A1390 PR4 (B9 R1, R9): whether the inhabitant's life phase allows an action (the aging data) - the routine keeps to it as
+    /// the decider's options do (a baby only sleeps and rests). Null: everything.
+    /// </summary>
+    public Func<Inhabitant, string, bool>? PhaseAllows { get; set; }
+
+    /// <summary>
     /// How far the inhabitants see right now (B2594: the weather lowers it; B5 adds the light); full sight
     /// when the host sets none. Every system that asks what an inhabitant perceives reads it here.
     /// </summary>
@@ -1696,7 +1702,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             }
 
             // B2681: the effects work while the action lasts, an equal share every tick (sleep rises while sleeping).
-            foreach (var share in Present(world, _actions.Applying(activity.Action, target?.TypeId), target).SelectMany(r => r.Effects))
+            foreach (var share in Present(world, _actions.Applying(activity.Action, target?.TypeId), target).SelectMany(r => r.Effects).Where(e => e.ListenerOnly != true))
             {
                 var scaled = RestPlace is { } scaling && share.Kind == EffectKind.Need && string.Equals(share.Id, scaling.ScalesNeed, StringComparison.Ordinal) && share.Delta > 0
                     ? factor
@@ -2113,7 +2119,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         var sleepAction = _model.Togetherness?.SleepAction;
         var keptAwake = sleepAction is not null && PressingBelowNeglect(inhabitant, sleepAction) is not null;
         bool Allowed(in Candidate o) =>
-            !(keptAwake && string.Equals(o.Action, sleepAction, StringComparison.Ordinal))
+            PhaseAllows?.Invoke(inhabitant, o.Action) != false
+            && !(keptAwake && string.Equals(o.Action, sleepAction, StringComparison.Ordinal))
             && (!resting || (!Rests(inhabitant, o.Action, o.TargetId, world.Tick) && o.Score > 0))
             && (waitFor is null
                 || o.TargetId is null
@@ -2530,7 +2537,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         var applying = Worked(world, inhabitant, activity) ? Present(world, _actions.Applying(activity.Action, target?.TypeId), target) : [];
         var changed = false;
         var least = Math.Max(_brain.Weights.Repetition?.MinEffect ?? 0, double.Epsilon);
-        foreach (var effect in applying.SelectMany(r => r.Effects))
+        // A1390 PR4: an effect only for the listener (care feeds the baby) does not reach the actor.
+        foreach (var effect in applying.SelectMany(r => r.Effects).Where(e => e.ListenerOnly != true))
         {
             changed |= effectsDone ? Math.Abs(effect.Delta) >= least : Apply(inhabitant, effect, effect.Delta) >= least;
         }
@@ -2659,9 +2667,10 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// </summary>
     private void Share(Inhabitant listener, string action)
     {
-        foreach (var effect in _actions.Applying(action, null).SelectMany(r => r.Effects).Where(e => e.ListenerShare > 0))
+        foreach (var effect in _actions.Applying(action, null).SelectMany(r => r.Effects).Where(e => e.ListenerShare > 0 || e.ListenerOnly == true))
         {
-            Apply(listener, effect, effect.Delta * effect.ListenerShare!.Value);
+            // A1390 PR4: listener_only - the whole delta, for the listener alone.
+            Apply(listener, effect, effect.ListenerOnly == true ? effect.Delta : effect.Delta * effect.ListenerShare!.Value);
         }
     }
 

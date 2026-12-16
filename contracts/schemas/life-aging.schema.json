@@ -69,6 +69,10 @@
           "minimum": 0,
           "maximum": 200
         },
+        "decides": {
+          "description": "A1390 PR4 (B9 R9): whether the decider is asked for an inhabitant in this phase; false = the routine alone within the phase's actions (a baby). Default true.",
+          "type": "boolean"
+        },
         "actions": {
           "description": "Actions (vocabulary action) the decider may offer in this phase; '*' = all.",
           "type": "array",

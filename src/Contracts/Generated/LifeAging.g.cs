@@ -23,6 +23,13 @@ namespace GlassWorld.Contracts
         public int FromYears { get; set; } = default!;
 
         /// <summary>
+        /// A1390 PR4 (B9 R9): whether the decider is asked for an inhabitant in this phase; false = the routine alone within the phase's actions (a baby). Default true.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("decides")]
+        public bool? Decides { get; set; } = default!;
+
+        /// <summary>
         /// Actions (vocabulary action) the decider may offer in this phase; '*' = all.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("actions")]

@@ -237,6 +237,9 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>Whether the asker's life phase allows an action (B9 R1, data); null = every action.</summary>
     public Func<Inhabitant, string, bool>? ActionAllowed { get; set; }
 
+    /// <summary>A1390 PR4 (B9 R9): whether the decider is asked for an inhabitant at all (its life phase; a baby is not); set by the host.</summary>
+    public Func<Inhabitant, bool>? Decides { get; set; }
+
     /// <summary>
     /// A1390 (B9 R7): the core's refusal of an action towards another inhabitant (family rules) - a note, or null when allowed.
     /// Such an option is never offered, and an answer with it anyway is refused and logged with the note.
@@ -1155,7 +1158,8 @@ public sealed partial class DecisionsSystem : IWorldSystem
     {
         // A free moment keeps its own every_hours (scaled by drive, D1086); ask_cooldown_hours would hold it to at least that.
         var questions = _openOf.GetValueOrDefault(inhabitant.Id);
-        return HasRoom(inhabitant, kind)
+        return Decides?.Invoke(inhabitant) != false
+            && HasRoom(inhabitant, kind)
             && !(questions is not null && HasSubject(questions, string.Empty, subject))
             && (kind == Leisure || !CoolingDown(world, inhabitant, subject));
     }
