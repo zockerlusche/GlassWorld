@@ -622,7 +622,9 @@ public sealed class SimulationHost
 
         // B5 R47: what the inhabitants feel near fire (a big fire close by) drives their mood by the data.
         // B5 R31: too cold / too warm from the comfort level, by the data.
+        inhabitants.RestPlace = content.Body?.RestPlace; // A1690 (R48): resting places are rated
         inhabitants.Feels = (inhabitant, sensation) => fire.Feels(inhabitant.Position, sensation) || inhabitants.FeelsComfort(world, inhabitant, sensation)
+            || inhabitants.RestsWell(world, inhabitant, sensation)
             || (sensation == "dark" && inhabitants.Sight.DarkAt(inhabitant.Position)); // A1689 (R36): dark where it is
         inhabitants.Sight.SourcesAt = fire.LightAt; // A1689 (R44): fires light the place around them
         fire.Caught = (w, thing, burning) =>
@@ -853,6 +855,7 @@ public sealed class SimulationHost
             }
             inhabitants.BodyTenthC = body.FeltTenthC;
             inhabitants.Sheltered = inhabitant => body.ShelteredNow(inhabitant.Position); // A1690: the things as they are now (asked before the body's step)
+            inhabitants.WetPermilleOf = body.WetPermille; // A1690 (R48): a resting place is rated dry only when one is dry
             if (bodyData.Climbing is { } climbing)
             {
                 // D1105 H3b: climbing what gives grip; the decider is offered it only where it can mean something.

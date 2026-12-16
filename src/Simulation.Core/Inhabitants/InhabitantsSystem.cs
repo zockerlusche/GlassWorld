@@ -1661,10 +1661,25 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         var timingNow = _actions.Timing(activity.Action);
         if (timingNow.Gradual)
         {
+            // A1690 (B5 R48): at a resting place its rating fills the comfort need and scales the recovery the data name.
+            var factor = 1.0;
+            if (RestPlace is { } rest && rest.Actions.Contains(activity.Action, StringComparer.Ordinal))
+            {
+                var rating = RestRating(world, inhabitant);
+                factor = new Behaviour.Curve(rest.FactorByRating).At(rating) / 1000.0;
+                if (inhabitant.Needs.TryGetValue(rest.ComfortNeed, out var comfort))
+                {
+                    inhabitant.Needs[rest.ComfortNeed] = Math.Min(1.0, comfort + PerTick(rest.ComfortPerHour * rating / 1000.0));
+                }
+            }
+
             // B2681: the effects work while the action lasts, an equal share every tick (sleep rises while sleeping).
             foreach (var share in Present(world, _actions.Applying(activity.Action, target?.TypeId), target).SelectMany(r => r.Effects))
             {
-                Apply(inhabitant, share, share.Delta / timingNow.DurationTicks);
+                var scaled = RestPlace is { } scaling && share.Kind == EffectKind.Need && string.Equals(share.Id, scaling.ScalesNeed, StringComparison.Ordinal) && share.Delta > 0
+                    ? factor
+                    : 1.0;
+                Apply(inhabitant, share, share.Delta * scaled / timingNow.DurationTicks);
             }
 
             if (IsAsleep(inhabitant) && timingNow.DurationTicks - activity.RemainingTicks.Value >= timingNow.WakeAfterTicks

@@ -17,6 +17,10 @@
     {
       "id": "dark",
       "description": "It is dark where the inhabitant is: little light from sky or moon, and no light near."
+    },
+    {
+      "id": "rested_well",
+      "description": "Resting at a good place: soft, dry, sheltered, the air just right."
     }
   ]
 }

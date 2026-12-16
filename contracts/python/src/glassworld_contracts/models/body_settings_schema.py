@@ -35,6 +35,14 @@ class OthersWarmth(BaseModel):
     radius_cm: int = Field(..., ge=0, le=1000)
 
 
+type FactorByRatingItemItem = Annotated[float, Field(..., ge=0.0, le=5000.0)]
+
+
+type FactorByRatingItem = Annotated[
+    list[FactorByRatingItemItem], Field(..., max_length=2, min_length=2)
+]
+
+
 type CarryKg = Annotated[float, Field(..., gt=0.0, le=500.0)]
 
 
@@ -166,6 +174,19 @@ class StaySheltered(BaseModel):
         ge=0.0,
         le=1.0,
     )
+
+
+class BodyRestWeight(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    property: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    permille: int = Field(..., ge=0, le=1000)
 
 
 class OnEvent(BaseModel):
@@ -541,6 +562,71 @@ class SunPosition(BaseModel):
     )
 
 
+class BodyRestPlace(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    actions: list[common_schema.VocabId] = Field(
+        ...,
+        description='The actions that rest at a place (vocabulary action).',
+        max_length=8,
+        min_length=1,
+    )
+    radius_cm: int = Field(
+        ..., description='Things within this distance make the place.', ge=0, le=1000
+    )
+    weights: list[BodyRestWeight] = Field(
+        ...,
+        description='Each TRUE property found on a thing near counts once with its permille.',
+        max_length=16,
+    )
+    dry_permille: int = Field(
+        ..., description='Counted when the inhabitant is not wet.', ge=0, le=1000
+    )
+    in_zone_permille: int = Field(
+        ...,
+        description='Counted when the air feels comfortable to it (its comfort zone).',
+        ge=0,
+        le=1000,
+    )
+    comfort_need: str = Field(
+        ...,
+        description='The need the rating fills (vocabulary need).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    comfort_per_hour: float = Field(
+        ...,
+        description='What a place rated 1000 adds to that need per hour of rest (less by the rating).',
+        ge=0.0,
+        le=1.0,
+    )
+    scales_need: str = Field(
+        ...,
+        description='The need whose recovery while resting is scaled by factor_by_rating (sleep).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    factor_by_rating: list[FactorByRatingItem] = Field(
+        ...,
+        description='Points [rating permille, factor permille], linear in between: the recovery of scales_need at a place of that rating.',
+        max_length=8,
+        min_length=1,
+    )
+    well_from_permille: int = Field(
+        ...,
+        description='From this rating the inhabitant feels sensation_well while it rests.',
+        ge=0,
+        le=1000,
+    )
+    sensation_well: str = Field(
+        ...,
+        description='The sensation of resting well (vocabulary sensation), for a mood driver.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+
+
 class BodyStores(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -639,6 +725,10 @@ class BodySettings(BaseModel):
         description='How often, in game minutes, what is felt near things is taken in.',
         ge=1,
         le=1440,
+    )
+    rest_place: BodyRestPlace | None = Field(
+        None,
+        description='A1690 (B5 R48): while an inhabitant sleeps or rests, the core rates the place from the TRUE properties of the things near it, whether it lies dry and whether the air is in its comfort zone (weights in permille, at most 1000 together). The rating fills the comfort need, scales the recovery of the need the data name, and from well_from_permille the inhabitant feels the sensation the data name. No rule what is comfortable - the inhabitant only feels it. Absent = places are not rated.',
     )
     worn: BodyWorn | None = Field(
         None,

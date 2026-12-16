@@ -633,6 +633,19 @@
     "tenth_c": 15,
     "radius_cm": 250
   },
+  "rest_place": {
+    "actions": ["sleep"],
+    "radius_cm": 150,
+    "weights": [ { "property": "soft", "permille": 400 }, { "property": "sheltering", "permille": 250 } ],
+    "dry_permille": 200,
+    "in_zone_permille": 150,
+    "comfort_need": "comfort",
+    "comfort_per_hour": 0.08,
+    "scales_need": "sleep",
+    "factor_by_rating": [[0, 850], [1000, 1150]],
+    "well_from_permille": 600,
+    "sensation_well": "rested_well"
+  },
   "worn": {
     "property": "insulating",
     "warm_tenth_c": 60,

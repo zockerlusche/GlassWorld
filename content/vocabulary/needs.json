@@ -37,6 +37,10 @@
     {
       "id": "cleanliness",
       "description": "Feeling clean: falls slowly, faster with hard work; washing with water fills it, rain only partly."
+    },
+    {
+      "id": "comfort",
+      "description": "Resting well: a soft, dry, sheltered place to sleep, warm enough. Falls slowly; not the same as feeling warm or cold."
     }
   ]
 }
