@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/look-creatures.schema.json",
+  "title": "LookCreatures",
+  "description": "Data file content/look/creatures.json (A2805 PR4): how the single animals of the core (content/nature/creatures.json) look - a simple body per species, gliding between the core's cell steps, fading in where one appears and out where one goes (B2536: never a visible death; an animal that goes simply fades away). Calm placeholders (B2466).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "fade_s",
+    "move_s",
+    "flee_move_s",
+    "species"
+  ],
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/ContractVersion"
+    },
+    "fade_s": {
+      "description": "Seconds (real time) an animal takes to fade in when it appears and out when it goes.",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 10
+    },
+    "move_s": {
+      "description": "Seconds an animal takes to glide to its next cell when it wanders.",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 10
+    },
+    "flee_move_s": {
+      "description": "Seconds it takes when it moves away from an inhabitant (quicker).",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 10
+    },
+    "species": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "$ref": "#/$defs/CreatureLook"
+      }
+    }
+  },
+  "$defs": {
+    "CreatureLook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "color",
+        "length_m",
+        "height_m",
+        "young_days",
+        "young_scale"
+      ],
+      "properties": {
+        "id": {
+          "description": "Species id of content/nature/creatures.json.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "color": {
+          "description": "Body colour (#rrggbb).",
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "length_m": {
+          "description": "Body length, nose to tail, in metres.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 5
+        },
+        "height_m": {
+          "description": "Height at the back, in metres.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 5
+        },
+        "young_days": {
+          "description": "An animal younger than this many game days is drawn smaller.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3650
+        },
+        "young_scale": {
+          "description": "Size of a young animal against a grown one.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        }
+      }
+    }
+  }
+}

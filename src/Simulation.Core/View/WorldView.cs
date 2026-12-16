@@ -96,6 +96,14 @@ public sealed record InhabitantSnapshot(
     public double NeglectHours { get; init; }
 }
 
+/// <summary>A2805 PR4: one single animal as the presentation sees it (a copy, R15a).</summary>
+/// <param name="Id">Core id (cre-...).</param>
+/// <param name="Species">Species.</param>
+/// <param name="Position">Where it is, in metres.</param>
+/// <param name="Fleeing">Whether it moved away from an inhabitant on its last step.</param>
+/// <param name="AgeDays">How old it is, in whole game days.</param>
+public sealed record CreatureSnapshot(string Id, string Species, Position Position, bool Fleeing, long AgeDays);
+
 /// <summary>Read-only picture of the world at one tick.</summary>
 /// <param name="Time">World time.</param>
 /// <param name="Inhabitants">Inhabitants in id order.</param>
@@ -103,6 +111,9 @@ public sealed record InhabitantSnapshot(
 /// <param name="Events">Events of the most recent tick with events.</param>
 public sealed record WorldSnapshot(WorldTime Time, IReadOnlyList<InhabitantSnapshot> Inhabitants, IReadOnlyList<WorldObject> Objects, IReadOnlyList<WorldEvent> Events)
 {
+    /// <summary>A2805 PR4: the single animals near the inhabitants (empty without any), for the presentation to draw.</summary>
+    public IReadOnlyList<CreatureSnapshot> Creatures { get; init; } = [];
+
     /// <summary>The weather now (B2 R13), or null without a weather system.</summary>
     public Weather.WeatherReading? Weather { get; init; }
 
