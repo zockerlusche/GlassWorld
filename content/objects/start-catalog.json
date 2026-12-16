@@ -51,6 +51,7 @@
     { "id": "egg", "description": "A small egg in a nest - in the reeds or high in a tree.", "properties": ["edible", "portable"] },
     { "id": "wool", "description": "A tuft of soft wool caught on a thorny bush.", "properties": ["fibrous", "braidable", "insulating", "portable", "soft"] },
     { "id": "feather", "description": "A light feather lying on the ground.", "properties": ["insulating", "portable", "soft"] },
-    { "id": "dung", "description": "Dry dung of grazing animals.", "properties": ["burnable", "portable"], "params": { "fuel_minutes": 30 } }
+    { "id": "dung", "description": "Dry dung of grazing animals.", "properties": ["burnable", "portable"], "params": { "fuel_minutes": 30 } },
+    { "id": "cradle", "description": "A small hollowed piece of wood lined with soft dry grass, the size of a baby (A3099: laid beside a newborn at its birth).", "properties": ["crafted", "soft", "portable", "insulating", "burnable"], "params": { "length_cm": 70, "weight_kg": 4, "density_permille": 500, "fuel_minutes": 60 } }
   ]
 }
