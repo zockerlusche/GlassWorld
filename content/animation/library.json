@@ -622,6 +622,16 @@
     },
     {
       "kind": "action",
+      "id": "accept_child",
+      "clip": "family_not_yet_made"
+    },
+    {
+      "kind": "action",
+      "id": "decline_child",
+      "clip": "family_not_yet_made"
+    },
+    {
+      "kind": "action",
       "id": "care",
       "clip": "family_not_yet_made"
     },

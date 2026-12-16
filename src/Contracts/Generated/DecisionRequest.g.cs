@@ -573,7 +573,7 @@ namespace GlassWorld.Contracts
         public string? Occasion { get; set; } = default!;
 
         /// <summary>
-        /// Only with occasion 'partnership_proposed' (A1390 PR2, B9 R7): who asked to stay together for good - the id and the name the one asked knows for them (null without one: 'the one who asked'). The options are accept_partnership and decline_partnership towards them. Absent otherwise, and from an older core.
+        /// Only with occasion 'partnership_proposed' (A1390 PR2, B9 R7) or 'child_wished' (A1390 PR3, B9 R8): who asked - to stay together for good, or one's partner wishing for a child - the id and the name the one asked knows for them (null without one: 'the one who asked'). The options are accept_partnership/decline_partnership or accept_child/decline_child towards them. Absent otherwise, and from an older core.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("proposal")]

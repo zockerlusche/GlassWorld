@@ -131,6 +131,7 @@ public partial class FigureView : Node3D
     private SeatPose _lastSeat;
     private double _seatShare;
     private bool _frozen;
+    private bool _settled; // A3098: the frozen figure has had its one settling pass since it froze or was last applied
     private double _lookLeft;
 
     // The expression of an answer (TL #21712): shown instead of the idle behaviour for its seconds.
@@ -239,6 +240,7 @@ public partial class FigureView : Node3D
     public void Apply(InhabitantSnapshot inhabitant, long tick, int ticks, bool place = false, IReadOnlyList<InhabitantSnapshot>? all = null, IReadOnlyList<WorldObject>? objects = null)
     {
         ArgumentNullException.ThrowIfNull(inhabitant);
+        _settled = false; // A3098: a frozen figure shows what it was given
         var figures = _shared.Figures;
         _lifeStage = inhabitant.LifeStage; // A2784: expressions by age
         // A1385 (D1105 H3b): up in a tree the figure is drawn at the height it climbed (the core's ClimbedCm).
@@ -431,10 +433,13 @@ public partial class FigureView : Node3D
     /// <summary>
     /// Pause and speed 0 (W1688): a frozen figure stops everything that moves it, clips, cross-fades, the
     /// procedural wave, look and face, its walk and the thought dots; unfrozen it goes on where it stopped.
+    /// A3098: a frozen figure still settles once (see <see cref="_Process"/>), so one frozen before its first frame shows
+    /// its pose, not the rig's rest pose.
     /// </summary>
     public void SetFrozen(bool frozen)
     {
         _frozen = frozen;
+        _settled = false;
         _body.ProcessMode = frozen ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit;
     }
 
@@ -462,11 +467,31 @@ public partial class FigureView : Node3D
     /// <inheritdoc/>
     public override void _Process(double delta)
     {
+        // A3098: frozen, the figure settles once - one pass with no time (its clip, lying down or sitting as it is now)
+        // and one evaluation of the animation tree, which stands still with the body - then it holds. Without it a
+        // figure frozen before its first frame (a save loaded into a pause) stood in the rig's rest pose, arms out.
+        var settling = false;
         if (_frozen)
         {
-            return;
+            if (_settled)
+            {
+                return;
+            }
+
+            (_settled, settling, delta) = (true, true, 0);
         }
 
+        Step(delta);
+        if (settling)
+        {
+            // Past the cross-fade (the data's crossfade_s), so the clip just chosen stands fully, not blended with the rest pose.
+            _tree.Advance(_shared.Figures.CrossfadeS + 0.05);
+        }
+    }
+
+    /// <summary>One frame of the figure (A3098: also the frozen figure's one settling pass, with no time).</summary>
+    private void Step(double delta)
+    {
         // A pose held back by the cadence shows once its time has come (one figure per frame, W1697).
         if (_shownPose.Length > 0)
         {

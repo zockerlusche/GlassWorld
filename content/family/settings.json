@@ -1,6 +1,6 @@
 {
   "contract_version": "0.2",
-  "romantic_actions": ["court", "propose_partnership", "end_partnership", "wish_child", "accept_partnership"],
+  "romantic_actions": ["court", "propose_partnership", "end_partnership", "wish_child", "accept_partnership", "accept_child"],
   "partnership": {
     "stages": ["adult", "elder"],
     "min_affection": 0.7,
@@ -10,5 +10,17 @@
     "ask_again_hours": 2,
     "cooldown_hours": 72,
     "more_kin": []
+  },
+  "child": {
+    "stages": ["adult"],
+    "min_health": 0.5,
+    "min_will_to_live": 0.4,
+    "min_days_between_births": 120,
+    "conception_permille": 300,
+    "expecting_days": 28,
+    "birth_hour": 7,
+    "window_hours": 36,
+    "ask_again_hours": 2,
+    "cooldown_hours": 72
   }
 }

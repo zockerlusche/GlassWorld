@@ -13,6 +13,62 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class FamilyChild
+    {
+
+        /// <summary>
+        /// Life stages (vocabulary life_stage) that may wish for a child.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("stages")]
+        public System.Collections.Generic.ICollection<string> Stages { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        /// <summary>
+        /// Least health 0..1 of each (only measured with the body's stores; otherwise not checked).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("min_health")]
+        public double MinHealth { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("min_will_to_live")]
+        public double MinWillToLive { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("min_days_between_births")]
+        public int MinDaysBetweenBirths { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("conception_permille")]
+        public int ConceptionPermille { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("expecting_days")]
+        public int ExpectingDays { get; set; } = default!;
+
+        /// <summary>
+        /// The hour of the day the child is born on the last day of the expectation (PR3b).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("birth_hour")]
+        public int BirthHour { get; set; } = default!;
+
+        /// <summary>
+        /// Both consents within this many game hours; no answer by then - the wish lapses, never a silent yes.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("window_hours")]
+        public int WindowHours { get; set; } = default!;
+
+        /// <summary>
+        /// Asked again after this many game hours while the wish is open. Default 2.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("ask_again_hours")]
+        public int? AskAgainHours { get; set; } = default!;
+
+        /// <summary>
+        /// After a declined or lapsed wish, or no child from it, the same two are not offered it again for this many game hours. Default 0.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("cooldown_hours")]
+        public int? CooldownHours { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class FamilyPartnership
     {
 
@@ -76,6 +132,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("romantic_actions")]
         public System.Collections.Generic.ICollection<string>? RomanticActions { get; set; } = default!;
+
+        /// <summary>
+        /// A1390 PR3 (B9 R8): when two partners may wish for a child and what follows - both in these stages, health and will to live at least the minimums, the last birth of each at least min_days_between_births ago, nobody of them expecting, the population below the cap. Both consents within window_hours, then one draw from the stream family/conception/&lt;pair&gt; against conception_permille: a hit is an expectation of expecting_days, the birth on its last day at birth_hour (PR3b). Placeholders (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("child")]
+        public FamilyChild? Child { get; set; } = default!;
 
         /// <summary>
         /// A1390 (B9 R7): when two inhabitants may become partners - both in these life stages, each one's affection and trust towards the other at least the thresholds, no close kin (parents, children, siblings always; more by more_kin), fewer partners than max_partners each. Both consents must fall within window_hours (at least one compute night, PR2).

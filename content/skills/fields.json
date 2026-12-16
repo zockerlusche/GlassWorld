@@ -143,6 +143,8 @@
         "accept_partnership",
         "decline_partnership",
         "wish_child",
+        "accept_child",
+        "decline_child",
         "quarrel",
         "apologize",
         "reconcile",
