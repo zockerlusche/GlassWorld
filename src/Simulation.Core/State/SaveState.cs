@@ -63,7 +63,7 @@ public sealed record SavedInhabitant(
 public sealed record SavedIdeas(long Counter, IReadOnlyList<Idea> Ideas, IReadOnlyList<Intention> Intentions);
 
 /// <summary>An open question as saved.</summary>
-public sealed record SavedQuestion(string Id, string InhabitantId, string Kind, string Subject, string RequestId, long AskedTick, IReadOnlyList<SavedOption> Options, long? RetryAtTick);
+public sealed record SavedQuestion(string Id, string InhabitantId, string Kind, string Subject, string RequestId, long AskedTick, IReadOnlyList<SavedOption> Options, long? RetryAtTick, string? Json = null);
 
 /// <summary>An offered option as saved; <paramref name="Partners"/> = the things it uses with its target (combine, B2687), null for all others.</summary>
 public sealed record SavedOption(string OptionId, string Action, string? TargetId, IReadOnlyList<string>? Partners = null);
@@ -275,7 +275,7 @@ public static class StateCodec
                 i.Worn,
                 i.OwnPlace))],
             counter,
-            [.. questions.Select(q => new SavedQuestion(q.Id, q.InhabitantId, q.Kind, q.Subject, q.RequestId, q.AskedTick, [.. q.Options.Select(o => new SavedOption(o.OptionId, o.Action, o.TargetId, q.PartnersOf(o.OptionId) is { Count: > 0 } p ? p : null))], q.RetryAtTick))],
+            [.. questions.Select(q => new SavedQuestion(q.Id, q.InhabitantId, q.Kind, q.Subject, q.RequestId, q.AskedTick, [.. q.Options.Select(o => new SavedOption(o.OptionId, o.Action, o.TargetId, q.PartnersOf(o.OptionId) is { Count: > 0 } p ? p : null))], q.RetryAtTick, q.Json))],
             lastAsked,
             [.. host.Decisions.Log.Entries],
             host.Map?.Island.PresetId,
@@ -466,7 +466,8 @@ public static class StateCodec
             state.QuestionCounter,
             state.Questions.Select(q => new OpenQuestion(
                 q.Id, q.InhabitantId, q.Kind, q.Subject, q.RequestId, q.AskedTick, [.. q.Options.Select(o => (o.OptionId, o.Action, o.TargetId))], q.RetryAtTick,
-                q.Options.Any(o => o.Partners is { Count: > 0 }) ? q.Options.Where(o => o.Partners is { Count: > 0 }).ToDictionary(o => o.OptionId, o => o.Partners!, StringComparer.Ordinal) : null)),
+                q.Options.Any(o => o.Partners is { Count: > 0 }) ? q.Options.Where(o => o.Partners is { Count: > 0 }).ToDictionary(o => o.OptionId, o => o.Partners!, StringComparer.Ordinal) : null,
+                q.Json)),
             state.LastAsked,
             state.DecisionLog);
         host.Player.Restore(state.Player);
