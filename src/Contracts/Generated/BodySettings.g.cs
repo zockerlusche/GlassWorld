@@ -417,6 +417,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("kept_dry")]
         public string? KeptDry { get; set; } = default!;
 
+        /// <summary>
+        /// A3083 (B5 R48, R37): the feeling of a place where it rests well (rest_place's rating at least well_from) - before everything else, so 'here I slept well' stays with the place; omitted = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("rested_well")]
+        public string? RestedWell { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]

@@ -479,6 +479,12 @@ class BodyFeltPlaces(BaseModel):
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
+    rested_well: str | None = Field(
+        None,
+        description="A3083 (B5 R48, R37): the feeling of a place where it rests well (rest_place's rating at least well_from) - before everything else, so 'here I slept well' stays with the place; omitted = none.",
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
 
 
 class BodyExperience(BaseModel):

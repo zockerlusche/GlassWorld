@@ -313,7 +313,8 @@
           }
         },
         "wet": { "$ref": "common.schema.json#/$defs/VocabId", "description": "The feeling while it is wet there (before the comfort level); omitted = none." },
-        "kept_dry": { "$ref": "common.schema.json#/$defs/VocabId", "description": "The feeling when a thing there kept it dry in the rain (before everything else); omitted = none." }
+        "kept_dry": { "$ref": "common.schema.json#/$defs/VocabId", "description": "The feeling when a thing there kept it dry in the rain (before everything else); omitted = none." },
+        "rested_well": { "$ref": "common.schema.json#/$defs/VocabId", "description": "A3083 (B5 R48, R37): the feeling of a place where it rests well (rest_place's rating at least well_from) - before everything else, so 'here I slept well' stays with the place; omitted = none." }
       }
     },
     "BodyExperience": {

@@ -29,6 +29,10 @@
     {
       "id": "dry_in_rain",
       "description": "One stayed dry here in the rain."
+    },
+    {
+      "id": "slept_well",
+      "description": "Here it rested well: soft, dry, sheltered, the air just right."
     }
   ]
 }
