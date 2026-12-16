@@ -17,7 +17,8 @@ class Vocabulary:
     occasions: dict[str, dict[str, str]] = field(default_factory=dict[str, dict[str, str]])
     # kind -> ids kept for a later step (reserved, B9 R26): never listed in a prompt (GW3 #25889).
     reserved: dict[str, set[str]] = field(default_factory=dict[str, set[str]])
-    # kind -> ids never an invention's purpose (no_invention, A1390 PR2): left out of purpose lists only.
+    # kind -> ids never an invention's purpose (no_invention, A1390 PR2): only purpose lists
+    # leave them out.
     no_invention: dict[str, set[str]] = field(default_factory=dict[str, set[str]])
     # R26 (B9-1b, GW1 #439), the second guard: the actions the core can carry out (with timing in
     # content/effects); None = not known (loaded without the effects), every action counts
@@ -41,7 +42,8 @@ class Vocabulary:
 
     def purpose_ids(self, kind: str) -> list[str]:
         """The general ids a thing may be for (an invention's purpose, a guess what a thing is for):
-        without the words marked no_invention (A1390 PR2, B2732 - nothing romantic is a thing's purpose)."""
+        without the words marked no_invention (A1390 PR2, B2732 - nothing romantic is a thing's
+        purpose)."""
         never = self.no_invention.get(kind, set())
         return [i for i in self.general_ids(kind) if i not in never]
 
