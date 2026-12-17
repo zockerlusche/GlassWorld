@@ -59,10 +59,14 @@ public sealed record SavedInhabitant(
     string? Worn = null,
     Position? OwnPlace = null,
     IReadOnlyList<SavedSeen>? LastSeen = null,
-    IReadOnlyList<string>? Partners = null);
+    IReadOnlyList<string>? Partners = null,
+    IReadOnlyList<SavedHabitStart>? HabitStarted = null);
 
 /// <summary>A1691 (B5 R35): where an inhabitant last saw another, as saved.</summary>
 public sealed record SavedSeen(string Other, Position Position, long Tick);
+
+/// <summary>A1391 PR4 (B9 R12): when an imprinted action was last started, as saved.</summary>
+public sealed record SavedHabitStart(string Action, string AboutKind, string AboutId, string TimeOfDay, long Tick);
 
 /// <summary>An inhabitant's ideas and intentions as saved (A1584): the running number and both lists.</summary>
 public sealed record SavedIdeas(long Counter, IReadOnlyList<Idea> Ideas, IReadOnlyList<Intention> Intentions);
@@ -286,7 +290,8 @@ public static class StateCodec
                 i.Worn,
                 i.OwnPlace,
                 i.LastSeen.Count > 0 ? [.. i.LastSeen.Select(l => new SavedSeen(l.Key, l.Value.Position, l.Value.Tick))] : null,
-                i.Partners.Count > 0 ? [.. i.Partners] : null))],
+                i.Partners.Count > 0 ? [.. i.Partners] : null,
+                i.HabitStarted.Count > 0 ? [.. i.HabitStarted.Select(h => new SavedHabitStart(h.Key.Action, h.Key.AboutKind, h.Key.AboutId, h.Key.TimeOfDay, h.Value))] : null))],
             counter,
             [.. questions.Select(q => new SavedQuestion(q.Id, q.InhabitantId, q.Kind, q.Subject, q.RequestId, q.AskedTick, [.. q.Options.Select(o => new SavedOption(o.OptionId, o.Action, o.TargetId, q.PartnersOf(o.OptionId) is { Count: > 0 } p ? p : null))], q.RetryAtTick, q.Json))],
             lastAsked,
@@ -460,6 +465,11 @@ public static class StateCodec
             foreach (var seen in saved.LastSeen ?? [])
             {
                 inhabitant.LastSeen[seen.Other] = new SeenAt(seen.Position, seen.Tick);
+            }
+
+            foreach (var started in saved.HabitStarted ?? [])
+            {
+                inhabitant.HabitStarted[new ImprintKey(started.Action, started.AboutKind, started.AboutId, started.TimeOfDay)] = started.Tick;
             }
 
             foreach (var partner in saved.Partners ?? [])

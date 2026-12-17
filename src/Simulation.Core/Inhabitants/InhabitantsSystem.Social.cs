@@ -209,9 +209,12 @@ public sealed partial class InhabitantsSystem
         var (kind, id) = target is not null ? (AboutType, target.TypeId) : listener is not null ? (AboutInhabitant, listener.Id) : (string.Empty, string.Empty);
         var key = new ImprintKey(activity.Action, kind, id, world.Now.Phase.ToString().ToLower(CultureInfo.InvariantCulture));
         inhabitant.Imprints[key] = Math.Min(data.FullAt, inhabitant.Imprints.GetValueOrDefault(key) + 1.0);
+        inhabitant.HabitStarted[key] = world.Tick; // A1391 PR4: whether a habit was kept in its time of day
         while (inhabitant.Imprints.Count > data.MaxCounters)
         {
-            inhabitant.Imprints.Remove(inhabitant.Imprints.Where(p => p.Key != key).MinBy(p => p.Value).Key);
+            var weakest = inhabitant.Imprints.Where(p => p.Key != key).MinBy(p => p.Value).Key;
+            inhabitant.Imprints.Remove(weakest);
+            inhabitant.HabitStarted.Remove(weakest);
         }
     }
 
@@ -229,12 +232,125 @@ public sealed partial class InhabitantsSystem
             if (value < data.ForgetBelow)
             {
                 inhabitant.Imprints.Remove(key);
+                inhabitant.HabitStarted.Remove(key);
             }
             else
             {
                 inhabitant.Imprints[key] = value;
             }
         }
+    }
+
+    /// <summary>Event: the time of day of a habit passed without it (A1391 PR4, B9 R12).</summary>
+    public const string HabitMissed = "habit_missed";
+
+    /// <summary>
+    /// A1391 PR4 (B9 R12): a habit raises the routine's weight of its action at its time of day - its own imprinting, no
+    /// habit is given (B4a R6): each option that fits one of the inhabitant's habits of the time of day now (the action and
+    /// what it is about) weighs 1 + habit_weight x the habit's strength. Without habit_weight nothing changes.
+    /// </summary>
+    internal void WeighHabits(World world, Inhabitant inhabitant, List<Behaviour.Candidate> options)
+    {
+        if (Knowledge is not { Imprinting.HabitWeight: > 0 } knowledge || inhabitant.Imprints.Count == 0)
+        {
+            return;
+        }
+
+        var now = world.Now.Phase.ToString().ToLower(CultureInfo.InvariantCulture);
+        var habits = Habits(knowledge, inhabitant).Where(h => h.Key.TimeOfDay == now).ToList();
+        if (habits.Count == 0)
+        {
+            return;
+        }
+
+        // A habit draws to its action once in its time of day: kept already in this one, it weighs as usual (no loop).
+        var start = PhaseStart(world);
+        habits.RemoveAll(h => inhabitant.HabitStarted.GetValueOrDefault(h.Key, -1) >= start);
+        if (habits.Count == 0)
+        {
+            return;
+        }
+
+        var weight = knowledge.Imprinting!.HabitWeight!.Value;
+        for (var i = 0; i < options.Count; i++)
+        {
+            var o = options[i];
+            foreach (var (key, strength) in habits)
+            {
+                if (key.Action == o.Action && Fits(key, o.TargetId))
+                {
+                    options[i] = o with { Score = o.Score * (1 + (weight * strength)) };
+                    break;
+                }
+            }
+        }
+
+        bool Fits(ImprintKey key, string? targetId) => key.AboutKind switch
+        {
+            AboutType => targetId is not null && _objects.TryGet(targetId, out var thing) && thing.TypeId == key.AboutId,
+            AboutInhabitant => targetId == key.AboutId,
+            _ => targetId is null,
+        };
+    }
+
+    /// <summary>
+    /// A1391 PR4 (B9 R12): when a time of day ends, a habit of it that the inhabitant did not start in it is missed - an event
+    /// (a deviation, R12). The time of day's start is read from the calendar, so a loaded world asks the same.
+    /// </summary>
+    private void HabitsMissed(World world)
+    {
+        if (Knowledge is not { Imprinting.HabitWeight: > 0 } knowledge || world.Tick == 0)
+        {
+            return;
+        }
+
+        var before = world.Calendar.At(world.Tick - 1).Phase;
+        if (before == world.Now.Phase)
+        {
+            return;
+        }
+
+        var start = PhaseStart(world, world.Tick - 1);
+
+        var ended = before.ToString().ToLower(CultureInfo.InvariantCulture);
+        foreach (var inhabitant in _ordered)
+        {
+            foreach (var (key, _) in Habits(knowledge, inhabitant))
+            {
+                if (key.TimeOfDay == ended && inhabitant.HabitStarted.GetValueOrDefault(key, -1) < start)
+                {
+                    Report(new WorldEvent(HabitMissed, world.Tick, inhabitant.Id, key.Action, key.AboutId.Length > 0 ? key.AboutId : null) { Detail = ended });
+                }
+            }
+        }
+    }
+
+    // The first tick of the time of day the given tick lies in, read from the calendar (so a loaded world finds the same);
+    // the one of the current tick is kept for its tick (not state, found again from the clock).
+    private long _phaseStartTick = -1;
+    private long _phaseStart;
+
+    private long PhaseStart(World world, long? at = null)
+    {
+        var tick = at ?? world.Tick;
+        if (at is null && _phaseStartTick == tick)
+        {
+            return _phaseStart;
+        }
+
+        var phase = world.Calendar.At(tick).Phase;
+        var start = tick;
+        for (var steps = 0; start > 0 && steps < world.Calendar.TicksPerDay && world.Calendar.At(start - 1).Phase == phase; steps++)
+        {
+            start--;
+        }
+
+        if (at is null)
+        {
+            (_phaseStartTick, _phaseStart) = (tick, start);
+        }
+
+        return start;
     }
 
     /// <summary>

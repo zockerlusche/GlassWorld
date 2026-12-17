@@ -2579,6 +2579,10 @@
       "text": "Name gelernt"
     },
     {
+      "key": "vocab.event.habit_missed",
+      "text": "Gewohnheit ausgelassen"
+    },
+    {
       "key": "vocab.event.first_meeting",
       "text": "Erste Begegnung"
     },
