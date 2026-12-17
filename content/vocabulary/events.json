@@ -55,6 +55,14 @@
       "description": "An inhabitant now knows another inhabitant's own name (W1698): actor = the learner, target = the one whose name it learned."
     },
     {
+      "id": "grief_began",
+      "description": "A1392 PR3 (R17): one left behind began to grieve - it saw the death, the body or the grave. Inhabitant = who grieves, detail = for whom."
+    },
+    {
+      "id": "grief_eased",
+      "description": "A1392 PR3 (R17): grief has eased over the days. Inhabitant = who grieved, detail = for whom."
+    },
+    {
       "id": "woke_none",
       "description": "A1392 PR2 (R16): someone tried to wake a body - the world does not answer. Inhabitant = who tried, target = the body, detail = the one who died."
     },

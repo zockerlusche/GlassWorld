@@ -84,6 +84,13 @@ namespace GlassWorld.Contracts
         public double? BuryReachM { get; set; } = default!;
 
         /// <summary>
+        /// A1392 PR3 (R17): grief - a state of its own for each one left behind who knew the dead, from the relationship; it begins when one sees the death, the body or the grave, keeps sadness up, lowers the will to live for a while but never into the range that ends a life (no death from grief alone), eases by the day and by visiting the grave. Omitted = no grief.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("grief")]
+        public Grief2? Grief { get; set; } = default!;
+
+        /// <summary>
         /// Game days after which a body nobody tended fades away gently (R16).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("body_fades_after_days")]
@@ -118,6 +125,60 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("grave")]
         public System.Collections.Generic.ICollection<string> Grave { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Grief2
+    {
+
+        /// <summary>
+        /// Strength by the family relation (family view: partner, parent, child, sibling ...); the strongest of relation and affection counts.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("by_relation")]
+        public System.Collections.Generic.IDictionary<string, double> ByRelation { get; set; } = new System.Collections.Generic.Dictionary<string, double>();
+
+        /// <summary>
+        /// Strength per affection towards the dead (0..1).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("by_affection")]
+        public double ByAffection { get; set; } = default!;
+
+        /// <summary>
+        /// How much grief eases per game day (slower than a mood).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("decay_per_day")]
+        public double DecayPerDay { get; set; } = default!;
+
+        /// <summary>
+        /// Sadness is kept at least at strength x this while grieving.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("sadness_floor")]
+        public double SadnessFloor { get; set; } = default!;
+
+        /// <summary>
+        /// How much grief lowers the will to live per day, at strength 1.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("will_per_day")]
+        public double WillPerDay { get; set; } = default!;
+
+        /// <summary>
+        /// Grief never lowers the will to live below the model's fading_below plus this (B2472: no death from grief).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("will_margin")]
+        public double WillMargin { get; set; } = default!;
+
+        /// <summary>
+        /// How much a visit to the grave eases the grief for the one who lies there.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("visit_relief")]
+        public double VisitRelief { get; set; } = default!;
+
+        /// <summary>
+        /// Below this strength the grief has eased (grief_eased).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("ends_below")]
+        public double EndsBelow { get; set; } = default!;
 
     }
 }

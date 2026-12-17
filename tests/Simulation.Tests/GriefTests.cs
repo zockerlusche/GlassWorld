@@ -1,0 +1,205 @@
+using System.Text.Json.Nodes;
+using GlassWorld.Contracts;
+using GlassWorld.Contracts.Validation;
+using GlassWorld.Simulation.Data;
+using GlassWorld.Simulation.Decisions;
+using GlassWorld.Simulation.Inhabitants;
+using GlassWorld.Simulation.Objects;
+using GlassWorld.Simulation.State;
+
+namespace GlassWorld.Simulation.Tests;
+
+/// <summary>
+/// A1392 PR3 (B9 R17, GWTL #51595): grief is a state of its own for each one left behind who knew the dead - as strong as the
+/// relationship was, slower than a mood; it begins by seeing the death, the body or the grave; it keeps sadness up and lowers
+/// the will to live for a while but never into the range that ends a life (no death from grief); visiting the grave eases it.
+/// The first farewell is kept as it happened.
+/// </summary>
+public sealed class GriefTests : IDisposable
+{
+    private const string Body = "test_body";
+    private const string Grave = "test_grave";
+    private static readonly Lazy<string> Content = new(CopyContentWithRemains);
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "gw-grief-" + Guid.NewGuid().ToString("N"));
+
+    public GriefTests() => Directory.CreateDirectory(_directory);
+
+    public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    [Fact]
+    public void APartnerWhoSawItGrievesAsTheRelationSaysAndNeverDiesOfIt()
+    {
+        var (host, dead, partner, _) = Died(partners: true, far: false);
+        var grief = host.Content.Death!.Grief!;
+        Assert.Equal(grief.ByRelation["partner"], host.LifeEnd!.GriefOf(partner.Id, dead), 2);
+        var floor = host.Content.InhabitantModel.WillToLive.FadingBelow + grief.WillMargin;
+
+        // Long grief, needs kept met: sadness stays up, the will sinks to the line and no further; the partner lives on.
+        for (var day = 0; day < 20; day++)
+        {
+            Assert.True(partner.Moods["sadness"] >= (host.LifeEnd.GriefOf(partner.Id, dead) * grief.SadnessFloor) - 0.02 || host.LifeEnd.GriefOf(partner.Id, dead) == 0);
+            Live(host, partner, host.World.Calendar.TicksPerDay);
+            Assert.True(partner.WillToLive >= floor - 1e-9, $"day {day}: will {partner.WillToLive} below {floor}");
+        }
+
+        Assert.True(host.Inhabitants.TryGet(partner.Id, out _), "nobody dies of grief alone");
+        Assert.False(host.Inhabitants.IsFading(partner));
+    }
+
+    [Fact]
+    public void OneFarAwayGrievesOnlyWhenItSeesTheBodyAndAStrangerNever()
+    {
+        var (host, dead, far, body) = Died(partners: false, far: true);
+        var stranger = host.Inhabitants.All.Single(i => i.Id == "inh-000003");
+        Assert.Equal(0, host.LifeEnd!.GriefOf(far.Id, dead));
+        Assert.Contains(host.LifeEnd.Grief, g => g.Who == far.Id && g.Since is null);
+
+        far.Position = new Position(body.Position.X + 1, body.Position.Z);
+        stranger.Position = new Position(body.Position.X - 1, body.Position.Z);
+        Live(host, far, host.World.Calendar.Settings.TicksPerHour + 1);
+        Assert.True(host.LifeEnd.GriefOf(far.Id, dead) > 0, "seeing the body brings the grief");
+        Assert.DoesNotContain(host.LifeEnd.Grief, g => g.Who == stranger.Id);
+    }
+
+    [Fact]
+    public void GriefEasesByTheDayAndAVisitToTheGraveEasesItMore()
+    {
+        var (host, dead, partner, body) = Died(partners: true, far: false);
+        var grief = host.Content.Death!.Grief!;
+        var eased = new List<WorldEvent>();
+        host.Inhabitants.Reported += e => eased.AddRange(e.Kind == LifeEndSystem.GriefEased ? [e] : []);
+        var start = host.LifeEnd!.GriefOf(partner.Id, dead);
+        Live(host, partner, host.World.Calendar.TicksPerDay);
+        var dayLater = host.LifeEnd.GriefOf(partner.Id, dead);
+        Assert.Equal(start - grief.DecayPerDay, dayLater, 3);
+
+        host.Objects.Spawn(host.Content.Death.BuryNeeds!, new Position(body.Position.X + 1, body.Position.Z));
+        Do(host, partner, "bury", body);
+        var grave = Assert.Single(host.Objects.All, o => o.TypeId == Grave);
+        var before = host.LifeEnd.GriefOf(partner.Id, dead);
+        Do(host, partner, "visit_grave", grave);
+        Assert.True(host.LifeEnd.GriefOf(partner.Id, dead) <= before - grief.VisitRelief + 1e-6);
+
+        // The first farewell as it happened.
+        Assert.Equal(["bury", "visit_grave"], host.LifeEnd.FirstFarewell.Select(f => f.Action));
+        Assert.All(host.LifeEnd.FirstFarewell, f => Assert.Equal(partner.Id, f.Actor));
+
+        Live(host, partner, (long)Math.Ceiling(1.0 / grief.DecayPerDay) * host.World.Calendar.TicksPerDay);
+        Assert.Equal(0, host.LifeEnd.GriefOf(partner.Id, dead));
+        Assert.Contains(eased, e => e.InhabitantId == partner.Id && e.Detail == dead);
+
+        // Saved and hashed with the rest.
+        var path = Path.Combine(_directory, "grief.db");
+        SaveGameStore.Save(path, StateCodec.Capture(host));
+        var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(Content.Value, "decider", "settings.json")));
+        var loaded = StateCodec.Restore(new SimulationHostFactory(host.Content, settings, new MockDecisionPort(), "de"), SaveGameStore.Load(path));
+        Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+        Assert.Equal(2, loaded.LifeEnd!.FirstFarewell.Count);
+    }
+
+    // Runs on with the one left behind kept fed and rested (its needs met): only grief acts on its will.
+    private static void Live(SimulationHost host, Inhabitant who, long ticks)
+    {
+        for (var t = 0; t < ticks; t++)
+        {
+            foreach (var need in who.Needs.Keys.ToList())
+            {
+                who.Needs[need] = 1.0;
+            }
+
+            host.World.Step();
+        }
+    }
+
+    private static void Do(SimulationHost host, Inhabitant who, string action, WorldObject thing)
+    {
+        who.Position = new Position(thing.Position.X + 0.5, thing.Position.Z);
+        who.Activity = new Activity(action, thing.Id, who.Position, 1);
+        host.World.Step();
+        host.World.Step();
+    }
+
+    // Three adults: the first fades until it dies; the second knew it (as partner, or as a friend far away); the third is a stranger.
+    private static (SimulationHost Host, string DeadId, Inhabitant Left, WorldObject Body) Died(bool partners, bool far)
+    {
+        var host = SimulationHost.CreateEmpty(Content.Value, 5, new SilentPort(), "de");
+        var model = host.Content.InhabitantModel;
+        for (var i = 1; i <= 3; i++)
+        {
+            host.Inhabitants.Add(new Inhabitant($"inh-00000{i}", i == 1 ? "female" : "male", 25, new Position(i == 2 && far ? 500 : i * 3, i == 3 ? 400 : 0), model.Needs.ToDictionary(n => n.Id, _ => 1.0, StringComparer.Ordinal),
+                model.Moods.ToDictionary(m => m.Id, m => m.Baseline, StringComparer.Ordinal),
+                model.Start.Traits.ToDictionary(t => t.Id, t => (t.Min + t.Max) / 2, StringComparer.Ordinal), 1.0));
+        }
+
+        var a = host.Inhabitants.All.First();
+        var b = host.Inhabitants.All.Single(i => i.Id == "inh-000002");
+        foreach (var who in host.Inhabitants.All)
+        {
+            who.LifeStage = "adult";
+        }
+
+        b.Relationships.Set(a.Id, new Relation(0.6, 0.6, 0.5));
+        a.Relationships.Set(b.Id, new Relation(0.6, 0.6, 0.5));
+        if (partners)
+        {
+            a.Partners.Add(b.Id);
+            b.Partners.Add(a.Id);
+        }
+
+        var ticks = (long)Math.Ceiling((host.LifeEnd!.DaysUntilDeath(a, host.World.Tick) * host.World.Calendar.TicksPerDay) + (2 * host.World.Calendar.Settings.TicksPerHour));
+        for (var t = 0; t < ticks && host.Inhabitants.TryGet(a.Id, out _); t++)
+        {
+            a.WillToLive = 0.05;
+            foreach (var other in host.Inhabitants.All.Where(i => i.Id != a.Id))
+            {
+                other.WillToLive = 1.0;
+                foreach (var need in other.Needs.Keys.ToList())
+                {
+                    other.Needs[need] = 1.0;
+                }
+            }
+
+            host.World.Step();
+        }
+
+        Assert.False(host.Inhabitants.TryGet(a.Id, out _));
+        return (host, a.Id, b, Assert.Single(host.Objects.All, o => o.TypeId == Body));
+    }
+
+    // The shipped content with a body and a grave type of the test (no properties) named in the death data.
+    private static string CopyContentWithRemains()
+    {
+        var source = Path.Combine(TestData.Root, "content");
+        var target = Path.Combine(Path.GetTempPath(), "glassworld-grief-content-" + Path.GetRandomFileName());
+        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        {
+            var to = Path.Combine(target, Path.GetRelativePath(source, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            File.Copy(file, to);
+        }
+
+        var catalogPath = Path.Combine(target, "objects", "start-catalog.json");
+        var catalog = JsonNode.Parse(File.ReadAllText(catalogPath))!.AsObject();
+        foreach (var id in new[] { Body, Grave })
+        {
+            catalog["types"]!.AsArray().Add(new JsonObject { ["id"] = id, ["description"] = "A test type (A1392).", ["properties"] = new JsonArray(), ["params"] = new JsonObject { ["weight_kg"] = 60 } });
+        }
+
+        File.WriteAllText(catalogPath, catalog.ToJsonString());
+        var deathPath = Path.Combine(target, "life", "death.json");
+        var death = JsonNode.Parse(File.ReadAllText(deathPath))!.AsObject();
+        death["body_type"] = Body;
+        death["grave_type"] = Grave;
+        File.WriteAllText(deathPath, death.ToJsonString());
+        return target;
+    }
+
+    private sealed class SilentPort : IDecisionPort
+    {
+        public void Send(string requestId, string requestJson)
+        {
+        }
+
+        public IReadOnlyList<PortMessage> Receive(long tick) => [];
+    }
+}
