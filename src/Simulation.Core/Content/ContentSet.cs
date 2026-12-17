@@ -399,9 +399,7 @@ public sealed class ContentSet
                 : null,
             Body = LoadBody(contentDirectory, vocabularies),
             Aging = LoadAging(contentDirectory, vocabularies),
-            Death = File.Exists(Path.Combine(contentDirectory, "life", "death.json"))
-                ? ContractSerializer.Deserialize<LifeDeath>(File.ReadAllText(Path.Combine(contentDirectory, "life", "death.json")))
-                : null,
+            Death = LoadDeath(contentDirectory, vocabularies),
             Digging = LoadDigging(contentDirectory, objects, vocabularies, worldGen.Presets.Values.SelectMany(p => p.Underground.SoilRules.Select(r => r.Soil).Append(p.Underground.FallbackSoil)).ToHashSet(StringComparer.Ordinal)),
             Durability = File.Exists(Path.Combine(contentDirectory, "durability", "settings.json"))
                 ? ContractSerializer.Deserialize<DurabilitySettings>(File.ReadAllText(Path.Combine(contentDirectory, "durability", "settings.json")))
@@ -1145,6 +1143,34 @@ public sealed class ContentSet
         {
             throw new InvalidDataException("Invention settings: " + string.Join("; ", problems) + ".");
         }
+    }
+
+    /// <summary>
+    /// A1392: the death rule (content/life/death.json), if the file exists - its stages and remains actions are in the
+    /// vocabulary, and a remains action takes a thing as target (it is done at a body or a grave).
+    /// </summary>
+    private static LifeDeath? LoadDeath(string contentDirectory, Dictionary<VocabularyKind, Vocabulary> vocabularies)
+    {
+        var path = Path.Combine(contentDirectory, "life", "death.json");
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var death = ContractSerializer.Deserialize<LifeDeath>(File.ReadAllText(path));
+        var stages = Ids(vocabularies, VocabularyKind.Life_stage);
+        var objectActions = vocabularies.TryGetValue(VocabularyKind.Action, out var actions)
+            ? actions.Entries.Where(e => e.Target == VocabularyEntryTarget.Object).Select(e => e.Id).ToHashSet(StringComparer.Ordinal)
+            : [];
+        var problems = death.NeverStages.Where(s => !stages.Contains(s)).Select(s => $"unknown life stage '{s}'")
+            .Concat((death.RemainsActions is { } r ? r.Body.Concat(r.Grave) : []).Where(a => !objectActions.Contains(a)).Select(a => $"remains action '{a}' is no action on a thing"))
+            .ToList();
+        if (problems.Count > 0)
+        {
+            throw new InvalidDataException("Death data: " + string.Join("; ", problems) + ".");
+        }
+
+        return death;
     }
 
     /// <summary>The body data (B5-11/B5-12), if the file exists: the feelings of felt_places are in the vocabulary felt.</summary>

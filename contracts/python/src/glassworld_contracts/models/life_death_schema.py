@@ -18,6 +18,18 @@ class Age(BaseModel):
     will_per_day: float = Field(..., ge=0.0, le=1.0)
 
 
+class RemainsActions(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    body: list[common_schema.VocabId] = Field(
+        ..., description='The actions at a body.', max_length=8
+    )
+    grave: list[common_schema.VocabId] = Field(
+        ..., description='The actions at a grave.', max_length=8
+    )
+
+
 class LifeDeath(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -52,6 +64,22 @@ class LifeDeath(BaseModel):
         description='The object type a body becomes when it is buried (A1392 PR2): a place with a memory, it stays (look by GW3); omitted = no burying yet.',
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    remains_actions: RemainsActions | None = Field(
+        None,
+        description='A1392 PR2 (B2472): the only actions that may take a body or a grave (body_type, grave_type) as target - offered only on them, and every other action is refused on them when offered, answered and carried out. Nothing else in the world touches them.',
+    )
+    bury_needs: str | None = Field(
+        None,
+        description='A1392 PR2: the object type that must lie within reach of a body for burying it (a pit dug with hands or a tool, the digging data) - it is filled by the burying.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    bury_reach_m: float | None = Field(
+        None,
+        description='A1392 PR2: how near the pit must be to the body.',
+        ge=0.0,
+        le=20.0,
     )
     body_fades_after_days: int = Field(
         ...,

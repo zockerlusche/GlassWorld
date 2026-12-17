@@ -10,9 +10,15 @@ public sealed record SavedDeath(string Id, string? Name, long Tick, string Cause
 /// <summary>A1392 PR1: the life end system's saved state - since when each one has been fading without a break, and the dead.</summary>
 public sealed record LifeEndState(IReadOnlyDictionary<string, long> FadingSince, IReadOnlyList<SavedDeath> Dead)
 {
-    /// <summary>The resting bodies (thing id) and the tick each fades away; null without any.</summary>
-    public IReadOnlyDictionary<string, long>? Bodies { get; init; }
+    /// <summary>A1392 PR2: the bodies and graves in the world; null without any.</summary>
+    public IReadOnlyList<SavedRemains>? Remains { get; init; }
 }
+
+/// <summary>
+/// A1392 PR2: a body or a grave - the thing, who it was, when an untended body fades (null: a grave, it stays), whether it is
+/// covered and how many stones mark it.
+/// </summary>
+public sealed record SavedRemains(string Thing, string Who, string? Name, long? FadesAt, bool Covered, int Stones);
 
 /// <summary>
 /// A1392 PR1 (B9 R15, Leitbild): the ONE place in the core where a life ends - nowhere else. Exactly two ways, both gentle and
@@ -33,6 +39,39 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
     /// <summary>Cause: old age.</summary>
     public const string Age = "age";
 
+    /// <summary>A1392 PR2: event - someone tried to wake a body; the world does not answer (inhabitant, target = the body, detail = who).</summary>
+    public const string WokeNone = "woke_none";
+
+    /// <summary>A1392 PR2: event - a body was covered (target = the body, detail = who).</summary>
+    public const string Covered = "covered";
+
+    /// <summary>A1392 PR2: event - a body was buried and is a grave now (target = the grave, detail = who).</summary>
+    public const string Buried = "buried";
+
+    /// <summary>A1392 PR2: event - a stone was set at a grave (target = the grave, detail = who).</summary>
+    public const string StoneSet = "stone_set";
+
+    /// <summary>A1392 PR2: event - an untended body faded away gently (target = the body that was, detail = who).</summary>
+    public const string Faded = "body_faded";
+
+    /// <summary>A1392 PR2: detail of a cancelled or refused action - its target is a body or a grave, which only the remains actions may touch.</summary>
+    public const string RemainsProtected = "remains_protected";
+
+    /// <summary>A1392 PR2: the action whose doing the world does not answer (waking a body).</summary>
+    public const string Wake = "wake";
+
+    /// <summary>A1392 PR2: the action that covers a body.</summary>
+    public const string Cover = "cover";
+
+    /// <summary>A1392 PR2: the action that makes a body a grave.</summary>
+    public const string Bury = "bury";
+
+    /// <summary>A1392 PR2: the action that marks a grave with a stone.</summary>
+    public const string SetStone = "set_stone";
+
+    /// <summary>A1392 PR2: detail of a cancelled bury - no pit near the body.</summary>
+    public const string NoPit = "no_pit";
+
     private readonly LifeDeath _data;
     private readonly InhabitantsSystem _inhabitants;
     private readonly AgingSystem? _aging;
@@ -41,8 +80,8 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
     private readonly SortedDictionary<string, long> _fadingSince = new(StringComparer.Ordinal);
     private readonly List<SavedDeath> _dead = [];
 
-    // The resting bodies and the tick each fades away.
-    private readonly SortedDictionary<string, long> _bodies = new(StringComparer.Ordinal);
+    // A1392 PR2: the bodies and graves, by thing id.
+    private readonly SortedDictionary<string, SavedRemains> _remains = new(StringComparer.Ordinal);
 
     /// <summary>Creates the system from the death data.</summary>
     public LifeEndSystem(LifeDeath data, InhabitantsSystem inhabitants, AgingSystem? aging, long ticksPerHour, long ticksPerDay)
@@ -58,7 +97,7 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
     public string Name => "life_end";
 
     /// <inheritdoc/>
-    public bool HasState => _fadingSince.Count > 0 || _dead.Count > 0 || _bodies.Count > 0;
+    public bool HasState => _fadingSince.Count > 0 || _dead.Count > 0 || _remains.Count > 0;
 
     /// <summary>Called when someone died, after the event and before the inhabitant leaves the world (the host drops its questions, partners ...).</summary>
     public Action<World, Inhabitant>? Leaving { get; set; }
@@ -68,6 +107,34 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
 
     /// <summary>Takes a thing away (a body that faded); set by the host.</summary>
     public Action<string>? TakeAway { get; set; }
+
+    /// <summary>A1392 PR2: the things near a place within a distance; set by the host.</summary>
+    public Func<Position, double, IEnumerable<WorldObject>>? Near { get; set; }
+
+    /// <summary>A1392 PR2: the bodies and graves in the world.</summary>
+    public IReadOnlyCollection<SavedRemains> Remains => _remains.Values;
+
+    /// <summary>A1392 PR2 (B2472): whether a thing is a body or a grave - by its type (the data's body_type and grave_type).</summary>
+    public bool IsRemains(WorldObject? thing) =>
+        thing is not null && ((_data.BodyType is { } body && thing.TypeId == body) || (_data.GraveType is { } grave && thing.TypeId == grave));
+
+    /// <summary>
+    /// A1392 PR2 (B2472): whether an action may take a thing as target as far as the dead are concerned - on a body or a grave
+    /// only the data's remains actions, and those only there (the core's rule, at the offer, the answer and the doing).
+    /// </summary>
+    public bool Allows(string action, WorldObject? thing)
+    {
+        if (!IsRemains(thing))
+        {
+            return thing is null || !IsRemainsAction(action);
+        }
+
+        var atGrave = _data.GraveType is { } grave && thing!.TypeId == grave;
+        return (atGrave ? _data.RemainsActions?.Grave : _data.RemainsActions?.Body)?.Contains(action) == true;
+    }
+
+    /// <summary>A1392 PR2: whether an action is one of the remains actions (offered at a body or grave without a need of its own).</summary>
+    public bool IsRemainsAction(string action) => _data.RemainsActions is { } r && (r.Body.Contains(action) || r.Grave.Contains(action));
 
     /// <summary>The ones who died, in order.</summary>
     public IReadOnlyList<SavedDeath> Dead => _dead;
@@ -140,31 +207,31 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
             hasher.Write(d.Id).Write(d.Name ?? string.Empty).Write(d.Tick).Write(d.Cause);
         }
 
-        hasher.Write(_bodies.Count);
-        foreach (var (thing, until) in _bodies)
+        hasher.Write(_remains.Count);
+        foreach (var r in _remains.Values)
         {
-            hasher.Write(thing).Write(until);
+            hasher.Write(r.Thing).Write(r.Who).Write(r.Name ?? string.Empty).Write(r.FadesAt ?? -1).Write(r.Covered).Write(r.Stones);
         }
     }
 
     /// <summary>The state to save.</summary>
-    public LifeEndState Capture() => new(new SortedDictionary<string, long>(_fadingSince, StringComparer.Ordinal), [.. _dead]) { Bodies = _bodies.Count > 0 ? new SortedDictionary<string, long>(_bodies, StringComparer.Ordinal) : null };
+    public LifeEndState Capture() => new(new SortedDictionary<string, long>(_fadingSince, StringComparer.Ordinal), [.. _dead]) { Remains = _remains.Count > 0 ? [.. _remains.Values] : null };
 
     /// <summary>Restores a saved state (null: none).</summary>
     public void Restore(LifeEndState? state)
     {
         _fadingSince.Clear();
         _dead.Clear();
-        _bodies.Clear();
+        _remains.Clear();
         foreach (var (id, since) in state?.FadingSince ?? new Dictionary<string, long>())
         {
             _fadingSince[id] = since;
         }
 
         _dead.AddRange(state?.Dead ?? []);
-        foreach (var (thing, until) in state?.Bodies ?? new Dictionary<string, long>())
+        foreach (var r in state?.Remains ?? [])
         {
-            _bodies[thing] = until;
+            _remains[r.Thing] = r;
         }
     }
 
@@ -180,19 +247,76 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
         _fadingSince.Remove(who.Id);
         if (_data.BodyType is { } body && LayDown?.Invoke(body, who.Position) is { } laid)
         {
-            _bodies[laid.Id] = world.Tick + ((long)_data.BodyFadesAfterDays * _ticksPerDay);
+            _remains[laid.Id] = new SavedRemains(laid.Id, who.Id, who.Name, world.Tick + FadeTicks, Covered: false, Stones: 0);
         }
 
         Leaving?.Invoke(world, who);
         _inhabitants.RemoveDeceased(who.Id);
     }
 
+    private long FadeTicks => (long)_data.BodyFadesAfterDays * _ticksPerDay;
+
+    /// <summary>
+    /// A1392 PR2: a remains action was carried out - the world answers only as the data say: waking brings no answer (it is
+    /// noticed), covering covers (and the body counts as tended: its fading starts anew), burying needs a pit near and makes
+    /// the body a grave (which stays), a stone marks a grave. Visiting changes nothing here (grief: PR3).
+    /// </summary>
+    public void Done(World world, string inhabitantId, string action, WorldObject thing)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(thing);
+        if (!_remains.TryGetValue(thing.Id, out var r))
+        {
+            return;
+        }
+
+        switch (action)
+        {
+            case Wake:
+                _inhabitants.Report(new WorldEvent(WokeNone, world.Tick, inhabitantId, action, thing.Id) { Detail = r.Who, TargetType = thing.TypeId });
+                break;
+            case Cover:
+                _remains[thing.Id] = r with { Covered = true, FadesAt = world.Tick + FadeTicks };
+                _inhabitants.Report(new WorldEvent(Covered, world.Tick, inhabitantId, action, thing.Id) { Detail = r.Who, TargetType = thing.TypeId });
+                break;
+            case Bury when _data.GraveType is { } graveType:
+                var pit = _data.BuryNeeds is { } needs
+                    ? Near?.Invoke(thing.Position, _data.BuryReachM ?? 0).FirstOrDefault(o => o.TypeId == needs)
+                    : null;
+                if (_data.BuryNeeds is not null && pit is null)
+                {
+                    _inhabitants.Report(new WorldEvent(InhabitantsSystem.ActionCancelled, world.Tick, inhabitantId, action, thing.Id) { Detail = NoPit });
+                    break;
+                }
+
+                if (pit is not null)
+                {
+                    TakeAway?.Invoke(pit.Id);
+                }
+
+                _remains.Remove(thing.Id);
+                TakeAway?.Invoke(thing.Id);
+                if (LayDown?.Invoke(graveType, thing.Position) is { } grave)
+                {
+                    _remains[grave.Id] = r with { Thing = grave.Id, FadesAt = null };
+                    _inhabitants.Report(new WorldEvent(Buried, world.Tick, inhabitantId, action, grave.Id) { Detail = r.Who, TargetType = graveType });
+                }
+
+                break;
+            case SetStone:
+                _remains[thing.Id] = r with { Stones = r.Stones + 1 };
+                _inhabitants.Report(new WorldEvent(StoneSet, world.Tick, inhabitantId, action, thing.Id) { Detail = r.Who, TargetType = thing.TypeId });
+                break;
+        }
+    }
+
     private void FadeBodies(World world)
     {
-        foreach (var (thing, until) in _bodies.Where(b => world.Tick >= b.Value).ToList())
+        foreach (var r in _remains.Values.Where(b => b.FadesAt is { } at && world.Tick >= at).ToList())
         {
-            _bodies.Remove(thing);
-            TakeAway?.Invoke(thing);
+            _remains.Remove(r.Thing);
+            TakeAway?.Invoke(r.Thing);
+            _inhabitants.Report(new WorldEvent(Faded, world.Tick, r.Who, null, r.Thing) { Detail = r.Who });
         }
     }
 }
