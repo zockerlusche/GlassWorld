@@ -56,7 +56,7 @@
     { "id": "bury", "reserved": true, "description": "Lay another inhabitant who does not move any more into the ground.", "target": "inhabitant" },
     { "id": "set_stone", "reserved": true, "description": "Set something upright in the ground as a mark.", "target": "none" },
     { "id": "visit_grave", "reserved": true, "description": "Go to a place where someone lies in the ground and stay there.", "target": "none" },
-    { "id": "name_person", "reserved": true, "spoken": true, "description": "Give another inhabitant a name.", "target": "inhabitant" },
+    { "id": "name_person", "no_invention": true, "spoken": true, "description": "Give one's own child a name.", "target": "inhabitant" },
     { "id": "perform_custom", "reserved": true, "description": "Do what one does the same way at the same time as before.", "target": "none" },
     { "id": "found_settlement", "reserved": true, "description": "Stay at a new place for good with others.", "target": "none" },
     { "id": "sail", "reserved": true, "description": "Travel to a far shore.", "target": "none" },

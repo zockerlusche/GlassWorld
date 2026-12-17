@@ -78,6 +78,12 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
     /// <summary>A1390 PR4: the action that looks after a baby or a small child.</summary>
     public const string Care = "care";
 
+    /// <summary>A1391 PR3 (B9 R11): the action that names one's own child.</summary>
+    public const string NamePerson = "name_person";
+
+    /// <summary>A1391 PR3: event - an inhabitant was given a name (inhabitant = who named, target = who was named, detail = the name).</summary>
+    public const string Named = "named";
+
     private const string Proposal = DecisionsSystem.PartnershipProposed;
     private const string ChildWish = DecisionsSystem.ChildWished;
 
@@ -113,7 +119,8 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         _decisions.ProposalOptions = (kind, _, proposer) => kind == ChildWish ? [(AcceptChild, proposer), (DeclineChild, proposer)] : [(Accept, proposer), (Decline, proposer)];
         _decisions.ProposalAnswered = Answered;
         _decisions.FamilyOffers = Offers;
-        _decisions.IsFamilyAction = action => action is Propose or End or Wish or Care;
+        _decisions.IsFamilyAction = action => action is Propose or End or Wish or Care or NamePerson;
+        _decisions.ChildNamed = NameChild;
     }
 
     /// <inheritdoc/>
@@ -148,6 +155,7 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         Wish => MayWishChild(asker, other, _now) && !Pending(ChildWish, asker.Id, other.Id) && !Rests(ChildWish, asker.Id, other.Id, _now),
         End => asker.Partners.Contains(other.Id),
         Care => MayCare(asker, other),
+        NamePerson => other.Name is null && _births.Exists(b => b.Child == other.Id && (b.A == asker.Id || b.B == asker.Id)),
         _ => false,
     };
 
@@ -505,6 +513,40 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// A1391 PR3 (B9 R11): a parent's choice to name its child, with the decider's proposed name. The core's final check: a
+    /// proper name in the shape of the name data, passing the guard (B3096), not the name of a living inhabitant. Passed:
+    /// the child has it, both parents know it, the event named (its causes: the request, the check). Refused: null - the
+    /// child stays unnamed and may be named later.
+    /// </summary>
+    public string? NameChild(World world, Inhabitant parent, Inhabitant child, string? proposed, string requestId, Func<string, bool> guardAllows)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(parent);
+        ArgumentNullException.ThrowIfNull(child);
+        ArgumentNullException.ThrowIfNull(guardAllows);
+        if (proposed?.Trim() is not { Length: > 0 } name || !Content.ContentSet.IsProperName(name) || !guardAllows(name)
+            || _inhabitants.All.Any(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
+        }
+
+        child.Name = name;
+        foreach (var birth in _births.Where(b => b.Child == child.Id))
+        {
+            foreach (var parentId in new[] { birth.A, birth.B })
+            {
+                if (_inhabitants.TryGet(parentId, out var each))
+                {
+                    each.KnownNames.Add(child.Id);
+                }
+            }
+        }
+
+        _inhabitants.Report(new WorldEvent(Named, world.Tick, parent.Id, null, child.Id) { Detail = name, Causes = new EventCauses([requestId], "proper_name") });
+        return name;
     }
 
     private static long NumberOf(string id) =>
