@@ -71,7 +71,7 @@ public sealed class DeathRuleTests : IDisposable
         a.BornTick = host.World.Tick; // a newborn by its age, so the aging keeps the stage
         b.LifeStage = "child";
         b.BornTick = host.World.Tick - (long)Math.Round(7 * host.Aging!.TicksPerYear);
-        var days = host.Content.Death.FadingDaysUntilDeath;
+        var days = (int)Math.Ceiling(host.LifeEnd!.DaysUntilDeath(b, host.World.Tick));
         for (var t = 0; t < (days + 2) * host.World.Calendar.TicksPerDay; t++)
         {
             a.WillToLive = b.WillToLive = 0.05;
@@ -80,6 +80,33 @@ public sealed class DeathRuleTests : IDisposable
 
         Assert.True(host.Inhabitants.TryGet(a.Id, out _), $"nobody dies as a {never}");
         Assert.False(host.Inhabitants.TryGet(b.Id, out _), "a child is under the same rule as everyone (B2484)");
+    }
+
+    [Fact]
+    public void TheOlderTheMoreSensitiveTheSameFadingEndsAnOlderLifeSooner()
+    {
+        // B3098 (Marcel F5765 = A): babies and toddlers never; from then on the days of fading shrink with age (data curve).
+        var (host, a, b) = Two();
+        var year = host.Aging!.TicksPerYear;
+        a.BornTick = host.World.Tick - (long)Math.Round(60.5 * year);
+        b.BornTick = host.World.Tick - (long)Math.Round(20.5 * year);
+        a.LifeStage = b.LifeStage = "adult";
+        Assert.True(host.LifeEnd!.DaysUntilDeath(a, host.World.Tick) < host.LifeEnd.DaysUntilDeath(b, host.World.Tick));
+
+        var died = new List<string>();
+        host.Inhabitants.Reported += e => died.AddRange(e.Kind == LifeEndSystem.Died ? [e.InhabitantId] : []);
+        var limit = (long)Math.Ceiling((host.LifeEnd.DaysUntilDeath(b, host.World.Tick) + 1) * host.World.Calendar.TicksPerDay);
+        for (var t = 0; t < limit && died.Count < 2; t++)
+        {
+            foreach (var who in host.Inhabitants.All)
+            {
+                who.WillToLive = 0.05;
+            }
+
+            host.World.Step();
+        }
+
+        Assert.Equal([a.Id, b.Id], died);
     }
 
     [Fact]

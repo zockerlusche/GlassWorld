@@ -29,7 +29,14 @@ namespace GlassWorld.Contracts
         public int FadingDaysUntilDeath { get; set; } = default!;
 
         /// <summary>
-        /// Life stages (vocabulary life_stage) in which nobody dies; a fading count in them does not run (F5765, until Marcel answers: baby and toddler; never child or youth, B2484).
+        /// B3098 (Marcel F5765: 'the older, the more sensitive'): points [age in life years, factor] for the days of fading that end a life - fading_days_until_death x the factor at the inhabitant's age; linear in between, constant outside. Younger ones last longer, older ones shorter. Omitted = factor 1 for all.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("sensitivity_by_age")]
+        public System.Collections.Generic.ICollection<System.Collections.Generic.ICollection<double>>? SensitivityByAge { get; set; } = default!;
+
+        /// <summary>
+        /// Life stages (vocabulary life_stage) in which nobody dies; a fading count in them does not run (B3098, Marcel F5765 = A: baby and toddler; never child or youth, B2484).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("never_stages")]
         public System.Collections.Generic.ICollection<string> NeverStages { get; set; } = new System.Collections.ObjectModel.Collection<string>();

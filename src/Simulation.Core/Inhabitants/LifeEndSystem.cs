@@ -77,6 +77,7 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
     private readonly AgingSystem? _aging;
     private readonly long _ticksPerHour;
     private readonly long _ticksPerDay;
+    private readonly Behaviour.Curve? _sensitivity;
     private readonly SortedDictionary<string, long> _fadingSince = new(StringComparer.Ordinal);
     private readonly List<SavedDeath> _dead = [];
 
@@ -91,6 +92,7 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
         _aging = aging;
         _ticksPerHour = Math.Max(1, ticksPerHour);
         _ticksPerDay = Math.Max(1, ticksPerDay);
+        _sensitivity = data.SensitivityByAge is { } points ? new Behaviour.Curve(points) : null;
     }
 
     /// <inheritdoc/>
@@ -172,7 +174,7 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
             }
 
             _fadingSince.TryAdd(inhabitant.Id, world.Tick);
-            if (world.Tick - _fadingSince[inhabitant.Id] >= (long)_data.FadingDaysUntilDeath * _ticksPerDay)
+            if (world.Tick - _fadingSince[inhabitant.Id] >= DaysUntilDeath(inhabitant, world.Tick) * _ticksPerDay)
             {
                 dying.Add((inhabitant, old ? Age : Neglect));
             }
@@ -184,6 +186,17 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
         }
 
         FadeBodies(world);
+    }
+
+    /// <summary>
+    /// B3098 (Marcel: 'the older, the more sensitive'): the days of fading without a break that end this inhabitant's life -
+    /// the data's days times the sensitivity curve at its age (without an age or a curve: the data's days).
+    /// </summary>
+    public double DaysUntilDeath(Inhabitant inhabitant, long tick)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        var factor = _sensitivity is { } curve && _aging is not null && inhabitant.BornTick is { } born ? curve.At(_aging.AgeAt(born, tick)) : 1.0;
+        return _data.FadingDaysUntilDeath * factor;
     }
 
     /// <inheritdoc/>
