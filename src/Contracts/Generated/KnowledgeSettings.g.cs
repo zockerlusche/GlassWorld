@@ -859,6 +859,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("meeting")]
         public KnowledgeMeeting? Meeting { get; set; } = default!;
 
+        /// <summary>
+        /// A1391 PR2 (B9 R10): children ask their own questions. An inhabitant in these stages that meets a thing it knows nothing about, with someone familiar to it awake within answer_within_m who believes something about that kind of thing, is answered by that one without the decider - its beliefs, as heard, as sure as it is times the child's trust in it (false beliefs too: the world knows the truth, an inhabitant only believes). Otherwise the question goes to the decider as usual (life_stage and the family in the request). max_open = open questions per child at once. Omitted = children ask like everyone.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("child_questions")]
+        public ChildQuestions? ChildQuestions { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("imprinting")]
         public KnowledgeImprinting? Imprinting { get; set; } = default!;
@@ -1021,6 +1028,21 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("decay_by_days")]
         public System.Collections.Generic.ICollection<System.Collections.Generic.ICollection<double>> DecayByDays { get; set; } = new System.Collections.ObjectModel.Collection<System.Collections.Generic.ICollection<double>>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class ChildQuestions
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("stages")]
+        public System.Collections.Generic.ICollection<string> Stages { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("answer_within_m")]
+        public double AnswerWithinM { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("max_open")]
+        public int MaxOpen { get; set; } = default!;
 
     }
 }
