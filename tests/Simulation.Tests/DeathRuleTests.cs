@@ -1,0 +1,165 @@
+using GlassWorld.Contracts;
+using GlassWorld.Contracts.Validation;
+using GlassWorld.Simulation.Data;
+using GlassWorld.Simulation.Decisions;
+using GlassWorld.Simulation.Inhabitants;
+using GlassWorld.Simulation.Objects;
+using GlassWorld.Simulation.State;
+
+namespace GlassWorld.Simulation.Tests;
+
+/// <summary>
+/// A1392 PR1 (B9 R15, Leitbild): the one death rule of the core. A life ends only after the data's days of fading without a
+/// break (old age leads into the same way), never in the data's never_stages, and never anywhere else in the code. The one
+/// who died leaves the world, its id is never given again, the event died names its cause, and the world goes on.
+/// </summary>
+public sealed class DeathRuleTests : IDisposable
+{
+    private static readonly string ContentDirectory = Path.Combine(TestData.Root, "content");
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "gw-death-" + Guid.NewGuid().ToString("N"));
+
+    public DeathRuleTests() => Directory.CreateDirectory(_directory);
+
+    public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    [Fact]
+    public void AfterTheDataDaysOfFadingWithoutABreakALifeEndsGentlyAndTheWorldGoesOn()
+    {
+        var (host, a, b) = Two();
+        var died = new List<WorldEvent>();
+        host.Inhabitants.Reported += e => died.AddRange(e.Kind == LifeEndSystem.Died ? [e] : []);
+        var days = host.Content.Death!.FadingDaysUntilDeath;
+
+        // One day short: still alive.
+        Fade(host, a, (days * host.World.Calendar.TicksPerDay) - host.World.Calendar.Settings.TicksPerHour);
+        Assert.True(host.Inhabitants.TryGet(a.Id, out _));
+        Assert.Empty(died);
+
+        Fade(host, a, 2 * host.World.Calendar.Settings.TicksPerHour);
+        Assert.False(host.Inhabitants.TryGet(a.Id, out _));
+        var e = Assert.Single(died);
+        Assert.Equal((a.Id, LifeEndSystem.Neglect), (e.InhabitantId, e.Detail));
+        Assert.Equal("fading_days", e.Causes!.Check);
+        Assert.True(host.LifeEnd!.IsDead(a.Id));
+        Assert.DoesNotContain(a.Id, b.Partners);
+
+        // The world goes on with the one left.
+        host.World.Run(host.World.Calendar.TicksPerDay);
+        Assert.True(host.Inhabitants.TryGet(b.Id, out _));
+    }
+
+    [Fact]
+    public void FadingThatEndsStartsTheCountAnew()
+    {
+        var (host, a, _) = Two();
+        var days = host.Content.Death!.FadingDaysUntilDeath;
+        Fade(host, a, (days * host.World.Calendar.TicksPerDay) - (2 * host.World.Calendar.Settings.TicksPerHour));
+        a.WillToLive = 1.0;
+        host.World.Run(2 * host.World.Calendar.Settings.TicksPerHour);
+        Assert.Null(host.LifeEnd!.FadingSince(a.Id));
+
+        Fade(host, a, (days * host.World.Calendar.TicksPerDay) - (2 * host.World.Calendar.Settings.TicksPerHour));
+        Assert.True(host.Inhabitants.TryGet(a.Id, out _), "the count began again");
+    }
+
+    [Fact]
+    public void NobodyInTheNeverStagesDiesButAChildCanAfterLongNeglect()
+    {
+        var (host, a, b) = Two();
+        var never = host.Content.Death!.NeverStages.First();
+        a.LifeStage = never;
+        a.BornTick = host.World.Tick; // a newborn by its age, so the aging keeps the stage
+        b.LifeStage = "child";
+        b.BornTick = host.World.Tick - (long)Math.Round(7 * host.Aging!.TicksPerYear);
+        var days = host.Content.Death.FadingDaysUntilDeath;
+        for (var t = 0; t < (days + 2) * host.World.Calendar.TicksPerDay; t++)
+        {
+            a.WillToLive = b.WillToLive = 0.05;
+            host.World.Step();
+        }
+
+        Assert.True(host.Inhabitants.TryGet(a.Id, out _), $"nobody dies as a {never}");
+        Assert.False(host.Inhabitants.TryGet(b.Id, out _), "a child is under the same rule as everyone (B2484)");
+    }
+
+    [Fact]
+    public void OldAgeLowersTheWillToLiveIntoTheSameWay()
+    {
+        var (host, a, _) = Two();
+        var age = host.Content.Death!.Age!;
+        a.BornTick = host.World.Tick - (long)Math.Round((age.FromYears + 1) * host.Aging!.TicksPerYear);
+        var before = a.WillToLive;
+        host.World.Run(host.World.Calendar.TicksPerDay);
+        Assert.True(a.WillToLive < before, "old age lowers the will to live");
+    }
+
+    [Fact]
+    public void OnlyTheLifeEndSystemTakesAnInhabitantOutOfTheWorld()
+    {
+        // The one place (R15): no other code may end a life - no accident, quarrel or drowning has a path.
+        var src = Path.Combine(TestData.Root, "src");
+        var callers = Directory.GetFiles(src, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Where(f => File.ReadAllText(f).Contains(".RemoveDeceased(", StringComparison.Ordinal))
+            .Select(Path.GetFileName)
+            .ToList();
+        Assert.Equal(["LifeEndSystem.cs"], callers);
+    }
+
+    [Fact]
+    public void TheFadingCountAndTheDeadAreSavedAndHashed()
+    {
+        var (host, a, _) = Two();
+        Fade(host, a, 3 * host.World.Calendar.Settings.TicksPerHour);
+        Assert.NotNull(host.LifeEnd!.FadingSince(a.Id));
+
+        var path = Path.Combine(_directory, "death.db");
+        SaveGameStore.Save(path, StateCodec.Capture(host));
+        var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
+        var loaded = StateCodec.Restore(new SimulationHostFactory(host.Content, settings, new MockDecisionPort(), "de"), SaveGameStore.Load(path));
+        Assert.Equal(host.LifeEnd.FadingSince(a.Id), loaded.LifeEnd!.FadingSince(a.Id));
+        Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+    }
+
+    private static void Fade(SimulationHost host, Inhabitant who, long ticks)
+    {
+        for (var t = 0; t < ticks; t++)
+        {
+            if (host.Inhabitants.TryGet(who.Id, out _))
+            {
+                who.WillToLive = 0.05; // below fading_below
+            }
+
+            host.World.Step();
+        }
+    }
+
+    // Two adult partners in an empty world with a decider that never answers.
+    private static (SimulationHost Host, Inhabitant A, Inhabitant B) Two()
+    {
+        var host = SimulationHost.CreateEmpty(ContentDirectory, 5, new SilentPort(), "de");
+        var model = host.Content.InhabitantModel;
+        for (var i = 1; i <= 2; i++)
+        {
+            host.Inhabitants.Add(new Inhabitant($"inh-00000{i}", i == 1 ? "female" : "male", 25, new Position(i * 3, 0), model.Needs.ToDictionary(n => n.Id, _ => 1.0, StringComparer.Ordinal),
+                model.Moods.ToDictionary(m => m.Id, m => m.Baseline, StringComparer.Ordinal),
+                model.Start.Traits.ToDictionary(t => t.Id, t => (t.Min + t.Max) / 2, StringComparer.Ordinal), 1.0));
+        }
+
+        var a = host.Inhabitants.All.First();
+        var b = host.Inhabitants.All.Last();
+        a.LifeStage = b.LifeStage = "adult";
+        a.Partners.Add(b.Id);
+        b.Partners.Add(a.Id);
+        return (host, a, b);
+    }
+
+    private sealed class SilentPort : IDecisionPort
+    {
+        public void Send(string requestId, string requestJson)
+        {
+        }
+
+        public IReadOnlyList<PortMessage> Receive(long tick) => [];
+    }
+}

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/life-death.schema.json",
+  "title": "LifeDeath",
+  "description": "Data file content/life/death.json (A1392 PR1, B9 R15, Leitbild 'death only rarely, after long neglect, gently'): the one death rule of the core. Exactly two ways: an inhabitant that has been fading (will to live below the model's fading_below) without a break for fading_days_until_death game days; and old age, which lowers the will to live from age.from_years on - into the same fading way. Never in the never_stages, never by an accident, a quarrel, drowning or a single event: no other code ends a life. All numbers are placeholders (B2649); A2795 tests the bounds against them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "fading_days_until_death", "never_stages", "body_fades_after_days"],
+  "properties": {
+    "contract_version": { "$ref": "common.schema.json#/$defs/ContractVersion" },
+    "fading_days_until_death": {
+      "description": "Game days an inhabitant must be fading without a break before it dies (T6); fading that ends starts the count anew.",
+      "type": "integer", "minimum": 1, "maximum": 365
+    },
+    "never_stages": {
+      "description": "Life stages (vocabulary life_stage) in which nobody dies; a fading count in them does not run (F5765, until Marcel answers: baby and toddler; never child or youth, B2484).",
+      "type": "array", "maxItems": 8, "uniqueItems": true,
+      "items": { "$ref": "common.schema.json#/$defs/VocabId" }
+    },
+    "age": {
+      "description": "Old age (T4): from from_years on the will to live sinks by will_per_day, until the fading way ends the life asleep. Omitted = no dying of age (until A1388 brings life expectancy).",
+      "type": "object", "additionalProperties": false, "required": ["from_years", "will_per_day"],
+      "properties": {
+        "from_years": { "type": "integer", "minimum": 1, "maximum": 500 },
+        "will_per_day": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "body_type": {
+      "description": "The object type laid where the inhabitant died - its body, resting, gently (look by GW3); omitted = none.",
+      "$ref": "common.schema.json#/$defs/VocabId"
+    },
+    "grave_type": {
+      "description": "The object type a body becomes when it is buried (A1392 PR2): a place with a memory, it stays (look by GW3); omitted = no burying yet.",
+      "$ref": "common.schema.json#/$defs/VocabId"
+    },
+    "body_fades_after_days": {
+      "description": "Game days after which a body nobody tended fades away gently (R16).",
+      "type": "integer", "minimum": 1, "maximum": 365
+    }
+  }
+}

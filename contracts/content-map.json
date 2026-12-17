@@ -171,8 +171,12 @@
       "schema": "population-settings"
     },
     {
-      "pattern": "life/*.json",
+      "pattern": "life/aging.json",
       "schema": "life-aging"
+    },
+    {
+      "pattern": "life/death.json",
+      "schema": "life-death"
     },
     {
       "pattern": "body/*.json",

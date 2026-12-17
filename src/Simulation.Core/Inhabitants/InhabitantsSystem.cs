@@ -539,6 +539,26 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         _population++;
     }
 
+    /// <summary>
+    /// A1392 PR1 (B9 R15): takes a dead inhabitant out of the world - called by the LifeEndSystem alone, the one place where a
+    /// life ends (a test holds that no other code calls it). Its id is never given again; the others keep what they knew.
+    /// </summary>
+    internal void RemoveDeceased(string id)
+    {
+        if (!_inhabitants.Remove(id, out var gone))
+        {
+            return;
+        }
+
+        _ordered.Remove(gone);
+        for (var i = 0; i < _ordered.Count; i++)
+        {
+            _ordered[i].Ordinal = i;
+        }
+
+        _population++;
+    }
+
     /// <summary>Routes on the island map (B2 R10); null on worlds without a map, where walking is straight.</summary>
     public Map.IRouteFinder? Routes { get; init; }
 

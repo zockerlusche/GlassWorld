@@ -237,6 +237,9 @@ public sealed record SaveState(
     /// <summary>A1390 PR2: open proposals and resting pairs; null when there are none (and in older saves).</summary>
     public Family.FamilyState? Family { get; init; }
 
+    /// <summary>A1392 PR1: who is fading since when, the dead and their resting bodies; null when there is nothing (and in older saves).</summary>
+    public Inhabitants.LifeEndState? LifeEnd { get; init; }
+
     /// <summary>The night queue (A1766): jobs held by day for the night; null = none.</summary>
     public Night.NightQueueState? NightQueue { get; init; }
 }
@@ -337,6 +340,7 @@ public static class StateCodec
             Dialogue = host.Dialogue.HasState ? host.Dialogue.Capture() : null,
             AiBudget = host.Budget.HasState ? host.Budget.Capture() : null,
             Family = host.Family is { HasState: true } family ? family.Capture() : null,
+            LifeEnd = host.LifeEnd is { HasState: true } lifeEnd ? lifeEnd.Capture() : null,
             NightQueue = host.NightQueue.HasState ? host.NightQueue.Capture() : null,
         };
     }
@@ -542,6 +546,7 @@ public static class StateCodec
         host.Dialogue.Restore(state.Dialogue);
         host.Budget.Restore(state.AiBudget);
         host.Family?.Restore(state.Family);
+        host.LifeEnd?.Restore(state.LifeEnd);
         host.NightQueue.Restore(state.NightQueue);
         host.UseLoggedPlayerSettings();
         return host;

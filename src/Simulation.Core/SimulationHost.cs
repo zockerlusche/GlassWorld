@@ -984,6 +984,34 @@ public sealed class SimulationHost
             };
             world.Add(familySystem);
         }
+        // A1392 PR1 (B9 R15): the one place where a life ends - after long fading (or old age), never otherwise.
+        Inhabitants.LifeEndSystem? lifeEnd = null;
+        if (content.Death is { } deathData)
+        {
+            lifeEnd = new Inhabitants.LifeEndSystem(deathData, inhabitants, agingSystem, world.Calendar.Settings.TicksPerHour, world.Calendar.TicksPerDay)
+            {
+                LayDown = (type, at) => objects.Spawn(type, at),
+                TakeAway = id => objects.Remove(id),
+            };
+            lifeEnd.Leaving = (w, who) =>
+            {
+                decisions.DropQuestionsOf(w, who.Id);
+                foreach (var partner in who.Partners.ToList())
+                {
+                    if (inhabitants.TryGet(partner, out var other))
+                    {
+                        other.Partners.Remove(who.Id);
+                    }
+                }
+            };
+            world.Add(lifeEnd);
+            if (familySystem is not null)
+            {
+                var ended = lifeEnd;
+                familySystem.FormerIds = () => ended.Dead.Select(d => d.Id); // a dead one's id is never given to a newborn
+            }
+        }
+
         // A1816 (D1203 v3 layer 2): the body's stores - only with the switch on; off, the world and its hashes stay as they were.
         StoresSystem? stores = null;
         ConditionsSystem? conditions = null;
@@ -1048,6 +1076,7 @@ public sealed class SimulationHost
             Weather = weather,
             LookEpoch = lookEpoch,
             Exploration = exploration,
+            LifeEnd = lifeEnd,
             Family = familySystem,
             Options = options,
             SkillLevels = skillLevels,
@@ -1059,7 +1088,7 @@ public sealed class SimulationHost
             Activities = activities,
             Census = census,
             FamilyView = familySystem is { } births
-                ? new Family.FamilyTreeView(inhabitants, world.Calendar.TicksPerDay, () => births.Births)
+                ? new Family.FamilyTreeView(inhabitants, world.Calendar.TicksPerDay, () => births.Births, id => lifeEnd?.IsDead(id) == true)
                 : new Family.FirstGenerationView(inhabitants, world.Calendar.TicksPerDay),
             Forgetting = forgetting,
             Durability = durability,
@@ -1390,6 +1419,9 @@ public sealed class SimulationHost
     /// union of them that is never covered again. Null on worlds without an island.
     /// </summary>
     public Exploration.ExplorationSystem? Exploration { get; private init; }
+
+    /// <summary>A1392 PR1: the one place where a life ends (content/life/death.json); null without the file.</summary>
+    public Inhabitants.LifeEndSystem? LifeEnd { get; private init; }
 
     /// <summary>A1390 PR2: proposals and partnerships (content/family/settings.json); null without the file.</summary>
     public Family.FamilySystem? Family { get; private init; }

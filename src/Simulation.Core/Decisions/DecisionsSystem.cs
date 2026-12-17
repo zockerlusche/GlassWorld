@@ -1243,6 +1243,18 @@ public sealed partial class DecisionsSystem : IWorldSystem
     }
 
     /// <summary>Takes an open question away; false if it was not open.</summary>
+    /// <summary>A1392 PR1: one who died asks nothing any more - its open questions go (no answer can reach it).</summary>
+    public void DropQuestionsOf(World world, string inhabitantId)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        foreach (var question in _openOf.GetValueOrDefault(inhabitantId)?.ToList() ?? [])
+        {
+            RemoveOpen(question);
+        }
+
+        _openOf.Remove(inhabitantId);
+    }
+
     private bool RemoveOpen(OpenQuestion question)
     {
         if (!_open.Remove(question.Id))
