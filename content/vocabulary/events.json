@@ -55,6 +55,10 @@
       "description": "An inhabitant now knows another inhabitant's own name (W1698): actor = the learner, target = the one whose name it learned."
     },
     {
+      "id": "habit_missed",
+      "description": "A1391 PR4 (B9 R12): the time of day of one of an inhabitant's habits passed without it - action = the habit's action, target = what it was about, detail = the time of day."
+    },
+    {
       "id": "first_meeting",
       "description": "Two inhabitants who did not know each other see each other for the first time (B4a R8, F5249): actor = the one with the lower id, target = the other."
     },

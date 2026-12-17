@@ -233,6 +233,9 @@ public sealed class Inhabitant
     /// </summary>
     public SortedDictionary<string, FeltPlace> FeltPlaces { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>A1391 PR4 (B9 R12): when each imprinted action (its imprinting key) was last started - whether a habit was kept. Saved and hashed.</summary>
+    public SortedDictionary<ImprintKey, long> HabitStarted { get; } = new(ImprintKey.Order);
+
     /// <summary>A1390 (B9 R7): this inhabitant's partners (ids). Saved and hashed.</summary>
     public SortedSet<string> Partners { get; } = new(StringComparer.Ordinal);
 
@@ -344,6 +347,16 @@ public sealed class Inhabitant
         if (Worn is { } worn)
         {
             hasher.Write("worn").Write(worn);
+        }
+
+        // A1391 PR4 (B9 R12): when the imprinted actions were last started, once any was.
+        if (HabitStarted.Count > 0)
+        {
+            hasher.Write("habit_started").Write(HabitStarted.Count);
+            foreach (var (key, tick) in HabitStarted)
+            {
+                hasher.Write(key.Action).Write(key.AboutKind).Write(key.AboutId).Write(key.TimeOfDay).Write(tick);
+            }
         }
 
         // A1390 (B9 R7): partners, once there are any.

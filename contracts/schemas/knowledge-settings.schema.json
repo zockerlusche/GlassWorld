@@ -595,7 +595,8 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 8
-        }
+        },
+        "habit_weight": { "description": "A1391 PR4 (B9 R12): a habit (its own imprinting, nothing given) raises the routine's weight of its action at its time of day by up to this share (x strength); a habit's time of day passing without it is the event habit_missed. Omitted = 0 (habits only inform the decider).", "type": "number", "minimum": 0, "maximum": 5 }
       }
     },
     "KnowledgeRelationship": {
