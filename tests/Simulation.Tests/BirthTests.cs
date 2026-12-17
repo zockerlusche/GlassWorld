@@ -1,5 +1,6 @@
 using GlassWorld.Contracts;
 using GlassWorld.Contracts.Validation;
+using GlassWorld.Simulation.Content;
 using GlassWorld.Simulation.Data;
 using GlassWorld.Simulation.Decisions;
 using GlassWorld.Simulation.Family;
@@ -48,6 +49,20 @@ public sealed class BirthTests : IDisposable
         Assert.Equal([a.Id, b.Id], view.FamilyOf(child.Id).Where(t => t.Relation == FamilyTreeView.Parent).Select(t => t.Other).Order(StringComparer.Ordinal));
         Assert.Contains(view.FamilyOf(a.Id), t => t.Relation == FamilyTreeView.Child && t.Other == child.Id);
         Assert.Equal([a.Id, b.Id], view.Tree(child.Id, 1).Single().Parents.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void ABirthLaysTheCradleOfTheDataBesideTheNewborn()
+    {
+        // A3099: the shipped data name the cradle (start catalog type 'cradle'); it lies where the child is born.
+        Assert.Equal("cradle", ContentSet.Load(ContentDirectory).Family!.Child!.CradleType);
+        var (host, a, b) = Partners();
+        Assert.DoesNotContain(host.Objects.All, o => o.TypeId == "cradle");
+        Expect(host, a, b, dueInTicks: host.World.Calendar.Settings.TicksPerHour);
+
+        var child = BornWithin(host, days: 2);
+        var cradle = Assert.Single(host.Objects.All, o => o.TypeId == "cradle");
+        Assert.True(Distance(cradle.Position, child.Position) < 1, "the cradle lies beside the newborn");
     }
 
     [Fact]
