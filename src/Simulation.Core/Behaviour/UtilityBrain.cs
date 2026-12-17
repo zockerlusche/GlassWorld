@@ -723,6 +723,9 @@ public sealed class UtilityBrain
         return 1.0;
     }
 
+    // Review GWTL #51398: one curve per data entry, built at its first use (not per candidate and tick).
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<By_mood, Curve> MoodCurves = new();
+
     /// <summary>A1391 PR1 (B9 R13): the product of the data's curves over the inhabitant's moods (absent = 1).</summary>
     private static double MoodFactor(Inhabitant inhabitant, Consideration c)
     {
@@ -734,7 +737,7 @@ public sealed class UtilityBrain
         var factor = 1.0;
         foreach (var entry in moods)
         {
-            factor *= new Curve(entry.Curve).At(inhabitant.Moods.GetValueOrDefault(entry.Mood, 0.0));
+            factor *= MoodCurves.GetValue(entry, e => new Curve(e.Curve)).At(inhabitant.Moods.GetValueOrDefault(entry.Mood, 0.0));
         }
 
         return factor;

@@ -807,6 +807,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     {
         ArgumentNullException.ThrowIfNull(world);
         var probe = world.Probe;
+        HabitsMissed(world); // A1391 PR4 (B9 R12): a time of day that ended - habits of it that were not kept
         probe?.Enter(PartMeeting);
         if (_xs.Length < _ordered.Count)
         {
@@ -2131,6 +2132,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         // A1744: under a shelter in rain or cold, what leads out of it weighs less (body data).
         WeighLeavingShelter(world, inhabitant, options);
+
+        // A1391 PR4 (B9 R12): its own habits of the time of day weigh more (from its imprinting, never a plan).
+        WeighHabits(world, inhabitant, options);
 
 
         // W1696: an action resting after repeats without effect is not chosen, and nothing is done in its

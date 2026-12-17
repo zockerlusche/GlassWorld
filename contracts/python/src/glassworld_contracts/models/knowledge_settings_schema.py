@@ -178,6 +178,12 @@ class KnowledgeImprinting(BaseModel):
         ge=0,
         le=8,
     )
+    habit_weight: float | None = Field(
+        None,
+        description="A1391 PR4 (B9 R12): a habit (its own imprinting, nothing given) raises the routine's weight of its action at its time of day by up to this share (x strength); a habit's time of day passing without it is the event habit_missed. Omitted = 0 (habits only inform the decider).",
+        ge=0.0,
+        le=5.0,
+    )
 
 
 class KnowledgeRelationship(BaseModel):

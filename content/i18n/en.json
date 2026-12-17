@@ -2579,6 +2579,10 @@
       "text": "Learned a name"
     },
     {
+      "key": "vocab.event.habit_missed",
+      "text": "Habit missed"
+    },
+    {
       "key": "vocab.event.first_meeting",
       "text": "First meeting"
     },
