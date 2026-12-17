@@ -1,0 +1,7 @@
+{
+  "contract_version": "0.2",
+  "fading_days_until_death": 5,
+  "never_stages": ["baby", "toddler"],
+  "age": { "from_years": 70, "will_per_day": 0.02 },
+  "body_fades_after_days": 3
+}

@@ -31,13 +31,13 @@ public sealed class ForgettingTests
         var day = host.World.Calendar.TicksPerDay;
 
         // The fifth day's start is the step after five days of ticks.
-        host.World.Run((day * 5) + 1);
+        Live(host, (day * 5) + 1);
         Assert.True(a.Beliefs.TryGet(Thing, Property, out var weaker));
         Assert.Equal(0.8 * (1 - (decay * 5)), weaker.Confidence, 9);
 
         // Long unused: below the limit it leaves the mind, and is kept as it was.
         var days = (int)Math.Ceiling((1 - forgetting.ForgottenBelow) / decay) + 1;
-        host.World.Run(day * (days - 5));
+        Live(host, day * (days - 5));
         Assert.False(a.Beliefs.TryGet(Thing, Property, out _));
         var kept = Assert.Single(host.Forgetting.Forgotten, f => f.InhabitantId == a.Id && f.TypeId == Thing);
         Assert.Equal((true, 0.8, KnowledgeSources.Heard), (kept.Value, kept.Confidence, kept.Source));
@@ -48,7 +48,7 @@ public sealed class ForgettingTests
     {
         var (host, a) = World();
         a.Beliefs.Set(Thing, Property, true, 0.8, KnowledgeSources.Heard, null, 0);
-        host.World.Run(host.World.Calendar.TicksPerDay * 3);
+        Live(host, host.World.Calendar.TicksPerDay * 3);
         Assert.True(a.Beliefs.TryGet(Thing, Property, out var weaker) && weaker.Confidence < 0.8);
 
         host.Inhabitants.Report(new WorldEvent(InhabitantsSystem.ActionFinished, host.World.Tick, a.Id, "inspect", null) { TargetType = Thing });
@@ -56,7 +56,7 @@ public sealed class ForgettingTests
         Assert.Equal(0.8, again.Confidence, 9);
 
         // Used just now: the next day it has hardly faded.
-        host.World.Run(host.World.Calendar.TicksPerDay);
+        Live(host, host.World.Calendar.TicksPerDay);
         Assert.True(a.Beliefs.TryGet(Thing, Property, out var next) && next.Confidence > weaker.Confidence);
     }
 
@@ -70,12 +70,12 @@ public sealed class ForgettingTests
         var day = host.World.Calendar.TicksPerDay;
         var decay = Content.Value.Knowledge.Forgetting!.DecayPerDay[KnowledgeSources.Read];
         a.Beliefs.Set(Thing, Property, true, 0.6, KnowledgeSources.Heard, null, 0);
-        host.World.Run((day * 3) + 1);
+        Live(host, (day * 3) + 1);
         Assert.True(a.Beliefs.TryGet(Thing, Property, out var faded) && faded.Confidence < 0.6);
 
         // Read now, as the writing system writes it: surer than before, from a text.
         a.Beliefs.Set(Thing, Property, true, 0.95, KnowledgeSources.Read, "inh-000002", host.World.Tick);
-        host.World.Run(day);
+        Live(host, day);
         Assert.True(a.Beliefs.TryGet(Thing, Property, out var next));
         Assert.Equal(KnowledgeSources.Read, next.Source);
         Assert.True(next.Confidence >= (0.95 * (1 - (decay * 1.01))) - 1e-9, $"read 0.95, a day later {next.Confidence}");
@@ -88,13 +88,13 @@ public sealed class ForgettingTests
         // made it "as sure as before it faded", the old heard belief's certainty.
         var (host, a) = World();
         a.Beliefs.Set(Thing, Property, true, 0.6, KnowledgeSources.Heard, null, 0);
-        host.World.Run((host.World.Calendar.TicksPerDay * 3) + 1);
+        Live(host, (host.World.Calendar.TicksPerDay * 3) + 1);
         Assert.True(a.Beliefs.TryGet(Thing, Property, out var faded) && faded.Confidence < 0.6);
 
         a.Beliefs.Set(Thing, Property, true, 0.9, ConversationSystem.VoiceSource, ConversationSystem.PlayerId, host.World.Tick);
-        host.World.Run(1);
+        Live(host, 1);
         host.Inhabitants.Report(new WorldEvent(InhabitantsSystem.ActionFinished, host.World.Tick, a.Id, "inspect", null) { TargetType = Thing });
-        host.World.Run(host.World.Calendar.TicksPerDay);
+        Live(host, host.World.Calendar.TicksPerDay);
         Assert.True(a.Beliefs.TryGet(Thing, Property, out var told));
         Assert.Equal((ConversationSystem.VoiceSource, 0.9), (told.Source, Math.Round(told.Confidence, 9)));
     }
@@ -110,7 +110,7 @@ public sealed class ForgettingTests
         host.Forgetting.Remembered(a, after.Kind, InhabitantsSystem.AboutType, Thing, formative: true);
         host.Forgetting.Remembered(a, after.Kind, InhabitantsSystem.AboutType, "flint", formative: false);
 
-        host.World.Run((host.World.Calendar.TicksPerDay * 60) + 1);
+        Live(host, (host.World.Calendar.TicksPerDay * 60) + 1);
         Assert.True(a.Beliefs.TryGet(Thing, Property, out var kept));
         Assert.Equal(0.8 * after.Floor, kept.Confidence, 9);
         Assert.False(a.Beliefs.TryGet("flint", Property, out _));
@@ -138,10 +138,10 @@ public sealed class ForgettingTests
             unsureAfter++;
         }
         // Two days short of the mark (one day short sits on it, where rounding decides): still sure.
-        host.World.Run((day * (unsureAfter - 2)) + 1);
+        Live(host, (day * (unsureAfter - 2)) + 1);
         Assert.Null(Sure(host, a));
 
-        host.World.Run(day * 2);
+        Live(host, day * 2);
         Assert.True(a.Beliefs.TryGet(Thing, Property, out _));
         Assert.False(Sure(host, a));
 
@@ -164,7 +164,7 @@ public sealed class ForgettingTests
         host.Inhabitants.Add(b);
         b.Activity = new Activity("idle", null, b.Position, 100_000_000);
         a.Beliefs.Set(Thing, Property, true, 0.8, KnowledgeSources.Heard, null, 0);
-        host.World.Run((host.World.Calendar.TicksPerDay * 3) + 1);
+        Live(host, (host.World.Calendar.TicksPerDay * 3) + 1);
         Assert.True(a.Beliefs.TryGet(Thing, Property, out var weaker) && weaker.Confidence < 0.8);
 
         b.Beliefs.Set(Thing, Property, true, 0.6, KnowledgeSources.Heard, a.Id, host.World.Tick);
@@ -179,7 +179,7 @@ public sealed class ForgettingTests
         var (host, a) = World();
         a.Beliefs.Set(Thing, Property, true, 0.8, KnowledgeSources.Heard, null, 0);
         a.Beliefs.Set("flint", Property, true, 0.5, KnowledgeSources.Guessed, null, 0);
-        host.World.Run(host.World.Calendar.TicksPerDay * 20);
+        Live(host, host.World.Calendar.TicksPerDay * 20);
         Assert.True(host.Forgetting.HasState);
 
         var path = Path.Combine(Path.GetTempPath(), "gw-forgetting-" + Guid.NewGuid().ToString("N") + ".sqlite");
@@ -203,7 +203,7 @@ public sealed class ForgettingTests
         var unlisted = "unlisted_source";
         Assert.DoesNotContain(unlisted, Content.Value.Knowledge.Forgetting!.DecayPerDay.Keys);
         a.Beliefs.Set(Thing, Property, true, 0.8, unlisted, null, 0);
-        host.World.Run(host.World.Calendar.TicksPerDay * 10);
+        Live(host, host.World.Calendar.TicksPerDay * 10);
         Assert.True(a.Beliefs.TryGet(Thing, Property, out var same));
         Assert.Equal(0.8, same.Confidence, 12);
     }
@@ -212,6 +212,22 @@ public sealed class ForgettingTests
         Assert.Single(InhabitantStates.Of(a, Content.Value.Knowledge, [Thing], [], unsure: host.Inhabitants.UnsureOf).Knowledge!).Sure;
 
     /// <summary>One inhabitant, busy with nothing, in an empty world (nothing to act on, nothing new to learn).</summary>
+    // The world runs on with the one inhabitant kept alive: an idle inhabitant fades and would die after the death data's
+    // days (A1392) - this test is about forgetting, not about that.
+    private static void Live(SimulationHost host, long ticks)
+    {
+        var hour = host.World.Calendar.Settings.TicksPerHour;
+        for (var left = ticks; left > 0; left -= hour)
+        {
+            foreach (var inhabitant in host.Inhabitants.All)
+            {
+                inhabitant.WillToLive = 1.0;
+            }
+
+            host.World.Run(Math.Min(hour, left));
+        }
+    }
+
     private static (SimulationHost Host, Inhabitant A) World()
     {
         var host = SimulationHost.CreateEmpty(ContentDirectory, 31, new MockDecisionPort(), "de");

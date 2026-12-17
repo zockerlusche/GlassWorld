@@ -39,7 +39,7 @@ public interface IFamilyView
 /// A1390 PR3b (B9 R4/R8): the family view once children are born - partners from the inhabitants, parents, children and
 /// siblings (sharing a parent) from the births the family system keeps. Nobody deceased yet (that comes with death, B9-2).
 /// </summary>
-public sealed class FamilyTreeView(InhabitantsSystem inhabitants, long ticksPerDay, Func<IReadOnlyList<SavedBirth>> births) : IFamilyView
+public sealed class FamilyTreeView(InhabitantsSystem inhabitants, long ticksPerDay, Func<IReadOnlyList<SavedBirth>> births, Func<string, bool>? isDead = null) : IFamilyView
 {
     /// <summary>The relations of the vocabulary kinship this view gives.</summary>
     public const string Partner = "partner";
@@ -67,15 +67,18 @@ public sealed class FamilyTreeView(InhabitantsSystem inhabitants, long ticksPerD
         var own = all.FirstOrDefault(b => b.Child == inhabitantId);
         if (own is not null)
         {
-            ties.Add(new FamilyTie { Other = own.A, Relation = Parent, Deceased = false });
-            ties.Add(new FamilyTie { Other = own.B, Relation = Parent, Deceased = false });
+            ties.Add(new FamilyTie { Other = own.A, Relation = Parent, Deceased = Dead(own.A) });
+            ties.Add(new FamilyTie { Other = own.B, Relation = Parent, Deceased = Dead(own.B) });
             ties.AddRange(all.Where(b => b.Child != inhabitantId && (b.A == own.A || b.B == own.B || b.A == own.B || b.B == own.A))
-                .Select(b => new FamilyTie { Other = b.Child, Relation = Sibling, Deceased = false }));
+                .Select(b => new FamilyTie { Other = b.Child, Relation = Sibling, Deceased = Dead(b.Child) }));
         }
 
-        ties.AddRange(all.Where(b => b.A == inhabitantId || b.B == inhabitantId).Select(b => new FamilyTie { Other = b.Child, Relation = Child, Deceased = false }));
+        ties.AddRange(all.Where(b => b.A == inhabitantId || b.B == inhabitantId).Select(b => new FamilyTie { Other = b.Child, Relation = Child, Deceased = Dead(b.Child) }));
         return ties;
     }
+
+    // A1392 PR1: a relative who died (the life end system knows).
+    private bool Dead(string id) => isDead?.Invoke(id) == true;
 
     /// <inheritdoc/>
     public IReadOnlyList<FamilyNode> Tree(string inhabitantId, int generations)

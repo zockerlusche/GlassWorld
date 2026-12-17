@@ -744,6 +744,11 @@ public static class SaveGameStore
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("ai_budget", JsonSerializer.Serialize(s.AiBudget, Json)));
         }
 
+        if (s.LifeEnd is not null)
+        {
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("life_end", JsonSerializer.Serialize(s.LifeEnd, Json)));
+        }
+
         if (s.Family is not null)
         {
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("family", JsonSerializer.Serialize(s.Family, Json)));
@@ -1076,6 +1081,7 @@ public static class SaveGameStore
             Dialogue = meta.TryGetValue("dialogue", out var dialogue) ? JsonSerializer.Deserialize<Simulation.Inhabitants.DialogueState>(dialogue, Json) : null,
             AiBudget = meta.TryGetValue("ai_budget", out var aiBudget) ? JsonSerializer.Deserialize<Simulation.Decisions.AiBudgetState>(aiBudget, Json) : null,
             Family = meta.TryGetValue("family", out var family) ? JsonSerializer.Deserialize<Simulation.Family.FamilyState>(family, Json) : null,
+            LifeEnd = meta.TryGetValue("life_end", out var lifeEnd) ? JsonSerializer.Deserialize<Simulation.Inhabitants.LifeEndState>(lifeEnd, Json) : null,
             NightQueue = meta.TryGetValue("night_queue", out var nightQueue) ? JsonSerializer.Deserialize<Simulation.Night.NightQueueState>(nightQueue, Json) : null,
             DiaryVersion = meta.TryGetValue("diary_version", out var diaryVersion) ? long.Parse(diaryVersion, CultureInfo.InvariantCulture) : null,
             Diary = Query(c, "SELECT seq, tick, inhabitant, action, target, target_type, topic FROM diary ORDER BY seq",

@@ -160,6 +160,9 @@ public sealed class ContentSet
     /// <summary>How inhabitants age (B9 R1, content/life/aging.json); null = they do not.</summary>
     public LifeAging? Aging { get; init; }
 
+    /// <summary>A1392 PR1 (B9 R15): the one death rule (content/life/death.json); null without the file.</summary>
+    public LifeDeath? Death { get; init; }
+
     /// <summary>Drying, spreading and remains of fire (B5-10, D1084); null = fires only burn down or go out.</summary>
     public FireSettings? Fire { get; init; }
 
@@ -396,6 +399,9 @@ public sealed class ContentSet
                 : null,
             Body = LoadBody(contentDirectory, vocabularies),
             Aging = LoadAging(contentDirectory, vocabularies),
+            Death = File.Exists(Path.Combine(contentDirectory, "life", "death.json"))
+                ? ContractSerializer.Deserialize<LifeDeath>(File.ReadAllText(Path.Combine(contentDirectory, "life", "death.json")))
+                : null,
             Digging = LoadDigging(contentDirectory, objects, vocabularies, worldGen.Presets.Values.SelectMany(p => p.Underground.SoilRules.Select(r => r.Soil).Append(p.Underground.FallbackSoil)).ToHashSet(StringComparer.Ordinal)),
             Durability = File.Exists(Path.Combine(contentDirectory, "durability", "settings.json"))
                 ? ContractSerializer.Deserialize<DurabilitySettings>(File.ReadAllText(Path.Combine(contentDirectory, "durability", "settings.json")))
