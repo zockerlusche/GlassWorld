@@ -559,6 +559,18 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         _population++;
     }
 
+    /// <summary>A1392 PR2 (B2472): whether an action may take a thing as target (bodies and graves); set by the host. Null: all.</summary>
+    public Func<string, WorldObject?, bool>? RemainsAllow { get; set; }
+
+    /// <summary>A1392 PR2: whether an action is a remains action; set by the host.</summary>
+    public Func<string, bool>? RemainsAction { get; set; }
+
+    /// <summary>A1392 PR2: a remains action was done at a body or grave (world, inhabitant, action, thing); set by the host.</summary>
+    public Action<World, string, string, WorldObject>? RemainsDone { get; set; }
+
+    /// <summary>A1392 PR2: whether a thing is a body or a grave - the routine never takes one as a target; set by the host.</summary>
+    public Func<WorldObject, bool>? IsRemains { get; set; }
+
     /// <summary>Routes on the island map (B2 R10); null on worlds without a map, where walking is straight.</summary>
     public Map.IRouteFinder? Routes { get; init; }
 
@@ -1793,6 +1805,16 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             return;
         }
 
+        // A1392 PR2 (B2472): the hard rule at the doing - a body or a grave is touched by the remains actions alone, and
+        // those touch nothing else; whatever path the action came on (routine, decider, invention), it ends here.
+        if (RemainsAllow is { } allows && (!allows(activity.Action, target)
+            || (activity.Partners ?? []).Any(p => _objects.TryGet(p, out var partner) && !allows(activity.Action, partner))))
+        {
+            Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = LifeEndSystem.RemainsProtected });
+            inhabitant.Activity = null;
+            return;
+        }
+
         if (!PartnersReady(activity, target))
         {
             // B2687: and again at the end - someone may have taken or eaten the partner meanwhile; then
@@ -1804,6 +1826,10 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         var seq = LastEventSeq;
         var effect = Finish(world, inhabitant, activity, target, effectsDone: timingNow.Gradual);
+        if (target is not null && RemainsDone is { } done && RemainsAllow?.Invoke(activity.Action, target) == true && RemainsAction?.Invoke(activity.Action) == true)
+        {
+            done(world, inhabitant.Id, activity.Action, target);
+        }
         if (listener is not null)
         {
             Share(listener, activity.Action);
@@ -2123,6 +2149,11 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         // about an option that would be the best so far.
         _scoring.Feels = Feels;
         _scoring.SearchFactor = SearchFactor;
+        if (IsRemains is { } isRemains)
+        {
+            perceived.RemoveAll(o => isRemains(o)); // A1392 PR2: the routine never takes a body or a grave as target
+        }
+
         var options = _brain.Candidates(inhabitant, perceived, givenUp, searching, _brain.AimsAtInhabitants ? InSight(inhabitant) : null, _scoring);
         if (RuntimeNeeds is { Added.Count: > 0 } runtime)
         {

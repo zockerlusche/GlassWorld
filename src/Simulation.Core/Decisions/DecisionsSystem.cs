@@ -1607,7 +1607,15 @@ public sealed partial class DecisionsSystem : IWorldSystem
             // A meeting option without a need of its own (approach a stranger) is offered whatever the needs say, as
             // before A1726 gave approach a consideration (cold); options with a need (talk_to) still yield to the
             // considerations as before (review GW2 #479).
-            if (!isIntended && !_brain.NeedSuggests(asker, action, target?.TypeId) && IsFamilyAction?.Invoke(action) != true
+            // A1392 PR2 (B2472): at a body or a grave only the remains actions, and those only there - no need of their own.
+            if (RemainsAllow?.Invoke(action, target) == false
+                || (_actionTargets.GetValueOrDefault(action, VocabularyEntryTarget.None) == VocabularyEntryTarget.Object && target is null && RemainsAction?.Invoke(action) == true))
+            {
+                continue;
+            }
+
+            var atRemains = target is not null && RemainsAction?.Invoke(action) == true;
+            if (!isIntended && !atRemains && !_brain.NeedSuggests(asker, action, target?.TypeId) && IsFamilyAction?.Invoke(action) != true
                 && (Knowledge is not { } meets || InhabitantsSystem.MeetingOptionsOf(meets, action)?.Any(o => o.Need is null) != true))
             {
                 continue;
@@ -1635,7 +1643,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                             break;
                         }
 
-                        foreach (var partner in PartnersNear(target, things, withOthers, withOthers.KnownOnly ? asker : null))
+                        foreach (var partner in PartnersNear(target, Untouchable(things), withOthers, withOthers.KnownOnly ? asker : null))
                         {
                             (isIntended ? first : raw).Add((action, target.Id, partner));
                         }
@@ -1695,7 +1703,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                             continue;
                         }
 
-                        foreach (var partner in PartnersNear(subject, things, free, asker))
+                        foreach (var partner in PartnersNear(subject, Untouchable(things), free, asker))
                         {
                             if (offered.Count >= free.PartnerOptions || offered.Contains((partner, subject.Id)))
                             {
@@ -1809,6 +1817,21 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// hold, or towards a thing up high under such a thing); null = every action on every thing. Never by whether it works.
     /// </summary>
     public Func<string, WorldObject, bool>? OffersOn { get; set; }
+
+    /// <summary>
+    /// A1392 PR2 (B2472): whether an action may take a thing as target (a body or a grave only the remains actions, and those
+    /// only there) - at the offer and again at the answer; set by the host. Null: all.
+    /// </summary>
+    public Func<string, WorldObject?, bool>? RemainsAllow { get; set; }
+
+    /// <summary>A1392 PR2: whether an action is a remains action - offered at a body or grave without a need of its own; set by the host.</summary>
+    public Func<string, bool>? RemainsAction { get; set; }
+
+    /// <summary>A1392 PR2: whether a thing is a body or a grave - never a partner of another thing; set by the host.</summary>
+    public Func<WorldObject, bool>? IsRemains { get; set; }
+
+    // A1392 PR2: the things without bodies and graves (never a partner of a combining action).
+    private List<WorldObject> Untouchable(List<WorldObject> things) => IsRemains is { } isRemains && things.Exists(t => isRemains(t)) ? things.FindAll(t => !isRemains(t)) : things;
 
     /// <summary>
     /// A1357 part 2: whether an action is offered to this asker on a thing by what the asker can do there (write only on a
@@ -2320,6 +2343,15 @@ public sealed partial class DecisionsSystem : IWorldSystem
         // A stuck building's options are the core's own (asking another for help passes no knowledge, A1376).
         // A1390 PR5: a family action (proposing, parting, wishing for a child, care) has the family rules as its purpose, not
         // passing knowledge - checked again at the answer: no longer allowed, it is dropped (found by the cause-chain test).
+        // A1392 PR2 (B2472): at the answer again - a body or a grave only for the remains actions (the thing may have become
+        // one, or a grave, between offer and answer).
+        if (resolved?.Thing is { } answeredThing && RemainsAllow?.Invoke(action, answeredThing) == false)
+        {
+            Log.Add(new DecisionLogEntry(DecisionLogKind.Discarded, message.RequestId, world.Tick, message.Json, ReplayNotes.RemainsProtected));
+            Close(world, question, "question_failed", ReplayNotes.RemainsProtected);
+            return;
+        }
+
         if (IsFamilyAction?.Invoke(action) == true)
         {
             if (resolved?.Inhabitant is not { } relative || FamilyOffers?.Invoke(inhabitant, action, relative) != true)
