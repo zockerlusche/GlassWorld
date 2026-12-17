@@ -427,6 +427,7 @@ public sealed class NightJobsSystem : IWorldSystem, IOptionalWorldState
 
                     // What the inhabitant calls the subject now: a name learned after the event is there.
                     Label = _inhabitants.LabelOf(inhabitant, e),
+                    Said = e.Said, // A2809: what the voice said, as it was said
                 })],
                 MaxChars = settings.MaxChars,
             },
@@ -484,6 +485,7 @@ public sealed class NightJobsSystem : IWorldSystem, IOptionalWorldState
                     Times = InhabitantStates.TimesOf(e),
                     Outcome = InhabitantStates.OutcomeOf(e),
                     Label = _inhabitants.LabelOf(inhabitant, e),
+                    Said = e.Said, // A2809: what the voice said, as it was said
                 })],
                 Memory = inhabitant.Memory.Summary,
                 MemoryMaxChars = memory.MaxChars,

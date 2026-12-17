@@ -2779,6 +2779,14 @@
       "text": "Hat seine Berufung gefunden"
     },
     {
+      "key": "vocab.event.voice_spoke",
+      "text": "Die Stimme hat gesprochen"
+    },
+    {
+      "key": "vocab.event.voice_retold",
+      "text": "Hat erzählt, was die Stimme sagte"
+    },
+    {
       "key": "vocab.event.voice_tested",
       "text": "Hat einen Rat der Stimme ausprobiert"
     },
