@@ -74,6 +74,41 @@
       "footprint_width_m": 0.35
     },
     {
+      "id": "departed", "reach": "low",
+      "types": [
+        "departed"
+      ],
+      "shape": "log",
+      "colors": [
+        "wool",
+        "straw"
+      ],
+      "size_m": 1.6,
+      "size_jitter": 0.0,
+      "lift_m": 0.0,
+      "rest": "centre",
+      "align": "ground",
+      "footprint_m": 1.6,
+      "footprint_width_m": 0.5
+    },
+    {
+      "id": "grave", "reach": "low",
+      "types": [
+        "grave"
+      ],
+      "shape": "stone",
+      "colors": [
+        "ground",
+        "clay"
+      ],
+      "size_m": 1.5,
+      "size_jitter": 0.0,
+      "lift_m": -0.25,
+      "rest": "centre",
+      "align": "ground",
+      "footprint_m": 1.6
+    },
+    {
       "id": "cradle", "reach": "low",
       "types": [
         "cradle"
