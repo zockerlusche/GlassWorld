@@ -274,6 +274,7 @@ public partial class Main
         var (x, z, clearM) = OpenRow(host, who.Position.X, who.Position.Z, total);
         GD.Print(System.FormattableString.Invariant($"MOMENT_LINEUP_PLACE {moment.Id} west={x:0.0} z={z:0.0} tall_near={(clearM is { } c ? c.ToString("0", System.Globalization.CultureInfo.InvariantCulture) : "none")}"));
         var row = new List<(string Species, double X)>();
+        var west = x;
         foreach (var kind in shapes.Species)
         {
             row.Add((kind.Id, x + (kind.LengthM / 2)));
@@ -300,7 +301,10 @@ public partial class Main
             taken += await MomentPictureAsync(moment, species, System.FormattableString.Invariant($"species={species} x={at:0.0} z={z:0.0} band={lineup.Single(l => l.Species == species).KeptBy is not null}"), taken + 1);
         }
 
-        _world.LookFrom((row[0].X + row[^1].X) / 2, z, moment.YawDeg ?? 0, Math.Max(moment.DistanceM * 3, (row[^1].X - row[0].X) * 1.2), moment.PitchDeg ?? 25);
+        // The whole row from the first animal's tail to the last one's head, a little room on both sides (D4527: the horse
+        // touched the edge - the middle of the animals' middles is not the row's middle, and 3x the distance was nearer).
+        var east = x - 0.5;
+        _world.LookFrom((west + east) / 2, z, moment.YawDeg ?? 0, Math.Max(moment.DistanceM * 3, (east - west) * 1.9), moment.PitchDeg ?? 25);
         await WaitRealAsync(1);
         taken += await MomentPictureAsync(moment, "row", System.FormattableString.Invariant($"species={row.Count}"), taken + 1);
         _world.CreatureLineup(null);
