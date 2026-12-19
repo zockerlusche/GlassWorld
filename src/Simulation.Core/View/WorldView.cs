@@ -146,6 +146,13 @@ public sealed record WorldSnapshot(WorldTime Time, IReadOnlyList<InhabitantSnaps
     /// after from <see cref="Exploration.ExplorationSystem.RevealedSince"/>. Null on worlds without an island.
     /// </summary>
     public int? ExploredVersion { get; init; }
+
+    /// <summary>
+    /// A1393 PR2a2 (GW3 #52278): the version of the player's view of each reached region, by region index in ascending order (the
+    /// order of <see cref="Map.WorldMapSystem.RegionViews"/>); a longer list means a region was reached. The cells come from
+    /// <see cref="Exploration.ExplorationSystem.RegionRevealedSince"/>. Empty without reached regions, null on worlds without an island.
+    /// </summary>
+    public IReadOnlyList<int>? ExploredRegionVersions { get; init; }
 }
 
 /// <summary>
