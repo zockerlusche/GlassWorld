@@ -150,7 +150,7 @@
       "reason": "'bridges the gap', a verb"
     },
     {
-      "path": "prompts/conversation/reply.v11.toml",
+      "path": "prompts/conversation/reply.v12.toml",
       "word": "haus",
       "status": "ok",
       "owner": "GW2",
@@ -171,7 +171,7 @@
       "reason": "as above"
     },
     {
-      "path": "prompts/review/night.v10.toml",
+      "path": "prompts/review/night.v11.toml",
       "word": "haus",
       "status": "ok",
       "owner": "GW2",
