@@ -27,6 +27,10 @@
       "minimum": 1,
       "maximum": 100000
     },
+    "taming": {
+      "description": "A2806 (TH138, B2536, GWTL #51775): how feeding makes an animal of a tameable species trusting, per inhabitant and species. Trust grows with every feeding and fades day by day without it. From tame_at the animal no longer moves away from that inhabitant and the one fed last is kept by it - it no longer goes unseen for the stock, only at the end of its life; from follows_at it follows in small steps when it is farther than follow_within_cm. Never an effect on the inhabitant's body, never anything that harms an animal (B2481). Absent = feeding changes nothing.",
+      "$ref": "#/$defs/CreatureTaming"
+    },
     "species": {
       "type": "array",
       "maxItems": 32,
@@ -36,6 +40,18 @@
     }
   },
   "$defs": {
+    "CreatureTaming": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["per_feed_permille", "decay_per_day_permille", "tame_at_permille", "follows_at_permille", "follow_within_cm"],
+      "properties": {
+        "per_feed_permille": { "description": "Trust (thousandths) one feeding adds. Placeholder value (TL).", "type": "integer", "minimum": 1, "maximum": 1000 },
+        "decay_per_day_permille": { "description": "Trust (thousandths) that fades each day. Placeholder value (TL).", "type": "integer", "minimum": 0, "maximum": 1000 },
+        "tame_at_permille": { "description": "From this trust the animal is tame for that inhabitant. Placeholder value (TL).", "type": "integer", "minimum": 1, "maximum": 1000 },
+        "follows_at_permille": { "description": "From this trust a kept animal follows its inhabitant. Placeholder value (TL).", "type": "integer", "minimum": 1, "maximum": 1000 },
+        "follow_within_cm": { "description": "A following animal stays within this distance of its inhabitant (it steps closer when farther). Placeholder value (TL).", "type": "integer", "minimum": 50, "maximum": 5000 }
+      }
+    },
     "CreatureSpecies": {
       "type": "object",
       "additionalProperties": false,
@@ -113,6 +129,10 @@
         },
         "swims": {
           "description": "Whether the animal may stand on water cells of its biomes (default: dry land only).",
+          "type": "boolean"
+        },
+        "tameable": {
+          "description": "A2806: whether feeding makes it trusting (the data's taming). Absent = false - a wild animal stays wild.",
           "type": "boolean"
         },
         "contact": {
