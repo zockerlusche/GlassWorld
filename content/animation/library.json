@@ -306,6 +306,11 @@
     },
     {
       "kind": "action",
+      "id": "collect",
+      "clip": "crouch_act"
+    },
+    {
+      "kind": "action",
       "id": "drink",
       "target": "object",
       "reach": "low",

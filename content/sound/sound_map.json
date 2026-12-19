@@ -200,6 +200,10 @@
       "sound": null
     },
     {
+      "action": "collect",
+      "sound": null
+    },
+    {
       "action": "play",
       "sound": null
     },

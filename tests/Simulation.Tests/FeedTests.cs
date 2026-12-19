@@ -68,8 +68,10 @@ public sealed class FeedTests : IDisposable
     [Fact]
     public void TheShippedFeedNeedsSomethingEdibleInTheHandAndWaitsForTheAiSideBeforeItIsOffered()
     {
-        var feed = Assert.Single(AnimalActions);
-        Assert.Equal("feed", feed.Id);
+        // A2806 PR3: feeding and collecting (what a trusting animal gives) are the actions aimed at an animal.
+        Assert.Equal(["collect", "feed"], AnimalActions.Select(a => a.Id).Order(StringComparer.Ordinal));
+        Assert.False(Shipped.Value.Actions.Timing("collect").Offered);
+        Assert.Null(Shipped.Value.Actions.Timing("collect").HeldProperty); // the container stays in the hand
         var timing = Shipped.Value.Actions.Timing("feed");
         Assert.Equal("edible", timing.HeldProperty);
         // B3095: the decider gets it only once GW2's prompt side is measured - until then it is not offered.
@@ -138,7 +140,12 @@ public sealed class FeedTests : IDisposable
         who.Held = berry.Id;
         var events = Record(host);
         var fed = new List<(string Who, string Animal)>();
-        host.Inhabitants.AnimalFed = (inhabitant, animal) => fed.Add((inhabitant, animal)); // A2806 PR2: reaches the trust
+        var acted = host.Inhabitants.AnimalActed;
+        host.Inhabitants.AnimalActed = (action, inhabitant, animal, holds) =>
+        {
+            fed.Add((inhabitant, animal)); // A2806: reaches the animal (trust, products)
+            return acted?.Invoke(action, inhabitant, animal, holds);
+        };
         Position? whereDone = null;
         host.Inhabitants.Reported += e => whereDone = e.Kind == InhabitantsSystem.ActionFinished && e.Action == "feed" ? who.Position : whereDone;
         who.Activity = new Activity("feed", "cre-000001", deer, null);
