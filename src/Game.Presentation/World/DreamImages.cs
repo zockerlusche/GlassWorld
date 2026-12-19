@@ -188,7 +188,7 @@ public sealed class DreamImages(NightDreams data)
         if (_waiting.Count > 0 && _active.Count < _data.MaxAtOnce && _sinceStart >= _data.MinGapS)
         {
             var next = _waiting.Dequeue();
-            var (x, y) = Place(next.Key);
+            var (x, y) = FreePlace(next.Key);
             _active.Add((next.Key, next.JobId, next.Type, next.File, next.Fact, next.Dream, x, y, 0));
             _shown.Add(next.JobId);
             _sinceStart = 0;
@@ -206,15 +206,59 @@ public sealed class DreamImages(NightDreams data)
             : Smooth(1 - ((age - fadeIn - hold) / fadeOut));
     }
 
-    /// <summary>Where an image stands: spread over the screen by a hash of its key, clear of the edges and of the words in the middle.</summary>
-    public static (double X, double Y) Place(string key)
+    /// <summary>
+    /// A3115: where a new image stands - on one of the data's places that nothing on screen holds now, the one its key's
+    /// hash points to first, else the next free one (two never stand on one place); without places, or with all of them
+    /// held, spread by the hash alone (<see cref="Place"/>).
+    /// </summary>
+    public (double X, double Y) FreePlace(string key)
     {
         ArgumentNullException.ThrowIfNull(key);
+        if (_data.Places is not { Count: > 0 } held)
+        {
+            return Place(key);
+        }
+
+        var places = held.ToList();
+        var start = (int)(Hash(key) % (ulong)places.Count);
+        for (var i = 0; i < places.Count; i++)
+        {
+            var place = places[(start + i) % places.Count];
+            if (!_active.Exists(a => a.X == place.X && a.Y == place.Y))
+            {
+                return (place.X, place.Y);
+            }
+        }
+
+        return Place(key);
+    }
+
+    /// <summary>A3115: what an image of this key shows - dream, learned, image (a made picture) or symbol (a shape).</summary>
+    public static string KindOf(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return key.EndsWith("|dream", StringComparison.Ordinal) ? "dream"
+            : key.Contains("|learned|", StringComparison.Ordinal) ? "learned"
+            : key.EndsWith("|image", StringComparison.Ordinal) ? "picture"
+            : "symbol";
+    }
+
+    private static ulong Hash(string key)
+    {
         ulong h = 14695981039346656037UL;
         foreach (var c in key)
         {
             h = (h ^ c) * 1099511628211UL;
         }
+
+        return h;
+    }
+
+    /// <summary>Where an image stands: spread over the screen by a hash of its key, clear of the edges and of the words in the middle.</summary>
+    public static (double X, double Y) Place(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        var h = Hash(key);
 
         var x = 0.12 + (0.76 * ((h & 0xFFFF) / 65535.0));
         var y = 0.18 + (0.62 * (((h >> 16) & 0xFFFF) / 65535.0));

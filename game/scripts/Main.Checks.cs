@@ -786,6 +786,7 @@ public partial class Main
             var started = Time.GetTicksMsec();
             var last = NightStage.Day;
             var dreams = 0;
+            var kindsSeen = new HashSet<string>(StringComparer.Ordinal);
             var wasNight = false;
             var nextReport = 0.0;
             var (calendarNight, sawDay) = (false, false);
@@ -812,8 +813,16 @@ public partial class Main
                 }
 
                 var shown = _screen.DreamsShownForShots;
+                // A3115: each kind (dream, learned fact, symbol, picture) once in a picture of its own - after the
+                // count rose to the limit, a new kind would otherwise never be caught.
+                var newKind = stage == NightStage.Dream ? _screen.DreamKindsShownForShots.Order(StringComparer.Ordinal).FirstOrDefault(k => !kindsSeen.Contains(k)) : null;
+                if (newKind is not null)
+                {
+                    kindsSeen.Add(newKind);
+                }
+
                 var name = stage == last
-                    ? stage == NightStage.Dream && shown > dreams ? $"traum_{shown}_bilder" : null
+                    ? newKind is not null ? $"traum_{newKind}" : stage == NightStage.Dream && shown > dreams ? $"traum_{shown}_bilder" : null
                     : stage switch
                     {
                         NightStage.FadingOut => "1_abblenden",
@@ -842,13 +851,25 @@ public partial class Main
                     continue;
                 }
 
-                // A fade is caught in its middle, a standing stage once it has settled.
-                for (var i = 0; i < (stage is NightStage.FadingOut or NightStage.FadingIn ? 45 : 20); i++)
+                // A fade is caught in its middle, a standing stage once it has settled; a new dream image once it has
+                // fully appeared (A3115: caught 20 frames in, a dream text looked pale - it was still fading in).
+                if (name.StartsWith("traum_", StringComparison.Ordinal))
                 {
-                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    var settled = Time.GetTicksMsec() + (ulong)((_screen.DreamFadeInSForShots + 0.3) * 1000);
+                    while (Time.GetTicksMsec() < settled)
+                    {
+                        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    }
+                }
+                else
+                {
+                    for (var i = 0; i < (stage is NightStage.FadingOut or NightStage.FadingIn ? 45 : 20); i++)
+                    {
+                        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    }
                 }
 
-                GD.Print(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"NIGHT_SHOT {name} stage={_screen.NightNow.Stage} darkness={_screen.NightNow.Darkness:0.00} dreams={_screen.DreamsShownForShots} pictures={_screen.DreamPicturesShownForShots} text='{_screen.NightTextForShots}'"));
+                GD.Print(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"NIGHT_SHOT {name} stage={_screen.NightNow.Stage} darkness={_screen.NightNow.Darkness:0.00} dreams={_screen.DreamsShownForShots} pictures={_screen.DreamPicturesShownForShots} kinds={string.Join(',', _screen.DreamKindsShownForShots.Order(StringComparer.Ordinal))} text='{_screen.NightTextForShots}'"));
                 // The name is the stage that triggered the picture; if the scene moved on during the wait,
                 // the file says which stage it really shows (review GW1 #235).
                 var now = _screen.NightNow.Stage;
