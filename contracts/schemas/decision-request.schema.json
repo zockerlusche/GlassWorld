@@ -504,6 +504,10 @@
         "state"
       ],
       "properties": {
+        "id": {
+          "description": "A3121 (TH138): the animal's id, like an object's - an option aimed at an animal (feed, collect) names it as its target. Data, not a word for the inhabitant. Absent in older requests.",
+          "$ref": "common.schema.json#/$defs/EntityId"
+        },
         "species": {
           "description": "Species id (content/nature/creatures.json), like an object's type - data, not a word for the inhabitant.",
           "$ref": "common.schema.json#/$defs/VocabId"
