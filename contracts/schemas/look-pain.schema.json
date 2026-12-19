@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/look-pain.schema.json",
+  "title": "LookPain",
+  "description": "A3120 (TH171, TH141, B2501): how a pain of the snapshot shows, comic and calm - stars circling the place that hurts, a short ouch bubble when it begins, a limp at a leg or foot, a hand holding the head or belly. Never blood. What shows at which place and from which strength is data here; the core only says where and how strong (FeltPain). With reduce motion the stars stand still and the limp is off. Presentation only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "places", "stars", "ouch", "limp", "hold"],
+  "properties": {
+    "contract_version": { "$ref": "common.schema.json#/$defs/ContractVersion" },
+    "places": {
+      "description": "Per body part (vocabulary body_parts): where on the figure its stars circle and what it does with that place.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/PainPlaceLook" }
+    },
+    "stars": { "$ref": "#/$defs/PainStarsLook" },
+    "ouch": { "$ref": "#/$defs/PainOuchLook" },
+    "limp": { "$ref": "#/$defs/PainLimpLook" },
+    "hold": { "$ref": "#/$defs/PainHoldLook" }
+  },
+  "$defs": {
+    "PainPlaceLook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["place", "height_m", "limp"],
+      "properties": {
+        "place": { "description": "Body part id (vocabulary body_parts).", "$ref": "common.schema.json#/$defs/VocabId" },
+        "height_m": { "description": "Height of the stars above the feet for a figure of size 1, metres.", "type": "number", "minimum": 0, "maximum": 2.5 },
+        "limp": { "description": "Whether a pain here makes the figure limp while it walks.", "type": "boolean" },
+        "gesture": { "description": "Gesture (look/figures.json gestures) holding this place while it stands or walks; absent = none.", "$ref": "common.schema.json#/$defs/VocabId" }
+      }
+    },
+    "PainStarsLook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at_least", "fill", "size_m", "copies_min", "copies_max", "radius_m", "period_s", "max_places"],
+      "properties": {
+        "at_least": { "description": "Stars show from this strength (0..1).", "type": "number", "minimum": 0, "maximum": 1 },
+        "fill": { "description": "Colour of the stars.", "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "size_m": { "description": "Size of one star, metres.", "type": "number", "minimum": 0.02, "maximum": 0.5 },
+        "copies_min": { "description": "Stars at the weakest pain shown.", "type": "integer", "minimum": 1, "maximum": 8 },
+        "copies_max": { "description": "Stars at full strength.", "type": "integer", "minimum": 1, "maximum": 8 },
+        "radius_m": { "description": "Radius of their circle around the figure, metres (size 1).", "type": "number", "minimum": 0.05, "maximum": 1 },
+        "period_s": { "description": "Seconds for one round (calm, B2472).", "type": "number", "minimum": 1, "maximum": 30 },
+        "max_places": { "description": "At most this many places show stars at once (the strongest).", "type": "integer", "minimum": 1, "maximum": 7 }
+      }
+    },
+    "PainOuchLook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at_least", "key", "seconds", "rise_m", "cooldown_s", "font_px"],
+      "properties": {
+        "at_least": { "description": "A pain beginning (or growing past this) at least this strong gives the bubble once.", "type": "number", "minimum": 0, "maximum": 1 },
+        "key": { "description": "Text key of the bubble (DE/EN).", "type": "string", "pattern": "^[a-z0-9_.]+$" },
+        "seconds": { "description": "How long it shows (fades in and out).", "type": "number", "minimum": 0.5, "maximum": 10 },
+        "rise_m": { "description": "How far it rises while it shows, metres (0 with reduce motion).", "type": "number", "minimum": 0, "maximum": 1 },
+        "cooldown_s": { "description": "Real seconds before the same figure shows it again.", "type": "number", "minimum": 0, "maximum": 600 },
+        "font_px": { "description": "Font size of the bubble text.", "type": "integer", "minimum": 8, "maximum": 128 }
+      }
+    },
+    "PainLimpLook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at_least", "dip_m", "tilt_deg", "step_hz"],
+      "properties": {
+        "at_least": { "description": "A limping place limps from this strength; the limp grows with it up to full.", "type": "number", "minimum": 0, "maximum": 1 },
+        "dip_m": { "description": "How far the body sinks on the sore step at full strength, metres (size 1).", "type": "number", "minimum": 0, "maximum": 0.2 },
+        "tilt_deg": { "description": "How far it leans sideways on the sore step at full strength, degrees.", "type": "number", "minimum": 0, "maximum": 20 },
+        "step_hz": { "description": "Sore steps per second while walking.", "type": "number", "minimum": 0.2, "maximum": 4 }
+      }
+    },
+    "PainHoldLook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at_least"],
+      "properties": {
+        "at_least": { "description": "The place's gesture holds it from this strength (the strongest such pain).", "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    }
+  }
+}

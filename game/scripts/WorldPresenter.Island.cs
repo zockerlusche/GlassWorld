@@ -507,6 +507,23 @@ public partial class WorldPresenter
             : string.Empty;
     }
 
+    /// <summary>A3120: the pain look (look/pain.json against the body parts and the figures' gestures); null and an error if broken.</summary>
+    private PainLook? PainLookFor(string content, Simulation.SimulationHost host)
+    {
+        try
+        {
+            return new PainLook(
+                Read<LookPain>(content, "look", "pain.json"),
+                [.. host.Content.Vocabularies[VocabularyKind.Body_part].Entries.Select(e => e.Id)],
+                [.. (_figuresLook!.Gestures ?? []).Select(g => g.Id)]);
+        }
+        catch (InvalidDataException e)
+        {
+            GD.PushError($"pain look: {e.Message}");
+            return null;
+        }
+    }
+
     private static T Read<T>(string content, string folder, string file)
         where T : class => ContractSerializer.Deserialize<T>(System.IO.File.ReadAllText(System.IO.Path.Combine(content, folder, file)));
 
@@ -606,6 +623,8 @@ public partial class WorldPresenter
         {
             Expressions = Read<LookExpressions>(content, "look", "expressions.json"),
             Carried = Read<LookCarried>(content, "look", "carried.json"),
+            Pain = PainLookFor(content, host), // A3120
+            ReduceMotion = () => ReduceMotion(),
             PropertiesOf = type => host.Types.Contains(type) ? host.Types.TrueProperties(type) : new HashSet<string>(),
             Wet = (x, z) => // A3117: the island map's water cells (streams, ponds, the sea)
             {

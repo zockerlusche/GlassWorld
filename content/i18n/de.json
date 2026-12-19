@@ -5157,6 +5157,10 @@
     {
       "key": "vocab.activity_field.customs",
       "text": "Bräuche"
+    },
+    {
+      "key": "ui.pain.ouch",
+      "text": "Aua!"
     }
   ]
 }

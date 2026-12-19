@@ -283,6 +283,7 @@ public partial class FigureView : Node3D
         // A1785 (B2823): what it carries sits in its hands - drawn here, not on the ground by the object view.
         Carry(inhabitant.Held is { } held ? objects?.FirstOrDefault(o => o.Id == held)?.TypeId : null, figures);
         (_moods, _needs) = (inhabitant.Moods, inhabitant.Needs);
+        ApplyPain(inhabitant.Pains); // A3120: stars at the sore place, an ouch, a limp, a holding hand
         _gait = inhabitant.Gait;
         _to = to;
         _standsIdle = chooser.StandsIdle(inhabitant.Action);
@@ -605,18 +606,21 @@ public partial class FigureView : Node3D
         var actionGesture = _actionShown && still ? _gestureWanted : null;
         // A1729: the comfort gesture only while it stands idle or walks - never over an action, never lying.
         // A1785: carrying holds the arms over every other gesture but an action's own.
-        _gestures?.Update(delta, actionGesture ?? (still && _carryGesture is not null ? _carryGesture : !_actionShown && still ? _expressionShown?.Gesture ?? _comfortLook.Gesture : null));
+        // A3120: a hand holding the sore head or belly comes before a feeling's or the warmth's gesture.
+        _gestures?.Update(delta, actionGesture ?? (still && _carryGesture is not null ? _carryGesture : !_actionShown && still ? PainGesture() ?? _expressionShown?.Gesture ?? _comfortLook.Gesture : null));
 
         // A1729: a slight sideways shiver of the body while it is cold; back in its place once it stops.
         _shiverSeconds += delta;
         var shiver = still && !_laid ? GestureCadence.ShiverAt(_comfortLook, _shiverSeconds, _bodyScale.X) : 0;
-        if (shiver != 0 || _shivering)
+        var (dip, tilt) = PainLimp(still); // A3120: on the sore step it sinks a little and leans
+        if (shiver != 0 || dip != 0 || _shivering)
         {
-            _body.Position = _bodyPosition + new Vector3((float)shiver, 0, 0);
-            _shivering = shiver != 0;
+            _body.Position = _bodyPosition + new Vector3((float)shiver, (float)(dip * _scale), 0);
+            _shivering = shiver != 0 || dip != 0;
         }
 
-        Rotation = new Vector3(0, (float)_motion.Yaw, 0);
+        Rotation = new Vector3(0, (float)_motion.Yaw, (float)Mathf.DegToRad(tilt));
+        StepPain(delta, still);
         if (_thinking.Visible)
         {
             _seconds += delta;
