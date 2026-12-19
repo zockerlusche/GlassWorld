@@ -137,6 +137,8 @@ public sealed class FeedTests : IDisposable
         host.Objects.SetHeld(berry.Id, who.Id);
         who.Held = berry.Id;
         var events = Record(host);
+        var fed = new List<(string Who, string Animal)>();
+        host.Inhabitants.AnimalFed = (inhabitant, animal) => fed.Add((inhabitant, animal)); // A2806 PR2: reaches the trust
         Position? whereDone = null;
         host.Inhabitants.Reported += e => whereDone = e.Kind == InhabitantsSystem.ActionFinished && e.Action == "feed" ? who.Position : whereDone;
         who.Activity = new Activity("feed", "cre-000001", deer, null);
@@ -147,6 +149,7 @@ public sealed class FeedTests : IDisposable
         Assert.Equal(("cre-000001", "deer"), (done.TargetId, done.TargetType));
         Assert.False(host.Objects.TryGet(berry.Id, out _), "the berry was taken");
         Assert.Null(who.Held);
+        Assert.Equal([(who.Id, "cre-000001")], fed);
         Assert.True(Distance(whereDone!.Value, deer) <= Shipped.Value.Actions.Timing("feed").ReachM + 0.5, "it went over to the animal");
     }
 
