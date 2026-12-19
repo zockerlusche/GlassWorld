@@ -21,6 +21,9 @@ public sealed record SavedExpecting(string A, string B, long SinceTick, long Due
 /// <summary>A1390 PR3b (B9 R8): a child born to two (ordered pair a &lt; b), when.</summary>
 public sealed record SavedBirth(string Child, string A, string B, long Tick);
 
+/// <summary>A1391 PR5 (review GWTL #51983-1): a name a parent chose for its child that passed the check, until the naming is done.</summary>
+public sealed record SavedPendingName(string Parent, string Child, string Name, string RequestId);
+
 /// <summary>A1390 PR2/PR3: the family system's saved state (expectations, last births and births null in saves from before).</summary>
 public sealed record FamilyState(
     IReadOnlyList<SavedProposal> Proposals,
@@ -29,7 +32,8 @@ public sealed record FamilyState(
     IReadOnlyDictionary<string, long>? LastBirths = null,
     IReadOnlyList<SavedBirth>? Births = null,
     long? NextNumber = null,
-    IReadOnlyDictionary<string, long>? CaredAt = null);
+    IReadOnlyDictionary<string, long>? CaredAt = null,
+    IReadOnlyList<SavedPendingName>? PendingNames = null);
 
 /// <summary>
 /// A1390 PR2 (B9-4 R7) and PR3 (R8): consent of two. Proposing (or wishing for a child, between partners) is the first
@@ -97,6 +101,8 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
     private readonly List<SavedExpecting> _expecting = [];
     private readonly SortedDictionary<string, long> _lastBirths = new(StringComparer.Ordinal);
     private readonly List<SavedBirth> _births = [];
+    private readonly SortedDictionary<(string Parent, string Child), SavedPendingName> _pendingNames = new(Comparer<(string Parent, string Child)>.Create(
+        static (x, y) => string.CompareOrdinal(x.Parent, y.Parent) is var parent and not 0 ? parent : string.CompareOrdinal(x.Child, y.Child)));
 
     // Review GWTL #51284: the number of the next inhabitant born - never one that was ever given (0 = no birth yet).
     private long _nextNumber;
@@ -120,14 +126,15 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         _decisions.ProposalAnswered = Answered;
         _decisions.FamilyOffers = Offers;
         _decisions.IsFamilyAction = action => action is Propose or End or Wish or Care or NamePerson;
-        _decisions.ChildNamed = NameChild;
+        _decisions.ChildNamed = ChooseName;
+        _inhabitants.SpokenDone += NamingDone;
     }
 
     /// <inheritdoc/>
     public string Name => "family";
 
     /// <inheritdoc/>
-    public bool HasState => _proposals.Count > 0 || _cooldowns.Count > 0 || _expecting.Count > 0 || _lastBirths.Count > 0 || _births.Count > 0 || _caredAt.Count > 0;
+    public bool HasState => _proposals.Count > 0 || _cooldowns.Count > 0 || _expecting.Count > 0 || _lastBirths.Count > 0 || _births.Count > 0 || _caredAt.Count > 0 || _pendingNames.Count > 0;
 
     /// <summary>A1392 PR1: the ids of inhabitants who are no more (the dead) - never given to a newborn; set by the host.</summary>
     public Func<IEnumerable<string>>? FormerIds { get; set; }
@@ -363,6 +370,17 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
                 }
             }
         }
+
+        // A1391 PR5: names chosen and not yet given (hashed only when there are some).
+        if (_pendingNames.Count > 0)
+        {
+            hasher.Write("pending_names").Write(_pendingNames.Count);
+            foreach (var n in _pendingNames.Values)
+            {
+                hasher.Write(n.Parent).Write(n.Child).Write(n.Name).Write(n.RequestId);
+            }
+        }
+
     }
 
     /// <summary>The state to save.</summary>
@@ -373,7 +391,8 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         _lastBirths.Count > 0 ? new SortedDictionary<string, long>(_lastBirths, StringComparer.Ordinal) : null,
         _births.Count > 0 ? [.. _births] : null,
         _nextNumber > 0 ? _nextNumber : null,
-        _caredAt.Count > 0 ? new SortedDictionary<string, long>(_caredAt, StringComparer.Ordinal) : null);
+        _caredAt.Count > 0 ? new SortedDictionary<string, long>(_caredAt, StringComparer.Ordinal) : null,
+        _pendingNames.Count > 0 ? [.. _pendingNames.Values] : null);
 
     /// <summary>Restores a saved state (null: none).</summary>
     public void Restore(FamilyState? state)
@@ -389,6 +408,12 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         foreach (var (child, tick) in state?.CaredAt ?? new Dictionary<string, long>())
         {
             _caredAt[child] = tick;
+        }
+
+        _pendingNames.Clear();
+        foreach (var pending in state?.PendingNames ?? [])
+        {
+            _pendingNames[(pending.Parent, pending.Child)] = pending;
         }
         foreach (var p in state?.Proposals ?? [])
         {
@@ -519,6 +544,40 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
     }
 
     /// <summary>
+    /// A1391 PR5 (review GWTL #51983-1): the decider's answer to name_person - the name passes the core's final check now (else
+    /// null: the answer is dropped) and waits until the parent has carried out the naming (2 min, by the child); only then
+    /// does the child have it (<see cref="NamingDone"/>). A later answer replaces a name still waiting.
+    /// </summary>
+    public string? ChooseName(World world, Inhabitant parent, Inhabitant child, string? proposed, string requestId, Func<string, bool> guardAllows)
+    {
+        ArgumentNullException.ThrowIfNull(parent);
+        ArgumentNullException.ThrowIfNull(child);
+        ArgumentNullException.ThrowIfNull(guardAllows);
+        if (Checked(proposed, guardAllows) is not { } name)
+        {
+            return null;
+        }
+
+        _pendingNames[(parent.Id, child.Id)] = new SavedPendingName(parent.Id, child.Id, name, requestId);
+        return name;
+    }
+
+    /// <summary>A1391 PR5: the name a parent chose for the child and has not yet given, or null.</summary>
+    public string? PendingName(string parentId, string childId) => _pendingNames.TryGetValue((parentId, childId), out var n) ? n.Name : null;
+
+    // The naming was carried out by the child: the waiting name is given if it is still free (the child may have been named or
+    // the name taken meanwhile - then it lapses).
+    private void NamingDone(World world, Inhabitant parent, Inhabitant child, string action)
+    {
+        if (action != NamePerson || !_pendingNames.Remove((parent.Id, child.Id), out var pending) || child.Name is not null)
+        {
+            return;
+        }
+
+        NameChild(world, parent, child, pending.Name, pending.RequestId, _ => true);
+    }
+
+    /// <summary>
     /// A1391 PR3 (B9 R11): a parent's choice to name its child, with the decider's proposed name. The core's final check: a
     /// proper name in the shape of the name data, passing the guard (B3096), not the name of a living inhabitant nor what a
     /// living one calls the player (review GWTL #51983, the other way round of TakePlayerName). Passed:
@@ -527,13 +586,12 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
     /// </summary>
     public string? NameChild(World world, Inhabitant parent, Inhabitant child, string? proposed, string requestId, Func<string, bool> guardAllows)
     {
+        // A free proper name (see Checked) is given at once - the way a done naming ends (NamingDone) and the tests' way in.
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(parent);
         ArgumentNullException.ThrowIfNull(child);
         ArgumentNullException.ThrowIfNull(guardAllows);
-        if (proposed?.Trim() is not { Length: > 0 } name || !Content.ContentSet.IsProperName(name) || !guardAllows(name)
-            || _inhabitants.All.Any(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(i.PlayerCalled, name, StringComparison.OrdinalIgnoreCase)))
+        if (Checked(proposed, guardAllows) is not { } name)
         {
             return null;
         }
@@ -619,4 +677,12 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
     }
 
     private static (string, string) Pair(string a, string b) => string.CompareOrdinal(a, b) <= 0 ? (a, b) : (b, a);
+
+    // The core's final check of a child's name: a proper name in the shape of the name data, passing the guard (B3096), not the
+    // name of a living inhabitant nor what a living one calls the player (review GWTL #51983-2). The trimmed name, or null.
+    private string? Checked(string? proposed, Func<string, bool> guardAllows) =>
+        proposed?.Trim() is { Length: > 0 } name && Content.ContentSet.IsProperName(name) && guardAllows(name)
+        && !_inhabitants.All.Any(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase) || string.Equals(i.PlayerCalled, name, StringComparison.OrdinalIgnoreCase))
+            ? name
+            : null;
 }

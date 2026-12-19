@@ -91,6 +91,44 @@ public sealed class ChildNamingTests
         var again = AskedWithNaming(host, port, a, child);
         port.Answer(again, again.Options.First(o => o.Action == FamilySystem.NamePerson && o.Target == child.Id), "Mira");
         host.World.Step();
+
+        // Review GWTL #51983-1: the name waits until the parent has carried out the naming by the child.
+        Assert.Null(child.Name);
+        Assert.Equal("Mira", host.Family!.PendingName(a.Id, child.Id));
+        for (var tick = 0; tick < 2 * host.World.Calendar.Settings.TicksPerHour && child.Name is null; tick++)
+        {
+            host.World.Step();
+        }
+
+        Assert.Equal("Mira", child.Name);
+        Assert.Null(host.Family.PendingName(a.Id, child.Id));
+    }
+
+    [Fact]
+    public void AChosenNameWaitsSavedAndHashedAndLapsesIfTheChildWasNamedMeanwhile()
+    {
+        var (host, _, a, b, child) = Family();
+        var before = host.World.StateHash();
+        Assert.Equal("Tavi", host.Family!.ChooseName(host.World, a, child, "Tavi", "r-1", _ => true));
+        Assert.Null(child.Name);
+        Assert.NotEqual(before, host.World.StateHash());
+        var state = host.Family.Capture();
+        Assert.Equal([new SavedPendingName(a.Id, child.Id, "Tavi", "r-1")], state.PendingNames);
+
+        host.Family.Restore(state with { PendingNames = null });
+        Assert.Null(host.Family.PendingName(a.Id, child.Id));
+        host.Family.Restore(state);
+        Assert.Equal("Tavi", host.Family.PendingName(a.Id, child.Id));
+
+        // The other parent named the child first: the waiting name lapses when the naming is done.
+        Assert.Equal("Mira", host.Family.NameChild(host.World, b, child, "Mira", "r-2", _ => true));
+        a.Activity = new Activity(FamilySystem.NamePerson, child.Id, child.Position, 1);
+        for (var tick = 0; tick < host.World.Calendar.Settings.TicksPerHour && host.Family.PendingName(a.Id, child.Id) is not null; tick++)
+        {
+            host.World.Step();
+        }
+
+        Assert.Null(host.Family.PendingName(a.Id, child.Id));
         Assert.Equal("Mira", child.Name);
     }
 

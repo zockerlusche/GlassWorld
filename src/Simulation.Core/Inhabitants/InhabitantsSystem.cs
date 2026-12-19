@@ -570,6 +570,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <summary>A1392 PR2: a remains action was done at a body or grave (world, inhabitant, action, thing); set by the host.</summary>
     public Action<World, string, string, WorldObject>? RemainsDone { get; set; }
 
+    /// <summary>A1391 PR5: an action towards another inhabitant was carried out (speaker, listener, action) - e.g. a naming.</summary>
+    public event Action<World, Inhabitant, Inhabitant, string>? SpokenDone;
+
     /// <summary>A1392 PR4 (R14): the routine's factor for an action of an inhabitant at a tick while it is careful after a pain (set by the host); null = 1.</summary>
     public Func<string, string, long, double>? CarefulFactor { get; set; }
 
@@ -1901,6 +1904,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             Pass(world, inhabitant, listener, activity.Action);
             Introduce(world, inhabitant, listener, activity.Action);
             BondByAction(inhabitant, listener, activity.Action);
+            SpokenDone?.Invoke(world, inhabitant, listener, activity.Action);
         }
 
         // The events this action reported, newest first (walking back from the end of the history).
