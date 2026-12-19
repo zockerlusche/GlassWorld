@@ -5133,6 +5133,10 @@
     {
       "key": "vocab.activity_field.customs",
       "text": "Customs"
+    },
+    {
+      "key": "ui.pain.ouch",
+      "text": "Ouch!"
     }
   ]
 }
