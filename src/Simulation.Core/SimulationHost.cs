@@ -1586,8 +1586,9 @@ public sealed class SimulationHost
     /// <summary>
     /// A1393 (B9 R22, ADR-0010): an inhabitant reached the neighbour island <paramref name="index"/> - its region map and its small
     /// group come into being now, never before, from the world seed alone (<see cref="WorldGenerator.GenerateRegion"/>), unless the
-    /// population does not yet reach so much new land (population data new_land: the cells of all reached regions, this one
-    /// included, within the living times area_per_inhabitant_cells). Event land_revealed. False when nothing came into being: no
+    /// population does not yet reach so much new land (population data new_land, review GWTL #52275: the land already lived on - the
+    /// start island and all reached regions - and this one within the living times area_per_inhabitant_cells; new land only once
+    /// the people grow beyond what their land is for). Event land_revealed. False when nothing came into being: no
     /// map, no such island, no region size in the preset, already reached, or beyond the new land the population reaches.
     /// </summary>
     public bool ReachRegion(string inhabitantId, int index)
@@ -1600,7 +1601,7 @@ public sealed class SimulationHost
         }
 
         if (Content.Population?.NewLand is { } newLand
-            && map.RegionCells + region.Cells > (long)Inhabitants.All.Count() * newLand.AreaPerInhabitantCells)
+            && ((long)map.Map.WidthCells * map.Map.DepthCells) + map.RegionCells + region.Cells > (long)Inhabitants.All.Count() * newLand.AreaPerInhabitantCells)
         {
             return false;
         }

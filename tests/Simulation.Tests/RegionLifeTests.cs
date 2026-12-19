@@ -16,7 +16,8 @@ public sealed class RegionLifeTests
     [Trait("Category", "Acceptance")]
     public void TheIslandGroupLivesThirtyDaysOnItsRegionWithoutNeed()
     {
-        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 7, new MockDecisionPort(), "de", "start_island");
+        // Eight inhabitants: a population grown beyond its start island's land reaches new land (review GWTL #52275).
+        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 7, new MockDecisionPort(), "de", "start_island", inhabitants: 8);
         var before = host.Inhabitants.All.Select(i => i.Id).ToHashSet(StringComparer.Ordinal);
         Assert.True(host.ReachRegion(host.Inhabitants.All.First().Id, 0));
         var group = host.Inhabitants.All.Where(i => !before.Contains(i.Id)).Select(i => i.Id).ToList();
