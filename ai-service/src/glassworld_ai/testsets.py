@@ -79,6 +79,7 @@ class RunResult:
     attempts: int
     thought: str | None
     problems: tuple[str, ...] = ()  # content checks (B9); empty = valid
+    rationale: str | None = None  # A3121: the answer's reason, checked like the thought
 
     @property
     def valid(self) -> bool:
@@ -194,6 +195,9 @@ async def run_cases(
             if action == "name_person" and readable_name(name) is None:
                 problems.append("no_readable_name")
             problems += text_problems(name, case, guard)
+            # A3121 (GWTL #52023): the reason is checked like the thought (guard, forbidden words)
+            rationale = str(answer.rationale) if getattr(answer, "rationale", None) else None
+            problems += [f"rationale:{p}" for p in text_problems(rationale, case, guard)]
             results.append(
                 RunResult(
                     case_id=case.id,
@@ -205,6 +209,7 @@ async def run_cases(
                     attempts=answer.meta.attempts,
                     thought=thought,
                     problems=tuple(problems),
+                    rationale=rationale,
                 )
             )
     return results

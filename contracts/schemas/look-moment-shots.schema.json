@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/look-moment-shots.schema.json",
+  "title": "LookMomentShots",
+  "description": "Check runs only (GWTL #51900: one window run, several pieces of evidence): the moments a window run photographs one after the other - a gift sinking from the sky, an animal by day, an animal fed until it is tame, someone asleep. When and from how far is data, never a place in the code. The world runs fast until the hour, then the camera looks at the subject.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "moments"
+  ],
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/ContractVersion"
+    },
+    "moments": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/MomentShot"
+      }
+    }
+  },
+  "$defs": {
+    "MomentShot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "subject",
+        "distance_m"
+      ],
+      "properties": {
+        "id": {
+          "description": "Name of the moment (file names, log).",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "subject": {
+          "description": "What is photographed: gift (the player's hand lays one beside the first inhabitant), creature (the single animal nearest to an inhabitant), kept_creature (an animal of a tameable species fed by the nearest inhabitant until it is kept by it), lying (an inhabitant lying asleep), hurt (the first inhabitant awake feels the pain of the data's event - A3120: stars, ouch, limp).",
+          "type": "string",
+          "enum": [
+            "gift",
+            "creature",
+            "kept_creature",
+            "lying",
+            "hurt"
+          ]
+        },
+        "event": {
+          "description": "hurt: the event of life/pain.json whose pain is felt.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "hour": {
+          "description": "The world runs fast until this hour of the day first (absent: now).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 23
+        },
+        "distance_m": {
+          "description": "Camera distance to the subject in metres.",
+          "type": "number",
+          "minimum": 2,
+          "maximum": 60
+        },
+        "pitch_deg": {
+          "description": "Camera pitch in degrees (low = from the side, so height shows: a gift in the air, stars at a leg); absent: the player's camera angle.",
+          "type": "number",
+          "minimum": 5,
+          "maximum": 89
+        },
+        "yaw_deg": {
+          "description": "With pitch_deg: the direction the camera looks from, degrees (absent: 30).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 360
+        },
+        "settle_s": {
+          "description": "Real seconds after the camera arrives before anything happens (figures and things nearby load; absent: 2).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "wait_s": {
+          "description": "Real seconds at normal speed before the picture (absent: 1).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "within_s": {
+          "description": "Real seconds the run waits for the hour and the subject before it counts the moment as missed (absent: 300).",
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1800
+        },
+        "species": {
+          "description": "creature, kept_creature: only these species (absent: any).",
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
+        },
+        "feedings": {
+          "description": "kept_creature: at most this many feedings (absent: 10).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "pictures_s": {
+          "description": "gift: the moments of the pictures, seconds after it was laid (absent: one after wait_s).",
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 30
+          }
+        }
+      }
+    }
+  }
+}

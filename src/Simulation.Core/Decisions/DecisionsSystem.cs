@@ -2061,6 +2061,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
             .OrderBy(a => a.Distance).ThenBy(a => a.Animal.Id, StringComparer.Ordinal).Take(MaxAnimals)
             .Select(a => new PerceivedAnimal
             {
+                Id = a.Animal.Id, // A3121: an option aimed at an animal names it as its target
                 Species = a.Animal.Species,
                 DistanceM = Math.Round(a.Distance / round, MidpointRounding.AwayFromZero) * round,
                 Direction = DirectionOf(inhabitant.Position, a.Animal.At),
