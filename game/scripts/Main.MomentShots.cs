@@ -272,7 +272,7 @@ public partial class Main
         // An open, dry, flat place near the first inhabitant - L10788: the row stood in the sea; L10789: trees and a hill hid it.
         var total = shapes.Species.Sum(k => k.LengthM + 0.5) - 0.5;
         var (x, z, clearM) = OpenRow(host, who.Position.X, who.Position.Z, total);
-        GD.Print(System.FormattableString.Invariant($"MOMENT_LINEUP_PLACE {moment.Id} west={x:0.0} z={z:0.0} clear_m={(clearM is { } c ? c.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) : "none")}"));
+        GD.Print(System.FormattableString.Invariant($"MOMENT_LINEUP_PLACE {moment.Id} west={x:0.0} z={z:0.0} tall_near={(clearM is { } c ? c.ToString("0", System.Globalization.CultureInfo.InvariantCulture) : "none")}"));
         var row = new List<(string Species, double X)>();
         foreach (var kind in shapes.Species)
         {
@@ -307,11 +307,10 @@ public partial class Main
     }
 
     /// <summary>
-    /// A3125: the west end and line of a row of the given length near (x, z) on dry, flat land with no object (trees,
-    /// bushes, stones) close in front of or behind it, so neither water nor a crown stands between it and the camera;
-    /// searched in rings of 4 m out to 200 m, first with 6 m clear on both sides, then 4 m, then 2.5 m. A3128: L10818
-    /// found none with 9 m and a meadow's walk cost only and fell back beside the inhabitant, among bushes - so the walk
-    /// cost may be up to that of rough ground and the search says which margin it took (null: none, beside (x, z)).
+    /// A3125/A3128: the west end and line of a row of the given length near (x, z): on dry, not too rough land that the
+    /// inhabitants have seen (else it lies under the cloud cover), in sight of the camera on the +z side, and with the
+    /// fewest trees and bushes around it - searched in rings of 4 m out to 200 m. The third value is that count (0: free);
+    /// null when no place qualified and the row stands beside (x, z).
     /// </summary>
     private static (double X, double Z, double? ClearM) OpenRow(SimulationHost host, double x, double z, double length)
     {
@@ -320,7 +319,6 @@ public partial class Main
             return (x - (length / 2), z + 3, null);
         }
 
-        var objects = host.Objects.All.Select(o => o.Position).ToList();
         var unitM = host.Content.WorldGen.Presets[map.Island.PresetId].Grid.HeightUnitMm / 1000.0;
         // L10829: a place nobody has seen yet lies under the cloud cover (CloudCover) - only revealed cells count, and an
         // unrevealed one counts as a wall in the line of sight.
@@ -349,11 +347,16 @@ public partial class Main
             return true;
         }
 
-        bool Open(double west, double line, double clear)
+        // Only what stands tall hides an animal: trees and bushes (small finds on the ground do not).
+        var tall = host.Objects.All
+            .Where(o => o.TypeId.Contains("tree", StringComparison.Ordinal) || o.TypeId.Contains("bush", StringComparison.Ordinal))
+            .Select(o => o.Position)
+            .ToList();
+        bool Ground(double west, double line)
         {
             for (var at = west - 1; at <= west + length + 1; at += 0.5)
             {
-                for (var across = line - clear; across <= line + clear; across += 0.5)
+                for (var across = line - 1.5; across <= line + 1.5; across += 0.5)
                 {
                     if (map.CellOf(new GlassWorld.Simulation.Objects.Position(at, across)) is not { } cell)
                     {
@@ -368,23 +371,36 @@ public partial class Main
                 }
             }
 
-            return InSight(west, line) && !objects.Any(o => o.X >= west - 2 && o.X <= west + length + 2 && Math.Abs(o.Z - line) <= clear);
+            return InSight(west, line);
         }
 
-        foreach (var clear in new[] { 6.0, 4.0, 2.5, 1.5 })
+        // L10834: on the little land seen on day 1 no place had even 1.5 m clear - so the best place wins: dry, seen and
+        // in sight, with the fewest trees and bushes within 3 m behind the row and 8 m in front of it (camera side).
+        (double X, double Z, double? ClearM)? best = null;
+        var bestCount = int.MaxValue;
+        for (var ring = 0; ring <= 50 && bestCount > 0; ring++)
         {
-            for (var ring = 0; ring <= 50; ring++)
+            for (var step = 0; step < Math.Max(1, ring * 8) && bestCount > 0; step++)
             {
-                for (var step = 0; step < Math.Max(1, ring * 8); step++)
+                var angle = step * 2 * Math.PI / Math.Max(1, ring * 8);
+                var (cx, cz) = (x + (Math.Cos(angle) * ring * 4), z + (Math.Sin(angle) * ring * 4));
+                var west = cx - (length / 2);
+                if (!Ground(west, cz))
                 {
-                    var angle = step * 2 * Math.PI / Math.Max(1, ring * 8);
-                    var (cx, cz) = (x + (Math.Cos(angle) * ring * 4), z + (Math.Sin(angle) * ring * 4));
-                    if (Open(cx - (length / 2), cz, clear))
-                    {
-                        return (cx - (length / 2), cz, clear);
-                    }
+                    continue;
+                }
+
+                var count = tall.Count(o => o.X >= west - 1.5 && o.X <= west + length + 1.5 && o.Z >= cz - 3 && o.Z <= cz + 8);
+                if (count < bestCount)
+                {
+                    (best, bestCount) = ((west, cz, count), count);
                 }
             }
+        }
+
+        if (best is { } found)
+        {
+            return found;
         }
 
         return (x - (length / 2), z + 3, null);
