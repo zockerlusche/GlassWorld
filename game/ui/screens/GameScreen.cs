@@ -1559,6 +1559,12 @@ public partial class GameScreen : CanvasLayer
             child.QueueFree();
         }
 
+        // A2819 (B2535): with a player name the chronicle is written for the player - only here, outside the world.
+        if (!string.IsNullOrWhiteSpace(_playerName))
+        {
+            _chronicleList.AddChild(new Label { Text = ChronicleTitle(), AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled });
+        }
+
         foreach (var child in _timelineList.GetChildren())
         {
             _timelineList.RemoveChild(child);
@@ -1704,6 +1710,10 @@ public partial class GameScreen : CanvasLayer
         _chronicleList.AddChild(export);
     }
 
+    /// <summary>A2819 (B2535): the chronicle's heading with the player's name from the settings, or the plain title.</summary>
+    private string ChronicleTitle() =>
+        ChronicleExport.TitleFor(Tr("ui.chronicle.title").ToString(), _playerName, Tr("ui.chronicle.title_for").ToString());
+
     /// <summary>The chronicle as one web page in the current language (the shared world file carries it).</summary>
     public string ChronicleHtml()
     {
@@ -1730,7 +1740,8 @@ public partial class GameScreen : CanvasLayer
 
         var folder = GameData.At("chronicle");
         System.IO.Directory.CreateDirectory(folder);
-        var title = Tr("ui.chronicle.title").ToString();
+        // A2819: the local export names the player; the shared world file (ChronicleHtml) keeps the plain title (A1427).
+        var title = ChronicleTitle();
         var stem = ChronicleExport.FileStem(_presenter?.SavePath is { } save ? System.IO.Path.GetFileNameWithoutExtension(save) : title, DateTimeOffset.Now);
         string Day(long day) => ChronicleDate(_chronicle.On(day)[0]);
         var html = System.IO.Path.Combine(folder, stem + ".html");
