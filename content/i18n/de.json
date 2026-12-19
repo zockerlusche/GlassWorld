@@ -347,6 +347,10 @@
       "text": "etwas Unbekanntes"
     },
     {
+      "key": "ui.chronicle.title_for",
+      "text": "Chronik – für {name}"
+    },
+    {
       "key": "ui.chronicle.title",
       "text": "Chronik"
     },
@@ -3363,6 +3367,34 @@
       "text": "Weicht aus"
     },
     {
+      "key": "vocab.body_part.head",
+      "text": "Kopf"
+    },
+    {
+      "key": "vocab.body_part.arm",
+      "text": "Arm"
+    },
+    {
+      "key": "vocab.body_part.hand",
+      "text": "Hand"
+    },
+    {
+      "key": "vocab.body_part.leg",
+      "text": "Bein"
+    },
+    {
+      "key": "vocab.body_part.foot",
+      "text": "Fuß"
+    },
+    {
+      "key": "vocab.body_part.back",
+      "text": "Rücken"
+    },
+    {
+      "key": "vocab.body_part.belly",
+      "text": "Bauch"
+    },
+    {
       "key": "vocab.vital.air",
       "text": "Luft"
     },
@@ -3381,6 +3413,10 @@
     {
       "key": "vocab.condition.bruised",
       "text": "Blauer Fleck"
+    },
+    {
+      "key": "vocab.condition.pain",
+      "text": "Schmerz"
     },
     {
       "key": "ui.toast.look",
@@ -5005,6 +5041,14 @@
     {
       "key": "vocab.event.bumped_by_animal",
       "text": "Von einem Tier angerempelt"
+    },
+    {
+      "key": "vocab.event.pain_felt",
+      "text": "Aua - etwas tut weh"
+    },
+    {
+      "key": "vocab.event.pain_eased",
+      "text": "Tut nicht mehr weh"
     },
     {
       "key": "vocab.object.pit",

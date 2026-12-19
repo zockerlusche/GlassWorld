@@ -71,7 +71,7 @@ namespace GlassWorld.Contracts
         public string Type { get; set; } = default!;
 
         /// <summary>
-        /// At most one product every this many game hours. Placeholder value (TL).
+        /// At most one product every this many game hours; via self not in a season whose growth group of the type (nature/settings.json types, groups) is 0 - no eggs in winter. Placeholder value (TL).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("every_hours")]
         public int EveryHours { get; set; } = default!;
@@ -95,6 +95,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("needs_held")]
         public string? NeedsHeld { get; set; } = default!;
+
+        /// <summary>
+        /// Via self (review GWTL #51932: the island must not fill up): a laid product nobody has taken goes quietly after this many game hours - no event, no picture; one picked up, held or moved is the inhabitants' and stays. Required for via self. Placeholder value (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("lies_hours")]
+        public int? LiesHours { get; set; } = default!;
 
     }
 

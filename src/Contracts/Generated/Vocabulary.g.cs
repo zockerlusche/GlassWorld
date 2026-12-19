@@ -240,5 +240,9 @@ namespace GlassWorld.Contracts
         Animal_state = 32,
 
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("body_part")]
+        Body_part = 33,
+
+
     }
 }

@@ -44,6 +44,12 @@ public sealed class ConditionsSystem : IWorldSystem, IOptionalWorldState
         _inhabitants.Reported += Observe;
     }
 
+    /// <summary>
+    /// A1392 PR4 (R14, B2472): the floor for the health a complaint costs when only harm through others begins it (a bruise
+    /// after being bumped), or null. Set by the host from the pain data.
+    /// </summary>
+    public Func<BodyCondition, int?>? OthersFloor { get; set; }
+
     /// <summary>Whether a type has a property (world truth; set by the host). Null = no thing has any.</summary>
     public Func<string, string, bool>? HasProperty { get; init; }
 
@@ -135,7 +141,7 @@ public sealed class ConditionsSystem : IWorldSystem, IOptionalWorldState
                 held[condition] = (since, left);
                 if (rule.HealthPerHour != 0)
                 {
-                    _stores.ChangeHealth(inhabitant.Id, Step(world.Tick, rule.HealthPerHour));
+                    _stores.ChangeHealth(inhabitant.Id, Step(world.Tick, rule.HealthPerHour), OthersFloor?.Invoke(rule));
                 }
             }
 
