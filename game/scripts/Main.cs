@@ -32,6 +32,7 @@ public partial class Main : Node3D
 
     private const string TourArgument = "--ui-tour=";
     private const string TourRunArgument = "--tour-run-s=";
+    private const string TourLocaleArgument = "--tour-locale=";
     private const string NightShotsArgument = "--night-shots=";
     private const string NightLimitArgument = "--night-limit=";
     private const string BenchmarkArgument = "--benchmark=";
@@ -60,6 +61,7 @@ public partial class Main : Node3D
     private bool _filmFire;
     private bool _quitting;
     private bool _tour;
+    private string _tourLocale = "de";
     private double _tourRunS;
     private bool _nightShots;
     private double _nightLimitS = 900;
@@ -273,6 +275,13 @@ public partial class Main : Node3D
             // The full tour (TL #24631): after the normal tour, one step deeper into every window.
             if (ReadTourFullArgument(arg))
             {
+                continue;
+            }
+
+            // A1343: the tour's language (default German); the pictures then carry it in their name, e.g. 1920x1080_en_….
+            if (arg.StartsWith(TourLocaleArgument, StringComparison.Ordinal))
+            {
+                _tourLocale = arg[TourLocaleArgument.Length..];
                 continue;
             }
 
