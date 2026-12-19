@@ -696,6 +696,12 @@ class Zones(BaseModel):
         ge=0.05,
         le=0.9,
     )
+    middle_free_max_scale: float | None = Field(
+        None,
+        description='A3138: up to this product of UI size and text size (2 = 200 % UI or 200 % text, D957 v4 section 5) the middle stays free; above it (both large) the windows on the right may reach into the middle so that their text is whole - nothing may overlap at any size. Missing = the middle always stays free.',
+        ge=1.0,
+        le=4.0,
+    )
     season_icons: list[UiIconChoice] = Field(
         ...,
         description='Symbol of each season in the time block top right (season ids of the world time data).',

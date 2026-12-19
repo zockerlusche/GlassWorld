@@ -209,6 +209,7 @@ public partial class GwPortraitList : PanelContainer
     private IReadOnlyList<PortraitEntry> _entries = [];
     private UiStyle? _style;
     private bool _compact;
+    private bool _narrow;
 
     // B2749: with many inhabitants the corner shows only the important ones; '+N' opens the window with all of them.
     private readonly Button _more = new() { Name = "More", Flat = true, Visible = false, AutoTranslateMode = AutoTranslateModeEnum.Disabled, FocusMode = FocusModeEnum.All };
@@ -258,6 +259,9 @@ public partial class GwPortraitList : PanelContainer
 
     /// <summary>Whether the list shows portraits only.</summary>
     public bool Compact => _compact;
+
+    /// <summary>A3138: compact because the room beside the time block is narrower than the list with names (large sizes).</summary>
+    public bool Narrow => _narrow;
 
     /// <summary>Number of rows (for checks and the tour).</summary>
     public int Count => _entries.Count;
@@ -309,21 +313,42 @@ public partial class GwPortraitList : PanelContainer
     {
         _entries = entries ?? throw new ArgumentNullException(nameof(entries));
         _moreCount = Math.Max(0, more);
-        if (_style is not null)
+        UpdateCompact();
+        Fill();
+    }
+
+    /// <summary>
+    /// A3138: the room the corner leaves the list: narrower than the list with names (the time block is wide at large
+    /// sizes) - the portraits alone show, as for many inhabitants.
+    /// </summary>
+    public void FitRoom(float room)
+    {
+        var narrow = _style is not null && room < (float)(_style.Tokens.Zones.PortraitListWidth * Math.Max(1, _style.Settings.TextScale));
+        if (narrow != _narrow)
         {
-            var compact = CornerModel.Compact(entries.Count + _moreCount, _style.Tokens.Zones);
-            if (compact != _compact)
-            {
-                _compact = compact;
-                ShowScrollBar();
-                foreach (var row in _shown)
-                {
-                    row.Resize(_style, _compact);
-                }
-            }
+            _narrow = narrow;
+            UpdateCompact();
+            Fill();
+        }
+    }
+
+    private void UpdateCompact()
+    {
+        if (_style is null)
+        {
+            return;
         }
 
-        Fill();
+        var compact = _narrow || CornerModel.Compact(_entries.Count + _moreCount, _style.Tokens.Zones);
+        if (compact != _compact)
+        {
+            _compact = compact;
+            ShowScrollBar();
+            foreach (var row in _shown)
+            {
+                row.Resize(_style, _compact);
+            }
+        }
     }
 
     /// <summary>Asks again for the pictures of the rows in view (after a picture arrived or the list was scrolled).</summary>

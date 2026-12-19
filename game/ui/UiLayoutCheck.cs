@@ -23,9 +23,9 @@ public static class UiLayoutCheck
     private static readonly double[] TextScales = [1.0, 2.0];
 
     // The corners of Variante A (A1682, D957 v4 section 5): three resolutions (the third a window with borders),
-    // UI size 75-200 %, and the largest text size at 100 %.
+    // UI size 75-200 %, the largest text size at 100 %, and both at their largest (A3138: the tour's 200 %, D4537).
     private static readonly (int Width, int Height)[] CornerResolutions = [(1920, 1080), (1887, 1043), (3840, 1600)];
-    private static readonly (double Ui, double Text)[] CornerSizes = [(0.75, 1.0), (1.0, 1.0), (1.5, 1.0), (2.0, 1.0), (1.0, 2.0)];
+    private static readonly (double Ui, double Text)[] CornerSizes = [(0.75, 1.0), (1.0, 1.0), (1.5, 1.0), (2.0, 1.0), (1.0, 2.0), (2.0, 2.0)];
 
     /// <summary>Runs all cases below <paramref name="host"/>; returns the problems (empty if fine).</summary>
     /// <param name="host">Node the check stages are added to.</param>
@@ -301,7 +301,8 @@ public static class UiLayoutCheck
                     problems.Add($"{name} {box} leaves the safe area of {area}");
                 }
 
-                if (box.Intersects(middle))
+                // A3138: with both sizes large the middle may be used (zones.middle_free_max_scale); overlaps never.
+                if (box.Intersects(middle) && CornerModel.MiddleFree(style.Settings.UiScale, style.Settings.TextScale, zones))
                 {
                     problems.Add($"{name} {box} reaches into the free middle {middle}");
                 }
@@ -338,7 +339,7 @@ public static class UiLayoutCheck
                 }
             }
 
-            if (portraits.Compact != (count >= style.Tokens.Zones.PortraitsCompactFrom))
+            if (portraits.Compact != (portraits.Narrow || count >= style.Tokens.Zones.PortraitsCompactFrom))
             {
                 problems.Add($"{count} portraits: compact is {portraits.Compact}");
             }
