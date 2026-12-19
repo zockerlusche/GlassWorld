@@ -99,7 +99,9 @@ default = '"$said"'
 [settings.unnamed_person]
 de = '"jemand" - always without an article (never "der jemand", "dem jemand", "den jemanden")'
 en = '"someone"'
-wrong_de = ["der jemand", "die jemand", "das jemand", "den jemand", "dem jemand", "des jemand", "den jemanden", "dem jemanden", "einen jemand", "einem jemand", "someone"]
+# Not "die/das/den jemand": often a pronoun before jemand, correct German ("Hat das jemand gesehen?",
+# "Ob die jemand findet?") - review GWTL #51850.
+wrong_de = ["der jemand", "dem jemand", "des jemand", "den jemanden", "dem jemanden", "einen jemand", "einem jemand", "someone"]
 wrong_en = []
 
 [settings.language_names]

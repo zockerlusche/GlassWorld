@@ -42,12 +42,15 @@ def test_the_rule_names_the_languages_own_word_for_someone_without_a_name() -> N
     [
         ("Der jemand hält meine Hand.", True),
         ("Ich zeige es dem jemand.", True),
-        ("Die jemand ist fern, aber nah.", True),
         ("Ich trage den jemanden durch die Nacht.", True),
         ("Someone lacht leise im Wind.", True),
         ("Jemand lacht leise.", False),
         ("Die Tasse, die jemand mir reicht, ist warm.", False),  # a relative clause
         ("Das Haus, das jemand baute.", False),
+        # A pronoun before jemand, correct German without a comma (review GWTL #51850).
+        ("Hat das jemand gesehen?", False),
+        ("Ob die jemand findet?", False),
+        ("Ich weiss nicht, ob den jemand kennt.", False),
     ],
 )
 def test_german_texts_with_an_article_before_jemand_are_refused(text: str, refused: bool) -> None:
