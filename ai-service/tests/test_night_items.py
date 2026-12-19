@@ -124,6 +124,14 @@ def test_the_endpoint_answers_by_the_contract(settings: Settings) -> None:
             night = (await client.get("/night/items", params={"since": 0})).json()
             assert validator.errors("night-items", night) == []
             assert night["phase"] == "night"
+            # A3109: with a job in the list - optional fields stay absent, not null (L10591: every
+            # item came with "learned": null and "dream": null and the game dropped the page).
+            job = json.loads((EXAMPLES / "generation-job.image-vessel.json").read_text("utf-8"))
+            assert (await client.post("/jobs", json=job)).status_code in (200, 201, 202)
+            listed = (await client.get("/night/items", params={"since": 0})).json()
+            assert listed["items"], "the job is in the night list"
+            assert validator.errors("night-items", listed) == []
+            assert all("learned" not in i and "dream" not in i for i in listed["items"])
             bad = await client.get("/night/items", params={"since": -1})
             assert bad.status_code == 422
 
