@@ -26,7 +26,8 @@ public sealed record SavedRemains(string Thing, string Who, string? Name, long? 
 /// old age lowers the will to live from the data's years on, into the same way. Never in the data's never_stages (baby,
 /// toddler until F5765), never by an accident, a quarrel, drowning or a single event - there is no other path. The dead one
 /// leaves the world (its id is never given again), a resting body of the data's type stays where it lay and fades gently
-/// after the data's days; the event died names its cause chain.
+/// after the data's days; the event died names its cause chain. F5767 = B (Marcel 19.12.): with the data's neglect_ends_life
+/// false only the age way ends a life - the fading count runs on and is saved, until A1816 brings health as the measure.
 /// </summary>
 public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
 {
@@ -174,7 +175,8 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
             }
 
             _fadingSince.TryAdd(inhabitant.Id, world.Tick);
-            if (world.Tick - _fadingSince[inhabitant.Id] >= DaysUntilDeath(inhabitant, world.Tick) * _ticksPerDay)
+            // F5767 = B: with neglect_ends_life false only old age ends a life; the count runs on (saved), nobody dies of it.
+            if ((old || NeglectEndsLife) && world.Tick - _fadingSince[inhabitant.Id] >= DaysUntilDeath(inhabitant, world.Tick) * _ticksPerDay)
             {
                 dying.Add((inhabitant, old ? Age : Neglect));
             }
@@ -187,6 +189,9 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
 
         FadeBodies(world);
     }
+
+    /// <summary>F5767 = B (Marcel 19.12.): whether long fading ends a life that is not old - the data's neglect_ends_life (omitted: true).</summary>
+    public bool NeglectEndsLife => _data.NeglectEndsLife != false;
 
     /// <summary>
     /// B3098 (Marcel: 'the older, the more sensitive'): the days of fading without a break that end this inhabitant's life -

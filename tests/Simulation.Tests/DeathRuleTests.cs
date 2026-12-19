@@ -25,7 +25,7 @@ public sealed class DeathRuleTests : IDisposable
     [Fact]
     public void AfterTheDataDaysOfFadingWithoutABreakALifeEndsGentlyAndTheWorldGoesOn()
     {
-        var (host, a, b) = Two();
+        var (host, a, b) = Two(neglect: true);
         var died = new List<WorldEvent>();
         host.Inhabitants.Reported += e => died.AddRange(e.Kind == LifeEndSystem.Died ? [e] : []);
         var days = host.Content.Death!.FadingDaysUntilDeath;
@@ -65,7 +65,7 @@ public sealed class DeathRuleTests : IDisposable
     [Fact]
     public void NobodyInTheNeverStagesDiesButAChildCanAfterLongNeglect()
     {
-        var (host, a, b) = Two();
+        var (host, a, b) = Two(neglect: true);
         var never = host.Content.Death!.NeverStages.First();
         a.LifeStage = never;
         a.BornTick = host.World.Tick; // a newborn by its age, so the aging keeps the stage
@@ -86,7 +86,7 @@ public sealed class DeathRuleTests : IDisposable
     public void TheOlderTheMoreSensitiveTheSameFadingEndsAnOlderLifeSooner()
     {
         // B3098 (Marcel F5765 = A): babies and toddlers never; from then on the days of fading shrink with age (data curve).
-        var (host, a, b) = Two();
+        var (host, a, b) = Two(neglect: true);
         var year = host.Aging!.TicksPerYear;
         a.BornTick = host.World.Tick - (long)Math.Round(60.5 * year);
         b.BornTick = host.World.Tick - (long)Math.Round(20.5 * year);
@@ -107,6 +107,51 @@ public sealed class DeathRuleTests : IDisposable
         }
 
         Assert.Equal([a.Id, b.Id], died);
+    }
+
+    [Fact]
+    public void WithNeglectSwitchedOffLongFadingEndsNoLifeButTheCountRunsOn()
+    {
+        // F5767 = B (Marcel 19.12.): no death of neglect until A1816 brings health - the shipped data switch it off.
+        var (host, a, b) = Two();
+        Assert.False(host.Content.Death!.NeglectEndsLife, "the shipped data switch neglect off (F5767 = B)");
+        Assert.False(host.LifeEnd!.NeglectEndsLife);
+        var died = new List<WorldEvent>();
+        host.Inhabitants.Reported += e => died.AddRange(e.Kind == LifeEndSystem.Died ? [e] : []);
+        var days = (long)Math.Ceiling(host.LifeEnd.DaysUntilDeath(a, host.World.Tick)) * 3;
+        b.LifeStage = "child";
+        for (var t = 0; t < days * host.World.Calendar.TicksPerDay; t++)
+        {
+            a.WillToLive = b.WillToLive = 0.05; // below fading_below
+            host.World.Step();
+        }
+
+        Assert.Empty(died);
+        Assert.True(host.Inhabitants.TryGet(a.Id, out _));
+        Assert.True(host.Inhabitants.TryGet(b.Id, out _));
+        Assert.NotNull(host.LifeEnd.FadingSince(a.Id));
+    }
+
+    [Fact]
+    public void WithNeglectSwitchedOffOldAgeStillEndsALife()
+    {
+        // F5767 = B: only old age - an old one fading dies of age, a young one fading beside it lives on.
+        var (host, a, b) = Two();
+        a.BornTick = host.World.Tick - (long)Math.Round(((host.Content.Death!.Age!.FromYears) + 5.5) * host.Aging!.TicksPerYear);
+        b.BornTick = host.World.Tick - (long)Math.Round(25.5 * host.Aging.TicksPerYear);
+        var died = new List<WorldEvent>();
+        host.Inhabitants.Reported += e => died.AddRange(e.Kind == LifeEndSystem.Died ? [e] : []);
+        var limit = (long)Math.Ceiling((host.LifeEnd!.DaysUntilDeath(a, host.World.Tick) + 1) * host.World.Calendar.TicksPerDay);
+        for (var t = 0; t < limit && died.Count == 0; t++)
+        {
+            a.WillToLive = b.WillToLive = 0.05;
+            host.World.Step();
+        }
+
+        var e = Assert.Single(died);
+        Assert.Equal((a.Id, LifeEndSystem.Age), (e.InhabitantId, e.Detail));
+        Assert.Equal("age_fading_days", e.Causes!.Check);
+        Assert.True(host.Inhabitants.TryGet(b.Id, out _), "the young one does not die of neglect");
     }
 
     [Fact]
@@ -161,10 +206,15 @@ public sealed class DeathRuleTests : IDisposable
         }
     }
 
-    // Two adult partners in an empty world with a decider that never answers.
-    private static (SimulationHost Host, Inhabitant A, Inhabitant B) Two()
+    // Two adult partners in an empty world with a decider that never answers; neglect: switch the neglect way on (F5767 = B: off in the data).
+    private static (SimulationHost Host, Inhabitant A, Inhabitant B) Two(bool neglect = false)
     {
         var host = SimulationHost.CreateEmpty(ContentDirectory, 5, new SilentPort(), "de");
+        if (neglect)
+        {
+            host.Content.Death!.NeglectEndsLife = true;
+        }
+
         var model = host.Content.InhabitantModel;
         for (var i = 1; i <= 2; i++)
         {
