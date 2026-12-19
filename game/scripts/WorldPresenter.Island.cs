@@ -556,6 +556,7 @@ public partial class WorldPresenter
         var quality = _quality = ReadQuality(content);
         _objectsView = ObjectsView.Create(objectLooks, palette, _ground, otherDecor, _nature.Season.Slots, TerrainMesher.StreamSources(ground, terrain), quality.HullOutline);
         _objectsView.Looks.RootOf = typeId => _host?.Processes?.RootOf(typeId);
+        _objectsView.ReduceMotion = () => ReduceMotion();
         AddChild(_objectsView);
         _focusLook = objectLooks.Focus;
         if (_focusLook is { } focus && palette.Colors.FirstOrDefault(c => c.Id == focus.Color) is { } ringColor)

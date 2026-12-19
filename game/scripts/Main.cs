@@ -702,6 +702,7 @@ public partial class Main : Node3D
         var host = _world.Host!;
         GD.Print($"WORLD_OK seed={host.World.Seed} inhabitants={host.Inhabitants.All.Count()} objects={host.Objects.Count} hash={host.World.StateHash()[..12]}");
 
+        _world.ReduceMotion = () => _settings.ReduceMotion; // A3114: a laid gift sinks down, or simply appears
         _symbols = new FeelingSymbols { Name = "FeelingSymbols", Style = _style };
         _world.AddChild(_symbols);
         if (!_symbols.Setup(host, _world, () => _settings.FeelingSymbols, () => _settings.ReduceMotion))
