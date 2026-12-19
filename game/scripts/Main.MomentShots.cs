@@ -307,9 +307,9 @@ public partial class Main
     }
 
     /// <summary>
-    /// A3125/A3128: the west end and line of a row of the given length near (x, z): on dry, not too rough land that the
-    /// inhabitants have seen (else it lies under the cloud cover), in sight of the camera on the +z side, and with the
-    /// fewest trees and bushes around it - searched in rings of 4 m out to 200 m. The third value is that count (0: free);
+    /// A3125/A3128: the west end and line of a row of the given length near (x, z): on dry land that the inhabitants have
+    /// seen (else it lies under the cloud cover), in sight of the camera on the +z side, and with the fewest trees, bushes
+    /// and rough cells around it - searched in rings of 4 m out to 200 m. The third value is that count (0: free);
     /// null when no place qualified and the row stands beside (x, z).
     /// </summary>
     private static (double X, double Z, double? ClearM) OpenRow(SimulationHost host, double x, double z, double length)
@@ -352,39 +352,43 @@ public partial class Main
             .Where(o => o.TypeId.Contains("tree", StringComparison.Ordinal) || o.TypeId.Contains("bush", StringComparison.Ordinal))
             .Select(o => o.Position)
             .ToList();
-        var (tried, unseen, hidden) = (0, 0, 0);
-        bool Ground(double west, double line)
+        var (tried, wet, unseen, hidden) = (0, 0, 0, 0);
+        int Ground(double west, double line)
         {
+            var rough = 0;
             for (var at = west - 1; at <= west + length + 1; at += 0.5)
             {
                 for (var across = line - 1.5; across <= line + 1.5; across += 0.5)
                 {
                     if (map.CellOf(new GlassWorld.Simulation.Objects.Position(at, across)) is not { } cell)
                     {
-                        return false;
+                        return -1;
                     }
 
                     var ground = map.Map.Cell(cell.X, cell.Z);
-                    if (ground.Water != GlassWorld.Simulation.Map.WaterKind.None || ground.WalkCost > 1500)
+                    if (ground.Water != GlassWorld.Simulation.Map.WaterKind.None)
                     {
-                        return false;
+                        wet++;
+                        return -1;
                     }
 
                     if (!Revealed(cell.X, cell.Z))
                     {
                         unseen++;
-                        return false;
+                        return -1;
                     }
+
+                    rough += ground.WalkCost > 1500 ? 1 : 0;
                 }
             }
 
             if (!InSight(west, line))
             {
                 hidden++;
-                return false;
+                return -1;
             }
 
-            return true;
+            return rough;
         }
 
         // L10834: on the little land seen on day 1 no place had even 1.5 m clear - so the best place wins: dry, seen and
@@ -399,12 +403,14 @@ public partial class Main
                 var (cx, cz) = (x + (Math.Cos(angle) * ring * 4), z + (Math.Sin(angle) * ring * 4));
                 var west = cx - (length / 2);
                 tried++;
-                if (!Ground(west, cz))
+                var rough = Ground(west, cz);
+                if (rough < 0)
                 {
                     continue;
                 }
 
-                var count = tall.Count(o => o.X >= west - 1.5 && o.X <= west + length + 1.5 && o.Z >= cz - 3 && o.Z <= cz + 8);
+                // a rough cell (steep, rocky, thick) counts half a bush - the animals stand on it, but crooked
+                var count = (rough / 2) + tall.Count(o => o.X >= west - 1.5 && o.X <= west + length + 1.5 && o.Z >= cz - 3 && o.Z <= cz + 8);
                 if (count < bestCount)
                 {
                     (best, bestCount) = ((west, cz, count), count);
@@ -412,7 +418,7 @@ public partial class Main
             }
         }
 
-        GD.Print(System.FormattableString.Invariant($"MOMENT_LINEUP_SEARCH tried={tried} unseen={unseen} hidden={hidden} revealed_version={host.Exploration?.Version}"));
+        GD.Print(System.FormattableString.Invariant($"MOMENT_LINEUP_SEARCH tried={tried} wet={wet} unseen={unseen} hidden={hidden} revealed_version={host.Exploration?.Version}"));
         if (best is { } found)
         {
             return found;
