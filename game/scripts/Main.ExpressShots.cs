@@ -213,7 +213,7 @@ public partial class Main
                 {
                     await ToSignal(GetTree().CreateTimer(at - waited), SceneTreeTimer.SignalName.Timeout);
                     waited = at;
-                    var name = System.FormattableString.Invariant($"{size.X}x{size.Y}_{number:00}_{spec.Replace(':', '-')}_{at:0.0}s_{label}.png");
+                    var name = System.FormattableString.Invariant($"{size.X}x{size.Y}_{number:00}_{spec.Replace(':', '-').Replace('/', '-')}_{at:0.0}s_{label}.png");
                     if (Shot(name))
                     {
                         shots++;
