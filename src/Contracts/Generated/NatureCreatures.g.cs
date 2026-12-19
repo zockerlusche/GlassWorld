@@ -17,6 +17,18 @@ namespace GlassWorld.Contracts
     {
 
         /// <summary>
+        /// The action (target creature) that makes an animal trusting - feeding (A2806).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("by_action")]
+        public string ByAction { get; set; } = default!;
+
+        /// <summary>
+        /// At most this many animals of one species are kept by one inhabitant (GWTL #51895: the kept leave the stock, which fills up again - without a limit their number could grow); one fed beyond stays free, the trust still grows. Placeholder value (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("kept_max")]
+        public int KeptMax { get; set; } = default!;
+
+        /// <summary>
         /// Trust (thousandths) one feeding adds. Placeholder value (TL).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("per_feed_permille")]
@@ -45,6 +57,44 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("follow_within_cm")]
         public int FollowWithinCm { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class CreatureProduct
+    {
+
+        /// <summary>
+        /// Object type of the product (content/objects).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("type")]
+        public string Type { get; set; } = default!;
+
+        /// <summary>
+        /// At most one product every this many game hours. Placeholder value (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("every_hours")]
+        public int EveryHours { get; set; } = default!;
+
+        /// <summary>
+        /// 'self' (the animal lays it beside itself) or the id of an action with target creature (someone has to do it at the animal; it appears beside that inhabitant).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("via")]
+        public string Via { get; set; } = default!;
+
+        /// <summary>
+        /// Only when the species is tame for the one doing the action (or, via self, only a kept animal lays it). Absent = false.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("tame_only")]
+        public bool? TameOnly { get; set; } = default!;
+
+        /// <summary>
+        /// Via an action: only when the one doing it holds a thing with this property (milk: a container); the thing stays in the hand.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("needs_held")]
+        public string? NeedsHeld { get; set; } = default!;
 
     }
 
@@ -131,6 +181,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("tameable")]
         public bool? Tameable { get; set; } = default!;
+
+        /// <summary>
+        /// A2806 (B2536, TH138): what the animal gives - never by harming it (B2481). Each product at most every every_hours, either laid by the animal itself beside it (via self, only when none of its type lies within product_near_cm) or given only to someone who does an action at it (via an action id with target creature, e.g. collect) - then never by itself (milk, GWTL #51775).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("produces")]
+        public System.Collections.Generic.ICollection<CreatureProduct>? Produces { get; set; } = default!;
 
         /// <summary>
         /// A2805 (B2536 'slightly dangerous, never deadly'): the animal may push against an inhabitant close by - an event the body's complaints can take up (content/body/settings.json on_events) and a sensation the inhabitant feels for felt_minutes. The same for children and grown-ups (youth protection: never stronger for a child).
@@ -254,6 +311,13 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("spawn_every_ticks")]
         public int SpawnEveryTicks { get; set; } = default!;
+
+        /// <summary>
+        /// A2806 (calm world, B2472, GWTL #51775): an animal lays a product by itself only when no thing of that type lies within this distance - otherwise dung would pile up. 0 = no limit. Placeholder value (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("product_near_cm")]
+        public int? ProductNearCm { get; set; } = default!;
 
         /// <summary>
         /// A2806 (TH138, B2536, GWTL #51775): how feeding makes an animal of a tameable species trusting, per inhabitant and species. Trust grows with every feeding and fades day by day without it. From tame_at the animal no longer moves away from that inhabitant and the one fed last is kept by it - it no longer goes unseen for the stock, only at the end of its life; from follows_at it follows in small steps when it is farther than follow_within_cm. Never an effect on the inhabitant's body, never anything that harms an animal (B2481). Absent = feeding changes nothing.

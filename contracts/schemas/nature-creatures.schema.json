@@ -27,6 +27,12 @@
       "minimum": 1,
       "maximum": 100000
     },
+    "product_near_cm": {
+      "description": "A2806 (calm world, B2472, GWTL #51775): an animal lays a product by itself only when no thing of that type lies within this distance - otherwise dung would pile up. 0 = no limit. Placeholder value (TL).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000
+    },
     "taming": {
       "description": "A2806 (TH138, B2536, GWTL #51775): how feeding makes an animal of a tameable species trusting, per inhabitant and species. Trust grows with every feeding and fades day by day without it. From tame_at the animal no longer moves away from that inhabitant and the one fed last is kept by it - it no longer goes unseen for the stock, only at the end of its life; from follows_at it follows in small steps when it is farther than follow_within_cm. Never an effect on the inhabitant's body, never anything that harms an animal (B2481). Absent = feeding changes nothing.",
       "$ref": "#/$defs/CreatureTaming"
@@ -43,13 +49,27 @@
     "CreatureTaming": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["per_feed_permille", "decay_per_day_permille", "tame_at_permille", "follows_at_permille", "follow_within_cm"],
+      "required": ["by_action", "per_feed_permille", "decay_per_day_permille", "tame_at_permille", "follows_at_permille", "follow_within_cm", "kept_max"],
       "properties": {
+        "by_action": { "description": "The action (target creature) that makes an animal trusting - feeding (A2806).", "$ref": "common.schema.json#/$defs/VocabId" },
+        "kept_max": { "description": "At most this many animals of one species are kept by one inhabitant (GWTL #51895: the kept leave the stock, which fills up again - without a limit their number could grow); one fed beyond stays free, the trust still grows. Placeholder value (TL).", "type": "integer", "minimum": 1, "maximum": 50 },
         "per_feed_permille": { "description": "Trust (thousandths) one feeding adds. Placeholder value (TL).", "type": "integer", "minimum": 1, "maximum": 1000 },
         "decay_per_day_permille": { "description": "Trust (thousandths) that fades each day. Placeholder value (TL).", "type": "integer", "minimum": 0, "maximum": 1000 },
         "tame_at_permille": { "description": "From this trust the animal is tame for that inhabitant. Placeholder value (TL).", "type": "integer", "minimum": 1, "maximum": 1000 },
         "follows_at_permille": { "description": "From this trust a kept animal follows its inhabitant. Placeholder value (TL).", "type": "integer", "minimum": 1, "maximum": 1000 },
         "follow_within_cm": { "description": "A following animal stays within this distance of its inhabitant (it steps closer when farther). Placeholder value (TL).", "type": "integer", "minimum": 50, "maximum": 5000 }
+      }
+    },
+    "CreatureProduct": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "every_hours", "via"],
+      "properties": {
+        "type": { "description": "Object type of the product (content/objects).", "$ref": "common.schema.json#/$defs/VocabId" },
+        "every_hours": { "description": "At most one product every this many game hours. Placeholder value (TL).", "type": "integer", "minimum": 1, "maximum": 10000 },
+        "via": { "description": "'self' (the animal lays it beside itself) or the id of an action with target creature (someone has to do it at the animal; it appears beside that inhabitant).", "$ref": "common.schema.json#/$defs/VocabId" },
+        "tame_only": { "description": "Only when the species is tame for the one doing the action (or, via self, only a kept animal lays it). Absent = false.", "type": "boolean" },
+        "needs_held": { "description": "Via an action: only when the one doing it holds a thing with this property (milk: a container); the thing stays in the hand.", "$ref": "common.schema.json#/$defs/VocabId" }
       }
     },
     "CreatureSpecies": {
@@ -134,6 +154,12 @@
         "tameable": {
           "description": "A2806: whether feeding makes it trusting (the data's taming). Absent = false - a wild animal stays wild.",
           "type": "boolean"
+        },
+        "produces": {
+          "description": "A2806 (B2536, TH138): what the animal gives - never by harming it (B2481). Each product at most every every_hours, either laid by the animal itself beside it (via self, only when none of its type lies within product_near_cm) or given only to someone who does an action at it (via an action id with target creature, e.g. collect) - then never by itself (milk, GWTL #51775).",
+          "type": "array",
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/CreatureProduct" }
         },
         "contact": {
           "description": "A2805 (B2536 'slightly dangerous, never deadly'): the animal may push against an inhabitant close by - an event the body's complaints can take up (content/body/settings.json on_events) and a sensation the inhabitant feels for felt_minutes. The same for children and grown-ups (youth protection: never stronger for a child).",
