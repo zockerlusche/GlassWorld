@@ -34,16 +34,25 @@ internal sealed class MockJobPort : IJobPort
     private readonly string _fallbackPurpose;
     private readonly string[] _processes;
     private readonly HashSet<string> _nightKinds;
+    private readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> _things;
     private readonly List<(string RequestId, string Kind, string Json)> _waiting = [];
     private bool _night;
 
-    public MockJobPort(MockJobs data, IEnumerable<string> actions, IEnumerable<string> processes, IEnumerable<string> nightKinds, IEnumerable<string>? purposes = null)
+    /// <param name="data">The mock's words and values (content/ai/mock-jobs.json).</param>
+    /// <param name="actions">The action ids of the vocabulary.</param>
+    /// <param name="processes">The process ids of the vocabulary.</param>
+    /// <param name="nightKinds">The job kinds the service runs only at night.</param>
+    /// <param name="purposes">The actions an invention may serve; null = all actions.</param>
+    /// <param name="things">A3097: per language the names of the kinds of things (i18n vocab.object.&lt;type&gt;); null = none.</param>
+    public MockJobPort(MockJobs data, IEnumerable<string> actions, IEnumerable<string> processes, IEnumerable<string> nightKinds, IEnumerable<string>? purposes = null,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? things = null)
     {
         _data = data ?? throw new ArgumentNullException(nameof(data));
         _actions = [.. actions.Order(StringComparer.Ordinal)];
         _fallbackPurpose = purposes?.Order(StringComparer.Ordinal).FirstOrDefault() ?? _actions[0];
         _processes = [.. processes.Order(StringComparer.Ordinal)];
         _nightKinds = new HashSet<string>(nightKinds, StringComparer.Ordinal);
+        _things = things ?? new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
     }
 
     /// <summary>The mock with the data, vocabularies and night plan of a content folder.</summary>
@@ -57,7 +66,27 @@ internal sealed class MockJobPort : IJobPort
             Ids(contentDirectory, "processes.json"),
             plan.Kinds.Where(k => k.When == KindPlanWhen.Night).Select(k => Wire(k.Kind)),
             ContractSerializer.Deserialize<Vocabulary>(File.ReadAllText(Path.Combine(contentDirectory, "vocabulary", "actions.json"))).Entries
-                .Where(e => e.OnlyWhen is null && e.Reserved != true && e.NoInvention != true).Select(e => e.Id));
+                .Where(e => e.OnlyWhen is null && e.Reserved != true && e.NoInvention != true).Select(e => e.Id),
+            ThingNames(contentDirectory, data.Invention.Names.Select(n => Wire(n.Locale))));
+    }
+
+    /// <summary>A3097: per language the names of the kinds of things (vocab.object.&lt;type&gt;) from content/i18n.</summary>
+    private static Dictionary<string, IReadOnlyDictionary<string, string>> ThingNames(string contentDirectory, IEnumerable<string> locales)
+    {
+        const string Prefix = "vocab.object.";
+        var things = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
+        foreach (var locale in locales.Distinct(StringComparer.Ordinal))
+        {
+            var path = Path.Combine(contentDirectory, "i18n", locale + ".json");
+            if (File.Exists(path))
+            {
+                things[locale] = ContractSerializer.Deserialize<I18n>(File.ReadAllText(path)).Entries
+                    .Where(e => e.Key.StartsWith(Prefix, StringComparison.Ordinal))
+                    .ToDictionary(e => e.Key[Prefix.Length..], e => e.Text, StringComparer.Ordinal);
+            }
+        }
+
+        return things;
     }
 
     /// <inheritdoc/>
@@ -209,6 +238,7 @@ internal sealed class MockJobPort : IJobPort
     {
         var payload = job["payload"]!["invention"]!;
         var first = payload["materials"]![0]!["type"]!.GetValue<string>();
+        var labels = payload["materials"]![0]!["label"] as JsonObject;
         var steps = _data.Invention.Steps.Where(s => _processes.Contains(s, StringComparer.Ordinal)).ToList();
         if (steps.Count == 0)
         {
@@ -220,7 +250,12 @@ internal sealed class MockJobPort : IJobPort
         var name = new JsonObject();
         foreach (var entry in _data.Invention.Names)
         {
-            name[Wire(entry.Locale)] = entry.Text.Replace("{material}", Humanize(first), StringComparison.Ordinal);
+            // A3097: the material in this language - its own label (an invented thing), else the name of its kind, else its id in words.
+            var locale = Wire(entry.Locale);
+            var word = labels?[locale]?.GetValue<string>() is { Length: > 0 } own ? own
+                : _things.TryGetValue(locale, out var names) && names.TryGetValue(first, out var named) ? named
+                : Humanize(first);
+            name[locale] = entry.Text.Replace("{material}", word, StringComparison.Ordinal);
         }
 
         var invention = new JsonObject
