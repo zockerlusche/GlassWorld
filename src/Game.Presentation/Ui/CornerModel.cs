@@ -22,6 +22,16 @@ public static class CornerModel
     }
 
     /// <summary>
+    /// A3138: whether the middle of the picture stays free at this UI and text size - up to the data's product of both
+    /// (zones.middle_free_max_scale); without the value always.
+    /// </summary>
+    public static bool MiddleFree(double uiScale, double textScale, Zones zones)
+    {
+        ArgumentNullException.ThrowIfNull(zones);
+        return zones.MiddleFreeMaxScale is not { } most || (uiScale * textScale) <= most + 1e-9;
+    }
+
+    /// <summary>
     /// The inhabitants the corner shows (B2749, TL #25515): all of them while they are fewer than
     /// <c>portraits_important_from</c>; from there on only the important ones - the one followed or selected, who knocks
     /// (a call for help, review GW3 #454), the pinned favourites, who puzzles over a question - at most
