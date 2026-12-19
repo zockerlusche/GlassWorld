@@ -137,14 +137,17 @@ public sealed class DiggingSystem : IWorldSystem, IOptionalWorldState
 
     private void Dig(World world, string who)
     {
-        if (_digger(who) is not { } digger || _map.CellOf(digger.At) is not { } cell || _map.Map.Underground is not { } underground
-            || _map.Map.Cell(cell.X, cell.Z).Water != WaterKind.None)
+        // A1393 PR2a: on the grid the digger stands on (the start island or a reached region's own underground); the holes are
+        // kept by world cell, which on the start island is its own cell.
+        if (_digger(who) is not { } digger || _map.GridAt(digger.At) is not { } grid || grid.Grid.Underground is not { } underground
+            || grid.Grid.Cell(grid.X, grid.Z).Water != WaterKind.None)
         {
             _report(new WorldEvent(DigFailed, world.Tick, who, _data.Action, null) { Detail = NoGround });
             return;
         }
 
-        var ground = underground.Cell(cell.X, cell.Z);
+        var cell = _map.WorldCellOf(digger.At);
+        var ground = underground.Cell(grid.X, grid.Z);
         var water = ground.GroundwaterDepth * _heightUnitMm / 10;
         var depth = _depth.GetValueOrDefault(cell);
         var pit = PitAt(cell);
@@ -167,7 +170,7 @@ public sealed class DiggingSystem : IWorldSystem, IOptionalWorldState
 
         var layer = _data.Layers.FirstOrDefault(l => depth < l.UntilCm) ?? _data.Layers.Last();
         var tool = digger.HeldType is { } held && _objects.Catalog.Contains(held) && _objects.Catalog.HasProperty(held, _data.ToolProperty);
-        var soil = underground.SoilAt(cell.X, cell.Z);
+        var soil = underground.SoilAt(grid.X, grid.Z);
         if (!tool && (layer.ByHand != true || layer.NotByHandOn?.Contains(soil, StringComparer.Ordinal) == true))
         {
             _report(new WorldEvent(DigFailed, world.Tick, who, _data.Action, pit?.Id) { Detail = NoTool });
@@ -223,7 +226,11 @@ public sealed class DiggingSystem : IWorldSystem, IOptionalWorldState
                 continue;
             }
 
-            var biome = _map.Map.BiomeIds[_map.Map.Cell(cell.X, cell.Z).Biome];
+            if (_map.BiomeAtCell(cell.X, cell.Z) is not { } biome)
+            {
+                continue;
+            }
+
             var hours = overgrow.HoursPerStep is { } byBiome && byBiome.TryGetValue(biome, out var h) ? h : overgrow.DefaultHoursPerStep;
             if (hours <= 0)
             {

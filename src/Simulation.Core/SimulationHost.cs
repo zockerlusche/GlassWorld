@@ -400,9 +400,10 @@ public sealed class SimulationHost
                 return null;
             }
 
-            var cellAt = map.CellOf(at);
+            // A1393 PR2a: on the grid the position lies on - the start island or a reached region.
+            var cellAt = map.GridAt(at);
             var cellDropTenthC = cellAt is { } cell
-                ? -(dropPer100Height * Math.Max(0, map.Map.Cell(cell.X, cell.Z).Height - seaLevel) / 100)
+                ? -(dropPer100Height * Math.Max(0, cell.Grid.Cell(cell.X, cell.Z).Height - seaLevel) / 100)
                 : startDropTenthC;
 
             // Biome offsets of the climate (B5 R28): then the temperature depends on the cell's biome as well.
@@ -414,7 +415,7 @@ public sealed class SimulationHost
                     biomeAirAt = (w.Tick, weather.Current);
                 }
 
-                var biome = map.Map.BiomeAt(biomeCell.X, biomeCell.Z);
+                var biome = biomeCell.Grid.BiomeAt(biomeCell.X, biomeCell.Z);
                 if (!biomeAir.TryGetValue(biome, out var biomeTenthC))
                 {
                     biomeTenthC = weather.TemperatureAt(w.Now, weather.Current, biome);
@@ -454,7 +455,7 @@ public sealed class SimulationHost
             ClothingAt = (w, at) => new ClothingContext(
                 w.Now.SeasonId,
                 climate,
-                map?.CellOf(at) is { } cell ? map.Map.BiomeAt(cell.X, cell.Z) : null,
+                map?.GridAt(at) is { } cell ? cell.Grid.BiomeAt(cell.X, cell.Z) : null,
                 milestonesRef?.TechLevel ?? content.Inventions.Settings.TechLevel),
         };
         CheckNightTriggers(settings, content.Knowledge);
@@ -634,8 +635,9 @@ public sealed class SimulationHost
             // A1380 N4 (R11): a spring or stream bank that ran dry lacks its water (drinking brings nothing); one beside a lake
             // keeps it when the data say so. Wet fuel still lacks its burning (B5 R45).
             var water = content.Objects.PropertyVocabulary.Contains("drinkable") ? "drinkable" : null;
-            bool BesideLake(Position at) => map.CellOf(at) is { } c && new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (0, 0) }
-                .Any(d => map.Map.Contains(c.X + d.Item1, c.Z + d.Item2) && (hydrology.Feature(c.X + d.Item1, c.Z + d.Item2) & GlassWorld.Simulation.Map.WaterFeature.Lake) != 0);
+            // A1393 PR2a: on a reached region by its own waters.
+            bool BesideLake(Position at) => map.GridAt(at) is { } c && (c.Region < 0 ? hydrology : c.Grid.Hydrology) is { } waters && new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (0, 0) }
+                .Any(d => c.Grid.Contains(c.X + d.Item1, c.Z + d.Item2) && (waters.Feature(c.X + d.Item1, c.Z + d.Item2) & GlassWorld.Simulation.Map.WaterFeature.Lake) != 0);
             inhabitants.Lacks = (w, thing, property) => fire.Lacks(w, thing, property)
                 || (string.Equals(property, water, StringComparison.Ordinal) && nature.RunDry(thing.TypeId, w.Tick) && !(nature.LakeEdgesLast && BesideLake(thing.Position)));
         }
@@ -890,7 +892,7 @@ public sealed class SimulationHost
 
                 // A1793: a cell with water wets who stands in it - a sea cell only while the tide covers it (review GW2
                 // #518: the flats the ebb leaves dry do not wet; the same rule as the tide's walk layer).
-                InWater = at => map.CellOf(at) is { } at2 && map.Map.Cell(at2.X, at2.Z) is { Water: not WaterKind.None } water
+                InWater = at => map.GridAt(at) is { } at2 && at2.Grid.Cell(at2.X, at2.Z) is { Water: not WaterKind.None } water
                     && (water.Water != WaterKind.Salt || map.Tides is not { Active: true } tides || water.WaterDepth + tides.LevelUnitsAt(world.Tick) > 0),
             };
 
@@ -1584,8 +1586,9 @@ public sealed class SimulationHost
     /// <summary>
     /// A1393 (B9 R22, ADR-0010): an inhabitant reached the neighbour island <paramref name="index"/> - its region map and its small
     /// group come into being now, never before, from the world seed alone (<see cref="WorldGenerator.GenerateRegion"/>), unless the
-    /// population does not yet reach so much new land (population data new_land: the cells of all reached regions, this one
-    /// included, within the living times area_per_inhabitant_cells). Event land_revealed. False when nothing came into being: no
+    /// population does not yet reach so much new land (population data new_land, review GWTL #52275: the land already lived on - the
+    /// start island and all reached regions - and this one within the living times area_per_inhabitant_cells; new land only once
+    /// the people grow beyond what their land is for). Event land_revealed. False when nothing came into being: no
     /// map, no such island, no region size in the preset, already reached, or beyond the new land the population reaches.
     /// </summary>
     public bool ReachRegion(string inhabitantId, int index)
@@ -1598,7 +1601,7 @@ public sealed class SimulationHost
         }
 
         if (Content.Population?.NewLand is { } newLand
-            && map.RegionCells + region.Cells > (long)Inhabitants.All.Count() * newLand.AreaPerInhabitantCells)
+            && ((long)map.Map.WidthCells * map.Map.DepthCells) + map.RegionCells + region.Cells > (long)Inhabitants.All.Count() * newLand.AreaPerInhabitantCells)
         {
             return false;
         }
@@ -1606,18 +1609,23 @@ public sealed class SimulationHost
         map.Reach(region, World.Tick);
         foreach (var obj in region.Island.Objects)
         {
-            Objects.Spawn(obj.TypeId, map.CentreOf(region.OffsetX + obj.X, region.OffsetZ + obj.Z));
+            // A1393 PR2a (review GWTL #52151): its things grow back like the start island's (places in world cells).
+            map.Track(Objects.Spawn(obj.TypeId, map.CentreOf(region.OffsetX + obj.X, region.OffsetZ + obj.Z)), region.OffsetX + obj.X, region.OffsetZ + obj.Z);
         }
 
         // The small group of the seed (T3 via B3101): strangers at the region's start places, a group of their own; the sex of each
         // from the region's own stream, so the same world gives the same people whenever the island is first reached.
         var group = Inhabitants.All.Select(i => i.Group).DefaultIfEmpty(0).Max() + 1;
         var sexes = World.Random.Get(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"world/region/{index}/group"));
+        var members = new List<Inhabitants.Inhabitant>();
         foreach (var start in region.Island.Starts.Take(map.Island.Neighbours[index].GroupSize))
         {
             var id = Family?.NextInhabitantId() ?? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"inh-r{index}-{start.X}-{start.Z}");
-            Inhabitants.AddNewcomer(World, id, sexes.NextInt(0, 2) == 0 ? "female" : "male", group, map.CentreOf(region.OffsetX + start.X, region.OffsetZ + start.Z));
+            members.Add(Inhabitants.AddNewcomer(World, id, sexes.NextInt(0, 2) == 0 ? "female" : "male", group, map.CentreOf(region.OffsetX + start.X, region.OffsetZ + start.Z)));
         }
+
+        // A1393 PR2a: the group lived together on its island - partners to each other like a start group, strangers to all else.
+        Inhabitants.BondNewGroup(members);
 
         Inhabitants.Report(new Inhabitants.WorldEvent(LandRevealed, World.Tick, inhabitantId, null, index.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         return true;
