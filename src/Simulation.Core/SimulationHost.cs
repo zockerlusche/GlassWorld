@@ -1578,6 +1578,51 @@ public sealed class SimulationHost
     /// <summary>A1343 8c: the daily census for the statistics tab; null without its data.</summary>
     public Inhabitants.CensusSystem? Census { get; private init; }
 
+    /// <summary>A1393: event when a neighbour island's region map came into being (target = the region's index).</summary>
+    public const string LandRevealed = "land_revealed";
+
+    /// <summary>
+    /// A1393 (B9 R22, ADR-0010): an inhabitant reached the neighbour island <paramref name="index"/> - its region map and its small
+    /// group come into being now, never before, from the world seed alone (<see cref="WorldGenerator.GenerateRegion"/>), unless the
+    /// population does not yet reach so much new land (population data new_land: the cells of all reached regions, this one
+    /// included, within the living times area_per_inhabitant_cells). Event land_revealed. False when nothing came into being: no
+    /// map, no such island, no region size in the preset, already reached, or beyond the new land the population reaches.
+    /// </summary>
+    public bool ReachRegion(string inhabitantId, int index)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(inhabitantId);
+        if (Map is not { } map || map.Reached(index)
+            || WorldGenerator.GenerateRegion(Content.WorldGen, Content.Objects, map.Island.PresetId, map.Island, index) is not { } region)
+        {
+            return false;
+        }
+
+        if (Content.Population?.NewLand is { } newLand
+            && map.RegionCells + region.Cells > (long)Inhabitants.All.Count() * newLand.AreaPerInhabitantCells)
+        {
+            return false;
+        }
+
+        map.Reach(region, World.Tick);
+        foreach (var obj in region.Island.Objects)
+        {
+            Objects.Spawn(obj.TypeId, map.CentreOf(region.OffsetX + obj.X, region.OffsetZ + obj.Z));
+        }
+
+        // The small group of the seed (T3 via B3101): strangers at the region's start places, a group of their own; the sex of each
+        // from the region's own stream, so the same world gives the same people whenever the island is first reached.
+        var group = Inhabitants.All.Select(i => i.Group).DefaultIfEmpty(0).Max() + 1;
+        var sexes = World.Random.Get(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"world/region/{index}/group"));
+        foreach (var start in region.Island.Starts.Take(map.Island.Neighbours[index].GroupSize))
+        {
+            var id = Family?.NextInhabitantId() ?? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"inh-r{index}-{start.X}-{start.Z}");
+            Inhabitants.AddNewcomer(World, id, sexes.NextInt(0, 2) == 0 ? "female" : "male", group, map.CentreOf(region.OffsetX + start.X, region.OffsetZ + start.Z));
+        }
+
+        Inhabitants.Report(new Inhabitants.WorldEvent(LandRevealed, World.Tick, inhabitantId, null, index.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        return true;
+    }
+
     /// <summary>A2405: counting activities, the life record and callings; null without the fields data's career block.</summary>
     public ActivitiesSystem? Activities { get; private init; }
 
