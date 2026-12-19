@@ -63,6 +63,9 @@ BASELINE_S = 4.0
 PASS_TIMEOUT_S = 1000
 EXIT_OK, EXIT_FAILED, EXIT_MISSED = 0, 1, 3
 NONE = "-"
+# A3134 (GWTL #52342): a camera this close (metres from its target) flies through the crowd,
+# where figures, labels and question marks cost most; the report shows that part apart.
+NEAR_M = 30.0
 
 
 @dataclass(frozen=True)
@@ -81,6 +84,9 @@ class Marks:
         False  # A3134: crowd.game_screen - the start scenario runs with the game screen open
     )
     questions: bool = False  # A3134: crowd.open_questions - a question mark over every crowd figure
+    camera: tuple[
+        tuple[float, float], ...
+    ] = ()  # A3134: the camera keys (at_s, distance_m) of the data
 
 
 @dataclass
@@ -103,6 +109,10 @@ class PassResult:
     warmup_frames: str = "?"
     screen: str = "?"  # A3134: BENCH_START screen=on|off
     drawn: str = "?"  # A3134: BENCH_DRAWN, "figures/marks" the scene really drew
+    # A3134: frames, mean fps and p95 per part of the camera path (fern, nah); empty without keys
+    parts: dict[str, tuple[int, float, float]] = field(
+        default_factory=dict[str, tuple[int, float, float]]
+    )
     baseline_mib: int | None = None
     peak_mib: int | None = None
     samples: int = 0
@@ -138,6 +148,7 @@ def load_marks(root: Path = ROOT) -> Marks:
         str(bench["revealed_permille"]) if "revealed_permille" in bench else "",
         bool(bench["crowd"].get("game_screen", False)),
         bool(bench["crowd"].get("open_questions", False)),
+        tuple((float(k["at_s"]), float(k["distance_m"])) for k in bench.get("camera", [])),
     )
 
 
@@ -223,6 +234,41 @@ def read_frames(path: Path) -> list[float]:
     if not frames:
         raise ValueError("CSV ohne Bilder")
     return frames
+
+
+def read_times(path: Path) -> list[float]:
+    """The measured second of every frame of a pass CSV (column time_s); empty if unusable."""
+    try:
+        with path.open(encoding="utf-8", newline="") as file:
+            return [float(row["time_s"]) for row in csv.DictReader(file)]
+    except (OSError, KeyError, TypeError, ValueError):
+        return []
+
+
+def camera_distance(keys: tuple[tuple[float, float], ...], at_s: float) -> float:
+    """The camera distance at a second of the path, interpolated as BenchmarkCameraPath.At does."""
+    later = next((i for i, (key_s, _) in enumerate(keys) if key_s > at_s), len(keys))
+    if later in (0, len(keys)):
+        return keys[0 if later == 0 else -1][1]
+    (a_s, a_m), (b_s, b_m) = keys[later - 1], keys[later]
+    share = (at_s - a_s) / (b_s - a_s) if b_s > a_s else 1.0
+    return a_m + (b_m - a_m) * share
+
+
+def path_parts(
+    keys: tuple[tuple[float, float], ...], times: list[float], frames: list[float], scale: float
+) -> dict[str, tuple[int, float, float]]:
+    """A3134: frames, mean fps and p95 of the far and the near part of the camera path."""
+    if not keys or len(times) != len(frames) or scale <= 0:
+        return {}
+    split: dict[str, list[float]] = {"fern": [], "nah": []}
+    for at_s, ms in zip(times, frames, strict=True):
+        split["nah" if camera_distance(keys, at_s / scale) <= NEAR_M else "fern"].append(ms)
+    return {
+        name: (len(part), 1000.0 * len(part) / sum(part), percentile(part, 0.95))
+        for name, part in split.items()
+        if part
+    }
 
 
 def log_line(path: Path, start: str) -> dict[str, str]:
@@ -330,6 +376,11 @@ def judge(
     result.figures = start.get("figures", "?")
     result.revealed = start.get("revealed_permille", "?")
     judge_setup(result, start, done, log_line(out / f"bench_{stem}.log", "BENCH_ENV"), marks)
+    if frames and start.get("duration_s"):
+        with contextlib.suppress(ValueError):
+            scale = float(start["duration_s"]) / marks.duration_s
+            times = read_times(out / f"bench_{stem}.csv")
+            result.parts = path_parts(marks.camera, times, frames, scale)
     if scenario == "start":
         # A3134: the late game and the sound run keep the island scene; the start: game screen.
         judge_screen(result, start, log_line(out / f"bench_{stem}.log", "BENCH_DRAWN"), marks)
@@ -441,6 +492,23 @@ def report(results: list[PassResult], marks: Marks, meta: dict[str, Any]) -> str
         f"{NONE if r.peak_mib is None else r.peak_mib} | {r.samples} | {r.sample_errors} |"
         for r in results
     ]
+    if any(r.parts for r in results):
+        lines += [
+            "",
+            f"**Teile der Kamerafahrt** (fern: Kamera weiter als {NEAR_M:g} m vom Ziel; "
+            "nah: Durchflug "
+            "durch die Menge, wo Figuren, Beschriftungen und Fragezeichen am meisten kosten):",
+            "",
+            "| Verlangt | Durchgang | Teil | Bilder | Mittel (Bilder/s) | p95 (ms) | Marken |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for r in results:
+            for name, (count, mean, p95) in r.parts.items():
+                kept = mean >= marks.mean_fps and p95 <= marks.p95_ms
+                lines.append(
+                    f"| {r.resolution} | {r.name} | {name} | {count} | {mean:.2f} | {p95:.2f} | "
+                    f"{'erfüllt' if kept else 'verfehlt'} |"
+                )
     vsync = ", ".join(dict.fromkeys(r.vsync for r in results if r.vsync != "?"))
     vsync_text = f"laut Spiel `{vsync}`." if vsync else "vom Spiel nicht gemeldet."
     lines += [
