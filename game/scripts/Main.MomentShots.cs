@@ -344,7 +344,16 @@ public partial class Main
 
         _world.Speed = 1;
         GD.Print(System.FormattableString.Invariant($"MOMENT_FOLLOW {moment.Id} animal_moved_m={Apart(startAt, at):0.0} apart_start_m={startApart:0.0} apart_end_m={Apart(at, who.Position):0.0} who_action={who.Activity?.Action} kept_by={now.KeptBy ?? "-"} speed={fast} hour={_world!.Host!.World.Calendar.At(_world.Host.World.Tick).Hour}"));
-        Aim((at.X + who.Position.X) / 2, (at.Z + who.Position.Z) / 2, moment);
+        // The drawn animal walks after the core's cells (L10753: after the fast run it was still far behind) - wait at
+        // normal speed until it has caught up.
+        var settle = Time.GetTicksMsec();
+        while ((Time.GetTicksMsec() - settle) / 1000.0 < (moment.SettleS ?? 2))
+        {
+            at = creatures.PositionOf(creatures.Find(kept.Id) ?? now);
+            Aim((at.X + who.Position.X) / 2, (at.Z + who.Position.Z) / 2, moment);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+
         await Frames(10);
         return await MomentPictureAsync(moment, $"{now.Species}_{(now.KeptBy is null ? "fed" : "kept")}", System.FormattableString.Invariant($"animal={now.Id} species={now.Species} kept_by={now.KeptBy ?? "-"} trust={creatures.TrustOf(who.Id, now.Species)} apart_m={Apart(at, who.Position):0.0}"));
     }

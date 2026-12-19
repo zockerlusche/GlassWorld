@@ -26,7 +26,8 @@
         "cow",
         "horse"
       ],
-      "feedings": 10
+      "feedings": 10,
+      "settle_s": 6
     },
     {
       "id": "gift_falls",
@@ -45,7 +46,7 @@
       "id": "ouch_limp",
       "subject": "hurt",
       "hour": 15,
-      "distance_m": 8,
+      "distance_m": 13,
       "pitch_deg": 28,
       "settle_s": 4,
       "event": "bumped_by_animal",
