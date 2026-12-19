@@ -13,9 +13,9 @@
     {
       "id": "tame_farm_animal",
       "subject": "kept_creature",
-      "hour": 12,
-      "distance_m": 9,
-      "pitch_deg": 35,
+      "hour": 9,
+      "distance_m": 12,
+      "pitch_deg": 55,
       "wait_s": 30,
       "within_s": 400,
       "species": [
@@ -45,7 +45,7 @@
       "id": "ouch_limp",
       "subject": "hurt",
       "hour": 15,
-      "distance_m": 5,
+      "distance_m": 8,
       "pitch_deg": 28,
       "settle_s": 4,
       "event": "bumped_by_animal",
