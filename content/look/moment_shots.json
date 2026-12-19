@@ -1,0 +1,49 @@
+{
+  "contract_version": "0.2",
+  "moments": [
+    {
+      "id": "animal_by_day",
+      "subject": "creature",
+      "hour": 11,
+      "distance_m": 9,
+      "wait_s": 1.5,
+      "within_s": 300
+    },
+    {
+      "id": "tame_farm_animal",
+      "subject": "kept_creature",
+      "hour": 12,
+      "distance_m": 8,
+      "wait_s": 3,
+      "within_s": 400,
+      "species": [
+        "chicken",
+        "goat",
+        "sheep",
+        "pig",
+        "cow",
+        "horse"
+      ],
+      "feedings": 10
+    },
+    {
+      "id": "gift_falls",
+      "subject": "gift",
+      "distance_m": 14,
+      "pictures_s": [
+        0.3,
+        1.0,
+        1.8,
+        3.5
+      ]
+    },
+    {
+      "id": "asleep",
+      "subject": "lying",
+      "hour": 22,
+      "distance_m": 7,
+      "wait_s": 4,
+      "within_s": 600
+    }
+  ]
+}

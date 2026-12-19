@@ -363,6 +363,10 @@
       "schema": "look-night"
     },
     {
+      "pattern": "look/moment_shots.json",
+      "schema": "look-moment-shots"
+    },
+    {
       "pattern": "look/objects.json",
       "schema": "look-objects"
     },
