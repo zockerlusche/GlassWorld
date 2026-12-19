@@ -404,7 +404,7 @@ class Perception(BaseModel):
     )
     animals: list[PerceivedAnimal] | None = Field(
         None,
-        description='A2805 (TH138, B2536): the wild animals this inhabitant sees now, nearest first. They live and are no things: no option ever takes one as its target. Optional; absent = none in sight (also from an older core).',
+        description='A2805 (TH138, B2536): the wild animals this inhabitant sees now, nearest first. They live and are no things: only an action whose vocabulary entry has target creature (feed, A2806) may aim at one, never eating, picking up, combining or using (B2481). Optional; absent = none in sight (also from an older core).',
         max_length=8,
     )
     felt_places: list[FeltPlaceRemembered] | None = Field(

@@ -1347,6 +1347,10 @@
       "text": "Eat"
     },
     {
+      "key": "vocab.action.feed",
+      "text": "Feed"
+    },
+    {
       "key": "vocab.action.idle",
       "text": "Rest"
     },
@@ -2587,6 +2591,14 @@
       "text": "Learned a name"
     },
     {
+      "key": "vocab.event.grief_began",
+      "text": "Began to grieve"
+    },
+    {
+      "key": "vocab.event.grief_eased",
+      "text": "Grief eased"
+    },
+    {
       "key": "vocab.event.woke_none",
       "text": "Tried to wake, no answer"
     },
@@ -3413,6 +3425,14 @@
     {
       "key": "ui.activity.eat.object",
       "text": "is eating: {thing}"
+    },
+    {
+      "key": "ui.activity.feed",
+      "text": "is feeding"
+    },
+    {
+      "key": "ui.activity.feed.object",
+      "text": "is feeding: {thing}"
     },
     {
       "key": "ui.activity.drink",
