@@ -29,6 +29,12 @@ namespace GlassWorld.Contracts
         public int FadingDaysUntilDeath { get; set; } = default!;
 
         /// <summary>
+        /// A2795 (TH141, B2484 'days of lying with very low life values, never suddenly'): the youth-protection floor - however the sensitivity curve shortens the fading days at an age, a life never ends after fewer days of fading without a break than this. Placeholder until Marcel's word (B2484); the contract allows no less than 2 days.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("min_days_until_death")]
+        public int MinDaysUntilDeath { get; set; } = default!;
+
+        /// <summary>
         /// B3098 (Marcel F5765: 'the older, the more sensitive'): points [age in life years, factor] for the days of fading that end a life - fading_days_until_death x the factor at the inhabitant's age; linear in between, constant outside. Younger ones last longer, older ones shorter. Omitted = factor 1 for all.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

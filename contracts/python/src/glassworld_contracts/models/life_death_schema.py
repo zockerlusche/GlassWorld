@@ -17,6 +17,12 @@ type SensitivityByAgeItem = Annotated[
 ]
 
 
+class NeverStages(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+
+
 class Age(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -113,6 +119,12 @@ class LifeDeath(BaseModel):
         ge=1,
         le=365,
     )
+    min_days_until_death: int = Field(
+        ...,
+        description="A2795 (TH141, B2484 'days of lying with very low life values, never suddenly'): the youth-protection floor - however the sensitivity curve shortens the fading days at an age, a life never ends after fewer days of fading without a break than this. Placeholder until Marcel's word (B2484); the contract allows no less than 2 days.",
+        ge=2,
+        le=365,
+    )
     sensitivity_by_age: list[SensitivityByAgeItem] | None = Field(
         None,
         description="B3098 (Marcel F5765: 'the older, the more sensitive'): points [age in life years, factor] for the days of fading that end a life - fading_days_until_death x the factor at the inhabitant's age; linear in between, constant outside. Younger ones last longer, older ones shorter. Omitted = factor 1 for all.",
@@ -123,7 +135,7 @@ class LifeDeath(BaseModel):
         None,
         description='F5767 = B (Marcel 19.12.): whether long fading ends a life that is not old (neglect). false = only old age ends a life (the age way below, unchanged), until A1816 brings health as the measure of neglect; the fading count still runs and is saved, nobody dies of it. Omitted = true.',
     )
-    never_stages: list[common_schema.VocabId] = Field(
+    never_stages: list[common_schema.VocabId] | NeverStages = Field(
         ...,
         description='Life stages (vocabulary life_stage) in which nobody dies; a fading count in them does not run (B3098, Marcel F5765 = A: baby and toddler; never child or youth, B2484).',
         max_length=8,
