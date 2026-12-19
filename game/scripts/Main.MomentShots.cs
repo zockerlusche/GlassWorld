@@ -268,9 +268,9 @@ public partial class Main
         var look = host.Content.Creatures?.Species ?? [];
         var shapes = ContractSerializer.Deserialize<LookCreatures>(System.IO.File.ReadAllText(System.IO.Path.Combine(_contentDirectory, "look", "creatures.json")));
         var who = host.Inhabitants.All.OrderBy(i => i.Id, StringComparer.Ordinal).First();
-        // Centred on the first inhabitant (who stands on land), 3 m beside it - L10788: a row running off east stood in the sea.
+        // An open, dry, flat place near the first inhabitant - L10788: the row stood in the sea; L10789: trees and a hill hid it.
         var total = shapes.Species.Sum(k => k.LengthM + 1.0) - 1.0;
-        var (x, z) = (who.Position.X - (total / 2), who.Position.Z + 3);
+        var (x, z) = OpenRow(host, who.Position.X, who.Position.Z, total);
         var row = new List<(string Species, double X)>();
         foreach (var kind in shapes.Species)
         {
@@ -302,6 +302,57 @@ public partial class Main
         _world.CreatureLineup(null);
         _world.Speed = 1;
         return taken;
+    }
+
+    /// <summary>
+    /// A3125: the west end and line of a row of the given length near (x, z) on dry, flat (walk cost of a meadow) land
+    /// with no object (trees, bushes, stones) within 8 m north or south of it, so neither water nor a tree crown stands
+    /// between it and the camera; searched in rings of 4 m out to 120 m, else beside (x, z).
+    /// </summary>
+    private static (double X, double Z) OpenRow(SimulationHost host, double x, double z, double length)
+    {
+        if (host.Map is not { } map)
+        {
+            return (x - (length / 2), z + 3);
+        }
+
+        var objects = host.Objects.All.Select(o => o.Position).ToList();
+        bool Open(double west, double line)
+        {
+            for (var at = west - 2; at <= west + length + 2; at += 0.5)
+            {
+                for (var across = line - 8; across <= line + 8; across += 0.5)
+                {
+                    if (map.CellOf(new GlassWorld.Simulation.Objects.Position(at, across)) is not { } cell)
+                    {
+                        return false;
+                    }
+
+                    var ground = map.Map.Cell(cell.X, cell.Z);
+                    if (ground.Water != GlassWorld.Simulation.Map.WaterKind.None || ground.WalkCost > 1000)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return !objects.Any(o => o.X >= west - 3 && o.X <= west + length + 3 && Math.Abs(o.Z - line) <= 9);
+        }
+
+        for (var ring = 0; ring <= 30; ring++)
+        {
+            for (var step = 0; step < Math.Max(1, ring * 8); step++)
+            {
+                var angle = step * 2 * Math.PI / Math.Max(1, ring * 8);
+                var (cx, cz) = (x + (Math.Cos(angle) * ring * 4), z + (Math.Sin(angle) * ring * 4));
+                if (Open(cx - (length / 2), cz))
+                {
+                    return (cx - (length / 2), cz);
+                }
+            }
+        }
+
+        return (x - (length / 2), z + 3);
     }
 
     /// <summary>A1383: the animal nearest to an inhabitant, by day.</summary>
