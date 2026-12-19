@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/life-pain.schema.json",
+  "title": "LifePain",
+  "description": "Data file content/life/pain.json (A1392 PR4, B9 R14, TH171): pain, comic and gentle (B2501). Pain is a value of its own with a strength, a cause and a place (vocabulary body_part) that eases at the data's rate. Which events hurt, how much, where, and what follows (moods, the relation to the one who caused it) is data - the code fixes no reaction (frame, not outcome). The first pain is unknown: the core gives it no meaning, the inhabitant learns it by asking, the consequence and remembering (B4a); one who remembers a pain is more careful afterwards with what hurt. Protective rule: harm by others stays pain and never lowers health below others_health_floor_permille (B2472). Never deadly. All numbers are placeholders (B2649). Without this file there is no pain.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "felt_condition",
+    "decay_per_hour",
+    "careful",
+    "others_health_floor_permille",
+    "by_event"
+  ],
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/ContractVersion"
+    },
+    "felt_condition": {
+      "description": "The felt condition (vocabulary condition) the decider sees while it hurts, with the place and the strength as severity - never the cause.",
+      "$ref": "common.schema.json#/$defs/VocabId"
+    },
+    "decay_per_hour": {
+      "description": "How much a pain eases per game hour (strength 0..1); below ends_below it is over (pain_eased).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "ends_below": {
+      "description": "Below this strength the pain is over. Omitted = 0.01.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "careful": {
+      "$ref": "#/$defs/PainCare"
+    },
+    "others_health_floor_permille": {
+      "description": "Protective rule (R14, B2472): health lost through others - an event marked by_other, or a complaint that only such an event begins - never sinks below this (0..1000). Only with the body stores.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000
+    },
+    "by_event": {
+      "description": "Which events hurt: the event kind (vocabulary event), optionally only for one action, the strength, the place, and whether another caused it (the event's target: another inhabitant or an animal).",
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "$ref": "#/$defs/PainByEvent"
+      }
+    }
+  },
+  "$defs": {
+    "PainCare": {
+      "description": "One who remembers a pain (its first one is in its memory) is more careful afterwards: the action it was doing when it hurt weighs this factor in its routine for these hours.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "factor",
+        "hours"
+      ],
+      "properties": {
+        "factor": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "hours": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 720
+        }
+      }
+    },
+    "PainByEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event",
+        "strength",
+        "place"
+      ],
+      "properties": {
+        "event": {
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "action": {
+          "description": "Only when the event names this action. Omitted = any.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "strength": {
+          "description": "How much it hurts (0..1); a new pain at a place that already hurts takes the stronger.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "place": {
+          "description": "Where it hurts (vocabulary body_part).",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "by_other": {
+          "description": "Another caused it (the event's target) - health then keeps the floor. Omitted = false.",
+          "type": "boolean"
+        },
+        "moods": {
+          "description": "Mood changes when it hurts (vocabulary mood: delta), e.g. a little anger at being bumped. Omitted = none.",
+          "type": "object",
+          "maxProperties": 8,
+          "additionalProperties": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1
+          }
+        },
+        "relation": {
+          "$ref": "#/$defs/PainRelation"
+        }
+      }
+    },
+    "PainRelation": {
+      "description": "Only with by_other and another inhabitant as cause: the change of the relation to it (R5).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "trust": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "affection": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        }
+      }
+    }
+  }
+}

@@ -65,8 +65,17 @@ public sealed class StoresSystem : IWorldSystem, IOptionalWorldState
     /// <summary>Health of an inhabitant, 0..1 (full while it has no entry yet).</summary>
     public double Health(string inhabitantId) => (_stores.TryGetValue(inhabitantId, out var s) ? s.Health : Full) / (double)Full;
 
-    /// <summary>Changes an inhabitant's health by permille now (complaints, A1816 step 2); clamped to 0..1000.</summary>
-    public void ChangeHealth(string inhabitantId, int change)
+    /// <summary>
+    /// A1392 PR4 (R14, B2472): the floor for health lost through an event - another caused it (permille), or null. Set by the
+    /// host from the pain data.
+    /// </summary>
+    public Func<string, int?>? OthersFloor { get; set; }
+
+    /// <summary>
+    /// Changes an inhabitant's health by permille now (complaints, A1816 step 2); clamped to 0..1000. A loss with a
+    /// <paramref name="floor"/> (harm through others, A1392 PR4) never takes health below it - and never raises it there.
+    /// </summary>
+    public void ChangeHealth(string inhabitantId, int change, int? floor = null)
     {
         if (change == 0)
         {
@@ -74,7 +83,7 @@ public sealed class StoresSystem : IWorldSystem, IOptionalWorldState
         }
 
         var (stamina, health) = _stores.TryGetValue(inhabitantId, out var s) ? s : (Full, Full);
-        health = Math.Clamp(health + change, 0, Full);
+        health = Floored(health, change, floor);
         if (stamina == Full && health == Full)
         {
             _stores.Remove(inhabitantId);
@@ -229,8 +238,15 @@ public sealed class StoresSystem : IWorldSystem, IOptionalWorldState
         {
             // At once, in the order the events come (deterministic): nothing waits in a list a save would lose.
             var (stamina, health) = _stores.TryGetValue(e.InhabitantId, out var s) ? s : (Full, Full);
-            _stores[e.InhabitantId] = (stamina, Math.Clamp(health + change, 0, Full));
+            _stores[e.InhabitantId] = (stamina, Floored(health, change, OthersFloor?.Invoke(e.Kind)));
         }
+    }
+
+    // A loss with a floor stops there (A1392 PR4: harm through others stays pain); one already below keeps its health.
+    private static int Floored(int health, int change, int? floor)
+    {
+        var next = Math.Clamp(health + change, 0, Full);
+        return change < 0 && floor is { } f ? Math.Max(next, Math.Min(health, f)) : next;
     }
 
     /// <summary>The part of a rate per hour that falls on this tick, so a whole hour adds up to it exactly.</summary>
