@@ -119,7 +119,8 @@ public sealed class GriefTests : IDisposable
         host.World.Step();
     }
 
-    // Three adults: the first fades until it dies; the second knew it (as partner, or as a friend far away); the third is a stranger.
+    // Three adults: the first, old, fades until it dies of age (F5767 = B: the shipped data end no life by neglect); the second
+    // knew it (as partner, or as a friend far away); the third is a stranger.
     private static (SimulationHost Host, string DeadId, Inhabitant Left, WorldObject Body) Died(bool partners, bool far)
     {
         var host = SimulationHost.CreateEmpty(Content.Value, 5, new SilentPort(), "de");
@@ -138,6 +139,7 @@ public sealed class GriefTests : IDisposable
             who.LifeStage = "adult";
         }
 
+        a.BornTick = host.World.Tick - (long)Math.Round((host.Content.Death!.Age!.FromYears + 5.5) * host.Aging!.TicksPerYear);
         b.Relationships.Set(a.Id, new Relation(0.6, 0.6, 0.5));
         a.Relationships.Set(b.Id, new Relation(0.6, 0.6, 0.5));
         if (partners)
@@ -163,6 +165,7 @@ public sealed class GriefTests : IDisposable
         }
 
         Assert.False(host.Inhabitants.TryGet(a.Id, out _));
+        Assert.Equal(LifeEndSystem.Age, Assert.Single(host.LifeEnd.Dead).Cause);
         return (host, a.Id, b, Assert.Single(host.Objects.All, o => o.TypeId == Body));
     }
 
