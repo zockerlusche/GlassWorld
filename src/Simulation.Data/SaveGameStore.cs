@@ -461,9 +461,10 @@ public static class SaveGameStore
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("search_since", JsonSerializer.Serialize(searches, Json)));
         }
 
-        // Repeats without effect and resting actions (W1696) as one JSON object by inhabitant id; older saves have none.
-        var repeats = s.Inhabitants.Where(i => i.Repeat is not null || i.Resting is { Count: > 0 })
-            .ToDictionary(i => i.Id, i => new SavedRepeats(i.Repeat, i.Resting), StringComparer.Ordinal);
+        // Repeats without effect, resting actions (W1696) and fruitless targets (A3121) as one JSON object by inhabitant id;
+        // older saves have none. A fruitless list only where there is one, so saves without keep their bytes.
+        var repeats = s.Inhabitants.Where(i => i.Repeat is not null || i.Resting is { Count: > 0 } || i.Fruitless is { Count: > 0 })
+            .ToDictionary(i => i.Id, i => new SavedRepeats(i.Repeat, i.Resting) { Fruitless = i.Fruitless is { Count: > 0 } f ? f : null }, StringComparer.Ordinal);
         if (repeats.Count > 0)
         {
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("repeats", JsonSerializer.Serialize(repeats, Json)));
@@ -1047,7 +1048,8 @@ public static class SaveGameStore
                     partnersOf.GetValueOrDefault(r.GetString(0)),
                     habitStartedOf.GetValueOrDefault(r.GetString(0)),
                     names.GetValueOrDefault(r.GetString(0))?.PlayerCalled,
-                    names.GetValueOrDefault(r.GetString(0))?.PlayerNameHeard)),
+                    names.GetValueOrDefault(r.GetString(0))?.PlayerNameHeard,
+                    repeats.GetValueOrDefault(r.GetString(0))?.Fruitless)),
             long.Parse(meta["question_counter"], CultureInfo.InvariantCulture),
             Query(c, "SELECT data FROM questions ORDER BY id", r => JsonSerializer.Deserialize<SavedQuestion>(r.GetString(0))!),
             Query(c, "SELECT key, tick FROM last_asked ORDER BY key", r => new KeyValuePair<string, long>(r.GetString(0), r.GetInt64(1))),
@@ -1232,9 +1234,15 @@ public static class SaveGameStore
 
     /// <summary>
     /// An inhabitant's repeats without effect and resting actions as saved (W1696). Optional meta entry: saves
-    /// without it load with nothing resting; unknown fields are ignored on read.
+    /// without it load with nothing resting; unknown fields are ignored on read. <see cref="Fruitless"/> (A3121) is written only
+    /// where there is one.
     /// </summary>
-    private sealed record SavedRepeats(RepeatRun? Repeat, IReadOnlyList<RestingAction>? Resting);
+    private sealed record SavedRepeats(RepeatRun? Repeat, IReadOnlyList<RestingAction>? Resting)
+    {
+        /// <summary>Targets on which an action brought nothing (A3121); null in older saves and where there is none.</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<FruitlessTarget>? Fruitless { get; init; }
+    }
 
     private sealed record SavedNames(string? Name, IReadOnlyList<string>? KnownNames, string? PlayerCalled = null, bool? PlayerNameHeard = null);
 }
