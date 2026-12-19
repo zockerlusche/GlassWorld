@@ -10,7 +10,8 @@ namespace GlassWorld.Presentation.World;
 /// <param name="Z">South, metres.</param>
 /// <param name="Yaw">Facing around the vertical (radians, 0 = towards +Z), the way it last moved.</param>
 /// <param name="Scale">Size factor: young or grown, times the fade (0..1).</param>
-public readonly record struct CreatureShown(string Id, string Species, double X, double Z, double Yaw, double Scale);
+/// <param name="Kept">A2806 PR4: whether an inhabitant keeps it (it wears its band).</param>
+public readonly record struct CreatureShown(string Id, string Species, double X, double Z, double Yaw, double Scale, bool Kept = false);
 
 /// <summary>
 /// A2805 PR4: how the single animals move on the screen between the core's steps. The core places an animal in a cell and
@@ -43,6 +44,8 @@ public sealed class CreatureMotion(LookCreatures look)
         public double? LeftAt { get; set; }
 
         public bool Young { get; set; }
+
+        public bool Kept { get; set; }
     }
 
     private readonly LookCreatures _look = look ?? throw new ArgumentNullException(nameof(look));
@@ -71,12 +74,14 @@ public sealed class CreatureMotion(LookCreatures look)
                     MoveS = _look.MoveS,
                     AppearedAt = seconds,
                     Young = young,
+                    Kept = c.KeptBy is not null,
                     Yaw = StartYaw(c.Id),
                 };
                 continue;
             }
 
             t.Young = young;
+            t.Kept = c.KeptBy is not null;
             if (t.ToX == c.Position.X && t.ToZ == c.Position.Z)
             {
                 continue;
@@ -113,7 +118,7 @@ public sealed class CreatureMotion(LookCreatures look)
             var fadeOut = t.LeftAt is { } left ? Math.Clamp(1 - ((seconds - left) / _look.FadeS), 0, 1) : 1;
             var size = t.Young && _species.TryGetValue(t.Species, out var kind) ? kind.YoungScale : 1;
             var (x, z) = Where(t, seconds);
-            shown.Add(new CreatureShown(id, t.Species, x, z, t.Yaw, size * Math.Min(fadeIn, fadeOut)));
+            shown.Add(new CreatureShown(id, t.Species, x, z, t.Yaw, size * Math.Min(fadeIn, fadeOut), t.Kept));
         }
 
         return shown;

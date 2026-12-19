@@ -52,10 +52,66 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("young_scale")]
         public double YoungScale { get; set; } = default!;
 
+        /// <summary>
+        /// A2806 PR4: the pieces the animal is drawn from, in metres at full size (x to its left side, y up from the ground, z towards its nose); absent: a plain body with a head.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("parts")]
+        public System.Collections.Generic.ICollection<CreaturePart>? Parts { get; set; } = default!;
+
+        /// <summary>
+        /// A2806 PR4: the band a kept animal wears while an inhabitant keeps it (kept_by in the core) - calm and always readable, never a floating symbol (the heart is the feeling of affection, B2541). Needs a colour.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("kept_mark")]
+        public CreaturePart? KeptMark { get; set; } = default!;
+
     }
 
     /// <summary>
-    /// Data file content/look/creatures.json (A2805 PR4): how the single animals of the core (content/nature/creatures.json) look - a simple body per species, gliding between the core's cell steps, fading in where one appears and out where one goes (B2536: never a visible death; an animal that goes simply fades away). Calm placeholders (B2466).
+    /// One low-poly piece of an animal.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class CreaturePart
+    {
+
+        /// <summary>
+        /// box; ball (a low-poly sphere); cylinder; cone (its tip up before turning).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("shape")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<CreaturePartShape>))]
+        public CreaturePartShape Shape { get; set; } = default!;
+
+        /// <summary>
+        /// Width (x), height (y) and depth (z) in metres; a ball, cylinder or cone is stretched to them.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("size_m")]
+        public System.Collections.Generic.ICollection<double> SizeM { get; set; } = new System.Collections.ObjectModel.Collection<double>();
+
+        /// <summary>
+        /// Centre of the piece in metres (x left side, y up from the ground, z towards the nose).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("at_m")]
+        public System.Collections.Generic.ICollection<double> AtM { get; set; } = new System.Collections.ObjectModel.Collection<double>();
+
+        /// <summary>
+        /// Turn about x, y and z in degrees, in that order (absent: none); a positive x turn tips the top towards the nose.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("turn_deg")]
+        public System.Collections.Generic.ICollection<double>? TurnDeg { get; set; } = default!;
+
+        /// <summary>
+        /// Colour of the piece (#rrggbb); absent: the species' colour.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("color")]
+        public string? Color { get; set; } = default!;
+
+    }
+
+    /// <summary>
+    /// Data file content/look/creatures.json (A2805 PR4): how the single animals of the core (content/nature/creatures.json) look - a simple body per species, gliding between the core's cell steps, fading in where one appears and out where one goes (B2536: never a visible death; an animal that goes simply fades away). A species with parts is drawn from simple low-poly pieces with the ink outline (A2806 PR4, TH144); one without keeps a plain body with a head. A kept animal wears its band (kept_mark). Calm placeholders (B2466, B2649).
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class LookCreatures
@@ -82,8 +138,36 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("flee_move_s")]
         public double FleeMoveS { get; set; } = default!;
 
+        /// <summary>
+        /// Width of the ink outline around animals drawn from parts, in metres (0: none).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("outline_width_m")]
+        public double OutlineWidthM { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("species")]
         public System.Collections.Generic.ICollection<CreatureLook> Species { get; set; } = new System.Collections.ObjectModel.Collection<CreatureLook>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public enum CreaturePartShape
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("box")]
+        Box = 0,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("ball")]
+        Ball = 1,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("cylinder")]
+        Cylinder = 2,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("cone")]
+        Cone = 3,
+
 
     }
 }
