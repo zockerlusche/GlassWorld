@@ -3023,7 +3023,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         var trust = child.Relationships.Get(teller.Id, Start(knowledge)).Trust;
         foreach (var (propertyId, belief) in teller.Beliefs.About(thing.TypeId).ToList())
         {
-            if (child.Beliefs.TryGet(thing.TypeId, propertyId, out var own) && own.Source == KnowledgeSources.Experienced)
+            // Its own experience is never overwritten, and something heard only by a surer answer (review GWTL #51973-2).
+            if (child.Beliefs.TryGet(thing.TypeId, propertyId, out var own)
+                && (own.Source == KnowledgeSources.Experienced || own.Confidence >= belief.Confidence * trust))
             {
                 continue;
             }
@@ -3168,7 +3170,10 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 || (rule.Value is { } value && b.Belief.Value != value)
                 || (listener.Beliefs.TryGet(b.TypeId, b.PropertyId, out var own)
                     && (own.Source == KnowledgeSources.Experienced
-                        || (own.Value == b.Belief.Value && (own.Confidence >= b.Belief.Confidence * trust || own.ToldBy == teller.Id)))))
+                        // A1391 PR5 (review GWTL #51973-2): what it already believes is replaced only by something surer,
+                        // whatever the value - a weaker word does not overturn a surer belief.
+                        || own.Confidence >= b.Belief.Confidence * trust
+                        || (own.Value == b.Belief.Value && own.ToldBy == teller.Id))))
             {
                 continue;
             }

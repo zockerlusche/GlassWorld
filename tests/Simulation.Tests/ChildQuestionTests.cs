@@ -32,6 +32,34 @@ public sealed class ChildQuestionTests
     }
 
     [Fact]
+    public void SomethingHeardIsReplacedOnlyByASurerAnswer()
+    {
+        var (host, _, child, parent) = World();
+        child.Beliefs.Set("sandstone", "scratchable", false, 0.95, KnowledgeSources.Heard, "inh-000099", 0);
+        parent.Beliefs.Set("sandstone", "scratchable", true, 0.9);
+        var stone = host.Objects.Spawn("sandstone", new Position(child.Position.X + 2, child.Position.Z));
+
+        Assert.True(host.Inhabitants.AnswerChild(host.World, child, stone));
+
+        Assert.True(child.Beliefs.TryGet("sandstone", "scratchable", out var kept));
+        Assert.Equal((false, 0.95, "inh-000099"), (kept.Value, kept.Confidence, kept.ToldBy));
+    }
+
+    [Fact]
+    public void PassingOnReplacesWhatOneHeardOnlyBySomethingSurer()
+    {
+        var (host, _, child, parent) = World();
+        var knowledge = host.Content.Knowledge;
+        parent.Beliefs.Set("sandstone", "scratchable", true, 0.9);
+
+        child.Beliefs.Set("sandstone", "scratchable", false, 0.95, KnowledgeSources.Heard, "inh-000099", 0);
+        Assert.Null(InhabitantsSystem.PassableBelief(knowledge, parent, child, "teach"));
+
+        child.Beliefs.Set("sandstone", "scratchable", false, 0.05, KnowledgeSources.Heard, "inh-000099", 0);
+        Assert.Equal(("sandstone", "scratchable", true), InhabitantsSystem.PassableBelief(knowledge, parent, child, "teach") is { } b ? (b.TypeId, b.PropertyId, b.Belief.Value) : default);
+    }
+
+    [Fact]
     public void AFalseBeliefOfTheFamiliarOneIsPassedOnAsItIs()
     {
         // The world knows the truth, an inhabitant only believes (B2584): the parent thinks the stone can be eaten.
