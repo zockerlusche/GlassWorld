@@ -134,7 +134,7 @@ namespace GlassWorld.Contracts
     {
 
         /// <summary>
-        /// unknown_object: a thing of a type without any belief in sight; noticed_player: the player noticed (click); unknown_inhabitant: another inhabitant in sight whose own name it does not know (B4a R8); leisure: nothing presses the inhabitant and it is bored (B2663, conditions in leisure). action_failed: an action of the inhabitant failed at the core (A1778, B2814, conditions in failures).
+        /// unknown_object: a thing of a type without any belief in sight; noticed_player: the player noticed (click); unknown_inhabitant: another inhabitant in sight whose own name it does not know (B4a R8); leisure: nothing presses the inhabitant and it is bored (B2663, conditions in leisure). action_failed: an action of the inhabitant failed at the core (A1778, B2814, conditions in failures). unknown_feeling: a felt condition of the data the inhabitant felt for the first time (A3118; pain first), asked once, it waits like any question.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("kind")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<TriggerKind>))]
@@ -334,6 +334,10 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("action_failed")]
         Action_failed = 4,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("unknown_feeling")]
+        Unknown_feeling = 5,
 
 
     }

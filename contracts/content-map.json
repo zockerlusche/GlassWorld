@@ -19,6 +19,10 @@
       "schema": "look-carried"
     },
     {
+      "pattern": "look/pain.json",
+      "schema": "look-pain"
+    },
+    {
       "pattern": "look/writing.json",
       "schema": "look-writing"
     },

@@ -10,7 +10,10 @@ public sealed record HeldPain(string Who, string Place, double Strength, string?
 public sealed record HeldCare(string Who, string Action, long UntilTick);
 
 /// <summary>A1392 PR4: the pain system's saved state.</summary>
-public sealed record PainState(IReadOnlyList<HeldPain> Pains, IReadOnlyList<HeldCare>? Care = null);
+public sealed record PainState(IReadOnlyList<HeldPain> Pains, IReadOnlyList<HeldCare>? Care = null, IReadOnlyList<HeldWonder>? Wonders = null);
+
+/// <summary>A3118: a first, unknown feeling an inhabitant has not yet asked about - the felt condition and where.</summary>
+public sealed record HeldWonder(string Who, string Condition, string? Place);
 
 /// <summary>A1392 PR4: a pain for the presentation (R14, B2501: stars, an ouch bubble, limping - never blood).</summary>
 public sealed record FeltPain(string Place, double Strength);
@@ -39,6 +42,7 @@ public sealed class PainSystem : IWorldSystem, IOptionalWorldState
     private readonly long _ticksPerHour;
     private readonly SortedDictionary<(string Who, string Place), HeldPain> _pains = new(Ordinal);
     private readonly SortedDictionary<(string Who, string Action), long> _care = new(Ordinal);
+    private readonly SortedDictionary<string, HeldWonder> _wonders = new(StringComparer.Ordinal);
 
     /// <summary>Creates the system; it listens to the inhabitants' events for the data's hurts.</summary>
     public PainSystem(LifePain data, InhabitantsSystem inhabitants, long ticksPerHour)
@@ -56,7 +60,7 @@ public sealed class PainSystem : IWorldSystem, IOptionalWorldState
     public string Name => "pain";
 
     /// <inheritdoc/>
-    public bool HasState => _pains.Count > 0 || _care.Count > 0;
+    public bool HasState => _pains.Count > 0 || _care.Count > 0 || _wonders.Count > 0;
 
     /// <summary>The event kinds the data mark as caused by another (for the stores' health floor).</summary>
     public IReadOnlySet<string> ByOtherEvents => _data.ByEvent.Where(h => h.ByOther == true).Select(h => h.Event).ToHashSet(StringComparer.Ordinal);
@@ -87,6 +91,15 @@ public sealed class PainSystem : IWorldSystem, IOptionalWorldState
     /// </summary>
     public Func<Inhabitant, bool>? Remembers { get; set; }
 
+    /// <summary>
+    /// A3118 (TH171): the first, unknown pain of the inhabitant it has not yet been asked about (the felt condition and the
+    /// place), or null. It stays until <see cref="Asked"/>, even when the pain itself has eased: the first pain stays the occasion.
+    /// </summary>
+    public HeldWonder? WonderOf(string inhabitantId) => _wonders.GetValueOrDefault(inhabitantId);
+
+    /// <summary>A3118: the question about the first pain is made - it is not asked again.</summary>
+    public void Asked(string inhabitantId) => _wonders.Remove(inhabitantId);
+
     /// <summary>Lets an inhabitant feel a hurt of the data now (also for tests): the stronger pain at the place counts.</summary>
     public void Hurt(World world, Inhabitant who, PainByEvent hurt, string? cause, string? doing)
     {
@@ -103,6 +116,12 @@ public sealed class PainSystem : IWorldSystem, IOptionalWorldState
         foreach (var key in _care.Where(c => world.Tick >= c.Value).Select(c => c.Key).ToList())
         {
             _care.Remove(key);
+        }
+
+        // A3118 (review GWTL #51962): a wonder of one who has died or gone is not asked any more.
+        foreach (var who in _wonders.Keys.Where(w => !_inhabitants.TryGet(w, out _)).ToList())
+        {
+            _wonders.Remove(who);
         }
 
         if (_pains.Count == 0)
@@ -152,16 +171,29 @@ public sealed class PainSystem : IWorldSystem, IOptionalWorldState
         {
             hasher.Write(who).Write(action).Write(until);
         }
+
+        if (_wonders.Count > 0)
+        {
+            hasher.Write("wonders").Write(_wonders.Count);
+            foreach (var w in _wonders.Values)
+            {
+                hasher.Write(w.Who).Write(w.Condition).Write(w.Place ?? string.Empty);
+            }
+        }
     }
 
     /// <summary>The state to save.</summary>
-    public PainState Capture() => new([.. _pains.Values], _care.Count > 0 ? [.. _care.Select(c => new HeldCare(c.Key.Who, c.Key.Action, c.Value))] : null);
+    public PainState Capture() => new(
+        [.. _pains.Values],
+        _care.Count > 0 ? [.. _care.Select(c => new HeldCare(c.Key.Who, c.Key.Action, c.Value))] : null,
+        _wonders.Count > 0 ? [.. _wonders.Values] : null);
 
     /// <summary>Restores a saved state (null: none).</summary>
     public void Restore(PainState? state)
     {
         _pains.Clear();
         _care.Clear();
+        _wonders.Clear();
         foreach (var p in state?.Pains ?? [])
         {
             _pains[(p.Who, p.Place)] = p;
@@ -170,6 +202,11 @@ public sealed class PainSystem : IWorldSystem, IOptionalWorldState
         foreach (var c in state?.Care ?? [])
         {
             _care[(c.Who, c.Action)] = c.UntilTick;
+        }
+
+        foreach (var w in state?.Wonders ?? [])
+        {
+            _wonders[w.Who] = w;
         }
     }
 
@@ -220,6 +257,12 @@ public sealed class PainSystem : IWorldSystem, IOptionalWorldState
         if (known && doing is not null && _data.Careful.Hours > 0)
         {
             _care[(who.Id, doing)] = tick + ((long)_data.Careful.Hours * _ticksPerHour);
+        }
+
+        // A3118: the first pain is unknown - it becomes a question (if the decider data ask it), never a meaning of the core.
+        if (!known)
+        {
+            _wonders.TryAdd(who.Id, new HeldWonder(who.Id, _data.FeltCondition, hurt.Place));
         }
 
         _inhabitants.Report(new WorldEvent(PainFelt, tick, who.Id, doing, cause) { Detail = hurt.Place });

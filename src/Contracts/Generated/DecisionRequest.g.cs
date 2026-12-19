@@ -445,6 +445,25 @@ namespace GlassWorld.Contracts
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class UnknownFeeling
+    {
+
+        /// <summary>
+        /// An id of the vocabulary 'condition'.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("condition")]
+        public string Condition { get; set; } = default!;
+
+        /// <summary>
+        /// An id of the vocabulary 'body_part', or absent.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("body_part")]
+        public string? BodyPart { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class FailedAction
     {
 
@@ -566,7 +585,7 @@ namespace GlassWorld.Contracts
         public StuckBuilding? Building { get; set; } = default!;
 
         /// <summary>
-        /// Why the core asks, when it is not something new or a stuck building (B2663): 'leisure' (the inhabitant is awake, no need presses and it is bored), 'intention' (its morning intention, offered in such a free moment), 'action_failed' (an action failed, A1778) or 'build_site' (where to build, A1373; review GW2 #526). A prompt may say so in a line of its own; it never tells which option to take. Absent otherwise, and from an older core.
+        /// Why the core asks, when it is not something new or a stuck building (B2663): 'leisure' (the inhabitant is awake, no need presses and it is bored), 'intention' (its morning intention, offered in such a free moment), 'action_failed' (an action failed, A1778) 'build_site' (where to build, A1373; review GW2 #526) or 'unknown_feeling' (a feeling felt for the first time, A3118, with feeling). A prompt may say so in a line of its own; it never tells which option to take. Absent otherwise, and from an older core.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("occasion")]
@@ -592,6 +611,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("failure")]
         public FailedAction? Failure { get; set; } = default!;
+
+        /// <summary>
+        /// Only with occasion 'unknown_feeling' (A3118, TH171): the felt condition the inhabitant felt for the first time and where (body_part), even if it has eased by now and is no longer in felt. What it means is the decider's to believe; the core gives no meaning. Absent otherwise, and from an older core.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("feeling")]
+        public UnknownFeeling? Feeling { get; set; } = default!;
 
     }
 }
