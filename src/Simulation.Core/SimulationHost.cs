@@ -1000,6 +1000,12 @@ public sealed class SimulationHost
                 },
             };
 
+            // A1392 PR3: grief - who knew the dead, the family relation, the line it never crosses.
+            lifeEnd.FadingBelow = content.InhabitantModel.WillToLive.FadingBelow;
+            lifeEnd.Lookup = id => objects.TryGet(id, out var thing) ? thing : null;
+            var kin = new Family.FamilyTreeView(inhabitants, world.Calendar.TicksPerDay, () => familySystem?.Births ?? []);
+            lifeEnd.RelationOf = (who, other) => kin.FamilyOf(who).FirstOrDefault(t => t.Other == other)?.Relation;
+
             // A1392 PR2 (B2472): bodies and graves are touched by the remains actions alone - at the offer, the answer and the doing.
             var remains = lifeEnd;
             decisions.RemainsAllow = remains.Allows;
