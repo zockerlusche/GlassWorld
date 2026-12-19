@@ -56,6 +56,15 @@
         1.5,
         6.0
       ]
+    },
+    {
+      "id": "animal_lineup",
+      "subject": "lineup",
+      "distance_m": 8,
+      "pitch_deg": 35,
+      "yaw_deg": 0,
+      "wait_s": 2,
+      "hour": 11
     }
   ]
 }

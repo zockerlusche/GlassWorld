@@ -318,7 +318,8 @@
       "min": 2,
       "max": 4
     },
-    "min_distance_cells": 260
+    "min_distance_cells": 260,
+    "region_grid_cells": 96
   },
   "tides": {
     "amplitude": 3,
