@@ -241,6 +241,12 @@ public sealed partial class DecisionsSystem : IWorldSystem
     // A1390: the question kinds the family system asks two about (a proposal, a wish for a child).
     private static bool OfTwo(string kind) => kind is PartnershipProposed or ChildWished;
 
+    /// <summary>A1391 PR3 (B9 R11): the action that names one's own child; its answer carries the name (name_text).</summary>
+    public const string NamePersonAction = "name_person";
+
+    /// <summary>A1391 PR3: a parent names its child with the decider's proposed name - the name if it passed the core's check, else null; set by the family system.</summary>
+    public Func<World, Inhabitant, Inhabitant, string?, string, Func<string, bool>, string?>? ChildNamed { get; set; }
+
     /// <summary>A1390 PR2: whether a family action towards another is offered (proposing, parting) - by the family system's rules.</summary>
     public Func<Inhabitant, string, Inhabitant, bool>? FamilyOffers { get; set; }
 
@@ -2459,6 +2465,14 @@ public sealed partial class DecisionsSystem : IWorldSystem
             {
                 Log.Add(new DecisionLogEntry(DecisionLogKind.Discarded, message.RequestId, world.Tick, message.Json, ReplayNotes.FamilyRule));
                 Close(world, question, "question_failed", ReplayNotes.FamilyRule);
+                return;
+            }
+
+            // A1391 PR3 (B9 R11): naming one's child - the decider's name passes the core's final check or the answer is dropped.
+            if (action == NamePersonAction && ChildNamed?.Invoke(world, inhabitant, relative, response.NameText, message.RequestId, text => _guard.Check(text).Allowed) is null)
+            {
+                Log.Add(new DecisionLogEntry(DecisionLogKind.Discarded, message.RequestId, world.Tick, message.Json, ReplayNotes.NameRefused));
+                Close(world, question, "question_failed", ReplayNotes.NameRefused);
                 return;
             }
         }
