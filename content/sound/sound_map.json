@@ -196,6 +196,10 @@
       "sound": null
     },
     {
+      "action": "feed",
+      "sound": null
+    },
+    {
       "action": "play",
       "sound": null
     },
