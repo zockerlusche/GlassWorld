@@ -118,6 +118,12 @@ public sealed class PainSystem : IWorldSystem, IOptionalWorldState
             _care.Remove(key);
         }
 
+        // A3118 (review GWTL #51962): a wonder of one who has died or gone is not asked any more.
+        foreach (var who in _wonders.Keys.Where(w => !_inhabitants.TryGet(w, out _)).ToList())
+        {
+            _wonders.Remove(who);
+        }
+
         if (_pains.Count == 0)
         {
             return;

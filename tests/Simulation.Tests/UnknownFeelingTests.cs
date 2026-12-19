@@ -72,6 +72,17 @@ public sealed class UnknownFeelingTests
         Assert.NotNull(host.Pain!.WonderOf(a.Id));
     }
 
+    [Fact]
+    public void AWonderOfOneWhoIsGoneIsDropped()
+    {
+        var (host, _) = One(WithoutTrigger.Value, new ThinkingPort(Words));
+        host.Pain!.Restore(new PainState([], null, [new HeldWonder("inh-000099", host.Content.Pain!.FeltCondition, "leg")]));
+
+        host.World.Run(1);
+
+        Assert.Null(host.Pain.WonderOf("inh-000099"));
+    }
+
     // One adult in an empty world.
     private static (SimulationHost Host, Inhabitant A) One(string content, IDecisionPort port)
     {
