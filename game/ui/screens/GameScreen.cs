@@ -964,6 +964,9 @@ public partial class GameScreen : CanvasLayer
     public event Action? PauseRequested;
 
     /// <summary>Applies changed settings at once (R4): style, hint duration, hidden UI.</summary>
+    /// <summary>A2816 (B2535): the player's name from the settings; an inhabitant learns it only when the player says it.</summary>
+    private string? _playerName;
+
     public void ApplySettings(PlayerSettings settings, UiStyle style)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -976,6 +979,7 @@ public partial class GameScreen : CanvasLayer
         // "Watch only" (XAG 117): bars, panels and hints disappear; Esc still opens the pause menu.
         _root.Visible = !settings.HideUi;
         _pauseOnKnock = settings.PauseOnKnock;
+        _playerName = settings.PlayerName; // A2816: sent with what the player says (B2535)
         _worldTheme = UiTheme.BuildWorld(style);
         _windowTheme = UiTheme.BuildWindowOnWorld(style);
         ApplyWorldTheme();
@@ -3957,7 +3961,7 @@ public partial class GameScreen : CanvasLayer
         }
 
         // A1617: the type pointed at goes with the sentence (TypeId); the core keeps it only if the inhabitant sees it.
-        var result = host.Decisions.Submit(new PlayerCommand(Simulation.Player.ConversationSystem.SendText, inhabitantId) { Text = text, TypeId = pointedType });
+        var result = host.Decisions.Submit(new PlayerCommand(Simulation.Player.ConversationSystem.SendText, inhabitantId) { Text = text, TypeId = pointedType, PlayerName = _playerName });
         if (!result.Accepted)
         {
             ShowHint(new ToastMessage(result.ReasonKey ?? "msg.command.unknown", new Dictionary<string, string>(), null));

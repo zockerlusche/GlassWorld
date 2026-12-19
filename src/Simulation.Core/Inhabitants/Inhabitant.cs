@@ -283,6 +283,15 @@ public sealed class Inhabitant
     public IdSet Met { get; } = [];
 
     /// <summary>
+    /// A2816 (B2535): what this inhabitant calls the player - a name it gave the player itself, or the player's own
+    /// name once it heard the player say it (<see cref="PlayerNameHeard"/>); null while it has none.
+    /// </summary>
+    public string? PlayerCalled { get; set; }
+
+    /// <summary>A2816: true = <see cref="PlayerCalled"/> is the player's own name (heard from the player or retold).</summary>
+    public bool PlayerNameHeard { get; set; }
+
+    /// <summary>
     /// Imprinting counters (B4a R6): repeated experiences, each counter grows by one per repetition and
     /// fades with time (data: knowledge imprinting). The core only counts; habits are read from here.
     /// </summary>
@@ -429,6 +438,12 @@ public sealed class Inhabitant
             {
                 hasher.Write(other);
             }
+        }
+
+        // A2816: the name for the player only while there is one, so worlds without it keep their hashes.
+        if (PlayerCalled is not null)
+        {
+            hasher.Write("player_called").Write(PlayerCalled).Write(PlayerNameHeard);
         }
 
         // Met inhabitants and imprinting counters only while there are any (B4a R6/R8).

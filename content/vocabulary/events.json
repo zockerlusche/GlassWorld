@@ -219,6 +219,22 @@
       "description": "An inhabitant took what the player's voice said about a thing as a weak belief (B6 R20, A1536; target = the type, Detail = property|value)."
     },
     {
+      "id": "player_named",
+      "description": "A2816 (B2535): the inhabitant gave the player a name of its own (Text = the name; checked by the content guard and the name form)."
+    },
+    {
+      "id": "player_name_learned",
+      "description": "A2816 (B2535): the inhabitant heard the player say the player's own name (Text = the name)."
+    },
+    {
+      "id": "player_name_retold",
+      "description": "A2816: another inhabitant (target) told this one the player's name (Text = the name)."
+    },
+    {
+      "id": "player_noticed",
+      "description": "A2816 (D333 Spieler-Rolle): the inhabitant noticed the player and thought about what it is (Text = its thought) - a belief, never proven."
+    },
+    {
       "id": "voice_spoke",
       "description": "The voice said something to the inhabitant that is no tip (B2932, B2585): remembered with the player's words; only what was said, never a truth."
     },
