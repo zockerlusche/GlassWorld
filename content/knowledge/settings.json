@@ -136,6 +136,7 @@
       { "event": "milestone_reached", "formative": "always" },
       { "event": "voice_spoke", "formative": "first", "with_text": true },
       { "event": "player_noticed", "formative": "first", "with_text": true },
+      { "event": "feeling_believed", "formative": "first", "with_text": true },
       { "event": "player_named", "formative": "always", "with_text": true },
       { "event": "player_name_learned", "formative": "always", "with_text": true },
       { "event": "player_name_retold", "formative": "first", "with_text": true },

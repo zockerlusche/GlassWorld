@@ -367,6 +367,7 @@ public sealed class ContentSet
         // D1097: what a plan's steps make of its materials, by the same rules as everywhere.
         inventions = inventions with { StepRules = processes };
         var milestones = LoadMilestones(contentDirectory, Ids(vocabularies, VocabularyKind.Property), Ids(vocabularies, VocabularyKind.Process), Ids(vocabularies, VocabularyKind.Event), inventions.TechLevels);
+        var aging = LoadAging(contentDirectory, vocabularies);
         var set = new ContentSet(
             calendar,
             objects,
@@ -401,8 +402,8 @@ public sealed class ContentSet
                 ? ContractSerializer.Deserialize<PerceptionSettings>(File.ReadAllText(Path.Combine(contentDirectory, "perception", "settings.json")))
                 : null,
             Body = LoadBody(contentDirectory, vocabularies),
-            Aging = LoadAging(contentDirectory, vocabularies),
-            Death = LoadDeath(contentDirectory, vocabularies),
+            Aging = aging,
+            Death = LoadDeath(contentDirectory, vocabularies, aging),
             Pain = LoadPain(contentDirectory, vocabularies),
             Digging = LoadDigging(contentDirectory, objects, vocabularies, worldGen.Presets.Values.SelectMany(p => p.Underground.SoilRules.Select(r => r.Soil).Append(p.Underground.FallbackSoil)).ToHashSet(StringComparer.Ordinal)),
             Durability = File.Exists(Path.Combine(contentDirectory, "durability", "settings.json"))
@@ -1246,9 +1247,10 @@ public sealed class ContentSet
 
     /// <summary>
     /// A1392: the death rule (content/life/death.json), if the file exists - its stages, remains actions and grief mood are in
-    /// the vocabulary, and a remains action takes a thing as target (it is done at a body or a grave).
+    /// the vocabulary, and a remains action takes a thing as target (it is done at a body or a grave). A2795 (F5765, TH141):
+    /// every life phase that does not decide (baby, toddler) is a never stage - the data may add stages, never drop these.
     /// </summary>
-    private static LifeDeath? LoadDeath(string contentDirectory, Dictionary<VocabularyKind, Vocabulary> vocabularies)
+    private static LifeDeath? LoadDeath(string contentDirectory, Dictionary<VocabularyKind, Vocabulary> vocabularies, LifeAging? aging)
     {
         var path = Path.Combine(contentDirectory, "life", "death.json");
         if (!File.Exists(path))
@@ -1264,6 +1266,7 @@ public sealed class ContentSet
         var problems = death.NeverStages.Where(s => !stages.Contains(s)).Select(s => $"unknown life stage '{s}'")
             .Concat((death.RemainsActions is { } r ? r.Body.Concat(r.Grave) : []).Where(a => !objectActions.Contains(a)).Select(a => $"remains action '{a}' is no action on a thing"))
             .Concat(death.Grief is { } grief && !Ids(vocabularies, VocabularyKind.Mood).Contains(grief.Mood) ? [$"grief mood '{grief.Mood}' is no mood"] : [])
+            .Concat((aging?.Phases ?? []).Where(p => p.Decides == false && !death.NeverStages.Contains(p.Id)).Select(p => $"life stage '{p.Id}' does not decide and must be a never stage"))
             .ToList();
         if (problems.Count > 0)
         {

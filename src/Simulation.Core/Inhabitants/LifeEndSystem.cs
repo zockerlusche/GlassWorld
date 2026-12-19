@@ -246,13 +246,14 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
 
     /// <summary>
     /// B3098 (Marcel: 'the older, the more sensitive'): the days of fading without a break that end this inhabitant's life -
-    /// the data's days times the sensitivity curve at its age (without an age or a curve: the data's days).
+    /// the data's days times the sensitivity curve at its age (without an age or a curve: the data's days), never fewer than
+    /// the data's youth-protection floor min_days_until_death (A2795, TH141/B2484: days, never suddenly).
     /// </summary>
     public double DaysUntilDeath(Inhabitant inhabitant, long tick)
     {
         ArgumentNullException.ThrowIfNull(inhabitant);
         var factor = _sensitivity is { } curve && _aging is not null && inhabitant.BornTick is { } born ? curve.At(_aging.AgeAt(born, tick)) : 1.0;
-        return _data.FadingDaysUntilDeath * factor;
+        return Math.Max(_data.MinDaysUntilDeath, _data.FadingDaysUntilDeath * factor);
     }
 
     /// <inheritdoc/>

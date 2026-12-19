@@ -46,6 +46,7 @@ public static class AddressKeys
         "ui.question.reason.unknown_object",
         "ui.question.reason.unknown_inhabitant",
         "ui.question.reason.noticed_player",
+        "ui.question.reason.unknown_feeling",
         "ui.question.reason.other",
         "ui.question.answer_hint",
         "ui.card.questions",

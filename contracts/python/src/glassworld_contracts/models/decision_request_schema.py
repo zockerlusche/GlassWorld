@@ -283,6 +283,24 @@ class RememberedInhabitant(BaseModel):
     )
 
 
+class UnknownFeeling(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    condition: str = Field(
+        ...,
+        description="An id of the vocabulary 'condition'.",
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    body_part: str | None = Field(
+        None,
+        description="An id of the vocabulary 'body_part', or absent.",
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+
+
 class FailedAction(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -461,7 +479,7 @@ class DecisionRequest(BaseModel):
     )
     occasion: str | None = Field(
         None,
-        description="Why the core asks, when it is not something new or a stuck building (B2663): 'leisure' (the inhabitant is awake, no need presses and it is bored), 'intention' (its morning intention, offered in such a free moment), 'action_failed' (an action failed, A1778) or 'build_site' (where to build, A1373; review GW2 #526). A prompt may say so in a line of its own; it never tells which option to take. Absent otherwise, and from an older core.",
+        description="Why the core asks, when it is not something new or a stuck building (B2663): 'leisure' (the inhabitant is awake, no need presses and it is bored), 'intention' (its morning intention, offered in such a free moment), 'action_failed' (an action failed, A1778) 'build_site' (where to build, A1373; review GW2 #526) or 'unknown_feeling' (a feeling felt for the first time, A3118, with feeling). A prompt may say so in a line of its own; it never tells which option to take. Absent otherwise, and from an older core.",
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
@@ -476,4 +494,8 @@ class DecisionRequest(BaseModel):
     failure: FailedAction | None = Field(
         None,
         description="Only with occasion 'action_failed' (A1778, B2814): what failed - the action, the kind of thing it was aimed at, the core's reason code (vocabulary-like id, e.g. too_high, too_smooth, no_walkable_step) and where. The options are the core's as always; nothing says what would work (PR2). Absent otherwise, and from an older core.",
+    )
+    feeling: UnknownFeeling | None = Field(
+        None,
+        description="Only with occasion 'unknown_feeling' (A3118, TH171): the felt condition the inhabitant felt for the first time and where (body_part), even if it has eased by now and is no longer in felt. What it means is the decider's to believe; the core gives no meaning. Absent otherwise, and from an older core.",
     )

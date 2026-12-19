@@ -31,6 +31,12 @@ public sealed class FigureShared
     /// <summary>The animation library.</summary>
     public AnimationLibrary Library { get; }
 
+    /// <summary>A3120: how pains show (look/pain.json); null shows none.</summary>
+    public PainLook? Pain { get; init; }
+
+    /// <summary>A3120: the player's "reduce motion" (read every frame): the stars stand still, no limp.</summary>
+    public Func<bool> ReduceMotion { get; init; } = () => false;
+
     /// <summary>The figure look data.</summary>
     public LookFigures Figures { get; }
 
