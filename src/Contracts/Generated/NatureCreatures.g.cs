@@ -13,6 +13,42 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class CreatureTaming
+    {
+
+        /// <summary>
+        /// Trust (thousandths) one feeding adds. Placeholder value (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("per_feed_permille")]
+        public int PerFeedPermille { get; set; } = default!;
+
+        /// <summary>
+        /// Trust (thousandths) that fades each day. Placeholder value (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("decay_per_day_permille")]
+        public int DecayPerDayPermille { get; set; } = default!;
+
+        /// <summary>
+        /// From this trust the animal is tame for that inhabitant. Placeholder value (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("tame_at_permille")]
+        public int TameAtPermille { get; set; } = default!;
+
+        /// <summary>
+        /// From this trust a kept animal follows its inhabitant. Placeholder value (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("follows_at_permille")]
+        public int FollowsAtPermille { get; set; } = default!;
+
+        /// <summary>
+        /// A following animal stays within this distance of its inhabitant (it steps closer when farther). Placeholder value (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("follow_within_cm")]
+        public int FollowWithinCm { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class CreatureSpecies
     {
 
@@ -88,6 +124,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("swims")]
         public bool? Swims { get; set; } = default!;
+
+        /// <summary>
+        /// A2806: whether feeding makes it trusting (the data's taming). Absent = false - a wild animal stays wild.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("tameable")]
+        public bool? Tameable { get; set; } = default!;
 
         /// <summary>
         /// A2805 (B2536 'slightly dangerous, never deadly'): the animal may push against an inhabitant close by - an event the body's complaints can take up (content/body/settings.json on_events) and a sensation the inhabitant feels for felt_minutes. The same for children and grown-ups (youth protection: never stronger for a child).
@@ -211,6 +254,13 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("spawn_every_ticks")]
         public int SpawnEveryTicks { get; set; } = default!;
+
+        /// <summary>
+        /// A2806 (TH138, B2536, GWTL #51775): how feeding makes an animal of a tameable species trusting, per inhabitant and species. Trust grows with every feeding and fades day by day without it. From tame_at the animal no longer moves away from that inhabitant and the one fed last is kept by it - it no longer goes unseen for the stock, only at the end of its life; from follows_at it follows in small steps when it is farther than follow_within_cm. Never an effect on the inhabitant's body, never anything that harms an animal (B2481). Absent = feeding changes nothing.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("taming")]
+        public CreatureTaming? Taming { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("species")]
         public System.Collections.Generic.ICollection<CreatureSpecies> Species { get; set; } = new System.Collections.ObjectModel.Collection<CreatureSpecies>();
