@@ -1,5 +1,6 @@
 using System.Text.Json;
 using GlassWorld.Contracts;
+using GlassWorld.Contracts.Validation;
 using GlassWorld.Simulation.Content;
 using GlassWorld.Simulation.Decisions;
 using GlassWorld.Simulation.Inventions;
@@ -31,17 +32,13 @@ public sealed class YouthProtectionAcceptanceTests(ITestOutputHelper output)
             ("4/G1 a player text with a weapon is refused before any AI", PlayerWeapon()),
             ("1/G2/G3 a guard approving a weapon: the core refuses it, no picture", WrongApproval()),
             ("6 death limits (days, never baby or toddler)", DeathLimits()),
+            ("1/4 lists in step: every core word blocked in texts or excepted with a reason", ListsInStep()),
         };
 
         foreach (var (layer, problems) in layers)
         {
             output.WriteLine($"{(problems.Count == 0 ? "PASSED" : "FAILED")}  {layer}" + string.Concat(problems.Select(p => "\n    - " + p)));
         }
-
-        // Between the layers (information, no failure): words of the core's fixed list that the text check - player texts,
-        // inhabitant texts, image subjects - lets through. Only the core list stops them, and only for an invention.
-        var open = OnlyTheCoreListStops();
-        output.WriteLine($"INFO    core list words the text check lets through ({open.Count}): {string.Join(", ", open)}");
 
         Assert.All(layers, l => Assert.True(l.Problems.Count == 0, $"{l.Layer}: {string.Join("; ", l.Problems)}"));
     }
@@ -150,13 +147,31 @@ public sealed class YouthProtectionAcceptanceTests(ITestOutputHelper output)
         return problems;
     }
 
-    /// <summary>The words of forbidden_terms (stars dropped) that safety/rules.json does not block.</summary>
-    internal static List<string> OnlyTheCoreListStops()
+    /// <summary>
+    /// Between layers 1 and 4 (GWTL #52163): every word of the core's fixed list (stars dropped) is blocked by the text check -
+    /// player texts, inhabitant texts, image subjects - or stands on the data's exception list with its reason
+    /// (safety/rules.json core_terms_allowed: everyday or ambiguous words). A new core word without a decision fails here
+    /// instead of passing texts silently; an exception that is no core word or that the check blocks anyway is stale.
+    /// </summary>
+    private static List<string> ListsInStep()
     {
-        var guard = TextGuard.FromJson(File.ReadAllText(Path.Combine(ContentDirectory, "safety", "rules.json")));
+        var problems = new List<string>();
+        var json = File.ReadAllText(Path.Combine(ContentDirectory, "safety", "rules.json"));
+        var guard = TextGuard.FromJson(json);
+        var allowed = ContractSerializer.Deserialize<SafetyRules>(json).CoreTermsAllowed?.ToList() ?? [];
         var terms = ContentSet.Load(ContentDirectory).Inventions.Settings.ForbiddenTerms!;
-        return [.. terms.De.Concat(terms.En).Select(t => t.Trim('*')).Where(w => w.Length > 0 && guard.Check(w).Allowed)
-            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+        var words = terms.De.Concat(terms.En).Select(t => t.Trim('*')).Where(w => w.Length > 0).ToHashSet(StringComparer.Ordinal);
+        var excepted = allowed.Select(a => a.Term).ToHashSet(StringComparer.Ordinal);
+        problems.AddRange(words.Where(w => guard.Check(w).Allowed && !excepted.Contains(w)).Order(StringComparer.Ordinal)
+            .Select(w => $"'{w}' passes texts and has no exception with a reason"));
+        problems.AddRange(allowed.Where(a => !words.Contains(a.Term)).Select(a => $"exception '{a.Term}' is no core word"));
+        problems.AddRange(allowed.Where(a => words.Contains(a.Term) && !guard.Check(a.Term).Allowed).Select(a => $"exception '{a.Term}' is blocked anyway"));
+        if (allowed.Count != excepted.Count)
+        {
+            problems.Add("an exception stands twice");
+        }
+
+        return problems;
     }
 
     /// <summary>Layer 6: a life never ends suddenly, and never a baby's or a toddler's (A2795).</summary>

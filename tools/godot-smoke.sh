@@ -134,6 +134,32 @@ if [ -z "$DONE_FRAMES" ] || [ "$DONE_FRAMES" -lt "$FRAMES" ]; then
   island_fail "success marker 'SMOKE_OK frames=N' with N >= $FRAMES missing"
 fi
 grep -E '^(WORLD_OK|ISLAND_WORLD|ISLAND_UI_OK|SAVE_OK|SMOKE_OK)' "$MAIN_ISLAND_LOG"
+# Closing the window saves (A3135, M7 acceptance 11): a new world from the menu gets the close request (the path of
+# the window's X and Alt+F4: SaveAndQuit); its save loaded again has the same state hash. Own data folder, so no
+# player world is touched.
+echo "== close check (window close saves, same hash after loading) =="
+CLOSE_DATA="$(mktemp -d)"
+CLOSE_LOG="$(mktemp)"
+GLASSWORLD_DATA="$CLOSE_DATA" timeout "$TIMEOUT_S" "$GODOT" --headless --path "$GAME" --quit-after 3000 -- --new-world=7 --close-check >"$CLOSE_LOG" 2>&1 || true
+SAVED_LINE="$(grep -E '^CLOSE_SAVED hash=[0-9a-f]{12} tick=[1-9][0-9]* save=' "$CLOSE_LOG" | head -1)"
+if [[ -z "$SAVED_LINE" ]]; then
+  tail -n 40 "$CLOSE_LOG" >&2
+  echo "SMOKE_FAIL: closing the window did not save (marker 'CLOSE_SAVED' missing)" >&2
+  exit 1
+fi
+SAVED_HASH="$(echo "$SAVED_LINE" | sed -E 's/^CLOSE_SAVED hash=([0-9a-f]{12}) .*/\1/')"
+SAVED_FILE="$(echo "$SAVED_LINE" | sed -E 's/^.* save=//')"
+LOADED_LOG="$(mktemp)"
+GLASSWORLD_DATA="$CLOSE_DATA" timeout "$TIMEOUT_S" "$GODOT" --headless --path "$GAME" --quit-after 3000 -- "--load-save=$SAVED_FILE" --close-check >"$LOADED_LOG" 2>&1 || true
+LOADED_HASH="$(grep -oE '^CLOSE_LOADED hash=[0-9a-f]{12}' "$LOADED_LOG" | head -1 | cut -d= -f2)"
+if [[ "$LOADED_HASH" != "$SAVED_HASH" ]]; then
+  tail -n 40 "$LOADED_LOG" >&2
+  echo "SMOKE_FAIL: the world saved on closing loads with another hash ('$LOADED_HASH' != '$SAVED_HASH')" >&2
+  exit 1
+fi
+echo "$SAVED_LINE"
+echo "CLOSE_OK hash=$SAVED_HASH"
+rm -rf "${CLOSE_DATA:?}"
 # Look prototype (A1435): builds the island piece and figures and checks that the skeletons animate.
 LOOK_LOG="$(mktemp)"
 timeout "$TIMEOUT_S" "$GODOT" --headless --path "$GAME" --quit-after 400 res://prototype/look/look_d355.tscn >"$LOOK_LOG" 2>&1

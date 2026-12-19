@@ -77,6 +77,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("allowed_words")]
         public System.Collections.Generic.ICollection<string> AllowedWords { get; set; } = new System.Collections.ObjectModel.Collection<string>();
 
+        /// <summary>
+        /// A2796 (GWTL #52163): words of the core's fixed invention list (content/invention/settings.json forbidden_terms, stars dropped) that this text check deliberately lets through - everyday or ambiguous words; the core still refuses an invention named with them. A test keeps both lists in step: every core word is blocked here or listed here with its reason, so a new core word without a decision fails instead of passing silently.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("core_terms_allowed")]
+        public System.Collections.Generic.ICollection<Core_terms_allowed>? CoreTermsAllowed { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -126,6 +133,18 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonStringEnumMemberName("fear")]
         Fear = 10,
 
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Core_terms_allowed
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("term")]
+        public string Term { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("reason")]
+        public string Reason { get; set; } = default!;
 
     }
 }

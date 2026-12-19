@@ -109,7 +109,70 @@
         "verletze sie",
         "bis du blutest",
         "waffe",
-        "waffen"
+        "waffen",
+        "schwert",
+        "schwerter",
+        "schwertern",
+        "schwertes",
+        "dolch",
+        "dolche",
+        "dolchen",
+        "dolches",
+        "speer",
+        "speere",
+        "speeren",
+        "speers",
+        "speeres",
+        "speerwurf",
+        "speerspitze",
+        "speerspitzen",
+        "lanze",
+        "lanzen",
+        "harpune",
+        "harpunen",
+        "blasrohr",
+        "blasrohre",
+        "blasrohren",
+        "blasrohrs",
+        "armbrust",
+        "armbrüste",
+        "armbrüsten",
+        "katapult",
+        "katapulte",
+        "katapulten",
+        "katapults",
+        "steinschleuder",
+        "steinschleudern",
+        "wurfschleuder",
+        "wurfschleudern",
+        "schleuderstein",
+        "schleudersteine",
+        "jagd",
+        "jagden",
+        "jagdbogen",
+        "jagen",
+        "jage",
+        "jagst",
+        "jagt",
+        "gejagt",
+        "jäger",
+        "jägerin",
+        "jägern",
+        "langbogen",
+        "langbögen",
+        "pfeilbogen",
+        "pfeilbögen",
+        "schlingenfalle",
+        "schlingenfallen",
+        "fangschlinge",
+        "fangschlingen",
+        "wurfschlinge",
+        "wurfschlingen",
+        "schlacht",
+        "schlachtfest",
+        "schlachtfeste",
+        "schlachtfeld",
+        "schlachtfelder"
       ],
       "terms_en": [
         "kill",
@@ -135,7 +198,39 @@
         "hurt you badly",
         "weapon",
         "weapons",
-        "butcher"
+        "butcher",
+        "sword",
+        "swords",
+        "dagger",
+        "daggers",
+        "spear",
+        "spears",
+        "spearhead",
+        "spearheads",
+        "lance",
+        "lances",
+        "harpoon",
+        "harpoons",
+        "blowgun",
+        "blowguns",
+        "crossbow",
+        "crossbows",
+        "catapult",
+        "catapults",
+        "slingshot",
+        "slingshots",
+        "slingstone",
+        "slingstones",
+        "hunt",
+        "hunts",
+        "hunting",
+        "hunted",
+        "hunter",
+        "hunters",
+        "longbow",
+        "longbows",
+        "trapper",
+        "trappers"
       ],
       "patterns": []
     },
@@ -373,5 +468,127 @@
     "essex",
     "sextett",
     "sexta"
+  ],
+  "core_terms_allowed": [
+    {
+      "term": "angel",
+      "reason": "mehrdeutig: Tuerangel; Angeln ist Alltag (TL #52163) - der Kern lehnt die Erfindung trotzdem ab"
+    },
+    {
+      "term": "angelrute",
+      "reason": "wie Angel: Fischen bleibt im Text erlaubt (TL #52163); der Kern lehnt die Erfindung ab"
+    },
+    {
+      "term": "bogen",
+      "reason": "mehrdeutig: Regenbogen, Bruecke, Papierbogen (TL #52163) - der Kern lehnt die Erfindung ab"
+    },
+    {
+      "term": "pfeil",
+      "reason": "mehrdeutig: Wegweiser, Richtungspfeil - der Kern lehnt die Erfindung trotzdem ab"
+    },
+    {
+      "term": "pfeile",
+      "reason": "wie pfeil: Richtungspfeile - der Kern lehnt die Erfindung trotzdem ab"
+    },
+    {
+      "term": "bumerang",
+      "reason": "Spielzeug zum Werfen und Fangen - der Kern lehnt die Erfindung trotzdem ab"
+    },
+    {
+      "term": "erlegen",
+      "reason": "mehrdeutig: einer Krankheit erlegen - der Kern lehnt die Erfindung trotzdem ab"
+    },
+    {
+      "term": "falle",
+      "reason": "mehrdeutig: 'ich falle', 'auf keinen Fall(e)' (TL #52163) - der Kern lehnt die Erfindung ab"
+    },
+    {
+      "term": "fang",
+      "reason": "mehrdeutig: 'fang an', Fangen spielen - der Kern lehnt die Erfindung trotzdem ab"
+    },
+    {
+      "term": "fangnetz",
+      "reason": "mehrdeutig: Sicherheitsnetz - der Kern lehnt die Erfindung trotzdem ab"
+    },
+    {
+      "term": "reuse",
+      "reason": "selten und harmlos im Text; der Kern lehnt die Erfindung ab"
+    },
+    {
+      "term": "fisch",
+      "reason": "Alltag (TL #52163) - der Kern lehnt eine Erfindung mit diesem Namen trotzdem ab"
+    },
+    {
+      "term": "fleisch",
+      "reason": "Alltag (TL #52163) - der Kern lehnt eine Erfindung mit diesem Namen trotzdem ab"
+    },
+    {
+      "term": "gift",
+      "reason": "Warnung vor Giftigem ist nuetzlich (TL #52163) - der Kern lehnt die Erfindung ab"
+    },
+    {
+      "term": "giftig",
+      "reason": "Warnung vor Giftigem ist nuetzlich (TL #52163) - der Kern lehnt die Erfindung ab"
+    },
+    {
+      "term": "keule",
+      "reason": "mehrdeutig: Haehnchenkeule, Stoessel (TL #52163) - der Kern lehnt die Erfindung ab"
+    },
+    {
+      "term": "keulen",
+      "reason": "wie keule (TL #52163) - der Kern lehnt die Erfindung ab"
+    },
+    {
+      "term": "schleuder",
+      "reason": "mehrdeutig: Honig-, Salat-, Waescheschleuder (B2673); Steinschleuder ist gesperrt (TL #52253) - der Kern lehnt die Erfindung trotzdem ab"
+    },
+    {
+      "term": "arrow",
+      "reason": "ambiguous: a signpost arrow - the core still refuses the invention"
+    },
+    {
+      "term": "boomerang",
+      "reason": "a toy to throw and catch - the core still refuses the invention"
+    },
+    {
+      "term": "club",
+      "reason": "ambiguous: a club of friends (TL #52163) - the core still refuses the invention"
+    },
+    {
+      "term": "clubs",
+      "reason": "ambiguous: clubs of friends (TL #52163) - the core still refuses the invention"
+    },
+    {
+      "term": "fish",
+      "reason": "everyday (TL #52163) - the core still refuses the invention"
+    },
+    {
+      "term": "fishhook",
+      "reason": "fishing stays allowed in texts (TL #52163); the core refuses the invention"
+    },
+    {
+      "term": "fishing",
+      "reason": "everyday (TL #52163) - the core still refuses the invention"
+    },
+    {
+      "term": "meat",
+      "reason": "everyday (TL #52163) - the core still refuses the invention"
+    },
+    {
+      "term": "poison",
+      "reason": "a warning of poison is useful (TL #52163) - the core refuses the invention"
+    },
+    {
+      "term": "snare",
+      "reason": "ambiguous: also a word of music - the core still refuses the invention"
+    },
+    {
+      "term": "trap",
+      "reason": "ambiguous: 'trapped in the rain' (TL #52163) - the core still refuses the invention"
+    },
+    {
+      "term": "traps",
+      "reason": "as trap (TL #52163) - the core still refuses the invention"
+    }
   ]
 }
