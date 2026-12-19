@@ -38,6 +38,7 @@ public partial class Main : Node3D
     private const string BenchmarkArgument = "--benchmark=";
     private const string IslandArgument = "--island";
     private const string LoadSaveArgument = "--load-save=";
+    private const string CloseCheckArgument = "--close-check";
     private const string LookAtArgument = "--look-at=";
     private const string NewWorldArgument = "--new-world=";
     private const string RunSecondsArgument = "--run-s=";
@@ -51,6 +52,7 @@ public partial class Main : Node3D
 
     // A save game a check run starts from (debug builds only, A1375): pictures of a world that has come far.
     private string? _loadSave;
+    private bool _closeCheck;
 
     // Where a check run's camera looks (x, z, distance in m; debug builds only, A1375).
     private (double X, double Z, double Distance)? _lookAt;
@@ -179,6 +181,12 @@ public partial class Main : Node3D
             if (_lookAt is { } look && _world is not null)
             {
                 GD.Print($"LOOK_AT x={look.X} z={look.Z} distance={look.Distance} ok={_world.LookAt(look.X, look.Z, look.Distance)}");
+            }
+
+            if (_closeCheck && _loadSave is not null)
+            {
+                CloseCheckLoaded();
+                return;
             }
 
             if (_shotsFolder is not null && _style is not null)
@@ -317,6 +325,11 @@ public partial class Main : Node3D
             if (arg.StartsWith(LoadSaveArgument, StringComparison.Ordinal) && OS.IsDebugBuild())
             {
                 _loadSave = arg[LoadSaveArgument.Length..];
+            }
+
+            if (arg == CloseCheckArgument && OS.IsDebugBuild())
+            {
+                _closeCheck = true;
             }
 
             if (arg.StartsWith(NewWorldArgument, StringComparison.Ordinal))
@@ -636,6 +649,11 @@ public partial class Main : Node3D
         if (_runS > 0)
         {
             _ = RunThenQuitAsync(_runS);
+        }
+
+        if (_closeCheck)
+        {
+            _ = CloseCheckAsync();
         }
     }
 

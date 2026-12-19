@@ -98,6 +98,26 @@ public sealed class MixTests
     }
 
     [Fact]
+    public void SingingIsHeardAsACalmWordlessHum()
+    {
+        // A3132 (A1391 rest 2: "sing is still"): sing (R13) plays its own sound from the data - a soft wordless humming
+        // melody (MOSS, MIT, LICENSES.md), shipped with the game.
+        var director = new SoundDirector(Library, Mixer);
+        var positions = new Dictionary<string, Position>(StringComparer.Ordinal) { ["inh-1"] = new(1, 0) };
+        var plan = director.Plan([new WorldEvent(InhabitantsSystem.ActionStarted, 10, "inh-1", "sing", null)], positions, new Position(0, 0), 0.5, new Dictionary<MixBusId, int>());
+        var request = Assert.Single(plan);
+        Assert.Equal("action.sing", request.SoundId);
+
+        var library = JsonNode.Parse(File.ReadAllText(Path.Combine(TestPaths.Root, "content", "sound", "library.json")))!;
+        var sing = library["sounds"]!.AsArray().Single(s => (string?)s!["id"] == "action.sing")!;
+        var origin = (string)sing["origin"]!;
+        Assert.Contains(library["origins"]!.AsArray(), s => (string?)s!["id"] == origin && (string?)s["license"] is "MIT" or "CC0-1.0" or "Apache-2.0");
+        var file = sing["files"]!.AsArray().Single()!;
+        Assert.Contains("wordless humming", (string)file["prompt"]!, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(TestPaths.Root, "game", "assets", "sound", "base", (string)file["file"]!)));
+    }
+
+    [Fact]
     public void VoiceBudgetKeepsTheNearest()
     {
         var director = new SoundDirector(Library, Mixer);
