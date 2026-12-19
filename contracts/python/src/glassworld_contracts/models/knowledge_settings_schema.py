@@ -11,6 +11,15 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import common_schema
 
 
+class ChildQuestions(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    stages: list[common_schema.VocabId] = Field(..., max_length=8, min_length=1)
+    answer_within_m: float = Field(..., ge=0.0, le=200.0)
+    max_open: int = Field(..., ge=1, le=8)
+
+
 class Formative(StrEnum):
     never = 'never'
     first = 'first'
@@ -722,6 +731,10 @@ class KnowledgeSettings(BaseModel):
     start_relationships: KnowledgeStartRelationships | None = None
     relationship_changes: KnowledgeRelationshipChanges | None = None
     meeting: KnowledgeMeeting | None = None
+    child_questions: ChildQuestions | None = Field(
+        None,
+        description="A1391 PR2 (B9 R10): children ask their own questions. An inhabitant in these stages that meets a thing it knows nothing about, with someone familiar to it awake within answer_within_m who believes something about that kind of thing, is answered by that one without the decider - its beliefs, as heard, as sure as it is times the child's trust in it (false beliefs too: the world knows the truth, an inhabitant only believes). Otherwise the question goes to the decider as usual (life_stage and the family in the request). max_open = open questions per child at once. Omitted = children ask like everyone.",
+    )
     imprinting: KnowledgeImprinting | None = None
     memory: KnowledgeMemory | None = None
     night_questions: KnowledgeNightQuestions | None = None

@@ -2986,6 +2986,57 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         return knowledge?.Looking is { } looking && looking.VisibleProperties.Any(p => inhabitant.Beliefs.TryGet(typeId, p, out _));
     }
 
+    /// <summary>Event detail of knowledge_gained when someone familiar answered a child's question (A1391 PR2, B9 R10).</summary>
+    public const string AnsweredChild = "answered_child";
+
+    /// <summary>
+    /// A1391 PR2 (B9 R10): a child (the data's stages) meets a thing it knows nothing about - someone familiar to it, awake and
+    /// within the data's distance, who believes something about that kind of thing answers without the decider: each of its
+    /// beliefs about the kind goes to the child as heard, as sure as it is times the child's trust in it. Its conviction, not
+    /// the world's truth - a false belief is passed on just the same; the child's own experience is never overwritten.
+    /// True if someone answered (then nobody asks the decider).
+    /// </summary>
+    public bool AnswerChild(World world, Inhabitant child, WorldObject thing)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(child);
+        ArgumentNullException.ThrowIfNull(thing);
+        if (Knowledge is not { ChildQuestions: { } rule } knowledge || child.LifeStage is not { } stage || !rule.Stages.Contains(stage))
+        {
+            return false;
+        }
+
+        var teller = _ordered
+            .Where(o => !ReferenceEquals(o, child) && !IsAsleep(o) && Distance(o.Position, child.Position) <= rule.AnswerWithinM
+                && FamiliarTo(knowledge, child, o) && o.Beliefs.About(thing.TypeId).Any())
+            .OrderBy(o => Distance(o.Position, child.Position)).ThenBy(o => o.Id, StringComparer.Ordinal)
+            .FirstOrDefault();
+        if (teller is null)
+        {
+            return false;
+        }
+
+        var trust = child.Relationships.Get(teller.Id, Start(knowledge)).Trust;
+        foreach (var (propertyId, belief) in teller.Beliefs.About(thing.TypeId).ToList())
+        {
+            if (child.Beliefs.TryGet(thing.TypeId, propertyId, out var own) && own.Source == KnowledgeSources.Experienced)
+            {
+                continue;
+            }
+
+            child.Beliefs.Set(thing.TypeId, propertyId, belief.Value, belief.Confidence * trust, KnowledgeSources.Heard, teller.Id, world.Tick);
+            Report(new WorldEvent(KnowledgeGained, world.Tick, child.Id, null, thing.TypeId) { Detail = propertyId + "/" + KnowledgeSources.Heard, Outcome = AnsweredChild });
+        }
+
+        return true;
+    }
+
+    // Someone familiar to the child: its own relationship to the other reaches the togetherness thresholds (the one
+    // definition of familiar), or the other is one it has met with the start values counting.
+    private bool FamiliarTo(KnowledgeSettings knowledge, Inhabitant child, Inhabitant other) =>
+        _model.Togetherness is { } together && child.Relationships.Get(other.Id, Start(knowledge)) is var r
+        && r.Trust >= together.MinTrust && r.Affection >= together.MinAffection;
+
     /// <summary>
     /// Passing on knowledge (B4a R4): the teller's surest belief that the action carries (data) goes to the
     /// listener as heard, as sure as the teller is times the listener's trust in the teller. False beliefs
