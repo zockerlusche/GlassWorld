@@ -244,6 +244,9 @@ public static class ReplayNotes
     /// <summary>A1390 PR5: a family action answered after the family rules stopped allowing it (no longer partners, the child grown, ...).</summary>
     public const string FamilyRule = "family_rule";
 
+    /// <summary>A1392 PR2 (B2472): an answer whose target is a body or a grave and whose action is not a remains action (or the other way round).</summary>
+    public const string RemainsProtected = "remains_protected";
+
     /// <summary>A1391 PR3 (B9 R11): a child's name the decider proposed was refused (not a proper name, the guard, or a living inhabitant's name).</summary>
     public const string NameRefused = "name_refused";
 

@@ -49,9 +49,12 @@
     { "id": "shell", "description": "A hard shell from the beach.", "properties": ["sharp", "container", "portable", "waterproof"], "params": { "density_permille": 2700, "weight_kg": 0.1 } },
     { "id": "wild_grain", "description": "Grass with heavy ears full of grains.", "properties": ["edible", "long_lasting", "portable"] },
     { "id": "egg", "description": "A small egg in a nest - in the reeds or high in a tree.", "properties": ["edible", "portable"] },
+    { "id": "milk", "description": "Fresh milk a trusting animal gave (A2806) - white, to drink, to carry.", "properties": ["milky", "drinkable", "portable"] },
     { "id": "wool", "description": "A tuft of soft wool caught on a thorny bush.", "properties": ["fibrous", "braidable", "insulating", "portable", "soft"] },
     { "id": "feather", "description": "A light feather lying on the ground.", "properties": ["insulating", "portable", "soft"] },
     { "id": "dung", "description": "Dry dung of grazing animals.", "properties": ["burnable", "portable"], "params": { "fuel_minutes": 30 } },
+    { "id": "departed", "description": "Someone who has died, lying still on the ground as if asleep; gentle, no injury (A3104, B2472/B2484). The core protects it (death.json body_type).", "properties": [] },
+    { "id": "grave", "description": "A low mound of earth where someone was laid to rest (A3104). The core protects it (death.json grave_type).", "properties": [] },
     { "id": "cradle", "description": "A small hollowed piece of wood lined with soft dry grass, the size of a baby (A3099: laid beside a newborn at its birth).", "properties": ["crafted", "soft", "portable", "insulating", "burnable"], "params": { "length_cm": 70, "weight_kg": 4, "density_permille": 500, "fuel_minutes": 60 } }
   ]
 }

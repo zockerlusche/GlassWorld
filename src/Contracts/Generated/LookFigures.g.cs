@@ -261,6 +261,20 @@ namespace GlassWorld.Contracts
         public double MaxTiltDeg { get; set; } = default!;
 
         /// <summary>
+        /// A3117: when the lying body would reach over water, the figure turns while it lies down to the nearest of this many directions where all its body points lie on land (the fewest over water if none does). 0 = it never turns. Placeholder value (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("dry_turn_steps")]
+        public int? DryTurnSteps { get; set; } = default!;
+
+        /// <summary>
+        /// A3117: a body point counts as over water when water lies within this distance of it (metres, scaled with the figure). Placeholder value (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("dry_margin_m")]
+        public double? DryMarginM { get; set; } = default!;
+
+        /// <summary>
         /// The sampled points of the lying body: bones of the figure rig and how thick the body is around them. The ground is read under each of them.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("body_points")]

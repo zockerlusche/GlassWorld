@@ -178,6 +178,12 @@ class KnowledgeImprinting(BaseModel):
         ge=0,
         le=8,
     )
+    habit_weight: float | None = Field(
+        None,
+        description="A1391 PR4 (B9 R12): a habit (its own imprinting, nothing given) raises the routine's weight of its action at its time of day by up to this share (x strength); a habit's time of day passing without it is the event habit_missed. Omitted = 0 (habits only inform the decider).",
+        ge=0.0,
+        le=5.0,
+    )
 
 
 class KnowledgeRelationship(BaseModel):
@@ -452,6 +458,10 @@ class KnowledgeMemoryEvent(BaseModel):
     formative: Formative = Field(
         ...,
         description='never = an everyday event; first = formative the first time the inhabitant remembers this kind about this subject (with with_outcome: and with this outcome); always = formative every time.',
+    )
+    with_text: bool | None = Field(
+        None,
+        description="A2809 (B2932, B2585): true = the remembered event keeps the event's text (what the voice said, as the player wrote it after the content guard; what another inhabitant retold of it). Only a memory, never a truth the core confirms. Omitted = false.",
     )
     with_outcome: bool | None = Field(
         None,

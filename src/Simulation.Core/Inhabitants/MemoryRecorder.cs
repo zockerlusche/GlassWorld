@@ -70,10 +70,12 @@ public sealed class MemoryRecorder
             var formative = outcome is not null && entry.EverydayOutcomes?.Contains(outcome) == true
                 ? KnowledgeMemoryEventFormative.Never
                 : entry.Formative;
-            Add(notes, new Note(actor, kind, about?.Kind, about?.Id, formative, count, outcome));
+            // A2809 (data: with_text): the words of the event stay with the memory - only what was said, never a truth.
+            var said = entry.WithText == true && !string.IsNullOrWhiteSpace(worldEvent.Text) ? worldEvent.Text.Trim() : null;
+            Add(notes, new Note(actor, kind, about?.Kind, about?.Id, formative, count, outcome, said));
             if (entry.Both == true && other is not null)
             {
-                Add(notes, new Note(other, kind, InhabitantsSystem.AboutInhabitant, actor.Id, formative, count, outcome));
+                Add(notes, new Note(other, kind, InhabitantsSystem.AboutInhabitant, actor.Id, formative, count, outcome, said));
             }
         }
 
@@ -85,7 +87,7 @@ public sealed class MemoryRecorder
                 KnowledgeMemoryEventFormative.First => note.Who.Memory.First(note.Kind, note.AboutKind, note.AboutId, note.Outcome),
                 _ => false,
             };
-            note.Who.Memory.Remember(worldEvent.Tick, note.Kind, note.AboutKind, note.AboutId, formative, _settings.MaxEvents, note.Count, note.Outcome);
+            note.Who.Memory.Remember(worldEvent.Tick, note.Kind, note.AboutKind, note.AboutId, formative, _settings.MaxEvents, note.Count, note.Outcome, note.Said);
             Remembered?.Invoke(note.Who, note.Kind, note.AboutKind, note.AboutId, formative);
         }
     }
@@ -160,5 +162,5 @@ public sealed class MemoryRecorder
             && (wanted.DeltaAtLeast is not { } least || effect.Delta >= least);
     }
 
-    private readonly record struct Note(Inhabitant Who, string Kind, string? AboutKind, string? AboutId, KnowledgeMemoryEventFormative Formative, bool Count, string? Outcome);
+    private readonly record struct Note(Inhabitant Who, string Kind, string? AboutKind, string? AboutId, KnowledgeMemoryEventFormative Formative, bool Count, string? Outcome, string? Said = null);
 }

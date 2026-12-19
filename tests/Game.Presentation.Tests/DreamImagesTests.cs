@@ -208,4 +208,74 @@ public sealed class DreamImagesTests
             Assert.Equal((x, y), DreamImages.Place(key));
         }
     }
+
+    [Fact]
+    public void TheLastTakeSaysWhatThePageBroughtAndWhyNothingWasTaken()
+    {
+        // A3109: check runs read why the scene showed no dreams - a page of the day phase, a dream in another language.
+        var dreams = new DreamImages(Data()) { Language = Locale.En };
+        var day = Items("s1", Item(1, "j1", JobKind.Question, JobState.Queued, "apple"));
+        day.Phase = NightItemsPhase.Day;
+        Assert.False(dreams.Take(day));
+        Assert.Equal("phase Day: 1 items not taken", dreams.LastTake);
+
+        var review = Item(2, "j2", JobKind.Review, JobState.Done, null);
+        review.Dream = new NightDream { Text = "Ich träume vom Meer.", Tone = "calm", Locale = Locale.De };
+        dreams.Take(Items("s1", review));
+        Assert.Equal("phase night: 1 items, 0 taken, 1 dreams in another language left out", dreams.LastTake);
+    }
+
+    [Fact]
+    public void TwoDreamImagesNeverStandOnOnePlace()
+    {
+        // A3115 (L10605, D4482: Silo's and Elin's dreams lay over each other): every new one takes a free place.
+        var data = Data();
+        var dreams = new DreamImages(data);
+        var items = new List<NightItem>();
+        for (var i = 1; i <= 12; i++)
+        {
+            var review = Item(i, "review-" + i, JobKind.Review, JobState.Done, null);
+            review.Dream = new NightDream { Text = "Ich träume vom Meer " + i + ".", Tone = "calm" };
+            items.Add(review);
+            items.Add(Item(100 + i, "q-" + i, JobKind.Question, JobState.Queued, "flint"));
+        }
+
+        dreams.Take(Items("s1", [.. items]));
+        var most = 0;
+        for (var t = 0.0; t < 120; t += 0.1)
+        {
+            var now = dreams.Update(0.1, false);
+            most = Math.Max(most, now.Count);
+            Assert.Equal(now.Count, now.Select(d => (d.X, d.Y)).Distinct().Count());
+        }
+
+        Assert.Equal(data.MaxAtOnce, most); // the test did fill the screen
+    }
+
+    [Fact]
+    public void TheShippedPlacesKeepDreamTextsApartAndClearOfTheMiddleWords()
+    {
+        // A3115: enough places for the limit; at the reference size (1920x1080) two places in one row are at least a
+        // dream text's width apart (three images, ShowDreams), and none lies on the words in the middle.
+        var data = Data();
+        var places = data.Places!.ToList();
+        Assert.True(places.Count >= data.MaxAtOnce, "a place for every image on screen");
+        var textWidth = 3.0 * data.SizePx;
+        for (var i = 0; i < places.Count; i++)
+        {
+            Assert.False(places[i].Y is > 0.42 and < 0.58, $"place {i} lies on the words in the middle");
+            for (var j = i + 1; j < places.Count; j++)
+            {
+                var sameRow = Math.Abs(places[i].Y - places[j].Y) * 1080 < 2.0 * data.SizePx;
+                Assert.False(sameRow && Math.Abs(places[i].X - places[j].X) * 1920 < textWidth, $"places {i} and {j} would overlap");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("j-1|dream", "dream")]
+    [InlineData("j-1|learned|0", "learned")]
+    [InlineData("j-1|image", "picture")]
+    [InlineData("j-1|symbol", "symbol")]
+    public void TheKindOfAnImageComesFromItsKey(string key, string kind) => Assert.Equal(kind, DreamImages.KindOf(key));
 }

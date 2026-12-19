@@ -26,7 +26,7 @@ namespace GlassWorld.Contracts
         public string Description { get; set; } = default!;
 
         /// <summary>
-        /// Actions only: what kind of target the action takes.
+        /// Actions only: what kind of target the action takes. creature (A2806, TH138): a single animal of the creature system (cre- id) - only an action whose entry says so may ever take an animal as its target; eating, picking up, combining or using never do (no hunting, B2481/B2542).
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("target")]
@@ -96,6 +96,10 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("inhabitant")]
         Inhabitant = 2,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("creature")]
+        Creature = 3,
 
 
     }
@@ -234,6 +238,10 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("animal_state")]
         Animal_state = 32,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("body_part")]
+        Body_part = 33,
 
 
     }

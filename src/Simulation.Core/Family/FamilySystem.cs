@@ -129,6 +129,9 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
     /// <inheritdoc/>
     public bool HasState => _proposals.Count > 0 || _cooldowns.Count > 0 || _expecting.Count > 0 || _lastBirths.Count > 0 || _births.Count > 0 || _caredAt.Count > 0;
 
+    /// <summary>A1392 PR1: the ids of inhabitants who are no more (the dead) - never given to a newborn; set by the host.</summary>
+    public Func<IEnumerable<string>>? FormerIds { get; set; }
+
     /// <summary>A1390 PR3b: lays a thing of a type down at a place (the cradle beside a newborn); set by the host.</summary>
     public Action<string, Position>? LayDown { get; set; }
 
@@ -433,7 +436,7 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             // id living now or ever born - so an id that goes (death, A1392) is never given again. The sex from the births' stream.
             var number = Math.Max(_nextNumber, Math.Max(
                 _inhabitants.All.Select(i => NumberOf(i.Id)).DefaultIfEmpty(0).Max(),
-                _births.Select(b => NumberOf(b.Child)).DefaultIfEmpty(0).Max()) + 1);
+                Math.Max(_births.Select(b => NumberOf(b.Child)).DefaultIfEmpty(0).Max(), (FormerIds?.Invoke() ?? []).Select(NumberOf).DefaultIfEmpty(0).Max())) + 1);
             _nextNumber = number + 1;
             var id = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"inh-{number:000000}");
             var sexDrawn = world.Random.Get("family/birth").NextInt(0, 2);

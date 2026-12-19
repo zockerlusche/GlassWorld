@@ -103,7 +103,8 @@
     "full_at": 10,
     "forget_below": 0.05,
     "max_counters": 48,
-    "max_habits": 6
+    "max_habits": 6,
+    "habit_weight": 0.5
   },
   "forgetting": {
     "decay_per_day": { "experienced": 0.01, "seen": 0.02, "heard": 0.03, "read": 0.01, "guessed": 0.05 },
@@ -132,6 +133,12 @@
       { "event": "knowledge_gained", "detail_ends_with": "/heard", "kind": "was_told", "formative": "first" },
       { "event": "combined", "formative": "always" },
       { "event": "milestone_reached", "formative": "always" },
+      { "event": "voice_spoke", "formative": "first", "with_text": true },
+      { "event": "player_noticed", "formative": "first", "with_text": true },
+      { "event": "player_named", "formative": "always", "with_text": true },
+      { "event": "player_name_learned", "formative": "always", "with_text": true },
+      { "event": "player_name_retold", "formative": "first", "with_text": true },
+      { "event": "voice_retold", "formative": "first", "with_text": true },
       { "event": "word_heard", "formative": "always" },
       { "event": "burned_out", "formative": "first" },
       { "event": "put_out", "formative": "first" },
@@ -140,7 +147,8 @@
       { "event": "first_use", "formative": "always" },
       { "event": "help_needed", "formative": "first" },
       { "event": "out_of_reach", "formative": "first" },
-      { "event": "slipped", "formative": "first" }
+      { "event": "slipped", "formative": "first" },
+      { "event": "pain_felt", "formative": "first" }
     ]
   },
   "night_questions": {

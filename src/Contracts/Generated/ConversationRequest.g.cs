@@ -124,6 +124,20 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("fear")]
         public double Fear { get; set; } = default!;
 
+        /// <summary>
+        /// A2816 (B2535): what THIS inhabitant calls the player - the name it gave the player itself, or the player's own name once it heard the player say it (called_heard). Absent while it has none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("called")]
+        public string? Called { get; set; } = default!;
+
+        /// <summary>
+        /// A2816: true = 'called' is the player's own name, heard from the player or retold; false or absent = a name of the inhabitant's own.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("called_heard")]
+        public bool? CalledHeard { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]

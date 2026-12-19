@@ -12,7 +12,7 @@ REPO = Path(__file__).resolve().parents[2]
 def test_reserved_family_words_are_never_listed_in_a_prompt() -> None:
     vocab = Vocabulary.load(REPO / "content/vocabulary")
     general = vocab.general_ids("action")
-    for word in ("bury", "quarrel", "sail", "court"):
+    for word in ("quarrel", "sail", "court"):
         assert word in vocab.ids("action")
         assert word not in general
     assert "eat" in general

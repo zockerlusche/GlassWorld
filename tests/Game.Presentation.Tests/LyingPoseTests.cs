@@ -283,4 +283,46 @@ public sealed class LyingPoseTests
         var sit = new FigureClip(chooser.ForClip(Figures.Sitting.SeatedClips.First()), Walking: false, null);
         Assert.NotEqual(PoseCadence.PoseKey(sit, lying), PoseCadence.PoseKey(sleep, lying));
     }
+
+    // ------------------------------------------------------------------ A3117: lying on land, not over water
+
+    /// <summary>A body lying along +X from its spot: hips, middle, head 1.5 m away.</summary>
+    private static readonly BodyPoint[] AlongX = [new(0, 0.1, 0, 0.15), new(0.75, 0.1, 0, 0.14), new(1.5, 0.1, 0, 0.11)];
+
+    private static bool StreamEastOf(double x, double z) => x > 0.5; // a stream begins half a metre east of the spot
+
+    [Fact]
+    public void ALyingBodyOnDryLandDoesNotTurn()
+    {
+        Assert.Equal(0, LyingPose.DryTurn(AlongX, 0, 0, (x, _) => x > 5, 16, 0.2));
+        Assert.Equal(0, LyingPose.DryTurn(AlongX, 0, 0, StreamEastOf, 0, 0.2)); // steps 0: it never turns
+    }
+
+    [Fact]
+    public void ABodyThatWouldReachOverAStreamTurnsTheSmallestWayToLand()
+    {
+        var turn = LyingPose.DryTurn(AlongX, 0, 0, StreamEastOf, 16, 0.2);
+        Assert.NotEqual(0, turn);
+        Assert.InRange(Math.Abs(turn), Math.PI / 2 - 0.01, Math.PI); // at least a quarter round, away from the water
+        var (sin, cos) = (Math.Sin(turn), Math.Cos(turn));
+        Assert.All(AlongX, p => Assert.False(StreamEastOf((p.X * cos) + (p.Z * sin) + 0.2, -(p.X * sin) + (p.Z * cos)), "every point on land, with the margin"));
+
+        // The smallest turn that does it: four steps give a quarter round, to the left first.
+        Assert.Equal(Math.PI / 2, LyingPose.DryTurn(AlongX, 0, 0, StreamEastOf, 4, 0), 6);
+    }
+
+    [Fact]
+    public void TheMarginKeepsTheBodyClearOfTheBankAndWaterAllAroundLeavesItAsItIs()
+    {
+        Assert.Equal(0, LyingPose.DryTurn(AlongX, 0, 0, (x, _) => x > 1.6, 4, 0));
+        Assert.NotEqual(0, LyingPose.DryTurn(AlongX, 0, 0, (x, _) => x > 1.6, 4, 0.2)); // the head would be 10 cm from the bank
+        Assert.Equal(0, LyingPose.DryTurn(AlongX, 0, 0, (_, _) => true, 16, 0.2)); // nowhere dry: no turn
+    }
+
+    [Fact]
+    public void TheShippedFiguresTurnAwayFromWater()
+    {
+        Assert.True(Figures.Lying.DryTurnSteps > 0);
+        Assert.InRange(Figures.Lying.DryMarginM ?? -1, 0, 1);
+    }
 }

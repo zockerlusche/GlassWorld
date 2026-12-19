@@ -111,6 +111,20 @@ def person_names(job: GenerationJob) -> dict[str, str]:
     return names
 
 
+# A2816: memories whose words are a name for the voice (its own name for it, or the voice's own).
+_PLAYER_NAME_KINDS = frozenset({"player_named", "player_name_learned", "player_name_retold"})
+
+
+def player_names(job: GenerationJob) -> set[str]:
+    """A2816 (B2535): the names this inhabitant has for the voice, from its memories - a summary may
+    call the voice by them (the made-up-name check of A1728 knew only the inhabitants' names)."""
+    return {
+        str(said).strip()
+        for event in review_payload(job).events
+        if plain_id(event.kind) in _PLAYER_NAME_KINDS and (said := getattr(event, "said", None))
+    }
+
+
 def made_up_name(text: str, known_names: set[str]) -> str | None:
     """A1728: a name the text calls someone by that is not one it learned, or None."""
     for found in _CALLED.finditer(text):
@@ -267,19 +281,33 @@ def build_values(
         raise ContextError(f"no language name for {locale}")
 
     persons = person_names(job) if _flag(settings, "person_names", False) else None
+    unnamed_raw: object = settings.get("unnamed_person")
+    unnamed = (
+        str(cast(dict[str, object], unnamed_raw).get(locale, '"someone"'))
+        if isinstance(unnamed_raw, dict)
+        else '"someone"'
+    )
 
     def name(raw: Any) -> str:
         return _name(plain_id(raw.kind), plain_id(raw.id), settings, texts, locale, persons)
 
     events = []
     formative = sorted({e.tick for e in payload.events if e.formative})
+    # v9 (A2809, B2585): the words of the voice, as they were said - only with the prompt's table.
+    said_words = _table(settings, "said") if isinstance(settings.get("said"), dict) else {}
     for event in sorted(payload.events, key=lambda e: (e.tick, plain_id(e.kind))):
         about = f" ({name(event.about)})" if event.about is not None else ""
         outcome = getattr(event, "outcome", None)
         came = f", {humanize(plain_id(outcome))}" if outcome is not None else ""
+        said = getattr(event, "said", None)
+        heard = ""
+        if said and said_words:
+            words = " ".join(str(said).replace('"', "'").split())
+            line = said_words.get(plain_id(event.kind)) or said_words.get("default", '"$said"')
+            heard = ": " + line.replace("$said", words)
         mark = " - FORMATIVE, keep it" if event.formative else ""
         when = f"[tick {event.tick}] " if _flag(settings, "event_ticks", True) else ""
-        events.append(f"- {when}{humanize(plain_id(event.kind))}{about}{came}{mark}")
+        events.append(f"- {when}{humanize(plain_id(event.kind))}{about}{came}{heard}{mark}")
     keys = known(job, texts, settings)
     beliefs: dict[str, list[str]] = {}
     for entry in payload.knowledge:
@@ -325,6 +353,7 @@ def build_values(
         "mood": humanize(mood) if mood else "(calm)",
         "tones": ", ".join(plain_id(t) for t in payload.tones),
         "events": "\n".join(events),
+        "unnamed_person": unnamed,
         "things": "\n".join(things) or "- (none)",
         "knowledge": "\n".join(knowledge) or "- (nothing yet)",
         "ideas": "\n".join(own) or "- (none yet)",
@@ -485,6 +514,16 @@ class Shown:
         }
         self._words: set[str] | None = None
         self._world: set[str] | None = set()
+        # v10 (A3116): how a person without a name must NOT be said in this language (data).
+        unnamed: object = settings.get("unnamed_person")
+        wrong: object = (
+            cast(dict[str, object], unnamed).get(f"wrong_{self._locale}")
+            if isinstance(unnamed, dict)
+            else None
+        )
+        self._unnamed_wrong = (
+            [str(w) for w in cast(list[object], wrong)] if isinstance(wrong, list) else []
+        )
         if checks_nouns(settings, self._locale):
             self._words = request_words(
                 job.model_dump(mode="json"),
@@ -502,6 +541,13 @@ class Shown:
             return "raw id"
         if self._plain and (found := not_plain(text)) is not None:
             return f"a number or key ({found})"
+        lowered = " ".join(text.lower().split())
+        for phrase in self._unnamed_wrong:
+            for found in re.finditer(rf"(?<!\w){re.escape(phrase.lower())}(?!\w)", lowered):
+                # After a comma 'die/den/das jemand' is a relative clause ('die Tasse, die jemand
+                # mir reicht'), correct German - only an article before the person counts.
+                if not lowered[: found.start()].rstrip().endswith(","):
+                    return f"a person without a name said as '{phrase}'"
         if self._words is not None:
             unknown = unknown_nouns(
                 text, self._words, heads=True, only=self._world, nouns=self._nouns
@@ -550,7 +596,7 @@ def parse_review(
             f"the summary names a tick, a number or a key ('{found}') - use names and words only"
         )
     if _flag(settings, "person_names", False) and (
-        invented := made_up_name(summary, set(person_names(job).values()))
+        invented := made_up_name(summary, set(person_names(job).values()) | player_names(job))
     ):
         raise InvalidOutputError(
             f"the summary calls someone '{invented}', a name it never learned - say 'someone'"
@@ -683,6 +729,9 @@ class OllamaReviews:
             settings=self._settings,
             log=self._log,
             feedback=_feedback(settings),
+            # A3109: what the checks left out (a dream with an unknown noun, ...)
+            # stays readable in the call log.
+            detail_of=lambda value: "; ".join(value[1]) or None,
         )
         result, _ = answer.value
         return JobOutcome(

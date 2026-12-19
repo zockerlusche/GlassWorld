@@ -11,6 +11,24 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import common_schema
 
 
+class LookGiftFall(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    height_m: float = Field(
+        ...,
+        description='How high above its place the gift starts (metres). Placeholder value (TL).',
+        gt=0.0,
+        le=50.0,
+    )
+    seconds: float = Field(
+        ...,
+        description='How long it takes to come down (real seconds); it slows to rest at the end. Placeholder value (TL).',
+        gt=0.0,
+        le=10.0,
+    )
+
+
 class LookFocus(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -427,6 +445,10 @@ class LookObjects(BaseModel):
     focus: LookFocus | None = Field(
         None,
         description='A1684/D1114: when the player is taken to a thing (log line, hint), a calm ring on the ground marks it and fades. Omitted = no ring.',
+    )
+    gift_fall: LookGiftFall | None = Field(
+        None,
+        description="A3114 (B2502, TH145): a gift the player lays in the world sinks gently from the sky to its place - the core has it there at once, only the picture comes down. Calm (B2472): slowing to rest, no bounce, no dust, no sound. With 'reduce motion' on, or omitted, the gift simply appears.",
     )
     invention_min_shown_m: float | None = Field(
         None,

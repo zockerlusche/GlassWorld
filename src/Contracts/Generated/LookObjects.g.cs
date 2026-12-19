@@ -13,6 +13,24 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class LookGiftFall
+    {
+
+        /// <summary>
+        /// How high above its place the gift starts (metres). Placeholder value (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("height_m")]
+        public double HeightM { get; set; } = default!;
+
+        /// <summary>
+        /// How long it takes to come down (real seconds); it slows to rest at the end. Placeholder value (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("seconds")]
+        public double Seconds { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class LookFocus
     {
 
@@ -623,6 +641,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("focus")]
         public LookFocus? Focus { get; set; } = default!;
+
+        /// <summary>
+        /// A3114 (B2502, TH145): a gift the player lays in the world sinks gently from the sky to its place - the core has it there at once, only the picture comes down. Calm (B2472): slowing to rest, no bounce, no dust, no sound. With 'reduce motion' on, or omitted, the gift simply appears.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("gift_fall")]
+        public LookGiftFall? GiftFall { get; set; } = default!;
 
         /// <summary>
         /// A1715 (D1112 #6): a built invention whose largest extent is below this is drawn uniformly larger up to it, so a cup of 8 cm can be seen at all. Look only - the core keeps its true size. Omitted = true size. Placeholder value (TL).

@@ -7,6 +7,7 @@ using GlassWorld.Simulation.Decisions;
 using GlassWorld.Simulation.Inhabitants;
 using GlassWorld.Simulation.Night;
 using GlassWorld.Simulation.Objects;
+using GlassWorld.Simulation.Player;
 using GlassWorld.Simulation.State;
 
 namespace GlassWorld.Simulation.Tests;
@@ -47,6 +48,25 @@ public sealed class NightReviewTests
         Assert.Contains(review.Knowledge, k => k.Subject.Id == "flint" && k.Property == "sharp");
         Assert.Equal(Content.Value.Knowledge.Memory!.CondenseAt, review.Events.Count);
         Assert.True(Assert.Single(host.NightJobs.MemoryJobs).Review);
+    }
+
+    [Fact]
+    public void TheLookBackGetsWhatTheVoiceSaidAsItWasSaidAndNothingElseCarriesWords()
+    {
+        // A2809 (B2932, B2585): the remembered utterance keeps the player's words for the night's look back; other events
+        // carry none. Only what was said - the job says nothing about whether it is true.
+        var (host, a, port) = World();
+        var memory = Content.Value.Knowledge.Memory!;
+        var entries = new List<MemoryEntry> { new(1, 90, ConversationSystem.VoiceSpoke, null, null, true, Said: "Am Abend wird es kalt.") };
+        entries.AddRange(a.Memory.Events.Take(memory.CondenseAt - 1).Select((e, i) => e with { Seq = i + 2 }));
+        a.Memory.Restore(a.Memory.Summary, entries.Count, entries, []);
+
+        RunIntoTheNight(host);
+
+        var job = Assert.Single(port.Submitted);
+        Assert.Empty(ContractValidator.Validate("generation-job", port.Json[job.RequestId]));
+        var said = Assert.Single(job.Payload.Review!.Events, e => e.Said is not null);
+        Assert.Equal((ConversationSystem.VoiceSpoke, "Am Abend wird es kalt."), (said.Kind, said.Said));
     }
 
     [Fact]

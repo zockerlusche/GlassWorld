@@ -55,6 +55,38 @@
       "description": "An inhabitant now knows another inhabitant's own name (W1698): actor = the learner, target = the one whose name it learned."
     },
     {
+      "id": "grief_began",
+      "description": "A1392 PR3 (R17): one left behind began to grieve - it saw the death, the body or the grave. Inhabitant = who grieves, detail = for whom."
+    },
+    {
+      "id": "grief_eased",
+      "description": "A1392 PR3 (R17): grief has eased over the days. Inhabitant = who grieved, detail = for whom."
+    },
+    {
+      "id": "woke_none",
+      "description": "A1392 PR2 (R16): someone tried to wake a body - the world does not answer. Inhabitant = who tried, target = the body, detail = the one who died."
+    },
+    {
+      "id": "covered",
+      "description": "A1392 PR2 (R16): a body was covered gently. Target = the body, detail = the one who died."
+    },
+    {
+      "id": "buried",
+      "description": "A1392 PR2 (R16): a body was laid into a pit and is a grave now. Target = the grave, detail = the one who died."
+    },
+    {
+      "id": "stone_set",
+      "description": "A1392 PR2 (R16): a stone was set at a grave as a mark. Target = the grave, detail = the one who died."
+    },
+    {
+      "id": "body_faded",
+      "description": "A1392 PR2 (R16): a body nobody tended faded away gently after the data's days. Inhabitant and detail = the one who died, target = the body that was."
+    },
+    {
+      "id": "habit_missed",
+      "description": "A1391 PR4 (B9 R12): the time of day of one of an inhabitant's habits passed without it - action = the habit's action, target = what it was about, detail = the time of day."
+    },
+    {
       "id": "first_meeting",
       "description": "Two inhabitants who did not know each other see each other for the first time (B4a R8, F5249): actor = the one with the lower id, target = the other."
     },
@@ -193,6 +225,30 @@
     {
       "id": "voice_believed",
       "description": "An inhabitant took what the player's voice said about a thing as a weak belief (B6 R20, A1536; target = the type, Detail = property|value)."
+    },
+    {
+      "id": "player_named",
+      "description": "A2816 (B2535): the inhabitant gave the player a name of its own (Text = the name; checked by the content guard and the name form)."
+    },
+    {
+      "id": "player_name_learned",
+      "description": "A2816 (B2535): the inhabitant heard the player say the player's own name (Text = the name)."
+    },
+    {
+      "id": "player_name_retold",
+      "description": "A2816: another inhabitant (target) told this one the player's name (Text = the name)."
+    },
+    {
+      "id": "player_noticed",
+      "description": "A2816 (D333 Spieler-Rolle): the inhabitant noticed the player and thought about what it is (Text = its thought) - a belief, never proven."
+    },
+    {
+      "id": "voice_spoke",
+      "description": "The voice said something to the inhabitant that is no tip (B2932, B2585): remembered with the player's words; only what was said, never a truth."
+    },
+    {
+      "id": "voice_retold",
+      "description": "Another inhabitant told this one what the voice had said to it (A2809): remembered about the teller, heard from it."
     },
     {
       "id": "voice_idea",
@@ -417,6 +473,14 @@
     {
       "id": "bumped_by_animal",
       "description": "A rough wild animal pushed against the inhabitant (A2805): target = the animal, target type = its species. It hurts a little, never badly."
+    },
+    {
+      "id": "pain_felt",
+      "description": "A1392 PR4 (R14): it hurts - inhabitant = who, target = the cause (another, an animal, a thing) or none, detail = the place (body_part). Comic, never blood."
+    },
+    {
+      "id": "pain_eased",
+      "description": "A1392 PR4 (R14): a pain has eased away - inhabitant = who felt it, detail = the place."
     }
   ]
 }

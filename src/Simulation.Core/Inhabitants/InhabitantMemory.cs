@@ -13,7 +13,8 @@ namespace GlassWorld.Simulation.Inhabitants;
 /// <param name="Times">How often it happened: repetitions of an everyday event are counted here instead of added (memory data: repeat counted).</param>
 /// <param name="Since">Tick of the first time, for an event counted more than once; null = <paramref name="Tick"/>.</param>
 /// <param name="Outcome">What came of a remembered action (<see cref="ActionOutcomes"/>: done, found_out, nothing), so an attempt is not remembered as a deed; null for other events.</param>
-public sealed record MemoryEntry(long Seq, long Tick, string Kind, string? AboutKind, string? AboutId, bool Formative, bool Condensed = false, int Times = 1, long? Since = null, string? Outcome = null);
+/// <param name="Said">A2809: the words of the event (what the voice said, what another inhabitant retold of it), only when the memory data keep them; never a truth.</param>
+public sealed record MemoryEntry(long Seq, long Tick, string Kind, string? AboutKind, string? AboutId, bool Formative, bool Condensed = false, int Times = 1, long? Since = null, string? Outcome = null, string? Said = null);
 
 /// <summary>
 /// The memory of one inhabitant (B4a R5): a short summary, written by the AI service in the compute night
@@ -66,9 +67,11 @@ public sealed class InhabitantMemory
     /// With <paramref name="count"/> a repetition - an event of the same kind and outcome about the same
     /// subject whose entry is still open (not sent to a condensing yet) - is counted on that entry instead of
     /// added: one more time, now the newest event, at this tick; a formative first time stays formative. A
-    /// deed and an attempt (different <paramref name="outcome"/>) are never counted together.
+    /// deed and an attempt (different <paramref name="outcome"/>) are never counted together. <paramref name="said"/> keeps
+    /// the words of the event (A2809: what the voice said, what another inhabitant retold of it); an entry with words is
+    /// never counted onto another one.
     /// </summary>
-    public void Remember(long tick, string kind, string? aboutKind, string? aboutId, bool formative, int max, bool count = false, string? outcome = null)
+    public void Remember(long tick, string kind, string? aboutKind, string? aboutId, bool formative, int max, bool count = false, string? outcome = null, string? said = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(kind);
         if (max <= 0)
@@ -76,7 +79,7 @@ public sealed class InhabitantMemory
             return;
         }
 
-        var open = count
+        var open = count && said is null
             ? _events.FindLastIndex(e => !e.Condensed && e.Seq > SealedSeq && e.Kind == kind && e.AboutKind == aboutKind && e.AboutId == aboutId && e.Outcome == outcome)
             : -1;
         if (open >= 0)
@@ -89,7 +92,7 @@ public sealed class InhabitantMemory
         }
 
         LastSeq++;
-        _events.Add(new MemoryEntry(LastSeq, tick, kind, aboutKind, aboutId, formative, Outcome: outcome));
+        _events.Add(new MemoryEntry(LastSeq, tick, kind, aboutKind, aboutId, formative, Outcome: outcome, Said: said));
         while (_events.Count > max)
         {
             var index = _events.FindIndex(e => !e.Formative);
@@ -146,6 +149,11 @@ public sealed class InhabitantMemory
         {
             hasher.Write(e.Seq).Write(e.Tick).Write(e.Kind).Write(e.AboutKind ?? string.Empty).Write(e.AboutId ?? string.Empty).Write(e.Formative).Write(e.Condensed)
                 .Write(e.Times).Write(e.Since ?? e.Tick).Write(e.Outcome ?? string.Empty);
+            if (e.Said is { } said)
+            {
+                // A2809: only entries with words write them, so a world without them hashes as before.
+                hasher.Write(said);
+            }
         }
 
         hasher.Write(_firsts.Count);

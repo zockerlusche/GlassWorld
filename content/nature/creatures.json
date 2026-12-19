@@ -2,6 +2,8 @@
   "contract_version": "0.2",
   "max_total": 60,
   "spawn_every_ticks": 60,
+  "product_near_cm": 1000,
+  "taming": { "by_action": "feed", "kept_max": 3, "per_feed_permille": 100, "decay_per_day_permille": 10, "tame_at_permille": 600, "follows_at_permille": 800, "follow_within_cm": 300 },
   "species": [
     {
       "id": "deer",

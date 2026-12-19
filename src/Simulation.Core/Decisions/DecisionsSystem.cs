@@ -55,6 +55,13 @@ public sealed record PlayerCommand(string Kind, string? InhabitantId)
     /// <summary>What the player says to an inhabitant (send_text, B6 R13).</summary>
     public string? Text { get; init; }
 
+    /// <summary>
+    /// A2816 (B2535): the player's name from the settings, sent with send_text so a replay hears the same; an inhabitant
+    /// learns it only when the text says it. Never shown inside the world otherwise.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? PlayerName { get; init; }
+
     /// <summary>The thing a command is about (move_object, B6 R22).</summary>
     public string? ObjectId { get; init; }
 }
@@ -1249,6 +1256,18 @@ public sealed partial class DecisionsSystem : IWorldSystem
     }
 
     /// <summary>Takes an open question away; false if it was not open.</summary>
+    /// <summary>A1392 PR1: one who died asks nothing any more - its open questions go (no answer can reach it).</summary>
+    public void DropQuestionsOf(World world, string inhabitantId)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        foreach (var question in _openOf.GetValueOrDefault(inhabitantId)?.ToList() ?? [])
+        {
+            RemoveOpen(question);
+        }
+
+        _openOf.Remove(inhabitantId);
+    }
+
     private bool RemoveOpen(OpenQuestion question)
     {
         if (!_open.Remove(question.Id))
@@ -1601,7 +1620,15 @@ public sealed partial class DecisionsSystem : IWorldSystem
             // A meeting option without a need of its own (approach a stranger) is offered whatever the needs say, as
             // before A1726 gave approach a consideration (cold); options with a need (talk_to) still yield to the
             // considerations as before (review GW2 #479).
-            if (!isIntended && !_brain.NeedSuggests(asker, action, target?.TypeId) && IsFamilyAction?.Invoke(action) != true
+            // A1392 PR2 (B2472): at a body or a grave only the remains actions, and those only there - no need of their own.
+            if (RemainsAllow?.Invoke(action, target) == false
+                || (_actionTargets.GetValueOrDefault(action, VocabularyEntryTarget.None) == VocabularyEntryTarget.Object && target is null && RemainsAction?.Invoke(action) == true))
+            {
+                continue;
+            }
+
+            var atRemains = target is not null && RemainsAction?.Invoke(action) == true;
+            if (!isIntended && !atRemains && !_brain.NeedSuggests(asker, action, target?.TypeId) && IsFamilyAction?.Invoke(action) != true
                 && (Knowledge is not { } meets || InhabitantsSystem.MeetingOptionsOf(meets, action)?.Any(o => o.Need is null) != true))
             {
                 continue;
@@ -1629,7 +1656,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                             break;
                         }
 
-                        foreach (var partner in PartnersNear(target, things, withOthers, withOthers.KnownOnly ? asker : null))
+                        foreach (var partner in PartnersNear(target, Untouchable(things), withOthers, withOthers.KnownOnly ? asker : null))
                         {
                             (isIntended ? first : raw).Add((action, target.Id, partner));
                         }
@@ -1676,6 +1703,23 @@ public sealed partial class DecisionsSystem : IWorldSystem
                     }
 
                     break;
+                case VocabularyEntryTarget.Creature when AnimalsWithin is { } animalsNear
+                    && (_actions.Timing(action).HeldProperty is not { } needs || _inhabitants.HoldsWith(asker, needs)):
+                    // A2806 (TH138): towards the calm animals the asker sees, nearest first, as many as a request names; one
+                    // moving away is never offered (nobody chases an animal). Which actions may aim at an animal is the
+                    // vocabulary's (target creature) - never eating, picking up, combining or using (B2481).
+                    foreach (var near in animalsNear(asker.Position, _inhabitants.SightRadiusMAt(asker.Position))
+                        .Where(a => !a.Fleeing)
+                        .OrderBy(a => Distance(asker.Position, a.At)).ThenBy(a => a.Id, StringComparer.Ordinal)
+                        .Take(MaxAnimals))
+                    {
+                        if (!Rests(asker, action, near.Id, tick) && AnimalAccepts?.Invoke(action, asker, near.Id) != false)
+                        {
+                            (isIntended ? first : raw).Add((action, near.Id, null));
+                        }
+                    }
+
+                    break;
                 case VocabularyEntryTarget.Object when target is null && _actions.Timing(action) is { PartnerOptions: > 0, KnownOnly: true, Feeds: false } free:
                     // R39, GW2 D979, TL TH142: without a subject (a free moment) pairs of things the asker already
                     // believes something about, nearest to it first, each with its partners nearest to it - so
@@ -1689,7 +1733,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                             continue;
                         }
 
-                        foreach (var partner in PartnersNear(subject, things, free, asker))
+                        foreach (var partner in PartnersNear(subject, Untouchable(things), free, asker))
                         {
                             if (offered.Count >= free.PartnerOptions || offered.Contains((partner, subject.Id)))
                             {
@@ -1805,6 +1849,21 @@ public sealed partial class DecisionsSystem : IWorldSystem
     public Func<string, WorldObject, bool>? OffersOn { get; set; }
 
     /// <summary>
+    /// A1392 PR2 (B2472): whether an action may take a thing as target (a body or a grave only the remains actions, and those
+    /// only there) - at the offer and again at the answer; set by the host. Null: all.
+    /// </summary>
+    public Func<string, WorldObject?, bool>? RemainsAllow { get; set; }
+
+    /// <summary>A1392 PR2: whether an action is a remains action - offered at a body or grave without a need of its own; set by the host.</summary>
+    public Func<string, bool>? RemainsAction { get; set; }
+
+    /// <summary>A1392 PR2: whether a thing is a body or a grave - never a partner of another thing; set by the host.</summary>
+    public Func<WorldObject, bool>? IsRemains { get; set; }
+
+    // A1392 PR2: the things without bodies and graves (never a partner of a combining action).
+    private List<WorldObject> Untouchable(List<WorldObject> things) => IsRemains is { } isRemains && things.Exists(t => isRemains(t)) ? things.FindAll(t => !isRemains(t)) : things;
+
+    /// <summary>
     /// A1357 part 2: whether an action is offered to this asker on a thing by what the asker can do there (write only on a
     /// carrier it can write on, read only a text it can read); null = no such rule.
     /// </summary>
@@ -1898,6 +1957,12 @@ public sealed partial class DecisionsSystem : IWorldSystem
 
     /// <summary>A2805 PR3: the single animals within a distance of a place (id, species, where, moving away) - set by the host.</summary>
     public Func<Position, double, IReadOnlyList<(string Id, string Species, Position At, bool Fleeing)>>? AnimalsWithin { get; set; }
+
+    /// <summary>
+    /// A2806 PR3: whether an animal takes an action of the asker now (action, asker, animal id) - collect only when
+    /// something is ready and the asker may have it. Set by the host (the creature system); absent = yes.
+    /// </summary>
+    public Func<string, Inhabitant, string, bool>? AnimalAccepts { get; set; }
 
     /// <summary>The most animals a request names (the contract's maxItems).</summary>
     internal const int MaxAnimals = 8;
@@ -2314,6 +2379,15 @@ public sealed partial class DecisionsSystem : IWorldSystem
         // A stuck building's options are the core's own (asking another for help passes no knowledge, A1376).
         // A1390 PR5: a family action (proposing, parting, wishing for a child, care) has the family rules as its purpose, not
         // passing knowledge - checked again at the answer: no longer allowed, it is dropped (found by the cause-chain test).
+        // A1392 PR2 (B2472): at the answer again - a body or a grave only for the remains actions (the thing may have become
+        // one, or a grave, between offer and answer).
+        if (resolved?.Thing is { } answeredThing && RemainsAllow?.Invoke(action, answeredThing) == false)
+        {
+            Log.Add(new DecisionLogEntry(DecisionLogKind.Discarded, message.RequestId, world.Tick, message.Json, ReplayNotes.RemainsProtected));
+            Close(world, question, "question_failed", ReplayNotes.RemainsProtected);
+            return;
+        }
+
         if (IsFamilyAction?.Invoke(action) == true)
         {
             if (resolved?.Inhabitant is not { } relative || FamilyOffers?.Invoke(inhabitant, action, relative) != true)
@@ -2378,8 +2452,17 @@ public sealed partial class DecisionsSystem : IWorldSystem
             // (youth protection, B2466); a thought the guard does not allow is not shown and nothing
             // replaces it. The decision itself stands: the guard judges words, not the choice.
             _inhabitants.Report(new WorldEvent("thought", world.Tick, inhabitant.Id, action, targetId) { Text = thought.Text });
+            if (question.Kind == NoticedPlayer)
+            {
+                // A2816 (D333 Spieler-Rolle): what it thought about the presence behind the glass stays as a belief - a
+                // memory with its words (data: with_text), never proven, no truth the core confirms (B2585).
+                _inhabitants.Report(new WorldEvent(PlayerNoticed, world.Tick, inhabitant.Id, null, null) { Text = thought.Text });
+            }
         }
     }
+
+    /// <summary>Event: the inhabitant noticed the player and thought about what it is (A2816; Text = its thought).</summary>
+    public const string PlayerNoticed = "player_noticed";
 
     private static bool IsRetryable(string json)
     {

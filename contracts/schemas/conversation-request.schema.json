@@ -192,6 +192,14 @@
         },
         "fear": {
           "$ref": "common.schema.json#/$defs/UnitValue"
+        },
+        "called": {
+          "description": "A2816 (B2535): what THIS inhabitant calls the player - the name it gave the player itself, or the player's own name once it heard the player say it (called_heard). Absent while it has none.",
+          "$ref": "common.schema.json#/$defs/ProperName"
+        },
+        "called_heard": {
+          "description": "A2816: true = 'called' is the player's own name, heard from the player or retold; false or absent = a name of the inhabitant's own.",
+          "type": "boolean"
         }
       }
     },

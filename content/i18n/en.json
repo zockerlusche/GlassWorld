@@ -347,6 +347,10 @@
       "text": "something unknown"
     },
     {
+      "key": "ui.chronicle.title_for",
+      "text": "Chronicle – for {name}"
+    },
+    {
       "key": "ui.chronicle.title",
       "text": "Chronicle"
     },
@@ -1347,6 +1351,14 @@
       "text": "Eat"
     },
     {
+      "key": "vocab.action.feed",
+      "text": "Feed"
+    },
+    {
+      "key": "vocab.action.collect",
+      "text": "Collect"
+    },
+    {
       "key": "vocab.action.idle",
       "text": "Rest"
     },
@@ -2295,12 +2307,24 @@
       "text": "Egg"
     },
     {
+      "key": "vocab.object.milk",
+      "text": "Milk"
+    },
+    {
       "key": "vocab.object.wool",
       "text": "Wool"
     },
     {
       "key": "vocab.object.cradle",
       "text": "Cradle"
+    },
+    {
+      "key": "vocab.object.departed",
+      "text": "Departed"
+    },
+    {
+      "key": "vocab.object.grave",
+      "text": "Grave"
     },
     {
       "key": "vocab.object.feather",
@@ -2579,6 +2603,38 @@
       "text": "Learned a name"
     },
     {
+      "key": "vocab.event.grief_began",
+      "text": "Began to grieve"
+    },
+    {
+      "key": "vocab.event.grief_eased",
+      "text": "Grief eased"
+    },
+    {
+      "key": "vocab.event.woke_none",
+      "text": "Tried to wake, no answer"
+    },
+    {
+      "key": "vocab.event.covered",
+      "text": "Covered"
+    },
+    {
+      "key": "vocab.event.buried",
+      "text": "Buried"
+    },
+    {
+      "key": "vocab.event.stone_set",
+      "text": "Stone set"
+    },
+    {
+      "key": "vocab.event.body_faded",
+      "text": "Faded gently"
+    },
+    {
+      "key": "vocab.event.habit_missed",
+      "text": "Habit missed"
+    },
+    {
       "key": "vocab.event.first_meeting",
       "text": "First meeting"
     },
@@ -2753,6 +2809,30 @@
     {
       "key": "vocab.event.calling_found",
       "text": "Found a calling"
+    },
+    {
+      "key": "vocab.event.player_named",
+      "text": "Gave the player a name"
+    },
+    {
+      "key": "vocab.event.player_name_learned",
+      "text": "Heard the player's name"
+    },
+    {
+      "key": "vocab.event.player_name_retold",
+      "text": "Was told the player's name"
+    },
+    {
+      "key": "vocab.event.player_noticed",
+      "text": "Noticed the player"
+    },
+    {
+      "key": "vocab.event.voice_spoke",
+      "text": "The voice spoke"
+    },
+    {
+      "key": "vocab.event.voice_retold",
+      "text": "Retold what the voice said"
     },
     {
       "key": "vocab.event.voice_tested",
@@ -3287,6 +3367,34 @@
       "text": "Moving away"
     },
     {
+      "key": "vocab.body_part.head",
+      "text": "Head"
+    },
+    {
+      "key": "vocab.body_part.arm",
+      "text": "Arm"
+    },
+    {
+      "key": "vocab.body_part.hand",
+      "text": "Hand"
+    },
+    {
+      "key": "vocab.body_part.leg",
+      "text": "Leg"
+    },
+    {
+      "key": "vocab.body_part.foot",
+      "text": "Foot"
+    },
+    {
+      "key": "vocab.body_part.back",
+      "text": "Back"
+    },
+    {
+      "key": "vocab.body_part.belly",
+      "text": "Belly"
+    },
+    {
       "key": "vocab.vital.air",
       "text": "Air"
     },
@@ -3305,6 +3413,10 @@
     {
       "key": "vocab.condition.bruised",
       "text": "Bruise"
+    },
+    {
+      "key": "vocab.condition.pain",
+      "text": "Pain"
     },
     {
       "key": "ui.toast.look",
@@ -3373,6 +3485,22 @@
     {
       "key": "ui.activity.eat.object",
       "text": "is eating: {thing}"
+    },
+    {
+      "key": "ui.activity.feed",
+      "text": "is feeding"
+    },
+    {
+      "key": "ui.activity.feed.object",
+      "text": "is feeding: {thing}"
+    },
+    {
+      "key": "ui.activity.collect",
+      "text": "is collecting"
+    },
+    {
+      "key": "ui.activity.collect.object",
+      "text": "is collecting: {thing}"
     },
     {
       "key": "ui.activity.drink",
@@ -4913,6 +5041,14 @@
     {
       "key": "vocab.event.bumped_by_animal",
       "text": "Bumped by an animal"
+    },
+    {
+      "key": "vocab.event.pain_felt",
+      "text": "Ouch - something hurts"
+    },
+    {
+      "key": "vocab.event.pain_eased",
+      "text": "Does not hurt any more"
     },
     {
       "key": "vocab.object.pit",

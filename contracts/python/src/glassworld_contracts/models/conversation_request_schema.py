@@ -31,6 +31,15 @@ class RelationToPlayer(BaseModel):
     trust: float = Field(..., ge=0.0, le=1.0)
     awe: float = Field(..., ge=0.0, le=1.0)
     fear: float = Field(..., ge=0.0, le=1.0)
+    called: str | None = Field(
+        None,
+        description="A2816 (B2535): what THIS inhabitant calls the player - the name it gave the player itself, or the player's own name once it heard the player say it (called_heard). Absent while it has none.",
+        pattern='^[A-Z][a-z]{1,15}$',
+    )
+    called_heard: bool | None = Field(
+        None,
+        description="A2816: true = 'called' is the player's own name, heard from the player or retold; false or absent = a name of the inhabitant's own.",
+    )
 
 
 class Author(StrEnum):

@@ -137,6 +137,11 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
         _displayLocale = displayLocale;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ticksPerHour);
         _ticksPerHour = ticksPerHour;
+        if (settings.VoiceMemory is { RetellActions.Count: > 0 })
+        {
+            inhabitants.Reported += Retell; // A2809: talking passes on what the voice said
+        }
+
         var outcomes = settings.Outcomes.Select(o => o.Outcome).ToHashSet();
         if (outcomes.Count != Enum.GetValues<OutcomeChangeOutcome>().Length)
         {
@@ -237,6 +242,7 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
         var memory = MemoryOf(inhabitant.Id);
         var request = Request(world, inhabitant, memory, text, command.TypeId);
         _memories[inhabitant.Id] = Remember(inhabitant.Id, memory, new ConversationLineState(true, world.Tick, _displayLocale, text));
+        LearnPlayerName(world, inhabitant, text, command.PlayerName);
         _open[request.RequestId] = new OpenConversation(request.RequestId, inhabitant.Id, world.Tick) { PointedAt = request.PointedAt };
         var json = ContractSerializer.Serialize(request, ValidateRequests);
         Append(new ConversationLogEntry(ConversationLogKind.Request, request.RequestId, world.Tick, json));
@@ -377,7 +383,16 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
                 Traits = [.. inhabitant.Traits.Select(t => new Level { Id = t.Key, Value = t.Value })],
                 WillToLive = inhabitant.WillToLive,
                 Understanding = memory.Understanding,
-                RelationToPlayer = new RelationToPlayer { Trust = relation.Trust, Awe = relation.Respect, Fear = memory.Fear },
+                RelationToPlayer = new RelationToPlayer
+                {
+                    Trust = relation.Trust,
+                    Awe = relation.Respect,
+                    Fear = memory.Fear,
+
+                    // A2816 (B2535): what it calls the player - its own name for it, or the player's own once heard.
+                    Called = inhabitant.PlayerCalled,
+                    CalledHeard = inhabitant.PlayerCalled is null ? null : inhabitant.PlayerNameHeard,
+                },
 
                 // W1737: what it does, knows and sees, so the answer stays with what is there. Beliefs only,
                 // never the truth.
@@ -540,6 +555,8 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
         TakeNaming(world, inhabitant, open.PointedAt, response, outcome);
         TakeTip(world, inhabitant, response, outcome);
         TakeTipIdea(world, inhabitant, response, outcome);
+        RememberVoice(world, inhabitant, open, response, outcome);
+        TakePlayerName(world, inhabitant, response, outcome);
         switch (outcome)
         {
             case OutcomeChangeOutcome.Reply:
@@ -557,6 +574,216 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
                 _decisions.NoticePlayer(world, inhabitant.Id); // B2511: a question with a question mark
                 break;
         }
+    }
+
+    /// <summary>Event: the voice said something that is no tip (A2809, B2932, B2585); Text = the player's words.</summary>
+    public const string VoiceSpoke = "voice_spoke";
+
+    /// <summary>Event: another inhabitant (target) told this one what the voice had said to it (A2809); Text = those words.</summary>
+    public const string VoiceRetold = "voice_retold";
+
+    /// <summary>
+    /// A2809 (B2932, B2585): only a tip takes the way of B2830 (TakeTip, TakeTipIdea); every other utterance the inhabitant
+    /// understood (a reply or a gesture) is remembered as what the voice said - the player's words as the content guard let
+    /// them pass when they were sent, nothing more. The core never confirms them: no belief, no truth (B2585); what they
+    /// mean is for the inhabitant's own look back. The memory data decide whether the words stay (with_text).
+    /// </summary>
+    private void RememberVoice(World world, Inhabitant inhabitant, OpenConversation open, ConversationResponse response, OutcomeChangeOutcome outcome)
+    {
+        if (outcome is not (OutcomeChangeOutcome.Reply or OutcomeChangeOutcome.Gesture)
+            || response.Voice is { Kind: TipKind or IdeaKind }
+            || PlayerLine(inhabitant.Id, open.Tick) is not { } words)
+        {
+            return;
+        }
+
+        _inhabitants.Report(new WorldEvent(VoiceSpoke, world.Tick, inhabitant.Id, null, null) { Text = words });
+    }
+
+    /// <summary>The player's line to an inhabitant sent at <paramref name="tick"/> (the conversation's own memory), or null.</summary>
+    private string? PlayerLine(string inhabitantId, long tick)
+    {
+        IReadOnlyList<ConversationLineState> lines = _history.TryGetValue(inhabitantId, out var history) && history.Count > 0 ? history : MemoryOf(inhabitantId).Lines;
+        for (var i = lines.Count - 1; i >= 0; i--)
+        {
+            if (lines[i].FromPlayer && lines[i].Tick == tick)
+            {
+                return lines[i].Text;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// A2809: an inhabitant that finishes one of the data's actions (voice_memory.retell_actions, e.g. talk_to) towards
+    /// another one and remembers what the voice said tells it - the newest such words the other one has not heard from it
+    /// yet. The core checks that the teller has that memory; the hearer remembers it about the teller (heard from it,
+    /// event voice_retold), never as the voice's own words. A sleeper hears nothing. Nothing is confirmed (B2585).
+    /// </summary>
+    private void Retell(WorldEvent worldEvent)
+    {
+        if (worldEvent.Kind != InhabitantsSystem.ActionFinished
+            || worldEvent.Action is not { } action
+            || _settings.VoiceMemory?.RetellActions.Contains(action) != true
+            || worldEvent.TargetId is not { } hearerId
+            || Find(worldEvent.InhabitantId) is not { } teller
+            || Find(hearerId) is not { } hearer
+            || ReferenceEquals(teller, hearer)
+            || _inhabitants.IsAsleep(hearer))
+        {
+            return;
+        }
+
+        RetellPlayerName(worldEvent.Tick, teller, hearer);
+        RetellAttitude(teller, hearer);
+        var heard = hearer.Memory.Events
+            .Where(e => e.Kind == VoiceRetold && e.AboutId == teller.Id && e.Said is not null)
+            .Select(e => e.Said!)
+            .ToHashSet(StringComparer.Ordinal);
+        var told = teller.Memory.Events.LastOrDefault(e => e.Kind == VoiceSpoke && e.Said is { } said && !heard.Contains(said));
+        if (told?.Said is not { } words)
+        {
+            return;
+        }
+
+        _inhabitants.Report(new WorldEvent(VoiceRetold, worldEvent.Tick, hearer.Id, null, teller.Id) { Text = words });
+    }
+
+    /// <summary>
+    /// A2816 PR3 (TH145, B2585): talking passes on what the teller feels towards the player - trust, awe (respect) and
+    /// fear move towards the teller's by the data's share, times the hearer's trust in the teller: one who hardly trusts
+    /// the teller takes over hardly anything, so doubt and mockery stay possible. Only a teller with an attitude of its
+    /// own (a relationship to the player) passes it on; affection is its own. No belief value of its own (B3057).
+    /// </summary>
+    private void RetellAttitude(Inhabitant teller, Inhabitant hearer)
+    {
+        var share = _settings.VoiceMemory?.AttitudeShare ?? 0;
+        if (share <= 0 || !teller.Relationships.All.Any(r => r.Other == PlayerId))
+        {
+            return;
+        }
+
+        var start = new Relation(_knowledge.RelationshipStart.Affection, _knowledge.RelationshipStart.Trust, _knowledge.RelationshipStart.Respect);
+        var weight = share * Math.Clamp(hearer.Relationships.Get(teller.Id, start).Trust, 0, 1);
+        if (weight <= 0)
+        {
+            return;
+        }
+
+        var told = teller.Relationships.Get(PlayerId, start);
+        var own = hearer.Relationships.Get(PlayerId, start);
+        hearer.Relationships.Set(PlayerId, new Relation(
+            own.Affection,
+            Math.Clamp(own.Trust + ((told.Trust - own.Trust) * weight), 0, 1),
+            Math.Clamp(own.Respect + ((told.Respect - own.Respect) * weight), 0, 1)));
+        var fear = MemoryOf(hearer.Id);
+        _memories[hearer.Id] = fear with
+        {
+            Fear = Math.Clamp(fear.Fear + ((MemoryOf(teller.Id).Fear - fear.Fear) * weight), 0, 1),
+        };
+    }
+
+    /// <summary>Event: the inhabitant gave the player a name of its own (A2816, B2535; Text = the name).</summary>
+    public const string PlayerNamed = "player_named";
+
+    /// <summary>Event: the inhabitant heard the player say the player's own name (A2816; Text = the name).</summary>
+    public const string PlayerNameLearned = "player_name_learned";
+
+    /// <summary>Event: another inhabitant (target) told this one the player's name (A2816; Text = the name).</summary>
+    public const string PlayerNameRetold = "player_name_retold";
+
+    /// <summary>
+    /// A2816 (B2535): the inhabitants do not know the player's name; only the one the player says it to learns it - when
+    /// the text the content guard let pass holds the name from the settings as a whole word (case does not matter). It
+    /// then calls the player by it (heard), also instead of a name of its own. A name that is no proper name in the
+    /// game's form (one word, Latin letters) is not learned.
+    /// </summary>
+    private void LearnPlayerName(World world, Inhabitant inhabitant, string text, string? playerName)
+    {
+        var name = SaidPlayerName(text, playerName);
+        if (name is null || (inhabitant.PlayerNameHeard && inhabitant.PlayerCalled == name))
+        {
+            return;
+        }
+
+        inhabitant.PlayerCalled = name;
+        inhabitant.PlayerNameHeard = true;
+        _inhabitants.Report(new WorldEvent(PlayerNameLearned, world.Tick, inhabitant.Id, null, null) { Text = name });
+    }
+
+    /// <summary>
+    /// A2816 (B2535): the player's name in the game's proper-name form when <paramref name="text"/> holds it as a whole word
+    /// (case does not matter), else null. The game and the core use this one check, so the name only goes with a command -
+    /// and into the command log and the save game - when the player really says it (review GWTL #51877: no private data).
+    /// </summary>
+    public static string? SaidPlayerName(string? text, string? playerName)
+    {
+        var name = ProperPlayerName(playerName);
+        return name is not null && !string.IsNullOrEmpty(text) && System.Text.RegularExpressions.Regex.IsMatch(
+            text,
+            @"(?<!\p{L})" + System.Text.RegularExpressions.Regex.Escape(name) + @"(?!\p{L})",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)
+            ? name
+            : null;
+    }
+
+    /// <summary>
+    /// A2816: the send_text command of the game - the player's name goes with it only when the text says it
+    /// (<see cref="SaidPlayerName"/>); otherwise it stays outside the world, as B2535 wants.
+    /// </summary>
+    public static PlayerCommand SendTextCommand(string inhabitantId, string text, string? typeId, string? playerName) =>
+        new(SendText, inhabitantId) { Text = text, TypeId = typeId, PlayerName = SaidPlayerName(text, playerName) };
+
+    /// <summary>The player's name in the game's proper-name form (first letter upper case), or null when it is none.</summary>
+    private static string? ProperPlayerName(string? name)
+    {
+        var word = name?.Trim();
+        if (string.IsNullOrEmpty(word))
+        {
+            return null;
+        }
+
+        var proper = char.ToUpperInvariant(word[0]) + word[1..].ToLowerInvariant();
+        return Content.ContentSet.IsProperName(proper) ? proper : null;
+    }
+
+    /// <summary>
+    /// A2816 (B2535): while an inhabitant has no name for the player, an understood answer may give it one (player_name).
+    /// The core checks it like every name of the AI - content guard, the game's proper-name form, not the own name of an
+    /// inhabitant (that would confuse) - and keeps the first; later ones are ignored.
+    /// </summary>
+    private void TakePlayerName(World world, Inhabitant inhabitant, ConversationResponse response, OutcomeChangeOutcome outcome)
+    {
+        if (inhabitant.PlayerCalled is not null
+            || outcome is not (OutcomeChangeOutcome.Reply or OutcomeChangeOutcome.Gesture)
+            || response.PlayerName?.Trim() is not { Length: > 0 } name
+            || !Content.ContentSet.IsProperName(name)
+            || !_guard.Check(name).Allowed
+            || _inhabitants.All.Any(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+
+        inhabitant.PlayerCalled = name;
+        inhabitant.PlayerNameHeard = false;
+        _inhabitants.Report(new WorldEvent(PlayerNamed, world.Tick, inhabitant.Id, null, null) { Text = name });
+    }
+
+    /// <summary>
+    /// A2816: an inhabitant that knows the player's own name (heard) passes it on with the data's retell actions, like the
+    /// voice's words; the hearer then calls the player by it (heard from the teller), also instead of a name of its own.
+    /// </summary>
+    private void RetellPlayerName(long tick, Inhabitant teller, Inhabitant hearer)
+    {
+        if (!teller.PlayerNameHeard || teller.PlayerCalled is not { } name || (hearer.PlayerNameHeard && hearer.PlayerCalled == name))
+        {
+            return;
+        }
+
+        hearer.PlayerCalled = name;
+        hearer.PlayerNameHeard = true;
+        _inhabitants.Report(new WorldEvent(PlayerNameRetold, tick, hearer.Id, null, teller.Id) { Text = name });
     }
 
     private void NoAnswer(World world, OpenConversation open)
