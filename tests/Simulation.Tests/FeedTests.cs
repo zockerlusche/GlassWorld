@@ -66,17 +66,17 @@ public sealed class FeedTests : IDisposable
     }
 
     [Fact]
-    public void TheShippedFeedNeedsSomethingEdibleInTheHandAndWaitsForTheAiSideBeforeItIsOffered()
+    public void TheShippedFeedNeedsSomethingEdibleInTheHandAndIsOfferedSinceTheAiSideIsMeasured()
     {
         // A2806 PR3: feeding and collecting (what a trusting animal gives) are the actions aimed at an animal.
         Assert.Equal(["collect", "feed"], AnimalActions.Select(a => a.Id).Order(StringComparer.Ordinal));
-        Assert.False(Shipped.Value.Actions.Timing("collect").Offered);
+        Assert.True(Shipped.Value.Actions.Timing("collect").Offered);
         Assert.Null(Shipped.Value.Actions.Timing("collect").HeldProperty); // the container stays in the hand
         var timing = Shipped.Value.Actions.Timing("feed");
         Assert.Equal("edible", timing.HeldProperty);
-        // B3095: the decider gets it only once GW2's prompt side is measured - until then it is not offered.
-        Assert.False(timing.Offered);
-        Assert.DoesNotContain("feed", Shipped.Value.Actions.OfferedActions);
+        // B3095: the decider gets it since GW2's prompt side is measured - decide v23, A3121 (L10744).
+        Assert.True(timing.Offered);
+        Assert.Contains("feed", Shipped.Value.Actions.OfferedActions);
     }
 
     [Fact]
