@@ -43,6 +43,43 @@ public static partial class WorldGenerator
         var seed = Mix(start.Seed ^ Mix(0x5245_4749_4F4E_0000UL + (ulong)index)); // "REGION" + index: no other stream is touched
         var island = Generate(content, catalog, presetId, seed, size, startPairs: Math.Max(1, (neighbour.GroupSize + 1) / 2),
             tweaks: WorldTweaks.None with { NeighbourIslands = 0 });
-        return new RegionIsland(index, neighbour.X - (size / 2), neighbour.Z - (size / 2), island);
+        var (offsetX, offsetZ) = RegionOffset(start, size, index);
+        return new RegionIsland(index, offsetX, offsetZ, island);
+    }
+
+    /// <summary>
+    /// Review GWTL #52134: where the region map of neighbour <paramref name="index"/> lies - centred on its point, unless it would
+    /// overlap the start map or the map of an earlier neighbour; then it moves outward, away from the start map's centre, cell by
+    /// cell until it lies free. Depends only on the start island's neighbour list, so every region has its place whether or not the
+    /// others were ever reached, and no world position lies on two maps (<see cref="WorldMapSystem.RegionAt"/>).
+    /// </summary>
+    public static (int X, int Z) RegionOffset(GeneratedIsland start, int size, int index)
+    {
+        ArgumentNullException.ThrowIfNull(start);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size);
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, start.Neighbours.Count);
+        var width = start.Map.WidthCells;
+        var depth = start.Map.DepthCells;
+        var placed = new List<(int X, int Z)>(index + 1);
+        for (var i = 0; i <= index; i++)
+        {
+            var n = start.Neighbours[i];
+            double dx = n.X - (width / 2.0), dz = n.Z - (depth / 2.0);
+            var length = Math.Sqrt((dx * dx) + (dz * dz));
+            (dx, dz) = length < 1e-9 ? (1.0, 0.0) : (dx / length, dz / length);
+            int x0 = n.X - (size / 2), z0 = n.Z - (size / 2);
+            var (x, z) = (x0, z0);
+            for (var k = 1; Overlaps(x, z, size, 0, 0, width, depth) || placed.Exists(p => Overlaps(x, z, size, p.X, p.Z, size, size)); k++)
+            {
+                (x, z) = (x0 + (int)Math.Round(k * dx, MidpointRounding.AwayFromZero), z0 + (int)Math.Round(k * dz, MidpointRounding.AwayFromZero));
+            }
+
+            placed.Add((x, z));
+        }
+
+        return placed[index];
+
+        static bool Overlaps(int x, int z, int size, int ox, int oz, int w, int d) => x < ox + w && ox < x + size && z < oz + d && oz < z + size;
     }
 }

@@ -19,7 +19,7 @@ public sealed class RegionTests
     private static readonly string ContentDirectory = Path.Combine(TestData.Root, "content");
 
     [Fact]
-    public void ARegionIsAPureFunctionOfTheWorldAndItsIndexCentredOnItsNeighbourIsland()
+    public void ARegionIsAPureFunctionOfTheWorldAndItsIndexPlacedAtItsNeighbourIsland()
     {
         var host = World(7);
         var start = host.Map!.Island;
@@ -30,7 +30,7 @@ public sealed class RegionTests
 
         var size = host.Content.WorldGen.Presets[Preset].Neighbours.RegionGridCells!.Value;
         Assert.Equal((size, size), (a.Island.Map.WidthCells, a.Island.Map.DepthCells));
-        Assert.Equal((start.Neighbours[0].X - (size / 2), start.Neighbours[0].Z - (size / 2)), (a.OffsetX, a.OffsetZ));
+        Assert.Equal(WorldGenerator.RegionOffset(start, size, 0), (a.OffsetX, a.OffsetZ)); // centred on its point unless that overlaps (GWTL #52134)
         Assert.Empty(a.Island.Neighbours); // no neighbours of its own
         Assert.Equal(Math.Max(1, (start.Neighbours[0].GroupSize + 1) / 2), a.Island.Starts.Select(s => s.Pair).Distinct().Count());
         Assert.False(a.Contains(0, 0)); // the start island's cells are not the region's
@@ -97,6 +97,35 @@ public sealed class RegionTests
         }
 
         Assert.True(host.Map.Reached(0)); // two start inhabitants reach one region (placeholder data)
+    }
+
+    [Fact]
+    public void RegionMapsOverlapNeitherTheStartMapNorEachOther()
+    {
+        // Review GWTL #52134: no world position may lie on two grids - over all neighbours of many seeds.
+        var host = World(7);
+        var content = host.Content.WorldGen;
+        var size = content.Presets[Preset].Neighbours.RegionGridCells!.Value;
+        var checkedRegions = 0;
+        for (var seed = 1UL; seed <= 12UL; seed++)
+        {
+            var start = WorldGenerator.Generate(content, host.Content.Objects, Preset, seed);
+            var rects = Enumerable.Range(0, start.Neighbours.Count).Select(i => WorldGenerator.RegionOffset(start, size, i)).ToList();
+            for (var i = 0; i < rects.Count; i++)
+            {
+                var (x, z) = rects[i];
+                Assert.False(x < start.Map.WidthCells && 0 < x + size && z < start.Map.DepthCells && 0 < z + size, $"seed {seed} region {i} overlaps the start map");
+                for (var j = 0; j < i; j++)
+                {
+                    var (ox, oz) = rects[j];
+                    Assert.False(x < ox + size && ox < x + size && z < oz + size && oz < z + size, $"seed {seed} regions {j} and {i} overlap");
+                }
+
+                checkedRegions++;
+            }
+        }
+
+        Assert.True(checkedRegions > 0);
     }
 
     [Fact]
