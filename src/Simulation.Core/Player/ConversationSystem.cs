@@ -636,6 +636,7 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
         }
 
         RetellPlayerName(worldEvent.Tick, teller, hearer);
+        RetellAttitude(teller, hearer);
         var heard = hearer.Memory.Events
             .Where(e => e.Kind == VoiceRetold && e.AboutId == teller.Id && e.Said is not null)
             .Select(e => e.Said!)
@@ -647,6 +648,40 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
         }
 
         _inhabitants.Report(new WorldEvent(VoiceRetold, worldEvent.Tick, hearer.Id, null, teller.Id) { Text = words });
+    }
+
+    /// <summary>
+    /// A2816 PR3 (TH145, B2585): talking passes on what the teller feels towards the player - trust, awe (respect) and
+    /// fear move towards the teller's by the data's share, times the hearer's trust in the teller: one who hardly trusts
+    /// the teller takes over hardly anything, so doubt and mockery stay possible. Only a teller with an attitude of its
+    /// own (a relationship to the player) passes it on; affection is its own. No belief value of its own (B3057).
+    /// </summary>
+    private void RetellAttitude(Inhabitant teller, Inhabitant hearer)
+    {
+        var share = _settings.VoiceMemory?.AttitudeShare ?? 0;
+        if (share <= 0 || !teller.Relationships.All.Any(r => r.Other == PlayerId))
+        {
+            return;
+        }
+
+        var start = new Relation(_knowledge.RelationshipStart.Affection, _knowledge.RelationshipStart.Trust, _knowledge.RelationshipStart.Respect);
+        var weight = share * Math.Clamp(hearer.Relationships.Get(teller.Id, start).Trust, 0, 1);
+        if (weight <= 0)
+        {
+            return;
+        }
+
+        var told = teller.Relationships.Get(PlayerId, start);
+        var own = hearer.Relationships.Get(PlayerId, start);
+        hearer.Relationships.Set(PlayerId, new Relation(
+            own.Affection,
+            Math.Clamp(own.Trust + ((told.Trust - own.Trust) * weight), 0, 1),
+            Math.Clamp(own.Respect + ((told.Respect - own.Respect) * weight), 0, 1)));
+        var fear = MemoryOf(hearer.Id);
+        _memories[hearer.Id] = fear with
+        {
+            Fear = Math.Clamp(fear.Fear + ((MemoryOf(teller.Id).Fear - fear.Fear) * weight), 0, 1),
+        };
     }
 
     /// <summary>Event: the inhabitant gave the player a name of its own (A2816, B2535; Text = the name).</summary>
