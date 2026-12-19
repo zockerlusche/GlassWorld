@@ -112,6 +112,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<InhabitantTargetRelation>))]
         public InhabitantTargetRelation Relation { get; set; } = default!;
 
+        /// <summary>
+        /// A1391 PR5 (B9 R20): only others the inhabitant has something to pass on to by this action (knowledge pass_on: the belief it would tell) - nothing to pass on, no option. Omitted = false.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("passes_on")]
+        public bool? PassesOn { get; set; } = default!;
+
     }
 
     /// <summary>
@@ -211,6 +218,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("by_mood")]
         public System.Collections.Generic.ICollection<By_mood>? ByMood { get; set; } = default!;
+
+        /// <summary>
+        /// A1391 PR5 (B9 R20): with target_inhabitant, the weight is multiplied by each of these curves over the inhabitant's own relation to the other (affection, trust or respect, 0..1) - how readily, never what. Absent = 1.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("by_relation")]
+        public System.Collections.Generic.ICollection<By_relation>? ByRelation { get; set; } = default!;
 
         /// <summary>
         /// A2049 (Invariant 18, B2728): the weight is multiplied by each of these trait factors - how readily, never what. Absent = 1.
@@ -338,6 +352,40 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("curve")]
         public System.Collections.Generic.ICollection<System.Collections.Generic.ICollection<double>> Curve { get; set; } = new System.Collections.ObjectModel.Collection<System.Collections.Generic.ICollection<double>>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class By_relation
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("value")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<By_relationValue>))]
+        public By_relationValue Value { get; set; } = default!;
+
+        /// <summary>
+        /// Points [relation value, factor] with ascending relation value in 0..1.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("curve")]
+        public System.Collections.Generic.ICollection<System.Collections.Generic.ICollection<double>> Curve { get; set; } = new System.Collections.ObjectModel.Collection<System.Collections.Generic.ICollection<double>>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public enum By_relationValue
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("affection")]
+        Affection = 0,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("trust")]
+        Trust = 1,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("respect")]
+        Respect = 2,
+
 
     }
 }
