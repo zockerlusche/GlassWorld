@@ -638,6 +638,10 @@ public partial class WorldPresenter : Node3D
     internal bool LiesNow(string inhabitantId) =>
         _islandNodes.TryGetValue(inhabitantId, out var node) && node is GlassWorld.Game.World.FigureView { Lying: true };
 
+    /// <summary>A3123: whether an inhabitant's ouch bubble stands over its head now and hides the question mark there.</summary>
+    internal bool OuchHidesQuestionMark(string inhabitantId) =>
+        _islandNodes.TryGetValue(inhabitantId, out var node) && node is GlassWorld.Game.World.FigureView { OuchHidesQuestionMark: true };
+
     /// <summary>A1466 check runs: how far a figure sitting on the ground sits above it (m), or null when it does not sit there.</summary>
     internal double? GroundSeatClearance(string inhabitantId) =>
         _islandNodes.TryGetValue(inhabitantId, out var node) && node is GlassWorld.Game.World.FigureView figure ? figure.GroundSeatClearance : null;
