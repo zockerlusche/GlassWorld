@@ -102,4 +102,27 @@ public sealed class HttpSetupPortTests
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             Task.FromResult(respond(request));
     }
+
+    [Fact]
+    public void AnInvalidItemIsLeftOutAndNamedAndTheRestOfThePageStays()
+    {
+        // A3109: one invalid item (a dream text over the contract's 280 characters) used to throw the whole night page away
+        // without a trace - the scene then showed nothing all night.
+        var page = File.ReadAllText(Path.Combine(Root, "contracts", "examples", "valid", "night-items.dream.json"));
+        var node = System.Text.Json.Nodes.JsonNode.Parse(page)!.AsObject();
+        var good = node["items"]![0]!.DeepClone();
+        var bad = node["items"]![0]!.DeepClone();
+        bad["seq"] = 3;
+        bad["dream"]!["text"] = new string('a', 400);
+        node["items"] = new System.Text.Json.Nodes.JsonArray(good, bad);
+        var body = node.ToJsonString();
+
+        var problems = Contracts.Validation.ContractValidator.Validate("night-items", body);
+        Assert.NotEmpty(problems);
+        var answer = HttpSetupPort.Salvage(body, problems);
+        Assert.Null(answer.Problem);
+        Assert.Equal([2L], answer.Items!.Items.Select(i => (long)i.Seq));
+        var skipped = Assert.Single(answer.Skipped!);
+        Assert.StartsWith("item 3 (review):", skipped, StringComparison.Ordinal);
+    }
 }

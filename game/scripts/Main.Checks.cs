@@ -766,6 +766,7 @@ public partial class Main
     private async Task NightShotsAsync()
     {
         TextCatalogs.SetLanguage("de");
+        _screen!.NightDiagnostics = true; // A3109: NIGHT_ITEMS lines - what the night list brought and what the scene took
         var size = GetWindow().Size;
         var prefix = $"{size.X}x{size.Y}_nacht_";
         var (count, failed) = (0, 0);

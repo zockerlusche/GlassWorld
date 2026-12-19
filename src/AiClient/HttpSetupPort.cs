@@ -15,9 +15,10 @@ public sealed record SelfCheckAnswer(SelfCheck? Check, string? Problem);
 public sealed record PhaseAnswer(PhaseStatus? Status, string? Problem);
 
 /// <summary>An answer of <c>GET /night/items</c>: what the night's jobs are about, or why there is no answer.</summary>
-/// <param name="Items">Valid page of the night list; null on any problem.</param>
+/// <param name="Items">Valid page of the night list (without the items left out); null when the page itself is unusable.</param>
 /// <param name="Problem">Why there is none (for the log); null when there is one.</param>
-public sealed record NightItemsAnswer(NightItems? Items, string? Problem);
+/// <param name="Skipped">A3109: items of the page left out because they were invalid, each with its problem (empty: none).</param>
+public sealed record NightItemsAnswer(NightItems? Items, string? Problem, IReadOnlyList<string>? Skipped = null);
 
 /// <summary>An answer of the diagnostics endpoint: the report, or why there is none.</summary>
 /// <param name="Report">Valid report (file name in the service's log folder and its text); null on any problem.</param>
@@ -106,9 +107,48 @@ public sealed class HttpSetupPort : IDisposable
         }
 
         var problems = ContractValidator.Validate("night-items", body);
-        return problems.Count > 0
-            ? new NightItemsAnswer(null, "invalid night items: " + string.Join("; ", problems.Take(3)))
-            : new NightItemsAnswer(ContractSerializer.Deserialize<NightItems>(body), null);
+        if (problems.Count == 0)
+        {
+            return new NightItemsAnswer(ContractSerializer.Deserialize<NightItems>(body), null);
+        }
+
+        // A3109: an invalid item used to throw the whole page away without a trace (the scene then showed nothing all
+        // night). Each item is checked on its own; the valid ones stay, the others are left out and named.
+        return Salvage(body, problems);
+    }
+
+    /// <summary>A3109: the valid items of an invalid page, and the items left out with their problems; null items when the page itself is broken.</summary>
+    internal static NightItemsAnswer Salvage(string body, IReadOnlyList<string> pageProblems)
+    {
+        ArgumentNullException.ThrowIfNull(pageProblems);
+        if (System.Text.Json.Nodes.JsonNode.Parse(body) is not System.Text.Json.Nodes.JsonObject page || page["items"] is not System.Text.Json.Nodes.JsonArray items)
+        {
+            return new NightItemsAnswer(null, "invalid night items: " + string.Join("; ", pageProblems.Take(3)));
+        }
+
+        var kept = new System.Text.Json.Nodes.JsonArray();
+        var skipped = new List<string>();
+        foreach (var item in items.ToList())
+        {
+            var single = page.DeepClone().AsObject();
+            single["items"] = new System.Text.Json.Nodes.JsonArray(item?.DeepClone());
+            var itemProblems = ContractValidator.Validate("night-items", single.ToJsonString());
+            if (itemProblems.Count == 0)
+            {
+                kept.Add(item?.DeepClone());
+            }
+            else
+            {
+                skipped.Add($"item {item?["seq"]?.ToJsonString() ?? "?"} ({item?["kind"]?.GetValue<string>() ?? "?"}): {string.Join("; ", itemProblems.Take(2))}");
+            }
+        }
+
+        page["items"] = kept;
+        var rest = page.ToJsonString();
+        var left = ContractValidator.Validate("night-items", rest);
+        return left.Count > 0
+            ? new NightItemsAnswer(null, "invalid night items: " + string.Join("; ", left.Take(3)), skipped)
+            : new NightItemsAnswer(ContractSerializer.Deserialize<NightItems>(rest), null, skipped);
     }
 
     /// <summary>Asks for a diagnostics report; never throws for service problems.</summary>
