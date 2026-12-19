@@ -41,6 +41,9 @@ public partial class WorldPresenter : Node3D
     private HttpSetupPort? _setupPort;
     private string? _contentFingerprint;
     private long _seenEvents;
+
+    /// <summary>A3114: the player's "reduce motion" setting (Main hands it over); a laid gift then simply appears.</summary>
+    public Func<bool> ReduceMotion { get; set; } = () => false;
     private double _clock;
     private SimulationHost? _host;
     private MultiMeshInstance3D? _objects;
@@ -663,6 +666,11 @@ public partial class WorldPresenter : Node3D
             _seenEvents = sequenced.Seq;
             var e = sequenced.Event;
             MarkThing(e); // A1796: a thing just built gets a calm place mark
+            if (e.Kind == Simulation.Player.PlayerSystem.GiftPlaced && e.TargetId is { Length: > 0 } gift)
+            {
+                _objectsView?.Drop(gift); // A3114: the player's gift sinks down from the sky
+            }
+
             if (LiesNow(e.InhabitantId))
             {
                 // D1112 #8: a figure lying asleep neither speaks nor thinks on screen (the core keeps sleepers quiet too, A1710).
