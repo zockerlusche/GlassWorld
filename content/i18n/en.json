@@ -2303,6 +2303,14 @@
       "text": "Cradle"
     },
     {
+      "key": "vocab.object.departed",
+      "text": "Departed"
+    },
+    {
+      "key": "vocab.object.grave",
+      "text": "Grave"
+    },
+    {
       "key": "vocab.object.feather",
       "text": "Feather"
     },

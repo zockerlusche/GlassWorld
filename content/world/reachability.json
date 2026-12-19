@@ -12,6 +12,8 @@
     { "gap": "property:wearable", "reason": "Only an invention with the base function worn has it (B2752, base_functions.json); the analysis does not model inventions." },
     { "gap": "property:digs", "reason": "A1578, A1533 (B3048): only an invention with the base function dig has it (like wearable); the analysis does not model inventions." },
     { "gap": "type:waterhole", "reason": "A1578: the groundwater lies below what bare hands can dig in the analysis; it needs a tool with digs (see property:digs). In the game shallow groundwater can be reached by hand." },
+    { "gap": "type:departed", "reason": "A3104: laid down by the core's death rule (life/death.json body_type, A1392); the analysis does not model deaths." },
+    { "gap": "type:grave", "reason": "A3104: what a resting body becomes after bury (life/death.json grave_type, A1392); the analysis does not model deaths." },
     { "gap": "type:cradle", "reason": "A3099: laid beside a newborn by the core at a birth (family/settings child.cradle_type, A1390 PR3b); the analysis does not model births." },
     { "gap": "type:tree_stump", "reason": "A1830: what a felled tree leaves behind (catalog leaves_behind of the trees, fell_tree uses the tree up); the analysis follows produced types only, not remains." },
     { "gap": "goal:light", "reason": "The vocabulary has no property for light yet (B2587, B5 draft D634 R44)." },
