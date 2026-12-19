@@ -420,7 +420,11 @@ public static class SaveGameStore
         for (; version < SchemaVersion; version++)
         {
             using var tx = connection.BeginTransaction();
-            Execute(connection, tx, Migrations[version]);
+            if (!OnlyAddsExistingColumns(connection, tx, Migrations[version]))
+            {
+                Execute(connection, tx, Migrations[version]);
+            }
+
             Execute(connection, tx, string.Create(CultureInfo.InvariantCulture, $"PRAGMA user_version = {version + 1};"));
             tx.Commit();
         }
@@ -1098,6 +1102,44 @@ public static class SaveGameStore
     private static string Str(ulong value) => value.ToString(CultureInfo.InvariantCulture);
 
     private static string Str(long value) => value.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// A2809: a step that only adds columns (ALTER TABLE t ADD COLUMN c ...) whose columns are all there already is
+    /// skipped - SQLite has no ADD COLUMN IF NOT EXISTS, and a file whose version number was set back (as the tests do)
+    /// would otherwise fail with 'duplicate column'. Any other step runs as written.
+    /// </summary>
+    private static bool OnlyAddsExistingColumns(SqliteConnection c, SqliteTransaction tx, string sql)
+    {
+        var statements = sql.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (statements.Length == 0)
+        {
+            return false;
+        }
+
+        foreach (var statement in statements)
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(
+                statement,
+                @"^ALTER\s+TABLE\s+(?<table>\w+)\s+ADD\s+COLUMN\s+(?<column>\w+)\b",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+            if (!match.Success)
+            {
+                return false;
+            }
+
+            using var command = c.CreateCommand();
+            command.Transaction = tx;
+            command.CommandText = "SELECT COUNT(*) FROM pragma_table_info($t) WHERE name = $c";
+            command.Parameters.AddWithValue("$t", match.Groups["table"].Value);
+            command.Parameters.AddWithValue("$c", match.Groups["column"].Value);
+            if (Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture) == 0)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     private static void Execute(SqliteConnection c, SqliteTransaction tx, string sql)
     {
