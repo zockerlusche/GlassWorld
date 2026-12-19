@@ -43,6 +43,7 @@ class Kind(StrEnum):
     felt = 'felt'
     life_stage = 'life_stage'
     animal_state = 'animal_state'
+    body_part = 'body_part'
 
 
 class Target(StrEnum):

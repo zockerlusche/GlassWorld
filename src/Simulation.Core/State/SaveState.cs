@@ -211,6 +211,9 @@ public sealed record SaveState(
     /// <summary>A1816 step 2: the complaints the inhabitants have; null = none or the switch off.</summary>
     public IReadOnlyList<Inhabitants.HeldCondition>? Conditions { get; init; }
 
+    /// <summary>A1392 PR4: pains and care after a pain; null without any.</summary>
+    public Inhabitants.PainState? Pain { get; init; }
+
     /// <summary>A2405: what the inhabitants did, the life record and callings; null = nothing counted.</summary>
     public IReadOnlyList<Inhabitants.CountedLife>? Activities { get; init; }
 
@@ -338,6 +341,7 @@ public static class StateCodec
             Census = host.Census is { Days.Count: > 0 } census ? census.Capture() : null,
             Stores = host.Stores is { HasState: true } stores ? stores.Capture() : null,
             Conditions = host.Conditions is { HasState: true } conditions ? conditions.Capture() : null,
+            Pain = host.Pain is { HasState: true } pain ? pain.Capture() : null,
             Overuse = host.Map?.CaptureOveruse() is { Count: > 0 } overuse ? overuse : null,
             Climbed = host.Body is { HasState: true } up ? up.CaptureUp() : null,
             Milestones = host.Milestones.HasState ? host.Milestones.Capture() : null,
@@ -549,6 +553,7 @@ public static class StateCodec
         host.Census?.Restore(state.Census);
         host.Stores?.Restore(state.Stores);
         host.Conditions?.Restore(state.Conditions);
+        host.Pain?.Restore(state.Pain);
         host.Map?.RestoreOveruse(state.Overuse);
         host.Body?.RestoreUp(state.Climbed);
         host.Milestones.Restore(state.Milestones);

@@ -163,6 +163,9 @@ public sealed class ContentSet
     /// <summary>A1392 PR1 (B9 R15): the one death rule (content/life/death.json); null without the file.</summary>
     public LifeDeath? Death { get; init; }
 
+    /// <summary>A1392 PR4 (B9 R14): pain (content/life/pain.json); null without the file - then nothing hurts.</summary>
+    public LifePain? Pain { get; init; }
+
     /// <summary>Drying, spreading and remains of fire (B5-10, D1084); null = fires only burn down or go out.</summary>
     public FireSettings? Fire { get; init; }
 
@@ -400,6 +403,7 @@ public sealed class ContentSet
             Body = LoadBody(contentDirectory, vocabularies),
             Aging = LoadAging(contentDirectory, vocabularies),
             Death = LoadDeath(contentDirectory, vocabularies),
+            Pain = LoadPain(contentDirectory, vocabularies),
             Digging = LoadDigging(contentDirectory, objects, vocabularies, worldGen.Presets.Values.SelectMany(p => p.Underground.SoilRules.Select(r => r.Soil).Append(p.Underground.FallbackSoil)).ToHashSet(StringComparer.Ordinal)),
             Durability = File.Exists(Path.Combine(contentDirectory, "durability", "settings.json"))
                 ? ContractSerializer.Deserialize<DurabilitySettings>(File.ReadAllText(Path.Combine(contentDirectory, "durability", "settings.json")))
@@ -1143,6 +1147,45 @@ public sealed class ContentSet
         {
             throw new InvalidDataException("Invention settings: " + string.Join("; ", problems) + ".");
         }
+    }
+
+    /// <summary>
+    /// A1392 PR4: pain (content/life/pain.json), if the file exists - its felt condition, events, places and moods are in the
+    /// vocabulary, and a relation change needs by_other (only another can be trusted less).
+    /// </summary>
+    private static LifePain? LoadPain(string contentDirectory, Dictionary<VocabularyKind, Vocabulary> vocabularies)
+    {
+        var path = Path.Combine(contentDirectory, "life", "pain.json");
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var pain = ContractSerializer.Deserialize<LifePain>(File.ReadAllText(path));
+        var conditions = Ids(vocabularies, VocabularyKind.Condition);
+        var events = Ids(vocabularies, VocabularyKind.Event);
+        var places = Ids(vocabularies, VocabularyKind.Body_part);
+        var moods = Ids(vocabularies, VocabularyKind.Mood);
+        var problems = new List<string>();
+        if (!conditions.Contains(pain.FeltCondition))
+        {
+            problems.Add($"felt condition '{pain.FeltCondition}' is no condition");
+        }
+
+        foreach (var hurt in pain.ByEvent)
+        {
+            problems.AddRange(events.Contains(hurt.Event) ? [] : [$"unknown event '{hurt.Event}'"]);
+            problems.AddRange(places.Contains(hurt.Place) ? [] : [$"unknown body part '{hurt.Place}'"]);
+            problems.AddRange((hurt.Moods?.Keys ?? []).Where(m => !moods.Contains(m)).Select(m => $"unknown mood '{m}'"));
+            problems.AddRange(hurt.Relation is not null && hurt.ByOther != true ? [$"'{hurt.Event}': a relation change needs by_other"] : []);
+        }
+
+        if (problems.Count > 0)
+        {
+            throw new InvalidDataException("Pain data: " + string.Join("; ", problems) + ".");
+        }
+
+        return pain;
     }
 
     /// <summary>

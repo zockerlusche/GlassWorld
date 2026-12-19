@@ -79,6 +79,9 @@ public sealed record InhabitantSnapshot(
     /// <summary>The thing it wears on its body (K4), or null - for the look.</summary>
     public string? Worn { get; init; }
 
+    /// <summary>A1392 PR4 (R14): where it hurts and how much, for the look (stars, an ouch bubble, limping - never blood); empty without.</summary>
+    public IReadOnlyList<Inhabitants.FeltPain> Pains { get; init; } = [];
+
     /// <summary>How warm it feels now (A1730, vocabulary comfort_level: cold .. hot), or null without comfort data - for the look (A1729).</summary>
     public string? ComfortLevel { get; init; }
 

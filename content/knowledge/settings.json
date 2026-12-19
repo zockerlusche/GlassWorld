@@ -143,7 +143,8 @@
       { "event": "first_use", "formative": "always" },
       { "event": "help_needed", "formative": "first" },
       { "event": "out_of_reach", "formative": "first" },
-      { "event": "slipped", "formative": "first" }
+      { "event": "slipped", "formative": "first" },
+      { "event": "pain_felt", "formative": "first" }
     ]
   },
   "night_questions": {

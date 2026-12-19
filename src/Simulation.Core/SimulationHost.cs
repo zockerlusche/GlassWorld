@@ -1059,6 +1059,35 @@ public sealed class SimulationHost
             }
         }
 
+        // A1392 PR4 (B9 R14): pain from the data's events - only with content/life/pain.json (without it nothing hurts and the
+        // world keeps its hashes). Health lost through others keeps the data's floor in the stores (B2472).
+        PainSystem? pain = null;
+        if (content.Pain is { } painData)
+        {
+            pain = new PainSystem(painData, inhabitants, world.Calendar.Settings.TicksPerHour)
+            {
+                Remembers = who => who.Memory.Firsts.Any(f => f.StartsWith(PainSystem.PainFelt + "|", StringComparison.Ordinal)),
+            };
+            world.Add(pain);
+            var hurts = pain;
+            inhabitants.CarefulFactor = hurts.CarefulFactor;
+            var felt = decisions.FeltOf;
+            decisions.FeltOf = felt is null ? hurts.Felt : id => [.. felt(id), .. hurts.Felt(id)];
+            var byOther = hurts.ByOtherEvents;
+            var floor = hurts.OthersHealthFloor;
+            if (stores is not null)
+            {
+                stores.OthersFloor = kind => byOther.Contains(kind) ? floor : null;
+            }
+
+            if (conditions is not null)
+            {
+                // A complaint only harm through others begins (a bruise after a bump) keeps the floor too.
+                conditions.OthersFloor = rule => rule.OnEvents is { Count: > 0 } on && on.All(e => byOther.Contains(e.Event))
+                    && rule.OnNeed is not { Count: > 0 } && rule.GrowsFrom is null && rule.Contagion is null ? floor : null;
+            }
+        }
+
         memory.Remembered = forgetting.Remembered;
         nightJobs.Consolidated = forgetting.Consolidated; // A1652: the night consolidates
         inhabitants.UnsureOf = forgetting.IsUnsure;
@@ -1111,6 +1140,7 @@ public sealed class SimulationHost
             Body = body,
             Stores = stores,
             Conditions = conditions,
+            Pain = pain,
             Milestones = milestones,
             Nature = nature,
             Animals = animals,
@@ -1423,7 +1453,11 @@ public sealed class SimulationHost
             .OrderBy(r => r.Tick)];
 
     /// <summary>Read-only snapshot for the UI.</summary>
-    public WorldSnapshot Snapshot() => WorldView.Snapshot(World, Inhabitants, Objects, Decisions, Body) with { Weather = WeatherSystem?.Read(World), LookEpoch = LookEpoch.Current, Tide = Map?.TideAt(World.Tick), ExploredVersion = Exploration?.Version, ComputeNight = Inventions.IsComputeNight, Creatures = CreatureSnapshots() };
+    public WorldSnapshot Snapshot() => WithPains(WorldView.Snapshot(World, Inhabitants, Objects, Decisions, Body) with { Weather = WeatherSystem?.Read(World), LookEpoch = LookEpoch.Current, Tide = Map?.TideAt(World.Tick), ExploredVersion = Exploration?.Version, ComputeNight = Inventions.IsComputeNight, Creatures = CreatureSnapshots() });
+
+    // A1392 PR4: the pains for the presentation (stars, an ouch bubble, limping; R14, B2501) - only with pain data.
+    private WorldSnapshot WithPains(WorldSnapshot snapshot) =>
+        Pain is not { } pain ? snapshot : snapshot with { Inhabitants = [.. snapshot.Inhabitants.Select(i => pain.ForView(i.Id) is { Count: > 0 } pains ? i with { Pains = pains } : i)] };
 
     /// <summary>A2805 PR4: copies of the single animals for the presentation (empty without any).</summary>
     private IReadOnlyList<CreatureSnapshot> CreatureSnapshots() => Creatures is not { } creatures || creatures.All.Count == 0
@@ -1523,6 +1557,9 @@ public sealed class SimulationHost
 
     /// <summary>A1816 step 2: complaints (R23); null while the switch is off or the data name none.</summary>
     public ConditionsSystem? Conditions { get; private init; }
+
+    /// <summary>A1392 PR4 (R14): pain; null without content/life/pain.json.</summary>
+    public PainSystem? Pain { get; private init; }
 
     /// <summary>The world's milestones and reached tech level (B2598, A1625).</summary>
     public MilestoneSystem Milestones { get; private init; } = null!;

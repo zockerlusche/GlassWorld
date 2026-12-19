@@ -1,0 +1,34 @@
+{
+  "contract_version": "0.2",
+  "kind": "body_part",
+  "entries": [
+    {
+      "id": "head",
+      "description": "The head."
+    },
+    {
+      "id": "arm",
+      "description": "An arm."
+    },
+    {
+      "id": "hand",
+      "description": "A hand."
+    },
+    {
+      "id": "leg",
+      "description": "A leg."
+    },
+    {
+      "id": "foot",
+      "description": "A foot."
+    },
+    {
+      "id": "back",
+      "description": "The back."
+    },
+    {
+      "id": "belly",
+      "description": "The belly."
+    }
+  ]
+}

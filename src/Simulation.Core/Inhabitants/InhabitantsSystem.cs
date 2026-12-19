@@ -568,6 +568,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <summary>A1392 PR2: a remains action was done at a body or grave (world, inhabitant, action, thing); set by the host.</summary>
     public Action<World, string, string, WorldObject>? RemainsDone { get; set; }
 
+    /// <summary>A1392 PR4 (R14): the routine's factor for an action of an inhabitant at a tick while it is careful after a pain (set by the host); null = 1.</summary>
+    public Func<string, string, long, double>? CarefulFactor { get; set; }
+
     /// <summary>A1392 PR2: whether a thing is a body or a grave - the routine never takes one as a target; set by the host.</summary>
     public Func<WorldObject, bool>? IsRemains { get; set; }
 
@@ -2166,6 +2169,19 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         // A1391 PR4 (B9 R12): its own habits of the time of day weigh more (from its imprinting, never a plan).
         WeighHabits(world, inhabitant, options);
+
+        // A1392 PR4 (R14): after a pain it already knew, what it did then weighs less for a while (pain data).
+        if (CarefulFactor is { } careful)
+        {
+            for (var i = 0; i < options.Count; i++)
+            {
+                var factor = careful(inhabitant.Id, options[i].Action, world.Tick);
+                if (factor != 1.0)
+                {
+                    options[i] = options[i] with { Score = options[i].Score * factor };
+                }
+            }
+        }
 
 
         // W1696: an action resting after repeats without effect is not chosen, and nothing is done in its
