@@ -588,16 +588,25 @@ public partial class Main
     /// <summary>
     /// The UI tour (Marcel W1757, B2603: agents look at the running game themselves): opens every menu and
     /// window once, in the layout so far and in the zones preview, and saves a picture of each into the shots
-    /// folder (German, the size of the window as started). The pictures are the basis of the list of what can
+    /// folder (German, or the language of <c>--tour-locale=</c>; the size of the window as started). The pictures are the basis of the list of what can
     /// get better. Then quits. By default the world is stepped 600 ticks at once (stand-in AI);
     /// <c>--tour-run-s=SECONDS</c> lets it run that long in fast-forward instead, which is what the island
     /// world with the real AI service needs (<c>GLASSWORLD_WORLD=island</c>, <c>GLASSWORLD_AI=live</c>).
     /// </summary>
     private async Task TourAsync(UiStyle style)
     {
-        TextCatalogs.SetLanguage("de");
+        // A1343: --tour-locale=en shows the same windows in English; an unknown language is a failure, not German.
+        if (!TextCatalogs.SupportedLocales.Contains(_tourLocale, StringComparer.Ordinal))
+        {
+            GD.PrintErr($"TOUR_FAILED unsupported locale '{_tourLocale}' (supported: {string.Join(',', TextCatalogs.SupportedLocales)})");
+            GetTree().Quit(1);
+            return;
+        }
+
+        TextCatalogs.SetLanguage(_tourLocale);
+        GD.Print($"TOUR_LOCALE {_tourLocale}");
         var size = GetWindow().Size;
-        var prefix = $"{size.X}x{size.Y}_";
+        var prefix = _tourLocale == "de" ? $"{size.X}x{size.Y}_" : $"{size.X}x{size.Y}_{_tourLocale}_";
         var (count, failed) = (0, 0);
         DirAccess.MakeDirRecursiveAbsolute(_shotsFolder!);
         async Task Take(string name)

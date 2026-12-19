@@ -8,7 +8,8 @@ namespace GlassWorld.Game;
 /// Check runs only (A1542, A1732): pictures of a figure showing an expression of look/expressions.json - a knock at the
 /// glass, a cheer - so a person can see the gesture. The camera follows one awake inhabitant near; the event is handed to
 /// its figure directly (presentation only, the core is not touched), and pictures are taken at fixed real seconds while
-/// the expression runs. Each event is "kind" or "kind:detail", e.g. mail_arrived:knock.
+/// the expression runs. Each event is "kind", "kind:detail" or "kind:detail:outcome", e.g. mail_arrived:knock or
+/// knowledge_gained::answered_child (A3130).
 /// </summary>
 public partial class Main
 {
@@ -56,11 +57,17 @@ public partial class Main
             var shots = 0;
             foreach (var (number, spec) in _expressShotsEvents.Select((s, i) => (i + 1, s)))
             {
-                var parts = spec.Split(':', 2);
+                var parts = spec.Split(':', 3);
                 var snapshot = _world.Host!.Snapshot();
                 // Each event on another awake inhabitant: a moment's calm pause would hide the next one on the same figure.
                 var awake = snapshot.Inhabitants.Where(i => !_world.LiesNow(i.Id)).ToList();
                 var who = awake.Count == 0 ? null : awake[(number - 1) % awake.Count];
+                if (parts.Length > 2 && parts[2] == Simulation.Inhabitants.InhabitantsSystem.AnsweredChild)
+                {
+                    // A3130: an answer to a child's question shows on a child - the first awake one, if there is one; else
+                    // (the start island has no child on day 1) on someone with free hands, so the gesture can be seen (L10849).
+                    who = awake.FirstOrDefault(i => i.LifeStage == "child") ?? awake.FirstOrDefault(i => i.Held is null) ?? who;
+                }
                 if (spec == "day")
                 {
                     // Check runs (A1383/A1796): a new test world starts before dawn - run fast to the late morning, then go on.
@@ -192,7 +199,7 @@ public partial class Main
                 }
 
                 var label = who?.Name ?? who?.Id ?? "island";
-                var shown = spec is "mark" or "ore" or "written" || who is null ? null : _world.ExpressFor(who.Id, parts[0], parts.Length > 1 ? parts[1] : null);
+                var shown = spec is "mark" or "ore" or "written" || who is null ? null : _world.ExpressFor(who.Id, parts[0], parts.Length > 1 && parts[1].Length > 0 ? parts[1] : null, parts.Length > 2 ? parts[2] : null);
                 GD.Print($"EXPRESS_SHOT_EVENT {number} {spec} {label} shown={shown ?? "-"}");
                 if (parts[0] == "clip" && parts.Length == 2 && who is not null)
                 {
@@ -207,7 +214,7 @@ public partial class Main
                 {
                     await ToSignal(GetTree().CreateTimer(at - waited), SceneTreeTimer.SignalName.Timeout);
                     waited = at;
-                    var name = System.FormattableString.Invariant($"{size.X}x{size.Y}_{number:00}_{spec.Replace(':', '-')}_{at:0.0}s_{label}.png");
+                    var name = System.FormattableString.Invariant($"{size.X}x{size.Y}_{number:00}_{spec.Replace(':', '-').Replace('/', '-')}_{at:0.0}s_{label}.png");
                     if (Shot(name))
                     {
                         shots++;

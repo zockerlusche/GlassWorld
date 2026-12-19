@@ -325,4 +325,21 @@ public sealed class LyingPoseTests
         Assert.True(Figures.Lying.DryTurnSteps > 0);
         Assert.InRange(Figures.Lying.DryMarginM ?? -1, 0, 1);
     }
+
+    [Fact]
+    public void ABodyThatWouldLieIntoABushTurnsAwayFromIt()
+    {
+        // A3128 (finding D4512, L10823: asleep 1.47 m from a hazel bush, the 1.5 m body reached into it): a bush 1.2 m
+        // east of the spot counts like water - the body turns away; with nothing standing near it does not turn.
+        (double X, double Z)[] bush = [(1.2, 0.1)];
+        bool Blocked(double x, double z) => LyingPose.NearStanding(bush, x, z, 0.6);
+        Assert.True(Blocked(1.5, 0));
+        Assert.False(Blocked(0, 0));
+        var turn = LyingPose.DryTurn(AlongX, 0, 0, Blocked, 16, 0);
+        Assert.NotEqual(0, turn);
+        var (sin, cos) = (Math.Sin(turn), Math.Cos(turn));
+        Assert.All(AlongX, p => Assert.False(Blocked((p.X * cos) + (p.Z * sin), -(p.X * sin) + (p.Z * cos)), "no point near the bush"));
+        Assert.Equal(0, LyingPose.DryTurn(AlongX, 0, 0, (x, z) => LyingPose.NearStanding([], x, z, 0.6), 16, 0));
+        Assert.InRange(Figures.Lying.ObjectClearM ?? -1, 0.1, 1.5);
+    }
 }

@@ -204,6 +204,8 @@
     "max_tilt_deg": 35,
     "dry_turn_steps": 16,
     "dry_margin_m": 0.2,
+    "object_clear_m": 0.6,
+    "object_min_size": 0.5,
     "body_points": [
       {
         "bone": "DEF-hips",

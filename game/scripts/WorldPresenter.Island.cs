@@ -441,9 +441,33 @@ public partial class WorldPresenter
         return true;
     }
 
+    /// <summary>
+    /// Check runs only (A3128): the cloud cover over unexplored land shown or hidden - the animal lineup is a look at the
+    /// shapes, not at what the inhabitants have seen (L10829: the row stood under the cover). Presentation only.
+    /// </summary>
+    public void CoverForShots(bool shown)
+    {
+        if (_cover is not null)
+        {
+            _cover.Visible = shown;
+        }
+    }
+
+    /// <summary>Check runs only (A3125): every animal species standing in a row instead of the core's animals (null: back). False without animals.</summary>
+    public bool CreatureLineup(IReadOnlyList<GlassWorld.Simulation.View.CreatureSnapshot>? lineup)
+    {
+        if (_creatureView is null)
+        {
+            return false;
+        }
+
+        _creatureView.Lineup(lineup);
+        return true;
+    }
+
     /// <summary>Check runs (A1542): hands an event straight to one figure's expression layer (presentation only); the shown expression's id, else null.</summary>
-    public string? ExpressFor(string inhabitantId, string kind, string? detail) =>
-        _islandFigures.TryGetValue(inhabitantId, out var figure) ? figure.Express(kind, detail)?.Id : null;
+    public string? ExpressFor(string inhabitantId, string kind, string? detail, string? outcome = null) =>
+        _islandFigures.TryGetValue(inhabitantId, out var figure) ? figure.Express(kind, detail, outcome)?.Id : null;
 
     /// <summary>Screenshot runs: a close view of one inhabitant (island: the rig follows it near). False on the placeholder.</summary>
     public bool CloseLook(string inhabitantId, double distanceM)
@@ -632,6 +656,11 @@ public partial class WorldPresenter
                 var (cx, cz) = ((int)Math.Floor(x / cellM), (int)Math.Floor(z / cellM));
                 return map.Map.Contains(cx, cz) && map.Map.Cell(cx, cz).Water != GlassWorld.Simulation.Map.WaterKind.None;
             },
+            StandingNear = (x, z, radius, minSize) => host.Objects.All // A3128: bushes and trees a lying body keeps clear of
+                .Where(o => Math.Abs(o.Position.X - x) <= radius && Math.Abs(o.Position.Z - z) <= radius
+                    && looks.Knows(o.TypeId) && looks.For(o.TypeId) is { Lies: false } look && look.SizeM >= minSize)
+                .Select(o => (o.Position.X, o.Position.Z))
+                .ToList(),
             HullOutline = quality.HullOutline,
             ReachOf = type => looks.Knows(type) && Enum.TryParse<AnimationMappingReach>(looks.For(type).Reach, ignoreCase: true, out var reach) ? reach : null,
             // Review GW1 #459: a finished plan does not change - its colour is worked out once per type, not every frame.

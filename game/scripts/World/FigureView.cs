@@ -50,9 +50,9 @@ public partial class FigureView : Node3D
     private string? _wornShown;
 
     /// <summary>A1732: an event of this inhabitant - the expression layer may show it (cheering at an invention); what shows, else null.</summary>
-    public ExpressionShown? Express(string kind, string? detail = null)
+    public ExpressionShown? Express(string kind, string? detail = null, string? outcome = null)
     {
-        var shown = _expressions?.Event(kind, detail);
+        var shown = _expressions?.Event(kind, detail, outcome);
         if (shown?.LookS is { } look && look > 0)
         {
             // A1542: a knock at the glass - it turns to the player first (as when it hears the voice).
@@ -663,7 +663,12 @@ public partial class FigureView : Node3D
                 _dryChecked = true;
                 // About the figure's own spot, as Face turns it (review GWTL #51917): the hip spot turns along.
                 var aroundSpot = _bodyPoints.Select(b => b with { X = b.X + spot.X, Z = b.Z + spot.Z }).ToList();
-                var dryTurn = LyingPose.DryTurn(aroundSpot, x, z, wet, lying.DryTurnSteps ?? 0, (lying.DryMarginM ?? 0) * _scale);
+                // A3128 (review GWTL #52216): and not into a bush - things standing upright count like water.
+                var clearM = (lying.ObjectClearM ?? 0) * _scale;
+                var reach = aroundSpot.Count == 0 ? 0 : aroundSpot.Max(b => Math.Sqrt((b.X * b.X) + (b.Z * b.Z)));
+                var standing = clearM > 0 && _shared.StandingNear is { } near ? near(x, z, reach + clearM, lying.ObjectMinSize ?? 0) : [];
+                Func<double, double, bool> blocked = standing.Count == 0 ? wet : (px, pz) => wet(px, pz) || LyingPose.NearStanding(standing, px, pz, clearM);
+                var dryTurn = LyingPose.DryTurn(aroundSpot, x, z, blocked, lying.DryTurnSteps ?? 0, (lying.DryMarginM ?? 0) * _scale);
                 if (dryTurn != 0)
                 {
                     _motion.Face(_motion.Yaw + dryTurn);
