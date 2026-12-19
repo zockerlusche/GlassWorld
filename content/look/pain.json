@@ -10,7 +10,7 @@
     { "place": "foot", "height_m": 0.1, "limp": true }
   ],
   "stars": { "at_least": 0.05, "fill": "#ffe066", "size_m": 0.15, "copies_min": 2, "copies_max": 4, "radius_m": 0.28, "period_s": 3, "max_places": 2 },
-  "ouch": { "at_least": 0.1, "key": "ui.pain.ouch", "seconds": 1.8, "rise_m": 0.25, "cooldown_s": 30, "font_px": 44 },
+  "ouch": { "at_least": 0.1, "key": "ui.pain.ouch", "seconds": 1.8, "rise_m": 0.25, "cooldown_s": 30, "font_px": 44, "hides_question_mark": true },
   "limp": { "at_least": 0.1, "dip_m": 0.045, "tilt_deg": 5, "step_hz": 0.9 },
   "hold": { "at_least": 0.2 }
 }

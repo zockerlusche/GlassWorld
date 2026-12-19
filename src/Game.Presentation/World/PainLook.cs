@@ -114,6 +114,9 @@ public sealed class PainLook
         return (-limp.DipM * amount * sore, limp.TiltDeg * amount * sore);
     }
 
+    /// <summary>A3123: whether a showing ouch hides an open question's mark above the same head (look/pain.json).</summary>
+    public bool HidesQuestionMark => _data.Ouch.HidesQuestionMark;
+
     /// <summary>The ouch bubble's height above its start and its opacity, <paramref name="age"/> seconds after it began; null once it is over.</summary>
     public (double RiseM, double Alpha)? OuchAt(double age, bool reduceMotion)
     {
