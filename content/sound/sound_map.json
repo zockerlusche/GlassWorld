@@ -51,7 +51,7 @@
     },
     {
       "action": "wash",
-      "sound": null
+      "sound": "action.wash"
     },
     {
       "action": "sleep",
@@ -161,15 +161,15 @@
     },
     {
       "action": "court",
-      "sound": null
+      "sound": "action.court"
     },
     {
       "action": "propose_partnership",
-      "sound": null
+      "sound": "action.propose_partnership"
     },
     {
       "action": "end_partnership",
-      "sound": null
+      "sound": "action.end_partnership"
     },
     {
       "action": "accept_partnership",
@@ -181,7 +181,7 @@
     },
     {
       "action": "wish_child",
-      "sound": null
+      "sound": "action.wish_child"
     },
     {
       "action": "accept_child",
@@ -193,7 +193,7 @@
     },
     {
       "action": "care",
-      "sound": null
+      "sound": "action.care"
     },
     {
       "action": "feed",
@@ -205,39 +205,39 @@
     },
     {
       "action": "play",
-      "sound": null
+      "sound": "action.play"
     },
     {
       "action": "carve",
-      "sound": null
+      "sound": "action.carve"
     },
     {
       "action": "sing",
-      "sound": null
+      "sound": "action.sing"
     },
     {
       "action": "paint",
-      "sound": null
+      "sound": "action.paint"
     },
     {
       "action": "dance",
-      "sound": null
+      "sound": "action.dance"
     },
     {
       "action": "quarrel",
-      "sound": null
+      "sound": "action.quarrel"
     },
     {
       "action": "apologize",
-      "sound": null
+      "sound": "action.apologize"
     },
     {
       "action": "reconcile",
-      "sound": null
+      "sound": "action.reconcile"
     },
     {
       "action": "gossip",
-      "sound": null
+      "sound": "action.gossip"
     },
     {
       "action": "wake",
@@ -245,15 +245,15 @@
     },
     {
       "action": "cover",
-      "sound": null
+      "sound": "action.cover"
     },
     {
       "action": "bury",
-      "sound": null
+      "sound": "action.bury"
     },
     {
       "action": "set_stone",
-      "sound": null
+      "sound": "action.set_stone"
     },
     {
       "action": "visit_grave",
@@ -261,19 +261,19 @@
     },
     {
       "action": "name_person",
-      "sound": null
+      "sound": "action.name_person"
     },
     {
       "action": "perform_custom",
-      "sound": null
+      "sound": "action.perform_custom"
     },
     {
       "action": "found_settlement",
-      "sound": null
+      "sound": "action.found_settlement"
     },
     {
       "action": "sail",
-      "sound": null
+      "sound": "action.sail"
     },
     {
       "action": "dig",
