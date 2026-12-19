@@ -4029,8 +4029,10 @@ public partial class GameScreen : CanvasLayer
         // Only questions that still puzzle the inhabitant show above the head (TL #19921): one about a thing it
         // has looked at since leaves only the effect open; the questions panel still lists every open question.
         mark.Text = ScreenModel.QuestionMarks(row.PuzzlingQuestions);
-        // Never over a figure lying asleep (review GW5 #510, like the feeling symbols in #499 and the dots, D1112 #8).
-        mark.Visible = row.PuzzlingQuestions > 0 && _presenter?.LiesNow(row.Id) != true;
+        // Never over a figure lying asleep (review GW5 #510, like the feeling symbols in #499 and the dots, D1112 #8), and
+        // not while an ouch bubble stands at the same place (A3123).
+        mark.Visible = ScreenModel.QuestionMarkShown(
+            row.PuzzlingQuestions, _presenter?.LiesNow(row.Id) == true, _presenter?.OuchHidesQuestionMark(row.Id) == true);
     }
 
     private string? PickAt(Vector2 screen)

@@ -183,4 +183,11 @@ public static class ScreenModel
 
     /// <summary>Question marks over a head: one per open question, at most three (B2487: several at once).</summary>
     public static string QuestionMarks(int openQuestions) => openQuestions > 0 ? "?" : string.Empty;
+
+    /// <summary>
+    /// Whether the question mark shows over a head: only with a puzzling question, never over a figure lying asleep (GW5 #510),
+    /// and not while an ouch bubble that hides it stands there (A3123, look/pain.json).
+    /// </summary>
+    public static bool QuestionMarkShown(int puzzlingQuestions, bool lies, bool ouchHidesIt) =>
+        puzzlingQuestions > 0 && !lies && !ouchHidesIt;
 }
