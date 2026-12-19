@@ -547,12 +547,14 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// </summary>
     internal void RemoveDeceased(string id)
     {
-        if (!_inhabitants.Remove(id, out var gone))
+        if (!_inhabitants.TryGetValue(id, out var leaving))
         {
             return;
         }
 
-        _ordered.Remove(gone);
+        Departing?.Invoke(leaving);
+        _inhabitants.Remove(id);
+        _ordered.Remove(leaving);
         for (var i = 0; i < _ordered.Count; i++)
         {
             _ordered[i].Ordinal = i;
@@ -569,6 +571,23 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
     /// <summary>A1392 PR2: a remains action was done at a body or grave (world, inhabitant, action, thing); set by the host.</summary>
     public Action<World, string, string, WorldObject>? RemainsDone { get; set; }
+
+    /// <summary>A1391 PR5 (B9 R20): an inhabitant's generation (family data); null = all of one generation.</summary>
+    public Func<string, int>? GenerationOf { get; set; }
+
+    /// <summary>A1391 PR5: an inhabitant is about to leave the world for good (before its knowledge goes with it).</summary>
+    public event Action<Inhabitant>? Departing;
+
+    /// <summary>
+    /// A1391 PR5 (B9 R20): the depth of a belief passed from the teller to the listener - the teller's, one more when the
+    /// listener is of a younger generation ("grandmother told me"), the same among those of one generation.
+    /// </summary>
+    public int DepthPassed(Inhabitant teller, Inhabitant listener, Belief belief)
+    {
+        ArgumentNullException.ThrowIfNull(teller);
+        ArgumentNullException.ThrowIfNull(listener);
+        return GenerationOf is { } generation && generation(listener.Id) > generation(teller.Id) ? belief.Depth + 1 : belief.Depth;
+    }
 
     /// <summary>A1391 PR5: an action towards another inhabitant was carried out (speaker, listener, action) - e.g. a naming.</summary>
     public event Action<World, Inhabitant, Inhabitant, string>? SpokenDone;
@@ -2218,6 +2237,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         // about an option that would be the best so far.
         _scoring.Feels = Feels;
         _scoring.SearchFactor = SearchFactor;
+        _scoring.HasToPass ??= (teller, listener, action) => Knowledge is { } known && PassableBelief(known, teller, listener, action) is not null; // A1391 PR5
         if (IsRemains is { } isRemains)
         {
             perceived.RemoveAll(o => isRemains(o)); // A1392 PR2: the routine never takes a body or a grave as target
@@ -3030,7 +3050,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 continue;
             }
 
-            child.Beliefs.Set(thing.TypeId, propertyId, belief.Value, belief.Confidence * trust, KnowledgeSources.Heard, teller.Id, world.Tick);
+            child.Beliefs.Set(thing.TypeId, propertyId, belief.Value, belief.Confidence * trust, KnowledgeSources.Heard, teller.Id, world.Tick, DepthPassed(teller, child, belief));
             Report(new WorldEvent(KnowledgeGained, world.Tick, child.Id, null, thing.TypeId) { Detail = propertyId + "/" + KnowledgeSources.Heard, Outcome = AnsweredChild });
         }
 
@@ -3056,7 +3076,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         }
 
         var trust = listener.Relationships.Get(teller.Id, Start(knowledge)).Trust;
-        listener.Beliefs.Set(belief.TypeId, belief.PropertyId, belief.Belief.Value, belief.Belief.Confidence * trust, KnowledgeSources.Heard, teller.Id, world.Tick);
+        listener.Beliefs.Set(belief.TypeId, belief.PropertyId, belief.Belief.Value, belief.Belief.Confidence * trust, KnowledgeSources.Heard, teller.Id, world.Tick, DepthPassed(teller, listener, belief.Belief));
         Report(new WorldEvent(KnowledgeGained, world.Tick, listener.Id, action, belief.TypeId) { Detail = belief.PropertyId + "/" + KnowledgeSources.Heard });
     }
 

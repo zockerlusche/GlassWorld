@@ -309,6 +309,7 @@ internal sealed class RunCommand
 
         WriteNeeds(host, lowestNeeds, output);
         WriteSocial(host, output);
+        WriteKnowledge(host, output);
         if (host.Exploration is { } exploration && host.Map is { } island)
         {
             // Cloud cover (B2-6 R14): how much of the land (cells without water) the player's view shows.
@@ -391,6 +392,18 @@ internal sealed class RunCommand
             var habits = knowledge is null ? 0 : Simulation.Inhabitants.InhabitantsSystem.Habits(knowledge, i).Count;
             output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"social  {i.Id} g{i.Group}  habits {habits} (counters {i.Imprints.Count})  met: {string.Join(", ", relations)}"));
         }
+    }
+
+    /// <summary>
+    /// A1391 PR5 (B9 R20) at the end of a run: knowledge over generations - different things the living believe, heard beliefs
+    /// the world's truth contradicts (only here, never back to an inhabitant or the AI, B2585), the deepest generation depth,
+    /// and what died with the last who knew it (over the census days kept, and since the last of them).
+    /// </summary>
+    private static void WriteKnowledge(SimulationHost host, TextWriter output)
+    {
+        var now = Simulation.Inhabitants.CensusSystem.Count(0, host.Inhabitants.All, 0, host.Types.HasProperty);
+        var lost = (host.Census?.Days.Sum(d => d.KnowledgeLost) ?? 0) + (host.Census?.LostToday ?? 0);
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"knowledge  living {now.KnowledgeLiving}  lost {lost}  false {now.KnowledgeFalse}  max_depth {now.KnowledgeDepth}"));
     }
 
     private static void WriteDay(SimulationHost host, int day, TextWriter output)

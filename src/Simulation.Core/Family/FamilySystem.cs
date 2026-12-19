@@ -562,6 +562,19 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         return name;
     }
 
+    /// <summary>
+    /// A1391 PR5 (B9 R20): the generation of an inhabitant from the births - 0 for one not born in the world (the first ones and
+    /// newcomers), else one more than the older of its parents' generations.
+    /// </summary>
+    public int GenerationOf(string inhabitantId)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        return Of(inhabitantId);
+
+        int Of(string who) =>
+            seen.Add(who) && _births.Find(b => b.Child == who) is { } birth ? Math.Max(Of(birth.A), Of(birth.B)) + 1 : 0;
+    }
+
     /// <summary>A1391 PR5: the name a parent chose for the child and has not yet given, or null.</summary>
     public string? PendingName(string parentId, string childId) => _pendingNames.TryGetValue((parentId, childId), out var n) ? n.Name : null;
 
