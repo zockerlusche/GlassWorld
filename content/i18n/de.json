@@ -2303,6 +2303,14 @@
       "text": "Wiege"
     },
     {
+      "key": "vocab.object.departed",
+      "text": "Verstorbene"
+    },
+    {
+      "key": "vocab.object.grave",
+      "text": "Grab"
+    },
+    {
       "key": "vocab.object.feather",
       "text": "Feder"
     },
