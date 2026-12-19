@@ -40,6 +40,15 @@ public sealed record RepeatRun(string Action, string? TargetId, Position Place, 
 /// <param name="Until">First tick at which it may be chosen again.</param>
 public sealed record RestingAction(string Action, string? TargetId, Position Place, long Until);
 
+/// <summary>
+/// A3121 (GWTL #52092): a target on which an action rested after repeats without effect - the inhabitant's own
+/// experience that it brought nothing there, remembered until <paramref name="Until"/> (data: repetition.fruitless).
+/// </summary>
+/// <param name="Action">The action that brought nothing.</param>
+/// <param name="TargetId">Its target.</param>
+/// <param name="Until">Tick at which it is forgotten.</param>
+public sealed record FruitlessTarget(string Action, string TargetId, long Until);
+
 /// <summary>A remembered place (TL #19921): a thing of a type stood here when the inhabitant looked at it.</summary>
 /// <param name="TypeId">Object type.</param>
 /// <param name="Position">Where it stood.</param>
@@ -187,6 +196,9 @@ public sealed class Inhabitant
     /// target, for its place (content/behaviour/utility.json: repetition), in the order they began to rest.
     /// </summary>
     public List<RestingAction> Resting { get; } = [];
+
+    /// <summary>Targets on which an action brought nothing (A3121, data: repetition.fruitless), in the order they were found.</summary>
+    public List<FruitlessTarget> Fruitless { get; } = [];
 
     /// <summary>
     /// Whether <paramref name="action"/> on <paramref name="targetId"/> rests at <paramref name="tick"/>; an action
@@ -422,6 +434,16 @@ public sealed class Inhabitant
             foreach (var r in Resting)
             {
                 hasher.Write(r.Action).Write(r.TargetId ?? string.Empty).Write(r.Place.X).Write(r.Place.Z).Write(r.Until);
+            }
+        }
+
+        // A3121: fruitless targets only while there are any, so states without them keep their hashes.
+        if (Fruitless.Count > 0)
+        {
+            hasher.Write("fruitless").Write(Fruitless.Count);
+            foreach (var f in Fruitless)
+            {
+                hasher.Write(f.Action).Write(f.TargetId).Write(f.Until);
             }
         }
 

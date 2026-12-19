@@ -30,6 +30,16 @@
         "yields_to_needs": { "description": "The score yields to pressing needs, as for a consideration.", "type": "boolean" }
       }
     },
+    "FruitlessTargets": {
+      "description": "A3121 (GWTL #52092): what the inhabitant learned itself - a target on which an action rested after repeats without effect (W1696) counts behind the targets without this experience whenever the routine weighs that action again: its score is multiplied by weight. Forgotten after forget_hours, or as soon as the action had an effect there again. The inhabitant only knows that it brought nothing for it, never why (no world truth). Optional: without it nothing is remembered.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["forget_hours", "weight"],
+      "properties": {
+        "forget_hours": { "description": "Game hours after which a fruitless target is forgotten.", "type": "number", "minimum": 0, "maximum": 10000 },
+        "weight": { "description": "Factor on the score of an action on a remembered fruitless target; below 1 - distance_falloff it counts behind every target of the same action in sight that is weighed alike.", "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
     "RepetitionLimit": {
       "description": "Ends repeating without effect (W1696): when an inhabitant does the same action on the same target at about the same spot this many times in a row and none of them changed a need, mood, belief or relation by at least min_effect, the action rests for a while; it is neither chosen nor offered to the decider, and an answer still waiting for it is dropped. Optional: without it nothing rests.",
       "type": "object",
@@ -47,6 +57,7 @@
           "uniqueItems": true,
           "items": { "$ref": "common.schema.json#/$defs/VocabId" }
         },
+        "fruitless": { "$ref": "#/$defs/FruitlessTargets" },
         "repeats_by_trait": { "description": "A2049 (Invariant 18): max_repeats_without_effect is multiplied by this trait factor (rounded, at least 1) - a patient one tries more often before it rests. Absent = 1.", "$ref": "common.schema.json#/$defs/TraitCurve" }
       }
     },
