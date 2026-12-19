@@ -57,11 +57,16 @@ public partial class Main
             var shots = 0;
             foreach (var (number, spec) in _expressShotsEvents.Select((s, i) => (i + 1, s)))
             {
-                var parts = spec.Split(':', 2);
+                var parts = spec.Split(':', 3);
                 var snapshot = _world.Host!.Snapshot();
                 // Each event on another awake inhabitant: a moment's calm pause would hide the next one on the same figure.
                 var awake = snapshot.Inhabitants.Where(i => !_world.LiesNow(i.Id)).ToList();
                 var who = awake.Count == 0 ? null : awake[(number - 1) % awake.Count];
+                if (parts.Length > 2 && parts[2] == Simulation.Inhabitants.InhabitantsSystem.AnsweredChild)
+                {
+                    // A3130: an answer to a child's question shows on a child - the first awake one, if there is one.
+                    who = awake.FirstOrDefault(i => i.LifeStage == "child") ?? who;
+                }
                 if (spec == "day")
                 {
                     // Check runs (A1383/A1796): a new test world starts before dawn - run fast to the late morning, then go on.
