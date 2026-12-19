@@ -268,7 +268,9 @@ public partial class Main
         var look = host.Content.Creatures?.Species ?? [];
         var shapes = ContractSerializer.Deserialize<LookCreatures>(System.IO.File.ReadAllText(System.IO.Path.Combine(_contentDirectory, "look", "creatures.json")));
         var who = host.Inhabitants.All.OrderBy(i => i.Id, StringComparer.Ordinal).First();
-        var (x, z) = (who.Position.X + 4, who.Position.Z);
+        // Centred on the first inhabitant (who stands on land), 3 m beside it - L10788: a row running off east stood in the sea.
+        var total = shapes.Species.Sum(k => k.LengthM + 1.0) - 1.0;
+        var (x, z) = (who.Position.X - (total / 2), who.Position.Z + 3);
         var row = new List<(string Species, double X)>();
         foreach (var kind in shapes.Species)
         {

@@ -61,7 +61,7 @@
       "id": "animal_lineup",
       "subject": "lineup",
       "distance_m": 8,
-      "pitch_deg": 18,
+      "pitch_deg": 35,
       "yaw_deg": 0,
       "wait_s": 2
     }
