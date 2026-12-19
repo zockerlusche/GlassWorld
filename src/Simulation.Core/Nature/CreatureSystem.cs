@@ -36,7 +36,19 @@ public sealed record CreatureContactFelt(string InhabitantId, string Sensation, 
 /// <param name="NextNumber">Number of the next animal to appear.</param>
 /// <param name="Felt">A2805: what the pushed inhabitants still feel (null in saves from before).</param>
 /// <param name="Trust">A2806: trust from feeding, per inhabitant and species (null in saves from before).</param>
-public sealed record CreatureState(IReadOnlyList<Creature> Creatures, long NextNumber, IReadOnlyList<CreatureContactFelt>? Felt = null, IReadOnlyList<CreatureTrust>? Trust = null);
+/// <param name="Products">A2806 PR3: when each animal last gave each of its products (null in saves from before).</param>
+public sealed record CreatureState(
+    IReadOnlyList<Creature> Creatures,
+    long NextNumber,
+    IReadOnlyList<CreatureContactFelt>? Felt = null,
+    IReadOnlyList<CreatureTrust>? Trust = null,
+    IReadOnlyList<CreatureProductClock>? Products = null);
+
+/// <summary>A2806 PR3: when an animal last gave a product (or appeared - the first comes one interval later).</summary>
+/// <param name="CreatureId">The animal.</param>
+/// <param name="Type">The product's object type.</param>
+/// <param name="Tick">The tick.</param>
+public sealed record CreatureProductClock(string CreatureId, string Type, long Tick);
 
 /// <summary>Someone who sees: an inhabitant's place and how far it sees there.</summary>
 /// <param name="At">Where it stands.</param>
@@ -68,6 +80,7 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
     private readonly WorldMap _map;
     private readonly double _cellM;
     private readonly long _ticksPerDay;
+    private long _now;
     private readonly Func<string, string, long> _stockOf;
     private readonly Func<IReadOnlyList<Watcher>> _watchers;
     private readonly Dictionary<string, CreatureSpecies> _species;
@@ -76,6 +89,7 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
     private readonly List<Creature> _creatures = [];
     private readonly SortedDictionary<string, CreatureContactFelt> _felt = new(StringComparer.Ordinal);
     private readonly SortedDictionary<(string Inhabitant, string Species), int> _trust = new(TrustOrder.Instance);
+    private readonly SortedDictionary<(string Creature, string Type), long> _products = new(TrustOrder.Instance);
     private readonly double _bucketM;
     private readonly Dictionary<(int X, int Z), List<int>> _buckets = [];
     private bool _bucketsStale = true;
@@ -123,7 +137,69 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
     public string Name => "creatures";
 
     /// <inheritdoc/>
-    public bool HasState => _creatures.Count > 0 || NextNumber > 1 || _felt.Count > 0 || _trust.Count > 0;
+    public bool HasState => _creatures.Count > 0 || NextNumber > 1 || _felt.Count > 0 || _trust.Count > 0 || _products.Count > 0;
+
+    /// <summary>A2806 PR3: whether a thing of a type lies within a distance of a place (metres) - set by the host (the world's objects).</summary>
+    public Func<string, Position, double, bool>? ProductNear { get; set; }
+
+    /// <summary>A2806 PR3: lays a product (type) at a place - set by the host (the world's objects).</summary>
+    public Action<string, Position>? LayProduct { get; set; }
+
+    /// <summary>
+    /// A2806 PR3: whether an animal takes an action of an inhabitant now. The taming action always (a wild animal eats
+    /// too, it only does not grow trusting); an action a product comes by only when such a product is ready, the
+    /// species is tame for the inhabitant if the data say so, and it holds what the product needs (holds: property
+    /// held, the world's truth). Any other action at an animal: yes.
+    /// </summary>
+    public bool Accepts(string action, string inhabitantId, string creatureId, Func<string, bool> holds)
+    {
+        ArgumentNullException.ThrowIfNull(holds);
+        if (Find(creatureId) is not { } animal)
+        {
+            return false;
+        }
+
+        var via = (_species[animal.Species].Produces ?? []).Where(p => p.Via == action).ToList();
+        return via.Count == 0 || via.Any(p => Gives(animal, p, inhabitantId, holds));
+    }
+
+    /// <summary>
+    /// A2806 PR3: an inhabitant did an action at an animal. The taming action makes it trusting (Fed); an action a
+    /// product comes by gives the first ready product - its type is returned, the caller lays it beside the inhabitant.
+    /// </summary>
+    public string? Acted(string action, string inhabitantId, string creatureId, Func<string, bool> holds)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        ArgumentNullException.ThrowIfNull(holds);
+        if (_data.Taming is { } taming && action == taming.ByAction)
+        {
+            Fed(inhabitantId, creatureId);
+        }
+
+        if (Find(creatureId) is not { } animal)
+        {
+            return null;
+        }
+
+        foreach (var product in _species[animal.Species].Produces ?? [])
+        {
+            if (product.Via == action && Gives(animal, product, inhabitantId, holds))
+            {
+                _products[(animal.Id, product.Type)] = _now;
+                return product.Type;
+            }
+        }
+
+        return null;
+    }
+
+    private bool Gives(Creature animal, CreatureProduct product, string inhabitantId, Func<string, bool> holds) =>
+        Ready(animal, product)
+        && (product.TameOnly != true || TameFor(inhabitantId, animal.Species))
+        && (product.NeedsHeld is not { } needs || holds(needs));
+
+    private bool Ready(Creature animal, CreatureProduct product) =>
+        _products.TryGetValue((animal.Id, product.Type), out var last) && _now - last >= (long)product.EveryHours * TicksPerHour;
 
     /// <summary>A2806: how much an inhabitant's feeding has made a species trust it (thousandths, 0 = not at all).</summary>
     public int TrustOf(string inhabitantId, string species) => _trust.GetValueOrDefault((inhabitantId, species));
@@ -146,7 +222,8 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
 
         var key = (inhabitantId, animal.Species);
         _trust[key] = Math.Min(1000, _trust.GetValueOrDefault(key) + taming.PerFeedPermille);
-        if (_trust[key] >= taming.TameAtPermille && animal.KeptBy is null)
+        if (_trust[key] >= taming.TameAtPermille && animal.KeptBy is null
+            && _creatures.Count(c => c.KeptBy == inhabitantId && c.Species == animal.Species) < taming.KeptMax)
         {
             var i = _creatures.FindIndex(c => c.Id == animal.Id);
             _creatures[i] = animal with { KeptBy = inhabitantId };
@@ -290,6 +367,7 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
         }
 
         var random = world.Random.Get(Name);
+        _now = world.Tick;
         _bucketsStale = true;
         if (_trust.Count > 0 && world.Tick % _ticksPerDay == 0)
         {
@@ -301,6 +379,7 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
             var watchers = Watchers(world.Tick);
             Leave(world.Tick, watchers);
             Appear(world.Tick, watchers, random);
+            Produce(world.Tick);
         }
 
         for (var i = 0; i < _creatures.Count; i++)
@@ -390,6 +469,16 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
                 hasher.Write(c.Id).Write(c.KeptBy!);
             }
         }
+
+        // A2806 PR3: the products' clocks - only when any species gives something (worlds without keep their hash).
+        if (_products.Count > 0)
+        {
+            hasher.Write("products").Write(_products.Count);
+            foreach (var ((creature, type), at) in _products)
+            {
+                hasher.Write(creature).Write(type).Write(at);
+            }
+        }
     }
 
     /// <summary>The state to save.</summary>
@@ -397,7 +486,8 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
         [.. _creatures],
         NextNumber,
         _felt.Count > 0 ? [.. _felt.Values] : null,
-        _trust.Count > 0 ? [.. _trust.Select(t => new CreatureTrust(t.Key.Inhabitant, t.Key.Species, t.Value))] : null);
+        _trust.Count > 0 ? [.. _trust.Select(t => new CreatureTrust(t.Key.Inhabitant, t.Key.Species, t.Value))] : null,
+        _products.Count > 0 ? [.. _products.Select(p => new CreatureProductClock(p.Key.Creature, p.Key.Type, p.Value))] : null);
 
     /// <summary>Takes a saved state; animals of species no longer in the data, or off the map, are left out.</summary>
     public void Restore(CreatureState? state)
@@ -416,6 +506,15 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
         foreach (var f in state.Felt ?? [])
         {
             _felt[f.InhabitantId] = f;
+        }
+
+        _products.Clear();
+        foreach (var p in state.Products ?? [])
+        {
+            if (_creatures.Any(c => c.Id == p.CreatureId))
+            {
+                _products[(p.CreatureId, p.Type)] = p.Tick;
+            }
         }
 
         _trust.Clear();
@@ -465,6 +564,54 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
             return goes && !Seen(at, watchers);
         });
     }
+
+    /// <summary>
+    /// A2806 PR3: the products' clocks. A new animal starts them (its first product comes one interval later), one gone
+    /// takes its clocks along; an animal lays a ready product of its own (via self) beside itself unless a thing of that
+    /// type lies within product_near (otherwise the clock starts again - calm, nothing piles up). Animals in id order.
+    /// </summary>
+    private void Produce(long tick)
+    {
+        if (!_species.Values.Any(s => s.Produces is { Count: > 0 }))
+        {
+            return;
+        }
+
+        var here = _creatures.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var gone in _products.Keys.Where(k => !here.Contains(k.Creature)).ToList())
+        {
+            _products.Remove(gone);
+        }
+
+        var near = (_data.ProductNearCm ?? 0) / 100.0;
+        foreach (var animal in _creatures)
+        {
+            foreach (var product in _species[animal.Species].Produces ?? [])
+            {
+                var key = (animal.Id, product.Type);
+                if (!_products.ContainsKey(key))
+                {
+                    _products[key] = tick;
+                    continue;
+                }
+
+                if (product.Via != SelfVia || !Ready(animal, product) || (product.TameOnly == true && animal.KeptBy is null))
+                {
+                    continue;
+                }
+
+                _products[key] = tick;
+                var at = PositionOf(animal);
+                if (near <= 0 || ProductNear?.Invoke(product.Type, at, near) != true)
+                {
+                    LayProduct?.Invoke(product.Type, at);
+                }
+            }
+        }
+    }
+
+    /// <summary>A2806 PR3: the 'via' of a product the animal lays by itself.</summary>
+    public const string SelfVia = "self";
 
     /// <summary>
     /// A2806: trust fades by the data's decay each day; under tame_at the animals kept for it are free again (they belong

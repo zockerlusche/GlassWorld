@@ -1700,7 +1700,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                         .OrderBy(a => Distance(asker.Position, a.At)).ThenBy(a => a.Id, StringComparer.Ordinal)
                         .Take(MaxAnimals))
                     {
-                        if (!Rests(asker, action, near.Id, tick))
+                        if (!Rests(asker, action, near.Id, tick) && AnimalAccepts?.Invoke(action, asker, near.Id) != false)
                         {
                             (isIntended ? first : raw).Add((action, near.Id, null));
                         }
@@ -1944,6 +1944,12 @@ public sealed partial class DecisionsSystem : IWorldSystem
 
     /// <summary>A2805 PR3: the single animals within a distance of a place (id, species, where, moving away) - set by the host.</summary>
     public Func<Position, double, IReadOnlyList<(string Id, string Species, Position At, bool Fleeing)>>? AnimalsWithin { get; set; }
+
+    /// <summary>
+    /// A2806 PR3: whether an animal takes an action of the asker now (action, asker, animal id) - collect only when
+    /// something is ready and the asker may have it. Set by the host (the creature system); absent = yes.
+    /// </summary>
+    public Func<string, Inhabitant, string, bool>? AnimalAccepts { get; set; }
 
     /// <summary>The most animals a request names (the contract's maxItems).</summary>
     internal const int MaxAnimals = 8;
