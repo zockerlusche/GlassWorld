@@ -17,7 +17,7 @@ import asyncio
 import json
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -86,7 +86,7 @@ def _resolve(ref: str, current: str) -> tuple[Any, str]:
 def _allows_null(schema: Any, current: str, depth: int = 0) -> bool:
     if not isinstance(schema, dict) or depth > 8:
         return False
-    s: dict[str, Any] = schema
+    s = cast(dict[str, Any], schema)
     kind = s.get("type")
     if kind == "null" or (isinstance(kind, list) and "null" in kind):
         return True
@@ -102,7 +102,7 @@ def _absent_only(schema: Any, current: str, seen: frozenset[tuple[str, str]] = f
     """True when the schema has an optional property somewhere that does not allow null."""
     if not isinstance(schema, dict):
         return False
-    s: dict[str, Any] = schema
+    s = cast(dict[str, Any], schema)
     if "$ref" in s:
         key = (str(s["$ref"]), current)
         if key in seen:
@@ -180,7 +180,7 @@ def test_every_route_names_the_contract_of_its_answer(settings: Settings) -> Non
         f"{method} {route.path}"
         for route in app.routes
         if isinstance(route, APIRoute)
-        for method in route.methods
+        for method in route.methods or set()
     }
     assert routes == set(RESPONSES), (
         "a route was added or removed - name its answer's contract here"
