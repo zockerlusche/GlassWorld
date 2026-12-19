@@ -519,7 +519,11 @@ def create_app(
                 "items": runner.night_items(since),
             }
         )
-        return JSONResponse(items.model_dump(mode="json"))
+        # A3109: 'learned' and 'dream' are optional - absent, never null. Dumped with their None,
+        # every item broke the contract and the game threw the night list away (no dream, symbol
+        # or fact ever showed). exclude_unset keeps the required nullable fields (inhabitant,
+        # object_type, image), which are always set.
+        return JSONResponse(items.model_dump(mode="json", exclude_unset=True))
 
     @app.get("/setup/ollama")
     async def ollama_setup_status() -> Response:
