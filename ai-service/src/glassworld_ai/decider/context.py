@@ -111,7 +111,9 @@ def build_values(
         "environment": _environment(request, vocab),
         "objects": "",
         "options": "\n".join(
-            _option_line(request, vocab, o, called, locale if template.version >= 4 else None)
+            _option_line(
+                request, vocab, o, called, locale if template.version >= 4 else None, settings
+            )
             + _place(o, settings, locale)
             for o in request.options
         ),
@@ -284,6 +286,10 @@ def _animals(request: DecisionRequest, settings: dict[str, Any]) -> str:
     states = _table_of(settings, "animal_states")
     lines = [
         Template(words["line"]).safe_substitute(
+            # v23 (A3121): the animal's id, so an option aimed at it can name it
+            id_mark=Template(words.get("id_mark", "")).safe_substitute(id=_id(a.id))
+            if getattr(a, "id", None) is not None
+            else "",
             distance=_metres(a.distance_m),
             direction=directions.get(_id(a.direction), _humanize(_id(a.direction))),
             state=states.get(_id(a.state), _humanize(_id(a.state))),
@@ -567,12 +573,21 @@ def _option_line(
     option: Any,
     called: Callable[[str], str | None] | None = None,
     locale: str | None = None,
+    settings: dict[str, Any] | None = None,
 ) -> str:
     option_id = _id(option.option_id)
-    action = _vocab_line(vocab, "action", _id(option.action))
+    own = _table_of(settings or {}, "action_descriptions").get(_id(option.action))
+    # v23 (A3121): the prompt's own words for an action where it has them, else the vocabulary's
+    action = (
+        f"{_humanize(_id(option.action))} ({own})"
+        if own
+        else _vocab_line(vocab, "action", _id(option.action))
+    )
     if option.target is None:
         return f"- {option_id}: {action}"
-    what = _object_name(request, _id(option.target), called)
+    what = _animal_name(request, _id(option.target), settings or {}) or _object_name(
+        request, _id(option.target), called
+    )
     raw_partners: list[object] = list(getattr(option, "partners", None) or [])
     partners = [_object_name(request, _id(p), called) for p in raw_partners]
     together = f" with {', '.join(partners)}" if partners else ""
@@ -606,6 +621,25 @@ def _topic(topic: Any, called: Callable[[str], str | None] | None, locale: str) 
     thing = f'"{name}" ({_humanize(kind)})' if name else _humanize(kind)
     belief = "is" if topic.value else "is not"
     return f"; about: {thing} - you believe it {belief} {_humanize(_id(topic.property))}"
+
+
+def _animal_name(request: DecisionRequest, target: str, settings: dict[str, Any]) -> str | None:
+    """v23 (A3121): an option aimed at an animal in sight - named as the animal block names it (no
+    word for its kind, its id, how far, which way); None if the target is no animal in sight or the
+    prompt has no words for it."""
+    what = _table_of(settings, "animal_option").get("what")
+    seen: Any = getattr(request.perception, "animals", None) or []
+    found = next(
+        (a for a in seen if getattr(a, "id", None) is not None and _id(a.id) == target), None
+    )
+    if what is None or found is None:
+        return None
+    directions = _table_of(settings, "direction_words")
+    return Template(what).safe_substitute(
+        id=target,
+        distance=_metres(found.distance_m),
+        direction=directions.get(_id(found.direction), _humanize(_id(found.direction))),
+    )
 
 
 def _object_name(
