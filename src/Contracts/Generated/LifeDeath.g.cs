@@ -152,13 +152,19 @@ namespace GlassWorld.Contracts
         public double ByAffection { get; set; } = default!;
 
         /// <summary>
+        /// The mood (inhabitant model) grief keeps up while it lasts - at least strength x sadness_floor.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("mood")]
+        public string Mood { get; set; } = default!;
+
+        /// <summary>
         /// How much grief eases per game day (slower than a mood).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("decay_per_day")]
         public double DecayPerDay { get; set; } = default!;
 
         /// <summary>
-        /// Sadness is kept at least at strength x this while grieving.
+        /// The mood is kept at least at strength x this while grieving.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("sadness_floor")]
         public double SadnessFloor { get; set; } = default!;

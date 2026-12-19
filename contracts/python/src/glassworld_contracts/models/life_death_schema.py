@@ -55,6 +55,12 @@ class Grief(BaseModel):
         ge=0.0,
         le=2.0,
     )
+    mood: str = Field(
+        ...,
+        description='The mood (inhabitant model) grief keeps up while it lasts - at least strength x sadness_floor.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
     decay_per_day: float = Field(
         ...,
         description='How much grief eases per game day (slower than a mood).',
@@ -63,7 +69,7 @@ class Grief(BaseModel):
     )
     sadness_floor: float = Field(
         ...,
-        description='Sadness is kept at least at strength x this while grieving.',
+        description='The mood is kept at least at strength x this while grieving.',
         ge=0.0,
         le=1.0,
     )

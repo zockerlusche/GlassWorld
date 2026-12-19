@@ -109,7 +109,8 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
     private readonly SortedDictionary<string, SavedRemains> _remains = new(StringComparer.Ordinal);
 
     // A1392 PR3: grief by (who, for whom), and the first farewell's steps.
-    private readonly SortedDictionary<(string Who, string For), SavedGrief> _grief = [];
+    private readonly SortedDictionary<(string Who, string For), SavedGrief> _grief = new(Comparer<(string Who, string For)>.Create(
+        static (x, y) => string.CompareOrdinal(x.Who, y.Who) is var who and not 0 ? who : string.CompareOrdinal(x.For, y.For)));
     private readonly List<SavedFarewellStep> _farewell = [];
 
     /// <summary>Creates the system from the death data.</summary>
@@ -203,7 +204,7 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
         foreach (var inhabitant in _inhabitants.All)
         {
             var never = inhabitant.LifeStage is { } stage && _data.NeverStages.Contains(stage);
-            var old = !never && _data.Age is { } age && _aging is not null && inhabitant.BornTick is { } born && _aging.AgeAt(born, world.Tick) >= age.FromYears;
+            var old = !never && IsOld(inhabitant, world.Tick);
             if (old)
             {
                 // Old age (T4): the will to live sinks slowly, into the one way below.
@@ -231,6 +232,13 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
 
         FadeBodies(world);
         Grieve(world);
+    }
+
+    /// <summary>Whether an inhabitant is on the age way - from the data's age.from_years on (without age data or aging: never).</summary>
+    public bool IsOld(Inhabitant inhabitant, long tick)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        return _data.Age is { } age && _aging is not null && inhabitant.BornTick is { } born && _aging.AgeAt(born, tick) >= age.FromYears;
     }
 
     /// <summary>F5767 = B (Marcel 19.12.): whether long fading ends a life that is not old - the data's neglect_ends_life (omitted: true).</summary>
@@ -436,8 +444,8 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
         }
     }
 
-    // A1392 PR3: grief learned by seeing the body or grave, eased by the day; it keeps sadness up and lowers the will to live,
-    // never into the range that ends a life (no death from grief, B2472).
+    // A1392 PR3: grief learned by seeing the body or grave, eased by the day; it keeps the data's mood up and lowers the will
+    // to live, never into the range that ends a life and never on the age way (no death from grief, B2472).
     private void Grieve(World world)
     {
         if (_data.Grief is not { } grief || _grief.Count == 0)
@@ -474,13 +482,15 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
             }
 
             _grief[(g.Who, g.For)] = g with { Strength = strength };
-            if (who.Moods.TryGetValue("sadness", out var sad))
+            if (who.Moods.TryGetValue(grief.Mood, out var mood))
             {
-                who.Moods["sadness"] = Math.Max(sad, strength * grief.SadnessFloor);
+                who.Moods[grief.Mood] = Math.Max(mood, strength * grief.SadnessFloor);
             }
 
+            // On the age way grief lowers no will to live: old age already lowers it without a floor, and grief would
+            // shorten that way - a death from grief through the back door (review GWTL #51852, B2472, F5767 = B).
             var floor = FadingBelow + grief.WillMargin;
-            if (who.WillToLive > floor)
+            if (!IsOld(who, world.Tick) && who.WillToLive > floor)
             {
                 who.WillToLive = Math.Max(floor, who.WillToLive - (strength * grief.WillPerDay / 24.0));
             }

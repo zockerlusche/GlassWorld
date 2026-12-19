@@ -47,6 +47,38 @@ public sealed class GriefTests : IDisposable
     }
 
     [Fact]
+    public void AGrievingOldOneDiesNoSoonerThanAnOldOneOfTheSameAgeWhoDoesNotGrieve()
+    {
+        // Review GWTL #51852 (B2472, F5767 = B): on the age way grief lowers no will to live - old age alone does; the mood stays.
+        var (host, dead, partner, _) = Died(partners: true, far: false);
+        var stranger = host.Inhabitants.All.Single(i => i.Id == "inh-000003");
+        var born = host.World.Tick - (long)Math.Round((host.Content.Death!.Age!.FromYears + 2.5) * host.Aging!.TicksPerYear);
+        partner.BornTick = stranger.BornTick = born;
+        partner.WillToLive = stranger.WillToLive = 1.0;
+        Assert.True(host.LifeEnd!.IsOld(partner, host.World.Tick));
+        Assert.True(host.LifeEnd.GriefOf(partner.Id, dead) > 0);
+        Assert.DoesNotContain(host.LifeEnd.Grief, g => g.Who == stranger.Id);
+
+        for (var t = 0; t < 5 * host.World.Calendar.TicksPerDay; t++)
+        {
+            foreach (var who in new[] { partner, stranger })
+            {
+                foreach (var need in who.Needs.Keys.ToList())
+                {
+                    who.Needs[need] = 1.0;
+                }
+            }
+
+            host.World.Step();
+        }
+
+        Assert.True(host.LifeEnd.GriefOf(partner.Id, dead) > 0, "still grieving");
+        Assert.True(partner.Moods[host.Content.Death.Grief!.Mood] >= host.LifeEnd.GriefOf(partner.Id, dead) * host.Content.Death.Grief.SadnessFloor - 0.02, "the mood stays");
+        Assert.True(stranger.WillToLive < 1.0, "old age lowers the will to live");
+        Assert.Equal(stranger.WillToLive, partner.WillToLive, 9);
+    }
+
+    [Fact]
     public void OneFarAwayGrievesOnlyWhenItSeesTheBodyAndAStrangerNever()
     {
         var (host, dead, far, body) = Died(partners: false, far: true);

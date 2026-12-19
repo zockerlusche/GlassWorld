@@ -11,6 +11,7 @@
   "grief": {
     "by_relation": { "partner": 0.9, "parent": 0.8, "child": 0.9, "sibling": 0.6 },
     "by_affection": 0.8,
+    "mood": "sadness",
     "decay_per_day": 0.05,
     "sadness_floor": 0.6,
     "will_per_day": 0.03,
