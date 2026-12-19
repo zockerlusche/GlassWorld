@@ -689,6 +689,18 @@ class FigureLying(BaseModel):
         ge=0.0,
         le=60.0,
     )
+    dry_turn_steps: int | None = Field(
+        None,
+        description='A3117: when the lying body would reach over water, the figure turns while it lies down to the nearest of this many directions where all its body points lie on land (the fewest over water if none does). 0 = it never turns. Placeholder value (TL).',
+        ge=0,
+        le=72,
+    )
+    dry_margin_m: float | None = Field(
+        None,
+        description='A3117: a body point counts as over water when water lies within this distance of it (metres, scaled with the figure). Placeholder value (TL).',
+        ge=0.0,
+        le=2.0,
+    )
     body_points: list[FigureBodyPoint] = Field(
         ...,
         description='The sampled points of the lying body: bones of the figure rig and how thick the body is around them. The ground is read under each of them.',

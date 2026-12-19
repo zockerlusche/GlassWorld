@@ -82,6 +82,9 @@ public partial class FigureView : Node3D
     private FigureClip _lieClip;
     private LieClip? _lieStage;
     private bool _laid;
+
+    /// <summary>A3117: whether this lying down has looked for dry land for the body already.</summary>
+    private bool _dryChecked;
     private readonly List<BodyPoint> _bodyPoints = [];
     private Func<double, double, double> _groundM = (_, _) => 0;
     private AnimationPlayer _player = null!;
@@ -353,6 +356,7 @@ public partial class FigureView : Node3D
         }
 
         _lying = false;
+        _dryChecked = false;
         if (_lieSeconds > 0)
         {
             // It gets up first, in reverse; what the cadence shows plays once it stands.
@@ -649,6 +653,19 @@ public partial class FigureView : Node3D
             var full = new Basis(Vector3.Back, (float)LyingPose.RollRad(lying, 1));
             WatchedPoints(lying, new Transform3D(yaw * full * body, yaw * (full * (_bodyPosition - hips))));
             var spot = yaw * (hips + new Vector3((float)LyingPose.Slide(lying, _scale, 1), 0, 0));
+            if (!_dryChecked && _lying && _shared.Wet is { } wet)
+            {
+                // A3117: once, as it rolls down - turn (eased) so the lying body lies on land, not over a stream or the sea.
+                _dryChecked = true;
+                // About the figure's own spot, as Face turns it (review GWTL #51917): the hip spot turns along.
+                var aroundSpot = _bodyPoints.Select(b => b with { X = b.X + spot.X, Z = b.Z + spot.Z }).ToList();
+                var dryTurn = LyingPose.DryTurn(aroundSpot, x, z, wet, lying.DryTurnSteps ?? 0, (lying.DryMarginM ?? 0) * _scale);
+                if (dryTurn != 0)
+                {
+                    _motion.Face(_motion.Yaw + dryTurn);
+                }
+            }
+
             var fit = LyingPose.Fit(lying, _bodyPoints, x + spot.X, z + spot.Z, _scale, _groundM);
             var up = (yaw.Inverse() * new Vector3((float)fit.Up.X, (float)fit.Up.Y, (float)fit.Up.Z)).Normalized();
             var tilt = Quaternion.Identity.Slerp(new Quaternion(Vector3.Up, up), (float)roll);
