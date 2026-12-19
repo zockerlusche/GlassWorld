@@ -1032,8 +1032,15 @@ public sealed partial class DecisionsSystem : IWorldSystem
         }
 
         _counter++;
-        SetOpen(Send(world, inhabitant, held.Id, held.Kind, held.Subject, target));
+        var sent = Send(world, inhabitant, held.Id, held.Kind, held.Subject, target);
         NoteAsked(world, inhabitant, held.Kind, held.Subject);
+        if (sent is null)
+        {
+            Close(world, held, "question_failed", Lapsed); // A3121: no option left
+            return;
+        }
+
+        SetOpen(sent);
     }
 
     /// <summary>
@@ -1372,6 +1379,13 @@ public sealed partial class DecisionsSystem : IWorldSystem
         var question = held || WaitsForNight(kind)
             ? new OpenQuestion(questionId, inhabitant.Id, kind, subject, string.Empty, world.Tick, [])
             : Send(world, inhabitant, questionId, kind, subject, target);
+        if (question is null)
+        {
+            // A3121: no option left - nothing to ask; its cooldown begins as if asked, so it is not tried every step.
+            NoteAsked(world, inhabitant, kind, subject);
+            return;
+        }
+
         AddOpen(question);
         if (!held)
         {
@@ -1426,20 +1440,13 @@ public sealed partial class DecisionsSystem : IWorldSystem
     private int RankOf(string inhabitantId, string kind) =>
         Budget?.RankOf(inhabitantId, kind, id => _inhabitants.TryGet(id, out var who) ? who.Position : null) ?? AiBudget.RankOther;
 
-    private OpenQuestion Send(World world, Inhabitant inhabitant, string questionId, string kind, string subject, WorldObject? target)
+    /// <summary>
+    /// Builds and sends one decision request; null when no option is left (A3121, GWTL #52073): a request without an option
+    /// breaks the contract and asks nothing - the question is not asked, and the step's count and the hour's budget count only
+    /// requests that go out.
+    /// </summary>
+    private OpenQuestion? Send(World world, Inhabitant inhabitant, string questionId, string kind, string subject, WorldObject? target)
     {
-        if (_sentTick != world.Tick)
-        {
-            _sentTick = world.Tick;
-            _sentInStep = 0;
-        }
-
-        _sentInStep++;
-        if (kind != NoticedPlayer)
-        {
-            Budget?.Note(world.Tick);
-        }
-
         var probe = world.Probe;
         probe?.Enter(PartRequest);
         var requestId = DecisionIds.RequestId(world.Seed, world.Tick, inhabitant.Id, _counter);
@@ -1460,6 +1467,25 @@ public sealed partial class DecisionsSystem : IWorldSystem
             ? Shuffled(proposal(kind, inhabitant.Id, subject), OrderSeed(world.Seed, questionId))
             : BuildOptionsFor(kind, inhabitant, target, world.Tick, others, things, OrderSeed(world.Seed, questionId), out partners);
         probe?.Leave(PartRequestOptions);
+        if (options.Count == 0)
+        {
+            _passable.Clear();
+            probe?.Leave(PartRequest);
+            return null;
+        }
+
+        if (_sentTick != world.Tick)
+        {
+            _sentTick = world.Tick;
+            _sentInStep = 0;
+        }
+
+        _sentInStep++;
+        if (kind != NoticedPlayer)
+        {
+            Budget?.Note(world.Tick);
+        }
+
         probe?.Enter(PartRequestBuild);
         var request = BuildRequest(world, inhabitant, requestId, options, others, things, partners);
         if (kind == BuildStuck)
@@ -1549,6 +1575,12 @@ public sealed partial class DecisionsSystem : IWorldSystem
         }
 
         var resent = Send(world, _inhabitants.Get(question.InhabitantId), question.Id, question.Kind, question.Subject, target);
+        if (resent is null)
+        {
+            Close(world, question, "question_failed", Lapsed); // A3121: no option left
+            return;
+        }
+
         SetOpen(resent with { AskedTick = question.AskedTick });
     }
 
@@ -1570,6 +1602,11 @@ public sealed partial class DecisionsSystem : IWorldSystem
         var questionId = string.Create(CultureInfo.InvariantCulture, $"q-{_counter:000000}");
         var inhabitant = _inhabitants.Get(inhabitantId);
         var question = Send(world, inhabitant, questionId, BuildStuck, typeId, null);
+        if (question is null)
+        {
+            return false; // A3121: no option left
+        }
+
         AddOpen(question);
         _inhabitants.Report(new WorldEvent("question_opened", world.Tick, inhabitant.Id, null, question.Id));
         return true;
@@ -1592,6 +1629,11 @@ public sealed partial class DecisionsSystem : IWorldSystem
         _counter++;
         var questionId = string.Create(CultureInfo.InvariantCulture, $"q-{_counter:000000}");
         var question = Send(world, _inhabitants.Get(inhabitantId), questionId, BuildSite, typeId, null);
+        if (question is null)
+        {
+            return false; // A3121: no option left
+        }
+
         AddOpen(question);
         _inhabitants.Report(new WorldEvent("question_opened", world.Tick, inhabitantId, null, question.Id));
         return true;
@@ -1620,6 +1662,11 @@ public sealed partial class DecisionsSystem : IWorldSystem
         _counter++;
         var questionId = string.Create(CultureInfo.InvariantCulture, $"q-{_counter:000000}");
         var question = Send(world, _inhabitants.Get(askedId), questionId, kind, proposerId, null);
+        if (question is null)
+        {
+            return false; // A3121: no option left
+        }
+
         AddOpen(question);
         _inhabitants.Report(new WorldEvent("question_opened", world.Tick, askedId, null, question.Id));
         return true;
@@ -2061,6 +2108,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
             .OrderBy(a => a.Distance).ThenBy(a => a.Animal.Id, StringComparer.Ordinal).Take(MaxAnimals)
             .Select(a => new PerceivedAnimal
             {
+                Id = a.Animal.Id, // A3121: an option aimed at an animal names it as its target
                 Species = a.Animal.Species,
                 DistanceM = Math.Round(a.Distance / round, MidpointRounding.AwayFromZero) * round,
                 Direction = DirectionOf(inhabitant.Position, a.Animal.At),

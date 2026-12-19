@@ -3,9 +3,59 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from enum import StrEnum
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+
+class Shape(StrEnum):
+    box = 'box'
+    ball = 'ball'
+    cylinder = 'cylinder'
+    cone = 'cone'
+
+
+type SizeMItem = Annotated[float, Field(..., gt=0.0, le=5.0)]
+
+
+type AtMItem = Annotated[float, Field(..., ge=-5.0, le=5.0)]
+
+
+type TurnDegItem = Annotated[float, Field(..., ge=-180.0, le=180.0)]
+
+
+class CreaturePart(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    shape: Shape = Field(
+        ...,
+        description='box; ball (a low-poly sphere); cylinder; cone (its tip up before turning).',
+    )
+    size_m: list[SizeMItem] = Field(
+        ...,
+        description='Width (x), height (y) and depth (z) in metres; a ball, cylinder or cone is stretched to them.',
+        max_length=3,
+        min_length=3,
+    )
+    at_m: list[AtMItem] = Field(
+        ...,
+        description='Centre of the piece in metres (x left side, y up from the ground, z towards the nose).',
+        max_length=3,
+        min_length=3,
+    )
+    turn_deg: list[TurnDegItem] | None = Field(
+        None,
+        description='Turn about x, y and z in degrees, in that order (absent: none); a positive x turn tips the top towards the nose.',
+        max_length=3,
+        min_length=3,
+    )
+    color: str | None = Field(
+        None,
+        description="Colour of the piece (#rrggbb); absent: the species' colour.",
+        pattern='^#[0-9a-fA-F]{6}$',
+    )
 
 
 class CreatureLook(BaseModel):
@@ -36,6 +86,16 @@ class CreatureLook(BaseModel):
     young_scale: float = Field(
         ..., description='Size of a young animal against a grown one.', gt=0.0, le=1.0
     )
+    parts: list[CreaturePart] | None = Field(
+        None,
+        description='A2806 PR4: the pieces the animal is drawn from, in metres at full size (x to its left side, y up from the ground, z towards its nose); absent: a plain body with a head.',
+        max_length=24,
+        min_length=1,
+    )
+    kept_mark: CreaturePart | None = Field(
+        None,
+        description='A2806 PR4: the band a kept animal wears while an inhabitant keeps it (kept_by in the core) - calm and always readable, never a floating symbol (the heart is the feeling of affection, B2541). Needs a colour.',
+    )
 
 
 class LookCreatures(BaseModel):
@@ -63,5 +123,11 @@ class LookCreatures(BaseModel):
         description='Seconds it takes when it moves away from an inhabitant (quicker).',
         gt=0.0,
         le=10.0,
+    )
+    outline_width_m: float = Field(
+        ...,
+        description='Width of the ink outline around animals drawn from parts, in metres (0: none).',
+        ge=0.0,
+        le=0.1,
     )
     species: list[CreatureLook] = Field(..., max_length=32)

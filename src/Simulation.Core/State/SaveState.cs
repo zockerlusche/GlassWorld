@@ -10,7 +10,7 @@ namespace GlassWorld.Simulation.State;
 public sealed record SavedRegion(int Index, int OffsetX, int OffsetZ, long Tick, byte[] Data);
 
 /// <summary>A belief as saved.</summary>
-public sealed record SavedBelief(string TypeId, string PropertyId, bool Value, double Confidence, string Source = KnowledgeSources.Experienced, string? ToldBy = null, long Tick = 0);
+public sealed record SavedBelief(string TypeId, string PropertyId, bool Value, double Confidence, string Source = KnowledgeSources.Experienced, string? ToldBy = null, long Tick = 0, int? Depth = null);
 
 /// <summary>A remembered place as saved (TL #19921).</summary>
 public sealed record SavedPlace(string ObjectId, string TypeId, Position Position, long Tick);
@@ -228,6 +228,9 @@ public sealed record SaveState(
     /// <summary>A1343 8c: the daily census (statistics tab); null or empty = none yet.</summary>
     public IReadOnlyList<Inhabitants.CensusDay>? Census { get; init; }
 
+    /// <summary>A1391 PR5: knowledge lost by deaths since the last census day (null = none).</summary>
+    public int? CensusLostToday { get; init; }
+
     /// <summary>How wet the inhabitants are (B5-11); null = nobody.</summary>
     public IReadOnlyList<Inhabitants.WetInhabitant>? Wet { get; init; }
 
@@ -285,7 +288,7 @@ public static class StateCodec
                 i.NeglectTicks,
                 i.Activity,
                 i.Planned,
-                [.. i.Beliefs.All.Select(b => new SavedBelief(b.TypeId, b.PropertyId, b.Belief.Value, b.Belief.Confidence, b.Belief.Source, b.Belief.ToldBy, b.Belief.Tick))],
+                [.. i.Beliefs.All.Select(b => new SavedBelief(b.TypeId, b.PropertyId, b.Belief.Value, b.Belief.Confidence, b.Belief.Source, b.Belief.ToldBy, b.Belief.Tick, b.Belief.Depth > 0 ? b.Belief.Depth : null))],
                 i.Appearance,
                 [.. i.Relationships.All.Select(r => new SavedRelation(r.Other, r.Relation.Affection, r.Relation.Trust, r.Relation.Respect))],
                 i.SearchSince.Count > 0 ? new Dictionary<string, long>(i.SearchSince, StringComparer.Ordinal) : null,
@@ -352,6 +355,7 @@ public static class StateCodec
             Wet = host.Body is { HasState: true } body ? body.Capture() : null,
             Activities = host.Activities is { HasState: true } activities ? activities.Capture() : null,
             Census = host.Census is { Days.Count: > 0 } census ? census.Capture() : null,
+            CensusLostToday = host.Census is { LostToday: > 0 } lost ? lost.LostToday : null,
             Stores = host.Stores is { HasState: true } stores ? stores.Capture() : null,
             Conditions = host.Conditions is { HasState: true } conditions ? conditions.Capture() : null,
             Pain = host.Pain is { HasState: true } pain ? pain.Capture() : null,
@@ -438,7 +442,7 @@ public static class StateCodec
 
             foreach (var belief in saved.Beliefs)
             {
-                inhabitant.Beliefs.Set(belief.TypeId, belief.PropertyId, belief.Value, belief.Confidence, belief.Source, belief.ToldBy, belief.Tick);
+                inhabitant.Beliefs.Set(belief.TypeId, belief.PropertyId, belief.Value, belief.Confidence, belief.Source, belief.ToldBy, belief.Tick, belief.Depth ?? 0);
             }
 
             foreach (var relation in saved.Relations ?? [])
@@ -566,7 +570,7 @@ public static class StateCodec
         host.Digging?.Restore(state.Dug);
         host.Body?.Restore(state.Wet);
         host.Activities?.Restore(state.Activities);
-        host.Census?.Restore(state.Census);
+        host.Census?.Restore(state.Census, state.CensusLostToday ?? 0);
         host.Stores?.Restore(state.Stores);
         host.Conditions?.Restore(state.Conditions);
         host.Pain?.Restore(state.Pain);

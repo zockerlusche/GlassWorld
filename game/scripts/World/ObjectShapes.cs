@@ -303,6 +303,28 @@ public static class ObjectShapes
         }
     }
 
+    /// <summary>
+    /// A2806 PR4: one mesh from free pieces, each with its own colour (an animal of look/creatures.json), carrying the outline
+    /// directions like every other shape, so the same ink hull draws around it.
+    /// </summary>
+    public static ArrayMesh BuildPieces(IReadOnlyList<(Mesh Mesh, Transform3D At, Color Color)> pieces, double outlineMitreLimit)
+    {
+        ArgumentNullException.ThrowIfNull(pieces);
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        tool.SetCustomFormat(0, SurfaceTool.CustomFormat.Rgba8Unorm);
+        tool.SetCustomFormat(1, SurfaceTool.CustomFormat.Rgba8Unorm);
+        tool.SetCustomFormat(2, SurfaceTool.CustomFormat.RgbFloat);
+        var parts = new Parts(tool, role => pieces[role].Color, _ => (new Color(0, 0, 0, 0), new Color(0, 0, 0, 0)), outlineMitreLimit);
+        for (var i = 0; i < pieces.Count; i++)
+        {
+            parts.Add(pieces[i].Mesh, pieces[i].At, new Color(i, 0, 0));
+        }
+
+        tool.Index();
+        return tool.Commit();
+    }
+
     private static SphereMesh Ball(float radius, int segments = 8, int rings = 4) =>
         new() { Radius = radius, Height = radius * 2, RadialSegments = segments, Rings = rings };
 

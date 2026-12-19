@@ -87,10 +87,20 @@ public sealed class UtilityBrain
                     throw new InvalidDataException($"Utility consideration for '{c.Action}': target_inhabitant needs target_property and novelty_curve null and no avoid_properties.");
                 }
 
+                if (c.TargetInhabitant.PassesOn == true && c.TargetInhabitant.NeedOfTarget is not null)
+                {
+                    throw new InvalidDataException($"Utility consideration for '{c.Action}': passes_on and need_of_target do not go together.");
+                }
+
                 if (inhabitantActions is not null && !inhabitantActions.Contains(c.Action))
                 {
                     throw new InvalidDataException($"Utility consideration for '{c.Action}': target_inhabitant needs an action aimed at inhabitants (vocabulary target inhabitant).");
                 }
+            }
+
+            if (c.ByRelation is { Count: > 0 } && c.TargetInhabitant is null)
+            {
+                throw new InvalidDataException($"Utility consideration for '{c.Action}': by_relation needs target_inhabitant.");
             }
 
             if (c.SearchAction is { } search)
@@ -268,6 +278,12 @@ public sealed class UtilityBrain
         /// </summary>
         public Func<string, string, double>? SearchFactor { get; set; }
 
+        /// <summary>
+        /// A1391 PR5 (B9 R20): whether the teller has something to pass on to the listener by the action (the knowledge
+        /// data's pass_on); null = nothing, so a consideration with passes_on offers nothing.
+        /// </summary>
+        public Func<Inhabitant, Inhabitant, string, bool>? HasToPass { get; set; }
+
         internal List<Candidate> Options { get; } = [];
 
         internal Dictionary<string, int> Types { get; } = new(StringComparer.Ordinal);
@@ -428,6 +444,13 @@ public sealed class UtilityBrain
                 continue;
             }
 
+            if (c.TargetInhabitant is { PassesOn: true } teaching)
+            {
+                // A1391 PR5 (B9 R20): teaching the young - only one it has something to tell, by its relation to them.
+                Taught(inhabitant, c, teaching, urgency, inSight ?? [], scratch.HasToPass, options);
+                continue;
+            }
+
             if (c.TargetInhabitant is not null)
             {
                 Company(inhabitant, c, urgency, inSight ?? [], givenUp, searching, options);
@@ -557,6 +580,57 @@ public sealed class UtilityBrain
                 options.Add(new Candidate(c.Action, other.Id, score));
             }
         }
+    }
+
+    // A1391 PR5: the action on every familiar, waking other in the stages it has something to pass on to - nearer and dearer
+    // (the data's relation curves) scores higher.
+    private void Taught(Inhabitant inhabitant, Consideration c, InhabitantTarget aimed, double urgency, IReadOnlyList<Inhabitant> inSight, Func<Inhabitant, Inhabitant, string, bool>? hasToPass, List<Candidate> options)
+    {
+        if (urgency <= 0 || _familiarity is not { } familiarity || hasToPass is null)
+        {
+            return;
+        }
+
+        foreach (var other in inSight)
+        {
+            if (ReferenceEquals(other, inhabitant) || familiarity.Asleep(other) || !familiarity.Familiar(inhabitant, other.Id)
+                || (aimed.Stages is { Count: > 0 } stages && (other.LifeStage is not { } stage || !stages.Contains(stage)))
+                || !hasToPass(inhabitant, other, c.Action))
+            {
+                continue;
+            }
+
+            var score = urgency * RelationFactor(inhabitant.Relationships.Get(other.Id, familiarity.Start), c) * DistanceFactor(inhabitant.Position, other.Position);
+            if (score > 0)
+            {
+                options.Add(new Candidate(c.Action, other.Id, score));
+            }
+        }
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<By_relation, Curve> RelationCurves = new();
+
+    /// <summary>A1391 PR5: the product of the data's curves over the inhabitant's relation to the other (absent = 1).</summary>
+    private static double RelationFactor(Relation relation, Consideration c)
+    {
+        if (c.ByRelation is not { Count: > 0 } curves)
+        {
+            return 1.0;
+        }
+
+        var factor = 1.0;
+        foreach (var entry in curves)
+        {
+            var value = entry.Value switch
+            {
+                By_relationValue.Trust => relation.Trust,
+                By_relationValue.Respect => relation.Respect,
+                _ => relation.Affection,
+            };
+            factor *= RelationCurves.GetValue(entry, e => new Curve(e.Curve)).At(Math.Clamp(value, 0, 1));
+        }
+
+        return factor;
     }
 
     /// <summary>

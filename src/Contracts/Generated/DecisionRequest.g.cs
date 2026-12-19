@@ -361,6 +361,13 @@ namespace GlassWorld.Contracts
     {
 
         /// <summary>
+        /// A3121 (TH138): the animal's id, like an object's - an option aimed at an animal (feed, collect) names it as its target. Data, not a word for the inhabitant. Absent in older requests.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("id")]
+        public string? Id { get; set; } = default!;
+
+        /// <summary>
         /// Species id (content/nature/creatures.json), like an object's type - data, not a word for the inhabitant.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("species")]

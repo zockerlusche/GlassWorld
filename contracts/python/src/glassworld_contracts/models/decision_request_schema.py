@@ -202,6 +202,12 @@ class PerceivedAnimal(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
+    id: str | None = Field(
+        None,
+        description="A3121 (TH138): the animal's id, like an object's - an option aimed at an animal (feed, collect) names it as its target. Data, not a word for the inhabitant. Absent in older requests.",
+        max_length=64,
+        pattern='^[a-z][a-z0-9_-]*$',
+    )
     species: str = Field(
         ...,
         description="Species id (content/nature/creatures.json), like an object's type - data, not a word for the inhabitant.",

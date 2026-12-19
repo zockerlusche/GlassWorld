@@ -24,7 +24,7 @@ public static class SaveGameStore
     public const string ContentFingerprintKey = "content_fingerprint";
 
     /// <summary>Schema version written by this code.</summary>
-    public const int SchemaVersion = 15;
+    public const int SchemaVersion = 16;
 
     private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
 
@@ -147,7 +147,12 @@ public static class SaveGameStore
         ALTER TABLE memory_events ADD COLUMN said TEXT;
         """,
 
-        // 15 (A1393, ADR-0010): the reached neighbour islands, each like the start island (IslandCodec blob with its format).
+        // 15 (A1391 PR5, B9 R20): a belief keeps how many generations it came down. Files from before have none (0).
+        """
+        ALTER TABLE beliefs ADD COLUMN depth INTEGER NOT NULL DEFAULT 0;
+        """,
+
+        // 16 (A1393, ADR-0010): the reached neighbour islands, each like the start island (IslandCodec blob with its format).
         // Files from before have none: nobody had crossed over.
         """
         CREATE TABLE IF NOT EXISTS regions(idx INTEGER PRIMARY KEY, offset_x INTEGER NOT NULL, offset_z INTEGER NOT NULL, tick INTEGER NOT NULL, data BLOB NOT NULL, format INTEGER NOT NULL);
@@ -732,6 +737,12 @@ public static class SaveGameStore
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("census", JsonSerializer.Serialize(s.Census, Json)));
         }
 
+        // A1391 PR5: knowledge lost by deaths since the last census day.
+        if (s.CensusLostToday is { } lostToday)
+        {
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("census_lost", lostToday.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
         if (s.Activities is { Count: > 0 })
         {
             // A2405: counting, life record and callings; no entry = nothing counted.
@@ -813,7 +824,7 @@ public static class SaveGameStore
                  i.Planned is null ? null : JsonSerializer.Serialize(i.Planned, Json)));
             foreach (var b in i.Beliefs)
             {
-                Insert(c, tx, "INSERT INTO beliefs VALUES($a,$b,$c,$d,$e,$f,$g,$h)", (i.Id, b.TypeId, b.PropertyId, b.Value ? 1 : 0, b.Confidence, b.Source, b.ToldBy, b.Tick));
+                Insert(c, tx, "INSERT INTO beliefs VALUES($a,$b,$c,$d,$e,$f,$g,$h,$i)", (i.Id, b.TypeId, b.PropertyId, b.Value ? 1 : 0, b.Confidence, b.Source, b.ToldBy, b.Tick, b.Depth ?? 0));
             }
 
             foreach (var r in i.Relations ?? [])
@@ -958,8 +969,8 @@ public static class SaveGameStore
     private static SaveState Read(SqliteConnection c)
     {
         var meta = Query(c, "SELECT key, value FROM meta", r => (r.GetString(0), r.GetString(1))).ToDictionary(x => x.Item1, x => x.Item2, StringComparer.Ordinal);
-        var beliefs = Query(c, "SELECT inhabitant, type, property, value, confidence, source, told_by, tick FROM beliefs ORDER BY inhabitant, type, property",
-                r => (Inhabitant: r.GetString(0), Belief: new SavedBelief(r.GetString(1), r.GetString(2), r.GetInt64(3) != 0, r.GetDouble(4), r.GetString(5), r.IsDBNull(6) ? null : r.GetString(6), r.GetInt64(7))))
+        var beliefs = Query(c, "SELECT inhabitant, type, property, value, confidence, source, told_by, tick, depth FROM beliefs ORDER BY inhabitant, type, property",
+                r => (Inhabitant: r.GetString(0), Belief: new SavedBelief(r.GetString(1), r.GetString(2), r.GetInt64(3) != 0, r.GetDouble(4), r.GetString(5), r.IsDBNull(6) ? null : r.GetString(6), r.GetInt64(7), r.GetInt32(8) > 0 ? r.GetInt32(8) : null)))
             .ToLookup(x => x.Inhabitant, x => x.Belief, StringComparer.Ordinal);
         var relations = Query(c, "SELECT inhabitant, other, affection, trust, respect FROM relationships ORDER BY inhabitant, other",
                 r => (Inhabitant: r.GetString(0), Relation: new SavedRelation(r.GetString(1), r.GetDouble(2), r.GetDouble(3), r.GetDouble(4))))
@@ -1108,6 +1119,7 @@ public static class SaveGameStore
             Pain = meta.TryGetValue("pain", out var pain) ? JsonSerializer.Deserialize<Simulation.Inhabitants.PainState>(pain, Json) : null,
             Activities = meta.TryGetValue("activities", out var activitiesJson) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.CountedLife>>(activitiesJson, Json) : null,
             Census = meta.TryGetValue("census", out var censusJson) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.CensusDay>>(censusJson, Json) : null,
+            CensusLostToday = meta.TryGetValue("census_lost", out var lostJson) ? int.Parse(lostJson, System.Globalization.CultureInfo.InvariantCulture) : null,
             Overuse = meta.TryGetValue("overuse", out var overuse) ? JsonSerializer.Deserialize<List<Map.OveruseCell>>(overuse, Json) : null,
             Climbed = meta.TryGetValue("climbed", out var climbed) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.UpInhabitant>>(climbed, Json) : null,
             Milestones = meta.TryGetValue("milestones", out var milestones) ? JsonSerializer.Deserialize<List<Simulation.Inventions.ReachedMilestone>>(milestones, Json) : null,

@@ -137,6 +137,12 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("font_px")]
         public int FontPx { get; set; } = default!;
 
+        /// <summary>
+        /// A3123: while the bubble shows, an open question's mark above the same head is hidden, so the two never lie over each other.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("hides_question_mark")]
+        public bool HidesQuestionMark { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
