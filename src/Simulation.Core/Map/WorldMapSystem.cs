@@ -734,6 +734,17 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
     /// <summary>A1393: the reached regions by index (empty until somebody reaches a neighbour island).</summary>
     public IReadOnlyCollection<ReachedRegion> Regions => _regions.Values;
 
+    /// <summary>
+    /// A1393 PR2a2 (GW3 #52278): what the presentation needs of the reached regions, by index in ascending order - where each grid
+    /// lies (its cell (0, 0) is the world cell (OffsetX, OffsetZ)), its size and when it was reached. Immutable; between the grids is
+    /// open sea (no grid, never covered).
+    /// </summary>
+    public IReadOnlyList<RegionView> RegionViews =>
+        [.. _regions.Values.Select(r => new RegionView(r.Region.Index, r.Region.OffsetX, r.Region.OffsetZ, r.Region.Island.Map.WidthCells, r.Region.Island.Map.DepthCells, r.Tick))];
+
+    /// <summary>A1393 PR2a2: a reached region as the presentation reads it (see <see cref="RegionViews"/>).</summary>
+    public sealed record RegionView(int Index, int OffsetX, int OffsetZ, int Width, int Depth, long ReachedTick);
+
     /// <summary>A1393: whether the neighbour island <paramref name="index"/> was reached.</summary>
     public bool Reached(int index) => _regions.ContainsKey(index);
 

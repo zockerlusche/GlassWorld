@@ -30,6 +30,7 @@ public sealed class RegionSightTests : IDisposable
         var host = World(7);
         var before = host.Inhabitants.All.Select(i => i.Id).ToHashSet(StringComparer.Ordinal);
         Assert.Null(host.Exploration!.Capture().Regions); // nobody has crossed: nothing of a region in the state
+        Assert.Empty(host.Snapshot().ExploredRegionVersions!);
         Assert.True(host.ReachRegion(host.Inhabitants.All.First().Id, 0));
         var startView = host.Exploration.Version;
         Assert.Equal(0, host.Exploration.RegionVersion(0));
@@ -42,6 +43,11 @@ public sealed class RegionSightTests : IDisposable
         var region = host.Map!.Regions.Single().Region;
         var where = host.Map.RegionAt(group[0].Position)!.Value;
         Assert.True(host.Exploration.HasSeenInRegion(group[0].Id, 0, where.X, where.Z));
+
+        // The presentation's view (GW3 #52278): one version per reached region, and where its grid lies.
+        Assert.Equal([host.Exploration.RegionVersion(0)], host.Snapshot().ExploredRegionVersions);
+        var view = host.Map.RegionViews.Single();
+        Assert.Equal((region.Index, region.OffsetX, region.OffsetZ, region.Island.Map.WidthCells), (view.Index, view.OffsetX, view.OffsetZ, view.Width));
 
         // The frontier lies on the region, where the walker can go.
         var frontier = host.Exploration.Frontier(group[0]);
@@ -71,5 +77,6 @@ public sealed class RegionSightTests : IDisposable
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
     }
 
-    private static SimulationHost World(ulong seed) => SimulationHost.CreateGeneratedWorld(ContentDirectory, seed, new MockDecisionPort(), "de", "start_island");
+    // Eight inhabitants: a population grown beyond its start island's land reaches new land (review GWTL #52275).
+    private static SimulationHost World(ulong seed) => SimulationHost.CreateGeneratedWorld(ContentDirectory, seed, new MockDecisionPort(), "de", "start_island", inhabitants: 8);
 }
