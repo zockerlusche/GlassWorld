@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://glassworld.local/contracts/v0/look-creatures.schema.json",
   "title": "LookCreatures",
-  "description": "Data file content/look/creatures.json (A2805 PR4): how the single animals of the core (content/nature/creatures.json) look - a simple body per species, gliding between the core's cell steps, fading in where one appears and out where one goes (B2536: never a visible death; an animal that goes simply fades away). Calm placeholders (B2466).",
+  "description": "Data file content/look/creatures.json (A2805 PR4): how the single animals of the core (content/nature/creatures.json) look - a simple body per species, gliding between the core's cell steps, fading in where one appears and out where one goes (B2536: never a visible death; an animal that goes simply fades away). A species with parts is drawn from simple low-poly pieces with the ink outline (A2806 PR4, TH144); one without keeps a plain body with a head. A kept animal wears its band (kept_mark). Calm placeholders (B2466, B2649).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10,6 +10,7 @@
     "fade_s",
     "move_s",
     "flee_move_s",
+    "outline_width_m",
     "species"
   ],
   "properties": {
@@ -33,6 +34,12 @@
       "type": "number",
       "exclusiveMinimum": 0,
       "maximum": 10
+    },
+    "outline_width_m": {
+      "description": "Width of the ink outline around animals drawn from parts, in metres (0: none).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 0.1
     },
     "species": {
       "type": "array",
@@ -87,6 +94,79 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "maximum": 1
+        },
+        "parts": {
+          "description": "A2806 PR4: the pieces the animal is drawn from, in metres at full size (x to its left side, y up from the ground, z towards its nose); absent: a plain body with a head.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 24,
+          "items": {
+            "$ref": "#/$defs/CreaturePart"
+          }
+        },
+        "kept_mark": {
+          "description": "A2806 PR4: the band a kept animal wears while an inhabitant keeps it (kept_by in the core) - calm and always readable, never a floating symbol (the heart is the feeling of affection, B2541). Needs a colour.",
+          "$ref": "#/$defs/CreaturePart"
+        }
+      }
+    },
+    "CreaturePart": {
+      "description": "One low-poly piece of an animal.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "shape",
+        "size_m",
+        "at_m"
+      ],
+      "properties": {
+        "shape": {
+          "description": "box; ball (a low-poly sphere); cylinder; cone (its tip up before turning).",
+          "type": "string",
+          "enum": [
+            "box",
+            "ball",
+            "cylinder",
+            "cone"
+          ]
+        },
+        "size_m": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Width (x), height (y) and depth (z) in metres; a ball, cylinder or cone is stretched to them.",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 5
+          }
+        },
+        "at_m": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Centre of the piece in metres (x left side, y up from the ground, z towards the nose).",
+          "items": {
+            "type": "number",
+            "minimum": -5,
+            "maximum": 5
+          }
+        },
+        "turn_deg": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Turn about x, y and z in degrees, in that order (absent: none); a positive x turn tips the top towards the nose.",
+          "items": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "color": {
+          "description": "Colour of the piece (#rrggbb); absent: the species' colour.",
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
         }
       }
     }

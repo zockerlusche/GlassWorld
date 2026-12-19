@@ -1491,7 +1491,7 @@ public sealed class SimulationHost
     /// <summary>A2805 PR4: copies of the single animals for the presentation (empty without any).</summary>
     private IReadOnlyList<CreatureSnapshot> CreatureSnapshots() => Creatures is not { } creatures || creatures.All.Count == 0
         ? []
-        : [.. creatures.All.Select(c => new CreatureSnapshot(c.Id, c.Species, creatures.PositionOf(c), c.Fleeing, GlassWorld.Simulation.Nature.CreatureSystem.AgeTicks(c, World.Tick) / World.Calendar.TicksPerDay))];
+        : [.. creatures.All.Select(c => new CreatureSnapshot(c.Id, c.Species, creatures.PositionOf(c), c.Fleeing, GlassWorld.Simulation.Nature.CreatureSystem.AgeTicks(c, World.Tick) / World.Calendar.TicksPerDay, c.KeptBy))];
 
     /// <summary>
     /// Cloud cover and exploring (B2-6 R14): the cells every inhabitant has seen and the player's view, the
