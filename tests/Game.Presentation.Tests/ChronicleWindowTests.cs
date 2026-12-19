@@ -69,6 +69,27 @@ public sealed class ChronicleWindowTests
     }
 
     [Fact]
+    public void TheChronicleIsWrittenForThePlayerOnlyWithAName()
+    {
+        // A2819 (TH145, B2535): the player's name from the settings heads the chronicle; without one the plain title stays.
+        Assert.Equal("Chronik – für Marcel", ChronicleExport.TitleFor("Chronik", " Marcel ", "Chronik – für {name}"));
+        Assert.Equal("Chronik", ChronicleExport.TitleFor("Chronik", null, "Chronik – für {name}"));
+        Assert.Equal("Chronik", ChronicleExport.TitleFor("Chronik", "   ", "Chronik – für {name}"));
+    }
+
+    [Fact]
+    public void ThePlayerNameIsEscapedInTheHtmlExport()
+    {
+        // The name comes freely from the settings: in the HTML it is text, never markup (GWTL #51944).
+        var book = Book(("invented", 5, "inh-000001"));
+        var title = ChronicleExport.TitleFor("Chronicle", "<b>Max</b> & Co", "Chronicle – for {name}");
+        var html = ChronicleExport.Html(book, title, "en", d => $"Day {d + 1}", _ => "Mara invented something");
+        Assert.Contains("<title>Chronicle – for &lt;b&gt;Max&lt;/b&gt; &amp; Co</title>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<b>Max</b>", html, StringComparison.Ordinal);
+        Assert.StartsWith("Chronicle – for <b>Max</b> & Co\n", ChronicleExport.Text(book, title, d => $"Day {d + 1}", _ => "x"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void FileNamesStayPlain()
     {
         var at = new DateTimeOffset(2026, 11, 9, 7, 5, 0, TimeSpan.Zero);

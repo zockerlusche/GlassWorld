@@ -347,6 +347,10 @@
       "text": "etwas Unbekanntes"
     },
     {
+      "key": "ui.chronicle.title_for",
+      "text": "Chronik – für {name}"
+    },
+    {
       "key": "ui.chronicle.title",
       "text": "Chronik"
     },
