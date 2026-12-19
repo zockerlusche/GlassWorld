@@ -123,6 +123,17 @@ public sealed class HttpSetupPortTests
         Assert.Null(answer.Problem);
         Assert.Equal([2L], answer.Items!.Items.Select(i => (long)i.Seq));
         var skipped = Assert.Single(answer.Skipped!);
-        Assert.StartsWith("item 3 (review):", skipped, StringComparison.Ordinal);
+        Assert.StartsWith("item 3 (\"review\"):", skipped, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("nicht json")]
+    [InlineData("{\"contract_version\": \"0.2\", \"session\": \"a\", \"session\": \"b\", \"phase\": \"night\", \"items\": []}")]
+    public void ABrokenPageIsReportedAndNeverThrows(string body)
+    {
+        // Review GWTL #51781: not JSON, or a key twice (System.Text.Json refuses what the validator lets through).
+        var answer = HttpSetupPort.Salvage(body, ["broken"]);
+        Assert.Null(answer.Items);
+        Assert.StartsWith("invalid night items:", answer.Problem, StringComparison.Ordinal);
     }
 }

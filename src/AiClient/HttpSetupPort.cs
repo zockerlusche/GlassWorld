@@ -121,34 +121,49 @@ public sealed class HttpSetupPort : IDisposable
     internal static NightItemsAnswer Salvage(string body, IReadOnlyList<string> pageProblems)
     {
         ArgumentNullException.ThrowIfNull(pageProblems);
-        if (System.Text.Json.Nodes.JsonNode.Parse(body) is not System.Text.Json.Nodes.JsonObject page || page["items"] is not System.Text.Json.Nodes.JsonArray items)
+        var broken = new NightItemsAnswer(null, "invalid night items: " + string.Join("; ", pageProblems.Take(3)));
+        try
         {
-            return new NightItemsAnswer(null, "invalid night items: " + string.Join("; ", pageProblems.Take(3)));
-        }
+            if (System.Text.Json.Nodes.JsonNode.Parse(body) is not System.Text.Json.Nodes.JsonObject page || page["items"] is not System.Text.Json.Nodes.JsonArray items)
+            {
+                return broken;
+            }
 
-        var kept = new System.Text.Json.Nodes.JsonArray();
-        var skipped = new List<string>();
-        foreach (var item in items.ToList())
+            // One page without items as the template, so each item is checked alone without cloning the whole page each
+            // time (review GWTL #51781: up to 512 items on the game thread).
+            var template = page.DeepClone().AsObject();
+            template.Remove("items");
+            var kept = new System.Text.Json.Nodes.JsonArray();
+            var skipped = new List<string>();
+            foreach (var item in items.ToList())
+            {
+                var single = template.DeepClone().AsObject();
+                single["items"] = new System.Text.Json.Nodes.JsonArray(item?.DeepClone());
+                var itemProblems = ContractValidator.Validate("night-items", single.ToJsonString());
+                if (itemProblems.Count == 0)
+                {
+                    kept.Add(item?.DeepClone());
+                }
+                else
+                {
+                    // As raw JSON: an invalid item may carry a seq or kind that is no number or string.
+                    skipped.Add($"item {item?["seq"]?.ToJsonString() ?? "?"} ({item?["kind"]?.ToJsonString() ?? "?"}): {string.Join("; ", itemProblems.Take(2))}");
+                }
+            }
+
+            page["items"] = kept;
+            var rest = page.ToJsonString();
+            var left = ContractValidator.Validate("night-items", rest);
+            return left.Count > 0
+                ? new NightItemsAnswer(null, "invalid night items: " + string.Join("; ", left.Take(3)), skipped)
+                : new NightItemsAnswer(ContractSerializer.Deserialize<NightItems>(rest), null, skipped);
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or ArgumentException or InvalidOperationException)
         {
-            var single = page.DeepClone().AsObject();
-            single["items"] = new System.Text.Json.Nodes.JsonArray(item?.DeepClone());
-            var itemProblems = ContractValidator.Validate("night-items", single.ToJsonString());
-            if (itemProblems.Count == 0)
-            {
-                kept.Add(item?.DeepClone());
-            }
-            else
-            {
-                skipped.Add($"item {item?["seq"]?.ToJsonString() ?? "?"} ({item?["kind"]?.GetValue<string>() ?? "?"}): {string.Join("; ", itemProblems.Take(2))}");
-            }
+            // Not JSON at all, or a key twice (System.Text.Json refuses what the validator let through): never throws
+            // (NightItemsAsync promises it, and the scene asks from an async void).
+            return broken;
         }
-
-        page["items"] = kept;
-        var rest = page.ToJsonString();
-        var left = ContractValidator.Validate("night-items", rest);
-        return left.Count > 0
-            ? new NightItemsAnswer(null, "invalid night items: " + string.Join("; ", left.Take(3)), skipped)
-            : new NightItemsAnswer(ContractSerializer.Deserialize<NightItems>(rest), null, skipped);
     }
 
     /// <summary>Asks for a diagnostics report; never throws for service problems.</summary>
