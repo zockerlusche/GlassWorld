@@ -22,6 +22,18 @@ class Census(BaseModel):
     )
 
 
+class NewLand(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    area_per_inhabitant_cells: int = Field(
+        ...,
+        description='Cells of new land per living inhabitant. Placeholder (TL).',
+        ge=1,
+        le=1000000,
+    )
+
+
 class PopulationSettings(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -44,4 +56,8 @@ class PopulationSettings(BaseModel):
     census: Census | None = Field(
         None,
         description='A1343 8c (D957 section 8): the daily census the statistics tab draws - one entry per game day (population, will to live, knowledge, inventions), the last days_kept days. Omitted = no census.',
+    )
+    new_land: NewLand | None = Field(
+        None,
+        description='A1393 (B9 R22, ADR-0010): how much new land the population may reach - a neighbour island is revealed only while the cells of all reached regions, the new one included, stay within the population times area_per_inhabitant_cells. Omitted = no limit by population.',
     )

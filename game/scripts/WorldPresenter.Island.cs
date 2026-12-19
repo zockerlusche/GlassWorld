@@ -441,6 +441,18 @@ public partial class WorldPresenter
         return true;
     }
 
+    /// <summary>Check runs only (A3125): every animal species standing in a row instead of the core's animals (null: back). False without animals.</summary>
+    public bool CreatureLineup(IReadOnlyList<GlassWorld.Simulation.View.CreatureSnapshot>? lineup)
+    {
+        if (_creatureView is null)
+        {
+            return false;
+        }
+
+        _creatureView.Lineup(lineup);
+        return true;
+    }
+
     /// <summary>Check runs (A1542): hands an event straight to one figure's expression layer (presentation only); the shown expression's id, else null.</summary>
     public string? ExpressFor(string inhabitantId, string kind, string? detail) =>
         _islandFigures.TryGetValue(inhabitantId, out var figure) ? figure.Express(kind, detail)?.Id : null;
