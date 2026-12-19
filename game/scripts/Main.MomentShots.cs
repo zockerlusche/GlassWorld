@@ -64,6 +64,7 @@ public partial class Main
                     await Frames(1);
                 }
 
+                LogPeople(host, moment);
                 var taken = moment.Subject switch
                 {
                     MomentShotSubject.Gift => await GiftMomentAsync(host, moment),
@@ -353,6 +354,25 @@ public partial class Main
         }
 
         return (x - (length / 2), z + 3);
+    }
+
+    /// <summary>
+    /// A3128 (finding D4512: an inhabitant lying see-through over a bush): before each moment, where every inhabitant is,
+    /// what it does, how high the drawn ground is under it, and the three nearest objects with their distance - so a
+    /// picture's oddity can be traced to the core's state.
+    /// </summary>
+    private void LogPeople(SimulationHost host, MomentShot moment)
+    {
+        var objects = host.Objects.All.ToList();
+        foreach (var i in host.Inhabitants.All.OrderBy(i => i.Id, StringComparer.Ordinal))
+        {
+            var near = objects
+                .Select(o => (o.TypeId, Apart: Math.Sqrt(Math.Pow(o.Position.X - i.Position.X, 2) + Math.Pow(o.Position.Z - i.Position.Z, 2))))
+                .OrderBy(o => o.Apart)
+                .Take(3)
+                .Select(o => System.FormattableString.Invariant($"{o.TypeId}@{o.Apart:0.00}"));
+            GD.Print(System.FormattableString.Invariant($"MOMENT_PEOPLE {moment.Id} who={i.Id} x={i.Position.X:0.00} z={i.Position.Z:0.00} ground_m={_world!.GroundHeight(i.Position.X, i.Position.Z):0.00} action={i.Activity?.Action ?? "-"} target={i.Activity?.TargetId ?? "-"} near={string.Join(',', near)}"));
+        }
     }
 
     /// <summary>A1383: the animal nearest to an inhabitant, by day.</summary>
