@@ -1,0 +1,12 @@
+{
+  "contract_version": "0.2",
+  "felt_condition": "pain",
+  "decay_per_hour": 0.1,
+  "ends_below": 0.01,
+  "careful": { "factor": 0.5, "hours": 24 },
+  "others_health_floor_permille": 500,
+  "by_event": [
+    { "event": "bumped_by_animal", "strength": 0.3, "place": "leg", "by_other": true, "moods": { "anger": 0.05 } },
+    { "event": "slipped", "strength": 0.1, "place": "hand" }
+  ]
+}

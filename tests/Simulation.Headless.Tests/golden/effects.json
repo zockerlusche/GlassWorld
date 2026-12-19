@@ -26,6 +26,7 @@
     { "system": "aging", "kind": "request", "path": "inhabitant.life_stage" },
     { "system": "life_end", "kind": "reader", "file": "src/Simulation.Core/Inhabitants/LifeEndSystem.cs", "text": "_inhabitants.RemoveDeceased(who.Id)" },
     { "system": "conditions", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "decisions.FeltOf = felt.Felt" },
+    { "system": "pain", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "inhabitants.CarefulFactor = hurts.CarefulFactor" },
     { "system": "durability", "kind": "reader", "file": "src/Simulation.Core/Objects/DurabilitySystem.cs", "text": "_objects.Remove(thing.Id)" },
     { "system": "milestones", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "TechLevel" },
     { "system": "chronicle", "kind": "job", "id": "chronicle" },

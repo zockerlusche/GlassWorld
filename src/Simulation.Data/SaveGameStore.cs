@@ -708,6 +708,12 @@ public static class SaveGameStore
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("conditions", JsonSerializer.Serialize(s.Conditions, Json)));
         }
 
+        // A1392 PR4: pains and care after a pain.
+        if (s.Pain is not null)
+        {
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("pain", JsonSerializer.Serialize(s.Pain, Json)));
+        }
+
         if (s.Census is { Count: > 0 })
         {
             // A1343 8c: the daily census; no entry = none yet.
@@ -1085,6 +1091,7 @@ public static class SaveGameStore
             Wet = meta.TryGetValue("wet", out var wet) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.WetInhabitant>>(wet, Json) : null,
             Stores = meta.TryGetValue("stores", out var stores) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.StoredBody>>(stores, Json) : null,
             Conditions = meta.TryGetValue("conditions", out var conditions) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.HeldCondition>>(conditions, Json) : null,
+            Pain = meta.TryGetValue("pain", out var pain) ? JsonSerializer.Deserialize<Simulation.Inhabitants.PainState>(pain, Json) : null,
             Activities = meta.TryGetValue("activities", out var activitiesJson) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.CountedLife>>(activitiesJson, Json) : null,
             Census = meta.TryGetValue("census", out var censusJson) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.CensusDay>>(censusJson, Json) : null,
             Overuse = meta.TryGetValue("overuse", out var overuse) ? JsonSerializer.Deserialize<List<Map.OveruseCell>>(overuse, Json) : null,

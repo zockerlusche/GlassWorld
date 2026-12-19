@@ -3367,6 +3367,34 @@
       "text": "Moving away"
     },
     {
+      "key": "vocab.body_part.head",
+      "text": "Head"
+    },
+    {
+      "key": "vocab.body_part.arm",
+      "text": "Arm"
+    },
+    {
+      "key": "vocab.body_part.hand",
+      "text": "Hand"
+    },
+    {
+      "key": "vocab.body_part.leg",
+      "text": "Leg"
+    },
+    {
+      "key": "vocab.body_part.foot",
+      "text": "Foot"
+    },
+    {
+      "key": "vocab.body_part.back",
+      "text": "Back"
+    },
+    {
+      "key": "vocab.body_part.belly",
+      "text": "Belly"
+    },
+    {
       "key": "vocab.vital.air",
       "text": "Air"
     },
@@ -3385,6 +3413,10 @@
     {
       "key": "vocab.condition.bruised",
       "text": "Bruise"
+    },
+    {
+      "key": "vocab.condition.pain",
+      "text": "Pain"
     },
     {
       "key": "ui.toast.look",
@@ -5009,6 +5041,14 @@
     {
       "key": "vocab.event.bumped_by_animal",
       "text": "Bumped by an animal"
+    },
+    {
+      "key": "vocab.event.pain_felt",
+      "text": "Ouch - something hurts"
+    },
+    {
+      "key": "vocab.event.pain_eased",
+      "text": "Does not hurt any more"
     },
     {
       "key": "vocab.object.pit",

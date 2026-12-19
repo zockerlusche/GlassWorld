@@ -473,6 +473,14 @@
     {
       "id": "bumped_by_animal",
       "description": "A rough wild animal pushed against the inhabitant (A2805): target = the animal, target type = its species. It hurts a little, never badly."
+    },
+    {
+      "id": "pain_felt",
+      "description": "A1392 PR4 (R14): it hurts - inhabitant = who, target = the cause (another, an animal, a thing) or none, detail = the place (body_part). Comic, never blood."
+    },
+    {
+      "id": "pain_eased",
+      "description": "A1392 PR4 (R14): a pain has eased away - inhabitant = who felt it, detail = the place."
     }
   ]
 }
