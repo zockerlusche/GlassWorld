@@ -1146,8 +1146,8 @@ public sealed class ContentSet
     }
 
     /// <summary>
-    /// A1392: the death rule (content/life/death.json), if the file exists - its stages and remains actions are in the
-    /// vocabulary, and a remains action takes a thing as target (it is done at a body or a grave).
+    /// A1392: the death rule (content/life/death.json), if the file exists - its stages, remains actions and grief mood are in
+    /// the vocabulary, and a remains action takes a thing as target (it is done at a body or a grave).
     /// </summary>
     private static LifeDeath? LoadDeath(string contentDirectory, Dictionary<VocabularyKind, Vocabulary> vocabularies)
     {
@@ -1164,6 +1164,7 @@ public sealed class ContentSet
             : [];
         var problems = death.NeverStages.Where(s => !stages.Contains(s)).Select(s => $"unknown life stage '{s}'")
             .Concat((death.RemainsActions is { } r ? r.Body.Concat(r.Grave) : []).Where(a => !objectActions.Contains(a)).Select(a => $"remains action '{a}' is no action on a thing"))
+            .Concat(death.Grief is { } grief && !Ids(vocabularies, VocabularyKind.Mood).Contains(grief.Mood) ? [$"grief mood '{grief.Mood}' is no mood"] : [])
             .ToList();
         if (problems.Count > 0)
         {

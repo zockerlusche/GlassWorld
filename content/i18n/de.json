@@ -2587,6 +2587,14 @@
       "text": "Name gelernt"
     },
     {
+      "key": "vocab.event.grief_began",
+      "text": "Trauer begonnen"
+    },
+    {
+      "key": "vocab.event.grief_eased",
+      "text": "Trauer gelindert"
+    },
+    {
       "key": "vocab.event.woke_none",
       "text": "Weckversuch ohne Antwort"
     },
