@@ -211,10 +211,25 @@ public partial class Main
             }
 
             var at = (Time.GetTicksMsec() - began) / 1000.0;
-            taken += await MomentPictureAsync(moment, System.FormattableString.Invariant($"{at:0.0}s_{hurt.Place}"), System.FormattableString.Invariant($"who={who.Id} place={hurt.Place} after_s={at:0.0} action={who.Activity?.Action} ouch={(_world.FindChild(who.Id, true, false) as GlassWorld.Game.World.FigureView)?.OuchShown} stars={(_world.FindChild(who.Id, true, false) as GlassWorld.Game.World.FigureView)?.PainShown.Stars.Count}"), i + 1);
+            var figure = _world.FindChild(who.Id, true, false) as GlassWorld.Game.World.FigureView;
+            taken += await MomentPictureAsync(moment, System.FormattableString.Invariant($"{at:0.0}s_{hurt.Place}"), System.FormattableString.Invariant($"who={who.Id} place={hurt.Place} after_s={at:0.0} action={who.Activity?.Action} ouch={figure?.OuchShown} {OuchOnScreen(figure)} stars={figure?.PainShown.Stars.Count}"), i + 1);
         }
 
         return taken;
+    }
+
+    /// <summary>Where the ouch label is on the screen, its text and colour - to tell a missing bubble from a hidden one (L10749).</summary>
+    private string OuchOnScreen(GlassWorld.Game.World.FigureView? figure)
+    {
+        if (figure?.FindChild("Ouch", true, false) is not Label3D label || GetViewport().GetCamera3D() is not { } camera)
+        {
+            return "ouch_label=none";
+        }
+
+        var at = label.GlobalPosition;
+        var px = camera.UnprojectPosition(at);
+        return System.FormattableString.Invariant(
+            $"ouch_text='{label.Text}' ouch_px=({px.X:0},{px.Y:0}) behind={camera.IsPositionBehind(at)} visible_tree={label.IsVisibleInTree()} alpha={label.Modulate.A:0.00} font={label.FontSize} pixel={label.PixelSize:0.0000} scale={label.GlobalTransform.Basis.Scale.Y:0.000} layers={label.Layers} cull={camera.CullMask}");
     }
 
     /// <summary>The single animal nearest to an inhabitant (of the moment's species), with that inhabitant - or null.</summary>
@@ -316,6 +331,9 @@ public partial class Main
         var now = kept;
         var at = creatures.PositionOf(now);
         var (startAt, startApart) = (at, Apart(at, who.Position));
+        // The animal follows one cell per wander step (L10749: 2.6 m in 30 s at normal speed) - the world runs at its
+        // fastest offered speed (the run's fast) until the animal is near, then back to normal for the picture.
+        _world!.Speed = fast;
         while ((Time.GetTicksMsec() - followed) / 1000.0 < (moment.WaitS ?? 1) && Apart(at, who.Position) > 4)
         {
             now = creatures.Find(kept.Id) ?? now;
@@ -324,7 +342,8 @@ public partial class Main
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
 
-        GD.Print(System.FormattableString.Invariant($"MOMENT_FOLLOW {moment.Id} animal_moved_m={Apart(startAt, at):0.0} apart_start_m={startApart:0.0} apart_end_m={Apart(at, who.Position):0.0} who_action={who.Activity?.Action} kept_by={now.KeptBy ?? "-"}"));
+        _world.Speed = 1;
+        GD.Print(System.FormattableString.Invariant($"MOMENT_FOLLOW {moment.Id} animal_moved_m={Apart(startAt, at):0.0} apart_start_m={startApart:0.0} apart_end_m={Apart(at, who.Position):0.0} who_action={who.Activity?.Action} kept_by={now.KeptBy ?? "-"} speed={fast} hour={_world!.Host!.World.Calendar.At(_world.Host.World.Tick).Hour}"));
         Aim((at.X + who.Position.X) / 2, (at.Z + who.Position.Z) / 2, moment);
         await Frames(10);
         return await MomentPictureAsync(moment, $"{now.Species}_{(now.KeptBy is null ? "fed" : "kept")}", System.FormattableString.Invariant($"animal={now.Id} species={now.Species} kept_by={now.KeptBy ?? "-"} trust={creatures.TrustOf(who.Id, now.Species)} apart_m={Apart(at, who.Position):0.0}"));
