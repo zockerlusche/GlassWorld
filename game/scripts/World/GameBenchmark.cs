@@ -122,10 +122,12 @@ public partial class GameBenchmark : Node
             screen.ShowCardForShots(inhabitant.Id, expand: false);
         }
 
+        // The island explored as the data say (A1559, review GW3 #52343): the heavy case, as in the island benchmark.
+        var revealed = data.RevealedPermille is { } share ? world.RevealShare(share) : null;
         var rows = new WorldFeed(world.Host, () => Crowd.At(0)).Inhabitants();
         _csv = Path.GetFullPath(Arg("--benchmark")!);
         _shot = Arg("--bench-shot") is { } picture ? Path.GetFullPath(picture) : null;
-        GD.Print(string.Create(CultureInfo.InvariantCulture, $"BENCH_START seed={world.Host.World.Seed} scenario=start sound=game placed=0 quality={quality} passes={string.Join(",", _schedule.Passes.Select(p => p.Id))} warmup_s={_schedule.WarmupS} duration_s={_schedule.DurationS} figures={rows.Count} revealed_permille=none size={Size()} csv={_csv} screen=on questions={(data.Crowd.OpenQuestions == true ? "on" : "off")} rows={rows.Count} marks={rows.Count(r => r.PuzzlingQuestions > 0)}"));
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"BENCH_START seed={world.Host.World.Seed} scenario=start sound=game placed=0 quality={quality} passes={string.Join(",", _schedule.Passes.Select(p => p.Id))} warmup_s={_schedule.WarmupS} duration_s={_schedule.DurationS} figures={rows.Count} revealed_permille={(revealed is { } seen ? seen.ToString(CultureInfo.InvariantCulture) : "none")} size={Size()} csv={_csv} screen=on questions={(data.Crowd.OpenQuestions == true ? "on" : "off")} rows={rows.Count} marks={rows.Count(r => r.PuzzlingQuestions > 0)}"));
         _driver = string.Join(' ', OS.GetVideoAdapterDriverInfo());
         var beside = Path.Combine(Path.GetDirectoryName(OS.GetExecutablePath()) ?? string.Empty, "build.txt");
         _build = OS.HasFeature("editor") || !File.Exists(beside) ? "dev" : File.ReadAllText(beside);

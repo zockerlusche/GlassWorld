@@ -50,7 +50,7 @@ public partial class Main
         }
 
         AddChild(driver);
-        driver.Setup(data, _world, _screen, args, WorldPresenter.QualityChoice ?? "default");
+        driver.Setup(data, _world, _screen, args, _world.QualityLevel ?? "?");
     }
 
 }

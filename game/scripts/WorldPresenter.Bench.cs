@@ -29,10 +29,28 @@ public partial class WorldPresenter
         return Bystanders is { } more ? snapshot with { Inhabitants = [.. snapshot.Inhabitants, .. more()] } : snapshot;
     }
 
+    /// <summary>Benchmark only: the id of the quality level the island renders with (null before it was read).</summary>
+    public string? QualityLevel => _quality?.Level.Id;
+
     /// <summary>Benchmark only: whether a spot is dry ground of the island (inside the map, above the sea).</summary>
     public bool OnLand(double x, double z) =>
         Mode == WorldLookMode.Island && _host?.Map is { } map && x > 0 && z > 0
         && x < map.Map.WidthCells * _cellM && z < map.Map.DepthCells * _cellM && GroundHeight(x, z) > _seaLevelM;
+
+    /// <summary>
+    /// Benchmark only (A1559, review GW3 #52343): shows at least this share of the land as seen, as the island benchmark
+    /// does, and returns the share the cover really shows (permille), or null without a cloud cover.
+    /// </summary>
+    public int? RevealShare(int permille)
+    {
+        if (_cover is null)
+        {
+            return null;
+        }
+
+        _cover.ShowShare(permille);
+        return (int)(_cover.Map.SeenShare * 1000);
+    }
 
     /// <summary>
     /// Benchmark only: shows a pass's look at once and keeps it - the day phase instead of the clock, the season, the
