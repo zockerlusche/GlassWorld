@@ -625,22 +625,38 @@ public partial class GameScreen
         corner.Position = new Vector2(area.X - margin - corner.Size.X, margin);
         var below = margin + corner.Size.Y + gap;
 
-        var frame = portraits.GetThemeStylebox("panel") is { } box ? box.GetContentMargin(Side.Top) + box.GetContentMargin(Side.Bottom) : 0;
-        var listHeight = Math.Min(portraits.ContentHeight + frame, (area.Y - (2 * margin)) * (float)zones.PortraitListHeightShare);
-        portraits.Size = new Vector2(Math.Min(portraits.WantedWidth, leftRoom), listHeight);
-        portraits.Position = new Vector2(margin, margin);
+        // A3138 (D4537): at large sizes the time block reaches far to the left - the portraits keep beside it (only the
+        // portraits, no names, when the names do not fit), and below it when not even they fit.
+        var room = Math.Min(leftRoom, corner.Position.X - gap - margin);
+        portraits.FitRoom(room);
+        var listTop = portraits.WantedWidth <= room ? margin : below;
+        if (listTop > margin)
+        {
+            portraits.FitRoom(leftRoom);
+            room = leftRoom;
+        }
 
+        var frame = portraits.GetThemeStylebox("panel") is { } box ? box.GetContentMargin(Side.Top) + box.GetContentMargin(Side.Bottom) : 0;
+        var listHeight = Math.Min(portraits.ContentHeight + frame, (area.Y - listTop - margin) * (float)zones.PortraitListHeightShare);
+        portraits.Size = new Vector2(Math.Min(portraits.WantedWidth, room), listHeight);
+        portraits.Position = new Vector2(margin, listTop);
+
+        // The log at the bottom left, below the portraits (it gets its own corner shape in step 3).
+        var logTop = Math.Max(listTop + listHeight + gap, area.Y - margin - ((area.Y - (2 * margin)) * (float)zones.LogHeightShare));
+        // A1684: a few lines on the bottom edge; opened it grows upwards, at most to its share of the height.
+        log.Dock(area, style, 0, logTop, left: true, widthPx: zones.LogWidth, maxWidth: leftRoom, fitContent: true, fromBottom: true);
+
+        // A3138: with both sizes large the middle cannot stay free (zones.middle_free_max_scale) - the windows on the right
+        // may then reach into it so that their text is whole, but not past the log at the left.
+        var windowRoom = CornerModel.MiddleFree(style.Settings.UiScale, style.Settings.TextScale, zones)
+            ? rightRoom
+            : Math.Max(rightRoom, Math.Min(rightRoom + (float)midW, area.X - margin - gap - (log.Position.X + log.Size.X)));
         foreach (var (panel, contentPx, card) in windows)
         {
             // The card grows with the text size as the portrait list does (D1060 find 7), never past the room on the right.
             var width = card ? (float)(zones.CardWidth * Math.Max(1, style.Settings.TextScale)) : zones.SidePanelWidth;
-            panel.Dock(area, style, 0, below, widthPx: width, contentPx: contentPx, maxWidth: rightRoom, fitContent: true);
+            panel.Dock(area, style, 0, below, widthPx: width, contentPx: contentPx, maxWidth: windowRoom, fitContent: true);
         }
-
-        // The log at the bottom left, below the portraits (it gets its own corner shape in step 3).
-        var logTop = Math.Max(margin + listHeight + gap, area.Y - margin - ((area.Y - (2 * margin)) * (float)zones.LogHeightShare));
-        // A1684: a few lines on the bottom edge; opened it grows upwards, at most to its share of the height.
-        log.Dock(area, style, 0, logTop, left: true, widthPx: zones.LogWidth, maxWidth: leftRoom, fitContent: true, fromBottom: true);
     }
 
     /// <summary>
