@@ -63,7 +63,7 @@
       "distance_m": 8,
       "pitch_deg": 30,
       "wait_s": 1.5,
-      "within_s": 90,
+      "within_s": 240,
       "species": [
         "sheep"
       ]
@@ -74,7 +74,7 @@
       "distance_m": 8,
       "pitch_deg": 30,
       "wait_s": 1.5,
-      "within_s": 90,
+      "within_s": 240,
       "species": [
         "pig"
       ]
@@ -85,7 +85,7 @@
       "distance_m": 8,
       "pitch_deg": 30,
       "wait_s": 1.5,
-      "within_s": 90,
+      "within_s": 240,
       "species": [
         "cow"
       ]
@@ -96,7 +96,7 @@
       "distance_m": 8,
       "pitch_deg": 30,
       "wait_s": 1.5,
-      "within_s": 90,
+      "within_s": 240,
       "species": [
         "horse"
       ]
@@ -107,7 +107,7 @@
       "distance_m": 8,
       "pitch_deg": 30,
       "wait_s": 1.5,
-      "within_s": 90,
+      "within_s": 240,
       "species": [
         "deer"
       ]
@@ -118,7 +118,7 @@
       "distance_m": 8,
       "pitch_deg": 30,
       "wait_s": 1.5,
-      "within_s": 90,
+      "within_s": 240,
       "species": [
         "boar"
       ]
@@ -129,7 +129,7 @@
       "distance_m": 8,
       "pitch_deg": 30,
       "wait_s": 1.5,
-      "within_s": 90,
+      "within_s": 240,
       "species": [
         "fox"
       ]
@@ -140,7 +140,7 @@
       "distance_m": 8,
       "pitch_deg": 30,
       "wait_s": 1.5,
-      "within_s": 90,
+      "within_s": 240,
       "species": [
         "hare"
       ]
