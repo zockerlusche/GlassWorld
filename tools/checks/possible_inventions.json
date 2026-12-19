@@ -192,6 +192,13 @@
       "reason": "base sound 'a wooden door creaking open' - as above"
     },
     {
+      "path": "content/sound/library.json",
+      "word": "boat",
+      "status": "ok",
+      "owner": "GW3",
+      "reason": "A3089 (F5768 B): the recorded MOSS prompt of the sound for the action sail ('water lapping against a small wooden boat') - provenance of a generated file, not a type or name; it plays only once someone sails"
+    },
+    {
       "path": "prompts/builder/plan.v2.toml",
       "word": "lid",
       "status": "open",

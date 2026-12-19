@@ -131,6 +131,20 @@ public static class ChronicleExport
             .OrderBy(g => g.Key)
             .Select(g => (g.Key, (IReadOnlyList<ChronicleEntry>)[.. g.OrderBy(e => e.Tick)]));
 
+    /// <summary>
+    /// A2819 (TH145, B2535): the chronicle's heading with the player's name from the settings - "Chronik - fuer {name}" from
+    /// the template (key <c>ui.chronicle.title_for</c>) - or the plain title when there is no name. The name is used only
+    /// outside the world: the window and the local export, never an AI request, the save game or a shared world (A1427).
+    /// The HTML export escapes it like every other text.
+    /// </summary>
+    public static string TitleFor(string title, string? playerName, string withNameTemplate)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        ArgumentNullException.ThrowIfNull(withNameTemplate);
+        var name = playerName?.Trim();
+        return string.IsNullOrEmpty(name) ? title : withNameTemplate.Replace("{name}", name, StringComparison.Ordinal);
+    }
+
     /// <summary>A file name stem from a world name: letters, digits and dashes only.</summary>
     public static string FileStem(string worldName, DateTimeOffset now)
     {
