@@ -166,6 +166,24 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>Trigger: the inhabitant noticed the player (e.g. was clicked).</summary>
     public const string NoticedPlayer = "noticed_player";
 
+    /// <summary>Trigger: a felt condition of the data the inhabitant felt for the first time (A3118, TH171; pain first).</summary>
+    public const string UnknownFeeling = "unknown_feeling";
+
+    /// <summary>Subject prefix of an unknown_feeling question: <c>feeling:&lt;condition&gt;:&lt;body part or empty&gt;</c>.</summary>
+    public const string FeelingSubject = "feeling:";
+
+    /// <summary>Event: what the inhabitant believes about a feeling it felt for the first time (A3118; Detail = condition, Text = its words).</summary>
+    public const string FeelingBelieved = "feeling_believed";
+
+    /// <summary>
+    /// A3118: the first feeling of an inhabitant it has not yet been asked about (felt condition and body part), or null - set
+    /// by the host from the systems that know such feelings (pain first). Unset: nothing is asked.
+    /// </summary>
+    public Func<string, (string Condition, string? Place)?>? UnknownFeelingOf { get; set; }
+
+    /// <summary>A3118: the question about the inhabitant's first feeling is made (open, held back or waiting for the night).</summary>
+    public Action<string>? FeelingAsked { get; set; }
+
     /// <summary>Trigger: nothing presses the inhabitant and it is bored - what will it do now? (B2663, A1601; data leisure).</summary>
     public const string Leisure = "leisure";
 
@@ -539,6 +557,9 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>Step part: looking for others whose name an inhabitant does not know (trigger unknown_inhabitant).</summary>
     public const string PartUnknownInhabitant = "decisions/unknown_inhabitant";
 
+    /// <summary>Step part: first feelings an inhabitant has not yet asked about (trigger unknown_feeling, A3118).</summary>
+    public const string PartUnknownFeeling = "decisions/unknown_feeling";
+
     /// <summary>Step part: sending a request - its id, the log entry, the port (inside the parts that ask).</summary>
     public const string PartRequest = "decisions/request";
 
@@ -713,6 +734,28 @@ public sealed partial class DecisionsSystem : IWorldSystem
         }
 
         probe?.Leave(PartUnknownInhabitant);
+        probe?.Enter(PartUnknownFeeling);
+        if (Enabled(UnknownFeeling) && UnknownFeelingOf is { } unknownFeeling)
+        {
+            // A3118 (TH171): the first pain is unknown and becomes a question - asked once, it waits like any question (no
+            // interrupt, calm world). It stays the occasion even when the pain has eased before the question goes out.
+            foreach (var inhabitant in _inhabitants.Ordered)
+            {
+                if (!HasRoom(inhabitant, UnknownFeeling) || unknownFeeling(inhabitant.Id) is not { } feeling)
+                {
+                    continue;
+                }
+
+                var subject = FeelingSubject + feeling.Condition + ":" + (feeling.Place ?? string.Empty);
+                Ask(world, inhabitant, UnknownFeeling, subject, null);
+                if (_openOf.GetValueOrDefault(inhabitant.Id) is { } open && HasSubject(open, string.Empty, subject))
+                {
+                    FeelingAsked?.Invoke(inhabitant.Id);
+                }
+            }
+        }
+
+        probe?.Leave(PartUnknownFeeling);
         if (Enabled(Leisure) && _settings.Leisure is { } leisure)
         {
             AskAtLeisure(world, leisure);
@@ -1428,6 +1471,13 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 Proposer = subject,
                 KnownName = _inhabitants.TryGet(subject, out var proposer) && proposer.Name is { } proposerName && inhabitant.KnownNames.Contains(subject) ? proposerName : null,
             };
+        }
+
+        // A3118: a feeling felt for the first time says which and where - also when it has eased and is no longer felt.
+        if (kind == UnknownFeeling)
+        {
+            request.Occasion = UnknownFeeling;
+            request.Feeling = FeelingOf(subject);
         }
 
         // A1778: a failed action says what failed and why (never what would work, PR2).
@@ -2458,11 +2508,29 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 // memory with its words (data: with_text), never proven, no truth the core confirms (B2585).
                 _inhabitants.Report(new WorldEvent(PlayerNoticed, world.Tick, inhabitant.Id, null, null) { Text = thought.Text });
             }
+            else if (question.Kind == UnknownFeeling && FeelingOf(question.Subject) is { } feeling)
+            {
+                // A3118: what it thinks the new feeling is stays as a belief with its words (memory with_text), no truth and no
+                // belief entry the core confirms (B2585, B4a).
+                _inhabitants.Report(new WorldEvent(FeelingBelieved, world.Tick, inhabitant.Id, null, null) { Detail = feeling.Condition, Text = thought.Text });
+            }
         }
     }
 
     /// <summary>Event: the inhabitant noticed the player and thought about what it is (A2816; Text = its thought).</summary>
     public const string PlayerNoticed = "player_noticed";
+
+    /// <summary>A3118: the feeling of an unknown_feeling subject (<c>feeling:&lt;condition&gt;:&lt;place&gt;</c>), or null.</summary>
+    private static GlassWorld.Contracts.UnknownFeeling? FeelingOf(string subject)
+    {
+        if (!subject.StartsWith(FeelingSubject, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var parts = subject[FeelingSubject.Length..].Split(':');
+        return parts[0].Length == 0 ? null : new GlassWorld.Contracts.UnknownFeeling { Condition = parts[0], BodyPart = parts.Length > 1 && parts[1].Length > 0 ? parts[1] : null };
+    }
 
     private static bool IsRetryable(string json)
     {

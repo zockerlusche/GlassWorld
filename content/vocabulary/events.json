@@ -481,6 +481,10 @@
     {
       "id": "pain_eased",
       "description": "A1392 PR4 (R14): a pain has eased away - inhabitant = who felt it, detail = the place."
+    },
+    {
+      "id": "feeling_believed",
+      "description": "A3118: the answer to the first feeling - inhabitant = who, detail = the felt condition, text = its own words. A belief, no truth (B2585)."
     }
   ]
 }
