@@ -96,7 +96,7 @@ public sealed class RegionTests
             Assert.False(host.ReachRegion(who, index)); // never twice
         }
 
-        Assert.True(host.Map.Reached(0)); // two start inhabitants reach one region (placeholder data)
+        Assert.True(host.Map.Reached(0)); // four start inhabitants reach one region as large as the start island (placeholder data)
     }
 
     [Fact]
