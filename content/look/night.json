@@ -30,6 +30,10 @@
     "reduce_motion_factor": 2,
     "show_dreams": true,
     "dream_hold_s": 6.0,
+    "places": [
+      { "x": 0.22, "y": 0.22 }, { "x": 0.5, "y": 0.18 }, { "x": 0.78, "y": 0.22 },
+      { "x": 0.22, "y": 0.7 }, { "x": 0.5, "y": 0.74 }, { "x": 0.78, "y": 0.7 }
+    ],
     "show_learned": true,
     "appearances": [
       {

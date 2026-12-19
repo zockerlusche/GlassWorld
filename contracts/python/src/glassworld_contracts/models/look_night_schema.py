@@ -35,6 +35,24 @@ class NightSnoreSettings(BaseModel):
     )
 
 
+class NightPlace(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    x: float = Field(
+        ...,
+        description='Share of the screen width (0 left, 1 right).',
+        ge=0.05,
+        le=0.95,
+    )
+    y: float = Field(
+        ...,
+        description='Share of the screen height (0 top, 1 bottom).',
+        ge=0.05,
+        le=0.95,
+    )
+
+
 class Show(StrEnum):
     none = 'none'
     symbol = 'symbol'
@@ -99,6 +117,12 @@ class NightDreams(BaseModel):
         description='How long a dream text stands (real seconds) - a sentence needs longer than an image. Absent = hold_s.',
         gt=0.0,
         le=60.0,
+    )
+    places: list[NightPlace] | None = Field(
+        None,
+        description="A3115: where dream images, dream texts and learned facts stand, as shares of the screen (centre of the thing). Each new one takes a free place - one its key's hash points to first, else the next free one - so two never stand on one place (a dream text is as wide as three images). At least max_at_once places; chosen so that dream texts at the reference size (16:9) do not touch. Absent = spread by the hash alone (they may overlap).",
+        max_length=12,
+        min_length=1,
     )
     show_learned: bool | None = Field(
         None,
