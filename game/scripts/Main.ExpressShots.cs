@@ -64,8 +64,9 @@ public partial class Main
                 var who = awake.Count == 0 ? null : awake[(number - 1) % awake.Count];
                 if (parts.Length > 2 && parts[2] == Simulation.Inhabitants.InhabitantsSystem.AnsweredChild)
                 {
-                    // A3130: an answer to a child's question shows on a child - the first awake one, if there is one.
-                    who = awake.FirstOrDefault(i => i.LifeStage == "child") ?? who;
+                    // A3130: an answer to a child's question shows on a child - the first awake one, if there is one; else
+                    // (the start island has no child on day 1) on someone with free hands, so the gesture can be seen (L10849).
+                    who = awake.FirstOrDefault(i => i.LifeStage == "child") ?? awake.FirstOrDefault(i => i.Held is null) ?? who;
                 }
                 if (spec == "day")
                 {
