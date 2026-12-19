@@ -352,6 +352,7 @@ public partial class Main
             .Where(o => o.TypeId.Contains("tree", StringComparison.Ordinal) || o.TypeId.Contains("bush", StringComparison.Ordinal))
             .Select(o => o.Position)
             .ToList();
+        var (tried, unseen, hidden) = (0, 0, 0);
         bool Ground(double west, double line)
         {
             for (var at = west - 1; at <= west + length + 1; at += 0.5)
@@ -364,14 +365,26 @@ public partial class Main
                     }
 
                     var ground = map.Map.Cell(cell.X, cell.Z);
-                    if (ground.Water != GlassWorld.Simulation.Map.WaterKind.None || ground.WalkCost > 1500 || !Revealed(cell.X, cell.Z))
+                    if (ground.Water != GlassWorld.Simulation.Map.WaterKind.None || ground.WalkCost > 1500)
                     {
+                        return false;
+                    }
+
+                    if (!Revealed(cell.X, cell.Z))
+                    {
+                        unseen++;
                         return false;
                     }
                 }
             }
 
-            return InSight(west, line);
+            if (!InSight(west, line))
+            {
+                hidden++;
+                return false;
+            }
+
+            return true;
         }
 
         // L10834: on the little land seen on day 1 no place had even 1.5 m clear - so the best place wins: dry, seen and
@@ -385,6 +398,7 @@ public partial class Main
                 var angle = step * 2 * Math.PI / Math.Max(1, ring * 8);
                 var (cx, cz) = (x + (Math.Cos(angle) * ring * 4), z + (Math.Sin(angle) * ring * 4));
                 var west = cx - (length / 2);
+                tried++;
                 if (!Ground(west, cz))
                 {
                     continue;
@@ -398,6 +412,7 @@ public partial class Main
             }
         }
 
+        GD.Print(System.FormattableString.Invariant($"MOMENT_LINEUP_SEARCH tried={tried} unseen={unseen} hidden={hidden} revealed_version={host.Exploration?.Version}"));
         if (best is { } found)
         {
             return found;
