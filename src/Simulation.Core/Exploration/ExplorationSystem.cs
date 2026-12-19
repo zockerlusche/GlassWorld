@@ -13,6 +13,9 @@ namespace GlassWorld.Simulation.Exploration;
 /// <param name="Seen">The cells each inhabitant has seen, by inhabitant id in ordinal order.</param>
 public sealed record ExplorationState(int Width, int Depth, byte[] Player, IReadOnlyList<KeyValuePair<string, byte[]>> Seen)
 {
+    /// <summary>A1393 PR2a2: the reached regions somebody has looked at, by index; null or empty = none (all saves from before).</summary>
+    public IReadOnlyList<RegionExplorationState>? Regions { get; init; }
+
     /// <summary>
     /// The last look of each inhabitant, by inhabitant id in ordinal order (B2594). Null or without an
     /// inhabitant in save games from before the sight range could change: whoever has no last look looks
@@ -46,7 +49,7 @@ public readonly record struct LastLook(int Cell, int RangeCells);
 /// that was never saved). Everything else here is a cache that follows from the state, the immutable map
 /// and the data. The code names no action.
 /// </summary>
-public sealed class ExplorationSystem : IWorldSystem, IOptionalWorldState
+public sealed partial class ExplorationSystem : IWorldSystem, IOptionalWorldState
 {
     private static readonly (int Dx, int Dz)[] Sides = [(1, 0), (0, -1), (-1, 0), (0, 1)];
 
@@ -116,7 +119,7 @@ public sealed class ExplorationSystem : IWorldSystem, IOptionalWorldState
     public int Depth => _depth;
 
     /// <inheritdoc/>
-    public bool HasState => _player.Count > 0 || _seen.Count > 0;
+    public bool HasState => _player.Count > 0 || _seen.Count > 0 || _regionSight.Count > 0;
 
     /// <summary>
     /// Version of the player's view: the number of cells revealed so far. It only grows; the presentation
@@ -176,6 +179,7 @@ public sealed class ExplorationSystem : IWorldSystem, IOptionalWorldState
         {
             if (_map.CellOf(inhabitant.Position) is not { } cell)
             {
+                LookOnRegion(inhabitant); // A1393 PR2a2: on a reached region its own grid
                 continue;
             }
 
@@ -227,7 +231,12 @@ public sealed class ExplorationSystem : IWorldSystem, IOptionalWorldState
     public Position? Frontier(Inhabitant inhabitant)
     {
         ArgumentNullException.ThrowIfNull(inhabitant);
-        if (!_seen.TryGetValue(inhabitant.Id, out var seen) || _map.CellOf(inhabitant.Position) is not { } start)
+        if (_map.CellOf(inhabitant.Position) is not { } start)
+        {
+            return RegionFrontier(inhabitant); // A1393 PR2a2
+        }
+
+        if (!_seen.TryGetValue(inhabitant.Id, out var seen))
         {
             return null;
         }
@@ -298,6 +307,8 @@ public sealed class ExplorationSystem : IWorldSystem, IOptionalWorldState
         {
             hasher.Write(id).Write(look.Cell).Write(look.RangeCells);
         }
+
+        WriteRegionState(hasher);
     }
 
     /// <summary>
@@ -308,6 +319,7 @@ public sealed class ExplorationSystem : IWorldSystem, IOptionalWorldState
         new(_width, _depth, _player.ToBytes(), [.. _seen.Select(s => new KeyValuePair<string, byte[]>(s.Key, s.Value.ToBytes()))])
         {
             Looks = [.. _lookedFrom],
+            Regions = CaptureRegions(),
         };
 
     /// <summary>Restores saved state; it must fit the grid of this island.</summary>
@@ -343,18 +355,24 @@ public sealed class ExplorationSystem : IWorldSystem, IOptionalWorldState
         _nothingLeft.Clear();
         _revealed.Clear();
         _player.CopyTo(_revealed);
+        RestoreRegions(state.Regions);
     }
 
     /// <summary>
     /// Extra sight in cells where the ground at (x, z) is higher than the mean of its surroundings (water
     /// counts with its surface at sea level). Whole numbers only.
     /// </summary>
-    private int HeightBonusCells(int x, int z)
+    private int HeightBonusCells(int x, int z) => HeightBonusCells(_map.Map, x, z);
+
+    // The same on any grid (A1393 PR2a2: a reached region's own heights).
+    private int HeightBonusCells(WorldMap map, int x, int z)
     {
         if (_bonusPer100Height == 0 || _maxBonusCells == 0)
         {
             return 0;
         }
+
+        int width = map.WidthCells, depth = map.DepthCells;
 
         var half = Circle(_surroundingsCells);
         long sum = 0;
@@ -362,20 +380,20 @@ public sealed class ExplorationSystem : IWorldSystem, IOptionalWorldState
         for (var dz = -_surroundingsCells; dz <= _surroundingsCells; dz++)
         {
             var row = z + dz;
-            if (row < 0 || row >= _depth)
+            if (row < 0 || row >= depth)
             {
                 continue;
             }
 
             var reach = half[Math.Abs(dz)];
-            for (var column = Math.Max(0, x - reach); column <= Math.Min(_width - 1, x + reach); column++)
+            for (var column = Math.Max(0, x - reach); column <= Math.Min(width - 1, x + reach); column++)
             {
-                sum += Surface(column, row);
+                sum += Surface(map, column, row);
                 count++;
             }
         }
 
-        var above = Surface(x, z) - (sum / count);
+        var above = Surface(map, x, z) - (sum / count);
         if (above <= 0)
         {
             return 0;
@@ -384,7 +402,7 @@ public sealed class ExplorationSystem : IWorldSystem, IOptionalWorldState
         return (int)Math.Min(_maxBonusCells, above * _bonusPer100Height / 100);
     }
 
-    private int Surface(int x, int z) => Math.Max(_map.Map.Cell(x, z).Height, _seaLevel);
+    private int Surface(WorldMap map, int x, int z) => Math.Max(map.Cell(x, z).Height, _seaLevel);
 
     /// <summary>Half widths of the rows of a circle of this radius in cells (row 0 = through the centre).</summary>
     private int[] Circle(int radius)

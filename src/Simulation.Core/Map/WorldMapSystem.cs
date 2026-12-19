@@ -846,6 +846,12 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         return areas;
     }
 
+    /// <summary>A1393 PR2a2: the walkable area of the cell (x, z) of a reached region's grid; 0 = not walkable, outside or not reached.</summary>
+    public int RegionArea(int index, int x, int z) =>
+        _regions.TryGetValue(index, out var reached) && reached.Region.Island.Map.Contains(x, z)
+            ? RegionAreas(reached.Region)[(z * reached.Region.Island.Map.WidthCells) + x]
+            : 0;
+
     // A1393 PR2a: the area of a region cell, or of the nearest walkable cell within two rings (one who stands at a rock's edge).
     private int RegionAreaOf(RegionIsland region, int x, int z)
     {

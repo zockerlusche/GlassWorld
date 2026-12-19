@@ -614,6 +614,20 @@ public static class SaveGameStore
                 Simulation.Exploration.LastLook? look = looks.TryGetValue(owner, out var last) ? last : null;
                 Insert(c, tx, "INSERT INTO exploration(owner, width, depth, cells, looked_cell, looked_range) VALUES($a,$b,$c,$d,$e,$f)", (owner, explored.Width, explored.Depth, cells, look?.Cell, look?.RangeCells));
             }
+
+            // A1393 PR2a2: a reached region's seen cells - owner 'region/<index>' for the player's view, 'region/<index>/<id>' per
+            // inhabitant (inhabitant ids never start with 'region/'); its own grid size.
+            foreach (var region in explored.Regions ?? [])
+            {
+                var prefix = string.Create(CultureInfo.InvariantCulture, $"{RegionOwner}{region.Index}");
+                Insert(c, tx, "INSERT INTO exploration(owner, width, depth, cells) VALUES($a,$b,$c,$d)", (prefix, region.Width, region.Depth, region.Player));
+                var regionLooks = region.Looks.ToDictionary(l => l.Key, l => l.Value, StringComparer.Ordinal);
+                foreach (var (owner, cells) in region.Seen)
+                {
+                    Simulation.Exploration.LastLook? look = regionLooks.TryGetValue(owner, out var last) ? last : null;
+                    Insert(c, tx, "INSERT INTO exploration(owner, width, depth, cells, looked_cell, looked_range) VALUES($a,$b,$c,$d,$e,$f)", (prefix + "/" + owner, region.Width, region.Depth, cells, look?.Cell, look?.RangeCells));
+                }
+            }
         }
 
         if (s.LookEpoch is not null)
@@ -1223,6 +1237,9 @@ public static class SaveGameStore
     }
 
     /// <summary>The seen cells (schema 7); null when the file has no row for the player's view (worlds without an island, files from before).</summary>
+    // A1393 PR2a2: the owner prefix of a region's rows in the exploration table.
+    private const string RegionOwner = "region/";
+
     private static Simulation.Exploration.ExplorationState? ReadExploration(SqliteConnection c)
     {
         var rows = Query(
@@ -1230,7 +1247,24 @@ public static class SaveGameStore
             "SELECT owner, width, depth, cells, looked_cell, looked_range FROM exploration",
             r => (Owner: r.GetString(0), Width: r.GetInt32(1), Depth: r.GetInt32(2), Cells: (byte[])r.GetValue(3), Look: r.IsDBNull(4) || r.IsDBNull(5) ? (Simulation.Exploration.LastLook?)null : new Simulation.Exploration.LastLook(r.GetInt32(4), r.GetInt32(5))));
         var player = rows.Where(r => r.Owner.Length == 0).ToList();
-        var seen = rows.Where(r => r.Owner.Length > 0).OrderBy(r => r.Owner, StringComparer.Ordinal).ToList();
+        var seen = rows.Where(r => r.Owner.Length > 0 && !r.Owner.StartsWith(RegionOwner, StringComparison.Ordinal)).OrderBy(r => r.Owner, StringComparer.Ordinal).ToList();
+
+        // A1393 PR2a2: the regions' rows (see Save).
+        var regions = new List<Simulation.Exploration.RegionExplorationState>();
+        foreach (var view in rows.Where(r => r.Owner.StartsWith(RegionOwner, StringComparison.Ordinal) && r.Owner.IndexOf('/', RegionOwner.Length) < 0)
+            .OrderBy(r => int.Parse(r.Owner.AsSpan(RegionOwner.Length), CultureInfo.InvariantCulture)))
+        {
+            var mine = rows.Where(r => r.Owner.StartsWith(view.Owner + "/", StringComparison.Ordinal))
+                .Select(r => (Id: r.Owner[(view.Owner.Length + 1)..], r.Cells, r.Look)).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
+            regions.Add(new Simulation.Exploration.RegionExplorationState(
+                int.Parse(view.Owner.AsSpan(RegionOwner.Length), CultureInfo.InvariantCulture),
+                view.Width,
+                view.Depth,
+                view.Cells,
+                [.. mine.Select(r => new KeyValuePair<string, byte[]>(r.Id, r.Cells))],
+                [.. mine.Where(r => r.Look is not null).Select(r => new KeyValuePair<string, Simulation.Exploration.LastLook>(r.Id, r.Look!.Value))]));
+        }
+
         return player.Count == 0
             ? null
             : new Simulation.Exploration.ExplorationState(
@@ -1241,6 +1275,7 @@ public static class SaveGameStore
             {
                 // The last looks (schema 8); rows from before have none.
                 Looks = [.. seen.Where(r => r.Look is not null).Select(r => new KeyValuePair<string, Simulation.Exploration.LastLook>(r.Owner, r.Look!.Value))],
+                Regions = regions.Count == 0 ? null : regions,
             };
     }
 
