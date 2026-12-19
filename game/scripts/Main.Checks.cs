@@ -924,6 +924,52 @@ public partial class Main
         return Shot(name);
     }
 
+    /// <summary>
+    /// A3135 (M7 acceptance 11, check runs only): closing the window saves. A new world from the menu (--new-world) runs
+    /// five seconds, then the window gets the close request the system sends (the same path as the window's X or
+    /// Alt+F4: SaveAndQuit). CLOSE_SAVED prints the world's state hash and the save game; a second start with
+    /// --load-save on that file and --close-check prints CLOSE_LOADED with the hash after loading (tools/godot-smoke.sh
+    /// compares them).
+    /// </summary>
+    private async Task CloseCheckAsync()
+    {
+        // Real seconds, so the world has run a few ticks (headless has no drawing: Frames, which waits for a drawn frame,
+        // would never return).
+        await ToSignal(GetTree().CreateTimer(5), SceneTreeTimer.SignalName.Timeout);
+
+        if (_world?.Host is not { } host || _world.SavePath is not { } path)
+        {
+            GD.PushError("CLOSE_FAIL no world with a save game (start it with --new-world)");
+            GetTree().Quit(1);
+            return;
+        }
+
+        GetTree().Root.PropagateNotification((int)NotificationWMCloseRequest);
+        if (!_quitting)
+        {
+            GD.PushError("CLOSE_FAIL the close request did not save and quit");
+            GetTree().Quit(1);
+            return;
+        }
+
+        GD.Print($"CLOSE_SAVED hash={host.World.StateHash()[..12]} tick={host.World.Tick} save={path}");
+    }
+
+    /// <summary>A3135: the second half of the close check - the hash of the world just loaded from the closed game's save.</summary>
+    private void CloseCheckLoaded()
+    {
+        var hash = _world?.HashAtLoad;
+        if (hash is null || _world?.Host is not { } host)
+        {
+            GD.PushError("CLOSE_FAIL the save game did not load");
+            GetTree().Quit(1);
+            return;
+        }
+
+        GD.Print($"CLOSE_LOADED hash={hash[..12]} tick={host.World.Tick}");
+        GetTree().Quit(0);
+    }
+
     private async Task Frames(int count)
     {
         for (var i = 0; i < count; i++)

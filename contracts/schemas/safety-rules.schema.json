@@ -45,6 +45,31 @@
         "maxLength": 60,
         "pattern": "^[a-zäöüß0-9 ]+$"
       }
+    },
+    "core_terms_allowed": {
+      "description": "A2796 (GWTL #52163): words of the core's fixed invention list (content/invention/settings.json forbidden_terms, stars dropped) that this text check deliberately lets through - everyday or ambiguous words; the core still refuses an invention named with them. A test keeps both lists in step: every core word is blocked here or listed here with its reason, so a new core word without a decision fails instead of passing silently.",
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "term",
+          "reason"
+        ],
+        "properties": {
+          "term": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          }
+        }
+      }
     }
   },
   "$defs": {
