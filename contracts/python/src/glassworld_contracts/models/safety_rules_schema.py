@@ -13,6 +13,14 @@ type AllowedWord = Annotated[
 ]
 
 
+class CoreTermsAllowedItem(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    term: str = Field(..., max_length=64, min_length=1)
+    reason: str = Field(..., max_length=200, min_length=3)
+
+
 class LeetMapping(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -82,4 +90,9 @@ class SafetyRules(BaseModel):
     allowed_words: list[AllowedWord] = Field(
         ...,
         description='Whole words that are never blocked even if a pattern would match them.',
+    )
+    core_terms_allowed: list[CoreTermsAllowedItem] | None = Field(
+        None,
+        description="A2796 (GWTL #52163): words of the core's fixed invention list (content/invention/settings.json forbidden_terms, stars dropped) that this text check deliberately lets through - everyday or ambiguous words; the core still refuses an invention named with them. A test keeps both lists in step: every core word is blocked here or listed here with its reason, so a new core word without a decision fails instead of passing silently.",
+        max_length=256,
     )
