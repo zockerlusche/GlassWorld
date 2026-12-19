@@ -267,6 +267,12 @@ def build_values(
         raise ContextError(f"no language name for {locale}")
 
     persons = person_names(job) if _flag(settings, "person_names", False) else None
+    unnamed_raw: object = settings.get("unnamed_person")
+    unnamed = (
+        str(cast(dict[str, object], unnamed_raw).get(locale, '"someone"'))
+        if isinstance(unnamed_raw, dict)
+        else '"someone"'
+    )
 
     def name(raw: Any) -> str:
         return _name(plain_id(raw.kind), plain_id(raw.id), settings, texts, locale, persons)
@@ -333,6 +339,7 @@ def build_values(
         "mood": humanize(mood) if mood else "(calm)",
         "tones": ", ".join(plain_id(t) for t in payload.tones),
         "events": "\n".join(events),
+        "unnamed_person": unnamed,
         "things": "\n".join(things) or "- (none)",
         "knowledge": "\n".join(knowledge) or "- (nothing yet)",
         "ideas": "\n".join(own) or "- (none yet)",
@@ -493,6 +500,16 @@ class Shown:
         }
         self._words: set[str] | None = None
         self._world: set[str] | None = set()
+        # v10 (A3116): how a person without a name must NOT be said in this language (data).
+        unnamed: object = settings.get("unnamed_person")
+        wrong: object = (
+            cast(dict[str, object], unnamed).get(f"wrong_{self._locale}")
+            if isinstance(unnamed, dict)
+            else None
+        )
+        self._unnamed_wrong = (
+            [str(w) for w in cast(list[object], wrong)] if isinstance(wrong, list) else []
+        )
         if checks_nouns(settings, self._locale):
             self._words = request_words(
                 job.model_dump(mode="json"),
@@ -510,6 +527,13 @@ class Shown:
             return "raw id"
         if self._plain and (found := not_plain(text)) is not None:
             return f"a number or key ({found})"
+        lowered = " ".join(text.lower().split())
+        for phrase in self._unnamed_wrong:
+            for found in re.finditer(rf"(?<!\w){re.escape(phrase.lower())}(?!\w)", lowered):
+                # After a comma 'die/den/das jemand' is a relative clause ('die Tasse, die jemand
+                # mir reicht'), correct German - only an article before the person counts.
+                if not lowered[: found.start()].rstrip().endswith(","):
+                    return f"a person without a name said as '{phrase}'"
         if self._words is not None:
             unknown = unknown_nouns(
                 text, self._words, heads=True, only=self._world, nouns=self._nouns
