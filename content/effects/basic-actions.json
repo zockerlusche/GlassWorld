@@ -2,8 +2,8 @@
   "contract_version": "0.2",
   "actions": [
     { "action": "eat", "destination": "here", "duration_minutes": 10, "reach_m": 1.5 },
-    { "action": "feed", "destination": "here", "duration_minutes": 2, "reach_m": 1.5, "held_property": "edible" },
-    { "action": "collect", "destination": "here", "duration_minutes": 5, "reach_m": 1.5 },
+    { "action": "feed", "destination": "here", "duration_minutes": 2, "reach_m": 1.5, "held_property": "edible", "decider_option": false },
+    { "action": "collect", "destination": "here", "duration_minutes": 5, "reach_m": 1.5, "decider_option": false },
     { "action": "drink", "destination": "here", "duration_minutes": 5, "reach_m": 1.5 },
     { "action": "wash", "destination": "here", "duration_minutes": 10, "reach_m": 1.5 },
     { "action": "sleep", "destination": "here", "duration_minutes": 480, "reach_m": 0, "gradual": true, "wake_after_minutes": 60 },
