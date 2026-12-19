@@ -396,10 +396,11 @@ public sealed class CreatureTests
         // A2805 (B2536, GWTL #51105): the four wild animals of stage 2, each a stock of its own; deer and hare are a joy to
         // watch, the boar is rough - the fox is felt as nothing.
         var data = Content.Value.Creatures!;
-        Assert.Equal(["boar", "deer", "fox", "hare"], data.Species.Select(s => s.Id).Order(StringComparer.Ordinal));
+        Assert.Equal(["boar", "chicken", "cow", "deer", "fox", "goat", "hare", "horse", "pig", "sheep"], data.Species.Select(s => s.Id).Order(StringComparer.Ordinal));
         Assert.All(data.Species, s => Assert.Contains(Content.Value.Animals!.Species, a => a.Id == s.Id));
         Assert.Equal("rough_animal_near", data.Species.Single(s => s.Id == "boar").Felt!.Single().Sensation);
         Assert.Null(data.Species.Single(s => s.Id == "fox").Felt);
+        Assert.All(data.Species.Where(s => s.Id is "boar" or "deer" or "fox" or "hare"), s => Assert.Null(s.Tameable)); // the wild stay wild
 
         var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 7, new Decisions.MockDecisionPort(), "de", "start_island");
         Assert.NotNull(host.Creatures);
@@ -686,5 +687,19 @@ public sealed class CreatureTests
         Assert.Contains("species 'deer_test' gives 'egg' needing held 'container' (unknown property, or laid by itself)", problems);
         Assert.Empty(ContentSet.ProductProblems(Content.Value.Creatures!, new ContentSet.CreatureWords(
             Content.Value.Objects.TypeIds.ToHashSet(StringComparer.Ordinal), new HashSet<string>(["feed", "collect"], StringComparer.Ordinal), Content.Value.Objects.PropertyVocabulary)));
+    }
+
+    [Fact]
+    public void TheFarmAnimalsAreTameableGiveWithoutHarmAndMilkOnlyByCollectIntoAContainer()
+    {
+        // A2806 PR3b (B2536, GWTL #51775): hen, goat, sheep, pig, cow and horse - each tameable; eggs, wool and dung they lay
+        // themselves, milk only to someone they are tame for, with a container in the hand. Nothing that harms an animal.
+        var farm = Content.Value.Creatures!.Species.Where(s => s.Tameable == true).ToList();
+        Assert.Equal(["chicken", "cow", "goat", "horse", "pig", "sheep"], farm.Select(s => s.Id).Order(StringComparer.Ordinal));
+        var products = farm.SelectMany(s => (s.Produces ?? []).Select(p => (s.Id, p))).ToList();
+        Assert.Equal(["dung", "egg", "milk", "wool"], products.Select(p => p.p.Type).Distinct().Order(StringComparer.Ordinal));
+        Assert.All(products.Where(p => p.p.Type == "milk"), p => Assert.Equal(("collect", true, "container"), (p.p.Via, p.p.TameOnly, p.p.NeedsHeld)));
+        Assert.All(products.Where(p => p.p.Type != "milk"), p => Assert.Equal(CreatureSystem.SelfVia, p.p.Via));
+        Assert.Equal(["cow", "goat"], products.Where(p => p.p.Type == "milk").Select(p => p.Id).Order(StringComparer.Ordinal));
     }
 }

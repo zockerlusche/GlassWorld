@@ -118,6 +118,12 @@
           "radius_cm": 800
         }
       ]
-    }
+    },
+    {"id": "chicken", "representatives_per_animal_permille": 250, "max_near_inhabitant": 2, "appear_within_cm": 6000, "age_days": {"min": 20, "max": 200}, "lifespan_days": {"min": 500, "max": 700}, "shy_cm": 500, "flee_cells_per_step": 2, "wander_every_ticks": 6, "stay_permille": 700, "group": {"min": 2, "max": 4}, "tameable": true, "produces": [{"type": "egg", "every_hours": 24, "via": "self"}]},
+    {"id": "goat", "representatives_per_animal_permille": 250, "max_near_inhabitant": 2, "appear_within_cm": 6000, "age_days": {"min": 60, "max": 600}, "lifespan_days": {"min": 900, "max": 1200}, "shy_cm": 900, "flee_cells_per_step": 2, "wander_every_ticks": 14, "stay_permille": 750, "group": {"min": 1, "max": 3}, "tameable": true, "produces": [{"type": "milk", "every_hours": 24, "via": "collect", "tame_only": true, "needs_held": "container"}, {"type": "dung", "every_hours": 12, "via": "self"}]},
+    {"id": "sheep", "representatives_per_animal_permille": 250, "max_near_inhabitant": 2, "appear_within_cm": 6000, "age_days": {"min": 60, "max": 600}, "lifespan_days": {"min": 900, "max": 1200}, "shy_cm": 1000, "flee_cells_per_step": 2, "wander_every_ticks": 16, "stay_permille": 800, "group": {"min": 2, "max": 4}, "tameable": true, "produces": [{"type": "wool", "every_hours": 72, "via": "self"}, {"type": "dung", "every_hours": 12, "via": "self"}]},
+    {"id": "pig", "representatives_per_animal_permille": 250, "max_near_inhabitant": 2, "appear_within_cm": 6000, "age_days": {"min": 50, "max": 500}, "lifespan_days": {"min": 900, "max": 1200}, "shy_cm": 900, "flee_cells_per_step": 2, "wander_every_ticks": 16, "stay_permille": 750, "group": {"min": 1, "max": 2}, "tameable": true, "produces": [{"type": "dung", "every_hours": 12, "via": "self"}]},
+    {"id": "cow", "representatives_per_animal_permille": 250, "max_near_inhabitant": 2, "appear_within_cm": 6000, "age_days": {"min": 90, "max": 900}, "lifespan_days": {"min": 1400, "max": 1800}, "shy_cm": 1200, "flee_cells_per_step": 2, "wander_every_ticks": 24, "stay_permille": 850, "group": {"min": 1, "max": 2}, "tameable": true, "produces": [{"type": "milk", "every_hours": 24, "via": "collect", "tame_only": true, "needs_held": "container"}, {"type": "dung", "every_hours": 12, "via": "self"}]},
+    {"id": "horse", "representatives_per_animal_permille": 250, "max_near_inhabitant": 2, "appear_within_cm": 6000, "age_days": {"min": 90, "max": 900}, "lifespan_days": {"min": 1400, "max": 1800}, "shy_cm": 1600, "flee_cells_per_step": 2, "wander_every_ticks": 20, "stay_permille": 800, "group": {"min": 1, "max": 3}, "tameable": true, "produces": [{"type": "dung", "every_hours": 12, "via": "self"}]}
   ]
 }
