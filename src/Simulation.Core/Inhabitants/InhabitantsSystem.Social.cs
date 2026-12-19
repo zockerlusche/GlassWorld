@@ -60,6 +60,28 @@ public sealed partial class InhabitantsSystem
         }
     }
 
+    /// <summary>
+    /// A1393 PR2a: a neighbour island's small group, when the island is first reached - like a start group (see MeetStartGroups):
+    /// its members have not met as the world counts it, but stand to each other as the data's partners of one start group; to
+    /// everybody else they are strangers (their relationships stay unset). Without start_relationships nothing is set.
+    /// </summary>
+    public void BondNewGroup(IReadOnlyList<Inhabitant> members)
+    {
+        ArgumentNullException.ThrowIfNull(members);
+        if (Knowledge?.StartRelationships is not { } starts)
+        {
+            return;
+        }
+
+        var r = starts.Partners;
+        foreach (var a in members)
+        {
+            foreach (var b in members.Where(b => b != a))
+            {
+                a.Relationships.Set(b.Id, new Relation(r.Affection, r.Trust, r.Respect));
+            }
+        }
+    }
 
     /// <summary>
     /// First meetings (B4a R8): two inhabitants that see each other (within the sight of this tick) and have

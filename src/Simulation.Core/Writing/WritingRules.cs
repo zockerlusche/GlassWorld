@@ -170,12 +170,13 @@ public sealed partial class WritingSystem
 
     private static string? BiomeAt(WorldMapSystem? map, Position spot)
     {
-        if (map?.CellOf(spot) is not { } cell)
+        // A1393 PR2a: on the grid the spot lies on (the start island or a reached region).
+        if (map?.GridAt(spot) is not { } cell)
         {
             return null;
         }
 
-        var index = map.Map.Cell(cell.X, cell.Z).Biome;
-        return index < map.Map.BiomeIds.Count ? map.Map.BiomeIds[index] : null;
+        var index = cell.Grid.Cell(cell.X, cell.Z).Biome;
+        return index < cell.Grid.BiomeIds.Count ? cell.Grid.BiomeIds[index] : null;
     }
 }
