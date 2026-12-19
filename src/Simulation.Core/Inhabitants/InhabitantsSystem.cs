@@ -93,13 +93,15 @@ public static class ActionOutcomes
     public static IReadOnlyList<string> All { get; } = [Done, FoundOut, Nothing];
 }
 
-/// <summary>What an activity or a decider option is aimed at: another inhabitant or an object of the world.</summary>
+/// <summary>What an activity or a decider option is aimed at: another inhabitant, an object of the world or a single animal.</summary>
 /// <param name="Inhabitant">The other inhabitant (passing knowledge on, B4a R4), or null.</param>
 /// <param name="Thing">The object, or null.</param>
-public readonly record struct ActivityTarget(Inhabitant? Inhabitant, WorldObject? Thing)
+/// <param name="Animal">A2806: where the single animal is (creature system), or null.</param>
+/// <param name="Species">A2806: the animal's species, or null.</param>
+public readonly record struct ActivityTarget(Inhabitant? Inhabitant, WorldObject? Thing, Position? Animal = null, string? Species = null)
 {
     /// <summary>Where the target is now.</summary>
-    public Position Position => Inhabitant?.Position ?? Thing!.Position;
+    public Position Position => Inhabitant?.Position ?? Thing?.Position ?? Animal!.Value;
 }
 
 /// <summary>An event with its running number (UI and sound read everything since their last number).</summary>
@@ -772,7 +774,29 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             return new ActivityTarget(other, null);
         }
 
-        return _objects.TryGet(targetId, out var obj) ? new ActivityTarget(null, obj) : null;
+        if (_objects.TryGet(targetId, out var obj))
+        {
+            return new ActivityTarget(null, obj);
+        }
+
+        // A2806: a single animal while it is here and calm - one moving away is no target (nobody chases an animal).
+        return CreatureAt?.Invoke(targetId) is { Fleeing: false } animal ? new ActivityTarget(null, null, animal.At, animal.Species) : null;
+    }
+
+    /// <summary>A2806 PR2: an inhabitant fed an animal (inhabitant id, animal id) - set by the host (the creature system's trust).</summary>
+    public Action<string, string>? AnimalFed { get; set; }
+
+    /// <summary>A2806: where a single animal is (species, moving away) by its id, or null when it is gone - set by the host.</summary>
+    public Func<string, (Position At, string Species, bool Fleeing)?>? CreatureAt { get; set; }
+
+    /// <summary>
+    /// A2806: whether the inhabitant holds a thing with this TRUE property (feed: something edible) - the world's truth,
+    /// as for every effect; what it believes is for the decider to weigh.
+    /// </summary>
+    public bool HoldsWith(Inhabitant inhabitant, string property)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        return inhabitant.Held is { } held && _objects.TryGet(held, out var thing) && _objects.Catalog.HasProperty(thing.TypeId, property);
     }
 
     /// <summary>
@@ -1582,6 +1606,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         WorldObject? target = null;
         Inhabitant? listener = null;
+        Position? animal = null;
+        string? species = null;
         if (activity.TargetId is not null)
         {
             if (ResolveTarget(activity.TargetId) is not { } resolved)
@@ -1593,6 +1619,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
             target = resolved.Thing;
             listener = resolved.Inhabitant;
+            (animal, species) = (resolved.Animal, resolved.Species);
 
             // AK1a: a thing in someone else's hand is no target (others see it, but cannot act on it).
             if (target is not null && _objects.HeldBy(target.Id) is { } holder && holder != inhabitant.Id)
@@ -1601,6 +1628,21 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 inhabitant.Activity = null;
                 return;
             }
+        }
+
+        // A2806: an action that needs a held thing (feed: something edible) ends when the hand no longer has one.
+        if (_actions.Timing(activity.Action).HeldProperty is { } needs && !HoldsWith(inhabitant, needs))
+        {
+            Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId));
+            inhabitant.Activity = null;
+            return;
+        }
+
+        // A2806: on the way to an animal, follow it - planned again only once it has moved more than the action's reach.
+        if (animal is { } at && activity.RemainingTicks is null && Distance(activity.Destination, at) > ReachOf(activity.Action, null))
+        {
+            activity = activity with { Destination = at, Route = null };
+            inhabitant.Activity = activity;
         }
 
         if (listener is not null && activity.RemainingTicks is null && IsAsleep(listener))
@@ -1829,6 +1871,16 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         var seq = LastEventSeq;
         var effect = Finish(world, inhabitant, activity, target, effectsDone: timingNow.Gradual);
+        if (timingNow.HeldProperty is { } used && HoldsWith(inhabitant, used))
+        {
+            // A2806: what was held out is gone (the animal took it); the hand is free again.
+            effect |= _objects.Remove(inhabitant.Held!);
+            if (species is not null)
+            {
+                AnimalFed?.Invoke(inhabitant.Id, activity.TargetId!); // A2806 PR2: the animal comes to trust who feeds it
+            }
+        }
+
         if (target is not null && RemainsDone is { } done && RemainsAllow?.Invoke(activity.Action, target) == true && RemainsAction?.Invoke(activity.Action) == true)
         {
             done(world, inhabitant.Id, activity.Action, target);
@@ -1851,7 +1903,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         // One measure for the repetition guard and for what the inhabitant remembers of the action.
         var outcome = ActionOutcomes.Of(effect, learned);
         var limit = CountRepeat(world, inhabitant, activity, changed: !ActionOutcomes.WithoutEffect(outcome));
-        Report(new WorldEvent(ActionFinished, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = limit ? RepeatLimit : null, TargetType = target?.TypeId, Outcome = outcome, RequestId = activity.RequestId });
+        Report(new WorldEvent(ActionFinished, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = limit ? RepeatLimit : null, TargetType = target?.TypeId ?? species, Outcome = outcome, RequestId = activity.RequestId });
         inhabitant.Activity = null;
     }
 

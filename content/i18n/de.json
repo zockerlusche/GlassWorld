@@ -1347,6 +1347,10 @@
       "text": "Essen"
     },
     {
+      "key": "vocab.action.feed",
+      "text": "Füttern"
+    },
+    {
       "key": "vocab.action.idle",
       "text": "Ausruhen"
     },
@@ -2587,6 +2591,14 @@
       "text": "Name gelernt"
     },
     {
+      "key": "vocab.event.grief_began",
+      "text": "Trauer begonnen"
+    },
+    {
+      "key": "vocab.event.grief_eased",
+      "text": "Trauer gelindert"
+    },
+    {
       "key": "vocab.event.woke_none",
       "text": "Weckversuch ohne Antwort"
     },
@@ -3445,6 +3457,14 @@
     {
       "key": "ui.activity.eat.object",
       "text": "isst: {thing}"
+    },
+    {
+      "key": "ui.activity.feed",
+      "text": "füttert"
+    },
+    {
+      "key": "ui.activity.feed.object",
+      "text": "füttert: {thing}"
     },
     {
       "key": "ui.activity.drink",

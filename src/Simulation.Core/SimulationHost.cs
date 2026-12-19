@@ -659,6 +659,9 @@ public sealed class SimulationHost
             decisions.AnimalsWithin = (at, radius) => [.. seenBy.All // A2805 PR3: what the asker sees goes into its request
                 .Select(c => (c.Id, c.Species, At: seenBy.PositionOf(c), c.Fleeing))
                 .Where(c => Math.Sqrt(((c.At.X - at.X) * (c.At.X - at.X)) + ((c.At.Z - at.Z) * (c.At.Z - at.Z))) <= radius)];
+            // A2806: an action aimed at an animal (feed) finds it by its id while it is here.
+            inhabitants.CreatureAt = id => seenBy.Find(id) is { } animal ? (seenBy.PositionOf(animal), animal.Species, animal.Fleeing) : null;
+            inhabitants.AnimalFed = seenBy.Fed; // A2806 PR2: feeding makes a tameable species trusting
         }
         fire.Caught = (w, thing, burning) =>
         {
@@ -999,6 +1002,12 @@ public sealed class SimulationHost
                     return near;
                 },
             };
+
+            // A1392 PR3: grief - who knew the dead, the family relation, the line it never crosses.
+            lifeEnd.FadingBelow = content.InhabitantModel.WillToLive.FadingBelow;
+            lifeEnd.Lookup = id => objects.TryGet(id, out var thing) ? thing : null;
+            var kin = new Family.FamilyTreeView(inhabitants, world.Calendar.TicksPerDay, () => familySystem?.Births ?? []);
+            lifeEnd.RelationOf = (who, other) => kin.FamilyOf(who).FirstOrDefault(t => t.Other == other)?.Relation;
 
             // A1392 PR2 (B2472): bodies and graves are touched by the remains actions alone - at the offer, the answer and the doing.
             var remains = lifeEnd;

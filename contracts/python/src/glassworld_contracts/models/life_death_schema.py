@@ -37,6 +37,68 @@ class RemainsActions(BaseModel):
     )
 
 
+type ByRelation = Annotated[float, Field(..., ge=0.0, le=1.0)]
+
+
+class Grief(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    by_relation: dict[str, ByRelation] = Field(
+        ...,
+        description='Strength by the family relation (family view: partner, parent, child, sibling ...); the strongest of relation and affection counts.',
+        max_length=12,
+    )
+    by_affection: float = Field(
+        ...,
+        description='Strength per affection towards the dead (0..1).',
+        ge=0.0,
+        le=2.0,
+    )
+    mood: str = Field(
+        ...,
+        description='The mood (inhabitant model) grief keeps up while it lasts - at least strength x sadness_floor.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    decay_per_day: float = Field(
+        ...,
+        description='How much grief eases per game day (slower than a mood).',
+        ge=0.0,
+        le=1.0,
+    )
+    sadness_floor: float = Field(
+        ...,
+        description='The mood is kept at least at strength x this while grieving.',
+        ge=0.0,
+        le=1.0,
+    )
+    will_per_day: float = Field(
+        ...,
+        description='How much grief lowers the will to live per day, at strength 1.',
+        ge=0.0,
+        le=1.0,
+    )
+    will_margin: float = Field(
+        ...,
+        description="Grief never lowers the will to live below the model's fading_below plus this (B2472: no death from grief).",
+        ge=0.0,
+        le=1.0,
+    )
+    visit_relief: float = Field(
+        ...,
+        description='How much a visit to the grave eases the grief for the one who lies there.',
+        ge=0.0,
+        le=1.0,
+    )
+    ends_below: float = Field(
+        ...,
+        description='Below this strength the grief has eased (grief_eased).',
+        ge=0.0,
+        le=1.0,
+    )
+
+
 class LifeDeath(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -97,6 +159,10 @@ class LifeDeath(BaseModel):
         description='A1392 PR2: how near the pit must be to the body.',
         ge=0.0,
         le=20.0,
+    )
+    grief: Grief | None = Field(
+        None,
+        description='A1392 PR3 (R17): grief - a state of its own for each one left behind who knew the dead, from the relationship; it begins when one sees the death, the body or the grave, keeps sadness up, lowers the will to live for a while but never into the range that ends a life (no death from grief alone), eases by the day and by visiting the grave. Omitted = no grief.',
     )
     body_fades_after_days: int = Field(
         ...,

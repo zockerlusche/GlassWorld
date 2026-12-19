@@ -96,6 +96,13 @@ namespace GlassWorld.Contracts
         public bool? Gradual { get; set; } = default!;
 
         /// <summary>
+        /// A2806 (TH138): the action is offered and done only while the inhabitant holds a thing with this TRUE property (feed: something edible); at the end that thing is used up. Omitted = no such need.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("held_property")]
+        public string? HeldProperty { get; set; } = default!;
+
+        /// <summary>
         /// AK1a (D1046 v2): when the action ends, the inhabitant holds its target in its hand - only with a free hand and a thing nobody holds; the thing stays in the world and follows it. Omitted = no.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

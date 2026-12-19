@@ -156,6 +156,7 @@
       "field": "caring",
       "actions": [
         "care",
+        "feed",
         "cover"
       ],
       "processes": []
