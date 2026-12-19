@@ -52,6 +52,10 @@
       "description": "A1684/D1114: when the player is taken to a thing (log line, hint), a calm ring on the ground marks it and fades. Omitted = no ring.",
       "$ref": "#/$defs/LookFocus"
     },
+    "gift_fall": {
+      "description": "A3114 (B2502, TH145): a gift the player lays in the world sinks gently from the sky to its place - the core has it there at once, only the picture comes down. Calm (B2472): slowing to rest, no bounce, no dust, no sound. With 'reduce motion' on, or omitted, the gift simply appears.",
+      "$ref": "#/$defs/LookGiftFall"
+    },
     "invention_min_shown_m": {
       "description": "A1715 (D1112 #6): a built invention whose largest extent is below this is drawn uniformly larger up to it, so a cup of 8 cm can be seen at all. Look only - the core keeps its true size. Omitted = true size. Placeholder value (TL).",
       "type": "number",
@@ -94,6 +98,15 @@
     }
   },
   "$defs": {
+    "LookGiftFall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["height_m", "seconds"],
+      "properties": {
+        "height_m": { "description": "How high above its place the gift starts (metres). Placeholder value (TL).", "type": "number", "exclusiveMinimum": 0, "maximum": 50 },
+        "seconds": { "description": "How long it takes to come down (real seconds); it slows to rest at the end. Placeholder value (TL).", "type": "number", "exclusiveMinimum": 0, "maximum": 10 }
+      }
+    },
     "LookFocus": {
       "type": "object",
       "additionalProperties": false,
