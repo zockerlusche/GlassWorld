@@ -123,6 +123,8 @@ public sealed class PainTests : IDisposable
         var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
         var loaded = StateCodec.Restore(new SimulationHostFactory(host.Content, settings, new MockDecisionPort(), "de"), SaveGameStore.Load(path));
         Assert.Equal(host.Pain.Of(a.Id), loaded.Pain!.Of(a.Id));
+        Assert.NotNull(host.Pain.WonderOf(a.Id));
+        Assert.Equal(host.Pain.WonderOf(a.Id), loaded.Pain.WonderOf(a.Id));
         Assert.Equal(host.Pain.CarefulFactor(a.Id, "climb", host.World.Tick), loaded.Pain.CarefulFactor(a.Id, "climb", loaded.World.Tick));
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
         Assert.Equal(host.Pain.ForView(a.Id), loaded.Snapshot().Inhabitants.Single(i => i.Id == a.Id).Pains);

@@ -5047,6 +5047,30 @@
       "text": "Tut nicht mehr weh"
     },
     {
+      "key": "ui.card.ask.unknown_feeling",
+      "text": "Grübelt: Was ist das für ein Gefühl?"
+    },
+    {
+      "key": "ui.question.ask.unknown_feeling",
+      "text": "{name} fragt sich: Was ist das für ein Gefühl?"
+    },
+    {
+      "key": "ui.question.reason.unknown_feeling",
+      "text": "{name} spürt etwas, das er noch nie gespürt hat."
+    },
+    {
+      "key": "ui.question.reason.unknown_feeling.female",
+      "text": "{name} spürt etwas, das sie noch nie gespürt hat."
+    },
+    {
+      "key": "ui.question.reason.unknown_feeling.male",
+      "text": "{name} spürt etwas, das er noch nie gespürt hat."
+    },
+    {
+      "key": "vocab.event.feeling_believed",
+      "text": "Glaubt zu wissen, was er fühlt"
+    },
+    {
       "key": "vocab.object.pit",
       "text": "Grube"
     },

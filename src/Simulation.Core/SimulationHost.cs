@@ -1086,6 +1086,11 @@ public sealed class SimulationHost
             inhabitants.CarefulFactor = hurts.CarefulFactor;
             var felt = decisions.FeltOf;
             decisions.FeltOf = felt is null ? hurts.Felt : id => [.. felt(id), .. hurts.Felt(id)];
+
+            // A3118 (TH171): the first, unknown pain becomes a question (trigger unknown_feeling in the decider data).
+            decisions.UnknownFeelingOf = id => hurts.WonderOf(id) is { } wonder ? (wonder.Condition, wonder.Place) : null;
+            decisions.FeelingAsked = hurts.Asked;
+
             var byOther = hurts.ByOtherEvents;
             var floor = hurts.OthersHealthFloor;
             if (stores is not null)

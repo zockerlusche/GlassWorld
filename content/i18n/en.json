@@ -5047,6 +5047,30 @@
       "text": "Does not hurt any more"
     },
     {
+      "key": "ui.card.ask.unknown_feeling",
+      "text": "Wondering: What is this feeling?"
+    },
+    {
+      "key": "ui.question.ask.unknown_feeling",
+      "text": "{name} wonders: What is this feeling?"
+    },
+    {
+      "key": "ui.question.reason.unknown_feeling",
+      "text": "{name} feels something they have never felt before."
+    },
+    {
+      "key": "ui.question.reason.unknown_feeling.female",
+      "text": "{name} feels something they have never felt before."
+    },
+    {
+      "key": "ui.question.reason.unknown_feeling.male",
+      "text": "{name} feels something they have never felt before."
+    },
+    {
+      "key": "vocab.event.feeling_believed",
+      "text": "Believes it knows what it feels"
+    },
+    {
       "key": "vocab.object.pit",
       "text": "pit"
     },
