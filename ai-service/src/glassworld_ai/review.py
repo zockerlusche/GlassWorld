@@ -111,6 +111,20 @@ def person_names(job: GenerationJob) -> dict[str, str]:
     return names
 
 
+# A2816: memories whose words are a name for the voice (its own name for it, or the voice's own).
+_PLAYER_NAME_KINDS = frozenset({"player_named", "player_name_learned", "player_name_retold"})
+
+
+def player_names(job: GenerationJob) -> set[str]:
+    """A2816 (B2535): the names this inhabitant has for the voice, from its memories - a summary may
+    call the voice by them (the made-up-name check of A1728 knew only the inhabitants' names)."""
+    return {
+        str(said).strip()
+        for event in review_payload(job).events
+        if plain_id(event.kind) in _PLAYER_NAME_KINDS and (said := getattr(event, "said", None))
+    }
+
+
 def made_up_name(text: str, known_names: set[str]) -> str | None:
     """A1728: a name the text calls someone by that is not one it learned, or None."""
     for found in _CALLED.finditer(text):
@@ -582,7 +596,7 @@ def parse_review(
             f"the summary names a tick, a number or a key ('{found}') - use names and words only"
         )
     if _flag(settings, "person_names", False) and (
-        invented := made_up_name(summary, set(person_names(job).values()))
+        invented := made_up_name(summary, set(person_names(job).values()) | player_names(job))
     ):
         raise InvalidOutputError(
             f"the summary calls someone '{invented}', a name it never learned - say 'someone'"

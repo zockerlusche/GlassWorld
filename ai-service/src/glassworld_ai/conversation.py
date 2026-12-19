@@ -15,13 +15,14 @@ from __future__ import annotations
 import json
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, ClassVar, Protocol, cast
 
 from jsonschema import Draft202012Validator
 
 from glassworld_ai.calllog import CallLog
+from glassworld_ai.decider.output import readable_name
 from glassworld_ai.grounding import (
     checks_nouns,
     general_words,
@@ -92,8 +93,16 @@ def output_schema(
     seen_names: list[str] | None = None,
     properties: list[str] | None = None,
     actions: list[str] | None = None,
+    player_name: bool = False,
 ) -> dict[str, Any]:
     schema = _base_schema(expressions)
+    if player_name:
+        # A2816 (B2535): a name of its own for the player, only while it has none
+        # (the core keeps the first).
+        schema["required"] = [*schema["required"], "player_name"]
+        schema["properties"]["player_name"] = {
+            "anyOf": [{"type": "string", "minLength": 2, "maxLength": 16}, {"type": "null"}]
+        }
     if voice_kinds:
         # v6 (A1538): the model names the thing as listed under 'What you see' - never an id.
         thing: dict[str, Any] = (
@@ -270,6 +279,7 @@ def values(
         "trust": feeling(float(relation.trust)),
         "awe": feeling(float(relation.awe)),
         "fear": feeling(float(relation.fear)),
+        "player_called": _player_called(relation, settings),
         "needs": needs_text or "- (none)",
         "mood": levels(speaker.mood, mood_words),
         "traits": levels(speaker.traits, trait_words),
@@ -284,6 +294,21 @@ def values(
         "reply_max": str(REPLY_MAX),
         "pointing": _pointing(request, texts, settings),
     }
+
+
+def _player_called(relation: Any, settings: dict[str, Any]) -> str:
+    """A2816 (v12, B2535): what this inhabitant calls the voice - the voice's own name (heard), its
+    own name for it, or none yet; from the prompt's table, nothing without it."""
+    raw: object = settings.get("player_called")
+    if not isinstance(raw, dict):
+        return ""
+    words = {str(k): str(v) for k, v in cast(dict[object, object], raw).items()}
+    called = getattr(relation, "called", None)
+    name = str(getattr(called, "root", called)) if called is not None else ""
+    if not name:
+        return words.get("none", "")
+    key = "heard" if getattr(relation, "called_heard", None) is True else "own"
+    return words.get(key, "").replace("$name", name)
 
 
 def _pointing(
@@ -337,6 +362,28 @@ def _grounded_values(
     }
 
 
+def names_the_player(request: ConversationRequest, template: PromptTemplate) -> bool:
+    """A2816: the prompt asks for a name for the player, and the inhabitant has none yet."""
+    return template.settings.get("player_name") is True and (
+        getattr(request.speaker.relation_to_player, "called", None) is None
+    )
+
+
+def checked_player_name(
+    data: dict[str, Any], guard: TextGuard, names: Sequence[str] = ()
+) -> str | None:
+    """A2816 (B2535): the proposed name for the player as one readable word ("tavi" -> "Tavi"), or
+    None - never a word the content guard refuses, never the name of an inhabitant. The core checks
+    again and keeps the first."""
+    raw = data.get("player_name")
+    name = readable_name(raw if isinstance(raw, str) else None)
+    if name is None or not guard.check(name).allowed:
+        return None
+    if name.lower() in {n.lower() for n in names}:
+        return None
+    return name
+
+
 def _response(
     request: ConversationRequest,
     data: dict[str, Any],
@@ -356,6 +403,7 @@ def _response(
             "expression": data["expression"],
             "rationale": data["rationale"][:280],
             "voice": data.get("voice"),
+            "player_name": data.get("player_name"),
             "meta": {
                 "source": source,
                 "model": model[:64],
@@ -552,12 +600,14 @@ class OllamaConversation:
         seen = seen_names(request, self._texts, self._template.settings) if self._voice else {}
         sent = voice_sent(self._template)
         tips = {"tip", "idea"} & set(sent)
+        naming = names_the_player(request, self._template)
         schema = output_schema(
             sorted(self._expressions),
             list(self._voice) or None,
             sorted(seen) or None,
             sorted(self._properties) if tips else None,
             sorted(self._actions) if tips else None,
+            player_name=naming,
         )
         rendered = self._template.render(
             values(
@@ -588,6 +638,9 @@ class OllamaConversation:
             checked_voice(request, data, seen, self._guard, voice_sent(self._template))
             if self._voice
             else None
+        )
+        data["player_name"] = (
+            checked_player_name(data, self._guard, self._names) if naming else None
         )
         return _response(
             request, data, "model", self._client.model, answer.latency_ms, answer.attempts
@@ -651,9 +704,11 @@ class ReplayConversation:
         voice: tuple[str, ...] = ()
         seen: dict[str, str] = {}
         sent: tuple[str, ...] = ()
+        naming = False
         if recorded.isdigit() and int(recorded) >= 3 and self._prompts_dir is not None:
             template = load_prompt(self._prompts_dir, ROLE_PROMPT, int(recorded))
             check = grounding_check(request, template, texts, self._names)
+            naming = names_the_player(request, template)
             if template.settings.get("voice") is True:  # v6 (A1538): as when it was played
                 voice = self._voice_kinds
                 sent = voice_sent(template)
@@ -661,13 +716,21 @@ class ReplayConversation:
         try:
             data = parse(
                 str(row["raw_output"]),
-                output_schema(sorted(self._expressions), list(voice) or None, sorted(seen) or None),
+                output_schema(
+                    sorted(self._expressions),
+                    list(voice) or None,
+                    sorted(seen) or None,
+                    player_name=naming,
+                ),
                 self._guard,
                 texts is not None,
                 check,
             )
             data = with_words(grounded(request, data), texts, plain_id(request.display_locale))
             data["voice"] = checked_voice(request, data, seen, self._guard, sent) if voice else None
+            data["player_name"] = (
+                checked_player_name(data, self._guard, self._names) if naming else None
+            )
         except InvalidOutputError as error:
             raise fail(
                 "model_unavailable", f"recorded answer does not fit request {request_id}"
