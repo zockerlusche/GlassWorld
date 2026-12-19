@@ -1351,6 +1351,10 @@
       "text": "Feed"
     },
     {
+      "key": "vocab.action.collect",
+      "text": "Collect"
+    },
+    {
       "key": "vocab.action.idle",
       "text": "Rest"
     },
@@ -2297,6 +2301,10 @@
     {
       "key": "vocab.object.egg",
       "text": "Egg"
+    },
+    {
+      "key": "vocab.object.milk",
+      "text": "Milk"
     },
     {
       "key": "vocab.object.wool",
@@ -3449,6 +3457,14 @@
     {
       "key": "ui.activity.feed.object",
       "text": "is feeding: {thing}"
+    },
+    {
+      "key": "ui.activity.collect",
+      "text": "is collecting"
+    },
+    {
+      "key": "ui.activity.collect.object",
+      "text": "is collecting: {thing}"
     },
     {
       "key": "ui.activity.drink",

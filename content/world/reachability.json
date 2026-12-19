@@ -15,6 +15,7 @@
     { "gap": "type:departed", "reason": "A3104: laid down by the core's death rule (life/death.json body_type, A1392); the analysis does not model deaths." },
     { "gap": "type:grave", "reason": "A3104: what a resting body becomes after bury (life/death.json grave_type, A1392); the analysis does not model deaths." },
     { "gap": "type:cradle", "reason": "A3099: laid beside a newborn by the core at a birth (family/settings child.cradle_type, A1390 PR3b); the analysis does not model births." },
+    { "gap": "type:milk", "reason": "A2806 PR3: given only by collect from a trusting animal with a container in the hand (nature/creatures.json produces via collect); the analysis does not model animals, and the farm animals that give it come with PR3b." },
     { "gap": "type:tree_stump", "reason": "A1830: what a felled tree leaves behind (catalog leaves_behind of the trees, fell_tree uses the tree up); the analysis follows produced types only, not remains." },
     { "gap": "goal:light", "reason": "The vocabulary has no property for light yet (B2587, B5 draft D634 R44)." },
 

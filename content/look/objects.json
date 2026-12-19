@@ -952,6 +952,22 @@
       "footprint_m": 0.0
     },
     {
+      "id": "milk", "reach": "low",
+      "types": [
+        "milk"
+      ],
+      "shape": "fruit",
+      "colors": [
+        "milk"
+      ],
+      "size_m": 0.4,
+      "size_jitter": 0.1,
+      "lift_m": 0.0,
+      "rest": "centre",
+      "align": "upright",
+      "footprint_m": 0.0
+    },
+    {
       "id": "wool", "reach": "low",
       "types": [
         "wool"

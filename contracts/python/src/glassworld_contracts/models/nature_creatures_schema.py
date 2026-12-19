@@ -12,6 +12,18 @@ class CreatureTaming(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
+    by_action: str = Field(
+        ...,
+        description='The action (target creature) that makes an animal trusting - feeding (A2806).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    kept_max: int = Field(
+        ...,
+        description='At most this many animals of one species are kept by one inhabitant (GWTL #51895: the kept leave the stock, which fills up again - without a limit their number could grow); one fed beyond stays free, the trust still grows. Placeholder value (TL).',
+        ge=1,
+        le=50,
+    )
     per_feed_permille: int = Field(
         ...,
         description='Trust (thousandths) one feeding adds. Placeholder value (TL).',
@@ -41,6 +53,40 @@ class CreatureTaming(BaseModel):
         description='A following animal stays within this distance of its inhabitant (it steps closer when farther). Placeholder value (TL).',
         ge=50,
         le=5000,
+    )
+
+
+class CreatureProduct(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    type: str = Field(
+        ...,
+        description='Object type of the product (content/objects).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    every_hours: int = Field(
+        ...,
+        description='At most one product every this many game hours. Placeholder value (TL).',
+        ge=1,
+        le=10000,
+    )
+    via: str = Field(
+        ...,
+        description="'self' (the animal lays it beside itself) or the id of an action with target creature (someone has to do it at the animal; it appears beside that inhabitant).",
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    tame_only: bool | None = Field(
+        None,
+        description='Only when the species is tame for the one doing the action (or, via self, only a kept animal lays it). Absent = false.',
+    )
+    needs_held: str | None = Field(
+        None,
+        description='Via an action: only when the one doing it holds a thing with this property (milk: a container); the thing stays in the hand.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
 
 
@@ -184,6 +230,11 @@ class CreatureSpecies(BaseModel):
         None,
         description="A2806: whether feeding makes it trusting (the data's taming). Absent = false - a wild animal stays wild.",
     )
+    produces: list[CreatureProduct] | None = Field(
+        None,
+        description='A2806 (B2536, TH138): what the animal gives - never by harming it (B2481). Each product at most every every_hours, either laid by the animal itself beside it (via self, only when none of its type lies within product_near_cm) or given only to someone who does an action at it (via an action id with target creature, e.g. collect) - then never by itself (milk, GWTL #51775).',
+        max_length=8,
+    )
     contact: CreatureContact | None = Field(
         None,
         description="A2805 (B2536 'slightly dangerous, never deadly'): the animal may push against an inhabitant close by - an event the body's complaints can take up (content/body/settings.json on_events) and a sensation the inhabitant feels for felt_minutes. The same for children and grown-ups (youth protection: never stronger for a child).",
@@ -214,6 +265,12 @@ class NatureCreatures(BaseModel):
         description='Every this many ticks the animals that may go leave (unseen) and new ones appear up to the limits.',
         ge=1,
         le=100000,
+    )
+    product_near_cm: int | None = Field(
+        None,
+        description='A2806 (calm world, B2472, GWTL #51775): an animal lays a product by itself only when no thing of that type lies within this distance - otherwise dung would pile up. 0 = no limit. Placeholder value (TL).',
+        ge=0,
+        le=10000,
     )
     taming: CreatureTaming | None = Field(
         None,
