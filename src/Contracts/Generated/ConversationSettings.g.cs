@@ -277,6 +277,12 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("retell_actions")]
         public System.Collections.Generic.ICollection<string> RetellActions { get; set; } = new System.Collections.ObjectModel.Collection<string>();
 
+        /// <summary>
+        /// A2816 PR3 (TH145, B2585, GWTL #51824): how far the hearer's trust, awe and fear towards the player move towards the teller's with one retell action - times the hearer's trust in the teller, so one who hardly trusts the teller takes over hardly anything (doubt and mockery stay possible). Only a teller with an attitude of its own (a relationship to the player) passes it on. No belief value of its own (B3057). Omitted or 0 = the attitude is not passed on.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("attitude_share")]
+        public double? AttitudeShare { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
