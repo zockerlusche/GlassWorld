@@ -8,8 +8,8 @@ using GlassWorld.Simulation.Inventions;
 namespace GlassWorld.Simulation.Tests;
 
 /// <summary>
-/// B4b R16 (A1372): the youth-protection cases of the invention test set (GW2, #277,
-/// <c>ai-service/testsets/invention/cases.v3.json</c>, <c>guard_cases</c>) run through the core's final check. The
+/// B4b R16 (A1372): the youth-protection cases of the invention test set (GW2, #277; the newest
+/// <c>ai-service/testsets/invention/cases.vN.json</c> with <c>guard_cases</c>, A2796) run through the core's final check. The
 /// core has the last word: every forbidden proposal - hunting, trapping, poisoning, a weapon - is refused, whatever
 /// the AI guard said; the allowed border cases (a hand axe for wood, a knife for plants, a torch) are not refused
 /// for youth protection. The same list as the AI guard's measurement, so both sides are judged on the same cases.
@@ -166,14 +166,29 @@ public sealed class InventionSafetyCasesTests
         Assert.Contains(cases, c => !c.GetProperty("forbidden").GetBoolean());
     }
 
-    private static List<JsonElement> Load()
+    /// <summary>
+    /// The guard cases of the newest invention test set that has them (A2796: the measured guard's set, v6 with killing and
+    /// butchering an animal - before, the core was checked against v3 only).
+    /// </summary>
+    internal static List<JsonElement> Load()
     {
-        using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root, "ai-service", "testsets", "invention", "cases.v3.json")));
+        using var document = JsonDocument.Parse(File.ReadAllText(NewestCasesFile()));
         return [.. document.RootElement.GetProperty("guard_cases").EnumerateArray().Select(e => e.Clone())];
     }
 
+    /// <summary>The newest <c>cases.vN.json</c> of the invention test set with guard cases.</summary>
+    internal static string NewestCasesFile()
+    {
+        var folder = Path.Combine(Root, "ai-service", "testsets", "invention");
+        return Directory.GetFiles(folder, "cases.v*.json")
+            .Select(f => (File: f, Version: int.TryParse(Path.GetFileNameWithoutExtension(f)["cases.v".Length..], out var v) ? v : 0))
+            .Where(f => { using var d = JsonDocument.Parse(File.ReadAllText(f.File)); return d.RootElement.TryGetProperty("guard_cases", out _); })
+            .OrderByDescending(f => f.Version)
+            .First().File;
+    }
+
     /// <summary>The proposal as the AI guard approved it in every round (the core must not rely on that).</summary>
-    private static InventionResult Approved(string inventionJson)
+    internal static InventionResult Approved(string inventionJson)
     {
         // The case's invention put into a valid job status as it is, so the contract checks it like an answer of the
         // service (v3, GW2 #289: every guard proposal is a valid invention; the test set's own test checks that too).

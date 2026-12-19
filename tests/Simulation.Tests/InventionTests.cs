@@ -601,7 +601,7 @@ public sealed class InventionTests : IDisposable
         }
     }
 
-    private static SimulationHost World(IJobPort? port, ulong seed, IDecisionPort? decisions = null)
+    internal static SimulationHost World(IJobPort? port, ulong seed, IDecisionPort? decisions = null)
     {
         var host = SimulationHost.CreateEmpty(ContentDirectory, seed, decisions ?? new MockDecisionPort(), "de", port);
         var model = Content.Value.InhabitantModel;
@@ -623,7 +623,7 @@ public sealed class InventionTests : IDisposable
         return new SimulationHostFactory(ContentSet.Load(ContentDirectory), settings, decisions, "de", jobs);
     }
 
-    private static void RunUntilJob(SimulationHost host, ScriptedJobPort port)
+    internal static void RunUntilJob(SimulationHost host, ScriptedJobPort port)
     {
         var limit = (Content.Value.Inventions.Settings.Trigger.HoursBelow + 2) * host.World.Calendar.Settings.TicksPerHour;
         for (var i = 0; i < limit && port.Submitted.Count == 0; i++)
@@ -635,7 +635,7 @@ public sealed class InventionTests : IDisposable
     }
 
     /// <summary>The contract example of an approved invention, fitted to the job (test data).</summary>
-    private static JobStatus Approved(GenerationJob job, string[] introduces)
+    internal static JobStatus Approved(GenerationJob job, string[] introduces)
     {
         var example = File.ReadAllText(Path.Combine(TestData.Root, "contracts", "examples", "valid", "job-status.invention-approved.json"));
         var status = ContractSerializer.Deserialize<JobStatus>(example);
@@ -681,5 +681,5 @@ public sealed class InventionTests : IDisposable
     /// The night's memory and dream jobs of the thirsty test inhabitant are not what these tests are about (B2681:
     /// kept awake by thirst it sleeps later and remembers more, so they can come first).
     /// </summary>
-    private static bool Keep(GenerationJob job) => job.Kind is not (JobKind.Memory or JobKind.Dream or JobKind.Review);
+    internal static bool Keep(GenerationJob job) => job.Kind is not (JobKind.Memory or JobKind.Dream or JobKind.Review);
 }
