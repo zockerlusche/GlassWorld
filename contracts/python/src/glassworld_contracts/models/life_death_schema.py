@@ -3,11 +3,18 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import common_schema
+
+type SensitivityByAgeItemItem = Annotated[float, Field(..., ge=0.0, le=500.0)]
+
+
+type SensitivityByAgeItem = Annotated[
+    list[SensitivityByAgeItemItem], Field(..., max_length=2, min_length=2)
+]
 
 
 class Age(BaseModel):
@@ -30,6 +37,68 @@ class RemainsActions(BaseModel):
     )
 
 
+type ByRelation = Annotated[float, Field(..., ge=0.0, le=1.0)]
+
+
+class Grief(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    by_relation: dict[str, ByRelation] = Field(
+        ...,
+        description='Strength by the family relation (family view: partner, parent, child, sibling ...); the strongest of relation and affection counts.',
+        max_length=12,
+    )
+    by_affection: float = Field(
+        ...,
+        description='Strength per affection towards the dead (0..1).',
+        ge=0.0,
+        le=2.0,
+    )
+    mood: str = Field(
+        ...,
+        description='The mood (inhabitant model) grief keeps up while it lasts - at least strength x sadness_floor.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    decay_per_day: float = Field(
+        ...,
+        description='How much grief eases per game day (slower than a mood).',
+        ge=0.0,
+        le=1.0,
+    )
+    sadness_floor: float = Field(
+        ...,
+        description='The mood is kept at least at strength x this while grieving.',
+        ge=0.0,
+        le=1.0,
+    )
+    will_per_day: float = Field(
+        ...,
+        description='How much grief lowers the will to live per day, at strength 1.',
+        ge=0.0,
+        le=1.0,
+    )
+    will_margin: float = Field(
+        ...,
+        description="Grief never lowers the will to live below the model's fading_below plus this (B2472: no death from grief).",
+        ge=0.0,
+        le=1.0,
+    )
+    visit_relief: float = Field(
+        ...,
+        description='How much a visit to the grave eases the grief for the one who lies there.',
+        ge=0.0,
+        le=1.0,
+    )
+    ends_below: float = Field(
+        ...,
+        description='Below this strength the grief has eased (grief_eased).',
+        ge=0.0,
+        le=1.0,
+    )
+
+
 class LifeDeath(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -44,9 +113,19 @@ class LifeDeath(BaseModel):
         ge=1,
         le=365,
     )
+    sensitivity_by_age: list[SensitivityByAgeItem] | None = Field(
+        None,
+        description="B3098 (Marcel F5765: 'the older, the more sensitive'): points [age in life years, factor] for the days of fading that end a life - fading_days_until_death x the factor at the inhabitant's age; linear in between, constant outside. Younger ones last longer, older ones shorter. Omitted = factor 1 for all.",
+        max_length=16,
+        min_length=2,
+    )
+    neglect_ends_life: bool | None = Field(
+        None,
+        description='F5767 = B (Marcel 19.12.): whether long fading ends a life that is not old (neglect). false = only old age ends a life (the age way below, unchanged), until A1816 brings health as the measure of neglect; the fading count still runs and is saved, nobody dies of it. Omitted = true.',
+    )
     never_stages: list[common_schema.VocabId] = Field(
         ...,
-        description='Life stages (vocabulary life_stage) in which nobody dies; a fading count in them does not run (F5765, until Marcel answers: baby and toddler; never child or youth, B2484).',
+        description='Life stages (vocabulary life_stage) in which nobody dies; a fading count in them does not run (B3098, Marcel F5765 = A: baby and toddler; never child or youth, B2484).',
         max_length=8,
     )
     age: Age | None = Field(
@@ -80,6 +159,10 @@ class LifeDeath(BaseModel):
         description='A1392 PR2: how near the pit must be to the body.',
         ge=0.0,
         le=20.0,
+    )
+    grief: Grief | None = Field(
+        None,
+        description='A1392 PR3 (R17): grief - a state of its own for each one left behind who knew the dead, from the relationship; it begins when one sees the death, the body or the grave, keeps sadness up, lowers the will to live for a while but never into the range that ends a life (no death from grief alone), eases by the day and by visiting the grave. Omitted = no grief.',
     )
     body_fades_after_days: int = Field(
         ...,

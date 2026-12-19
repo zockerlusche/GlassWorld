@@ -2591,6 +2591,14 @@
       "text": "Learned a name"
     },
     {
+      "key": "vocab.event.grief_began",
+      "text": "Began to grieve"
+    },
+    {
+      "key": "vocab.event.grief_eased",
+      "text": "Grief eased"
+    },
+    {
       "key": "vocab.event.woke_none",
       "text": "Tried to wake, no answer"
     },

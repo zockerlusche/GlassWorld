@@ -12,7 +12,21 @@ public sealed record LifeEndState(IReadOnlyDictionary<string, long> FadingSince,
 {
     /// <summary>A1392 PR2: the bodies and graves in the world; null without any.</summary>
     public IReadOnlyList<SavedRemains>? Remains { get; init; }
+
+    /// <summary>A1392 PR3: the grief of those left behind (begun or still to begin); null without any.</summary>
+    public IReadOnlyList<SavedGrief>? Grief { get; init; }
+
+    /// <summary>A1392 PR3: the first farewell as it happened (the raw sequence; a culture entry only in A3103); null before.</summary>
+    public IReadOnlyList<SavedFarewellStep>? FirstFarewell { get; init; }
 }
+
+/// <summary>
+/// A1392 PR3 (R17): one left behind grieving for one who died - strength, and since when (null: it has not learned of the death yet).
+/// </summary>
+public sealed record SavedGrief(string Who, string For, double Strength, long? Since);
+
+/// <summary>A1392 PR3: one step of the first farewell - who did which remains action when.</summary>
+public sealed record SavedFarewellStep(string Actor, string Action, long Tick);
 
 /// <summary>
 /// A1392 PR2: a body or a grave - the thing, who it was, when an untended body fades (null: a grave, it stays), whether it is
@@ -26,7 +40,8 @@ public sealed record SavedRemains(string Thing, string Who, string? Name, long? 
 /// old age lowers the will to live from the data's years on, into the same way. Never in the data's never_stages (baby,
 /// toddler until F5765), never by an accident, a quarrel, drowning or a single event - there is no other path. The dead one
 /// leaves the world (its id is never given again), a resting body of the data's type stays where it lay and fades gently
-/// after the data's days; the event died names its cause chain.
+/// after the data's days; the event died names its cause chain. F5767 = B (Marcel 19.12.): with the data's neglect_ends_life
+/// false only the age way ends a life - the fading count runs on and is saved, until A1816 brings health as the measure.
 /// </summary>
 public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
 {
@@ -66,8 +81,17 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
     /// <summary>A1392 PR2: the action that makes a body a grave.</summary>
     public const string Bury = "bury";
 
+    /// <summary>A1392 PR3: the action of visiting a grave (eases grief).</summary>
+    public const string VisitGrave = "visit_grave";
+
     /// <summary>A1392 PR2: the action that marks a grave with a stone.</summary>
     public const string SetStone = "set_stone";
+
+    /// <summary>A1392 PR3: event - grief began (inhabitant = who grieves, detail = for whom).</summary>
+    public const string GriefBegan = "grief_began";
+
+    /// <summary>A1392 PR3: event - grief has eased (inhabitant = who grieved, detail = for whom).</summary>
+    public const string GriefEased = "grief_eased";
 
     /// <summary>A1392 PR2: detail of a cancelled bury - no pit near the body.</summary>
     public const string NoPit = "no_pit";
@@ -77,11 +101,17 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
     private readonly AgingSystem? _aging;
     private readonly long _ticksPerHour;
     private readonly long _ticksPerDay;
+    private readonly Behaviour.Curve? _sensitivity;
     private readonly SortedDictionary<string, long> _fadingSince = new(StringComparer.Ordinal);
     private readonly List<SavedDeath> _dead = [];
 
     // A1392 PR2: the bodies and graves, by thing id.
     private readonly SortedDictionary<string, SavedRemains> _remains = new(StringComparer.Ordinal);
+
+    // A1392 PR3: grief by (who, for whom), and the first farewell's steps.
+    private readonly SortedDictionary<(string Who, string For), SavedGrief> _grief = new(Comparer<(string Who, string For)>.Create(
+        static (x, y) => string.CompareOrdinal(x.Who, y.Who) is var who and not 0 ? who : string.CompareOrdinal(x.For, y.For)));
+    private readonly List<SavedFarewellStep> _farewell = [];
 
     /// <summary>Creates the system from the death data.</summary>
     public LifeEndSystem(LifeDeath data, InhabitantsSystem inhabitants, AgingSystem? aging, long ticksPerHour, long ticksPerDay)
@@ -91,13 +121,14 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
         _aging = aging;
         _ticksPerHour = Math.Max(1, ticksPerHour);
         _ticksPerDay = Math.Max(1, ticksPerDay);
+        _sensitivity = data.SensitivityByAge is { } points ? new Behaviour.Curve(points) : null;
     }
 
     /// <inheritdoc/>
     public string Name => "life_end";
 
     /// <inheritdoc/>
-    public bool HasState => _fadingSince.Count > 0 || _dead.Count > 0 || _remains.Count > 0;
+    public bool HasState => _fadingSince.Count > 0 || _dead.Count > 0 || _remains.Count > 0 || _grief.Count > 0 || _farewell.Count > 0;
 
     /// <summary>Called when someone died, after the event and before the inhabitant leaves the world (the host drops its questions, partners ...).</summary>
     public Action<World, Inhabitant>? Leaving { get; set; }
@@ -110,6 +141,21 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
 
     /// <summary>A1392 PR2: the things near a place within a distance; set by the host.</summary>
     public Func<Position, double, IEnumerable<WorldObject>>? Near { get; set; }
+
+    /// <summary>A1392 PR3: the family relation of one to another (family view: partner, parent, child, sibling), or null; set by the host.</summary>
+    public Func<string, string, string?>? RelationOf { get; set; }
+
+    /// <summary>A1392 PR3: the will to live below which one is fading (the inhabitant model); grief never lowers it there. Set by the host.</summary>
+    public double FadingBelow { get; set; }
+
+    /// <summary>A1392 PR3: the grief of those left behind.</summary>
+    public IReadOnlyCollection<SavedGrief> Grief => _grief.Values;
+
+    /// <summary>A1392 PR3: the first farewell's steps as they happened.</summary>
+    public IReadOnlyList<SavedFarewellStep> FirstFarewell => _farewell;
+
+    /// <summary>A1392 PR3: how strongly one grieves for another right now (0 when not, or not yet).</summary>
+    public double GriefOf(string who, string forWhom) => _grief.TryGetValue((who, forWhom), out var g) && g.Since is not null ? g.Strength : 0;
 
     /// <summary>A1392 PR2: the bodies and graves in the world.</summary>
     public IReadOnlyCollection<SavedRemains> Remains => _remains.Values;
@@ -158,7 +204,7 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
         foreach (var inhabitant in _inhabitants.All)
         {
             var never = inhabitant.LifeStage is { } stage && _data.NeverStages.Contains(stage);
-            var old = !never && _data.Age is { } age && _aging is not null && inhabitant.BornTick is { } born && _aging.AgeAt(born, world.Tick) >= age.FromYears;
+            var old = !never && IsOld(inhabitant, world.Tick);
             if (old)
             {
                 // Old age (T4): the will to live sinks slowly, into the one way below.
@@ -172,7 +218,8 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
             }
 
             _fadingSince.TryAdd(inhabitant.Id, world.Tick);
-            if (world.Tick - _fadingSince[inhabitant.Id] >= (long)_data.FadingDaysUntilDeath * _ticksPerDay)
+            // F5767 = B: with neglect_ends_life false only old age ends a life; the count runs on (saved), nobody dies of it.
+            if ((old || NeglectEndsLife) && world.Tick - _fadingSince[inhabitant.Id] >= DaysUntilDeath(inhabitant, world.Tick) * _ticksPerDay)
             {
                 dying.Add((inhabitant, old ? Age : Neglect));
             }
@@ -184,6 +231,28 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
         }
 
         FadeBodies(world);
+        Grieve(world);
+    }
+
+    /// <summary>Whether an inhabitant is on the age way - from the data's age.from_years on (without age data or aging: never).</summary>
+    public bool IsOld(Inhabitant inhabitant, long tick)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        return _data.Age is { } age && _aging is not null && inhabitant.BornTick is { } born && _aging.AgeAt(born, tick) >= age.FromYears;
+    }
+
+    /// <summary>F5767 = B (Marcel 19.12.): whether long fading ends a life that is not old - the data's neglect_ends_life (omitted: true).</summary>
+    public bool NeglectEndsLife => _data.NeglectEndsLife != false;
+
+    /// <summary>
+    /// B3098 (Marcel: 'the older, the more sensitive'): the days of fading without a break that end this inhabitant's life -
+    /// the data's days times the sensitivity curve at its age (without an age or a curve: the data's days).
+    /// </summary>
+    public double DaysUntilDeath(Inhabitant inhabitant, long tick)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        var factor = _sensitivity is { } curve && _aging is not null && inhabitant.BornTick is { } born ? curve.At(_aging.AgeAt(born, tick)) : 1.0;
+        return _data.FadingDaysUntilDeath * factor;
     }
 
     /// <inheritdoc/>
@@ -207,6 +276,18 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
             hasher.Write(d.Id).Write(d.Name ?? string.Empty).Write(d.Tick).Write(d.Cause);
         }
 
+        hasher.Write(_grief.Count);
+        foreach (var g in _grief.Values)
+        {
+            hasher.Write(g.Who).Write(g.For).Write(g.Strength).Write(g.Since ?? -1);
+        }
+
+        hasher.Write(_farewell.Count);
+        foreach (var f in _farewell)
+        {
+            hasher.Write(f.Actor).Write(f.Action).Write(f.Tick);
+        }
+
         hasher.Write(_remains.Count);
         foreach (var r in _remains.Values)
         {
@@ -215,7 +296,7 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
     }
 
     /// <summary>The state to save.</summary>
-    public LifeEndState Capture() => new(new SortedDictionary<string, long>(_fadingSince, StringComparer.Ordinal), [.. _dead]) { Remains = _remains.Count > 0 ? [.. _remains.Values] : null };
+    public LifeEndState Capture() => new(new SortedDictionary<string, long>(_fadingSince, StringComparer.Ordinal), [.. _dead]) { Remains = _remains.Count > 0 ? [.. _remains.Values] : null, Grief = _grief.Count > 0 ? [.. _grief.Values] : null, FirstFarewell = _farewell.Count > 0 ? [.. _farewell] : null };
 
     /// <summary>Restores a saved state (null: none).</summary>
     public void Restore(LifeEndState? state)
@@ -223,6 +304,14 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
         _fadingSince.Clear();
         _dead.Clear();
         _remains.Clear();
+        _grief.Clear();
+        _farewell.Clear();
+        foreach (var g in state?.Grief ?? [])
+        {
+            _grief[(g.Who, g.For)] = g;
+        }
+
+        _farewell.AddRange(state?.FirstFarewell ?? []);
         foreach (var (id, since) in state?.FadingSince ?? new Dictionary<string, long>())
         {
             _fadingSince[id] = since;
@@ -244,6 +333,7 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
             Causes = new EventCauses([], cause == Age ? "age_fading_days" : "fading_days", FromEvent: $"fading:{who.Id}@{since}"),
         });
         _dead.Add(new SavedDeath(who.Id, who.Name, world.Tick, cause));
+        Bereave(world, who);
         _fadingSince.Remove(who.Id);
         if (_data.BodyType is { } body && LayDown?.Invoke(body, who.Position) is { } laid)
         {
@@ -268,6 +358,12 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
         if (!_remains.TryGetValue(thing.Id, out var r))
         {
             return;
+        }
+
+        // The first farewell: the steps around the first one who died, as they happened (A3103 makes a culture entry of it).
+        if (_dead.Count > 0 && r.Who == _dead[0].Id)
+        {
+            _farewell.Add(new SavedFarewellStep(inhabitantId, action, world.Tick));
         }
 
         switch (action)
@@ -303,12 +399,110 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
                 }
 
                 break;
+            case VisitGrave when _data.Grief is { } grief && _grief.TryGetValue((inhabitantId, r.Who), out var mourning) && mourning.Since is not null:
+                // Visiting the grave eases the grief for the one who lies there (an action's effect, data).
+                _grief[(inhabitantId, r.Who)] = mourning with { Strength = Math.Max(0, mourning.Strength - grief.VisitRelief) };
+                break;
             case SetStone:
                 _remains[thing.Id] = r with { Stones = r.Stones + 1 };
                 _inhabitants.Report(new WorldEvent(StoneSet, world.Tick, inhabitantId, action, thing.Id) { Detail = r.Who, TargetType = thing.TypeId });
                 break;
         }
     }
+
+    // A1392 PR3: everyone who knew the one who died will grieve - those who see it happen at once, the others when they see
+    // the body or the grave. The strength comes from the family relation and the affection, as they were at the death.
+    private void Bereave(World world, Inhabitant dead)
+    {
+        if (_data.Grief is not { } grief)
+        {
+            return;
+        }
+
+        var sight = _inhabitants.SightRadiusMAt(dead.Position);
+        foreach (var other in _inhabitants.All)
+        {
+            if (other.Id == dead.Id || !other.Relationships.All.Any(r => r.Other == dead.Id))
+            {
+                continue;
+            }
+
+            var affection = other.Relationships.Get(dead.Id, default).Affection;
+            var relation = RelationOf?.Invoke(other.Id, dead.Id) ?? (other.Partners.Contains(dead.Id) ? "partner" : null);
+            var strength = Math.Clamp(Math.Max(relation is not null && grief.ByRelation.TryGetValue(relation, out var r) ? r : 0, affection * grief.ByAffection), 0, 1);
+            if (strength < grief.EndsBelow)
+            {
+                continue;
+            }
+
+            var sees = Distance(other.Position, dead.Position) <= sight;
+            _grief[(other.Id, dead.Id)] = new SavedGrief(other.Id, dead.Id, strength, sees ? world.Tick : null);
+            if (sees)
+            {
+                _inhabitants.Report(new WorldEvent(GriefBegan, world.Tick, other.Id, null, null) { Detail = dead.Id });
+            }
+        }
+    }
+
+    // A1392 PR3: grief learned by seeing the body or grave, eased by the day; it keeps the data's mood up and lowers the will
+    // to live, never into the range that ends a life and never on the age way (no death from grief, B2472).
+    private void Grieve(World world)
+    {
+        if (_data.Grief is not { } grief || _grief.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var g in _grief.Values.ToList())
+        {
+            if (!_inhabitants.TryGet(g.Who, out var who))
+            {
+                _grief.Remove((g.Who, g.For));
+                continue;
+            }
+
+            if (g.Since is null)
+            {
+                var sight = _inhabitants.SightRadiusMAt(who.Position);
+                if (_remains.Values.Any(r => r.Who == g.For && Find(r.Thing) is { } thing && Distance(who.Position, thing.Position) <= sight))
+                {
+                    _grief[(g.Who, g.For)] = g with { Since = world.Tick };
+                    _inhabitants.Report(new WorldEvent(GriefBegan, world.Tick, g.Who, null, null) { Detail = g.For });
+                }
+
+                continue;
+            }
+
+            var strength = g.Strength - (grief.DecayPerDay / 24.0);
+            if (strength < grief.EndsBelow)
+            {
+                _grief.Remove((g.Who, g.For));
+                _inhabitants.Report(new WorldEvent(GriefEased, world.Tick, g.Who, null, null) { Detail = g.For });
+                continue;
+            }
+
+            _grief[(g.Who, g.For)] = g with { Strength = strength };
+            if (who.Moods.TryGetValue(grief.Mood, out var mood))
+            {
+                who.Moods[grief.Mood] = Math.Max(mood, strength * grief.SadnessFloor);
+            }
+
+            // On the age way grief lowers no will to live: old age already lowers it without a floor, and grief would
+            // shorten that way - a death from grief through the back door (review GWTL #51852, B2472, F5767 = B).
+            var floor = FadingBelow + grief.WillMargin;
+            if (!IsOld(who, world.Tick) && who.WillToLive > floor)
+            {
+                who.WillToLive = Math.Max(floor, who.WillToLive - (strength * grief.WillPerDay / 24.0));
+            }
+        }
+    }
+
+    private WorldObject? Find(string id) => Lookup?.Invoke(id);
+
+    /// <summary>A1392 PR3: finds a thing by id (a body or a grave); set by the host.</summary>
+    public Func<string, WorldObject?>? Lookup { get; set; }
+
+    private static double Distance(Position a, Position b) => Math.Sqrt(((a.X - b.X) * (a.X - b.X)) + ((a.Z - b.Z) * (a.Z - b.Z)));
 
     private void FadeBodies(World world)
     {

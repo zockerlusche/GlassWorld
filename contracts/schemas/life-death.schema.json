@@ -12,8 +12,17 @@
       "description": "Game days an inhabitant must be fading without a break before it dies (T6); fading that ends starts the count anew.",
       "type": "integer", "minimum": 1, "maximum": 365
     },
+    "sensitivity_by_age": {
+      "description": "B3098 (Marcel F5765: 'the older, the more sensitive'): points [age in life years, factor] for the days of fading that end a life - fading_days_until_death x the factor at the inhabitant's age; linear in between, constant outside. Younger ones last longer, older ones shorter. Omitted = factor 1 for all.",
+      "type": "array", "minItems": 2, "maxItems": 16,
+      "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 500 } }
+    },
+    "neglect_ends_life": {
+      "description": "F5767 = B (Marcel 19.12.): whether long fading ends a life that is not old (neglect). false = only old age ends a life (the age way below, unchanged), until A1816 brings health as the measure of neglect; the fading count still runs and is saved, nobody dies of it. Omitted = true.",
+      "type": "boolean"
+    },
     "never_stages": {
-      "description": "Life stages (vocabulary life_stage) in which nobody dies; a fading count in them does not run (F5765, until Marcel answers: baby and toddler; never child or youth, B2484).",
+      "description": "Life stages (vocabulary life_stage) in which nobody dies; a fading count in them does not run (B3098, Marcel F5765 = A: baby and toddler; never child or youth, B2484).",
       "type": "array", "maxItems": 8, "uniqueItems": true,
       "items": { "$ref": "common.schema.json#/$defs/VocabId" }
     },
@@ -48,6 +57,26 @@
     "bury_reach_m": {
       "description": "A1392 PR2: how near the pit must be to the body.",
       "type": "number", "minimum": 0, "maximum": 20
+    },
+    "grief": {
+      "description": "A1392 PR3 (R17): grief - a state of its own for each one left behind who knew the dead, from the relationship; it begins when one sees the death, the body or the grave, keeps sadness up, lowers the will to live for a while but never into the range that ends a life (no death from grief alone), eases by the day and by visiting the grave. Omitted = no grief.",
+      "type": "object", "additionalProperties": false,
+      "required": ["by_relation", "by_affection", "mood", "decay_per_day", "sadness_floor", "will_per_day", "will_margin", "visit_relief", "ends_below"],
+      "properties": {
+        "by_relation": {
+          "description": "Strength by the family relation (family view: partner, parent, child, sibling ...); the strongest of relation and affection counts.",
+          "type": "object", "maxProperties": 12,
+          "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
+        },
+        "by_affection": { "description": "Strength per affection towards the dead (0..1).", "type": "number", "minimum": 0, "maximum": 2 },
+        "mood": { "description": "The mood (inhabitant model) grief keeps up while it lasts - at least strength x sadness_floor.", "$ref": "common.schema.json#/$defs/VocabId" },
+        "decay_per_day": { "description": "How much grief eases per game day (slower than a mood).", "type": "number", "minimum": 0, "maximum": 1 },
+        "sadness_floor": { "description": "The mood is kept at least at strength x this while grieving.", "type": "number", "minimum": 0, "maximum": 1 },
+        "will_per_day": { "description": "How much grief lowers the will to live per day, at strength 1.", "type": "number", "minimum": 0, "maximum": 1 },
+        "will_margin": { "description": "Grief never lowers the will to live below the model's fading_below plus this (B2472: no death from grief).", "type": "number", "minimum": 0, "maximum": 1 },
+        "visit_relief": { "description": "How much a visit to the grave eases the grief for the one who lies there.", "type": "number", "minimum": 0, "maximum": 1 },
+        "ends_below": { "description": "Below this strength the grief has eased (grief_eased).", "type": "number", "minimum": 0, "maximum": 1 }
+      }
     },
     "body_fades_after_days": {
       "description": "Game days after which a body nobody tended fades away gently (R16).",
