@@ -8,7 +8,8 @@ namespace GlassWorld.Game;
 /// Check runs only (A1542, A1732): pictures of a figure showing an expression of look/expressions.json - a knock at the
 /// glass, a cheer - so a person can see the gesture. The camera follows one awake inhabitant near; the event is handed to
 /// its figure directly (presentation only, the core is not touched), and pictures are taken at fixed real seconds while
-/// the expression runs. Each event is "kind" or "kind:detail", e.g. mail_arrived:knock.
+/// the expression runs. Each event is "kind", "kind:detail" or "kind:detail:outcome", e.g. mail_arrived:knock or
+/// knowledge_gained::answered_child (A3130).
 /// </summary>
 public partial class Main
 {
@@ -192,7 +193,7 @@ public partial class Main
                 }
 
                 var label = who?.Name ?? who?.Id ?? "island";
-                var shown = spec is "mark" or "ore" or "written" || who is null ? null : _world.ExpressFor(who.Id, parts[0], parts.Length > 1 ? parts[1] : null);
+                var shown = spec is "mark" or "ore" or "written" || who is null ? null : _world.ExpressFor(who.Id, parts[0], parts.Length > 1 && parts[1].Length > 0 ? parts[1] : null, parts.Length > 2 ? parts[2] : null);
                 GD.Print($"EXPRESS_SHOT_EVENT {number} {spec} {label} shown={shown ?? "-"}");
                 if (parts[0] == "clip" && parts.Length == 2 && who is not null)
                 {

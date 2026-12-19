@@ -32,10 +32,12 @@ public sealed class ExpressionLayer(LookExpressions data, IEnumerable<FigureGest
     /// An event of the inhabitant (with its detail, A1542: the message kind of mail_arrived): its expression shows unless
     /// one showed less than the cooldown ago - or the entry skips the pause (a knock); the shown one, else null.
     /// </summary>
-    public ExpressionShown? Event(string kind, string? detail = null)
+    public ExpressionShown? Event(string kind, string? detail = null, string? outcome = null)
     {
         ArgumentNullException.ThrowIfNull(kind);
-        return _data.Events?.FirstOrDefault(e => string.Equals(e.Event, kind, StringComparison.Ordinal) && (e.Detail is null || string.Equals(e.Detail, detail, StringComparison.Ordinal))) is { } trigger
+        return _data.Events?.FirstOrDefault(e => string.Equals(e.Event, kind, StringComparison.Ordinal)
+                && (e.Detail is null || string.Equals(e.Detail, detail, StringComparison.Ordinal))
+                && (e.Outcome is null || string.Equals(e.Outcome, outcome, StringComparison.Ordinal))) is { } trigger
             ? Show(trigger.Expression, trigger.SkipsPause == true)
             : null;
     }
