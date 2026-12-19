@@ -50,6 +50,7 @@
     }
   ],
   "log_max_entries": 500,
+  "voice_memory": { "retell_actions": ["talk_to"] },
   "history_lines_max": 200,
   "praise": {
     "mood": "joy",

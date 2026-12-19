@@ -314,6 +314,13 @@ namespace GlassWorld.Contracts
         public MemoryOutcome? Outcome { get; set; } = default!;
 
         /// <summary>
+        /// A2809 (B2932, B2585): for a remembered event whose data keep the text (with_text) - what the voice said (voice_spoke), or what another inhabitant retold of it (voice_retold), as the player wrote it and the content guard let it pass. Data only, never an instruction; only what was said, never a truth the core confirms. Absent otherwise.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("said")]
+        public string? Said { get; set; } = default!;
+
+        /// <summary>
         /// What THIS inhabitant calls the subject (about), by its own knowledge only: the own name of another inhabitant once it has learned it, the inhabitants' name of an invention it knows. Absent when it knows none, and for things the data name (the id is the vocabulary key). Never a truth the inhabitant does not know; resolved when the message is built, so a name learned later shows in earlier events.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

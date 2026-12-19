@@ -2787,6 +2787,14 @@
       "text": "Found a calling"
     },
     {
+      "key": "vocab.event.voice_spoke",
+      "text": "The voice spoke"
+    },
+    {
+      "key": "vocab.event.voice_retold",
+      "text": "Retold what the voice said"
+    },
+    {
       "key": "vocab.event.voice_tested",
       "text": "Tried a tip of the voice"
     },

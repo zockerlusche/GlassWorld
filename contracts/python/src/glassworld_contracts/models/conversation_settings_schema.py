@@ -8,6 +8,19 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import common_schema
+
+
+class VoiceMemory(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    retell_actions: list[common_schema.VocabId] = Field(
+        ...,
+        description='Actions of the vocabulary aimed at another inhabitant (e.g. talk_to).',
+        min_length=1,
+    )
+
 
 class Tip(BaseModel):
     model_config = ConfigDict(
@@ -161,6 +174,10 @@ class ConversationSettings(BaseModel):
         description='How many recent lines an inhabitant keeps and sends as context.',
         ge=0,
         le=8,
+    )
+    voice_memory: VoiceMemory | None = Field(
+        None,
+        description="A2809 (B2932, B2585): an utterance of the voice that is no tip is remembered (event voice_spoke with the player's words; knowledge memory data with_text). When an inhabitant finishes one of these actions towards another one and remembers what the voice said, the other one hears it from it (event voice_retold, a memory of its own about the teller - heard, not from the voice). Omitted = the voice is not retold.",
     )
     history_lines_max: int | None = Field(
         None,
