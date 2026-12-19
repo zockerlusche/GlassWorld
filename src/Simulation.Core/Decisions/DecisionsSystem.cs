@@ -1697,6 +1697,23 @@ public sealed partial class DecisionsSystem : IWorldSystem
                     }
 
                     break;
+                case VocabularyEntryTarget.Creature when AnimalsWithin is { } animalsNear
+                    && (_actions.Timing(action).HeldProperty is not { } needs || _inhabitants.HoldsWith(asker, needs)):
+                    // A2806 (TH138): towards the calm animals the asker sees, nearest first, as many as a request names; one
+                    // moving away is never offered (nobody chases an animal). Which actions may aim at an animal is the
+                    // vocabulary's (target creature) - never eating, picking up, combining or using (B2481).
+                    foreach (var near in animalsNear(asker.Position, _inhabitants.SightRadiusMAt(asker.Position))
+                        .Where(a => !a.Fleeing)
+                        .OrderBy(a => Distance(asker.Position, a.At)).ThenBy(a => a.Id, StringComparer.Ordinal)
+                        .Take(MaxAnimals))
+                    {
+                        if (!Rests(asker, action, near.Id, tick))
+                        {
+                            (isIntended ? first : raw).Add((action, near.Id, null));
+                        }
+                    }
+
+                    break;
                 case VocabularyEntryTarget.Object when target is null && _actions.Timing(action) is { PartnerOptions: > 0, KnownOnly: true, Feeds: false } free:
                     // R39, GW2 D979, TL TH142: without a subject (a free moment) pairs of things the asker already
                     // believes something about, nearest to it first, each with its partners nearest to it - so

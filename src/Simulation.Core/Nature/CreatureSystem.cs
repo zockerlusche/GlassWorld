@@ -46,8 +46,9 @@ public readonly record struct Watcher(Position At, double SightM, string Id = ""
 /// every inhabitant's sight. There is no birth or death event and nothing is left behind (B2536). Between, each animal
 /// takes a step every wander_every_ticks (staggered by its number): away from the nearest inhabitant when it is closer
 /// than shy_cm, otherwise it stays (stay_permille) or moves to a neighbour cell of its biomes - cell steps, no path
-/// search. Behaviour comes from these data properties only, not from a script per animal. Animals are no things: no
-/// action can take one as its target (no hunting, B2481). One random stream (the system's name), animals in id order:
+/// search. Behaviour comes from these data properties only, not from a script per animal. Animals are no things: only an
+/// action whose vocabulary entry has target creature (feed, A2806) may aim at one - never eating, picking up, combining
+/// or using (no hunting, B2481). One random stream (the system's name), animals in id order:
 /// the same seed and log give the same animals.
 /// </summary>
 public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
@@ -130,6 +131,33 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
 
     /// <summary>The animals now, in id order.</summary>
     public IReadOnlyList<Creature> All => _creatures;
+
+    /// <summary>A2806: the animal with this id, or null when it is gone (binary search: the list is in id order).</summary>
+    public Creature? Find(string id)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        int lo = 0, hi = _creatures.Count - 1;
+        while (lo <= hi)
+        {
+            var mid = lo + ((hi - lo) / 2);
+            var order = string.CompareOrdinal(_creatures[mid].Id, id);
+            if (order == 0)
+            {
+                return _creatures[mid];
+            }
+
+            if (order < 0)
+            {
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid - 1;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>Where an animal is, in metres.</summary>
     public Position PositionOf(Creature creature)

@@ -1347,6 +1347,10 @@
       "text": "Essen"
     },
     {
+      "key": "vocab.action.feed",
+      "text": "Füttern"
+    },
+    {
       "key": "vocab.action.idle",
       "text": "Ausruhen"
     },
@@ -3437,6 +3441,14 @@
     {
       "key": "ui.activity.eat.object",
       "text": "isst: {thing}"
+    },
+    {
+      "key": "ui.activity.feed",
+      "text": "füttert"
+    },
+    {
+      "key": "ui.activity.feed.object",
+      "text": "füttert: {thing}"
     },
     {
       "key": "ui.activity.drink",
