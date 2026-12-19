@@ -184,7 +184,7 @@ public partial class GameScreen : CanvasLayer
         // Thoughts and said sentences on screen (W1687): below the top bar, beside the side panel, inside the window.
         presenter.ShowBubbles(BubbleArea, () => (float)(_style?.ContentScaleFactor ?? 1));
         _style = style ?? throw new ArgumentNullException(nameof(style));
-        _feed = new WorldFeed(presenter.Host ?? throw new InvalidOperationException("world not started"));
+        _feed = new WorldFeed(presenter.Host ?? throw new InvalidOperationException("world not started"), presenter.Bystanders);
         _board = new ToastBoard(style.Tokens.Toast, new ToastSettings(1, UntilDismissed: false));
 
         AddChild(_root);
