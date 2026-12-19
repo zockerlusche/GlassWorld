@@ -55,6 +55,13 @@ public sealed record PlayerCommand(string Kind, string? InhabitantId)
     /// <summary>What the player says to an inhabitant (send_text, B6 R13).</summary>
     public string? Text { get; init; }
 
+    /// <summary>
+    /// A2816 (B2535): the player's name from the settings, sent with send_text so a replay hears the same; an inhabitant
+    /// learns it only when the text says it. Never shown inside the world otherwise.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? PlayerName { get; init; }
+
     /// <summary>The thing a command is about (move_object, B6 R22).</summary>
     public string? ObjectId { get; init; }
 }
@@ -2431,8 +2438,17 @@ public sealed partial class DecisionsSystem : IWorldSystem
             // (youth protection, B2466); a thought the guard does not allow is not shown and nothing
             // replaces it. The decision itself stands: the guard judges words, not the choice.
             _inhabitants.Report(new WorldEvent("thought", world.Tick, inhabitant.Id, action, targetId) { Text = thought.Text });
+            if (question.Kind == NoticedPlayer)
+            {
+                // A2816 (D333 Spieler-Rolle): what it thought about the presence behind the glass stays as a belief - a
+                // memory with its words (data: with_text), never proven, no truth the core confirms (B2585).
+                _inhabitants.Report(new WorldEvent(PlayerNoticed, world.Tick, inhabitant.Id, null, null) { Text = thought.Text });
+            }
         }
     }
+
+    /// <summary>Event: the inhabitant noticed the player and thought about what it is (A2816; Text = its thought).</summary>
+    public const string PlayerNoticed = "player_noticed";
 
     private static bool IsRetryable(string json)
     {

@@ -2807,6 +2807,22 @@
       "text": "Hat seine Berufung gefunden"
     },
     {
+      "key": "vocab.event.player_named",
+      "text": "Hat dem Spieler einen Namen gegeben"
+    },
+    {
+      "key": "vocab.event.player_name_learned",
+      "text": "Hat den Namen des Spielers gehört"
+    },
+    {
+      "key": "vocab.event.player_name_retold",
+      "text": "Hat den Namen des Spielers weitererzählt bekommen"
+    },
+    {
+      "key": "vocab.event.player_noticed",
+      "text": "Hat den Spieler bemerkt"
+    },
+    {
       "key": "vocab.event.voice_spoke",
       "text": "Die Stimme hat gesprochen"
     },

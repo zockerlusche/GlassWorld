@@ -539,8 +539,9 @@ public static class SaveGameStore
         }
 
         // Own names and known names (W1698) by inhabitant id; older saves have no entry (the core names them on load).
-        var names = s.Inhabitants.Where(i => i.Name is not null || i.KnownNames is { Count: > 0 })
-            .ToDictionary(i => i.Id, i => new SavedNames(i.Name, i.KnownNames), StringComparer.Ordinal);
+        // A2816: and what each calls the player (in the same entry; older saves have none).
+        var names = s.Inhabitants.Where(i => i.Name is not null || i.KnownNames is { Count: > 0 } || i.PlayerCalled is not null)
+            .ToDictionary(i => i.Id, i => new SavedNames(i.Name, i.KnownNames, i.PlayerCalled, i.PlayerNameHeard), StringComparer.Ordinal);
         if (s.NamesSaved)
         {
             // Written even when empty: its presence marks a save game that knows names.
@@ -1038,7 +1039,9 @@ public static class SaveGameStore
                     ownPlaces.TryGetValue(r.GetString(0), out var ownPlace) ? ownPlace : null,
                     lastSeen.GetValueOrDefault(r.GetString(0)),
                     partnersOf.GetValueOrDefault(r.GetString(0)),
-                    habitStartedOf.GetValueOrDefault(r.GetString(0)))),
+                    habitStartedOf.GetValueOrDefault(r.GetString(0)),
+                    names.GetValueOrDefault(r.GetString(0))?.PlayerCalled,
+                    names.GetValueOrDefault(r.GetString(0))?.PlayerNameHeard)),
             long.Parse(meta["question_counter"], CultureInfo.InvariantCulture),
             Query(c, "SELECT data FROM questions ORDER BY id", r => JsonSerializer.Deserialize<SavedQuestion>(r.GetString(0))!),
             Query(c, "SELECT key, tick FROM last_asked ORDER BY key", r => new KeyValuePair<string, long>(r.GetString(0), r.GetInt64(1))),
@@ -1226,7 +1229,7 @@ public static class SaveGameStore
     /// </summary>
     private sealed record SavedRepeats(RepeatRun? Repeat, IReadOnlyList<RestingAction>? Resting);
 
-    private sealed record SavedNames(string? Name, IReadOnlyList<string>? KnownNames);
+    private sealed record SavedNames(string? Name, IReadOnlyList<string>? KnownNames, string? PlayerCalled = null, bool? PlayerNameHeard = null);
 }
 
 /// <summary>Saves the world after every game day (Leitbild: at most one game day lost after a crash).</summary>
