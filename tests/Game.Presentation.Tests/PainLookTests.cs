@@ -118,6 +118,17 @@ public sealed class PainLookTests
     }
 
     [Fact]
+    public void TheOuchHidesTheQuestionMarkWhileItStandsThere()
+    {
+        // A3123 (L10755, D4498): the ouch and an open question's mark stood at the same place above the head.
+        Assert.True(Look().HidesQuestionMark);
+        Assert.True(ScreenModel.QuestionMarkShown(puzzlingQuestions: 1, lies: false, ouchHidesIt: false));
+        Assert.False(ScreenModel.QuestionMarkShown(puzzlingQuestions: 1, lies: false, ouchHidesIt: true));
+        Assert.False(ScreenModel.QuestionMarkShown(puzzlingQuestions: 1, lies: true, ouchHidesIt: false));
+        Assert.False(ScreenModel.QuestionMarkShown(puzzlingQuestions: 0, lies: false, ouchHidesIt: false));
+    }
+
+    [Fact]
     public void ItIsComicNeverRed()
     {
         // B2501: no blood - the stars are not a red, and nothing in the data names blood or a wound.

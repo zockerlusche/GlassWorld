@@ -80,6 +80,10 @@
           "description": "familiar = the inhabitant's own relationship to the other reaches togetherness.min_trust and togetherness.min_affection of the inhabitant model (the one definition of familiar; start values count while no relationship is kept), and the other is not asleep by togetherness.sleep_action. Needs the togetherness section (checked at load).",
           "type": "string",
           "enum": ["familiar"]
+        },
+        "passes_on": {
+          "description": "A1391 PR5 (B9 R20): only others the inhabitant has something to pass on to by this action (knowledge pass_on: the belief it would tell) - nothing to pass on, no option. Omitted = false.",
+          "type": "boolean"
         }
       }
     },
@@ -125,6 +129,14 @@
           "items": {
             "type": "object", "additionalProperties": false, "required": ["mood", "curve"],
             "properties": { "mood": { "$ref": "common.schema.json#/$defs/VocabId" }, "curve": { "description": "Points [mood value, factor] with ascending mood value in 0..1.", "type": "array", "minItems": 2, "maxItems": 16, "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 10 } } } }
+          }
+        },
+        "by_relation": {
+          "description": "A1391 PR5 (B9 R20): with target_inhabitant, the weight is multiplied by each of these curves over the inhabitant's own relation to the other (affection, trust or respect, 0..1) - how readily, never what. Absent = 1.",
+          "type": "array", "maxItems": 3,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["value", "curve"],
+            "properties": { "value": { "type": "string", "enum": ["affection", "trust", "respect"] }, "curve": { "description": "Points [relation value, factor] with ascending relation value in 0..1.", "type": "array", "minItems": 2, "maxItems": 16, "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 10 } } } }
           }
         },
         "by_trait": { "description": "A2049 (Invariant 18, B2728): the weight is multiplied by each of these trait factors - how readily, never what. Absent = 1.", "type": "array", "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/TraitCurve" } },

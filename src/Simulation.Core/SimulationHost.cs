@@ -941,7 +941,8 @@ public sealed class SimulationHost
         Inhabitants.CensusSystem? census = null;
         if (content.Population?.Census is { } censusData)
         {
-            census = new Inhabitants.CensusSystem(inhabitants, () => inventions.Inventions.Count, world.Calendar.TicksPerDay, censusData.DaysKept);
+            census = new Inhabitants.CensusSystem(inhabitants, () => inventions.Inventions.Count, world.Calendar.TicksPerDay, censusData.DaysKept, types.HasProperty);
+            inhabitants.Departing += census.NoteDeparting;
             world.Add(census);
         }
 
@@ -1144,6 +1145,7 @@ public sealed class SimulationHost
             ? new Family.FamilyTreeView(inhabitants, world.Calendar.TicksPerDay, () => births.Births, id => lifeEnd?.IsDead(id) == true)
             : new Family.FirstGenerationView(inhabitants, world.Calendar.TicksPerDay);
         decisions.FamilyOf = familyView.FamilyOf;
+        inhabitants.GenerationOf = familySystem is { } generations ? generations.GenerationOf : null; // A1391 PR5 (B9 R20)
         var host = new SimulationHost(content, world, map, types, objects, decisions, inhabitants, player, inventions, chronicle, settings, writing, skills, mailbox)
         {
             WeatherSystem = weather,
@@ -1489,7 +1491,7 @@ public sealed class SimulationHost
     /// <summary>A2805 PR4: copies of the single animals for the presentation (empty without any).</summary>
     private IReadOnlyList<CreatureSnapshot> CreatureSnapshots() => Creatures is not { } creatures || creatures.All.Count == 0
         ? []
-        : [.. creatures.All.Select(c => new CreatureSnapshot(c.Id, c.Species, creatures.PositionOf(c), c.Fleeing, GlassWorld.Simulation.Nature.CreatureSystem.AgeTicks(c, World.Tick) / World.Calendar.TicksPerDay))];
+        : [.. creatures.All.Select(c => new CreatureSnapshot(c.Id, c.Species, creatures.PositionOf(c), c.Fleeing, GlassWorld.Simulation.Nature.CreatureSystem.AgeTicks(c, World.Tick) / World.Calendar.TicksPerDay, c.KeptBy))];
 
     /// <summary>
     /// Cloud cover and exploring (B2-6 R14): the cells every inhabitant has seen and the player's view, the

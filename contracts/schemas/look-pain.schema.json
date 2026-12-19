@@ -49,14 +49,15 @@
     "PainOuchLook": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["at_least", "key", "seconds", "rise_m", "cooldown_s", "font_px"],
+      "required": ["at_least", "key", "seconds", "rise_m", "cooldown_s", "font_px", "hides_question_mark"],
       "properties": {
         "at_least": { "description": "A pain beginning (or growing past this) at least this strong gives the bubble once.", "type": "number", "minimum": 0, "maximum": 1 },
         "key": { "description": "Text key of the bubble (DE/EN).", "type": "string", "pattern": "^[a-z0-9_.]+$" },
         "seconds": { "description": "How long it shows (fades in and out).", "type": "number", "minimum": 0.5, "maximum": 10 },
         "rise_m": { "description": "How far it rises while it shows, metres (0 with reduce motion).", "type": "number", "minimum": 0, "maximum": 1 },
         "cooldown_s": { "description": "Real seconds before the same figure shows it again.", "type": "number", "minimum": 0, "maximum": 600 },
-        "font_px": { "description": "Font size of the bubble text.", "type": "integer", "minimum": 8, "maximum": 128 }
+        "font_px": { "description": "Font size of the bubble text.", "type": "integer", "minimum": 8, "maximum": 128 },
+        "hides_question_mark": { "description": "A3123: while the bubble shows, an open question's mark above the same head is hidden, so the two never lie over each other.", "type": "boolean" }
       }
     },
     "PainLimpLook": {

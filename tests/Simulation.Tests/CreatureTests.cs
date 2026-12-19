@@ -406,6 +406,28 @@ public sealed class CreatureTests
         Assert.NotNull(host.Creatures);
     }
 
+    [Fact]
+    public void TheSnapshotTellsWhoKeepsAnAnimalForItsBand()
+    {
+        // A2806 PR4: the presentation draws a kept animal's band from kept_by - read only, a copy in the snapshot.
+        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 7, new Decisions.MockDecisionPort(), "de", "start_island");
+        var tameable = host.Content.Creatures!.Species.Where(s => s.Tameable == true).Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        for (var day = 0; day < 10 && !host.Creatures!.All.Any(c => tameable.Contains(c.Species)); day++)
+        {
+            host.World.Run(host.World.Calendar.TicksPerDay);
+        }
+
+        var animal = host.Creatures!.All.First(c => tameable.Contains(c.Species));
+        Assert.All(host.Snapshot().Creatures, c => Assert.Null(c.KeptBy));
+        var friend = host.Inhabitants.All.First().Id;
+        for (var i = 0; i < 10 && host.Creatures.Find(animal.Id)!.KeptBy is null; i++)
+        {
+            host.Creatures.Fed(friend, animal.Id);
+        }
+
+        Assert.Equal(friend, host.Snapshot().Creatures.Single(c => c.Id == animal.Id).KeptBy);
+    }
+
     // ------------------------------------------------------------------ A2806 PR2: trust from feeding
 
     private const string Friend = "inh-000001";
