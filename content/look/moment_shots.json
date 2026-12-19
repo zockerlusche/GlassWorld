@@ -56,6 +56,94 @@
         1.5,
         6.0
       ]
+    },
+    {
+      "id": "look_sheep",
+      "subject": "creature",
+      "distance_m": 8,
+      "pitch_deg": 30,
+      "wait_s": 1.5,
+      "within_s": 90,
+      "species": [
+        "sheep"
+      ]
+    },
+    {
+      "id": "look_pig",
+      "subject": "creature",
+      "distance_m": 8,
+      "pitch_deg": 30,
+      "wait_s": 1.5,
+      "within_s": 90,
+      "species": [
+        "pig"
+      ]
+    },
+    {
+      "id": "look_cow",
+      "subject": "creature",
+      "distance_m": 8,
+      "pitch_deg": 30,
+      "wait_s": 1.5,
+      "within_s": 90,
+      "species": [
+        "cow"
+      ]
+    },
+    {
+      "id": "look_horse",
+      "subject": "creature",
+      "distance_m": 8,
+      "pitch_deg": 30,
+      "wait_s": 1.5,
+      "within_s": 90,
+      "species": [
+        "horse"
+      ]
+    },
+    {
+      "id": "look_deer",
+      "subject": "creature",
+      "distance_m": 8,
+      "pitch_deg": 30,
+      "wait_s": 1.5,
+      "within_s": 90,
+      "species": [
+        "deer"
+      ]
+    },
+    {
+      "id": "look_boar",
+      "subject": "creature",
+      "distance_m": 8,
+      "pitch_deg": 30,
+      "wait_s": 1.5,
+      "within_s": 90,
+      "species": [
+        "boar"
+      ]
+    },
+    {
+      "id": "look_fox",
+      "subject": "creature",
+      "distance_m": 8,
+      "pitch_deg": 30,
+      "wait_s": 1.5,
+      "within_s": 90,
+      "species": [
+        "fox"
+      ]
+    },
+    {
+      "id": "look_hare",
+      "subject": "creature",
+      "distance_m": 8,
+      "pitch_deg": 30,
+      "wait_s": 1.5,
+      "within_s": 90,
+      "species": [
+        "hare"
+      ]
     }
   ]
 }
