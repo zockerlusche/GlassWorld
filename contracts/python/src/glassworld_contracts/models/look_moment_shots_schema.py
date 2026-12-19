@@ -51,6 +51,24 @@ class MomentShot(BaseModel):
     distance_m: float = Field(
         ..., description='Camera distance to the subject in metres.', ge=2.0, le=60.0
     )
+    pitch_deg: float | None = Field(
+        None,
+        description="Camera pitch in degrees (low = from the side, so height shows: a gift in the air, stars at a leg); absent: the player's camera angle.",
+        ge=5.0,
+        le=89.0,
+    )
+    yaw_deg: float | None = Field(
+        None,
+        description='With pitch_deg: the direction the camera looks from, degrees (absent: 30).',
+        ge=0.0,
+        le=360.0,
+    )
+    settle_s: float | None = Field(
+        None,
+        description='Real seconds after the camera arrives before anything happens (figures and things nearby load; absent: 2).',
+        ge=0.0,
+        le=30.0,
+    )
     wait_s: float | None = Field(
         None,
         description='Real seconds at normal speed before the picture (absent: 1).',

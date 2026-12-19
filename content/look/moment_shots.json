@@ -16,7 +16,7 @@
       "hour": 12,
       "distance_m": 9,
       "pitch_deg": 35,
-      "wait_s": 40,
+      "wait_s": 30,
       "within_s": 400,
       "species": [
         "chicken",
