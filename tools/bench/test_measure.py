@@ -485,3 +485,56 @@ def test_the_late_scenario_and_a_choice_of_passes_are_choices_of_the_run(
         )
         == BM.EXIT_FAILED
     )
+
+
+SCREEN = BM.Marks(
+    60.0, 16.7, 120.0, 100, 2560, ("day",), 10.0, "7", "high", "1000", screen=True, questions=True
+)
+
+
+def _screen_log(out: Path, start: str, drawn: str | None) -> None:
+    """A3134: the good pass's log with the screen's words in BENCH_START, optionally BENCH_DRAWN."""
+    log = out / f"bench_{RES}_day.log"
+    text = log.read_text(encoding="utf-8").replace("csv=x\n", f"csv=x {start}\n", 1)
+    log.write_text(text + (f"BENCH_DRAWN {drawn}\n" if drawn else ""), encoding="utf-8")
+
+
+def test_the_game_screen_with_a_mark_over_every_figure_is_the_acceptance_run(
+    tmp_path: Path,
+) -> None:
+    _pass(tmp_path, "day", GOOD)
+    _screen_log(tmp_path, "screen=on questions=on rows=104 marks=100", "figures=100 marks=100")
+    r = BM.judge(tmp_path, RES, "window", "day", SCREEN, 0)
+    assert r.verdict == "erfüllt", r.invalid
+    assert (r.screen, r.drawn) == ("on", "100/100")
+    text = BM.report([r], SCREEN, {"scenario": "start", "passes": ["day"]})
+    assert "Spielbildschirm mit 104 Figuren" in text
+    assert "offen (Bewohnerliste und eine Karte), Fragezeichen an" in text and "100/100" in text
+    assert "nicht ereignisgesteuert" in text
+
+
+@pytest.mark.parametrize(
+    ("start", "drawn", "reason"),
+    [
+        ("", None, "Spielbildschirm nicht offen (screen=off)"),
+        ("screen=on questions=on", None, "gezeichnet keine statt 100 Zuschauer"),
+        ("screen=on questions=on", "figures=100 marks=97", "Fragezeichen an 97 statt 100 Figuren"),
+        ("screen=on questions=off", "figures=100 marks=0", "Fragezeichen an 0 statt 100 Figuren"),
+    ],
+)
+def test_without_the_screen_or_the_marks_the_data_asks_for_the_pass_is_invalid(
+    tmp_path: Path, start: str, drawn: str | None, reason: str
+) -> None:
+    _pass(tmp_path, "day", GOOD)
+    _screen_log(tmp_path, start, drawn)
+    r = BM.judge(tmp_path, RES, "window", "day", SCREEN, 0)
+    assert reason in r.invalid and r.verdict == "ungültig"
+
+
+def test_the_island_scene_is_judged_as_before_and_the_late_game_keeps_it(tmp_path: Path) -> None:
+    _pass(tmp_path, "day", GOOD)
+    assert BM.judge(tmp_path, RES, "window", "day", MARKS, 0).verdict == "erfüllt"
+    late = BM.judge(tmp_path, RES, "window", "day", SCREEN, 0, scenario="late")
+    assert not any("Spielbildschirm" in reason for reason in late.invalid)
+    text = BM.report([late], SCREEN, {"scenario": "late", "passes": ["day"]})
+    assert "Spielbildschirm:** nein (Inselszene)" in text

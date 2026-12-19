@@ -77,6 +77,10 @@ class Marks:
     seed: str = ""
     quality: str = ""
     revealed: str = ""  # A1559: share of the land shown as seen (permille); "" = not in the data
+    screen: bool = (
+        False  # A3134: crowd.game_screen - the start scenario runs with the game screen open
+    )
+    questions: bool = False  # A3134: crowd.open_questions - a question mark over every crowd figure
 
 
 @dataclass
@@ -97,6 +101,8 @@ class PassResult:
     build: str = "?"
     driver: str = "?"
     warmup_frames: str = "?"
+    screen: str = "?"  # A3134: BENCH_START screen=on|off
+    drawn: str = "?"  # A3134: BENCH_DRAWN, "figures/marks" the scene really drew
     baseline_mib: int | None = None
     peak_mib: int | None = None
     samples: int = 0
@@ -130,6 +136,8 @@ def load_marks(root: Path = ROOT) -> Marks:
         str(bench["seed"]),
         str(quality["default_level"]),
         str(bench["revealed_permille"]) if "revealed_permille" in bench else "",
+        bool(bench["crowd"].get("game_screen", False)),
+        bool(bench["crowd"].get("open_questions", False)),
     )
 
 
@@ -250,6 +258,32 @@ def read_vram(path: Path) -> tuple[int | None, int | None, int, int, float]:
     return baseline, (max(run) if run else None), len(run), errors, covered
 
 
+LIST_NOTE = (
+    "Die Bewohnerliste wird alle 250 ms ganz aufgefrischt (nicht ereignisgesteuert, Abweichung von"
+    " R18, GWTL #52304) - ihr Aufwand ist in den Zahlen enthalten."
+)
+
+
+def judge_screen(
+    result: PassResult, start: dict[str, str], drawn: dict[str, str], marks: Marks
+) -> None:
+    """A3134: the game screen and the question marks the data asks for, as the game reports them."""
+    result.screen = start.get("screen", "off")
+    result.drawn = f"{drawn.get('figures', '?')}/{drawn.get('marks', '?')}"
+    if not marks.screen:
+        return
+    if result.screen != "on":
+        result.invalid.append(f"Spielbildschirm nicht offen (screen={result.screen})")
+        return
+    want = str(marks.figures)
+    if drawn.get("figures") != want:
+        result.invalid.append(f"gezeichnet {drawn.get('figures', 'keine')} statt {want} Zuschauer")
+    if marks.questions and (start.get("questions") != "on" or drawn.get("marks") != want):
+        result.invalid.append(
+            f"Fragezeichen an {drawn.get('marks', 'keinen')} statt {want} Figuren"
+        )
+
+
 LATE_NOTE = (
     " (Spätspiel B2810: jede Figur trägt ein Ding, Dinge und Feuer liegen um die Menge,"
     " das Wetter wechselt im Durchgang)"
@@ -296,6 +330,9 @@ def judge(
     result.figures = start.get("figures", "?")
     result.revealed = start.get("revealed_permille", "?")
     judge_setup(result, start, done, log_line(out / f"bench_{stem}.log", "BENCH_ENV"), marks)
+    if scenario == "start":
+        # A3134: the late game and the sound run keep the island scene; the start: game screen.
+        judge_screen(result, start, log_line(out / f"bench_{stem}.log", "BENCH_DRAWN"), marks)
     # The size of the BENCH_PASS line: BENCH_START is printed right after the mode switch is asked.
     result.size = done.get("size", "?")
     if start and start.get("scenario", "start") != scenario:
@@ -344,8 +381,12 @@ def judge(
 def report(results: list[PassResult], marks: Marks, meta: dict[str, Any]) -> str:
     """The German report for the AMW document (developer text, not shown in the game)."""
     figures = next((r.figures for r in results if r.figures != "?"), str(marks.figures))
+    screen = marks.screen and meta.get("scenario", "start") == "start"
+    drawn = ", ".join(dict.fromkeys(r.drawn for r in results if r.drawn != "?/?")) or "?"
     lines = [
-        f"# B2-7 Leistungsmessung: Benchmark-Szene mit {figures} Figuren (Abnahme 5)",
+        f"# B2-7 Leistungsmessung: {'Spielbildschirm' if screen else 'Benchmark-Szene'} "
+        f"mit {figures} "
+        "Figuren (Abnahme 5" + (", B6 R18)" if screen else ")"),
         "",
         f"- **Stand:** {meta.get('note') or 'keine Angabe'}",
         f"- **Programm:** `{meta.get('binary', 'nicht bekannt')}`",
@@ -358,6 +399,13 @@ def report(results: list[PassResult], marks: Marks, meta: dict[str, Any]) -> str
         f"- **Szenario:** {meta.get('scenario', 'start')}"
         + (LATE_NOTE if meta.get("scenario") == "late" else "")
         + f" · Durchgänge: {', '.join(meta.get('passes') or [])}",
+        (
+            "- **Spielbildschirm:** offen (Bewohnerliste und eine Karte), Fragezeichen "
+            + ("an" if marks.questions else "aus")
+            + f"; gezeichnet laut Spiel (Zuschauer/Fragezeichen): {drawn}. {LIST_NOTE}"
+            if screen
+            else "- **Spielbildschirm:** nein (Inselszene)"
+        ),
         "- **Zusätzliche Szenen-Argumente:** "
         + (" ".join(meta.get("extra") or []) or ("keine" if "extra" in meta else "nicht bekannt")),
         f"- **Szene laut Daten:** Seed {marks.seed}, Qualität {marks.quality}, Aufwärmzeit "
