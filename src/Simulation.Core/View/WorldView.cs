@@ -105,7 +105,8 @@ public sealed record InhabitantSnapshot(
 /// <param name="Position">Where it is, in metres.</param>
 /// <param name="Fleeing">Whether it moved away from an inhabitant on its last step.</param>
 /// <param name="AgeDays">How old it is, in whole game days.</param>
-public sealed record CreatureSnapshot(string Id, string Species, Position Position, bool Fleeing, long AgeDays);
+/// <param name="KeptBy">A2806 PR4: the inhabitant who keeps it (a tame farm animal), or null - the presentation draws its band.</param>
+public sealed record CreatureSnapshot(string Id, string Species, Position Position, bool Fleeing, long AgeDays, string? KeptBy = null);
 
 /// <summary>Read-only picture of the world at one tick.</summary>
 /// <param name="Time">World time.</param>

@@ -3,6 +3,7 @@
   "fade_s": 1.5,
   "move_s": 1.6,
   "flee_move_s": 0.7,
+  "outline_width_m": 0.02,
   "species": [
     {
       "id": "deer",
@@ -36,11 +37,104 @@
       "young_days": 20,
       "young_scale": 0.6
     },
-    {"id": "chicken", "color": "#c98b4a", "length_m": 0.4, "height_m": 0.4, "young_days": 20, "young_scale": 0.6},
-    {"id": "goat", "color": "#b9ad97", "length_m": 1.2, "height_m": 0.8, "young_days": 60, "young_scale": 0.6},
-    {"id": "sheep", "color": "#e9e3d6", "length_m": 1.3, "height_m": 0.9, "young_days": 60, "young_scale": 0.6},
-    {"id": "pig", "color": "#d49a8a", "length_m": 1.4, "height_m": 0.8, "young_days": 50, "young_scale": 0.6},
-    {"id": "cow", "color": "#7a5a3e", "length_m": 2.2, "height_m": 1.4, "young_days": 90, "young_scale": 0.6},
-    {"id": "horse", "color": "#5e4330", "length_m": 2.3, "height_m": 1.6, "young_days": 90, "young_scale": 0.6}
+    {
+      "id": "chicken", "color": "#c98b4a", "length_m": 0.4, "height_m": 0.4, "young_days": 20, "young_scale": 0.6,
+      "parts": [
+        {"shape": "ball", "size_m": [0.24, 0.22, 0.3], "at_m": [0, 0.22, 0]},
+        {"shape": "ball", "size_m": [0.12, 0.13, 0.12], "at_m": [0, 0.37, 0.12]},
+        {"shape": "box", "size_m": [0.025, 0.06, 0.07], "at_m": [0, 0.455, 0.12], "color": "#c8463c"},
+        {"shape": "cone", "size_m": [0.04, 0.06, 0.04], "at_m": [0, 0.36, 0.2], "turn_deg": [90, 0, 0], "color": "#e0a83a"},
+        {"shape": "ball", "size_m": [0.09, 0.15, 0.08], "at_m": [0, 0.31, -0.15], "turn_deg": [-20, 0, 0]},
+        {"shape": "cylinder", "size_m": [0.022, 0.12, 0.022], "at_m": [-0.05, 0.06, 0], "color": "#e0a83a"},
+        {"shape": "cylinder", "size_m": [0.022, 0.12, 0.022], "at_m": [0.05, 0.06, 0], "color": "#e0a83a"}
+      ],
+      "kept_mark": {"shape": "cylinder", "size_m": [0.11, 0.035, 0.11], "at_m": [0, 0.31, 0.1], "turn_deg": [-25, 0, 0], "color": "#4a7fb5"}
+    },
+    {
+      "id": "goat", "color": "#b9ad97", "length_m": 1.2, "height_m": 0.8, "young_days": 60, "young_scale": 0.6,
+      "parts": [
+        {"shape": "ball", "size_m": [0.34, 0.336, 0.864], "at_m": [0, 0.632, 0]},
+        {"shape": "cylinder", "size_m": [0.07, 0.632, 0.07], "at_m": [-0.102, 0.316, -0.285]},
+        {"shape": "cylinder", "size_m": [0.07, 0.632, 0.07], "at_m": [-0.102, 0.316, 0.285]},
+        {"shape": "cylinder", "size_m": [0.07, 0.632, 0.07], "at_m": [0.102, 0.316, -0.285]},
+        {"shape": "cylinder", "size_m": [0.07, 0.632, 0.07], "at_m": [0.102, 0.316, 0.285]},
+        {"shape": "cylinder", "size_m": [0.13, 0.343, 0.13], "at_m": [0, 0.846, 0.453], "turn_deg": [38.66, 0, 0]},
+        {"shape": "box", "size_m": [0.15, 0.17, 0.28], "at_m": [0, 0.98, 0.56], "turn_deg": [15, 0, 0]},
+        {"shape": "cone", "size_m": [0.04, 0.16, 0.04], "at_m": [-0.05, 1.1, 0.48], "turn_deg": [-30, 0, 0], "color": "#6b5a48"},
+        {"shape": "cone", "size_m": [0.04, 0.16, 0.04], "at_m": [0.05, 1.1, 0.48], "turn_deg": [-30, 0, 0], "color": "#6b5a48"},
+        {"shape": "cone", "size_m": [0.05, 0.1, 0.05], "at_m": [0, 0.86, 0.66], "turn_deg": [180, 0, 0], "color": "#8f8572"},
+        {"shape": "ball", "size_m": [0.06, 0.1, 0.06], "at_m": [0, 0.72, -0.432], "turn_deg": [-30, 0, 0]}
+      ],
+      "kept_mark": {"shape": "cylinder", "size_m": [0.163, 0.05, 0.163], "at_m": [0, 0.886, 0.485], "turn_deg": [38.66, 0, 0], "color": "#4a7fb5"}
+    },
+    {
+      "id": "sheep", "color": "#e9e3d6", "length_m": 1.3, "height_m": 0.9, "young_days": 60, "young_scale": 0.6,
+      "parts": [
+        {"shape": "ball", "size_m": [0.46, 0.432, 0.936], "at_m": [0, 0.684, 0]},
+        {"shape": "cylinder", "size_m": [0.07, 0.684, 0.07], "at_m": [-0.138, 0.342, -0.309], "color": "#3c3530"},
+        {"shape": "cylinder", "size_m": [0.07, 0.684, 0.07], "at_m": [-0.138, 0.342, 0.309], "color": "#3c3530"},
+        {"shape": "cylinder", "size_m": [0.07, 0.684, 0.07], "at_m": [0.138, 0.342, -0.309], "color": "#3c3530"},
+        {"shape": "cylinder", "size_m": [0.07, 0.684, 0.07], "at_m": [0.138, 0.342, 0.309], "color": "#3c3530"},
+        {"shape": "cylinder", "size_m": [0.14, 0.277, 0.14], "at_m": [0, 0.797, 0.517], "turn_deg": [62.962, 0, 0]},
+        {"shape": "box", "size_m": [0.15, 0.19, 0.25], "at_m": [0, 0.86, 0.64], "turn_deg": [25, 0, 0], "color": "#3c3530"},
+        {"shape": "ball", "size_m": [0.4, 0.36, 0.42], "at_m": [0, 0.754, 0.206]},
+        {"shape": "ball", "size_m": [0.4, 0.36, 0.42], "at_m": [0, 0.754, -0.206]},
+        {"shape": "box", "size_m": [0.07, 0.04, 0.12], "at_m": [-0.1, 0.9, 0.6], "turn_deg": [0, 0, 20], "color": "#3c3530"},
+        {"shape": "box", "size_m": [0.07, 0.04, 0.12], "at_m": [0.1, 0.9, 0.6], "turn_deg": [0, 0, -20], "color": "#3c3530"}
+      ],
+      "kept_mark": {"shape": "cylinder", "size_m": [0.175, 0.05, 0.175], "at_m": [0, 0.816, 0.554], "turn_deg": [62.962, 0, 0], "color": "#4a7fb5"}
+    },
+    {
+      "id": "pig", "color": "#d49a8a", "length_m": 1.4, "height_m": 0.8, "young_days": 50, "young_scale": 0.6,
+      "parts": [
+        {"shape": "ball", "size_m": [0.5, 0.496, 1.092], "at_m": [0, 0.552, 0]},
+        {"shape": "cylinder", "size_m": [0.1, 0.552, 0.1], "at_m": [-0.15, 0.276, -0.36]},
+        {"shape": "cylinder", "size_m": [0.1, 0.552, 0.1], "at_m": [-0.15, 0.276, 0.36]},
+        {"shape": "cylinder", "size_m": [0.1, 0.552, 0.1], "at_m": [0.15, 0.276, -0.36]},
+        {"shape": "cylinder", "size_m": [0.1, 0.552, 0.1], "at_m": [0.15, 0.276, 0.36]},
+        {"shape": "ball", "size_m": [0.36, 0.34, 0.32], "at_m": [0, 0.5, 0.62]},
+        {"shape": "cylinder", "size_m": [0.15, 0.08, 0.15], "at_m": [0, 0.46, 0.8], "turn_deg": [90, 0, 0], "color": "#c27e70"},
+        {"shape": "cone", "size_m": [0.09, 0.11, 0.05], "at_m": [-0.1, 0.68, 0.6], "turn_deg": [-15, 0, 20]},
+        {"shape": "cone", "size_m": [0.09, 0.11, 0.05], "at_m": [0.1, 0.68, 0.6], "turn_deg": [-15, 0, -20]},
+        {"shape": "ball", "size_m": [0.05, 0.05, 0.08], "at_m": [0, 0.6, -0.546]}
+      ],
+      "kept_mark": {"shape": "cylinder", "size_m": [0.42, 0.06, 0.42], "at_m": [0, 0.5, 0.42], "turn_deg": [90, 0, 0], "color": "#4a7fb5"}
+    },
+    {
+      "id": "cow", "color": "#7a5a3e", "length_m": 2.2, "height_m": 1.4, "young_days": 90, "young_scale": 0.6,
+      "parts": [
+        {"shape": "ball", "size_m": [0.62, 0.588, 1.584], "at_m": [0, 1.106, 0]},
+        {"shape": "cylinder", "size_m": [0.13, 1.106, 0.13], "at_m": [-0.186, 0.553, -0.523]},
+        {"shape": "cylinder", "size_m": [0.13, 1.106, 0.13], "at_m": [-0.186, 0.553, 0.523]},
+        {"shape": "cylinder", "size_m": [0.13, 1.106, 0.13], "at_m": [0.186, 0.553, -0.523]},
+        {"shape": "cylinder", "size_m": [0.13, 1.106, 0.13], "at_m": [0.186, 0.553, 0.523]},
+        {"shape": "cylinder", "size_m": [0.26, 0.425, 0.26], "at_m": [0, 1.253, 0.873], "turn_deg": [77.229, 0, 0]},
+        {"shape": "box", "size_m": [0.28, 0.32, 0.46], "at_m": [0, 1.3, 1.08], "turn_deg": [20, 0, 0]},
+        {"shape": "cone", "size_m": [0.06, 0.2, 0.06], "at_m": [-0.18, 1.5, 0.98], "turn_deg": [0, 0, 55], "color": "#e8e0cc"},
+        {"shape": "cone", "size_m": [0.06, 0.2, 0.06], "at_m": [0.18, 1.5, 0.98], "turn_deg": [0, 0, -55], "color": "#e8e0cc"},
+        {"shape": "box", "size_m": [0.04, 0.34, 0.46], "at_m": [-0.3, 1.156, 0.15], "color": "#f0ece2"},
+        {"shape": "box", "size_m": [0.04, 0.3, 0.36], "at_m": [0.3, 1.126, -0.3], "color": "#f0ece2"},
+        {"shape": "ball", "size_m": [0.24, 0.16, 0.28], "at_m": [0, 0.772, -0.3], "color": "#e0a8a0"},
+        {"shape": "cylinder", "size_m": [0.04, 0.6, 0.04], "at_m": [0, 1.056, -0.824], "turn_deg": [-10, 0, 0]}
+      ],
+      "kept_mark": {"shape": "cylinder", "size_m": [0.325, 0.05, 0.325], "at_m": [0, 1.267, 0.935], "turn_deg": [77.229, 0, 0], "color": "#4a7fb5"}
+    },
+    {
+      "id": "horse", "color": "#5e4330", "length_m": 2.3, "height_m": 1.6, "young_days": 90, "young_scale": 0.6,
+      "parts": [
+        {"shape": "ball", "size_m": [0.5, 0.608, 1.656], "at_m": [0, 1.296, 0]},
+        {"shape": "cylinder", "size_m": [0.12, 1.296, 0.12], "at_m": [-0.15, 0.648, -0.546]},
+        {"shape": "cylinder", "size_m": [0.12, 1.296, 0.12], "at_m": [-0.15, 0.648, 0.546]},
+        {"shape": "cylinder", "size_m": [0.12, 1.296, 0.12], "at_m": [0.15, 0.648, -0.546]},
+        {"shape": "cylinder", "size_m": [0.12, 1.296, 0.12], "at_m": [0.15, 0.648, 0.546]},
+        {"shape": "cylinder", "size_m": [0.22, 0.719, 0.22], "at_m": [0, 1.673, 0.891], "turn_deg": [39.556, 0, 0]},
+        {"shape": "box", "size_m": [0.2, 0.24, 0.56], "at_m": [0, 1.95, 1.12], "turn_deg": [35, 0, 0]},
+        {"shape": "box", "size_m": [0.06, 0.683, 0.1], "at_m": [0, 1.723, 0.791], "turn_deg": [39.556, 0, 0], "color": "#2e2018"},
+        {"shape": "cone", "size_m": [0.14, 0.75, 0.14], "at_m": [0, 1.046, -0.911], "turn_deg": [-160, 0, 0], "color": "#2e2018"},
+        {"shape": "cone", "size_m": [0.06, 0.12, 0.04], "at_m": [-0.06, 2.15, 1.0], "turn_deg": [-15, 0, 0]},
+        {"shape": "cone", "size_m": [0.06, 0.12, 0.04], "at_m": [0.06, 2.15, 1.0], "turn_deg": [-15, 0, 0]}
+      ],
+      "kept_mark": {"shape": "cylinder", "size_m": [0.275, 0.05, 0.275], "at_m": [0, 1.756, 0.96], "turn_deg": [39.556, 0, 0], "color": "#4a7fb5"}
+    }
   ]
 }
