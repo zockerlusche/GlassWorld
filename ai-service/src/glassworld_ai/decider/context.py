@@ -214,6 +214,18 @@ def _occasion(request: DecisionRequest, settings: dict[str, Any]) -> str:
         return ""
     table = {str(k): str(v) for k, v in cast(dict[object, object], words).items()}
     line = table["line"]
+    if "$where" in line:
+        # v22 (A3118): where the new feeling was felt - never what it is (TH171, GWTL).
+        feeling: Any = getattr(request, "feeling", None)
+        if feeling is None:
+            return ""
+        part = _table_of(settings, "feeling_where").get("part", " in your $part")
+        where = (
+            part.replace("$part", _humanize(_id(feeling.body_part)))
+            if feeling.body_part is not None
+            else ""
+        )
+        line = line.replace("$where", where)
     intention: Any = getattr(request, "intention", None)
     if "$intention" in line:
         # v12 (B2687): what it meant to do this morning - its own morning thought, else the action.
@@ -478,9 +490,21 @@ def _body(request: DecisionRequest, settings: dict[str, Any]) -> str:
             + (f" (you think it is {believed})" if believed else "")
         )
     severity = _bands(settings, "severity_words")
+    # v22 (A3118): while the core asks about a feeling felt for the first time, that feeling has
+    # no name here either - the prompt's word for it ([settings.unnamed_feeling]); without the
+    # word as before.
+    asked: Any = (
+        getattr(request, "feeling", None)
+        if _id(getattr(request, "occasion", None) or "") == "unknown_feeling"
+        else None
+    )
+    unnamed = _table_of(settings, "unnamed_feeling").get("word")
     for cond in inhabitant.conditions or []:
         where = f" in the {_humanize(_id(cond.body_part))}" if cond.body_part is not None else ""
-        feeling = f"{_word(severity, cond.severity)} {_humanize(_id(cond.condition))}"
+        name = _humanize(_id(cond.condition))
+        if asked is not None and unnamed and _id(cond.condition) == _id(asked.condition):
+            name = unnamed
+        feeling = f"{_word(severity, cond.severity)} {name}"
         lines.append(f"- You feel {feeling}{where}.")
     return "\n".join(lines) or "- (nothing particular to notice)"
 

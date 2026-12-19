@@ -96,6 +96,7 @@
       { "action": "talk_to", "need": "company", "need_below": 0.7 }
     ]
   },
+  "child_questions": { "stages": ["child", "youth"], "answer_within_m": 8, "max_open": 1 },
   "imprinting": {
     "left_out_actions": ["idle"],
     "fade_per_hour": 0.02,
