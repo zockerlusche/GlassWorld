@@ -96,6 +96,10 @@ class PainOuchLook(BaseModel):
         le=600.0,
     )
     font_px: int = Field(..., description='Font size of the bubble text.', ge=8, le=128)
+    hides_question_mark: bool = Field(
+        ...,
+        description="A3123: while the bubble shows, an open question's mark above the same head is hidden, so the two never lie over each other.",
+    )
 
 
 class PainLimpLook(BaseModel):

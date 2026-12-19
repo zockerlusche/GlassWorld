@@ -31,6 +31,9 @@ public partial class FigureView
     /// <summary>Whether the ouch bubble shows now (check runs read it).</summary>
     public bool OuchShown => _ouch is { Visible: true };
 
+    /// <summary>A3123: whether the showing ouch hides the question mark above this head now (look/pain.json).</summary>
+    public bool OuchHidesQuestionMark => OuchShown && _shared.Pain is { HidesQuestionMark: true };
+
     /// <summary>Reads the pains of a new snapshot: the marks, and the ouch when one begins.</summary>
     private void ApplyPain(IReadOnlyList<FeltPain> pains)
     {
