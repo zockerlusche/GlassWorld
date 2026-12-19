@@ -1249,7 +1249,8 @@ public static class SaveGameStore
         var player = rows.Where(r => r.Owner.Length == 0).ToList();
         var seen = rows.Where(r => r.Owner.Length > 0 && !r.Owner.StartsWith(RegionOwner, StringComparison.Ordinal)).OrderBy(r => r.Owner, StringComparer.Ordinal).ToList();
 
-        // A1393 PR2a2: the regions' rows (see Save).
+        // A1393 PR2a2: the regions' rows (see Save). They share the table with the inhabitants' rows, told apart by the owner prefix
+        // 'region/' - safe as long as no inhabitant id starts with it (ids are 'inh-...', review GWTL #52314).
         var regions = new List<Simulation.Exploration.RegionExplorationState>();
         foreach (var view in rows.Where(r => r.Owner.StartsWith(RegionOwner, StringComparison.Ordinal) && r.Owner.IndexOf('/', RegionOwner.Length) < 0)
             .OrderBy(r => int.Parse(r.Owner.AsSpan(RegionOwner.Length), CultureInfo.InvariantCulture)))
