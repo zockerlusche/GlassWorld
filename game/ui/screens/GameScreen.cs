@@ -2878,6 +2878,13 @@ public partial class GameScreen : CanvasLayer
     /// <summary>Night pictures only: how many of them are pictures a job made (the rest are object shapes; A1586).</summary>
     public int DreamPicturesShownForShots => _dreamNodes.Values.Count(n => n is TextureRect);
 
+    /// <summary>A3115, night pictures only: the kinds on screen now (dream, learned, picture, symbol), by the images' keys.</summary>
+    public IReadOnlySet<string> DreamKindsShownForShots =>
+        _dreamNodes.Select(n => DreamImages.KindOf(n.Key) is "symbol" && n.Value is TextureRect ? "picture" : DreamImages.KindOf(n.Key)).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>A3115, night pictures only: how long an image takes to appear, so a picture shows it whole (not mid-fade).</summary>
+    public double DreamFadeInSForShots => _nightLook?.Dreams.FadeInS ?? 1.5;
+
     /// <summary>Night pictures only: the words of the night scene as shown (empty while hidden).</summary>
     public string NightTextForShots => _nightText.Visible ? _nightProgress.Text : string.Empty;
 

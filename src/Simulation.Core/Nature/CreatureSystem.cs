@@ -16,7 +16,14 @@ namespace GlassWorld.Simulation.Nature;
 /// <param name="BornTick">Tick of its birth (before it appeared: it appears grown up).</param>
 /// <param name="LifespanTicks">Age in ticks at which it goes again.</param>
 /// <param name="Fleeing">Whether it moved away from an inhabitant on its last step.</param>
-public sealed record Creature(string Id, string Species, int X, int Z, int OffsetX, int OffsetZ, long BornTick, long LifespanTicks, bool Fleeing);
+/// <param name="KeptBy">A2806: the inhabitant it is tame for and stays with (null = none, a representative of the stock).</param>
+public sealed record Creature(string Id, string Species, int X, int Z, int OffsetX, int OffsetZ, long BornTick, long LifespanTicks, bool Fleeing, string? KeptBy = null);
+
+/// <summary>A2806: how much an inhabitant's feeding has made a species trust it (thousandths).</summary>
+/// <param name="InhabitantId">Who fed.</param>
+/// <param name="Species">The species.</param>
+/// <param name="Permille">Trust, 1..1000.</param>
+public sealed record CreatureTrust(string InhabitantId, string Species, int Permille);
 
 /// <summary>A2805: an inhabitant feels a sensation after an animal pushed it, until a tick.</summary>
 /// <param name="InhabitantId">Who was pushed.</param>
@@ -28,7 +35,8 @@ public sealed record CreatureContactFelt(string InhabitantId, string Sensation, 
 /// <param name="Creatures">The animals in id order.</param>
 /// <param name="NextNumber">Number of the next animal to appear.</param>
 /// <param name="Felt">A2805: what the pushed inhabitants still feel (null in saves from before).</param>
-public sealed record CreatureState(IReadOnlyList<Creature> Creatures, long NextNumber, IReadOnlyList<CreatureContactFelt>? Felt = null);
+/// <param name="Trust">A2806: trust from feeding, per inhabitant and species (null in saves from before).</param>
+public sealed record CreatureState(IReadOnlyList<Creature> Creatures, long NextNumber, IReadOnlyList<CreatureContactFelt>? Felt = null, IReadOnlyList<CreatureTrust>? Trust = null);
 
 /// <summary>Someone who sees: an inhabitant's place and how far it sees there.</summary>
 /// <param name="At">Where it stands.</param>
@@ -67,6 +75,7 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
     private readonly HashSet<string> _sensations;
     private readonly List<Creature> _creatures = [];
     private readonly SortedDictionary<string, CreatureContactFelt> _felt = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<(string Inhabitant, string Species), int> _trust = new(TrustOrder.Instance);
     private readonly double _bucketM;
     private readonly Dictionary<(int X, int Z), List<int>> _buckets = [];
     private bool _bucketsStale = true;
@@ -114,7 +123,35 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
     public string Name => "creatures";
 
     /// <inheritdoc/>
-    public bool HasState => _creatures.Count > 0 || NextNumber > 1 || _felt.Count > 0;
+    public bool HasState => _creatures.Count > 0 || NextNumber > 1 || _felt.Count > 0 || _trust.Count > 0;
+
+    /// <summary>A2806: how much an inhabitant's feeding has made a species trust it (thousandths, 0 = not at all).</summary>
+    public int TrustOf(string inhabitantId, string species) => _trust.GetValueOrDefault((inhabitantId, species));
+
+    /// <summary>A2806: whether the species is tame for the inhabitant (trust from the data's tame_at).</summary>
+    public bool TameFor(string inhabitantId, string species) =>
+        _data.Taming is { } taming && TrustOf(inhabitantId, species) >= taming.TameAtPermille;
+
+    /// <summary>
+    /// A2806 (TH138): an inhabitant fed this animal. A tameable species trusts it more (the data's per_feed); once tame,
+    /// the animal fed is kept by it unless someone else keeps it already. Nothing for a wild species or without the data.
+    /// </summary>
+    public void Fed(string inhabitantId, string creatureId)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitantId);
+        if (_data.Taming is not { } taming || Find(creatureId) is not { } animal || _species[animal.Species].Tameable != true)
+        {
+            return;
+        }
+
+        var key = (inhabitantId, animal.Species);
+        _trust[key] = Math.Min(1000, _trust.GetValueOrDefault(key) + taming.PerFeedPermille);
+        if (_trust[key] >= taming.TameAtPermille && animal.KeptBy is null)
+        {
+            var i = _creatures.FindIndex(c => c.Id == animal.Id);
+            _creatures[i] = animal with { KeptBy = inhabitantId };
+        }
+    }
 
     /// <summary>Ticks per game hour (for the contact chance per hour); 60 unless the host sets the calendar's.</summary>
     public int TicksPerHour { get; init; } = 60;
@@ -254,6 +291,11 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
 
         var random = world.Random.Get(Name);
         _bucketsStale = true;
+        if (_trust.Count > 0 && world.Tick % _ticksPerDay == 0)
+        {
+            Fade();
+        }
+
         if (world.Tick % _data.SpawnEveryTicks == 0)
         {
             var watchers = Watchers(world.Tick);
@@ -331,10 +373,31 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
                 hasher.Write(f.InhabitantId).Write(f.Sensation).Write(f.UntilTick);
             }
         }
+
+        // A2806: trust and kept animals - only when there is any (worlds without taming keep their hash).
+        var kept = _creatures.Where(c => c.KeptBy is not null).ToList();
+        if (_trust.Count > 0 || kept.Count > 0)
+        {
+            hasher.Write("taming").Write(_trust.Count);
+            foreach (var ((inhabitant, species), permille) in _trust)
+            {
+                hasher.Write(inhabitant).Write(species).Write(permille);
+            }
+
+            hasher.Write(kept.Count);
+            foreach (var c in kept)
+            {
+                hasher.Write(c.Id).Write(c.KeptBy!);
+            }
+        }
     }
 
     /// <summary>The state to save.</summary>
-    public CreatureState Capture() => new([.. _creatures], NextNumber, _felt.Count > 0 ? [.. _felt.Values] : null);
+    public CreatureState Capture() => new(
+        [.. _creatures],
+        NextNumber,
+        _felt.Count > 0 ? [.. _felt.Values] : null,
+        _trust.Count > 0 ? [.. _trust.Select(t => new CreatureTrust(t.Key.Inhabitant, t.Key.Species, t.Value))] : null);
 
     /// <summary>Takes a saved state; animals of species no longer in the data, or off the map, are left out.</summary>
     public void Restore(CreatureState? state)
@@ -353,6 +416,15 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
         foreach (var f in state.Felt ?? [])
         {
             _felt[f.InhabitantId] = f;
+        }
+
+        _trust.Clear();
+        foreach (var t in state.Trust ?? [])
+        {
+            if (_species.ContainsKey(t.Species) && t.Permille > 0)
+            {
+                _trust[(t.InhabitantId, t.Species)] = Math.Min(1000, t.Permille);
+            }
         }
 
         _seenAt = -1;
@@ -375,7 +447,7 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
     {
         // Too many for the stock: the youngest ids go first (the newest representatives), per species and biome.
         var over = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var group in _creatures.GroupBy(c => (c.Species, Biome: _map.BiomeAt(c.X, c.Z))))
+        foreach (var group in _creatures.Where(c => c.KeptBy is null).GroupBy(c => (c.Species, Biome: _map.BiomeAt(c.X, c.Z))))
         {
             var allowed = Allowed(_species[group.Key.Species], group.Key.Biome);
             foreach (var extra in group.OrderByDescending(c => c.Id, StringComparer.Ordinal).Take(Math.Max(0, group.Count() - allowed)))
@@ -388,9 +460,42 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
         {
             var at = PositionOf(c);
             var species = _species[c.Species];
-            var goes = AgeTicks(c, tick) >= c.LifespanTicks || over.Contains(c.Id) || Nearest(at, watchers) > species.AppearWithinCm / 100.0;
+            // A2806: a kept animal is no representative of the stock any more - it goes only at the end of its life.
+            var goes = AgeTicks(c, tick) >= c.LifespanTicks || (c.KeptBy is null && (over.Contains(c.Id) || Nearest(at, watchers) > species.AppearWithinCm / 100.0));
             return goes && !Seen(at, watchers);
         });
+    }
+
+    /// <summary>
+    /// A2806: trust fades by the data's decay each day; under tame_at the animals kept for it are free again (they belong
+    /// to the stock once more), at zero it is forgotten.
+    /// </summary>
+    private void Fade()
+    {
+        var taming = _data.Taming!;
+        foreach (var key in _trust.Keys.ToList())
+        {
+            var left = _trust[key] - taming.DecayPerDayPermille;
+            if (left <= 0)
+            {
+                _trust.Remove(key);
+            }
+            else
+            {
+                _trust[key] = left;
+            }
+
+            if (left < taming.TameAtPermille)
+            {
+                for (var i = 0; i < _creatures.Count; i++)
+                {
+                    if (_creatures[i].KeptBy == key.Inhabitant && _creatures[i].Species == key.Species)
+                    {
+                        _creatures[i] = _creatures[i] with { KeptBy = null };
+                    }
+                }
+            }
+        }
     }
 
     /// <summary>New animals up to the limits, beyond every inhabitant's sight - at most one group per species and biome.</summary>
@@ -475,7 +580,8 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
     private Creature Step(Creature creature, CreatureSpecies species, IReadOnlyList<Watcher> watchers, Pcg32 random)
     {
         var at = PositionOf(creature);
-        var nearest = NearestWatcher(at, watchers);
+        // A2806: an animal does not move away from someone its species is tame for.
+        var nearest = NearestWatcher(at, _trust.Count == 0 ? watchers : [.. watchers.Where(w => !TameFor(w.Id, species.Id))]);
         if (species.ShyCm > 0 && nearest is { } from && Distance(at, from.At) < species.ShyCm / 100.0)
         {
             var cell = (creature.X, creature.Z);
@@ -492,12 +598,41 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
             return creature with { X = cell.X, Z = cell.Z, OffsetX = Offset(random), OffsetZ = Offset(random), Fleeing = true };
         }
 
+        // A2806: a kept animal that trusts enough stays near its inhabitant - one cell closer when it is too far.
+        if (creature.KeptBy is { } keeper && _data.Taming is { } taming && TrustOf(keeper, species.Id) >= taming.FollowsAtPermille
+            && watchers.FirstOrDefault(w => w.Id == keeper) is { } friend && Distance(at, friend.At) > taming.FollowWithinCm / 100.0
+            && Closest(species, (creature.X, creature.Z), friend.At) is { } closer)
+        {
+            return creature with { X = closer.X, Z = closer.Z, OffsetX = Offset(random), OffsetZ = Offset(random), Fleeing = false };
+        }
+
         if (random.NextInt(0, 1000) < species.StayPermille || Neighbour(species, (creature.X, creature.Z), random) is not { } to)
         {
             return creature.Fleeing ? creature with { Fleeing = false } : creature;
         }
 
         return creature with { X = to.X, Z = to.Z, OffsetX = Offset(random), OffsetZ = Offset(random), Fleeing = false };
+    }
+
+    /// <summary>A2806: the neighbour cell (of the species' biomes) closest to a place, if it is closer than staying.</summary>
+    private (int X, int Z)? Closest(CreatureSpecies species, (int X, int Z) cell, Position to)
+    {
+        (int X, int Z)? best = null;
+        var bestDistance = Distance(Centre(cell.X, cell.Z), to);
+        foreach (var (dx, dz) in FlowDirections.All)
+        {
+            var (x, z) = (cell.X + dx, cell.Z + dz);
+            if (FitsHere(species, x, z))
+            {
+                var d = Distance(Centre(x, z), to);
+                if (d < bestDistance)
+                {
+                    (best, bestDistance) = ((x, z), d);
+                }
+            }
+        }
+
+        return best;
     }
 
     /// <summary>The neighbour cell (of the species' biomes) farthest from a place, if it is farther than staying.</summary>
@@ -606,5 +741,17 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
         var dx = a.X - b.X;
         var dz = a.Z - b.Z;
         return Math.Sqrt((dx * dx) + (dz * dz));
+    }
+}
+
+/// <summary>A2806: ordinal order of (inhabitant, species), so hashing and saving do not depend on the order of feeding.</summary>
+internal sealed class TrustOrder : IComparer<(string Inhabitant, string Species)>
+{
+    public static readonly TrustOrder Instance = new();
+
+    public int Compare((string Inhabitant, string Species) x, (string Inhabitant, string Species) y)
+    {
+        var first = string.CompareOrdinal(x.Inhabitant, y.Inhabitant);
+        return first != 0 ? first : string.CompareOrdinal(x.Species, y.Species);
     }
 }

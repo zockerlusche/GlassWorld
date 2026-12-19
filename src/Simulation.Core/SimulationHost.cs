@@ -661,6 +661,7 @@ public sealed class SimulationHost
                 .Where(c => Math.Sqrt(((c.At.X - at.X) * (c.At.X - at.X)) + ((c.At.Z - at.Z) * (c.At.Z - at.Z))) <= radius)];
             // A2806: an action aimed at an animal (feed) finds it by its id while it is here.
             inhabitants.CreatureAt = id => seenBy.Find(id) is { } animal ? (seenBy.PositionOf(animal), animal.Species, animal.Fleeing) : null;
+            inhabitants.AnimalFed = seenBy.Fed; // A2806 PR2: feeding makes a tameable species trusting
         }
         fire.Caught = (w, thing, burning) =>
         {

@@ -780,6 +780,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         return CreatureAt?.Invoke(targetId) is { Fleeing: false } animal ? new ActivityTarget(null, null, animal.At, animal.Species) : null;
     }
 
+    /// <summary>A2806 PR2: an inhabitant fed an animal (inhabitant id, animal id) - set by the host (the creature system's trust).</summary>
+    public Action<string, string>? AnimalFed { get; set; }
+
     /// <summary>A2806: where a single animal is (species, moving away) by its id, or null when it is gone - set by the host.</summary>
     public Func<string, (Position At, string Species, bool Fleeing)?>? CreatureAt { get; set; }
 
@@ -1869,6 +1872,10 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         {
             // A2806: what was held out is gone (the animal took it); the hand is free again.
             effect |= _objects.Remove(inhabitant.Held!);
+            if (species is not null)
+            {
+                AnimalFed?.Invoke(inhabitant.Id, activity.TargetId!); // A2806 PR2: the animal comes to trust who feeds it
+            }
         }
 
         if (target is not null && RemainsDone is { } done && RemainsAllow?.Invoke(activity.Action, target) == true && RemainsAction?.Invoke(activity.Action) == true)
