@@ -84,14 +84,20 @@ public sealed class ChildNamingTests
         Assert.Equal("Mira", child.Name);
     }
 
+    // The first request not yet answered that offers the parent to name its child; every other open one is answered with its
+    // first option so the inhabitants are free to be asked again (a request already sent counts, however early it came).
     private static DecisionRequest AskedWithNaming(SimulationHost host, HoldingPort port, Inhabitant parent, Inhabitant child)
     {
-        var before = port.Held.Count;
         for (var tick = 0; tick < 600; tick++)
         {
-            if (port.Held.Skip(before).FirstOrDefault(r => r.Inhabitant.Id == parent.Id && r.Options.Any(o => o.Action == FamilySystem.NamePerson && o.Target == child.Id)) is { } request)
+            if (port.Open.FirstOrDefault(r => r.Inhabitant.Id == parent.Id && r.Options.Any(o => o.Action == FamilySystem.NamePerson && o.Target == child.Id)) is { } request)
             {
                 return request;
+            }
+
+            foreach (var held in port.Open.ToList())
+            {
+                port.Answer(held, held.Options.First(), null);
             }
 
             if (tick % 30 == 0)
@@ -100,20 +106,11 @@ public sealed class ChildNamingTests
             }
 
             host.World.Step();
-            if (port.Held.Skip(before).FirstOrDefault(r => r.Inhabitant.Id == parent.Id && r.Options.Any(o => o.Action == FamilySystem.NamePerson && o.Target == child.Id)) is { } asked)
-            {
-                return asked;
-            }
-
-            foreach (var held in port.Held.Skip(before).ToList())
-            {
-                port.Answer(held, held.Options.First(), null);
-            }
-
-            before = port.Held.Count;
         }
 
-        throw new InvalidOperationException("no naming option was offered");
+        // What was asked instead says why (the kind of request, who, the actions offered).
+        var lastAsked = string.Join(" | ", port.Held.Skip(Math.Max(0, port.Held.Count - 6)).Select(r => $"{r.Inhabitant.Id} {r.Occasion ?? "-"} [{string.Join(",", r.Options.Select(o => o.Action + ":" + o.Target))}]"));
+        throw new InvalidOperationException($"no naming option was offered (child name {child.Name ?? "none"}, requests {port.Held.Count}: {lastAsked})");
     }
 
     // Two adult partners and their newborn.
@@ -156,7 +153,14 @@ public sealed class ChildNamingTests
 
         public List<DecisionRequest> Held { get; } = [];
 
-        public void Answer(DecisionRequest request, Option option, string? name) =>
+        private readonly HashSet<string> _answered = new(StringComparer.Ordinal);
+
+        /// <summary>The requests sent and not yet answered by the test.</summary>
+        public IEnumerable<DecisionRequest> Open => Held.Where(r => !_answered.Contains(r.RequestId));
+
+        public void Answer(DecisionRequest request, Option option, string? name)
+        {
+            _answered.Add(request.RequestId);
             _ready.Enqueue(new PortMessage(request.RequestId, ContractSerializer.Serialize(new DecisionResponse
             {
                 ContractVersion = ContractInfo.Version,
@@ -167,6 +171,7 @@ public sealed class ChildNamingTests
                 NameText = name,
                 Meta = new ResponseMeta { Source = ResponseMetaSource.Mock, Model = "mock", LatencyMs = 0, Attempts = 1 },
             }), false));
+        }
 
         public void Send(string requestId, string requestJson) => Held.Add(ContractSerializer.Deserialize<DecisionRequest>(requestJson));
 
