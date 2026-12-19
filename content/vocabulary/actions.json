@@ -10,6 +10,7 @@
     { "id": "pick_up", "description": "Pick up a small object and carry it.", "target": "object" },
     { "id": "drop", "description": "Put down a carried object.", "target": "object" },
     { "id": "eat", "description": "Eat an object.", "target": "object" },
+    { "id": "feed", "description": "Offer an animal something edible from one's hand.", "target": "creature" },
     { "id": "drink", "description": "Drink from an object or water source.", "target": "object" },
     { "id": "wash", "description": "Wash oneself with water from an object or water source.", "target": "object" },
     { "id": "sleep", "description": "Lie down and sleep to restore energy.", "target": "none" },
