@@ -52,6 +52,9 @@ public sealed class FigureShared
     /// <summary>A1785: the TRUE properties of an object type, for the carried pose.</summary>
     public Func<string, IReadOnlySet<string>>? PropertiesOf { get; init; }
 
+    /// <summary>A3117: whether there is water at (x, z) in metres (the island map's cells) - a lying body turns away from it.</summary>
+    public Func<double, double, bool>? Wet { get; init; }
+
     /// <summary>Whether the figures get the ink outline of the quality level (<see cref="QualityPlan.HullOutline"/>; the figure look data can still switch it off).</summary>
     public bool HullOutline { get; init; } = true;
 
