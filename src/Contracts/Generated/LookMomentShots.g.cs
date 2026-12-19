@@ -50,6 +50,27 @@ namespace GlassWorld.Contracts
         public double DistanceM { get; set; } = default!;
 
         /// <summary>
+        /// Camera pitch in degrees (low = from the side, so height shows: a gift in the air, stars at a leg); absent: the player's camera angle.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("pitch_deg")]
+        public double? PitchDeg { get; set; } = default!;
+
+        /// <summary>
+        /// With pitch_deg: the direction the camera looks from, degrees (absent: 30).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("yaw_deg")]
+        public double? YawDeg { get; set; } = default!;
+
+        /// <summary>
+        /// Real seconds after the camera arrives before anything happens (figures and things nearby load; absent: 2).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("settle_s")]
+        public double? SettleS { get; set; } = default!;
+
+        /// <summary>
         /// Real seconds at normal speed before the picture (absent: 1).
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

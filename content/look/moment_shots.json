@@ -5,7 +5,8 @@
       "id": "animal_by_day",
       "subject": "creature",
       "hour": 11,
-      "distance_m": 9,
+      "distance_m": 8,
+      "pitch_deg": 35,
       "wait_s": 1.5,
       "within_s": 300
     },
@@ -13,8 +14,9 @@
       "id": "tame_farm_animal",
       "subject": "kept_creature",
       "hour": 12,
-      "distance_m": 8,
-      "wait_s": 3,
+      "distance_m": 9,
+      "pitch_deg": 35,
+      "wait_s": 40,
       "within_s": 400,
       "species": [
         "chicken",
@@ -29,7 +31,9 @@
     {
       "id": "gift_falls",
       "subject": "gift",
-      "distance_m": 14,
+      "distance_m": 12,
+      "pitch_deg": 22,
+      "settle_s": 3,
       "pictures_s": [
         0.3,
         1.0,
@@ -41,13 +45,15 @@
       "id": "ouch_limp",
       "subject": "hurt",
       "hour": 15,
-      "distance_m": 6,
+      "distance_m": 5,
+      "pitch_deg": 28,
+      "settle_s": 4,
       "event": "bumped_by_animal",
       "pictures_s": [
-        0.4,
-        1.2,
-        5.0,
-        9.0
+        0.3,
+        0.9,
+        1.5,
+        6.0
       ]
     },
     {

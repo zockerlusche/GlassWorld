@@ -103,6 +103,19 @@ public partial class Main
         return taken ? 1 : 0;
     }
 
+    /// <summary>Points the camera at (x, z) for a moment: from the side at the data's pitch when it has one, else as the player's camera.</summary>
+    private void Aim(double x, double z, MomentShot moment)
+    {
+        if (moment.PitchDeg is { } pitch)
+        {
+            _world!.LookFrom(x, z, moment.YawDeg ?? 30, moment.DistanceM, pitch);
+        }
+        else
+        {
+            _world!.LookAt(x, z, moment.DistanceM);
+        }
+    }
+
     private async Task WaitRealAsync(double seconds)
     {
         var until = Time.GetTicksMsec() + (ulong)(Math.Max(0, seconds) * 1000);
@@ -121,8 +134,8 @@ public partial class Main
         var (x, z) = (first.Position.X + 2.5, first.Position.Z + 1.0);
         var type = host.Content.Objects.TypeIds.First();
         _world!.Speed = 0;
-        _world.LookAt(x, z, moment.DistanceM);
-        await Frames(20);
+        Aim(x, z, moment);
+        await WaitRealAsync(moment.SettleS ?? 2);
         if (!_screen!.PlaceGift(type, x, z))
         {
             GD.Print($"MOMENT_MISSED {moment.Id} reason=core_refused_gift type={type}");
@@ -171,8 +184,14 @@ public partial class Main
         }
 
         _world!.Speed = 1;
-        _world.LookAt(who.Position.X, who.Position.Z, moment.DistanceM);
-        await Frames(30);
+        Aim(who.Position.X, who.Position.Z, moment);
+        var settle = Time.GetTicksMsec();
+        while ((Time.GetTicksMsec() - settle) / 1000.0 < (moment.SettleS ?? 2))
+        {
+            Aim(who.Position.X, who.Position.Z, moment); // the figure nearby loads while the camera follows it
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+
         pain.Hurt(host.World, who, hurt, cause: null, doing: null);
         GD.Print($"MOMENT_HURT {moment.Id} who={who.Id} event={hurt.Event} place={hurt.Place} strength={hurt.Strength} via=pain_system");
         var began = Time.GetTicksMsec();
@@ -182,7 +201,7 @@ public partial class Main
         {
             while ((Time.GetTicksMsec() - began) / 1000.0 < moments[i])
             {
-                _world.LookAt(who.Position.X, who.Position.Z, moment.DistanceM);
+                Aim(who.Position.X, who.Position.Z, moment);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
 
@@ -235,10 +254,10 @@ public partial class Main
 
         _world!.Speed = 1;
         var at = creatures.PositionOf(found.Animal);
-        _world.LookAt(at.X, at.Z, moment.DistanceM);
+        Aim(at.X, at.Z, moment);
         await WaitRealAsync(moment.WaitS ?? 1);
         var now = creatures.Find(found.Animal.Id) is { } still ? creatures.PositionOf(still) : at;
-        _world.LookAt(now.X, now.Z, moment.DistanceM);
+        Aim(now.X, now.Z, moment);
         await Frames(4);
         return await MomentPictureAsync(moment, found.Animal.Species, System.FormattableString.Invariant($"animal={found.Animal.Id} species={found.Animal.Species} near={found.Near.Id} apart_m={found.DistanceM:0.0}"));
     }
@@ -283,11 +302,20 @@ public partial class Main
             return 0;
         }
 
-        // It stays with its friend: a little while at normal speed, then both in the picture.
-        await WaitRealAsync(moment.WaitS ?? 1);
-        var now = creatures.Find(kept.Id) ?? kept;
+        // It follows its friend: at normal speed the camera stays with the animal until it is near the inhabitant (or the
+        // data's wait is over), then both in the picture.
+        var followed = Time.GetTicksMsec();
+        var now = kept;
         var at = creatures.PositionOf(now);
-        _world.LookAt((at.X + who.Position.X) / 2, (at.Z + who.Position.Z) / 2, moment.DistanceM);
+        while ((Time.GetTicksMsec() - followed) / 1000.0 < (moment.WaitS ?? 1) && Apart(at, who.Position) > 4)
+        {
+            now = creatures.Find(kept.Id) ?? now;
+            at = creatures.PositionOf(now);
+            Aim(at.X, at.Z, moment);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+
+        Aim((at.X + who.Position.X) / 2, (at.Z + who.Position.Z) / 2, moment);
         await Frames(10);
         return await MomentPictureAsync(moment, $"{now.Species}_{(now.KeptBy is null ? "fed" : "kept")}", System.FormattableString.Invariant($"animal={now.Id} species={now.Species} kept_by={now.KeptBy ?? "-"} trust={creatures.TrustOf(who.Id, now.Species)} apart_m={Apart(at, who.Position):0.0}"));
     }
@@ -309,7 +337,7 @@ public partial class Main
         }
 
         _world!.Speed = 1;
-        _world.LookAt(sleeper.Position.X, sleeper.Position.Z, moment.DistanceM);
+        Aim(sleeper.Position.X, sleeper.Position.Z, moment);
         await WaitRealAsync(moment.WaitS ?? 1);
         return await MomentPictureAsync(moment, sleeper.Id, System.FormattableString.Invariant($"who={sleeper.Id} x={sleeper.Position.X:0.0} z={sleeper.Position.Z:0.0}"));
     }
