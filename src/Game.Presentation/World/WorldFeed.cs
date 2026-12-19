@@ -161,14 +161,22 @@ public sealed record HelpRow(string InhabitantId, int Number, string Need, long 
 public sealed class WorldFeed
 {
     private readonly SimulationHost _host;
+    private readonly Func<IReadOnlyList<InhabitantSnapshot>>? _bystanders;
     private long _eventCursor;
     private long _snapshotTick = -1;
     private WorldSnapshot? _snapshot;
 
     /// <summary>Creates a feed for a running simulation.</summary>
-    public WorldFeed(SimulationHost host)
+    /// <param name="host">The simulation the feed reads.</param>
+    /// <param name="bystanders">
+    /// A3134 (B6 R18): figures that are only drawn - the benchmark's crowd, no inhabitants of the core - listed after the
+    /// core's inhabitants as if they were some, so the game screen is measured with 100 rows and question marks. Only the
+    /// benchmark passes them (null in the game); the feed never writes them into the core.
+    /// </param>
+    public WorldFeed(SimulationHost host, Func<IReadOnlyList<InhabitantSnapshot>>? bystanders = null)
     {
         _host = host ?? throw new ArgumentNullException(nameof(host));
+        _bystanders = bystanders;
         _eventCursor = host.Inhabitants.LastEventSeq;
     }
 
@@ -188,7 +196,8 @@ public sealed class WorldFeed
         {
             if (_snapshot is null || _snapshotTick != _host.World.Tick)
             {
-                _snapshot = _host.Snapshot();
+                var snapshot = _host.Snapshot();
+                _snapshot = _bystanders is null ? snapshot : snapshot with { Inhabitants = [.. snapshot.Inhabitants, .. _bystanders()] };
                 _snapshotTick = _host.World.Tick;
             }
 
