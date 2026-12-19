@@ -787,7 +787,10 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
     {
         if (CellOf(start) is not { } from || CellOf(destination) is not { } goal)
         {
-            return new Route(PathStatus.Unreachable, []);
+            // A1393 (ADR-0010): on a reached neighbour island a route keeps to its own grid; between the grids there is no route.
+            return RegionAt(start) is { } a && RegionAt(destination) is { } b && a.Region.Index == b.Region.Index
+                ? RegionRoute(a.Region, (a.X, a.Z), (b.X, b.Z), destination)
+                : new Route(PathStatus.Unreachable, []);
         }
 
         _minWalkCost ??= Enumerable.Range(0, Map.WidthCells * Map.DepthCells)
@@ -855,6 +858,36 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
 
             points.Add(InFront(obstacle, points.Count > 0 ? points[^1] : start, destination));
             return new Route(PathStatus.Found, points);
+        }
+
+        points.Add(destination);
+        return new Route(PathStatus.Found, points);
+    }
+
+    private readonly Dictionary<int, (int MinCost, PathFinder.Scratch Scratch)> _regionSearch = [];
+
+    // A1393: a route on a region's own grid - its terrain only (its things are no obstacles yet), cell centres in world positions.
+    private Route RegionRoute(RegionIsland region, (int X, int Z) from, (int X, int Z) goal, Position destination)
+    {
+        var map = region.Island.Map;
+        if (!_regionSearch.TryGetValue(region.Index, out var search))
+        {
+            var min = Enumerable.Range(0, map.WidthCells * map.DepthCells).Select(i => map.Cell(i % map.WidthCells, i / map.WidthCells).WalkCost)
+                .Where(c => c != MapCell.Blocked).DefaultIfEmpty(1000).Min();
+            _regionSearch[region.Index] = search = (min, new PathFinder.Scratch(map.WidthCells * map.DepthCells));
+        }
+
+        Searches++;
+        var path = PathFinder.Find(map, from, goal, NodeBudget, search.MinCost, search.Scratch, null, null, null);
+        if (path.Status != PathStatus.Found)
+        {
+            return new Route(path.Status, []);
+        }
+
+        var points = new List<Position>(Math.Max(1, path.Cells.Count));
+        for (var i = 0; i < path.Cells.Count - 1; i++)
+        {
+            points.Add(CentreOf(region.OffsetX + path.Cells[i].X, region.OffsetZ + path.Cells[i].Z));
         }
 
         points.Add(destination);

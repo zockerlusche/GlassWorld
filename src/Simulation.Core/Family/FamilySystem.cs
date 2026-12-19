@@ -375,6 +375,19 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         _nextNumber > 0 ? _nextNumber : null,
         _caredAt.Count > 0 ? new SortedDictionary<string, long>(_caredAt, StringComparer.Ordinal) : null);
 
+    /// <summary>
+    /// The next id after every inhabitant there ever was (review GWTL #51284): a saved counter, never below the highest id living
+    /// now or ever born - so an id that goes (death, A1392) is never given again. For births and, A1393, for newcomers.
+    /// </summary>
+    public string NextInhabitantId()
+    {
+        var number = Math.Max(_nextNumber, Math.Max(
+            _inhabitants.All.Select(i => NumberOf(i.Id)).DefaultIfEmpty(0).Max(),
+            Math.Max(_births.Select(b => NumberOf(b.Child)).DefaultIfEmpty(0).Max(), (FormerIds?.Invoke() ?? []).Select(NumberOf).DefaultIfEmpty(0).Max())) + 1);
+        _nextNumber = number + 1;
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"inh-{number:000000}");
+    }
+
     /// <summary>Restores a saved state (null: none).</summary>
     public void Restore(FamilyState? state)
     {
@@ -432,13 +445,8 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
                 continue;
             }
 
-            // The next id after every inhabitant there ever was (review GWTL #51284): a saved counter, never below the highest
-            // id living now or ever born - so an id that goes (death, A1392) is never given again. The sex from the births' stream.
-            var number = Math.Max(_nextNumber, Math.Max(
-                _inhabitants.All.Select(i => NumberOf(i.Id)).DefaultIfEmpty(0).Max(),
-                Math.Max(_births.Select(b => NumberOf(b.Child)).DefaultIfEmpty(0).Max(), (FormerIds?.Invoke() ?? []).Select(NumberOf).DefaultIfEmpty(0).Max())) + 1);
-            _nextNumber = number + 1;
-            var id = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"inh-{number:000000}");
+            // The sex from the births' stream.
+            var id = NextInhabitantId();
             var sexDrawn = world.Random.Get("family/birth").NextInt(0, 2);
             var sex = sexDrawn == 0 ? "female" : "male";
             var child = _inhabitants.AddChild(world, id, sex, beside.Group, beside.Position);

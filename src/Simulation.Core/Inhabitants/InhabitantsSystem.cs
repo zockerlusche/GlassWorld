@@ -343,6 +343,34 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         Reported?.Invoke(worldEvent);
     }
 
+    /// <summary>
+    /// A1393 (B9 R22, T3 via B3101): adds a member of a neighbour island's small group, when the island is first reached - a grown-up
+    /// with the start inhabitants' ranges (character and needs from its own stream), a stranger to everybody (met nobody), no
+    /// knowledge, no name yet. Id, sex and group come from the caller.
+    /// </summary>
+    public Inhabitant AddNewcomer(World world, string id, string sex, int group, Position at)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        var rng = world.Random.Get($"inhabitant/{id}/start");
+        var traits = _model.Start.Traits.ToDictionary(t => t.Id, t => t.Min + ((t.Max - t.Min) * rng.NextDouble()), StringComparer.Ordinal);
+        var needs = _model.Needs.ToDictionary(n => n.Id, _ => 1.0, StringComparer.Ordinal);
+        foreach (var range in _model.Start.Needs)
+        {
+            needs[range.Id] = range.Min + ((range.Max - range.Min) * rng.NextDouble());
+        }
+
+        var moods = _model.Moods.ToDictionary(m => m.Id, m => m.Baseline, StringComparer.Ordinal);
+        var newcomer = new Inhabitant(id, sex, group, at, needs, moods, traits, _model.WillToLive.Start);
+        if (Looks is { } looks)
+        {
+            var place = ClothingAt?.Invoke(world, at) ?? ClothingContext.Unknown;
+            newcomer.Appearance = Appearance.Draw(looks, RandomStreams.Create(world.Seed, $"inhabitant/{id}/appearance"), looks.StartAgeDays, sex, place);
+        }
+
+        Add(newcomer);
+        return newcomer;
+    }
+
     /// <summary>A1390 PR3b (B9 R8): adds a newborn inhabitant beside a parent (id, sex and group given by the family system).</summary>
     public Inhabitant AddChild(World world, string id, string sex, int group, Position at)
     {

@@ -1602,6 +1602,21 @@ public sealed class SimulationHost
         }
 
         map.Reach(region, World.Tick);
+        foreach (var obj in region.Island.Objects)
+        {
+            Objects.Spawn(obj.TypeId, map.CentreOf(region.OffsetX + obj.X, region.OffsetZ + obj.Z));
+        }
+
+        // The small group of the seed (T3 via B3101): strangers at the region's start places, a group of their own; the sex of each
+        // from the region's own stream, so the same world gives the same people whenever the island is first reached.
+        var group = Inhabitants.All.Select(i => i.Group).DefaultIfEmpty(0).Max() + 1;
+        var sexes = World.Random.Get(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"world/region/{index}/group"));
+        foreach (var start in region.Island.Starts.Take(map.Island.Neighbours[index].GroupSize))
+        {
+            var id = Family?.NextInhabitantId() ?? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"inh-r{index}-{start.X}-{start.Z}");
+            Inhabitants.AddNewcomer(World, id, sexes.NextInt(0, 2) == 0 ? "female" : "male", group, map.CentreOf(region.OffsetX + start.X, region.OffsetZ + start.Z));
+        }
+
         Inhabitants.Report(new Inhabitants.WorldEvent(LandRevealed, World.Tick, inhabitantId, null, index.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         return true;
     }

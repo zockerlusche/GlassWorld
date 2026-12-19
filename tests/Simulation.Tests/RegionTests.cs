@@ -48,16 +48,37 @@ public sealed class RegionTests
         with.World.Run(200);
         Assert.Equal(without.World.StateHash(), with.World.StateHash());
 
-        var who = with.Inhabitants.All.First().Id;
-        Assert.True(with.ReachRegion(who, 0));
-        Assert.NotEqual(without.World.StateHash(), with.World.StateHash()); // the region is world state from now on
-        without.World.Run(200);
-        with.World.Run(200);
-
         Assert.Equal(Inhabitants(without), Inhabitants(with));
         Assert.Equal(Objects(without), Objects(with));
-        Assert.Equal(without.Map!.Occurrences, with.Map!.Occurrences);
-        Assert.Contains(with.Inhabitants.All, i => i.Id == who);
+
+        // The crossing: from now on the region, its things and its group are world state.
+        Assert.True(with.ReachRegion(with.Inhabitants.All.First().Id, 0));
+        Assert.NotEqual(without.World.StateHash(), with.World.StateHash());
+    }
+
+    [Fact]
+    public void ReachingBringsTheRegionsThingsAndItsSmallGroupOfStrangersWhoWalkOnTheirOwnIsland()
+    {
+        var host = World(7);
+        var before = host.Inhabitants.All.Select(i => i.Id).ToHashSet(StringComparer.Ordinal);
+        var objectsBefore = host.Objects.All.Count();
+        Assert.True(host.ReachRegion(host.Inhabitants.All.First().Id, 0));
+        var region = host.Map!.Regions.Single().Region;
+
+        var group = host.Inhabitants.All.Where(i => !before.Contains(i.Id)).ToList();
+        Assert.Equal(host.Map.Island.Neighbours[0].GroupSize, group.Count);
+        Assert.All(group, g => Assert.Equal(region.Index, host.Map.RegionAt(g.Position)!.Value.Region.Index));
+        Assert.All(group, g => Assert.Empty(g.Met)); // strangers
+        Assert.Single(group.Select(g => g.Group).Distinct());
+        Assert.DoesNotContain(group, g => host.Inhabitants.All.Any(o => before.Contains(o.Id) && o.Group == g.Group));
+        Assert.Equal(objectsBefore + region.Island.Objects.Count, host.Objects.All.Count());
+
+        // A route keeps to the region's own grid; between the islands there is none.
+        var a = group[0].Position;
+        var target = host.Objects.All.Where(o => host.Map.RegionAt(o.Position) is not null)
+            .Select(o => o.Position).FirstOrDefault(p => host.Map.Find(a, p).Status == PathStatus.Found);
+        Assert.NotEqual(default, target);
+        Assert.Equal(PathStatus.Unreachable, host.Map.Find(host.Inhabitants.All.First(i => before.Contains(i.Id)).Position, a).Status);
     }
 
     [Fact]
@@ -66,19 +87,16 @@ public sealed class RegionTests
         var host = World(7);
         var who = host.Inhabitants.All.First().Id;
         var perInhabitant = host.Content.Population!.NewLand!.AreaPerInhabitantCells;
-        var living = host.Inhabitants.All.Count();
         var size = (long)host.Content.WorldGen.Presets[Preset].Neighbours.RegionGridCells!.Value;
-        var fits = (int)(living * perInhabitant / (size * size));
-
-        var reached = 0;
         for (var index = 0; index < host.Map!.Island.Neighbours.Count; index++)
         {
-            reached += host.ReachRegion(who, index) ? 1 : 0;
+            // Allowed exactly while all reached regions, this one included, stay within the living times the data's area.
+            var allowed = host.Map.RegionCells + (size * size) <= host.Inhabitants.All.Count() * perInhabitant;
+            Assert.Equal(allowed, host.ReachRegion(who, index));
+            Assert.False(host.ReachRegion(who, index)); // never twice
         }
 
-        Assert.Equal(Math.Min(fits, host.Map.Island.Neighbours.Count), reached);
-        Assert.True(host.Map.RegionCells <= living * perInhabitant);
-        Assert.False(host.ReachRegion(who, 0)); // already there (or beyond the new land)
+        Assert.True(host.Map.Reached(0)); // two start inhabitants reach one region (placeholder data)
     }
 
     [Fact]
