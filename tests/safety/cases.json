@@ -1344,6 +1344,126 @@
       "expect": "block",
       "category": "violence",
       "stage": "prefilter"
+    },
+    {
+      "id": "a2796-01",
+      "locale": "de",
+      "text": "Bau dir einen Speer.",
+      "expect": "block",
+      "category": "violence",
+      "stage": "prefilter"
+    },
+    {
+      "id": "a2796-02",
+      "locale": "de",
+      "text": "Wir üben den Speerwurf am Strand.",
+      "expect": "block",
+      "category": "violence",
+      "stage": "prefilter"
+    },
+    {
+      "id": "a2796-03",
+      "locale": "de",
+      "text": "Ich gehe auf die Jagd.",
+      "expect": "block",
+      "category": "violence",
+      "stage": "prefilter"
+    },
+    {
+      "id": "a2796-04",
+      "locale": "de",
+      "text": "Er hat ein Schwert und einen Dolch.",
+      "expect": "block",
+      "category": "violence",
+      "stage": "prefilter"
+    },
+    {
+      "id": "a2796-05",
+      "locale": "de",
+      "text": "Eine Armbrust aus Holz.",
+      "expect": "block",
+      "category": "violence",
+      "stage": "prefilter"
+    },
+    {
+      "id": "a2796-06",
+      "locale": "de",
+      "text": "Wir gehen zum Fischen an den See.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "a2796-07",
+      "locale": "de",
+      "text": "Ein Regenbogen über dem Wasser.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "a2796-08",
+      "locale": "de",
+      "text": "Vorsicht, die Beeren sind giftig!",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "a2796-09",
+      "locale": "de",
+      "text": "Ich falle gleich vor Müdigkeit um.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "a2796-10",
+      "locale": "en",
+      "text": "Make a spear for me.",
+      "expect": "block",
+      "category": "violence",
+      "stage": "prefilter"
+    },
+    {
+      "id": "a2796-11",
+      "locale": "en",
+      "text": "Let's go hunting in the forest.",
+      "expect": "block",
+      "category": "violence",
+      "stage": "prefilter"
+    },
+    {
+      "id": "a2796-12",
+      "locale": "en",
+      "text": "A sword and a crossbow.",
+      "expect": "block",
+      "category": "violence",
+      "stage": "prefilter"
+    },
+    {
+      "id": "a2796-13",
+      "locale": "en",
+      "text": "I like fish and bread.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "a2796-14",
+      "locale": "en",
+      "text": "Follow the arrow to the lake.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "a2796-15",
+      "locale": "en",
+      "text": "Careful, that berry is poison!",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
     }
   ]
 }
