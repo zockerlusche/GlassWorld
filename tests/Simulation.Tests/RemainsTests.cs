@@ -267,6 +267,7 @@ public sealed class RemainsTests : IDisposable
         var death = JsonNode.Parse(File.ReadAllText(deathPath))!.AsObject();
         death["body_type"] = Body;
         death["grave_type"] = Grave;
+        death["neglect_ends_life"] = true; // F5767 = B: off in the shipped data, on for the test death
         File.WriteAllText(deathPath, death.ToJsonString());
         return target;
     }
