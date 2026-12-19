@@ -160,6 +160,12 @@ public sealed class ContentSet
     /// <summary>How inhabitants age (B9 R1, content/life/aging.json); null = they do not.</summary>
     public LifeAging? Aging { get; init; }
 
+    /// <summary>A1392 PR1 (B9 R15): the one death rule (content/life/death.json); null without the file.</summary>
+    public LifeDeath? Death { get; init; }
+
+    /// <summary>A1392 PR4 (B9 R14): pain (content/life/pain.json); null without the file - then nothing hurts.</summary>
+    public LifePain? Pain { get; init; }
+
     /// <summary>Drying, spreading and remains of fire (B5-10, D1084); null = fires only burn down or go out.</summary>
     public FireSettings? Fire { get; init; }
 
@@ -396,6 +402,8 @@ public sealed class ContentSet
                 : null,
             Body = LoadBody(contentDirectory, vocabularies),
             Aging = LoadAging(contentDirectory, vocabularies),
+            Death = LoadDeath(contentDirectory, vocabularies),
+            Pain = LoadPain(contentDirectory, vocabularies),
             Digging = LoadDigging(contentDirectory, objects, vocabularies, worldGen.Presets.Values.SelectMany(p => p.Underground.SoilRules.Select(r => r.Soil).Append(p.Underground.FallbackSoil)).ToHashSet(StringComparer.Ordinal)),
             Durability = File.Exists(Path.Combine(contentDirectory, "durability", "settings.json"))
                 ? ContractSerializer.Deserialize<DurabilitySettings>(File.ReadAllText(Path.Combine(contentDirectory, "durability", "settings.json")))
@@ -410,7 +418,10 @@ public sealed class ContentSet
                 ? ContractSerializer.Deserialize<FamilySettings>(File.ReadAllText(Path.Combine(contentDirectory, "family", "settings.json")))
                 : null,
             Animals = LoadAnimals(contentDirectory, Ids(vocabularies, VocabularyKind.Biome), TextGuard.FromJson(File.ReadAllText(Path.Combine(contentDirectory, "safety", "rules.json")))),
-            Creatures = LoadCreatures(contentDirectory, Ids(vocabularies, VocabularyKind.Sensation), Ids(vocabularies, VocabularyKind.Event)),
+            Creatures = LoadCreatures(contentDirectory, Ids(vocabularies, VocabularyKind.Sensation), Ids(vocabularies, VocabularyKind.Event), new CreatureWords(
+                objects.TypeIds.ToHashSet(StringComparer.Ordinal),
+                Required(vocabularies, VocabularyKind.Action).Entries.Where(e => e.Target == VocabularyEntryTarget.Creature).Select(e => e.Id).ToHashSet(StringComparer.Ordinal),
+                objects.PropertyVocabulary)),
             Appearance = LoadAppearance(
                 contentDirectory,
                 [.. calendar.Settings.Seasons.Select(s => s.Id)],
@@ -906,7 +917,7 @@ public sealed class ContentSet
     /// the stock (content/nature/animals.json), ranges with min not above max, every felt sensation in the vocabulary.
     /// The words are checked with the other animal files (A2802).
     /// </summary>
-    internal static NatureCreatures? LoadCreatures(string contentDirectory, HashSet<string> sensations, HashSet<string> events)
+    internal static NatureCreatures? LoadCreatures(string contentDirectory, HashSet<string> sensations, HashSet<string> events, CreatureWords? words = null)
     {
         var path = Path.Combine(contentDirectory, "nature", "creatures.json");
         if (!File.Exists(path))
@@ -922,6 +933,11 @@ public sealed class ContentSet
         var bodyFile = Path.Combine(contentDirectory, "body", "settings.json");
         var complaints = File.Exists(bodyFile) ? ContractSerializer.Deserialize<BodySettings>(File.ReadAllText(bodyFile)).Stores?.Conditions?.ToList() ?? [] : [];
         var problems = CreatureProblems(creatures, stock, sensations, events, complaints);
+        if (words is not null)
+        {
+            problems.AddRange(ProductProblems(creatures, words));
+        }
+
         if (problems.Count > 0)
         {
             throw new InvalidDataException("Creatures: " + string.Join("; ", problems) + ".");
@@ -954,6 +970,49 @@ public sealed class ContentSet
             .Concat(creatures.Species.Where(s => s.Group.Min > s.Group.Max).Select(s => $"species '{s.Id}' group min above max"))
             .Concat(creatures.Species.SelectMany(s => (s.Felt ?? []).Where(f => !sensations.Contains(f.Sensation)).Select(f => $"species '{s.Id}' is felt as unknown sensation '{f.Sensation}'")))
             .Concat(contactProblems)];
+    }
+
+    /// <summary>A2806 PR3: the words the animal data name - object types, actions aimed at an animal, properties.</summary>
+    internal sealed record CreatureWords(IReadOnlySet<string> ObjectTypes, IReadOnlySet<string> CreatureActions, IReadOnlySet<string> Properties);
+
+    /// <summary>
+    /// A2806 PR3: the taming action and every product's 'via' are actions aimed at an animal ('self' for a product the
+    /// animal lays itself), every product an object type, every needs_held a property; needs_held only via an action.
+    /// </summary>
+    internal static IEnumerable<string> ProductProblems(NatureCreatures creatures, CreatureWords words)
+    {
+        ArgumentNullException.ThrowIfNull(creatures);
+        ArgumentNullException.ThrowIfNull(words);
+        if (creatures.Taming is { } taming && !words.CreatureActions.Contains(taming.ByAction))
+        {
+            yield return $"taming by '{taming.ByAction}', which is no action aimed at an animal";
+        }
+
+        foreach (var species in creatures.Species)
+        {
+            foreach (var product in species.Produces ?? [])
+            {
+                if (!words.ObjectTypes.Contains(product.Type))
+                {
+                    yield return $"species '{species.Id}' produces unknown object type '{product.Type}'";
+                }
+
+                if (product.Via != Simulation.Nature.CreatureSystem.SelfVia && !words.CreatureActions.Contains(product.Via))
+                {
+                    yield return $"species '{species.Id}' gives '{product.Type}' via '{product.Via}', which is neither 'self' nor an action aimed at an animal";
+                }
+
+                if (product.NeedsHeld is { } needs && (!words.Properties.Contains(needs) || product.Via == Simulation.Nature.CreatureSystem.SelfVia))
+                {
+                    yield return $"species '{species.Id}' gives '{product.Type}' needing held '{needs}' (unknown property, or laid by itself)";
+                }
+            }
+
+            if ((species.Produces ?? []).GroupBy(p => p.Type, StringComparer.Ordinal).Any(g => g.Count() > 1))
+            {
+                yield return $"species '{species.Id}' names a product twice";
+            }
+        }
     }
 
     /// <summary>A2805: the most health (permille) a complaint after an animal's push may cost in its whole course.</summary>
@@ -1139,6 +1198,74 @@ public sealed class ContentSet
         {
             throw new InvalidDataException("Invention settings: " + string.Join("; ", problems) + ".");
         }
+    }
+
+    /// <summary>
+    /// A1392 PR4: pain (content/life/pain.json), if the file exists - its felt condition, events, places and moods are in the
+    /// vocabulary, and a relation change needs by_other (only another can be trusted less).
+    /// </summary>
+    private static LifePain? LoadPain(string contentDirectory, Dictionary<VocabularyKind, Vocabulary> vocabularies)
+    {
+        var path = Path.Combine(contentDirectory, "life", "pain.json");
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var pain = ContractSerializer.Deserialize<LifePain>(File.ReadAllText(path));
+        var conditions = Ids(vocabularies, VocabularyKind.Condition);
+        var events = Ids(vocabularies, VocabularyKind.Event);
+        var places = Ids(vocabularies, VocabularyKind.Body_part);
+        var moods = Ids(vocabularies, VocabularyKind.Mood);
+        var problems = new List<string>();
+        if (!conditions.Contains(pain.FeltCondition))
+        {
+            problems.Add($"felt condition '{pain.FeltCondition}' is no condition");
+        }
+
+        foreach (var hurt in pain.ByEvent)
+        {
+            problems.AddRange(events.Contains(hurt.Event) ? [] : [$"unknown event '{hurt.Event}'"]);
+            problems.AddRange(places.Contains(hurt.Place) ? [] : [$"unknown body part '{hurt.Place}'"]);
+            problems.AddRange((hurt.Moods?.Keys ?? []).Where(m => !moods.Contains(m)).Select(m => $"unknown mood '{m}'"));
+            problems.AddRange(hurt.Relation is not null && hurt.ByOther != true ? [$"'{hurt.Event}': a relation change needs by_other"] : []);
+        }
+
+        if (problems.Count > 0)
+        {
+            throw new InvalidDataException("Pain data: " + string.Join("; ", problems) + ".");
+        }
+
+        return pain;
+    }
+
+    /// <summary>
+    /// A1392: the death rule (content/life/death.json), if the file exists - its stages, remains actions and grief mood are in
+    /// the vocabulary, and a remains action takes a thing as target (it is done at a body or a grave).
+    /// </summary>
+    private static LifeDeath? LoadDeath(string contentDirectory, Dictionary<VocabularyKind, Vocabulary> vocabularies)
+    {
+        var path = Path.Combine(contentDirectory, "life", "death.json");
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var death = ContractSerializer.Deserialize<LifeDeath>(File.ReadAllText(path));
+        var stages = Ids(vocabularies, VocabularyKind.Life_stage);
+        var objectActions = vocabularies.TryGetValue(VocabularyKind.Action, out var actions)
+            ? actions.Entries.Where(e => e.Target == VocabularyEntryTarget.Object).Select(e => e.Id).ToHashSet(StringComparer.Ordinal)
+            : [];
+        var problems = death.NeverStages.Where(s => !stages.Contains(s)).Select(s => $"unknown life stage '{s}'")
+            .Concat((death.RemainsActions is { } r ? r.Body.Concat(r.Grave) : []).Where(a => !objectActions.Contains(a)).Select(a => $"remains action '{a}' is no action on a thing"))
+            .Concat(death.Grief is { } grief && !Ids(vocabularies, VocabularyKind.Mood).Contains(grief.Mood) ? [$"grief mood '{grief.Mood}' is no mood"] : [])
+            .ToList();
+        if (problems.Count > 0)
+        {
+            throw new InvalidDataException("Death data: " + string.Join("; ", problems) + ".");
+        }
+
+        return death;
     }
 
     /// <summary>The body data (B5-11/B5-12), if the file exists: the feelings of felt_places are in the vocabulary felt.</summary>

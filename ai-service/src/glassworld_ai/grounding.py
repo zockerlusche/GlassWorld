@@ -141,7 +141,7 @@ def _known(word: str, words: set[str], heads: bool = False) -> bool:
     return any(own == w or (len(w) >= 4 and (w in own or own in w)) for w in words)
 
 
-_NAME_KEYS = frozenset({"name", "called", "own_name", "text", "summary", "label"})
+_NAME_KEYS = frozenset({"name", "called", "own_name", "text", "summary", "label", "known_name"})
 
 
 def world_things(texts: TextCatalog | None, locale: str) -> set[str]:

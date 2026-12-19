@@ -43,12 +43,14 @@ class Kind(StrEnum):
     felt = 'felt'
     life_stage = 'life_stage'
     animal_state = 'animal_state'
+    body_part = 'body_part'
 
 
 class Target(StrEnum):
     none = 'none'
     object = 'object'
     inhabitant = 'inhabitant'
+    creature = 'creature'
 
 
 class VocabularyEntry(BaseModel):
@@ -68,7 +70,8 @@ class VocabularyEntry(BaseModel):
         min_length=1,
     )
     target: Target | None = Field(
-        None, description='Actions only: what kind of target the action takes.'
+        None,
+        description='Actions only: what kind of target the action takes. creature (A2806, TH138): a single animal of the creature system (cre- id) - only an action whose entry says so may ever take an animal as its target; eating, picking up, combining or using never do (no hunting, B2481/B2542).',
     )
     only_when: str | None = Field(
         None,

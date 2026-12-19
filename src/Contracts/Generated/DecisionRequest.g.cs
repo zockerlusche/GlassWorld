@@ -113,7 +113,7 @@ namespace GlassWorld.Contracts
         public System.Collections.Generic.ICollection<PerceivedOutline>? Outlines { get; set; } = default!;
 
         /// <summary>
-        /// A2805 (TH138, B2536): the wild animals this inhabitant sees now, nearest first. They live and are no things: no option ever takes one as its target. Optional; absent = none in sight (also from an older core).
+        /// A2805 (TH138, B2536): the wild animals this inhabitant sees now, nearest first. They live and are no things: only an action whose vocabulary entry has target creature (feed, A2806) may aim at one, never eating, picking up, combining or using (B2481). Optional; absent = none in sight (also from an older core).
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("animals")]

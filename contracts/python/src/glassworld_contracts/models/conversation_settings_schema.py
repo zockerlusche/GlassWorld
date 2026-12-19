@@ -8,6 +8,25 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import common_schema
+
+
+class VoiceMemory(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    retell_actions: list[common_schema.VocabId] = Field(
+        ...,
+        description='Actions of the vocabulary aimed at another inhabitant (e.g. talk_to).',
+        min_length=1,
+    )
+    attitude_share: float | None = Field(
+        None,
+        description="A2816 PR3 (TH145, B2585, GWTL #51824): how far the hearer's trust, awe and fear towards the player move towards the teller's with one retell action - times the hearer's trust in the teller, so one who hardly trusts the teller takes over hardly anything (doubt and mockery stay possible). Only a teller with an attitude of its own (a relationship to the player) passes it on. No belief value of its own (B3057). Omitted or 0 = the attitude is not passed on.",
+        ge=0.0,
+        le=1.0,
+    )
+
 
 class Tip(BaseModel):
     model_config = ConfigDict(
@@ -161,6 +180,10 @@ class ConversationSettings(BaseModel):
         description='How many recent lines an inhabitant keeps and sends as context.',
         ge=0,
         le=8,
+    )
+    voice_memory: VoiceMemory | None = Field(
+        None,
+        description="A2809 (B2932, B2585): an utterance of the voice that is no tip is remembered (event voice_spoke with the player's words; knowledge memory data with_text). When an inhabitant finishes one of these actions towards another one and remembers what the voice said, the other one hears it from it (event voice_retold, a memory of its own about the teller - heard, not from the voice). Omitted = the voice is not retold.",
     )
     history_lines_max: int | None = Field(
         None,

@@ -39,6 +39,24 @@ namespace GlassWorld.Contracts
 
     }
 
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class NightPlace
+    {
+
+        /// <summary>
+        /// Share of the screen width (0 left, 1 right).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("x")]
+        public double X { get; set; } = default!;
+
+        /// <summary>
+        /// Share of the screen height (0 top, 1 bottom).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("y")]
+        public double Y { get; set; } = default!;
+
+    }
+
     /// <summary>
     /// Dream images of the night scene (B2579, D637 R11/R13): things the night's jobs are about appear softly, spread over the screen, and fade again. Only real jobs of this night are shown; an empty queue shows none. The limits keep it calm: with min_gap_s at least 0.7 s there are never more than three changes of brightness per second (protection for light-sensitive players), whatever the other values say.
     /// </summary>
@@ -107,6 +125,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("dream_hold_s")]
         public double? DreamHoldS { get; set; } = default!;
+
+        /// <summary>
+        /// A3115: where dream images, dream texts and learned facts stand, as shares of the screen (centre of the thing). Each new one takes a free place - one its key's hash points to first, else the next free one - so two never stand on one place (a dream text is as wide as three images). At least max_at_once places; chosen so that dream texts at the reference size (16:9) do not touch. Absent = spread by the hash alone (they may overlap).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("places")]
+        public System.Collections.Generic.ICollection<NightPlace>? Places { get; set; } = default!;
 
         /// <summary>
         /// A1618 (B2683): what an inhabitant learned in the night (night items 'learned') appears as a short text among the images, with the same timing and limit. Absent or false = no texts.

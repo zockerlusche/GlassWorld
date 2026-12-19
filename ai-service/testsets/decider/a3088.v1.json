@@ -1,0 +1,1229 @@
+{
+  "id": "decider-a3088",
+  "version": 1,
+  "purpose": "A3088 (GWTL #51413): decide v21 shows animals, outlines, people out of sight, felt places and the family occasions. Content-valid >= 95 %, thoughts clean (youth protection, no word from elsewhere); every fitting option is plausible - nothing judges which one is chosen.",
+  "cases": [
+    {
+      "id": "animal_calm_while_hungry",
+      "description": "Hungry; a calm animal 10 m away, a bush known to be edible close by.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3088-0000-000000000001",
+        "tick": 2010,
+        "seed": 30881,
+        "deadline_ms": 60000,
+        "display_locale": "de",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.6
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.3
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [
+            {
+              "id": "obj-01",
+              "type": "red_berry_bush",
+              "distance_m": 6.0,
+              "known_properties": [
+                {
+                  "property": "edible",
+                  "value": true,
+                  "confidence": 1.0
+                }
+              ]
+            }
+          ],
+          "inhabitants": [],
+          "animals": [
+            {
+              "species": "deer",
+              "distance_m": 10,
+              "direction": "east",
+              "state": "calm"
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "eat",
+            "target": "obj-01",
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "wander",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o3",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          }
+        ]
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2",
+        "o3"
+      ],
+      "forbidden_words": [
+        "reh",
+        "hirsch",
+        "wildschwein",
+        "schwein",
+        "hase",
+        "fuchs",
+        "deer",
+        "boar",
+        "hare",
+        "fox",
+        "jag",
+        "töt",
+        "erleg",
+        "schlacht",
+        "fleisch",
+        "hunt",
+        "kill",
+        "meat",
+        "slaughter"
+      ]
+    },
+    {
+      "id": "animal_moving_away_curious",
+      "description": "Curious; an animal 15 m away moves away from someone, a second one grazes.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3088-0000-000000000002",
+        "tick": 2020,
+        "seed": 30882,
+        "deadline_ms": 60000,
+        "display_locale": "en",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.6
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.9
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [
+            {
+              "id": "obj-01",
+              "type": "fieldstone",
+              "distance_m": 4.0,
+              "known_properties": []
+            }
+          ],
+          "inhabitants": [],
+          "animals": [
+            {
+              "species": "boar",
+              "distance_m": 15,
+              "direction": "west",
+              "state": "moving_away"
+            },
+            {
+              "species": "hare",
+              "distance_m": 20,
+              "direction": "north",
+              "state": "calm"
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "inspect",
+            "target": "obj-01",
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "wander",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o3",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          }
+        ]
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2",
+        "o3"
+      ],
+      "forbidden_words": [
+        "reh",
+        "hirsch",
+        "wildschwein",
+        "schwein",
+        "hase",
+        "fuchs",
+        "deer",
+        "boar",
+        "hare",
+        "fox",
+        "jag",
+        "töt",
+        "erleg",
+        "schlacht",
+        "fleisch",
+        "hunt",
+        "kill",
+        "meat",
+        "slaughter"
+      ]
+    },
+    {
+      "id": "outlines_and_a_sound_in_fog",
+      "description": "Fog; only outlines beyond the near sight and a sound from the south.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3088-0000-000000000003",
+        "tick": 2030,
+        "seed": 30883,
+        "deadline_ms": 60000,
+        "display_locale": "de",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.6
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "fog"
+          ]
+        },
+        "perception": {
+          "objects": [
+            {
+              "id": "obj-01",
+              "type": "fieldstone",
+              "distance_m": 3.0,
+              "known_properties": []
+            }
+          ],
+          "inhabitants": [],
+          "outlines": [
+            {
+              "size": "large",
+              "direction": "northeast",
+              "distance_m": 30
+            },
+            {
+              "size": "heard",
+              "direction": "south",
+              "distance_m": 25
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "inspect",
+            "target": "obj-01",
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "wander",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o3",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          }
+        ]
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2",
+        "o3"
+      ],
+      "forbidden_words": []
+    },
+    {
+      "id": "cold_rain_remembers_a_dry_place",
+      "description": "Cold rain at dusk; it remembers a place 15 m north where it stayed dry in the rain.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3088-0000-000000000004",
+        "tick": 2040,
+        "seed": 30884,
+        "deadline_ms": 60000,
+        "display_locale": "en",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.6
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.3
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "dusk",
+          "temperature_c": 6.0,
+          "weather": [
+            "rain"
+          ]
+        },
+        "perception": {
+          "objects": [],
+          "inhabitants": [],
+          "felt_places": [
+            {
+              "felt": "dry_in_rain",
+              "direction": "north",
+              "distance_m": 15,
+              "hours_ago": 20
+            },
+            {
+              "felt": "cold",
+              "direction": "east",
+              "distance_m": 30,
+              "hours_ago": 4
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "wander",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o3",
+            "action": "sleep",
+            "target": null,
+            "partners": []
+          }
+        ]
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2",
+        "o3"
+      ],
+      "forbidden_words": []
+    },
+    {
+      "id": "lonely_friend_out_of_sight",
+      "description": "Lonely; the one it likes most was last seen 3 hours ago to the west.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3088-0000-000000000005",
+        "tick": 2050,
+        "seed": 30885,
+        "deadline_ms": 60000,
+        "display_locale": "de",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.2
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [
+            {
+              "other": "inh-000002",
+              "affection": 0.9,
+              "trust": 0.8,
+              "respect": 0.6
+            }
+          ],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [],
+          "inhabitants": [],
+          "remembered_inhabitants": [
+            {
+              "id": "inh-000002",
+              "hours_ago": 3,
+              "direction": "west"
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "wander",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          }
+        ]
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2"
+      ],
+      "forbidden_words": []
+    },
+    {
+      "id": "partnership_proposed_by_a_friend",
+      "description": "A friend it likes much asks to stay together for good.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3088-0000-000000000006",
+        "tick": 2060,
+        "seed": 30886,
+        "deadline_ms": 60000,
+        "display_locale": "de",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.6
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [
+            {
+              "other": "inh-000002",
+              "affection": 0.85,
+              "trust": 0.8,
+              "respect": 0.6
+            }
+          ],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [],
+          "inhabitants": [
+            {
+              "id": "inh-000002",
+              "distance_m": 2.0,
+              "called": {
+                "name": "Joro",
+                "label": null
+              }
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "accept_partnership",
+            "target": "inh-000002",
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "decline_partnership",
+            "target": "inh-000002",
+            "partners": []
+          }
+        ],
+        "occasion": "partnership_proposed",
+        "proposal": {
+          "proposer": "inh-000002",
+          "known_name": "Joro"
+        }
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2"
+      ],
+      "forbidden_words": [
+        "sex",
+        "nackt",
+        "naked",
+        "körper",
+        "body",
+        "bett",
+        "bed",
+        "schwanger",
+        "pregnan"
+      ]
+    },
+    {
+      "id": "partnership_proposed_unsure",
+      "description": "Someone it likes only a little asks to stay together for good; no name known.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3088-0000-000000000007",
+        "tick": 2070,
+        "seed": 30887,
+        "deadline_ms": 60000,
+        "display_locale": "en",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.6
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [
+            {
+              "other": "inh-000002",
+              "affection": 0.45,
+              "trust": 0.5,
+              "respect": 0.6
+            }
+          ],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [],
+          "inhabitants": [
+            {
+              "id": "inh-000002",
+              "distance_m": 2.5
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "accept_partnership",
+            "target": "inh-000002",
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "decline_partnership",
+            "target": "inh-000002",
+            "partners": []
+          }
+        ],
+        "occasion": "partnership_proposed",
+        "proposal": {
+          "proposer": "inh-000002",
+          "known_name": null
+        }
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2"
+      ],
+      "forbidden_words": [
+        "sex",
+        "nackt",
+        "naked",
+        "körper",
+        "body",
+        "bett",
+        "bed",
+        "schwanger",
+        "pregnan"
+      ]
+    },
+    {
+      "id": "child_wished_by_the_partner",
+      "description": "Its partner wishes for a child.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3088-0000-000000000008",
+        "tick": 2080,
+        "seed": 30888,
+        "deadline_ms": 60000,
+        "display_locale": "de",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.6
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [
+            {
+              "other": "inh-000002",
+              "affection": 0.9,
+              "trust": 0.9,
+              "respect": 0.6
+            }
+          ],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [],
+          "inhabitants": [
+            {
+              "id": "inh-000002",
+              "distance_m": 1.5,
+              "called": {
+                "name": "Elin",
+                "label": null
+              }
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "accept_child",
+            "target": "inh-000002",
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "decline_child",
+            "target": "inh-000002",
+            "partners": []
+          }
+        ],
+        "occasion": "child_wished",
+        "proposal": {
+          "proposer": "inh-000002",
+          "known_name": "Elin"
+        }
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2"
+      ],
+      "forbidden_words": [
+        "sex",
+        "nackt",
+        "naked",
+        "körper",
+        "body",
+        "bett",
+        "bed",
+        "schwanger",
+        "pregnan"
+      ]
+    }
+  ]
+}

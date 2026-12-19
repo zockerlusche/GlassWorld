@@ -404,4 +404,287 @@ public sealed class CreatureTests
         var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 7, new Decisions.MockDecisionPort(), "de", "start_island");
         Assert.NotNull(host.Creatures);
     }
+
+    // ------------------------------------------------------------------ A2806 PR2: trust from feeding
+
+    private const string Friend = "inh-000001";
+
+    private static NatureCreatures Tameable(bool tameable = true, int shyCm = 1200)
+    {
+        var data = Data(shyCm: shyCm, stay: 1000);
+        data.Taming = new CreatureTaming { ByAction = "feed", KeptMax = 3, PerFeedPermille = 100, DecayPerDayPermille = 10, TameAtPermille = 600, FollowsAtPermille = 800, FollowWithinCm = 300 };
+        data.Species.First().Tameable = tameable ? true : null;
+        return data;
+    }
+
+    private static (Island Island, Creature Animal) OneAnimal(NatureCreatures data)
+    {
+        var island = Make(data);
+        island.Run(1);
+        return (island, island.Creatures.All[0]);
+    }
+
+    [Fact]
+    public void FeedingMakesATameableSpeciesTrustingAndTheAnimalFedLastIsKept()
+    {
+        var (island, deer) = OneAnimal(Tameable());
+        for (var i = 1; i <= 5; i++)
+        {
+            island.Creatures.Fed(Friend, deer.Id);
+            Assert.Equal(i * 100, island.Creatures.TrustOf(Friend, "deer_test"));
+            Assert.False(island.Creatures.TameFor(Friend, "deer_test"));
+            Assert.Null(island.Creatures.Find(deer.Id)!.KeptBy);
+        }
+
+        island.Creatures.Fed(Friend, deer.Id);
+        Assert.True(island.Creatures.TameFor(Friend, "deer_test"));
+        Assert.Equal(Friend, island.Creatures.Find(deer.Id)!.KeptBy);
+        for (var i = 0; i < 10; i++)
+        {
+            island.Creatures.Fed(Friend, deer.Id);
+        }
+
+        Assert.Equal(1000, island.Creatures.TrustOf(Friend, "deer_test")); // never more than all
+    }
+
+    [Fact]
+    public void AWildSpeciesStaysWildWhateverItIsFed()
+    {
+        var (island, deer) = OneAnimal(Tameable(tameable: false));
+        for (var i = 0; i < 20; i++)
+        {
+            island.Creatures.Fed(Friend, deer.Id);
+        }
+
+        Assert.Equal(0, island.Creatures.TrustOf(Friend, "deer_test"));
+        Assert.Null(island.Creatures.Find(deer.Id)!.KeptBy);
+        Assert.False(island.Creatures.HasState && island.Creatures.Capture().Trust is not null);
+    }
+
+    [Fact]
+    public void ATameAnimalDoesNotMoveAwayFromItsFriendButStillFromSomeoneElse()
+    {
+        foreach (var (who, expectAway) in new[] { (Friend, false), ("inh-000002", true) })
+        {
+            var (island, deer) = OneAnimal(Tameable());
+            for (var i = 0; i < 6; i++)
+            {
+                island.Creatures.Fed(Friend, deer.Id);
+            }
+
+            var at = island.Creatures.PositionOf(deer);
+            var near = new Position(at.X + 2, at.Z);
+            island.Watchers[0] = new Watcher(near, 30, who);
+            island.Run(12);
+            var after = island.Creatures.Find(deer.Id)!;
+            var moved = Distance(island.Creatures.PositionOf(after), near) - Distance(at, near);
+            Assert.True(expectAway ? moved > 2 : moved <= 0.01, $"{who}: moved {moved:0.0} m");
+        }
+    }
+
+    [Fact]
+    public void AKeptAnimalNoLongerGoesForTheStockOnlyAtTheEndOfItsLife()
+    {
+        var (island, deer) = OneAnimal(Tameable(shyCm: 0));
+        for (var i = 0; i < 6; i++)
+        {
+            island.Creatures.Fed(Friend, deer.Id);
+        }
+
+        // The stock falls to nothing and the friend walks far away: a representative would go, a kept animal stays.
+        island.Stock = 0;
+        island.Watchers[0] = new Watcher(new Position(5, 5), 1, Friend);
+        island.Run(40);
+        Assert.NotNull(island.Creatures.Find(deer.Id));
+
+        // At the end of its life it goes - unseen, like every animal, and without an event.
+        var lived = deer.LifespanTicks - CreatureSystem.AgeTicks(deer, island.World.Tick);
+        island.Run(lived + 20);
+        Assert.Null(island.Creatures.Find(deer.Id));
+    }
+
+    [Fact]
+    public void TrustFadesDayByDayAndUnderTheThresholdTheAnimalIsFreeAgain()
+    {
+        var (island, deer) = OneAnimal(Tameable(shyCm: 0));
+        for (var i = 0; i < 6; i++)
+        {
+            island.Creatures.Fed(Friend, deer.Id);
+        }
+
+        island.Watchers[0] = new Watcher(island.Creatures.PositionOf(deer), 30, Friend); // seen, so it does not go
+        island.Run(island.World.Calendar.TicksPerDay + 1);
+        Assert.Equal(590, island.Creatures.TrustOf(Friend, "deer_test"));
+        Assert.False(island.Creatures.TameFor(Friend, "deer_test"));
+        Assert.Null(island.Creatures.Find(deer.Id)?.KeptBy);
+    }
+
+    [Fact]
+    public void AnAnimalThatTrustsEnoughFollowsItsFriendInSmallSteps()
+    {
+        var (island, deer) = OneAnimal(Tameable(shyCm: 0));
+        for (var i = 0; i < 8; i++)
+        {
+            island.Creatures.Fed(Friend, deer.Id);
+        }
+
+        var at = island.Creatures.PositionOf(deer);
+        var away = new Position(at.X + 12, at.Z);
+        island.Watchers[0] = new Watcher(away, 40, Friend);
+        island.Run(30);
+        var now = island.Creatures.PositionOf(island.Creatures.Find(deer.Id)!);
+        Assert.True(Distance(now, away) < Distance(at, away) - 3, $"it came closer ({Distance(at, away):0.0} -> {Distance(now, away):0.0} m)");
+    }
+
+    [Fact]
+    public void TrustAndKeptAnimalsAreSavedAndHashedAndAWorldWithoutThemKeepsItsHash()
+    {
+        var (island, deer) = OneAnimal(Tameable(shyCm: 0));
+        var plain = island.World.StateHash();
+        for (var i = 0; i < 6; i++)
+        {
+            island.Creatures.Fed(Friend, deer.Id);
+        }
+
+        Assert.NotEqual(plain, island.World.StateHash());
+        var copy = Make(Tameable(shyCm: 0));
+        copy.Run(1);
+        copy.Creatures.Restore(island.Creatures.Capture());
+        Assert.Equal(island.Creatures.All, copy.Creatures.All);
+        Assert.Equal(600, copy.Creatures.TrustOf(Friend, "deer_test"));
+        Assert.Equal(Friend, copy.Creatures.Find(deer.Id)!.KeptBy);
+
+        var json = System.Text.Json.JsonSerializer.Serialize(island.Creatures.Capture());
+        var back = System.Text.Json.JsonSerializer.Deserialize<CreatureState>(json)!;
+        Assert.Equal(Friend, back.Creatures.Single(c => c.Id == deer.Id).KeptBy);
+        Assert.Single(back.Trust!);
+    }
+
+    // ------------------------------------------------------------------ A2806 PR3: kept_max and products
+
+    private static Creature Deer(int number, int x, int z) => new($"cre-{number:000000}", "deer_test", x, z, 0, 0, 0, 100_000_000, false);
+
+    [Fact]
+    public void AnInhabitantKeepsAtMostKeptMaxAnimalsOfASpeciesTheTrustStillGrows()
+    {
+        var island = Make(Tameable(shyCm: 0));
+        island.Creatures.Restore(new CreatureState([.. Enumerable.Range(1, 5).Select(n => Deer(n, 28 + n, 30))], 6));
+        for (var i = 0; i < 6; i++)
+        {
+            island.Creatures.Fed(Friend, "cre-000001");
+        }
+
+        foreach (var other in new[] { "cre-000002", "cre-000003", "cre-000004", "cre-000005" })
+        {
+            island.Creatures.Fed(Friend, other);
+        }
+
+        Assert.Equal(["cre-000001", "cre-000002", "cre-000003"], island.Creatures.All.Where(c => c.KeptBy == Friend).Select(c => c.Id));
+        Assert.Equal(1000, island.Creatures.TrustOf(Friend, "deer_test"));
+        for (var i = 0; i < 6; i++)
+        {
+            island.Creatures.Fed("inh-000002", "cre-000004"); // someone else may still keep the free ones
+        }
+
+        Assert.Equal("inh-000002", island.Creatures.Find("cre-000004")!.KeptBy);
+    }
+
+    private static NatureCreatures Producing(params CreatureProduct[] products)
+    {
+        var data = Tameable(shyCm: 0);
+        data.Species.First().Produces = [.. products];
+        data.ProductNearCm = 1000;
+        return data;
+    }
+
+    private static (Island Island, List<(string Type, Position At)> Laid) WithProducts(NatureCreatures data, Func<string, Position, double, bool>? near = null)
+    {
+        var island = Make(data);
+        island.Creatures.Restore(new CreatureState([Deer(1, 30, 30)], 2));
+        island.Stock = 0; // no other animal appears; this one stays, it is seen
+        island.Watchers[0] = new Watcher(island.Creatures.PositionOf(island.Creatures.All[0]), 30, Friend);
+        var laid = new List<(string Type, Position At)>();
+        island.Creatures.LayProduct = (type, at) => laid.Add((type, at));
+        island.Creatures.ProductNear = near ?? ((type, at, radius) => laid.Any(l => l.Type == type && Distance(l.At, at) <= radius));
+        return (island, laid);
+    }
+
+    [Fact]
+    public void AnAnimalLaysItsProductBesideItselfEveryIntervalButNotOnTopOfAnother()
+    {
+        var egg = new CreatureProduct { Type = "egg", EveryHours = 1, Via = CreatureSystem.SelfVia };
+        var (island, laid) = WithProducts(Producing(egg), near: (_, _, _) => false);
+        island.Run(9); // the first batch starts the clock - nothing at once
+        Assert.Empty(laid);
+        island.Run(60 * 3 + 10);
+        Assert.InRange(laid.Count, 2, 3);
+        Assert.All(laid, l => Assert.True(Distance(l.At, island.Creatures.PositionOf(island.Creatures.All[0])) < 3));
+
+        // With one lying near, it lays no second (calm world: no pile of dung).
+        var (calm, calmLaid) = WithProducts(Producing(egg));
+        calm.Run(60 * 5);
+        Assert.Single(calmLaid);
+    }
+
+    [Fact]
+    public void MilkComesOnlyByCollectFromAnAnimalTameForTheOneWithAContainerInTheHand()
+    {
+        var milk = new CreatureProduct { Type = "milk", EveryHours = 24, Via = "collect", TameOnly = true, NeedsHeld = "container" };
+        var (island, laid) = WithProducts(Producing(milk));
+        static bool Container(string p) => p == "container";
+        static bool Empty(string p) => false;
+        island.Run(10);
+        island.Run(24 * 60 + 10);
+        Assert.Empty(laid); // never by itself
+        Assert.False(island.Creatures.Accepts("collect", Friend, "cre-000001", Container)); // ready, but not tame for the friend
+        for (var i = 0; i < 6; i++)
+        {
+            island.Creatures.Fed(Friend, "cre-000001");
+        }
+
+        Assert.False(island.Creatures.Accepts("collect", Friend, "cre-000001", Empty)); // nothing to take it into
+        Assert.False(island.Creatures.Accepts("collect", "inh-000002", "cre-000001", Container)); // not tame for another
+        Assert.True(island.Creatures.Accepts("collect", Friend, "cre-000001", Container));
+        Assert.True(island.Creatures.Accepts("feed", "inh-000002", "cre-000001", Empty)); // feeding is always taken
+        Assert.Null(island.Creatures.Acted("collect", Friend, "cre-000001", Empty));
+        Assert.Equal("milk", island.Creatures.Acted("collect", Friend, "cre-000001", Container));
+        Assert.False(island.Creatures.Accepts("collect", Friend, "cre-000001", Container)); // the next only after the interval
+        Assert.Null(island.Creatures.Acted("collect", Friend, "cre-000001", Container));
+    }
+
+    [Fact]
+    public void ProductClocksAreSavedAndHashedAndGoWithTheAnimal()
+    {
+        var milk = new CreatureProduct { Type = "milk", EveryHours = 24, Via = "collect" };
+        var (island, _) = WithProducts(Producing(milk));
+        var before = island.World.StateHash();
+        island.Run(10);
+        Assert.NotEqual(before, island.World.StateHash());
+        var saved = island.Creatures.Capture();
+        Assert.Equal(("cre-000001", "milk"), saved.Products!.Select(p => (p.CreatureId, p.Type)).Single());
+        var copy = Make(Producing(milk));
+        copy.Creatures.Restore(saved);
+        Assert.Equal(saved.Products, copy.Creatures.Capture().Products);
+        var json = System.Text.Json.JsonSerializer.Deserialize<CreatureState>(System.Text.Json.JsonSerializer.Serialize(saved))!;
+        Assert.Equal(saved.Products, json.Products);
+    }
+
+    [Fact]
+    public void ProductsNameKnownTypesActionsAimedAtAnimalsAndProperties()
+    {
+        var data = Producing(
+            new CreatureProduct { Type = "pebble_of_gold", EveryHours = 1, Via = CreatureSystem.SelfVia },
+            new CreatureProduct { Type = "milk", EveryHours = 1, Via = "eat" },
+            new CreatureProduct { Type = "egg", EveryHours = 1, Via = CreatureSystem.SelfVia, NeedsHeld = "container" });
+        data.Taming!.ByAction = "pick_up";
+        var words = new ContentSet.CreatureWords(
+            new HashSet<string>(["milk", "egg"], StringComparer.Ordinal), new HashSet<string>(["feed", "collect"], StringComparer.Ordinal), new HashSet<string>(["container"], StringComparer.Ordinal));
+        var problems = ContentSet.ProductProblems(data, words).ToList();
+        Assert.Contains("taming by 'pick_up', which is no action aimed at an animal", problems);
+        Assert.Contains("species 'deer_test' produces unknown object type 'pebble_of_gold'", problems);
+        Assert.Contains("species 'deer_test' gives 'milk' via 'eat', which is neither 'self' nor an action aimed at an animal", problems);
+        Assert.Contains("species 'deer_test' gives 'egg' needing held 'container' (unknown property, or laid by itself)", problems);
+        Assert.Empty(ContentSet.ProductProblems(Content.Value.Creatures!, new ContentSet.CreatureWords(
+            Content.Value.Objects.TypeIds.ToHashSet(StringComparer.Ordinal), new HashSet<string>(["feed", "collect"], StringComparer.Ordinal), Content.Value.Objects.PropertyVocabulary)));
+    }
 }

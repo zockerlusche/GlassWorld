@@ -112,6 +112,12 @@ class ActionTiming(BaseModel):
         None,
         description="B2681 (W1938): the action's effects work while it lasts - an equal share every tick - instead of all at its end (sleep: the value rises while sleeping, and one woken early keeps what it slept). Default false.",
     )
+    held_property: str | None = Field(
+        None,
+        description='A2806 (TH138): the action is offered and done only while the inhabitant holds a thing with this TRUE property (feed: something edible); at the end that thing is used up. Omitted = no such need.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
     holds: bool | None = Field(
         None,
         description='AK1a (D1046 v2): when the action ends, the inhabitant holds its target in its hand - only with a free hand and a thing nobody holds; the thing stays in the world and follows it. Omitted = no.',

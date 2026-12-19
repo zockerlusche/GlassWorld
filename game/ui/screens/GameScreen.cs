@@ -963,6 +963,9 @@ public partial class GameScreen : CanvasLayer
     /// <summary>Esc without an open window: the player wants the pause menu (B6 R5).</summary>
     public event Action? PauseRequested;
 
+    /// <summary>A2816 (B2535): the player's name from the settings; an inhabitant learns it only when the player says it.</summary>
+    private string? _playerName;
+
     /// <summary>Applies changed settings at once (R4): style, hint duration, hidden UI.</summary>
     public void ApplySettings(PlayerSettings settings, UiStyle style)
     {
@@ -976,6 +979,7 @@ public partial class GameScreen : CanvasLayer
         // "Watch only" (XAG 117): bars, panels and hints disappear; Esc still opens the pause menu.
         _root.Visible = !settings.HideUi;
         _pauseOnKnock = settings.PauseOnKnock;
+        _playerName = settings.PlayerName; // A2816: sent with what the player says (B2535)
         _worldTheme = UiTheme.BuildWorld(style);
         _windowTheme = UiTheme.BuildWindowOnWorld(style);
         ApplyWorldTheme();
@@ -2530,6 +2534,9 @@ public partial class GameScreen : CanvasLayer
     /// <summary>Whether the compute night holds the world now (B2680).</summary>
     public bool WorldHeldByNight => _worldHeld;
 
+    /// <summary>A3109: check runs print what the night list brought (NIGHT_ITEMS lines).</summary>
+    public bool NightDiagnostics { get; set; }
+
     private void UpdateNight(double delta)
     {
         if (_night is null || _feed is null || _presenter is null)
@@ -2624,7 +2631,15 @@ public partial class GameScreen : CanvasLayer
             // A1716: dreams only in the language the screen shows now (review GW2 #456).
             dreams.Language = TranslationServer.GetLocale().StartsWith("en", StringComparison.OrdinalIgnoreCase) ? Locale.En : Locale.De;
             var list = await setup.NightItemsAsync(dreams.Since);
-            if (list.Items is null || !IsInstanceValid(this) || !dreams.Take(list.Items))
+            var more = list.Items is not null && IsInstanceValid(this) && dreams.Take(list.Items);
+            if (NightDiagnostics)
+            {
+                // A3109: check runs say what the night list brought and what the scene made of it.
+                GD.Print($"NIGHT_ITEMS since={dreams.Since} problem={list.Problem ?? "-"} skipped={list.Skipped?.Count ?? 0} take='{(list.Items is null ? "-" : dreams.LastTake)}'"
+                    + (list.Skipped is { Count: > 0 } skipped ? " first_skipped='" + skipped[0] + "'" : string.Empty));
+            }
+
+            if (!more)
             {
                 break;
             }
@@ -2862,6 +2877,13 @@ public partial class GameScreen : CanvasLayer
 
     /// <summary>Night pictures only: how many of them are pictures a job made (the rest are object shapes; A1586).</summary>
     public int DreamPicturesShownForShots => _dreamNodes.Values.Count(n => n is TextureRect);
+
+    /// <summary>A3115, night pictures only: the kinds on screen now (dream, learned, picture, symbol), by the images' keys.</summary>
+    public IReadOnlySet<string> DreamKindsShownForShots =>
+        _dreamNodes.Select(n => DreamImages.KindOf(n.Key) is "symbol" && n.Value is TextureRect ? "picture" : DreamImages.KindOf(n.Key)).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>A3115, night pictures only: how long an image takes to appear, so a picture shows it whole (not mid-fade).</summary>
+    public double DreamFadeInSForShots => _nightLook?.Dreams.FadeInS ?? 1.5;
 
     /// <summary>Night pictures only: the words of the night scene as shown (empty while hidden).</summary>
     public string NightTextForShots => _nightText.Visible ? _nightProgress.Text : string.Empty;
@@ -3946,7 +3968,7 @@ public partial class GameScreen : CanvasLayer
         }
 
         // A1617: the type pointed at goes with the sentence (TypeId); the core keeps it only if the inhabitant sees it.
-        var result = host.Decisions.Submit(new PlayerCommand(Simulation.Player.ConversationSystem.SendText, inhabitantId) { Text = text, TypeId = pointedType });
+        var result = host.Decisions.Submit(Simulation.Player.ConversationSystem.SendTextCommand(inhabitantId, text, pointedType, _playerName));
         if (!result.Accepted)
         {
             ShowHint(new ToastMessage(result.ReasonKey ?? "msg.command.unknown", new Dictionary<string, string>(), null));

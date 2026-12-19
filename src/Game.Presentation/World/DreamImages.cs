@@ -63,6 +63,9 @@ public sealed class DreamImages(NightDreams data)
     /// <summary>Images waiting their turn.</summary>
     public int Waiting => _waiting.Count;
 
+    /// <summary>A3109: what the last <see cref="Take"/> did with its page - taken, and why anything was not (for check runs).</summary>
+    public string LastTake { get; private set; } = string.Empty;
+
     /// <summary>The job ids of every image shown so far this night, in order (acceptance A6).</summary>
     public IReadOnlyList<string> Shown => _shown;
 
@@ -73,8 +76,11 @@ public sealed class DreamImages(NightDreams data)
     public bool Take(NightItems items, int pageSize = 512)
     {
         ArgumentNullException.ThrowIfNull(items);
+        var before = _waiting.Count;
+        var otherLanguage = 0;
         if (_session is not null && _session != items.Session)
         {
+            LastTake = $"session changed ({items.Items.Count} items dropped, asked again)";
             // The service started anew: its numbers begin again, and so does the list. This page was asked
             // for with the old number, so it may lack the new session's first items: drop it and ask again
             // from the start (review GW1 #213).
@@ -87,6 +93,7 @@ public sealed class DreamImages(NightDreams data)
         if (items.Phase != NightItemsPhase.Night)
         {
             // The service has not switched to the night yet: what it lists is last night's (review GW1 #213).
+            LastTake = $"phase {items.Phase}: {items.Items.Count} items not taken";
             return false;
         }
 
@@ -109,6 +116,11 @@ public sealed class DreamImages(NightDreams data)
             }
 
             // A1716: the dream of a done look back, as the service let it through (B2776).
+            if (item.Dream is { Text.Length: > 0 } other && Language is not null && other.Locale is not null && other.Locale != Language)
+            {
+                otherLanguage++;
+            }
+
             if (_data.ShowDreams == true && item.State == JobState.Done && item.Dream is { Text.Length: > 0 } dream
                 && (Language is null || dream.Locale is null || dream.Locale == Language) && _taken.Add(item.JobId + "|dream"))
             {
@@ -132,6 +144,8 @@ public sealed class DreamImages(NightDreams data)
             }
         }
 
+        LastTake = $"phase night: {items.Items.Count} items, {_waiting.Count - before} taken"
+            + (otherLanguage > 0 ? $", {otherLanguage} dreams in another language left out" : string.Empty);
         return items.Items.Count >= pageSize;
     }
 
@@ -174,7 +188,7 @@ public sealed class DreamImages(NightDreams data)
         if (_waiting.Count > 0 && _active.Count < _data.MaxAtOnce && _sinceStart >= _data.MinGapS)
         {
             var next = _waiting.Dequeue();
-            var (x, y) = Place(next.Key);
+            var (x, y) = FreePlace(next.Key);
             _active.Add((next.Key, next.JobId, next.Type, next.File, next.Fact, next.Dream, x, y, 0));
             _shown.Add(next.JobId);
             _sinceStart = 0;
@@ -192,15 +206,59 @@ public sealed class DreamImages(NightDreams data)
             : Smooth(1 - ((age - fadeIn - hold) / fadeOut));
     }
 
-    /// <summary>Where an image stands: spread over the screen by a hash of its key, clear of the edges and of the words in the middle.</summary>
-    public static (double X, double Y) Place(string key)
+    /// <summary>
+    /// A3115: where a new image stands - on one of the data's places that nothing on screen holds now, the one its key's
+    /// hash points to first, else the next free one (two never stand on one place); without places, or with all of them
+    /// held, spread by the hash alone (<see cref="Place"/>).
+    /// </summary>
+    public (double X, double Y) FreePlace(string key)
     {
         ArgumentNullException.ThrowIfNull(key);
+        if (_data.Places is not { Count: > 0 } held)
+        {
+            return Place(key);
+        }
+
+        var places = held.ToList();
+        var start = (int)(Hash(key) % (ulong)places.Count);
+        for (var i = 0; i < places.Count; i++)
+        {
+            var place = places[(start + i) % places.Count];
+            if (!_active.Exists(a => a.X == place.X && a.Y == place.Y))
+            {
+                return (place.X, place.Y);
+            }
+        }
+
+        return Place(key);
+    }
+
+    /// <summary>A3115: what an image of this key shows - dream, learned, image (a made picture) or symbol (a shape).</summary>
+    public static string KindOf(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return key.EndsWith("|dream", StringComparison.Ordinal) ? "dream"
+            : key.Contains("|learned|", StringComparison.Ordinal) ? "learned"
+            : key.EndsWith("|image", StringComparison.Ordinal) ? "picture"
+            : "symbol";
+    }
+
+    private static ulong Hash(string key)
+    {
         ulong h = 14695981039346656037UL;
         foreach (var c in key)
         {
             h = (h ^ c) * 1099511628211UL;
         }
+
+        return h;
+    }
+
+    /// <summary>Where an image stands: spread over the screen by a hash of its key, clear of the edges and of the words in the middle.</summary>
+    public static (double X, double Y) Place(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        var h = Hash(key);
 
         var x = 0.12 + (0.76 * ((h & 0xFFFF) / 65535.0));
         var y = 0.18 + (0.62 * (((h >> 16) & 0xFFFF) / 65535.0));

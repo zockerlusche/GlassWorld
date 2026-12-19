@@ -59,10 +59,16 @@ public sealed record SavedInhabitant(
     string? Worn = null,
     Position? OwnPlace = null,
     IReadOnlyList<SavedSeen>? LastSeen = null,
-    IReadOnlyList<string>? Partners = null);
+    IReadOnlyList<string>? Partners = null,
+    IReadOnlyList<SavedHabitStart>? HabitStarted = null,
+    string? PlayerCalled = null,
+    bool? PlayerNameHeard = null);
 
 /// <summary>A1691 (B5 R35): where an inhabitant last saw another, as saved.</summary>
 public sealed record SavedSeen(string Other, Position Position, long Tick);
+
+/// <summary>A1391 PR4 (B9 R12): when an imprinted action was last started, as saved.</summary>
+public sealed record SavedHabitStart(string Action, string AboutKind, string AboutId, string TimeOfDay, long Tick);
 
 /// <summary>An inhabitant's ideas and intentions as saved (A1584): the running number and both lists.</summary>
 public sealed record SavedIdeas(long Counter, IReadOnlyList<Idea> Ideas, IReadOnlyList<Intention> Intentions);
@@ -207,6 +213,9 @@ public sealed record SaveState(
     /// <summary>A1816 step 2: the complaints the inhabitants have; null = none or the switch off.</summary>
     public IReadOnlyList<Inhabitants.HeldCondition>? Conditions { get; init; }
 
+    /// <summary>A1392 PR4: pains and care after a pain; null without any.</summary>
+    public Inhabitants.PainState? Pain { get; init; }
+
     /// <summary>A2405: what the inhabitants did, the life record and callings; null = nothing counted.</summary>
     public IReadOnlyList<Inhabitants.CountedLife>? Activities { get; init; }
 
@@ -236,6 +245,9 @@ public sealed record SaveState(
 
     /// <summary>A1390 PR2: open proposals and resting pairs; null when there are none (and in older saves).</summary>
     public Family.FamilyState? Family { get; init; }
+
+    /// <summary>A1392 PR1: who is fading since when, the dead and their resting bodies; null when there is nothing (and in older saves).</summary>
+    public Inhabitants.LifeEndState? LifeEnd { get; init; }
 
     /// <summary>The night queue (A1766): jobs held by day for the night; null = none.</summary>
     public Night.NightQueueState? NightQueue { get; init; }
@@ -286,7 +298,10 @@ public static class StateCodec
                 i.Worn,
                 i.OwnPlace,
                 i.LastSeen.Count > 0 ? [.. i.LastSeen.Select(l => new SavedSeen(l.Key, l.Value.Position, l.Value.Tick))] : null,
-                i.Partners.Count > 0 ? [.. i.Partners] : null))],
+                i.Partners.Count > 0 ? [.. i.Partners] : null,
+                i.HabitStarted.Count > 0 ? [.. i.HabitStarted.Select(h => new SavedHabitStart(h.Key.Action, h.Key.AboutKind, h.Key.AboutId, h.Key.TimeOfDay, h.Value))] : null,
+                i.PlayerCalled,
+                i.PlayerCalled is null ? null : i.PlayerNameHeard))],
             counter,
             [.. questions.Select(q => new SavedQuestion(q.Id, q.InhabitantId, q.Kind, q.Subject, q.RequestId, q.AskedTick, [.. q.Options.Select(o => new SavedOption(o.OptionId, o.Action, o.TargetId, q.PartnersOf(o.OptionId) is { Count: > 0 } p ? p : null))], q.RetryAtTick, q.Json))],
             lastAsked,
@@ -330,6 +345,7 @@ public static class StateCodec
             Census = host.Census is { Days.Count: > 0 } census ? census.Capture() : null,
             Stores = host.Stores is { HasState: true } stores ? stores.Capture() : null,
             Conditions = host.Conditions is { HasState: true } conditions ? conditions.Capture() : null,
+            Pain = host.Pain is { HasState: true } pain ? pain.Capture() : null,
             Overuse = host.Map?.CaptureOveruse() is { Count: > 0 } overuse ? overuse : null,
             Climbed = host.Body is { HasState: true } up ? up.CaptureUp() : null,
             Milestones = host.Milestones.HasState ? host.Milestones.Capture() : null,
@@ -337,6 +353,7 @@ public static class StateCodec
             Dialogue = host.Dialogue.HasState ? host.Dialogue.Capture() : null,
             AiBudget = host.Budget.HasState ? host.Budget.Capture() : null,
             Family = host.Family is { HasState: true } family ? family.Capture() : null,
+            LifeEnd = host.LifeEnd is { HasState: true } lifeEnd ? lifeEnd.Capture() : null,
             NightQueue = host.NightQueue.HasState ? host.NightQueue.Capture() : null,
         };
     }
@@ -462,10 +479,18 @@ public static class StateCodec
                 inhabitant.LastSeen[seen.Other] = new SeenAt(seen.Position, seen.Tick);
             }
 
+            foreach (var started in saved.HabitStarted ?? [])
+            {
+                inhabitant.HabitStarted[new ImprintKey(started.Action, started.AboutKind, started.AboutId, started.TimeOfDay)] = started.Tick;
+            }
+
             foreach (var partner in saved.Partners ?? [])
             {
                 inhabitant.Partners.Add(partner);
             }
+
+            inhabitant.PlayerCalled = saved.PlayerCalled;
+            inhabitant.PlayerNameHeard = saved.PlayerNameHeard == true;
 
             foreach (var felt in saved.FeltPlaces ?? [])
             {
@@ -535,6 +560,7 @@ public static class StateCodec
         host.Census?.Restore(state.Census);
         host.Stores?.Restore(state.Stores);
         host.Conditions?.Restore(state.Conditions);
+        host.Pain?.Restore(state.Pain);
         host.Map?.RestoreOveruse(state.Overuse);
         host.Body?.RestoreUp(state.Climbed);
         host.Milestones.Restore(state.Milestones);
@@ -542,6 +568,7 @@ public static class StateCodec
         host.Dialogue.Restore(state.Dialogue);
         host.Budget.Restore(state.AiBudget);
         host.Family?.Restore(state.Family);
+        host.LifeEnd?.Restore(state.LifeEnd);
         host.NightQueue.Restore(state.NightQueue);
         host.UseLoggedPlayerSettings();
         return host;

@@ -93,13 +93,15 @@ public static class ActionOutcomes
     public static IReadOnlyList<string> All { get; } = [Done, FoundOut, Nothing];
 }
 
-/// <summary>What an activity or a decider option is aimed at: another inhabitant or an object of the world.</summary>
+/// <summary>What an activity or a decider option is aimed at: another inhabitant, an object of the world or a single animal.</summary>
 /// <param name="Inhabitant">The other inhabitant (passing knowledge on, B4a R4), or null.</param>
 /// <param name="Thing">The object, or null.</param>
-public readonly record struct ActivityTarget(Inhabitant? Inhabitant, WorldObject? Thing)
+/// <param name="Animal">A2806: where the single animal is (creature system), or null.</param>
+/// <param name="Species">A2806: the animal's species, or null.</param>
+public readonly record struct ActivityTarget(Inhabitant? Inhabitant, WorldObject? Thing, Position? Animal = null, string? Species = null)
 {
     /// <summary>Where the target is now.</summary>
-    public Position Position => Inhabitant?.Position ?? Thing!.Position;
+    public Position Position => Inhabitant?.Position ?? Thing?.Position ?? Animal!.Value;
 }
 
 /// <summary>An event with its running number (UI and sound read everything since their last number).</summary>
@@ -539,6 +541,41 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         _population++;
     }
 
+    /// <summary>
+    /// A1392 PR1 (B9 R15): takes a dead inhabitant out of the world - called by the LifeEndSystem alone, the one place where a
+    /// life ends (a test holds that no other code calls it). Its id is never given again; the others keep what they knew.
+    /// </summary>
+    internal void RemoveDeceased(string id)
+    {
+        if (!_inhabitants.Remove(id, out var gone))
+        {
+            return;
+        }
+
+        _ordered.Remove(gone);
+        for (var i = 0; i < _ordered.Count; i++)
+        {
+            _ordered[i].Ordinal = i;
+        }
+
+        _population++;
+    }
+
+    /// <summary>A1392 PR2 (B2472): whether an action may take a thing as target (bodies and graves); set by the host. Null: all.</summary>
+    public Func<string, WorldObject?, bool>? RemainsAllow { get; set; }
+
+    /// <summary>A1392 PR2: whether an action is a remains action; set by the host.</summary>
+    public Func<string, bool>? RemainsAction { get; set; }
+
+    /// <summary>A1392 PR2: a remains action was done at a body or grave (world, inhabitant, action, thing); set by the host.</summary>
+    public Action<World, string, string, WorldObject>? RemainsDone { get; set; }
+
+    /// <summary>A1392 PR4 (R14): the routine's factor for an action of an inhabitant at a tick while it is careful after a pain (set by the host); null = 1.</summary>
+    public Func<string, string, long, double>? CarefulFactor { get; set; }
+
+    /// <summary>A1392 PR2: whether a thing is a body or a grave - the routine never takes one as a target; set by the host.</summary>
+    public Func<WorldObject, bool>? IsRemains { get; set; }
+
     /// <summary>Routes on the island map (B2 R10); null on worlds without a map, where walking is straight.</summary>
     public Map.IRouteFinder? Routes { get; init; }
 
@@ -737,7 +774,32 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             return new ActivityTarget(other, null);
         }
 
-        return _objects.TryGet(targetId, out var obj) ? new ActivityTarget(null, obj) : null;
+        if (_objects.TryGet(targetId, out var obj))
+        {
+            return new ActivityTarget(null, obj);
+        }
+
+        // A2806: a single animal while it is here and calm - one moving away is no target (nobody chases an animal).
+        return CreatureAt?.Invoke(targetId) is { Fleeing: false } animal ? new ActivityTarget(null, null, animal.At, animal.Species) : null;
+    }
+
+    /// <summary>
+    /// A2806: an inhabitant finished an action at an animal (action, inhabitant id, animal id, holds a property) - the
+    /// object type the animal gave, or null. Set by the host (the creature system: trust, products).
+    /// </summary>
+    public Func<string, string, string, Func<string, bool>, string?>? AnimalActed { get; set; }
+
+    /// <summary>A2806: where a single animal is (species, moving away) by its id, or null when it is gone - set by the host.</summary>
+    public Func<string, (Position At, string Species, bool Fleeing)?>? CreatureAt { get; set; }
+
+    /// <summary>
+    /// A2806: whether the inhabitant holds a thing with this TRUE property (feed: something edible) - the world's truth,
+    /// as for every effect; what it believes is for the decider to weigh.
+    /// </summary>
+    public bool HoldsWith(Inhabitant inhabitant, string property)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        return inhabitant.Held is { } held && _objects.TryGet(held, out var thing) && _objects.Catalog.HasProperty(thing.TypeId, property);
     }
 
     /// <summary>
@@ -787,6 +849,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     {
         ArgumentNullException.ThrowIfNull(world);
         var probe = world.Probe;
+        HabitsMissed(world); // A1391 PR4 (B9 R12): a time of day that ended - habits of it that were not kept
         probe?.Enter(PartMeeting);
         if (_xs.Length < _ordered.Count)
         {
@@ -1546,6 +1609,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         WorldObject? target = null;
         Inhabitant? listener = null;
+        Position? animal = null;
+        string? species = null;
         if (activity.TargetId is not null)
         {
             if (ResolveTarget(activity.TargetId) is not { } resolved)
@@ -1557,6 +1622,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
             target = resolved.Thing;
             listener = resolved.Inhabitant;
+            (animal, species) = (resolved.Animal, resolved.Species);
 
             // AK1a: a thing in someone else's hand is no target (others see it, but cannot act on it).
             if (target is not null && _objects.HeldBy(target.Id) is { } holder && holder != inhabitant.Id)
@@ -1565,6 +1631,21 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 inhabitant.Activity = null;
                 return;
             }
+        }
+
+        // A2806: an action that needs a held thing (feed: something edible) ends when the hand no longer has one.
+        if (_actions.Timing(activity.Action).HeldProperty is { } needs && !HoldsWith(inhabitant, needs))
+        {
+            Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId));
+            inhabitant.Activity = null;
+            return;
+        }
+
+        // A2806: on the way to an animal, follow it - planned again only once it has moved more than the action's reach.
+        if (animal is { } at && activity.RemainingTicks is null && Distance(activity.Destination, at) > ReachOf(activity.Action, null))
+        {
+            activity = activity with { Destination = at, Route = null };
+            inhabitant.Activity = activity;
         }
 
         if (listener is not null && activity.RemainingTicks is null && IsAsleep(listener))
@@ -1772,6 +1853,16 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             return;
         }
 
+        // A1392 PR2 (B2472): the hard rule at the doing - a body or a grave is touched by the remains actions alone, and
+        // those touch nothing else; whatever path the action came on (routine, decider, invention), it ends here.
+        if (RemainsAllow is { } allows && (!allows(activity.Action, target)
+            || (activity.Partners ?? []).Any(p => _objects.TryGet(p, out var partner) && !allows(activity.Action, partner))))
+        {
+            Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = LifeEndSystem.RemainsProtected });
+            inhabitant.Activity = null;
+            return;
+        }
+
         if (!PartnersReady(activity, target))
         {
             // B2687: and again at the end - someone may have taken or eaten the partner meanwhile; then
@@ -1783,6 +1874,27 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         var seq = LastEventSeq;
         var effect = Finish(world, inhabitant, activity, target, effectsDone: timingNow.Gradual);
+        if (species is not null && AnimalActed is { } acted && (timingNow.HeldProperty is not { } offered || HoldsWith(inhabitant, offered)))
+        {
+            // A2806: the animal answers - it comes to trust who feeds it (PR2), or gives what is ready (PR3: milk into the
+            // container held, which stays in the hand); a product appears beside the inhabitant.
+            if (acted(activity.Action, inhabitant.Id, activity.TargetId!, property => HoldsWith(inhabitant, property)) is { } product)
+            {
+                _objects.Spawn(product, inhabitant.Position);
+                effect = true;
+            }
+        }
+
+        if (timingNow.HeldProperty is { } used && HoldsWith(inhabitant, used))
+        {
+            // A2806: what was held out is gone (the animal took it); the hand is free again.
+            effect |= _objects.Remove(inhabitant.Held!);
+        }
+
+        if (target is not null && RemainsDone is { } done && RemainsAllow?.Invoke(activity.Action, target) == true && RemainsAction?.Invoke(activity.Action) == true)
+        {
+            done(world, inhabitant.Id, activity.Action, target);
+        }
         if (listener is not null)
         {
             Share(listener, activity.Action);
@@ -1801,7 +1913,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         // One measure for the repetition guard and for what the inhabitant remembers of the action.
         var outcome = ActionOutcomes.Of(effect, learned);
         var limit = CountRepeat(world, inhabitant, activity, changed: !ActionOutcomes.WithoutEffect(outcome));
-        Report(new WorldEvent(ActionFinished, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = limit ? RepeatLimit : null, TargetType = target?.TypeId, Outcome = outcome, RequestId = activity.RequestId });
+        Report(new WorldEvent(ActionFinished, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = limit ? RepeatLimit : null, TargetType = target?.TypeId ?? species, Outcome = outcome, RequestId = activity.RequestId });
         inhabitant.Activity = null;
     }
 
@@ -2102,6 +2214,11 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         // about an option that would be the best so far.
         _scoring.Feels = Feels;
         _scoring.SearchFactor = SearchFactor;
+        if (IsRemains is { } isRemains)
+        {
+            perceived.RemoveAll(o => isRemains(o)); // A1392 PR2: the routine never takes a body or a grave as target
+        }
+
         var options = _brain.Candidates(inhabitant, perceived, givenUp, searching, _brain.AimsAtInhabitants ? InSight(inhabitant) : null, _scoring);
         if (RuntimeNeeds is { Added.Count: > 0 } runtime)
         {
@@ -2111,6 +2228,22 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         // A1744: under a shelter in rain or cold, what leads out of it weighs less (body data).
         WeighLeavingShelter(world, inhabitant, options);
+
+        // A1391 PR4 (B9 R12): its own habits of the time of day weigh more (from its imprinting, never a plan).
+        WeighHabits(world, inhabitant, options);
+
+        // A1392 PR4 (R14): after a pain it already knew, what it did then weighs less for a while (pain data).
+        if (CarefulFactor is { } careful)
+        {
+            for (var i = 0; i < options.Count; i++)
+            {
+                var factor = careful(inhabitant.Id, options[i].Action, world.Tick);
+                if (factor != 1.0)
+                {
+                    options[i] = options[i] with { Score = options[i].Score * factor };
+                }
+            }
+        }
 
 
         // W1696: an action resting after repeats without effect is not chosen, and nothing is done in its

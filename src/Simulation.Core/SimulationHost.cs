@@ -659,6 +659,13 @@ public sealed class SimulationHost
             decisions.AnimalsWithin = (at, radius) => [.. seenBy.All // A2805 PR3: what the asker sees goes into its request
                 .Select(c => (c.Id, c.Species, At: seenBy.PositionOf(c), c.Fleeing))
                 .Where(c => Math.Sqrt(((c.At.X - at.X) * (c.At.X - at.X)) + ((c.At.Z - at.Z) * (c.At.Z - at.Z))) <= radius)];
+            // A2806: an action aimed at an animal (feed) finds it by its id while it is here.
+            inhabitants.CreatureAt = id => seenBy.Find(id) is { } animal ? (seenBy.PositionOf(animal), animal.Species, animal.Fleeing) : null;
+            inhabitants.AnimalActed = seenBy.Acted; // A2806: feeding makes a tameable species trusting, collect takes what is ready
+            decisions.AnimalAccepts = (action, asker, id) => seenBy.Accepts(action, asker.Id, id, property => inhabitants.HoldsWith(asker, property));
+            seenBy.ProductNear = (type, at, radius) => objects.All.Any(o => o.TypeId == type && Math.Abs(o.Position.X - at.X) <= radius && Math.Abs(o.Position.Z - at.Z) <= radius
+                && (((o.Position.X - at.X) * (o.Position.X - at.X)) + ((o.Position.Z - at.Z) * (o.Position.Z - at.Z))) <= radius * radius);
+            seenBy.LayProduct = (type, at) => objects.Spawn(type, at); // A2806 PR3: eggs, wool, dung beside the animal
         }
         fire.Caught = (w, thing, burning) =>
         {
@@ -984,6 +991,56 @@ public sealed class SimulationHost
             };
             world.Add(familySystem);
         }
+        // A1392 PR1 (B9 R15): the one place where a life ends - after long fading (or old age), never otherwise.
+        Inhabitants.LifeEndSystem? lifeEnd = null;
+        if (content.Death is { } deathData)
+        {
+            lifeEnd = new Inhabitants.LifeEndSystem(deathData, inhabitants, agingSystem, world.Calendar.Settings.TicksPerHour, world.Calendar.TicksPerDay)
+            {
+                LayDown = (type, at) => objects.Spawn(type, at),
+                TakeAway = id => objects.Remove(id),
+                Near = (at, m) =>
+                {
+                    var near = new List<Objects.WorldObject>();
+                    objects.Within(at, m, near);
+                    return near;
+                },
+            };
+
+            // A1392 PR3: grief - who knew the dead, the family relation, the line it never crosses.
+            lifeEnd.FadingBelow = content.InhabitantModel.WillToLive.FadingBelow;
+            lifeEnd.Lookup = id => objects.TryGet(id, out var thing) ? thing : null;
+            var kin = new Family.FamilyTreeView(inhabitants, world.Calendar.TicksPerDay, () => familySystem?.Births ?? []);
+            lifeEnd.RelationOf = (who, other) => kin.FamilyOf(who).FirstOrDefault(t => t.Other == other)?.Relation;
+
+            // A1392 PR2 (B2472): bodies and graves are touched by the remains actions alone - at the offer, the answer and the doing.
+            var remains = lifeEnd;
+            decisions.RemainsAllow = remains.Allows;
+            decisions.RemainsAction = remains.IsRemainsAction;
+            decisions.IsRemains = remains.IsRemains;
+            inhabitants.RemainsAllow = remains.Allows;
+            inhabitants.RemainsAction = remains.IsRemainsAction;
+            inhabitants.IsRemains = remains.IsRemains;
+            inhabitants.RemainsDone = remains.Done;
+            lifeEnd.Leaving = (w, who) =>
+            {
+                decisions.DropQuestionsOf(w, who.Id);
+                foreach (var partner in who.Partners.ToList())
+                {
+                    if (inhabitants.TryGet(partner, out var other))
+                    {
+                        other.Partners.Remove(who.Id);
+                    }
+                }
+            };
+            world.Add(lifeEnd);
+            if (familySystem is not null)
+            {
+                var ended = lifeEnd;
+                familySystem.FormerIds = () => ended.Dead.Select(d => d.Id); // a dead one's id is never given to a newborn
+            }
+        }
+
         // A1816 (D1203 v3 layer 2): the body's stores - only with the switch on; off, the world and its hashes stay as they were.
         StoresSystem? stores = null;
         ConditionsSystem? conditions = null;
@@ -1012,6 +1069,35 @@ public sealed class SimulationHost
                 var felt = conditions;
                 decisions.FeltOf = felt.Felt;
                 stores.Ill = id => felt.Of(id).Count > 0;
+            }
+        }
+
+        // A1392 PR4 (B9 R14): pain from the data's events - only with content/life/pain.json (without it nothing hurts and the
+        // world keeps its hashes). Health lost through others keeps the data's floor in the stores (B2472).
+        PainSystem? pain = null;
+        if (content.Pain is { } painData)
+        {
+            pain = new PainSystem(painData, inhabitants, world.Calendar.Settings.TicksPerHour)
+            {
+                Remembers = who => who.Memory.Firsts.Any(f => f.StartsWith(PainSystem.PainFelt + "|", StringComparison.Ordinal)),
+            };
+            world.Add(pain);
+            var hurts = pain;
+            inhabitants.CarefulFactor = hurts.CarefulFactor;
+            var felt = decisions.FeltOf;
+            decisions.FeltOf = felt is null ? hurts.Felt : id => [.. felt(id), .. hurts.Felt(id)];
+            var byOther = hurts.ByOtherEvents;
+            var floor = hurts.OthersHealthFloor;
+            if (stores is not null)
+            {
+                stores.OthersFloor = kind => byOther.Contains(kind) ? floor : null;
+            }
+
+            if (conditions is not null)
+            {
+                // A complaint only harm through others begins (a bruise after a bump) keeps the floor too.
+                conditions.OthersFloor = rule => rule.OnEvents is { Count: > 0 } on && on.All(e => byOther.Contains(e.Event))
+                    && rule.OnNeed is not { Count: > 0 } && rule.GrowsFrom is null && rule.Contagion is null ? floor : null;
             }
         }
 
@@ -1044,7 +1130,7 @@ public sealed class SimulationHost
         world.Add(new FailureQuestionsSystem(decisions));
         // A1391 PR2 (B9 R4, R10): the family view for the host and for the decider's request (a child's people).
         Family.IFamilyView familyView = familySystem is { } births
-            ? new Family.FamilyTreeView(inhabitants, world.Calendar.TicksPerDay, () => births.Births)
+            ? new Family.FamilyTreeView(inhabitants, world.Calendar.TicksPerDay, () => births.Births, id => lifeEnd?.IsDead(id) == true)
             : new Family.FirstGenerationView(inhabitants, world.Calendar.TicksPerDay);
         decisions.FamilyOf = familyView.FamilyOf;
         var host = new SimulationHost(content, world, map, types, objects, decisions, inhabitants, player, inventions, chronicle, settings, writing, skills, mailbox)
@@ -1053,6 +1139,7 @@ public sealed class SimulationHost
             Weather = weather,
             LookEpoch = lookEpoch,
             Exploration = exploration,
+            LifeEnd = lifeEnd,
             Family = familySystem,
             Options = options,
             SkillLevels = skillLevels,
@@ -1069,6 +1156,7 @@ public sealed class SimulationHost
             Body = body,
             Stores = stores,
             Conditions = conditions,
+            Pain = pain,
             Milestones = milestones,
             Nature = nature,
             Animals = animals,
@@ -1381,7 +1469,11 @@ public sealed class SimulationHost
             .OrderBy(r => r.Tick)];
 
     /// <summary>Read-only snapshot for the UI.</summary>
-    public WorldSnapshot Snapshot() => WorldView.Snapshot(World, Inhabitants, Objects, Decisions, Body) with { Weather = WeatherSystem?.Read(World), LookEpoch = LookEpoch.Current, Tide = Map?.TideAt(World.Tick), ExploredVersion = Exploration?.Version, ComputeNight = Inventions.IsComputeNight, Creatures = CreatureSnapshots() };
+    public WorldSnapshot Snapshot() => WithPains(WorldView.Snapshot(World, Inhabitants, Objects, Decisions, Body) with { Weather = WeatherSystem?.Read(World), LookEpoch = LookEpoch.Current, Tide = Map?.TideAt(World.Tick), ExploredVersion = Exploration?.Version, ComputeNight = Inventions.IsComputeNight, Creatures = CreatureSnapshots() });
+
+    // A1392 PR4: the pains for the presentation (stars, an ouch bubble, limping; R14, B2501) - only with pain data.
+    private WorldSnapshot WithPains(WorldSnapshot snapshot) =>
+        Pain is not { } pain ? snapshot : snapshot with { Inhabitants = [.. snapshot.Inhabitants.Select(i => pain.ForView(i.Id) is { Count: > 0 } pains ? i with { Pains = pains } : i)] };
 
     /// <summary>A2805 PR4: copies of the single animals for the presentation (empty without any).</summary>
     private IReadOnlyList<CreatureSnapshot> CreatureSnapshots() => Creatures is not { } creatures || creatures.All.Count == 0
@@ -1393,6 +1485,9 @@ public sealed class SimulationHost
     /// union of them that is never covered again. Null on worlds without an island.
     /// </summary>
     public Exploration.ExplorationSystem? Exploration { get; private init; }
+
+    /// <summary>A1392 PR1: the one place where a life ends (content/life/death.json); null without the file.</summary>
+    public Inhabitants.LifeEndSystem? LifeEnd { get; private init; }
 
     /// <summary>A1390 PR2: proposals and partnerships (content/family/settings.json); null without the file.</summary>
     public Family.FamilySystem? Family { get; private init; }
@@ -1478,6 +1573,9 @@ public sealed class SimulationHost
 
     /// <summary>A1816 step 2: complaints (R23); null while the switch is off or the data name none.</summary>
     public ConditionsSystem? Conditions { get; private init; }
+
+    /// <summary>A1392 PR4 (R14): pain; null without content/life/pain.json.</summary>
+    public PainSystem? Pain { get; private init; }
 
     /// <summary>The world's milestones and reached tech level (B2598, A1625).</summary>
     public MilestoneSystem Milestones { get; private init; } = null!;

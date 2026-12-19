@@ -1347,6 +1347,14 @@
       "text": "Essen"
     },
     {
+      "key": "vocab.action.feed",
+      "text": "Füttern"
+    },
+    {
+      "key": "vocab.action.collect",
+      "text": "Gewinnen"
+    },
+    {
       "key": "vocab.action.idle",
       "text": "Ausruhen"
     },
@@ -2295,12 +2303,24 @@
       "text": "Ei"
     },
     {
+      "key": "vocab.object.milk",
+      "text": "Milch"
+    },
+    {
       "key": "vocab.object.wool",
       "text": "Wolle"
     },
     {
       "key": "vocab.object.cradle",
       "text": "Wiege"
+    },
+    {
+      "key": "vocab.object.departed",
+      "text": "Verstorbene"
+    },
+    {
+      "key": "vocab.object.grave",
+      "text": "Grab"
     },
     {
       "key": "vocab.object.feather",
@@ -2579,6 +2599,38 @@
       "text": "Name gelernt"
     },
     {
+      "key": "vocab.event.grief_began",
+      "text": "Trauer begonnen"
+    },
+    {
+      "key": "vocab.event.grief_eased",
+      "text": "Trauer gelindert"
+    },
+    {
+      "key": "vocab.event.woke_none",
+      "text": "Weckversuch ohne Antwort"
+    },
+    {
+      "key": "vocab.event.covered",
+      "text": "zugedeckt"
+    },
+    {
+      "key": "vocab.event.buried",
+      "text": "begraben"
+    },
+    {
+      "key": "vocab.event.stone_set",
+      "text": "Stein gesetzt"
+    },
+    {
+      "key": "vocab.event.body_faded",
+      "text": "sanft verblasst"
+    },
+    {
+      "key": "vocab.event.habit_missed",
+      "text": "Gewohnheit ausgelassen"
+    },
+    {
       "key": "vocab.event.first_meeting",
       "text": "Erste Begegnung"
     },
@@ -2753,6 +2805,30 @@
     {
       "key": "vocab.event.calling_found",
       "text": "Hat seine Berufung gefunden"
+    },
+    {
+      "key": "vocab.event.player_named",
+      "text": "Hat dem Spieler einen Namen gegeben"
+    },
+    {
+      "key": "vocab.event.player_name_learned",
+      "text": "Hat den Namen des Spielers gehört"
+    },
+    {
+      "key": "vocab.event.player_name_retold",
+      "text": "Hat den Namen des Spielers weitererzählt bekommen"
+    },
+    {
+      "key": "vocab.event.player_noticed",
+      "text": "Hat den Spieler bemerkt"
+    },
+    {
+      "key": "vocab.event.voice_spoke",
+      "text": "Die Stimme hat gesprochen"
+    },
+    {
+      "key": "vocab.event.voice_retold",
+      "text": "Hat erzählt, was die Stimme sagte"
     },
     {
       "key": "vocab.event.voice_tested",
@@ -3287,6 +3363,34 @@
       "text": "Weicht aus"
     },
     {
+      "key": "vocab.body_part.head",
+      "text": "Kopf"
+    },
+    {
+      "key": "vocab.body_part.arm",
+      "text": "Arm"
+    },
+    {
+      "key": "vocab.body_part.hand",
+      "text": "Hand"
+    },
+    {
+      "key": "vocab.body_part.leg",
+      "text": "Bein"
+    },
+    {
+      "key": "vocab.body_part.foot",
+      "text": "Fuß"
+    },
+    {
+      "key": "vocab.body_part.back",
+      "text": "Rücken"
+    },
+    {
+      "key": "vocab.body_part.belly",
+      "text": "Bauch"
+    },
+    {
       "key": "vocab.vital.air",
       "text": "Luft"
     },
@@ -3305,6 +3409,10 @@
     {
       "key": "vocab.condition.bruised",
       "text": "Blauer Fleck"
+    },
+    {
+      "key": "vocab.condition.pain",
+      "text": "Schmerz"
     },
     {
       "key": "ui.toast.look",
@@ -3373,6 +3481,22 @@
     {
       "key": "ui.activity.eat.object",
       "text": "isst: {thing}"
+    },
+    {
+      "key": "ui.activity.feed",
+      "text": "füttert"
+    },
+    {
+      "key": "ui.activity.feed.object",
+      "text": "füttert: {thing}"
+    },
+    {
+      "key": "ui.activity.collect",
+      "text": "gewinnt"
+    },
+    {
+      "key": "ui.activity.collect.object",
+      "text": "gewinnt: {thing}"
     },
     {
       "key": "ui.activity.drink",
@@ -4913,6 +5037,14 @@
     {
       "key": "vocab.event.bumped_by_animal",
       "text": "Von einem Tier angerempelt"
+    },
+    {
+      "key": "vocab.event.pain_felt",
+      "text": "Aua - etwas tut weh"
+    },
+    {
+      "key": "vocab.event.pain_eased",
+      "text": "Tut nicht mehr weh"
     },
     {
       "key": "vocab.object.pit",

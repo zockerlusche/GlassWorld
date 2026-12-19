@@ -112,6 +112,13 @@ namespace GlassWorld.Contracts
         public KnowledgeMemoryEventFormative Formative { get; set; } = default!;
 
         /// <summary>
+        /// A2809 (B2932, B2585): true = the remembered event keeps the event's text (what the voice said, as the player wrote it after the content guard; what another inhabitant retold of it). Only a memory, never a truth the core confirms. Omitted = false.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("with_text")]
+        public bool? WithText { get; set; } = default!;
+
+        /// <summary>
         /// True = the remembered event carries what came of the action (done, found_out, nothing; only finished actions have an outcome), so an attempt is not remembered as a deed. Each outcome then has its own first time and its own count. Omitted = false.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -453,6 +460,13 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("max_habits")]
         public int MaxHabits { get; set; } = default!;
+
+        /// <summary>
+        /// A1391 PR4 (B9 R12): a habit (its own imprinting, nothing given) raises the routine's weight of its action at its time of day by up to this share (x strength); a habit's time of day passing without it is the event habit_missed. Omitted = 0 (habits only inform the decider).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("habit_weight")]
+        public double? HabitWeight { get; set; } = default!;
 
     }
 

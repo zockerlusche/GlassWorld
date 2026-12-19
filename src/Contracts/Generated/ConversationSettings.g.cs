@@ -165,6 +165,13 @@ namespace GlassWorld.Contracts
         public int RecentLinesMax { get; set; } = default!;
 
         /// <summary>
+        /// A2809 (B2932, B2585): an utterance of the voice that is no tip is remembered (event voice_spoke with the player's words; knowledge memory data with_text). When an inhabitant finishes one of these actions towards another one and remembers what the voice said, the other one hears it from it (event voice_retold, a memory of its own about the teller - heard, not from the voice). Omitted = the voice is not retold.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("voice_memory")]
+        public VoiceMemory? VoiceMemory { get; set; } = default!;
+
+        /// <summary>
         /// How many lines of its conversations with the player an inhabitant keeps for its memory page (B8 R16, B2518: old conversations, nothing invented), oldest dropped first; kept in the save game. Omitted or 0 = no history beyond the recent lines.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -257,6 +264,24 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonStringEnumMemberName("no_answer")]
         No_answer = 4,
 
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class VoiceMemory
+    {
+
+        /// <summary>
+        /// Actions of the vocabulary aimed at another inhabitant (e.g. talk_to).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("retell_actions")]
+        public System.Collections.Generic.ICollection<string> RetellActions { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        /// <summary>
+        /// A2816 PR3 (TH145, B2585, GWTL #51824): how far the hearer's trust, awe and fear towards the player move towards the teller's with one retell action - times the hearer's trust in the teller, so one who hardly trusts the teller takes over hardly anything (doubt and mockery stay possible). Only a teller with an attitude of its own (a relationship to the player) passes it on. No belief value of its own (B3057). Omitted or 0 = the attitude is not passed on.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("attitude_share")]
+        public double? AttitudeShare { get; set; } = default!;
 
     }
 
