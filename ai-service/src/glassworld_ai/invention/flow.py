@@ -640,6 +640,13 @@ class ReplayInventions:
         )
 
 
+def _labels(label: Any) -> dict[str, str] | None:
+    """A3097: an invented material's own name per language (de/en), else None."""
+    if label is None:
+        return None
+    return {k: str(v) for k, v in cast(dict[str, object], label.model_dump()).items() if v}
+
+
 class MockInventions:
     """Deterministic stand-in for CI and core tests: a small object from the first material,
     approved in round 1, no sound. Not a real idea; only for wiring. Steps, size and name come
@@ -658,7 +665,7 @@ class MockInventions:
         )[:2]
         size = min(rule.max_size_m, float(payload.limits.max_size_m))
         invention = {
-            "name": self._words.names(humanize(first)),
+            "name": self._words.names(first, _labels(payload.materials[0].label)),
             "purpose": plain_id(payload.want)
             if plain_id(payload.want) in self._vocab.ids("action")
             else self._vocab.purpose_ids("action")[0],

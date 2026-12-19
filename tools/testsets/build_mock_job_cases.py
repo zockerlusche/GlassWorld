@@ -126,6 +126,32 @@ CASES: list[tuple[str, dict[str, Any]]] = [
         ),
     ),
     (
+        # A3097: the material's name in the job's languages, not its id ('Ding aus Feuerstein').
+        "invention_translated_material",
+        variant(
+            "invention-water-vessel",
+            set_(["payload", "invention", "materials", 0, "type"], "flint"),
+        ),
+    ),
+    (
+        # A3097: an invented material first - its own label per language.
+        "invention_invented_material_first",
+        variant(
+            "invention-made-material",
+            set_(
+                ["payload", "invention", "materials"],
+                [
+                    {
+                        "type": "inv_3fa2c19b7e04",
+                        "observed": ["container", "crafted"],
+                        "label": {"de": "Wasserschale", "en": "water bowl"},
+                    },
+                    {"type": "clay_lump", "observed": ["malleable"]},
+                ],
+            ),
+        ),
+    ),
+    (
         "invention_small_limit",
         variant(
             "invention-water-vessel", set_(["payload", "invention", "limits", "max_size_m"], 0.12)
