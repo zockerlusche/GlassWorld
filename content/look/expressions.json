@@ -40,6 +40,12 @@
       "gesture": "knock_glass",
       "seconds": 2.5,
       "look_s": 3
+    },
+    {
+      "id": "listen",
+      "face": "smile",
+      "gesture": "hands_together",
+      "seconds": 3
     }
   ],
   "events": [
@@ -77,6 +83,12 @@
       "event": "mail_repeated",
       "detail": "knock",
       "expression": "knock"
+    },
+    {
+      "event": "knowledge_gained",
+      "outcome": "answered_child",
+      "expression": "listen",
+      "skips_pause": true
     }
   ],
   "moods": [

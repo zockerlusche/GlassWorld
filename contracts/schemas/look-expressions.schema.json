@@ -161,6 +161,10 @@
           "description": "Only events with this detail (e.g. the message kind of mail_arrived: knock); missing = any.",
           "$ref": "common.schema.json#/$defs/VocabId"
         },
+        "outcome": {
+          "description": "A3130: only events with this outcome (e.g. knowledge_gained with answered_child: a familiar one answered the child's question); missing = any.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
         "skips_pause": {
           "description": "A1542: shows even within the calm pause (a knock is a call to the player, not a mood); missing = false.",
           "type": "boolean"
