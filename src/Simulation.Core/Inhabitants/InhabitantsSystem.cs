@@ -1977,6 +1977,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     {
         inhabitant.Resting.RemoveAll(r => r.Until <= world.Tick);
 
+        // A3121: an effect there again ends what was learned about that target (and old experience is forgotten).
+        if (inhabitant.Fruitless.Count > 0)
+        {
+            inhabitant.Fruitless.RemoveAll(f => f.Until <= world.Tick || (changed && f.Action == activity.Action && f.TargetId == activity.TargetId));
+        }
+
         if (_brain.Weights.Repetition is not { } repetition || changed || repetition.ExemptActions?.Contains(activity.Action) == true)
         {
             inhabitant.Repeat = null;
@@ -1999,7 +2005,37 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         inhabitant.Resting.RemoveAll(r => r.Action == activity.Action && r.TargetId == activity.TargetId
             && (r.TargetId is not null || Distance(r.Place, inhabitant.Position) <= repetition.SamePlaceM));
         inhabitant.Resting.Add(new RestingAction(activity.Action, activity.TargetId, inhabitant.Position, world.Tick + Math.Max(1, (long)Math.Round(repetition.RestHours * _ticksPerHour))));
+        // A3121 (GWTL #52092): the inhabitant keeps that it brought nothing there - beyond the rest, until forgotten or
+        // until it works there again; the routine then weighs that target behind the others (WeighFruitless).
+        if (repetition.Fruitless is { } fruitless && activity.TargetId is { } targetId)
+        {
+            inhabitant.Fruitless.RemoveAll(f => f.Action == activity.Action && f.TargetId == targetId);
+            inhabitant.Fruitless.Add(new FruitlessTarget(activity.Action, targetId, world.Tick + Math.Max(1, (long)Math.Round(fruitless.ForgetHours * _ticksPerHour))));
+        }
+
         return true;
+    }
+
+    /// <summary>
+    /// A3121 (GWTL #52092): an action on a target where it brought nothing for the inhabitant (it rested there after repeats
+    /// without effect) weighs the data's factor (repetition.fruitless.weight) - it counts behind the targets of that action
+    /// without this experience. The inhabitant's own experience, never what the world knows about the target.
+    /// </summary>
+    private void WeighFruitless(World world, Inhabitant inhabitant, List<Candidate> options)
+    {
+        if (inhabitant.Fruitless.Count == 0 || _brain.Weights.Repetition?.Fruitless is not { } fruitless)
+        {
+            return;
+        }
+
+        for (var i = 0; i < options.Count; i++)
+        {
+            var option = options[i];
+            if (option.TargetId is { } targetId && inhabitant.Fruitless.Exists(f => f.Until > world.Tick && f.Action == option.Action && f.TargetId == targetId))
+            {
+                options[i] = option with { Score = option.Score * fruitless.Weight };
+            }
+        }
     }
 
     /// <summary>Whether the action on that target (or, without one, here) rests for the inhabitant (W1696).</summary>
@@ -2285,6 +2321,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         WeighHabits(world, inhabitant, options);
 
         // A1392 PR4 (R14): after a pain it already knew, what it did then weighs less for a while (pain data).
+        WeighFruitless(world, inhabitant, options); // A3121: where it brought nothing counts behind
+
         if (CarefulFactor is { } careful)
         {
             for (var i = 0; i < options.Count; i++)

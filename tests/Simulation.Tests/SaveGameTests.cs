@@ -112,6 +112,25 @@ public sealed class SaveGameTests : IDisposable
     }
 
     [Fact]
+    public void FruitlessTargetsAreHashedAndSurviveSaveAndLoadAlsoWithoutAnythingResting()
+    {
+        // A3121: where an action brought nothing is state like the resting it outlasts - also once nothing rests any more.
+        var host = SimulationHost.CreatePlaceholderWorld(ContentDirectory, 3, new MockDecisionPort(), "de");
+        var before = host.World.StateHash();
+        var inhabitant = host.Inhabitants.Get("inh-000001");
+        inhabitant.Fruitless.Add(new FruitlessTarget("drink", "obj-000001", 2880));
+        inhabitant.Fruitless.Add(new FruitlessTarget("eat", "obj-000002", 3000));
+        Assert.Empty(inhabitant.Resting);
+        Assert.NotEqual(before, host.World.StateHash());
+
+        var path = Path.Combine(_directory, "fruitless.db");
+        SaveGameStore.Save(path, StateCodec.Capture(host));
+        var loaded = Restore(SaveGameStore.Load(path), new MockDecisionPort());
+        Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+        Assert.Equal(inhabitant.Fruitless, loaded.Inhabitants.Get("inh-000001").Fruitless);
+    }
+
+    [Fact]
     public void ASearchUnderWayIsHashedAndSurvivesSaveAndLoad()
     {
         // Review GW3 #118: the give-up clock of looking further away is state like any other.
