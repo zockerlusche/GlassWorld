@@ -701,6 +701,18 @@ class FigureLying(BaseModel):
         ge=0.0,
         le=2.0,
     )
+    object_clear_m: float | None = Field(
+        None,
+        description='A3128 (review GWTL #52216): a lying body keeps this far (metres, scaled with the figure) from the middle of a thing standing upright on the ground (a bush, a tree) - it turns away like from water (dry_turn_steps). Missing = it does not look at things. Placeholder value (TL).',
+        ge=0.0,
+        le=3.0,
+    )
+    object_min_size: float | None = Field(
+        None,
+        description='A3128: only upright things whose look size (look/objects.json size_m) is at least this count for object_clear_m - a small find on the ground does not. Placeholder value (TL).',
+        ge=0.0,
+        le=10.0,
+    )
     body_points: list[FigureBodyPoint] = Field(
         ...,
         description='The sampled points of the lying body: bones of the figure rig and how thick the body is around them. The ground is read under each of them.',

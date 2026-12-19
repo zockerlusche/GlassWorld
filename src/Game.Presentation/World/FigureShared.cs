@@ -61,6 +61,12 @@ public sealed class FigureShared
     /// <summary>A3117: whether there is water at (x, z) in metres (the island map's cells) - a lying body turns away from it.</summary>
     public Func<double, double, bool>? Wet { get; init; }
 
+    /// <summary>
+    /// A3128: the middles of the things standing upright on the ground within a radius (metres) of (x, z) whose look size
+    /// is at least the given one (look/objects.json size_m) - a lying body turns away from them as from water.
+    /// </summary>
+    public Func<double, double, double, double, IReadOnlyList<(double X, double Z)>>? StandingNear { get; init; }
+
     /// <summary>Whether the figures get the ink outline of the quality level (<see cref="QualityPlan.HullOutline"/>; the figure look data can still switch it off).</summary>
     public bool HullOutline { get; init; } = true;
 
