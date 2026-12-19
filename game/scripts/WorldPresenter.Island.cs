@@ -656,6 +656,11 @@ public partial class WorldPresenter
                 var (cx, cz) = ((int)Math.Floor(x / cellM), (int)Math.Floor(z / cellM));
                 return map.Map.Contains(cx, cz) && map.Map.Cell(cx, cz).Water != GlassWorld.Simulation.Map.WaterKind.None;
             },
+            StandingNear = (x, z, radius, minSize) => host.Objects.All // A3128: bushes and trees a lying body keeps clear of
+                .Where(o => Math.Abs(o.Position.X - x) <= radius && Math.Abs(o.Position.Z - z) <= radius
+                    && looks.Knows(o.TypeId) && looks.For(o.TypeId) is { Lies: false } look && look.SizeM >= minSize)
+                .Select(o => (o.Position.X, o.Position.Z))
+                .ToList(),
             HullOutline = quality.HullOutline,
             ReachOf = type => looks.Knows(type) && Enum.TryParse<AnimationMappingReach>(looks.For(type).Reach, ignoreCase: true, out var reach) ? reach : null,
             // Review GW1 #459: a finished plan does not change - its colour is worked out once per type, not every frame.

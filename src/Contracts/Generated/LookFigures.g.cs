@@ -275,6 +275,20 @@ namespace GlassWorld.Contracts
         public double? DryMarginM { get; set; } = default!;
 
         /// <summary>
+        /// A3128 (review GWTL #52216): a lying body keeps this far (metres, scaled with the figure) from the middle of a thing standing upright on the ground (a bush, a tree) - it turns away like from water (dry_turn_steps). Missing = it does not look at things. Placeholder value (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("object_clear_m")]
+        public double? ObjectClearM { get; set; } = default!;
+
+        /// <summary>
+        /// A3128: only upright things whose look size (look/objects.json size_m) is at least this count for object_clear_m - a small find on the ground does not. Placeholder value (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("object_min_size")]
+        public double? ObjectMinSize { get; set; } = default!;
+
+        /// <summary>
         /// The sampled points of the lying body: bones of the figure rig and how thick the body is around them. The ground is read under each of them.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("body_points")]

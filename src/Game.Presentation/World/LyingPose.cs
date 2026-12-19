@@ -47,6 +47,25 @@ public readonly record struct LyingFit(Point3 Up, double HipY);
 public static class LyingPose
 {
     /// <summary>
+    /// A3128 (review GWTL #52216): whether (x, z) lies within <paramref name="clearM"/> of the middle of one of the
+    /// things standing upright near the figure (a bush, a tree) - with water, what a lying body turns away from
+    /// (<see cref="DryTurn"/>), so it does not lie into a bush.
+    /// </summary>
+    public static bool NearStanding(IReadOnlyList<(double X, double Z)> standing, double x, double z, double clearM)
+    {
+        ArgumentNullException.ThrowIfNull(standing);
+        foreach (var (sx, sz) in standing)
+        {
+            if (((sx - x) * (sx - x)) + ((sz - z) * (sz - z)) < clearM * clearM)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// A3117: how far a figure lying down turns (radians, added to its facing) so that its lying body lies on land: 0
     /// when every body point is dry already, else the smallest turn among the data's steps (left before right) with all
     /// points dry, or - if there is none - the one with the fewest points over water. The points are the lying

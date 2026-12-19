@@ -300,7 +300,7 @@ public partial class Main
             taken += await MomentPictureAsync(moment, species, System.FormattableString.Invariant($"species={species} x={at:0.0} z={z:0.0} band={lineup.Single(l => l.Species == species).KeptBy is not null}"), taken + 1);
         }
 
-        _world.LookFrom((row[0].X + row[^1].X) / 2, z, moment.YawDeg ?? 0, Math.Max(moment.DistanceM * 3, (row[^1].X - row[0].X) * 1.2), moment.PitchDeg ?? 25);
+        _world.LookFrom((row[0].X + row[^1].X) / 2, z, moment.YawDeg ?? 0, Math.Max(moment.DistanceM * 3, (row[^1].X - row[0].X) * 1.4), moment.PitchDeg ?? 25);
         await WaitRealAsync(1);
         taken += await MomentPictureAsync(moment, "row", System.FormattableString.Invariant($"species={row.Count}"), taken + 1);
         _world.CreatureLineup(null);
