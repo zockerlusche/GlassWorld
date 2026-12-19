@@ -30,4 +30,12 @@ public sealed class RestingBodyAndGraveTests
             Assert.Contains($"\"key\": \"vocab.object.{id}\"", text, StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    public void TheShippedDeathRuleLaysTheseTypes()
+    {
+        // A3104 part 2: life/death.json names the departed person and the grave of the start catalog.
+        var death = Read<LifeDeath>("life", "death.json");
+        Assert.Equal(("departed", "grave"), (death.BodyType, death.GraveType));
+    }
 }
