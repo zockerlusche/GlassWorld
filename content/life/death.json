@@ -6,5 +6,7 @@
   "remains_actions": { "body": ["wake", "cover", "bury"], "grave": ["set_stone", "visit_grave"] },
   "bury_needs": "pit",
   "bury_reach_m": 2,
-  "body_fades_after_days": 3
+  "body_fades_after_days": 3,
+  "body_type": "departed",
+  "grave_type": "grave"
 }
