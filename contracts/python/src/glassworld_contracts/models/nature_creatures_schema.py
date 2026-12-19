@@ -68,7 +68,7 @@ class CreatureProduct(BaseModel):
     )
     every_hours: int = Field(
         ...,
-        description='At most one product every this many game hours. Placeholder value (TL).',
+        description='At most one product every this many game hours; via self not in a season whose growth group of the type (nature/settings.json types, groups) is 0 - no eggs in winter. Placeholder value (TL).',
         ge=1,
         le=10000,
     )
@@ -87,6 +87,12 @@ class CreatureProduct(BaseModel):
         description='Via an action: only when the one doing it holds a thing with this property (milk: a container); the thing stays in the hand.',
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    lies_hours: int | None = Field(
+        None,
+        description="Via self (review GWTL #51932: the island must not fill up): a laid product nobody has taken goes quietly after this many game hours - no event, no picture; one picked up, held or moved is the inhabitants' and stays. Required for via self. Placeholder value (TL).",
+        ge=1,
+        le=100000,
     )
 
 
