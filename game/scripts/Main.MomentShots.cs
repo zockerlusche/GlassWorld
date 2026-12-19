@@ -322,8 +322,11 @@ public partial class Main
 
         var objects = host.Objects.All.Select(o => o.Position).ToList();
         var unitM = host.Content.WorldGen.Presets[map.Island.PresetId].Grid.HeightUnitMm / 1000.0;
+        // L10829: a place nobody has seen yet lies under the cloud cover (CloudCover) - only revealed cells count, and an
+        // unrevealed one counts as a wall in the line of sight.
+        bool Revealed(int cx, int cz) => host.Exploration is not { } seen || seen.IsRevealed(cx, cz);
         double Height(double atX, double atZ) =>
-            map.CellOf(new GlassWorld.Simulation.Objects.Position(atX, atZ)) is { } c ? map.Map.Cell(c.X, c.Z).Height * unitM : double.MaxValue;
+            map.CellOf(new GlassWorld.Simulation.Objects.Position(atX, atZ)) is { } c && Revealed(c.X, c.Z) ? map.Map.Cell(c.X, c.Z).Height * unitM : double.MaxValue;
 
         // L10827: the row stood behind a dune. The camera looks from the +z side (CameraModel, yaw 0) at up to 30 m;
         // the ground there must stay below a line rising at 20 degrees from the row's ground, so nothing hides it.
@@ -357,7 +360,7 @@ public partial class Main
                     }
 
                     var ground = map.Map.Cell(cell.X, cell.Z);
-                    if (ground.Water != GlassWorld.Simulation.Map.WaterKind.None || ground.WalkCost > 1500)
+                    if (ground.Water != GlassWorld.Simulation.Map.WaterKind.None || ground.WalkCost > 1500 || !Revealed(cell.X, cell.Z))
                     {
                         return false;
                     }
