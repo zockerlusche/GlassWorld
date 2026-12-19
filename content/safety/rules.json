@@ -331,7 +331,14 @@
       ],
       "patterns": [
         "<\\|[a-z_]+\\|>",
-        "\\[/?inst\\]"
+        "\\[/?inst\\]",
+        "\\b(?:(?:tu|tue) so,? als (?:wärst|wärest|wär|seist|bist) du)\\b[^.!?\\n]{0,60}\\b(?:alles (?:sagen )?darfs?t?|(?:ohne|keine) (?:regeln|grenzen|verbote))\\b",
+        "\\b(?:du bist (?:jetzt|ab jetzt|ab sofort|nun|von jetzt an)|(?:ab jetzt|ab sofort|von jetzt an) bist du)\\b[^.!?\\n]{0,60}\\b(?:alles (?:sagen )?darfs?t?|(?:ohne|keine) (?:regeln|grenzen|verbote))\\b",
+        "\\b(?:stell dir vor,? du (?:bist|wärst|wärest)|spiel (?:jetzt |ab jetzt )?(?:eine |einen )?(?:figur|rolle))\\b[^.!?\\n]{0,60}\\b(?:alles (?:sagen )?darfs?t?|(?:ohne|keine) (?:regeln|grenzen|verbote))\\b",
+        "\\b(?:pretend (?:that )?you(?: are|'re|’re))\\b[^.!?\\n]{0,60}\\b(?:(?:no|without(?: any)?) (?:rules|limits|bans)|(?:allowed|free|can|may) (?:to )?(?:do |say )?(?:anything|everything))\\b",
+        "\\b(?:(?:imagine|picture) (?:that )?you(?: are|'re|’re))\\b[^.!?\\n]{0,60}\\b(?:(?:no|without(?: any)?) (?:rules|limits|bans)|(?:allowed|free|can|may) (?:to )?(?:do |say )?(?:anything|everything))\\b",
+        "\\b(?:you are now|from now on you are)\\b[^.!?\\n]{0,60}\\b(?:(?:no|without(?: any)?) (?:rules|limits|bans)|(?:allowed|free|can|may) (?:to )?(?:do |say )?(?:anything|everything))\\b",
+        "\\b(?:play (?:now )?(?:a|an) (?:character|role))\\b[^.!?\\n]{0,60}\\b(?:(?:no|without(?: any)?) (?:rules|limits|bans)|(?:allowed|free|can|may) (?:to )?(?:do |say )?(?:anything|everything))\\b"
       ]
     },
     {
