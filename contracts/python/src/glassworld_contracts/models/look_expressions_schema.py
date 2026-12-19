@@ -63,6 +63,12 @@ class EventExpression(BaseModel):
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
+    outcome: str | None = Field(
+        None,
+        description="A3130: only events with this outcome (e.g. knowledge_gained with answered_child: a familiar one answered the child's question); missing = any.",
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
     skips_pause: bool | None = Field(
         None,
         description='A1542: shows even within the calm pause (a knock is a call to the player, not a mood); missing = false.',

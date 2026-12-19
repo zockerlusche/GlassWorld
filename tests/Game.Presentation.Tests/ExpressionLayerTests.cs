@@ -18,6 +18,18 @@ public sealed class ExpressionLayerTests
     private static ExpressionLayer Layer() => new(Read<LookExpressions>("look", "expressions.json"), Read<LookFigures>("look", "figures.json").Gestures);
 
     [Fact]
+    public void AChildWhoseQuestionAFamiliarOneAnsweredListensCalmly()
+    {
+        // A3130: the core reports the answer as knowledge_gained with outcome answered_child (A1391); only that outcome
+        // shows - knowledge gained by looking or trying stays without a gesture.
+        var layer = Layer();
+        Assert.Null(layer.Event("knowledge_gained", "edible/experienced"));
+        var shown = layer.Event("knowledge_gained", "edible/heard", "answered_child");
+        Assert.Equal(("listen", "smile", "hands_together"), (shown?.Id, shown?.Face, shown?.Gesture?.Id));
+        Assert.InRange(shown!.Seconds ?? 0, 2, 4);
+    }
+
+    [Fact]
     public void AnInventionIsCheeredForAMomentThenACalmPauseFollows()
     {
         var data = Read<LookExpressions>("look", "expressions.json");
