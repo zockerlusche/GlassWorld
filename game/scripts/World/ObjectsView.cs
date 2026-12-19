@@ -43,6 +43,15 @@ public partial class ObjectsView : Node3D
     private readonly Dictionary<string, List<OmniLight3D>> _lights = new(StringComparer.Ordinal);
     private readonly List<(OmniLight3D Light, float Energy, float Flicker, float Hz, float Phase)> _flicker = [];
     private int _maxLights;
+    private LookGiftFall? _giftFall;
+    private readonly Dictionary<string, (MultiMesh Multi, int Index, Transform3D Home)> _placedAt = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, double> _drops = new(StringComparer.Ordinal);
+
+    /// <summary>A3114: the player's "reduce motion" setting, asked when a gift is laid and while it sinks.</summary>
+    public Func<bool> ReduceMotion { get; set; } = () => false;
+
+    /// <summary>Gifts sinking down now (smoke and tests).</summary>
+    public int Falling => _drops.Count;
 
     /// <summary>Lights of glowing objects now (smoke and tests).</summary>
     public int Lights => _flicker.Count;
@@ -81,6 +90,7 @@ public partial class ObjectsView : Node3D
         var view = new ObjectsView { Name = "Objects", _looks = new ObjectLooks(data, colors.Keys.ToHashSet(StringComparer.Ordinal)), _ground = ground, _decor = decor ?? [] };
         view._looks.UseStreamSources(streamSources ?? []);
         view._maxLights = data.MaxLights ?? 8;
+        view._giftFall = data.GiftFall;
         foreach (var look in view._looks.Visuals.Where(v => v.Shape != ObjectLookShape.None))
         {
             (Color First, Color More) Weights(int role)
@@ -280,6 +290,7 @@ public partial class ObjectsView : Node3D
         IReadOnlyCollection<WorldObject> list = _decor.Count == 0 ? core : [.. core, .. _decor];
         var layout = _looks.Layout(list, _ground, type => GD.Print($"OBJECT_LOOK_FALLBACK type={type} (no entry in content/look/objects.json, drawn as the neutral marker)"));
         Drawn = 0;
+        _placedAt.Clear();
         var lightsLeft = _maxLights;
         _flicker.Clear();
         foreach (var (id, layer) in _layers)
@@ -293,7 +304,9 @@ public partial class ObjectsView : Node3D
                 // Turned, sized and (lying objects) tilted to the ground by the Godot-free placement (D576).
                 var (ax, ay, az) = p.Axes();
                 var basis = new Basis(new Vector3((float)ax.X, (float)ax.Y, (float)ax.Z), new Vector3((float)ay.X, (float)ay.Y, (float)ay.Z), new Vector3((float)az.X, (float)az.Y, (float)az.Z));
-                multi.SetInstanceTransform(i, new Transform3D(basis, new Vector3((float)p.X, (float)p.Y, (float)p.Z)));
+                var rest = new Transform3D(basis, new Vector3((float)p.X, (float)p.Y, (float)p.Z));
+                multi.SetInstanceTransform(i, rest);
+                _placedAt[p.ObjectId] = (multi, i, rest); // A3114: where a gift that sinks down is drawn
             }
 
             if (_crowns.TryGetValue(id, out var crown))
@@ -311,7 +324,61 @@ public partial class ObjectsView : Node3D
             Drawn += placed.Count;
         }
 
+        Fall(); // a redraw puts a sinking gift back to its place; it goes on from where it is now
         return true;
+    }
+
+    /// <summary>
+    /// A3114 (B2502, TH145): the gift the player just laid sinks gently from the sky to its place - the core has it
+    /// there already, only the picture comes down (GiftFall). With "reduce motion" or no data it simply appears.
+    /// </summary>
+    /// <param name="objectId">The gift's object id (the target of the core's gift_placed event).</param>
+    public void Drop(string objectId)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(objectId);
+        if (GiftFall.Done(_giftFall, 0, ReduceMotion()))
+        {
+            return;
+        }
+
+        _drops[objectId] = Now;
+        Fall(); // at once, so the gift is never seen on the ground first
+    }
+
+    private static double Now => Time.GetTicksMsec() / 1000.0;
+
+    /// <summary>Draws every sinking gift at its height now; a finished one is put at its place and let go.</summary>
+    private void Fall()
+    {
+        if (_drops.Count == 0)
+        {
+            return;
+        }
+
+        var now = Now;
+        var reduce = ReduceMotion();
+        List<string>? done = null;
+        foreach (var (id, start) in _drops)
+        {
+            var elapsed = now - start;
+            var over = GiftFall.Done(_giftFall, elapsed, reduce);
+            if (_placedAt.TryGetValue(id, out var at) && at.Index < at.Multi.InstanceCount)
+            {
+                var lifted = at.Home;
+                lifted.Origin += Vector3.Up * (float)GiftFall.Lift(_giftFall, elapsed, reduce);
+                at.Multi.SetInstanceTransform(at.Index, lifted);
+            }
+
+            if (over)
+            {
+                (done ??= []).Add(id);
+            }
+        }
+
+        foreach (var id in done ?? [])
+        {
+            _drops.Remove(id);
+        }
     }
 
     /// <summary>
@@ -426,6 +493,7 @@ public partial class ObjectsView : Node3D
     /// <inheritdoc/>
     public override void _Process(double delta)
     {
+        Fall();
         if (_flicker.Count == 0)
         {
             return;
