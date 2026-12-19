@@ -132,6 +132,10 @@ class ConversationResponse(BaseModel):
         max_length=280,
     )
     meta: common_schema.ResponseMeta
+    player_name: common_schema.ProperName | None = Field(
+        None,
+        description='A2816 (B2535): a name the inhabitant gives the player - only while it has none for it (relation_to_player.called absent); one word in Latin letters. The core checks the content guard and the name form and keeps the first name; later ones are ignored. Absent or null otherwise.',
+    )
     voice: VoiceClass | None = Field(
         None,
         description="What the player's text IS (A1538, B6 R21, D891): naming a thing in sight or praise, from the vocabulary voice_kind. Only when the inhabitant understood (outcome reply or gesture) and the service's checks passed: a named type is one the speaker sees, the word stands in the player's text and passes the content guard. Never what follows - the core decides the effect from its data. Absent or null otherwise, and from an older service.",

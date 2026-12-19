@@ -2799,6 +2799,22 @@
       "text": "Found a calling"
     },
     {
+      "key": "vocab.event.player_named",
+      "text": "Gave the player a name"
+    },
+    {
+      "key": "vocab.event.player_name_learned",
+      "text": "Heard the player's name"
+    },
+    {
+      "key": "vocab.event.player_name_retold",
+      "text": "Was told the player's name"
+    },
+    {
+      "key": "vocab.event.player_noticed",
+      "text": "Noticed the player"
+    },
+    {
       "key": "vocab.event.voice_spoke",
       "text": "The voice spoke"
     },
