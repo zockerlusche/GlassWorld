@@ -657,7 +657,9 @@ public partial class FigureView : Node3D
             {
                 // A3117: once, as it rolls down - turn (eased) so the lying body lies on land, not over a stream or the sea.
                 _dryChecked = true;
-                var dryTurn = LyingPose.DryTurn(_bodyPoints, x + spot.X, z + spot.Z, wet, lying.DryTurnSteps ?? 0, (lying.DryMarginM ?? 0) * _scale);
+                // About the figure's own spot, as Face turns it (review GWTL #51917): the hip spot turns along.
+                var aroundSpot = _bodyPoints.Select(b => b with { X = b.X + spot.X, Z = b.Z + spot.Z }).ToList();
+                var dryTurn = LyingPose.DryTurn(aroundSpot, x, z, wet, lying.DryTurnSteps ?? 0, (lying.DryMarginM ?? 0) * _scale);
                 if (dryTurn != 0)
                 {
                     _motion.Face(_motion.Yaw + dryTurn);
