@@ -48,6 +48,16 @@ public sealed class ChildNamingTests
         Assert.Equal("proper_name", e.Causes.Check);
     }
 
+    [Fact]
+    public void WhatALivingOneCallsThePlayerIsNoChildsName()
+    {
+        var (host, _, a, b, child) = Family();
+        b.PlayerCalled = "Stimme";
+
+        Assert.Null(host.Family!.NameChild(host.World, a, child, "Stimme", "r-1", _ => true));
+        Assert.Null(child.Name);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

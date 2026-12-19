@@ -520,7 +520,8 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
 
     /// <summary>
     /// A1391 PR3 (B9 R11): a parent's choice to name its child, with the decider's proposed name. The core's final check: a
-    /// proper name in the shape of the name data, passing the guard (B3096), not the name of a living inhabitant. Passed:
+    /// proper name in the shape of the name data, passing the guard (B3096), not the name of a living inhabitant nor what a
+    /// living one calls the player (review GWTL #51983, the other way round of TakePlayerName). Passed:
     /// the child has it, both parents know it, the event named (its causes: the request, the check). Refused: null - the
     /// child stays unnamed and may be named later.
     /// </summary>
@@ -531,7 +532,8 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         ArgumentNullException.ThrowIfNull(child);
         ArgumentNullException.ThrowIfNull(guardAllows);
         if (proposed?.Trim() is not { Length: > 0 } name || !Content.ContentSet.IsProperName(name) || !guardAllows(name)
-            || _inhabitants.All.Any(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase)))
+            || _inhabitants.All.Any(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(i.PlayerCalled, name, StringComparison.OrdinalIgnoreCase)))
         {
             return null;
         }
