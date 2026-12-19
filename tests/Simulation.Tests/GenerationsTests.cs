@@ -90,6 +90,37 @@ public sealed class GenerationsTests
     }
 
     [Fact]
+    public void AThirstyParentDrinksBeforeTeaching()
+    {
+        // Review GWTL #52079 (A3121: a 52 h thirst): teach weighs at most 0.12 x 1.4 x 1.5 - below a pressing need.
+        var (host, child, parent) = World();
+        var brain = host.Content.Brain;
+        var scratch = new UtilityBrain.Scratch
+        {
+            HasToPass = (teller, listener, action) => InhabitantsSystem.PassableBelief(host.Content.Knowledge!, teller, listener, action) is not null,
+        };
+        parent.LifeStage = "elder";
+        parent.Relationships.Set(child.Id, parent.Relationships.Get(child.Id, default) with { Affection = 1.0 });
+        parent.Beliefs.Set("sandstone", "scratchable", true, 0.9); // something to pass on
+        parent.Beliefs.Set("spring_water", "drinkable", true, 0.9);
+        parent.Needs["thirst"] = 0.1;
+        var water = host.Objects.Spawn("spring_water", new Position(parent.Position.X + 2, parent.Position.Z));
+
+        var options = brain.Candidates(parent, [water], new HashSet<string>(StringComparer.Ordinal), null, [child, parent], scratch).ToList();
+        Assert.Contains(options, o => o.Action == "teach" && o.TargetId == child.Id); // offered - and outweighed
+        var best = 0;
+        for (var i = 1; i < options.Count; i++)
+        {
+            if (UtilityBrain.Compare(options[i], i, options[best], best) < 0)
+            {
+                best = i;
+            }
+        }
+
+        Assert.Equal(("drink", water.Id), (options[best].Action, options[best].TargetId));
+    }
+
+    [Fact]
     public void TheCensusCountsLivingKnowledgeWhatWasPassedOnWronglyTheDepthAndWhatDiedWithTheLastWhoKnew()
     {
         var (host, child, parent) = World();
