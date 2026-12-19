@@ -253,6 +253,7 @@ public partial class Main
             ("ui_ausgeblendet", normal with { HideUi = true }),
             ("hoher_kontrast", normal with { HighContrast = true }),
             ("ui_gross_150", normal with { UiScale = 1.5, TextScale = 1.5 }),
+            ("ui_gross_200", normal with { UiScale = 2.0, TextScale = 2.0 }), // A3135: the largest size (B2513, ui tokens max)
             ("ui_klein_075", normal with { UiScale = 0.75, TextScale = 0.75 }),
         })
         {
