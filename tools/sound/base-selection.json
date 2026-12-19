@@ -1402,6 +1402,431 @@
         "storm",
         "wind"
       ]
+    },
+    {
+      "id": "action.wash",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/wash_v1.wav",
+          "origin": "moss",
+          "prompt": "Splashing water onto hands and face from a small clear pool, close, gentle, no voices, no music.",
+          "seed": 13
+        }
+      ],
+      "sound_words": [
+        "wash"
+      ],
+      "context_words": [
+        "wash"
+      ]
+    },
+    {
+      "id": "action.court",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/court_v4.wav",
+          "origin": "moss",
+          "prompt": "Two people stepping close together on grass, soft footsteps and a cloth rustle, calm, no voices, no music.",
+          "seed": 52
+        }
+      ],
+      "sound_words": [
+        "court"
+      ],
+      "context_words": [
+        "court"
+      ]
+    },
+    {
+      "id": "action.propose_partnership",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/propose_partnership_v3.wav",
+          "origin": "moss",
+          "prompt": "A small wooden token placed gently into an open hand, soft cloth rustle, close, calm, no voices, no music.",
+          "seed": 39
+        }
+      ],
+      "sound_words": [
+        "propose"
+      ],
+      "context_words": [
+        "propose",
+        "partnership"
+      ]
+    },
+    {
+      "id": "action.end_partnership",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/end_partnership_v4.wav",
+          "origin": "moss",
+          "prompt": "Slow soft footsteps walking away on grass, calm, no voices, no music.",
+          "seed": 52
+        }
+      ],
+      "sound_words": [
+        "parting"
+      ],
+      "context_words": [
+        "end",
+        "partnership"
+      ]
+    },
+    {
+      "id": "action.wish_child",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/wish_child_v4.wav",
+          "origin": "moss",
+          "prompt": "Two people sitting down close together on soft grass, gentle cloth rustle, calm, no voices, no music.",
+          "seed": 52
+        }
+      ],
+      "sound_words": [
+        "wish"
+      ],
+      "context_words": [
+        "wish",
+        "child"
+      ]
+    },
+    {
+      "id": "action.care",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/care_v4.wav",
+          "origin": "moss",
+          "prompt": "Gentle slow patting on a soft woollen blanket, close, calm, no voices, no music.",
+          "seed": 52
+        }
+      ],
+      "sound_words": [
+        "care"
+      ],
+      "context_words": [
+        "care"
+      ]
+    },
+    {
+      "id": "action.play",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/play_v3.wav",
+          "origin": "moss",
+          "prompt": "Light quick footsteps running and hopping on grass, playful, close, no voices, no music.",
+          "seed": 37
+        }
+      ],
+      "sound_words": [
+        "play"
+      ],
+      "context_words": [
+        "play"
+      ]
+    },
+    {
+      "id": "action.carve",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/carve_v1.wav",
+          "origin": "moss",
+          "prompt": "A small stone blade scraping and carving soft wood, close, calm, no voices, no music.",
+          "seed": 13
+        }
+      ],
+      "sound_words": [
+        "carve"
+      ],
+      "context_words": [
+        "carve"
+      ]
+    },
+    {
+      "id": "action.sing",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/sing_v3.wav",
+          "origin": "moss",
+          "prompt": "A soft wordless humming melody of one calm voice, rising and falling, no words, no instruments.",
+          "seed": 37
+        }
+      ],
+      "sound_words": [
+        "sing"
+      ],
+      "context_words": [
+        "sing"
+      ]
+    },
+    {
+      "id": "action.paint",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/paint_v3.wav",
+          "origin": "moss",
+          "prompt": "A soft brush stroking colour onto a smooth stone, close, quiet, no voices, no music.",
+          "seed": 39
+        }
+      ],
+      "sound_words": [
+        "paint"
+      ],
+      "context_words": [
+        "paint"
+      ]
+    },
+    {
+      "id": "action.dance",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/dance_v2.wav",
+          "origin": "moss",
+          "prompt": "Rhythmic soft footsteps dancing on packed earth in a slow repeated pattern, gentle, no voices, no music.",
+          "seed": 23
+        }
+      ],
+      "sound_words": [
+        "dance"
+      ],
+      "context_words": [
+        "dance"
+      ]
+    },
+    {
+      "id": "action.quarrel",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/quarrel_v4.wav",
+          "origin": "moss",
+          "prompt": "A dry stick snapped in two, then quick footsteps on dry ground, short, not loud, no voices, no music.",
+          "seed": 52
+        }
+      ],
+      "sound_words": [
+        "quarrel"
+      ],
+      "context_words": [
+        "quarrel"
+      ]
+    },
+    {
+      "id": "action.apologize",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/apologize_v3.wav",
+          "origin": "moss",
+          "prompt": "A small gift placed softly on the ground, gentle cloth rustle, close, calm, no voices, no music.",
+          "seed": 39
+        }
+      ],
+      "sound_words": [
+        "apologize"
+      ],
+      "context_words": [
+        "apologize"
+      ]
+    },
+    {
+      "id": "action.reconcile",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/reconcile_v3.wav",
+          "origin": "moss",
+          "prompt": "Two people embracing, soft cloth rustle, close, calm, no voices, no music.",
+          "seed": 39
+        }
+      ],
+      "sound_words": [
+        "reconcile"
+      ],
+      "context_words": [
+        "reconcile"
+      ]
+    },
+    {
+      "id": "action.gossip",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/gossip_v4.wav",
+          "origin": "moss",
+          "prompt": "Leaves rustling softly while two people lean together, close, calm, no words, no voices, no music.",
+          "seed": 52
+        }
+      ],
+      "sound_words": [
+        "gossip"
+      ],
+      "context_words": [
+        "gossip"
+      ]
+    },
+    {
+      "id": "action.cover",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/cover_v4.wav",
+          "origin": "moss",
+          "prompt": "A large soft blanket of leaves laid gently over something, slow rustle, close, calm, no voices, no music.",
+          "seed": 52
+        }
+      ],
+      "sound_words": [
+        "cover"
+      ],
+      "context_words": [
+        "cover"
+      ]
+    },
+    {
+      "id": "action.bury",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/bury_v4.wav",
+          "origin": "moss",
+          "prompt": "Soft handfuls of earth placed gently onto the ground, slow, muffled, calm, no voices, no music.",
+          "seed": 52
+        }
+      ],
+      "sound_words": [
+        "bury"
+      ],
+      "context_words": [
+        "bury"
+      ]
+    },
+    {
+      "id": "action.set_stone",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/set_stone_v3.wav",
+          "origin": "moss",
+          "prompt": "A heavy stone set down gently upright into soft earth, a low dull thud, close, calm, no voices, no music.",
+          "seed": 39
+        }
+      ],
+      "sound_words": [
+        "gravestone"
+      ],
+      "context_words": [
+        "set",
+        "stone"
+      ]
+    },
+    {
+      "id": "action.name_person",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/name_person_v3.wav",
+          "origin": "moss",
+          "prompt": "A small wooden chime tapped once softly, close, calm, no voices, no music.",
+          "seed": 37
+        }
+      ],
+      "sound_words": [
+        "naming"
+      ],
+      "context_words": [
+        "name",
+        "person"
+      ]
+    },
+    {
+      "id": "action.perform_custom",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/perform_custom_v4.wav",
+          "origin": "moss",
+          "prompt": "Three soft knocks of wooden sticks in a slow steady pattern, outdoors, calm, no voices, no music.",
+          "seed": 52
+        }
+      ],
+      "sound_words": [
+        "custom"
+      ],
+      "context_words": [
+        "perform",
+        "custom"
+      ]
+    },
+    {
+      "id": "action.found_settlement",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/found_settlement_v4.wav",
+          "origin": "moss",
+          "prompt": "A wooden post driven into the ground with a few soft knocks, outdoors, calm, no voices, no music.",
+          "seed": 52
+        }
+      ],
+      "sound_words": [
+        "settlement"
+      ],
+      "context_words": [
+        "found",
+        "settlement"
+      ]
+    },
+    {
+      "id": "action.sail",
+      "kind": "one_shot",
+      "origin": "moss",
+      "inputs": [
+        {
+          "file": "runde10b-moss/raw/sail_v2.wav",
+          "origin": "moss",
+          "prompt": "Water lapping against a small wooden boat, a soft creak of wood, calm, no voices, no music.",
+          "seed": 23
+        }
+      ],
+      "sound_words": [
+        "sail"
+      ],
+      "context_words": [
+        "sail"
+      ]
     }
   ],
   "fallback_min_score": 2

@@ -211,6 +211,12 @@
           "loss_per_day_permille": 40
         }
       ]
-    }
+    },
+    {"id": "chicken", "groups": ["nesting"], "biomes": ["meadow", "field"], "cap_per_biome": 12, "start_permille": 500, "growth_per_day_permille": 20, "even_out_per_day_permille": 20, "seasons": [{"season": "spring", "permille": 1500}, {"season": "summer", "permille": 1000}, {"season": "autumn", "permille": 700}, {"season": "winter", "permille": 300, "loss_per_day_permille": 10}]},
+    {"id": "goat", "groups": ["grazing"], "biomes": ["meadow", "rocks_hills"], "cap_per_biome": 8, "start_permille": 500, "growth_per_day_permille": 20, "even_out_per_day_permille": 20, "seasons": [{"season": "spring", "permille": 1500}, {"season": "summer", "permille": 1000}, {"season": "autumn", "permille": 700}, {"season": "winter", "permille": 300, "loss_per_day_permille": 10}]},
+    {"id": "sheep", "groups": ["moult", "grazing"], "biomes": ["meadow", "field"], "cap_per_biome": 10, "start_permille": 500, "growth_per_day_permille": 20, "even_out_per_day_permille": 20, "seasons": [{"season": "spring", "permille": 1500}, {"season": "summer", "permille": 1000}, {"season": "autumn", "permille": 700}, {"season": "winter", "permille": 300, "loss_per_day_permille": 10}]},
+    {"id": "pig", "groups": ["grazing"], "biomes": ["forest", "meadow"], "cap_per_biome": 6, "start_permille": 500, "growth_per_day_permille": 20, "even_out_per_day_permille": 20, "seasons": [{"season": "spring", "permille": 1500}, {"season": "summer", "permille": 1000}, {"season": "autumn", "permille": 700}, {"season": "winter", "permille": 300, "loss_per_day_permille": 10}]},
+    {"id": "cow", "groups": ["grazing"], "biomes": ["meadow", "field"], "cap_per_biome": 4, "start_permille": 500, "growth_per_day_permille": 20, "even_out_per_day_permille": 20, "seasons": [{"season": "spring", "permille": 1500}, {"season": "summer", "permille": 1000}, {"season": "autumn", "permille": 700}, {"season": "winter", "permille": 300, "loss_per_day_permille": 10}]},
+    {"id": "horse", "groups": ["grazing"], "biomes": ["meadow", "field"], "cap_per_biome": 4, "start_permille": 500, "growth_per_day_permille": 20, "even_out_per_day_permille": 20, "seasons": [{"season": "spring", "permille": 1500}, {"season": "summer", "permille": 1000}, {"season": "autumn", "permille": 700}, {"season": "winter", "permille": 300, "loss_per_day_permille": 10}]}
   ]
 }

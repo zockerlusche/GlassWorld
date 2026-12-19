@@ -66,10 +66,11 @@
       "required": ["type", "every_hours", "via"],
       "properties": {
         "type": { "description": "Object type of the product (content/objects).", "$ref": "common.schema.json#/$defs/VocabId" },
-        "every_hours": { "description": "At most one product every this many game hours. Placeholder value (TL).", "type": "integer", "minimum": 1, "maximum": 10000 },
+        "every_hours": { "description": "At most one product every this many game hours; via self not in a season whose growth group of the type (nature/settings.json types, groups) is 0 - no eggs in winter. Placeholder value (TL).", "type": "integer", "minimum": 1, "maximum": 10000 },
         "via": { "description": "'self' (the animal lays it beside itself) or the id of an action with target creature (someone has to do it at the animal; it appears beside that inhabitant).", "$ref": "common.schema.json#/$defs/VocabId" },
         "tame_only": { "description": "Only when the species is tame for the one doing the action (or, via self, only a kept animal lays it). Absent = false.", "type": "boolean" },
-        "needs_held": { "description": "Via an action: only when the one doing it holds a thing with this property (milk: a container); the thing stays in the hand.", "$ref": "common.schema.json#/$defs/VocabId" }
+        "needs_held": { "description": "Via an action: only when the one doing it holds a thing with this property (milk: a container); the thing stays in the hand.", "$ref": "common.schema.json#/$defs/VocabId" },
+        "lies_hours": { "description": "Via self (review GWTL #51932: the island must not fill up): a laid product nobody has taken goes quietly after this many game hours - no event, no picture; one picked up, held or moved is the inhabitants' and stays. Required for via self. Placeholder value (TL).", "type": "integer", "minimum": 1, "maximum": 100000 }
       }
     },
     "CreatureSpecies": {

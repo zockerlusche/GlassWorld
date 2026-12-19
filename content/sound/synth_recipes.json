@@ -1442,6 +1442,1002 @@
       "variants": 3,
       "pitch_variation": 0.04,
       "gain_variation": 0.08
+    },
+    {
+      "id": "action.apologize",
+      "bus": "effects",
+      "duration_s": 0.4,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "triangle",
+          "start_hz": 330,
+          "end_hz": 392,
+          "gain": 0.25,
+          "attack_s": 0.03,
+          "decay_s": 0.1,
+          "sustain": 0.4,
+          "release_s": 0.15,
+          "lowpass_hz": null,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 4,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.1
+    },
+    {
+      "id": "action.bury",
+      "bus": "effects",
+      "duration_s": 1.4,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.5,
+          "attack_s": 0.01,
+          "decay_s": 0.16,
+          "sustain": 0.0,
+          "release_s": 0.05,
+          "lowpass_hz": 500,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "sine",
+          "start_hz": 90,
+          "end_hz": 70,
+          "gain": 0.15,
+          "attack_s": 0.005,
+          "decay_s": 0.12,
+          "sustain": 0.0,
+          "release_s": 0.05,
+          "lowpass_hz": null,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.45,
+          "attack_s": 0.01,
+          "decay_s": 0.16,
+          "sustain": 0.0,
+          "release_s": 0.05,
+          "lowpass_hz": 480,
+          "offset_s": 0.48,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.4,
+          "attack_s": 0.01,
+          "decay_s": 0.18,
+          "sustain": 0.0,
+          "release_s": 0.05,
+          "lowpass_hz": 450,
+          "offset_s": 0.96,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 3,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.08
+    },
+    {
+      "id": "action.care",
+      "bus": "effects",
+      "duration_s": 0.8,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "sine",
+          "start_hz": 180,
+          "end_hz": 120,
+          "gain": 0.5,
+          "attack_s": 0.004,
+          "decay_s": 0.12,
+          "sustain": 0.0,
+          "release_s": 0.05,
+          "lowpass_hz": null,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.15,
+          "attack_s": 0.002,
+          "decay_s": 0.06,
+          "sustain": 0.0,
+          "release_s": 0.03,
+          "lowpass_hz": 600,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "sine",
+          "start_hz": 170,
+          "end_hz": 115,
+          "gain": 0.4,
+          "attack_s": 0.004,
+          "decay_s": 0.12,
+          "sustain": 0.0,
+          "release_s": 0.05,
+          "lowpass_hz": null,
+          "offset_s": 0.35,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.12,
+          "attack_s": 0.002,
+          "decay_s": 0.06,
+          "sustain": 0.0,
+          "release_s": 0.03,
+          "lowpass_hz": 600,
+          "offset_s": 0.35,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 4,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.08
+    },
+    {
+      "id": "action.carve",
+      "bus": "effects",
+      "duration_s": 1.2,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.35,
+          "attack_s": 0.05,
+          "decay_s": 0.18,
+          "sustain": 0.0,
+          "release_s": 0.05,
+          "lowpass_hz": 3000,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "saw",
+          "start_hz": 220,
+          "end_hz": 200,
+          "gain": 0.04,
+          "attack_s": 0.05,
+          "decay_s": 0.15,
+          "sustain": 0.0,
+          "release_s": 0.05,
+          "lowpass_hz": 1200,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.35,
+          "attack_s": 0.05,
+          "decay_s": 0.18,
+          "sustain": 0.0,
+          "release_s": 0.05,
+          "lowpass_hz": 2800,
+          "offset_s": 0.4,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "saw",
+          "start_hz": 210,
+          "end_hz": 190,
+          "gain": 0.04,
+          "attack_s": 0.05,
+          "decay_s": 0.15,
+          "sustain": 0.0,
+          "release_s": 0.05,
+          "lowpass_hz": 1200,
+          "offset_s": 0.4,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.3,
+          "attack_s": 0.05,
+          "decay_s": 0.2,
+          "sustain": 0.0,
+          "release_s": 0.05,
+          "lowpass_hz": 2600,
+          "offset_s": 0.8,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 4,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.08
+    },
+    {
+      "id": "action.court",
+      "bus": "effects",
+      "duration_s": 0.4,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "triangle",
+          "start_hz": 330,
+          "end_hz": 392,
+          "gain": 0.25,
+          "attack_s": 0.03,
+          "decay_s": 0.1,
+          "sustain": 0.4,
+          "release_s": 0.15,
+          "lowpass_hz": null,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 4,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.1
+    },
+    {
+      "id": "action.cover",
+      "bus": "effects",
+      "duration_s": 1.2,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.4,
+          "attack_s": 0.35,
+          "decay_s": 0.5,
+          "sustain": 0.0,
+          "release_s": 0.2,
+          "lowpass_hz": 1400,
+          "offset_s": 0.0,
+          "tremolo_hz": 9
+        },
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.12,
+          "attack_s": 0.3,
+          "decay_s": 0.4,
+          "sustain": 0.0,
+          "release_s": 0.2,
+          "lowpass_hz": 3000,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 3,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.08
+    },
+    {
+      "id": "action.dance",
+      "bus": "effects",
+      "duration_s": 1.6,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "sine",
+          "start_hz": 110,
+          "end_hz": 70,
+          "gain": 0.5,
+          "attack_s": 0.003,
+          "decay_s": 0.12,
+          "sustain": 0.0,
+          "release_s": 0.04,
+          "lowpass_hz": null,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "sine",
+          "start_hz": 110,
+          "end_hz": 70,
+          "gain": 0.4,
+          "attack_s": 0.003,
+          "decay_s": 0.12,
+          "sustain": 0.0,
+          "release_s": 0.04,
+          "lowpass_hz": null,
+          "offset_s": 0.4,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "sine",
+          "start_hz": 110,
+          "end_hz": 70,
+          "gain": 0.5,
+          "attack_s": 0.003,
+          "decay_s": 0.12,
+          "sustain": 0.0,
+          "release_s": 0.04,
+          "lowpass_hz": null,
+          "offset_s": 0.8,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "sine",
+          "start_hz": 110,
+          "end_hz": 70,
+          "gain": 0.4,
+          "attack_s": 0.003,
+          "decay_s": 0.12,
+          "sustain": 0.0,
+          "release_s": 0.04,
+          "lowpass_hz": null,
+          "offset_s": 1.2,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.08,
+          "attack_s": 0.01,
+          "decay_s": 0.05,
+          "sustain": 0.0,
+          "release_s": 0.02,
+          "lowpass_hz": 6000,
+          "offset_s": 0.2,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.08,
+          "attack_s": 0.01,
+          "decay_s": 0.05,
+          "sustain": 0.0,
+          "release_s": 0.02,
+          "lowpass_hz": 6000,
+          "offset_s": 1.0,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 4,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.08
+    },
+    {
+      "id": "action.end_partnership",
+      "bus": "effects",
+      "duration_s": 0.4,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "triangle",
+          "start_hz": 330,
+          "end_hz": 392,
+          "gain": 0.25,
+          "attack_s": 0.03,
+          "decay_s": 0.1,
+          "sustain": 0.4,
+          "release_s": 0.15,
+          "lowpass_hz": null,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 4,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.1
+    },
+    {
+      "id": "action.found_settlement",
+      "bus": "effects",
+      "duration_s": 0.5,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "sine",
+          "start_hz": 140,
+          "end_hz": 70,
+          "gain": 0.6,
+          "attack_s": 0.002,
+          "decay_s": 0.18,
+          "sustain": 0.0,
+          "release_s": 0.08,
+          "lowpass_hz": null,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.35,
+          "attack_s": 0.002,
+          "decay_s": 0.08,
+          "sustain": 0.0,
+          "release_s": 0.05,
+          "lowpass_hz": 900,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "sine",
+          "start_hz": 120,
+          "end_hz": 60,
+          "gain": 0.3,
+          "attack_s": 0.002,
+          "decay_s": 0.12,
+          "sustain": 0.0,
+          "release_s": 0.06,
+          "lowpass_hz": null,
+          "offset_s": 0.22,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 4,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.1
+    },
+    {
+      "id": "action.gossip",
+      "bus": "effects",
+      "duration_s": 0.4,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "triangle",
+          "start_hz": 330,
+          "end_hz": 392,
+          "gain": 0.25,
+          "attack_s": 0.03,
+          "decay_s": 0.1,
+          "sustain": 0.4,
+          "release_s": 0.15,
+          "lowpass_hz": null,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 4,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.1
+    },
+    {
+      "id": "action.name_person",
+      "bus": "effects",
+      "duration_s": 0.4,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "triangle",
+          "start_hz": 330,
+          "end_hz": 392,
+          "gain": 0.25,
+          "attack_s": 0.03,
+          "decay_s": 0.1,
+          "sustain": 0.4,
+          "release_s": 0.15,
+          "lowpass_hz": null,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 4,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.1
+    },
+    {
+      "id": "action.paint",
+      "bus": "effects",
+      "duration_s": 1.0,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.25,
+          "attack_s": 0.12,
+          "decay_s": 0.2,
+          "sustain": 0.0,
+          "release_s": 0.05,
+          "lowpass_hz": 5000,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.2,
+          "attack_s": 0.12,
+          "decay_s": 0.22,
+          "sustain": 0.0,
+          "release_s": 0.05,
+          "lowpass_hz": 4500,
+          "offset_s": 0.45,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 4,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.08
+    },
+    {
+      "id": "action.perform_custom",
+      "bus": "effects",
+      "duration_s": 1.2,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "triangle",
+          "start_hz": 700,
+          "end_hz": 680,
+          "gain": 0.3,
+          "attack_s": 0.002,
+          "decay_s": 0.05,
+          "sustain": 0.0,
+          "release_s": 0.02,
+          "lowpass_hz": null,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.1,
+          "attack_s": 0.001,
+          "decay_s": 0.02,
+          "sustain": 0.0,
+          "release_s": 0.01,
+          "lowpass_hz": 3000,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "triangle",
+          "start_hz": 700,
+          "end_hz": 680,
+          "gain": 0.3,
+          "attack_s": 0.002,
+          "decay_s": 0.05,
+          "sustain": 0.0,
+          "release_s": 0.02,
+          "lowpass_hz": null,
+          "offset_s": 0.3,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.1,
+          "attack_s": 0.001,
+          "decay_s": 0.02,
+          "sustain": 0.0,
+          "release_s": 0.01,
+          "lowpass_hz": 3000,
+          "offset_s": 0.3,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "triangle",
+          "start_hz": 590,
+          "end_hz": 570,
+          "gain": 0.35,
+          "attack_s": 0.002,
+          "decay_s": 0.08,
+          "sustain": 0.0,
+          "release_s": 0.03,
+          "lowpass_hz": null,
+          "offset_s": 0.75,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.1,
+          "attack_s": 0.001,
+          "decay_s": 0.02,
+          "sustain": 0.0,
+          "release_s": 0.01,
+          "lowpass_hz": 3000,
+          "offset_s": 0.75,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 3,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.08
+    },
+    {
+      "id": "action.play",
+      "bus": "effects",
+      "duration_s": 0.9,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "triangle",
+          "start_hz": 520,
+          "end_hz": 500,
+          "gain": 0.3,
+          "attack_s": 0.002,
+          "decay_s": 0.08,
+          "sustain": 0.0,
+          "release_s": 0.03,
+          "lowpass_hz": null,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "triangle",
+          "start_hz": 660,
+          "end_hz": 640,
+          "gain": 0.3,
+          "attack_s": 0.002,
+          "decay_s": 0.08,
+          "sustain": 0.0,
+          "release_s": 0.03,
+          "lowpass_hz": null,
+          "offset_s": 0.22,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "triangle",
+          "start_hz": 780,
+          "end_hz": 760,
+          "gain": 0.3,
+          "attack_s": 0.002,
+          "decay_s": 0.1,
+          "sustain": 0.0,
+          "release_s": 0.03,
+          "lowpass_hz": null,
+          "offset_s": 0.44,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.06,
+          "attack_s": 0.002,
+          "decay_s": 0.03,
+          "sustain": 0.0,
+          "release_s": 0.02,
+          "lowpass_hz": 5000,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 4,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.08
+    },
+    {
+      "id": "action.propose_partnership",
+      "bus": "effects",
+      "duration_s": 0.4,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "triangle",
+          "start_hz": 330,
+          "end_hz": 392,
+          "gain": 0.25,
+          "attack_s": 0.03,
+          "decay_s": 0.1,
+          "sustain": 0.4,
+          "release_s": 0.15,
+          "lowpass_hz": null,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 4,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.1
+    },
+    {
+      "id": "action.quarrel",
+      "bus": "effects",
+      "duration_s": 0.4,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "triangle",
+          "start_hz": 330,
+          "end_hz": 392,
+          "gain": 0.25,
+          "attack_s": 0.03,
+          "decay_s": 0.1,
+          "sustain": 0.4,
+          "release_s": 0.15,
+          "lowpass_hz": null,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 4,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.1
+    },
+    {
+      "id": "action.reconcile",
+      "bus": "effects",
+      "duration_s": 0.4,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "triangle",
+          "start_hz": 330,
+          "end_hz": 392,
+          "gain": 0.25,
+          "attack_s": 0.03,
+          "decay_s": 0.1,
+          "sustain": 0.4,
+          "release_s": 0.15,
+          "lowpass_hz": null,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 4,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.1
+    },
+    {
+      "id": "action.sail",
+      "bus": "effects",
+      "duration_s": 2.0,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.4,
+          "attack_s": 0.6,
+          "decay_s": 0.6,
+          "sustain": 0.3,
+          "release_s": 0.6,
+          "lowpass_hz": 700,
+          "offset_s": 0.0,
+          "tremolo_hz": 1.2
+        },
+        {
+          "wave": "saw",
+          "start_hz": 140,
+          "end_hz": 150,
+          "gain": 0.03,
+          "attack_s": 0.2,
+          "decay_s": 0.3,
+          "sustain": 0.0,
+          "release_s": 0.1,
+          "lowpass_hz": 400,
+          "offset_s": 0.8,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 3,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.08
+    },
+    {
+      "id": "action.set_stone",
+      "bus": "effects",
+      "duration_s": 0.7,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "sine",
+          "start_hz": 160,
+          "end_hz": 110,
+          "gain": 0.5,
+          "attack_s": 0.003,
+          "decay_s": 0.2,
+          "sustain": 0.0,
+          "release_s": 0.05,
+          "lowpass_hz": null,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.25,
+          "attack_s": 0.002,
+          "decay_s": 0.05,
+          "sustain": 0.0,
+          "release_s": 0.03,
+          "lowpass_hz": 1800,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "sine",
+          "start_hz": 900,
+          "end_hz": 880,
+          "gain": 0.05,
+          "attack_s": 0.002,
+          "decay_s": 0.06,
+          "sustain": 0.0,
+          "release_s": 0.02,
+          "lowpass_hz": null,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 3,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.08
+    },
+    {
+      "id": "action.sing",
+      "bus": "voices",
+      "duration_s": 2.4,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "sine",
+          "start_hz": 220,
+          "end_hz": 330,
+          "gain": 0.4,
+          "attack_s": 0.2,
+          "decay_s": 1.0,
+          "sustain": 0.0,
+          "release_s": 0.1,
+          "lowpass_hz": null,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "triangle",
+          "start_hz": 110,
+          "end_hz": 165,
+          "gain": 0.08,
+          "attack_s": 0.2,
+          "decay_s": 1.0,
+          "sustain": 0.0,
+          "release_s": 0.1,
+          "lowpass_hz": 600,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "sine",
+          "start_hz": 294,
+          "end_hz": 196,
+          "gain": 0.4,
+          "attack_s": 0.2,
+          "decay_s": 1.1,
+          "sustain": 0.0,
+          "release_s": 0.1,
+          "lowpass_hz": null,
+          "offset_s": 1.0,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "triangle",
+          "start_hz": 147,
+          "end_hz": 98,
+          "gain": 0.08,
+          "attack_s": 0.2,
+          "decay_s": 1.1,
+          "sustain": 0.0,
+          "release_s": 0.1,
+          "lowpass_hz": 600,
+          "offset_s": 1.0,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 3,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.08
+    },
+    {
+      "id": "action.wash",
+      "bus": "effects",
+      "duration_s": 1.0,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.45,
+          "attack_s": 0.01,
+          "decay_s": 0.14,
+          "sustain": 0.0,
+          "release_s": 0.05,
+          "lowpass_hz": 1800,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.35,
+          "attack_s": 0.01,
+          "decay_s": 0.12,
+          "sustain": 0.0,
+          "release_s": 0.05,
+          "lowpass_hz": 1500,
+          "offset_s": 0.32,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "noise",
+          "start_hz": 1,
+          "end_hz": 1,
+          "gain": 0.3,
+          "attack_s": 0.01,
+          "decay_s": 0.16,
+          "sustain": 0.0,
+          "release_s": 0.05,
+          "lowpass_hz": 1200,
+          "offset_s": 0.62,
+          "tremolo_hz": null
+        },
+        {
+          "wave": "sine",
+          "start_hz": 600,
+          "end_hz": 900,
+          "gain": 0.08,
+          "attack_s": 0.005,
+          "decay_s": 0.08,
+          "sustain": 0.0,
+          "release_s": 0.02,
+          "lowpass_hz": null,
+          "offset_s": 0.05,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 4,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.08
+    },
+    {
+      "id": "action.wish_child",
+      "bus": "effects",
+      "duration_s": 0.4,
+      "loop": false,
+      "layers": [
+        {
+          "wave": "triangle",
+          "start_hz": 330,
+          "end_hz": 392,
+          "gain": 0.25,
+          "attack_s": 0.03,
+          "decay_s": 0.1,
+          "sustain": 0.4,
+          "release_s": 0.15,
+          "lowpass_hz": null,
+          "offset_s": 0.0,
+          "tremolo_hz": null
+        }
+      ],
+      "variants": 4,
+      "pitch_variation": 0.05,
+      "gain_variation": 0.1
     }
   ]
 }

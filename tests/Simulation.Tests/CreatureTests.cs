@@ -396,10 +396,11 @@ public sealed class CreatureTests
         // A2805 (B2536, GWTL #51105): the four wild animals of stage 2, each a stock of its own; deer and hare are a joy to
         // watch, the boar is rough - the fox is felt as nothing.
         var data = Content.Value.Creatures!;
-        Assert.Equal(["boar", "deer", "fox", "hare"], data.Species.Select(s => s.Id).Order(StringComparer.Ordinal));
+        Assert.Equal(["boar", "chicken", "cow", "deer", "fox", "goat", "hare", "horse", "pig", "sheep"], data.Species.Select(s => s.Id).Order(StringComparer.Ordinal));
         Assert.All(data.Species, s => Assert.Contains(Content.Value.Animals!.Species, a => a.Id == s.Id));
         Assert.Equal("rough_animal_near", data.Species.Single(s => s.Id == "boar").Felt!.Single().Sensation);
         Assert.Null(data.Species.Single(s => s.Id == "fox").Felt);
+        Assert.All(data.Species.Where(s => s.Id is "boar" or "deer" or "fox" or "hare"), s => Assert.Null(s.Tameable)); // the wild stay wild
 
         var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 7, new Decisions.MockDecisionPort(), "de", "start_island");
         Assert.NotNull(host.Creatures);
@@ -604,7 +605,11 @@ public sealed class CreatureTests
         island.Stock = 0; // no other animal appears; this one stays, it is seen
         island.Watchers[0] = new Watcher(island.Creatures.PositionOf(island.Creatures.All[0]), 30, Friend);
         var laid = new List<(string Type, Position At)>();
-        island.Creatures.LayProduct = (type, at) => laid.Add((type, at));
+        island.Creatures.LayProduct = (type, at) =>
+        {
+            laid.Add((type, at));
+            return $"obj-{laid.Count:000000}";
+        };
         island.Creatures.ProductNear = near ?? ((type, at, radius) => laid.Any(l => l.Type == type && Distance(l.At, at) <= radius));
         return (island, laid);
     }
@@ -686,5 +691,79 @@ public sealed class CreatureTests
         Assert.Contains("species 'deer_test' gives 'egg' needing held 'container' (unknown property, or laid by itself)", problems);
         Assert.Empty(ContentSet.ProductProblems(Content.Value.Creatures!, new ContentSet.CreatureWords(
             Content.Value.Objects.TypeIds.ToHashSet(StringComparer.Ordinal), new HashSet<string>(["feed", "collect"], StringComparer.Ordinal), Content.Value.Objects.PropertyVocabulary)));
+    }
+
+    [Fact]
+    public void TheFarmAnimalsAreTameableGiveWithoutHarmAndMilkOnlyByCollectIntoAContainer()
+    {
+        // A2806 PR3b (B2536, GWTL #51775): hen, goat, sheep, pig, cow and horse - each tameable; eggs, wool and dung they lay
+        // themselves, milk only to someone they are tame for, with a container in the hand. Nothing that harms an animal.
+        var farm = Content.Value.Creatures!.Species.Where(s => s.Tameable == true).ToList();
+        Assert.Equal(["chicken", "cow", "goat", "horse", "pig", "sheep"], farm.Select(s => s.Id).Order(StringComparer.Ordinal));
+        var products = farm.SelectMany(s => (s.Produces ?? []).Select(p => (s.Id, p))).ToList();
+        Assert.Equal(["dung", "egg", "milk", "wool"], products.Select(p => p.p.Type).Distinct().Order(StringComparer.Ordinal));
+        Assert.All(products.Where(p => p.p.Type == "milk"), p => Assert.Equal(("collect", true, "container"), (p.p.Via, p.p.TameOnly, p.p.NeedsHeld)));
+        Assert.All(products.Where(p => p.p.Type != "milk"), p => Assert.Equal(CreatureSystem.SelfVia, p.p.Via));
+        Assert.All(products.Where(p => p.p.Via == CreatureSystem.SelfVia), p => Assert.True(p.p.LiesHours > p.p.EveryHours)); // laid things have an end
+        Assert.Equal(["cow", "goat"], products.Where(p => p.p.Type == "milk").Select(p => p.Id).Order(StringComparer.Ordinal));
+    }
+
+    // ------------------------------------------------------------------ A2806 PR3b review GWTL #51932: laid things end
+
+    [Fact]
+    public void ALaidProductNobodyTookGoesQuietlyAfterItsTimeAndNothingIsLaidOutOfSeason()
+    {
+        var egg = new CreatureProduct { Type = "egg", EveryHours = 1, Via = CreatureSystem.SelfVia, LiesHours = 2 };
+        var (island, laid) = WithProducts(Producing(egg), near: (_, _, _) => false);
+        var cleared = new List<string>();
+        island.Creatures.ClearProduct = (id, at) =>
+        {
+            cleared.Add(id);
+            return true;
+        };
+        island.Run(10 + (60 * 4));
+        Assert.True(laid.Count >= 3);
+        Assert.Contains("obj-000001", cleared); // two hours after it was laid
+        Assert.DoesNotContain($"obj-{laid.Count:000000}", cleared); // the newest still lies
+        Assert.Equal(laid.Count - cleared.Count, island.Creatures.Capture().Laid!.Count);
+
+        var (winter, winterLaid) = WithProducts(Producing(egg), near: (_, _, _) => false);
+        winter.Creatures.InSeason = (type, season) => false; // its growth group is 0 now: no eggs
+        winter.Run(60 * 5);
+        Assert.Empty(winterLaid);
+    }
+
+    [Fact]
+    public void InThirtyDaysWithAnimalsNearTheInhabitantTheirLaidThingsStayUnderABound()
+    {
+        // Several animals lay dung every 12 h beside themselves; untaken it goes after 120 h. Whatever they do in 30 days, the
+        // number lying stays under animals x (120 / 12 + 1) and does not grow from the tenth day on (GWTL #51932, B2472).
+        var dung = new CreatureProduct { Type = "dung", EveryHours = 12, Via = CreatureSystem.SelfVia, LiesHours = 120 };
+        var data = Producing(dung);
+        data.ProductNearCm = 0; // no help from the near limit - only the end counts here
+        var island = Make(data);
+        var lying = new Dictionary<string, Position>(StringComparer.Ordinal);
+        var number = 0;
+        island.Creatures.LayProduct = (type, at) =>
+        {
+            var id = $"obj-{++number:000000}";
+            lying[id] = at;
+            return id;
+        };
+        island.Creatures.ClearProduct = (id, at) => lying.Remove(id);
+        var day = island.World.Calendar.TicksPerDay;
+        island.Run(10 * day);
+        var atTen = lying.Count;
+        var most = atTen;
+        for (var d = 10; d < 30; d++)
+        {
+            island.Run(day);
+            most = Math.Max(most, lying.Count);
+        }
+
+        var animals = Math.Max(1, island.Creatures.All.Count);
+        Assert.True(number > lying.Count, "some were laid and went");
+        Assert.InRange(most, 0, data.MaxTotal * ((120 / 12) + 1));
+        Assert.InRange(lying.Count, 0, Math.Max(atTen * 2, animals * ((120 / 12) + 1)));
     }
 }

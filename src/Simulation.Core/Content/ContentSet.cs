@@ -1008,6 +1008,11 @@ public sealed class ContentSet
                 }
             }
 
+            foreach (var laid in (species.Produces ?? []).Where(p => p.Via == Simulation.Nature.CreatureSystem.SelfVia && p.LiesHours is null))
+            {
+                yield return $"species '{species.Id}' lays '{laid.Type}' without lies_hours (it would stay for ever)";
+            }
+
             if ((species.Produces ?? []).GroupBy(p => p.Type, StringComparer.Ordinal).Any(g => g.Count() > 1))
             {
                 yield return $"species '{species.Id}' names a product twice";

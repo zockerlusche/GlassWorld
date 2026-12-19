@@ -48,14 +48,27 @@ public sealed class AudioTests
     [Fact]
     public void EveryActionOfTheVocabularyHasASound()
     {
-        // Every action has an entry; null means silent on purpose (waiting and sleeping, Marcel W1643).
+        // Every action has an entry; null only for the actions silent on purpose (A3089 criterion 3).
         var mapped = Library.Value.Map.Actions.Select(a => a.Action).ToHashSet(StringComparer.Ordinal);
         var missing = VocabularyIds("actions.json").Where(id => !mapped.Contains(id)).ToList();
         Assert.True(missing.Count == 0, "actions without an entry: " + string.Join(", ", missing));
-        Assert.Null(Library.Value.ForAction("idle"));
-        Assert.Null(Library.Value.ForAction("sleep"));
+        var silent = Library.Value.Map.Actions.Where(a => a.Sound is null).Select(a => a.Action).Order(StringComparer.Ordinal);
+        Assert.Equal(SilentOnPurpose.Order(StringComparer.Ordinal), silent);
         Assert.NotNull(Library.Value.ForAction("drink"));
     }
+
+    /// <summary>
+    /// The actions without a sound, each on purpose: waiting and sleeping (Marcel W1643); giving up, the wake and the visit
+    /// to a grave (Marcel F5768 B, A3089); the answers to a proposal and the new animal actions have no sound of their own
+    /// yet (not among the 25 of A3089) - a new action needs a sound or a place here.
+    /// </summary>
+    private static readonly string[] SilentOnPurpose =
+    [
+        "idle", "sleep",
+        "give_up", "wake", "visit_grave",
+        "accept_partnership", "decline_partnership", "accept_child", "decline_child",
+        "feed", "collect",
+    ];
 
     [Fact]
     public void EveryWeatherHasASound()
