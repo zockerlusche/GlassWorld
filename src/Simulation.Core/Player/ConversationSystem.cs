@@ -137,6 +137,11 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
         _displayLocale = displayLocale;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ticksPerHour);
         _ticksPerHour = ticksPerHour;
+        if (settings.VoiceMemory is { RetellActions.Count: > 0 })
+        {
+            inhabitants.Reported += Retell; // A2809: talking passes on what the voice said
+        }
+
         var outcomes = settings.Outcomes.Select(o => o.Outcome).ToHashSet();
         if (outcomes.Count != Enum.GetValues<OutcomeChangeOutcome>().Length)
         {
@@ -540,6 +545,7 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
         TakeNaming(world, inhabitant, open.PointedAt, response, outcome);
         TakeTip(world, inhabitant, response, outcome);
         TakeTipIdea(world, inhabitant, response, outcome);
+        RememberVoice(world, inhabitant, open, response, outcome);
         switch (outcome)
         {
             case OutcomeChangeOutcome.Reply:
@@ -557,6 +563,78 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
                 _decisions.NoticePlayer(world, inhabitant.Id); // B2511: a question with a question mark
                 break;
         }
+    }
+
+    /// <summary>Event: the voice said something that is no tip (A2809, B2932, B2585); Text = the player's words.</summary>
+    public const string VoiceSpoke = "voice_spoke";
+
+    /// <summary>Event: another inhabitant (target) told this one what the voice had said to it (A2809); Text = those words.</summary>
+    public const string VoiceRetold = "voice_retold";
+
+    /// <summary>
+    /// A2809 (B2932, B2585): only a tip takes the way of B2830 (TakeTip, TakeTipIdea); every other utterance the inhabitant
+    /// understood (a reply or a gesture) is remembered as what the voice said - the player's words as the content guard let
+    /// them pass when they were sent, nothing more. The core never confirms them: no belief, no truth (B2585); what they
+    /// mean is for the inhabitant's own look back. The memory data decide whether the words stay (with_text).
+    /// </summary>
+    private void RememberVoice(World world, Inhabitant inhabitant, OpenConversation open, ConversationResponse response, OutcomeChangeOutcome outcome)
+    {
+        if (outcome is not (OutcomeChangeOutcome.Reply or OutcomeChangeOutcome.Gesture)
+            || response.Voice is { Kind: TipKind or IdeaKind }
+            || PlayerLine(inhabitant.Id, open.Tick) is not { } words)
+        {
+            return;
+        }
+
+        _inhabitants.Report(new WorldEvent(VoiceSpoke, world.Tick, inhabitant.Id, null, null) { Text = words });
+    }
+
+    /// <summary>The player's line to an inhabitant sent at <paramref name="tick"/> (the conversation's own memory), or null.</summary>
+    private string? PlayerLine(string inhabitantId, long tick)
+    {
+        IReadOnlyList<ConversationLineState> lines = _history.TryGetValue(inhabitantId, out var history) && history.Count > 0 ? history : MemoryOf(inhabitantId).Lines;
+        for (var i = lines.Count - 1; i >= 0; i--)
+        {
+            if (lines[i].FromPlayer && lines[i].Tick == tick)
+            {
+                return lines[i].Text;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// A2809: an inhabitant that finishes one of the data's actions (voice_memory.retell_actions, e.g. talk_to) towards
+    /// another one and remembers what the voice said tells it - the newest such words the other one has not heard from it
+    /// yet. The core checks that the teller has that memory; the hearer remembers it about the teller (heard from it,
+    /// event voice_retold), never as the voice's own words. A sleeper hears nothing. Nothing is confirmed (B2585).
+    /// </summary>
+    private void Retell(WorldEvent worldEvent)
+    {
+        if (worldEvent.Kind != InhabitantsSystem.ActionFinished
+            || worldEvent.Action is not { } action
+            || _settings.VoiceMemory?.RetellActions.Contains(action) != true
+            || worldEvent.TargetId is not { } hearerId
+            || Find(worldEvent.InhabitantId) is not { } teller
+            || Find(hearerId) is not { } hearer
+            || ReferenceEquals(teller, hearer)
+            || _inhabitants.IsAsleep(hearer))
+        {
+            return;
+        }
+
+        var heard = hearer.Memory.Events
+            .Where(e => e.Kind == VoiceRetold && e.AboutId == teller.Id && e.Said is not null)
+            .Select(e => e.Said!)
+            .ToHashSet(StringComparer.Ordinal);
+        var told = teller.Memory.Events.LastOrDefault(e => e.Kind == VoiceSpoke && e.Said is { } said && !heard.Contains(said));
+        if (told?.Said is not { } words)
+        {
+            return;
+        }
+
+        _inhabitants.Report(new WorldEvent(VoiceRetold, worldEvent.Tick, hearer.Id, null, teller.Id) { Text = words });
     }
 
     private void NoAnswer(World world, OpenConversation open)

@@ -227,6 +227,14 @@
       "description": "An inhabitant took what the player's voice said about a thing as a weak belief (B6 R20, A1536; target = the type, Detail = property|value)."
     },
     {
+      "id": "voice_spoke",
+      "description": "The voice said something to the inhabitant that is no tip (B2932, B2585): remembered with the player's words; only what was said, never a truth."
+    },
+    {
+      "id": "voice_retold",
+      "description": "Another inhabitant told this one what the voice had said to it (A2809): remembered about the teller, heard from it."
+    },
+    {
       "id": "voice_idea",
       "description": "A1805 (B2830): a tip of the voice became an idea of the inhabitant (Detail = action|thing|target|expected; target may be empty). Nothing is given - it is tried only when it ripens."
     },

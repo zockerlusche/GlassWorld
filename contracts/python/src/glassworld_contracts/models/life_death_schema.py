@@ -113,6 +113,10 @@ class LifeDeath(BaseModel):
         max_length=16,
         min_length=2,
     )
+    neglect_ends_life: bool | None = Field(
+        None,
+        description='F5767 = B (Marcel 19.12.): whether long fading ends a life that is not old (neglect). false = only old age ends a life (the age way below, unchanged), until A1816 brings health as the measure of neglect; the fading count still runs and is saved, nobody dies of it. Omitted = true.',
+    )
     never_stages: list[common_schema.VocabId] = Field(
         ...,
         description='Life stages (vocabulary life_stage) in which nobody dies; a fading count in them does not run (B3098, Marcel F5765 = A: baby and toddler; never child or youth, B2484).',

@@ -208,4 +208,20 @@ public sealed class DreamImagesTests
             Assert.Equal((x, y), DreamImages.Place(key));
         }
     }
+
+    [Fact]
+    public void TheLastTakeSaysWhatThePageBroughtAndWhyNothingWasTaken()
+    {
+        // A3109: check runs read why the scene showed no dreams - a page of the day phase, a dream in another language.
+        var dreams = new DreamImages(Data()) { Language = Locale.En };
+        var day = Items("s1", Item(1, "j1", JobKind.Question, JobState.Queued, "apple"));
+        day.Phase = NightItemsPhase.Day;
+        Assert.False(dreams.Take(day));
+        Assert.Equal("phase Day: 1 items not taken", dreams.LastTake);
+
+        var review = Item(2, "j2", JobKind.Review, JobState.Done, null);
+        review.Dream = new NightDream { Text = "Ich träume vom Meer.", Tone = "calm", Locale = Locale.De };
+        dreams.Take(Items("s1", review));
+        Assert.Equal("phase night: 1 items, 0 taken, 1 dreams in another language left out", dreams.LastTake);
+    }
 }
