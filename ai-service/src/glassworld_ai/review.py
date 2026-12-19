@@ -273,13 +273,21 @@ def build_values(
 
     events = []
     formative = sorted({e.tick for e in payload.events if e.formative})
+    # v9 (A2809, B2585): the words of the voice, as they were said - only with the prompt's table.
+    said_words = _table(settings, "said") if isinstance(settings.get("said"), dict) else {}
     for event in sorted(payload.events, key=lambda e: (e.tick, plain_id(e.kind))):
         about = f" ({name(event.about)})" if event.about is not None else ""
         outcome = getattr(event, "outcome", None)
         came = f", {humanize(plain_id(outcome))}" if outcome is not None else ""
+        said = getattr(event, "said", None)
+        heard = ""
+        if said and said_words:
+            words = " ".join(str(said).replace('"', "'").split())
+            line = said_words.get(plain_id(event.kind)) or said_words.get("default", '"$said"')
+            heard = ": " + line.replace("$said", words)
         mark = " - FORMATIVE, keep it" if event.formative else ""
         when = f"[tick {event.tick}] " if _flag(settings, "event_ticks", True) else ""
-        events.append(f"- {when}{humanize(plain_id(event.kind))}{about}{came}{mark}")
+        events.append(f"- {when}{humanize(plain_id(event.kind))}{about}{came}{heard}{mark}")
     keys = known(job, texts, settings)
     beliefs: dict[str, list[str]] = {}
     for entry in payload.knowledge:
