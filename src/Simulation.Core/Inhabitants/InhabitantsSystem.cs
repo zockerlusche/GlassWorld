@@ -547,12 +547,14 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// </summary>
     internal void RemoveDeceased(string id)
     {
-        if (!_inhabitants.Remove(id, out var gone))
+        if (!_inhabitants.TryGetValue(id, out var leaving))
         {
             return;
         }
 
-        _ordered.Remove(gone);
+        Departing?.Invoke(leaving);
+        _inhabitants.Remove(id);
+        _ordered.Remove(leaving);
         for (var i = 0; i < _ordered.Count; i++)
         {
             _ordered[i].Ordinal = i;
@@ -569,6 +571,26 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
     /// <summary>A1392 PR2: a remains action was done at a body or grave (world, inhabitant, action, thing); set by the host.</summary>
     public Action<World, string, string, WorldObject>? RemainsDone { get; set; }
+
+    /// <summary>A1391 PR5 (B9 R20): an inhabitant's generation (family data); null = all of one generation.</summary>
+    public Func<string, int>? GenerationOf { get; set; }
+
+    /// <summary>A1391 PR5: an inhabitant is about to leave the world for good (before its knowledge goes with it).</summary>
+    public event Action<Inhabitant>? Departing;
+
+    /// <summary>
+    /// A1391 PR5 (B9 R20): the depth of a belief passed from the teller to the listener - the teller's, one more when the
+    /// listener is of a younger generation ("grandmother told me"), the same among those of one generation.
+    /// </summary>
+    public int DepthPassed(Inhabitant teller, Inhabitant listener, Belief belief)
+    {
+        ArgumentNullException.ThrowIfNull(teller);
+        ArgumentNullException.ThrowIfNull(listener);
+        return GenerationOf is { } generation && generation(listener.Id) > generation(teller.Id) ? belief.Depth + 1 : belief.Depth;
+    }
+
+    /// <summary>A1391 PR5: an action towards another inhabitant was carried out (speaker, listener, action) - e.g. a naming.</summary>
+    public event Action<World, Inhabitant, Inhabitant, string>? SpokenDone;
 
     /// <summary>A1392 PR4 (R14): the routine's factor for an action of an inhabitant at a tick while it is careful after a pain (set by the host); null = 1.</summary>
     public Func<string, string, long, double>? CarefulFactor { get; set; }
@@ -1901,6 +1923,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             Pass(world, inhabitant, listener, activity.Action);
             Introduce(world, inhabitant, listener, activity.Action);
             BondByAction(inhabitant, listener, activity.Action);
+            SpokenDone?.Invoke(world, inhabitant, listener, activity.Action);
         }
 
         // The events this action reported, newest first (walking back from the end of the history).
@@ -2214,6 +2237,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         // about an option that would be the best so far.
         _scoring.Feels = Feels;
         _scoring.SearchFactor = SearchFactor;
+        _scoring.HasToPass ??= (teller, listener, action) => Knowledge is { } known && PassableBelief(known, teller, listener, action) is not null; // A1391 PR5
         if (IsRemains is { } isRemains)
         {
             perceived.RemoveAll(o => isRemains(o)); // A1392 PR2: the routine never takes a body or a grave as target
@@ -3019,12 +3043,14 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         var trust = child.Relationships.Get(teller.Id, Start(knowledge)).Trust;
         foreach (var (propertyId, belief) in teller.Beliefs.About(thing.TypeId).ToList())
         {
-            if (child.Beliefs.TryGet(thing.TypeId, propertyId, out var own) && own.Source == KnowledgeSources.Experienced)
+            // Its own experience is never overwritten, and something heard only by a surer answer (review GWTL #51973-2).
+            if (child.Beliefs.TryGet(thing.TypeId, propertyId, out var own)
+                && (own.Source == KnowledgeSources.Experienced || own.Confidence >= belief.Confidence * trust))
             {
                 continue;
             }
 
-            child.Beliefs.Set(thing.TypeId, propertyId, belief.Value, belief.Confidence * trust, KnowledgeSources.Heard, teller.Id, world.Tick);
+            child.Beliefs.Set(thing.TypeId, propertyId, belief.Value, belief.Confidence * trust, KnowledgeSources.Heard, teller.Id, world.Tick, DepthPassed(teller, child, belief));
             Report(new WorldEvent(KnowledgeGained, world.Tick, child.Id, null, thing.TypeId) { Detail = propertyId + "/" + KnowledgeSources.Heard, Outcome = AnsweredChild });
         }
 
@@ -3050,7 +3076,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         }
 
         var trust = listener.Relationships.Get(teller.Id, Start(knowledge)).Trust;
-        listener.Beliefs.Set(belief.TypeId, belief.PropertyId, belief.Belief.Value, belief.Belief.Confidence * trust, KnowledgeSources.Heard, teller.Id, world.Tick);
+        listener.Beliefs.Set(belief.TypeId, belief.PropertyId, belief.Belief.Value, belief.Belief.Confidence * trust, KnowledgeSources.Heard, teller.Id, world.Tick, DepthPassed(teller, listener, belief.Belief));
         Report(new WorldEvent(KnowledgeGained, world.Tick, listener.Id, action, belief.TypeId) { Detail = belief.PropertyId + "/" + KnowledgeSources.Heard });
     }
 
@@ -3164,7 +3190,10 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 || (rule.Value is { } value && b.Belief.Value != value)
                 || (listener.Beliefs.TryGet(b.TypeId, b.PropertyId, out var own)
                     && (own.Source == KnowledgeSources.Experienced
-                        || (own.Value == b.Belief.Value && (own.Confidence >= b.Belief.Confidence * trust || own.ToldBy == teller.Id)))))
+                        // A1391 PR5 (review GWTL #51973-2): what it already believes is replaced only by something surer,
+                        // whatever the value - a weaker word does not overturn a surer belief.
+                        || own.Confidence >= b.Belief.Confidence * trust
+                        || (own.Value == b.Belief.Value && own.ToldBy == teller.Id))))
             {
                 continue;
             }

@@ -26,9 +26,11 @@ public static class KnowledgeSources
 
 /// <summary>
 /// What an inhabitant believes about one property of a type: the value, how sure it is, where the belief
-/// comes from (B4a R3) and when it was formed. <paramref name="ToldBy"/> names the teller of heard knowledge.
+/// comes from (B4a R3) and when it was formed. <paramref name="ToldBy"/> names the teller of heard knowledge. <paramref name="Depth"/>
+/// (A1391 PR5, B9 R20): how many generations it came down - 0 = its own (seen, tried), +1 each time it was passed on to a younger
+/// generation (among those of one generation it stays).
 /// </summary>
-public readonly record struct Belief(bool Value, double Confidence, string Source = KnowledgeSources.Experienced, string? ToldBy = null, long Tick = 0);
+public readonly record struct Belief(bool Value, double Confidence, string Source = KnowledgeSources.Experienced, string? ToldBy = null, long Tick = 0, int Depth = 0);
 
 /// <summary>
 /// An inhabitant's beliefs about object types, keyed by (type, property), sorted for deterministic
@@ -70,12 +72,12 @@ public sealed class BeliefSet
     }
 
     /// <summary>Sets a belief with its source (confidence is clamped to 0..1).</summary>
-    public void Set(string typeId, string propertyId, bool value, double confidence, string source = KnowledgeSources.Experienced, string? toldBy = null, long tick = 0)
+    public void Set(string typeId, string propertyId, bool value, double confidence, string source = KnowledgeSources.Experienced, string? toldBy = null, long tick = 0, int depth = 0)
     {
         ArgumentException.ThrowIfNullOrEmpty(typeId);
         ArgumentException.ThrowIfNullOrEmpty(propertyId);
         ArgumentException.ThrowIfNullOrEmpty(source);
-        var belief = new Belief(value, Math.Clamp(confidence, 0.0, 1.0), source, toldBy, tick);
+        var belief = new Belief(value, Math.Clamp(confidence, 0.0, 1.0), source, toldBy, tick, Math.Max(0, depth));
         _beliefs[(typeId, propertyId)] = belief;
         _ordered = null;
         if (_byKey.TryAdd((typeId, propertyId), belief))
@@ -150,6 +152,12 @@ public sealed class BeliefSet
         {
             hasher.Write(typeId).Write(propertyId).Write(belief.Value).Write(belief.Confidence)
                 .Write(belief.Source).Write(belief.ToldBy ?? string.Empty).Write(belief.Tick);
+
+            // A1391 PR5: the generation depth only where it is above 0 (a world without children keeps its hashes).
+            if (belief.Depth > 0)
+            {
+                hasher.Write("depth").Write(belief.Depth);
+            }
         }
     }
 

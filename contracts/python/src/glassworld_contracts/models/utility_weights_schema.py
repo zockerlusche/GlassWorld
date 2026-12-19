@@ -95,6 +95,10 @@ class InhabitantTarget(BaseModel):
         ...,
         description="familiar = the inhabitant's own relationship to the other reaches togetherness.min_trust and togetherness.min_affection of the inhabitant model (the one definition of familiar; start values count while no relationship is kept), and the other is not asleep by togetherness.sleep_action. Needs the togetherness section (checked at load).",
     )
+    passes_on: bool | None = Field(
+        None,
+        description='A1391 PR5 (B9 R20): only others the inhabitant has something to pass on to by this action (knowledge pass_on: the belief it would tell) - nothing to pass on, no option. Omitted = false.',
+    )
 
 
 class ByStageItem(BaseModel):
@@ -136,6 +140,33 @@ class ByMoodItem(BaseModel):
     )
 
 
+class Value(StrEnum):
+    affection = 'affection'
+    trust = 'trust'
+    respect = 'respect'
+
+
+type CurveItem4Item = Annotated[float, Field(..., ge=0.0, le=10.0)]
+
+
+type CurveItem4 = Annotated[
+    list[CurveItem4Item], Field(..., max_length=2, min_length=2)
+]
+
+
+class ByRelationItem(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    value: Value
+    curve: list[CurveItem4] = Field(
+        ...,
+        description='Points [relation value, factor] with ascending relation value in 0..1.',
+        max_length=16,
+        min_length=2,
+    )
+
+
 type NoveltyCurveItemItem = Annotated[float, Field(..., ge=0.0, le=1.0)]
 
 
@@ -155,11 +186,11 @@ type NoveltyCurve = Annotated[
 ]
 
 
-type CurveItem4Item = Annotated[float, Field(..., ge=0.0, le=1.0)]
+type CurveItem5Item = Annotated[float, Field(..., ge=0.0, le=1.0)]
 
 
-type CurveItem4 = Annotated[
-    list[CurveItem4Item], Field(..., max_length=2, min_length=2)
+type CurveItem5 = Annotated[
+    list[CurveItem5Item], Field(..., max_length=2, min_length=2)
 ]
 
 
@@ -230,6 +261,11 @@ class Consideration(BaseModel):
         description='A1391 PR1 (B9 R13): the weight is multiplied by each of these curves over a mood of the inhabitant (0..1) - its state of mind. Absent = 1.',
         max_length=4,
     )
+    by_relation: list[ByRelationItem] | None = Field(
+        None,
+        description="A1391 PR5 (B9 R20): with target_inhabitant, the weight is multiplied by each of these curves over the inhabitant's own relation to the other (affection, trust or respect, 0..1) - how readily, never what. Absent = 1.",
+        max_length=3,
+    )
     by_trait: list[common_schema.TraitCurve] | None = Field(
         None,
         description='A2049 (Invariant 18, B2728): the weight is multiplied by each of these trait factors - how readily, never what. Absent = 1.',
@@ -247,7 +283,7 @@ class Consideration(BaseModel):
         None,
         description="Exploring (TL #19921): the action is offered on every perceived object, scaled by this curve over the novelty of the object's type (1 - the inhabitant's surest belief about it; 1 = knows nothing). It yields to pressing needs: scaled by 1 - the highest urgency of the needs that can be neglected, and 0 while one is below its neglect threshold. Needs target_property and search_action null. Absent or null = no exploring.",
     )
-    curve: list[CurveItem4] = Field(
+    curve: list[CurveItem5] = Field(
         ...,
         description='Points [x, y] with ascending x in 0..1.',
         max_length=16,
