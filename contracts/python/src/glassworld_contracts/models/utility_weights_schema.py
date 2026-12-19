@@ -32,6 +32,24 @@ class RuntimeNeedConsideration(BaseModel):
     )
 
 
+class FruitlessTargets(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    forget_hours: float = Field(
+        ...,
+        description='Game hours after which a fruitless target is forgotten.',
+        ge=0.0,
+        le=10000.0,
+    )
+    weight: float = Field(
+        ...,
+        description='Factor on the score of an action on a remembered fruitless target; below 1 - distance_falloff it counts behind every target of the same action in sight that is weighed alike.',
+        ge=0.0,
+        le=1.0,
+    )
+
+
 class RepetitionLimit(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -65,6 +83,7 @@ class RepetitionLimit(BaseModel):
         description="Actions that never rest (doing nothing, e.g. idle): resting them would only send the inhabitant off on strolls away from water and food; their calm look is the presentation's task (pose_cadence).",
         max_length=64,
     )
+    fruitless: FruitlessTargets | None = None
     repeats_by_trait: common_schema.TraitCurve | None = Field(
         None,
         description='A2049 (Invariant 18): max_repeats_without_effect is multiplied by this trait factor (rounded, at least 1) - a patient one tries more often before it rests. Absent = 1.',

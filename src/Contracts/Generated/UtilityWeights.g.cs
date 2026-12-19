@@ -38,6 +38,27 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
+    /// A3121 (GWTL #52092): what the inhabitant learned itself - a target on which an action rested after repeats without effect (W1696) counts behind the targets without this experience whenever the routine weighs that action again: its score is multiplied by weight. Forgotten after forget_hours, or as soon as the action had an effect there again. The inhabitant only knows that it brought nothing for it, never why (no world truth). Optional: without it nothing is remembered.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class FruitlessTargets
+    {
+
+        /// <summary>
+        /// Game hours after which a fruitless target is forgotten.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("forget_hours")]
+        public double ForgetHours { get; set; } = default!;
+
+        /// <summary>
+        /// Factor on the score of an action on a remembered fruitless target; below 1 - distance_falloff it counts behind every target of the same action in sight that is weighed alike.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("weight")]
+        public double Weight { get; set; } = default!;
+
+    }
+
+    /// <summary>
     /// Ends repeating without effect (W1696): when an inhabitant does the same action on the same target at about the same spot this many times in a row and none of them changed a need, mood, belief or relation by at least min_effect, the action rests for a while; it is neither chosen nor offered to the decider, and an answer still waiting for it is dropped. Optional: without it nothing rests.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -74,6 +95,10 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("exempt_actions")]
         public System.Collections.Generic.ICollection<string>? ExemptActions { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("fruitless")]
+        public FruitlessTargets? Fruitless { get; set; } = default!;
 
         /// <summary>
         /// A2049 (Invariant 18): max_repeats_without_effect is multiplied by this trait factor (rounded, at least 1) - a patient one tries more often before it rests. Absent = 1.
