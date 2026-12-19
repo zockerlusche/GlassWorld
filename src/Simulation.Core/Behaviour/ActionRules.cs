@@ -20,7 +20,8 @@ namespace GlassWorld.Simulation.Behaviour;
 /// <param name="Releases">When it ends, the inhabitant puts down what it holds (AK1a).</param>
 /// <param name="Wears">When it ends, the inhabitant wears its target on the body (K4, B2752).</param>
 /// <param name="Unwears">When it ends, the inhabitant takes off what it wears (K4).</param>
-public readonly record struct ActionTimingInfo(long DurationTicks, double ReachM, bool RandomNearby, bool Offered = true, bool Frontier = false, bool Gradual = false, long WakeAfterTicks = 0, double PartnerReachM = 0, int PartnerOptions = 0, bool Feeds = false, bool KnownOnly = false, bool Holds = false, bool Releases = false, bool Wears = false, bool Unwears = false);
+/// <param name="HeldProperty">A2806: offered and done only while the inhabitant holds a thing with this TRUE property, used up at the end; null = none.</param>
+public readonly record struct ActionTimingInfo(long DurationTicks, double ReachM, bool RandomNearby, bool Offered = true, bool Frontier = false, bool Gradual = false, long WakeAfterTicks = 0, double PartnerReachM = 0, int PartnerOptions = 0, bool Feeds = false, bool KnownOnly = false, bool Holds = false, bool Releases = false, bool Wears = false, bool Unwears = false, string? HeldProperty = null);
 
 /// <summary>
 /// What actions do (content/effects/*.json). The effect of an action on a target is decided only by the
@@ -92,12 +93,19 @@ public sealed class ActionRules
             Require(
                 t.Partners is null || actions.Entries.First(e => e.Id == t.Action).Target == VocabularyEntryTarget.Object,
                 $"action '{t.Action}' has partners, so it needs an object target");
-            Require(timing.TryAdd(t.Action, new ActionTimingInfo(Math.Max(1, (long)t.DurationMinutes * ticksPerHour / 60), t.ReachM, t.Destination == ActionTimingDestination.Random_nearby, t.DeciderOption ?? true, t.Destination == ActionTimingDestination.Frontier, t.Gradual ?? false, (long)(t.WakeAfterMinutes ?? 0) * ticksPerHour / 60, t.Partners?.ReachM ?? 0, t.Partners?.MaxOptions ?? 0, t.Partners?.Feeds ?? false, t.Partners?.KnownOnly ?? false, t.Holds ?? false, t.Releases ?? false, t.Wears ?? false, t.Unwears ?? false)), $"timing for '{t.Action}' defined twice");
+            // A2806 (B2481): an animal is never taken into the hand, worn or put down - it is no thing.
+            Require(
+                actions.Entries.First(e => e.Id == t.Action).Target != VocabularyEntryTarget.Creature || (t.Holds != true && t.Releases != true && t.Wears != true && t.Unwears != true),
+                $"action '{t.Action}' takes an animal as its target, so it cannot hold, put down, wear or take off its target");
+            Require(t.HeldProperty is null || catalog.PropertyVocabulary.Contains(t.HeldProperty), $"action '{t.Action}': held_property '{t.HeldProperty}' is no property of the catalog");
+            Require(timing.TryAdd(t.Action, new ActionTimingInfo(Math.Max(1, (long)t.DurationMinutes * ticksPerHour / 60), t.ReachM, t.Destination == ActionTimingDestination.Random_nearby, t.DeciderOption ?? true, t.Destination == ActionTimingDestination.Frontier, t.Gradual ?? false, (long)(t.WakeAfterMinutes ?? 0) * ticksPerHour / 60, t.Partners?.ReachM ?? 0, t.Partners?.MaxOptions ?? 0, t.Partners?.Feeds ?? false, t.Partners?.KnownOnly ?? false, t.Holds ?? false, t.Releases ?? false, t.Wears ?? false, t.Unwears ?? false, t.HeldProperty)), $"timing for '{t.Action}' defined twice");
         }
 
         foreach (var rule in all.SelectMany(f => f.Rules))
         {
             Require(timing.ContainsKey(rule.Action), $"effect rule for action '{rule.Action}' without timing");
+            // A2806: effect rules read the target's thing properties; an animal has none (its own effects come with A2806 PR2).
+            Require(actions.Entries.First(e => e.Id == rule.Action).Target != VocabularyEntryTarget.Creature, $"effect rule for action '{rule.Action}', which takes an animal as its target");
             Require(rule.RequiresProperty is null || catalog.PropertyVocabulary.Contains(rule.RequiresProperty), $"effect rule uses unknown property '{rule.RequiresProperty}'");
             Require(rule.RequiresAlso is null || (rule.RequiresProperty is not null && catalog.PropertyVocabulary.Contains(rule.RequiresAlso)), $"effect rule for '{rule.Action}': requires_also '{rule.RequiresAlso}' needs a requires_property and a known property");
             foreach (var effect in rule.Effects)

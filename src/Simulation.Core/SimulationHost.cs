@@ -659,6 +659,8 @@ public sealed class SimulationHost
             decisions.AnimalsWithin = (at, radius) => [.. seenBy.All // A2805 PR3: what the asker sees goes into its request
                 .Select(c => (c.Id, c.Species, At: seenBy.PositionOf(c), c.Fleeing))
                 .Where(c => Math.Sqrt(((c.At.X - at.X) * (c.At.X - at.X)) + ((c.At.Z - at.Z) * (c.At.Z - at.Z))) <= radius)];
+            // A2806: an action aimed at an animal (feed) finds it by its id while it is here.
+            inhabitants.CreatureAt = id => seenBy.Find(id) is { } animal ? (seenBy.PositionOf(animal), animal.Species, animal.Fleeing) : null;
         }
         fire.Caught = (w, thing, burning) =>
         {
