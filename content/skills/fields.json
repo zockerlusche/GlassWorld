@@ -157,6 +157,7 @@
       "actions": [
         "care",
         "feed",
+        "collect",
         "cover"
       ],
       "processes": []

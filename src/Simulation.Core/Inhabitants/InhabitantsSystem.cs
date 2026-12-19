@@ -783,8 +783,11 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         return CreatureAt?.Invoke(targetId) is { Fleeing: false } animal ? new ActivityTarget(null, null, animal.At, animal.Species) : null;
     }
 
-    /// <summary>A2806 PR2: an inhabitant fed an animal (inhabitant id, animal id) - set by the host (the creature system's trust).</summary>
-    public Action<string, string>? AnimalFed { get; set; }
+    /// <summary>
+    /// A2806: an inhabitant finished an action at an animal (action, inhabitant id, animal id, holds a property) - the
+    /// object type the animal gave, or null. Set by the host (the creature system: trust, products).
+    /// </summary>
+    public Func<string, string, string, Func<string, bool>, string?>? AnimalActed { get; set; }
 
     /// <summary>A2806: where a single animal is (species, moving away) by its id, or null when it is gone - set by the host.</summary>
     public Func<string, (Position At, string Species, bool Fleeing)?>? CreatureAt { get; set; }
@@ -1871,14 +1874,21 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         var seq = LastEventSeq;
         var effect = Finish(world, inhabitant, activity, target, effectsDone: timingNow.Gradual);
+        if (species is not null && AnimalActed is { } acted && (timingNow.HeldProperty is not { } offered || HoldsWith(inhabitant, offered)))
+        {
+            // A2806: the animal answers - it comes to trust who feeds it (PR2), or gives what is ready (PR3: milk into the
+            // container held, which stays in the hand); a product appears beside the inhabitant.
+            if (acted(activity.Action, inhabitant.Id, activity.TargetId!, property => HoldsWith(inhabitant, property)) is { } product)
+            {
+                _objects.Spawn(product, inhabitant.Position);
+                effect = true;
+            }
+        }
+
         if (timingNow.HeldProperty is { } used && HoldsWith(inhabitant, used))
         {
             // A2806: what was held out is gone (the animal took it); the hand is free again.
             effect |= _objects.Remove(inhabitant.Held!);
-            if (species is not null)
-            {
-                AnimalFed?.Invoke(inhabitant.Id, activity.TargetId!); // A2806 PR2: the animal comes to trust who feeds it
-            }
         }
 
         if (target is not null && RemainsDone is { } done && RemainsAllow?.Invoke(activity.Action, target) == true && RemainsAction?.Invoke(activity.Action) == true)

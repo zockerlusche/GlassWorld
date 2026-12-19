@@ -1351,6 +1351,10 @@
       "text": "Füttern"
     },
     {
+      "key": "vocab.action.collect",
+      "text": "Gewinnen"
+    },
+    {
       "key": "vocab.action.idle",
       "text": "Ausruhen"
     },
@@ -2297,6 +2301,10 @@
     {
       "key": "vocab.object.egg",
       "text": "Ei"
+    },
+    {
+      "key": "vocab.object.milk",
+      "text": "Milch"
     },
     {
       "key": "vocab.object.wool",
@@ -3481,6 +3489,14 @@
     {
       "key": "ui.activity.feed.object",
       "text": "füttert: {thing}"
+    },
+    {
+      "key": "ui.activity.collect",
+      "text": "gewinnt"
+    },
+    {
+      "key": "ui.activity.collect.object",
+      "text": "gewinnt: {thing}"
     },
     {
       "key": "ui.activity.drink",
