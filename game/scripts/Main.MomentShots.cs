@@ -270,14 +270,14 @@ public partial class Main
         var shapes = ContractSerializer.Deserialize<LookCreatures>(System.IO.File.ReadAllText(System.IO.Path.Combine(_contentDirectory, "look", "creatures.json")));
         var who = host.Inhabitants.All.OrderBy(i => i.Id, StringComparer.Ordinal).First();
         // An open, dry, flat place near the first inhabitant - L10788: the row stood in the sea; L10789: trees and a hill hid it.
-        var total = shapes.Species.Sum(k => k.LengthM + 1.0) - 1.0;
+        var total = shapes.Species.Sum(k => k.LengthM + 0.5) - 0.5;
         var (x, z, clearM) = OpenRow(host, who.Position.X, who.Position.Z, total);
         GD.Print(System.FormattableString.Invariant($"MOMENT_LINEUP_PLACE {moment.Id} west={x:0.0} z={z:0.0} clear_m={(clearM is { } c ? c.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) : "none")}"));
         var row = new List<(string Species, double X)>();
         foreach (var kind in shapes.Species)
         {
             row.Add((kind.Id, x + (kind.LengthM / 2)));
-            x += kind.LengthM + 1.0;
+            x += kind.LengthM + 0.5;
         }
 
         var lineup = row.Select(r => new GlassWorld.Simulation.View.CreatureSnapshot(
@@ -329,14 +329,15 @@ public partial class Main
             map.CellOf(new GlassWorld.Simulation.Objects.Position(atX, atZ)) is { } c && Revealed(c.X, c.Z) ? map.Map.Cell(c.X, c.Z).Height * unitM : double.MaxValue;
 
         // L10827: the row stood behind a dune. The camera looks from the +z side (CameraModel, yaw 0) at up to 30 m;
-        // the ground there must stay below a line rising at 20 degrees from the row's ground, so nothing hides it.
+        // the ground there must stay below a line rising at 20 degrees from the row's ground, so nothing hides it (15 m:
+        // the single pictures' camera stands 6.5 m off; L10832 found no place on the little land seen on day 1 with 30 m).
         bool InSight(double west, double line)
         {
             var baseM = Height(west + (length / 2), line);
             var rise = Math.Tan(20 * Math.PI / 180);
             for (var at = west; at <= west + length; at += 2)
             {
-                for (var away = 0.0; away <= 30; away += 1)
+                for (var away = 0.0; away <= 15; away += 1)
                 {
                     if (Height(at, line + away) > baseM + 0.5 + (away * rise))
                     {
@@ -370,7 +371,7 @@ public partial class Main
             return InSight(west, line) && !objects.Any(o => o.X >= west - 2 && o.X <= west + length + 2 && Math.Abs(o.Z - line) <= clear);
         }
 
-        foreach (var clear in new[] { 6.0, 4.0, 2.5 })
+        foreach (var clear in new[] { 6.0, 4.0, 2.5, 1.5 })
         {
             for (var ring = 0; ring <= 50; ring++)
             {
