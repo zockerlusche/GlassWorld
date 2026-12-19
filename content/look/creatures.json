@@ -35,6 +35,12 @@
       "height_m": 0.3,
       "young_days": 20,
       "young_scale": 0.6
-    }
+    },
+    {"id": "chicken", "color": "#c98b4a", "length_m": 0.4, "height_m": 0.4, "young_days": 20, "young_scale": 0.6},
+    {"id": "goat", "color": "#b9ad97", "length_m": 1.2, "height_m": 0.8, "young_days": 60, "young_scale": 0.6},
+    {"id": "sheep", "color": "#e9e3d6", "length_m": 1.3, "height_m": 0.9, "young_days": 60, "young_scale": 0.6},
+    {"id": "pig", "color": "#d49a8a", "length_m": 1.4, "height_m": 0.8, "young_days": 50, "young_scale": 0.6},
+    {"id": "cow", "color": "#7a5a3e", "length_m": 2.2, "height_m": 1.4, "young_days": 90, "young_scale": 0.6},
+    {"id": "horse", "color": "#5e4330", "length_m": 2.3, "height_m": 1.6, "young_days": 90, "young_scale": 0.6}
   ]
 }
