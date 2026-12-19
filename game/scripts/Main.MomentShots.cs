@@ -271,7 +271,8 @@ public partial class Main
         var who = host.Inhabitants.All.OrderBy(i => i.Id, StringComparer.Ordinal).First();
         // An open, dry, flat place near the first inhabitant - L10788: the row stood in the sea; L10789: trees and a hill hid it.
         var total = shapes.Species.Sum(k => k.LengthM + 1.0) - 1.0;
-        var (x, z) = OpenRow(host, who.Position.X, who.Position.Z, total);
+        var (x, z, clearM) = OpenRow(host, who.Position.X, who.Position.Z, total);
+        GD.Print(System.FormattableString.Invariant($"MOMENT_LINEUP_PLACE {moment.Id} west={x:0.0} z={z:0.0} clear_m={(clearM is { } c ? c.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) : "none")}"));
         var row = new List<(string Species, double X)>();
         foreach (var kind in shapes.Species)
         {
@@ -306,23 +307,25 @@ public partial class Main
     }
 
     /// <summary>
-    /// A3125: the west end and line of a row of the given length near (x, z) on dry, flat (walk cost of a meadow) land
-    /// with no object (trees, bushes, stones) within 8 m north or south of it, so neither water nor a tree crown stands
-    /// between it and the camera; searched in rings of 4 m out to 120 m, else beside (x, z).
+    /// A3125: the west end and line of a row of the given length near (x, z) on dry, flat land with no object (trees,
+    /// bushes, stones) close in front of or behind it, so neither water nor a crown stands between it and the camera;
+    /// searched in rings of 4 m out to 200 m, first with 6 m clear on both sides, then 4 m, then 2.5 m. A3128: L10818
+    /// found none with 9 m and a meadow's walk cost only and fell back beside the inhabitant, among bushes - so the walk
+    /// cost may be up to that of rough ground and the search says which margin it took (null: none, beside (x, z)).
     /// </summary>
-    private static (double X, double Z) OpenRow(SimulationHost host, double x, double z, double length)
+    private static (double X, double Z, double? ClearM) OpenRow(SimulationHost host, double x, double z, double length)
     {
         if (host.Map is not { } map)
         {
-            return (x - (length / 2), z + 3);
+            return (x - (length / 2), z + 3, null);
         }
 
         var objects = host.Objects.All.Select(o => o.Position).ToList();
-        bool Open(double west, double line)
+        bool Open(double west, double line, double clear)
         {
-            for (var at = west - 2; at <= west + length + 2; at += 0.5)
+            for (var at = west - 1; at <= west + length + 1; at += 0.5)
             {
-                for (var across = line - 8; across <= line + 8; across += 0.5)
+                for (var across = line - clear; across <= line + clear; across += 0.5)
                 {
                     if (map.CellOf(new GlassWorld.Simulation.Objects.Position(at, across)) is not { } cell)
                     {
@@ -330,30 +333,33 @@ public partial class Main
                     }
 
                     var ground = map.Map.Cell(cell.X, cell.Z);
-                    if (ground.Water != GlassWorld.Simulation.Map.WaterKind.None || ground.WalkCost > 1000)
+                    if (ground.Water != GlassWorld.Simulation.Map.WaterKind.None || ground.WalkCost > 1500)
                     {
                         return false;
                     }
                 }
             }
 
-            return !objects.Any(o => o.X >= west - 3 && o.X <= west + length + 3 && Math.Abs(o.Z - line) <= 9);
+            return !objects.Any(o => o.X >= west - 2 && o.X <= west + length + 2 && Math.Abs(o.Z - line) <= clear);
         }
 
-        for (var ring = 0; ring <= 30; ring++)
+        foreach (var clear in new[] { 6.0, 4.0, 2.5 })
         {
-            for (var step = 0; step < Math.Max(1, ring * 8); step++)
+            for (var ring = 0; ring <= 50; ring++)
             {
-                var angle = step * 2 * Math.PI / Math.Max(1, ring * 8);
-                var (cx, cz) = (x + (Math.Cos(angle) * ring * 4), z + (Math.Sin(angle) * ring * 4));
-                if (Open(cx - (length / 2), cz))
+                for (var step = 0; step < Math.Max(1, ring * 8); step++)
                 {
-                    return (cx - (length / 2), cz);
+                    var angle = step * 2 * Math.PI / Math.Max(1, ring * 8);
+                    var (cx, cz) = (x + (Math.Cos(angle) * ring * 4), z + (Math.Sin(angle) * ring * 4));
+                    if (Open(cx - (length / 2), cz, clear))
+                    {
+                        return (cx - (length / 2), cz, clear);
+                    }
                 }
             }
         }
 
-        return (x - (length / 2), z + 3);
+        return (x - (length / 2), z + 3, null);
     }
 
     /// <summary>
