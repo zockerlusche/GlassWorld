@@ -17,6 +17,10 @@
     {
       "id": "bruised",
       "description": "A bruise: a sore spot after a push, gone in a few hours."
+    },
+    {
+      "id": "pain",
+      "description": "It hurts somewhere (A1392 PR4, R14): felt with its place and strength, never its cause."
     }
   ]
 }

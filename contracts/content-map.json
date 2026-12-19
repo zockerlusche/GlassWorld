@@ -179,6 +179,10 @@
       "schema": "life-death"
     },
     {
+      "pattern": "life/pain.json",
+      "schema": "life-pain"
+    },
+    {
       "pattern": "body/*.json",
       "schema": "body-settings"
     },
