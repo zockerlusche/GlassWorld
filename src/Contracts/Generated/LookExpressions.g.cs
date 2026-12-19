@@ -106,6 +106,13 @@ namespace GlassWorld.Contracts
         public string? Detail { get; set; } = default!;
 
         /// <summary>
+        /// A3130: only events with this outcome (e.g. knowledge_gained with answered_child: a familiar one answered the child's question); missing = any.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("outcome")]
+        public string? Outcome { get; set; } = default!;
+
+        /// <summary>
         /// A1542: shows even within the calm pause (a knock is a call to the player, not a mood); missing = false.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

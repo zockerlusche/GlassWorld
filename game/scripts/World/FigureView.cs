@@ -50,9 +50,9 @@ public partial class FigureView : Node3D
     private string? _wornShown;
 
     /// <summary>A1732: an event of this inhabitant - the expression layer may show it (cheering at an invention); what shows, else null.</summary>
-    public ExpressionShown? Express(string kind, string? detail = null)
+    public ExpressionShown? Express(string kind, string? detail = null, string? outcome = null)
     {
-        var shown = _expressions?.Event(kind, detail);
+        var shown = _expressions?.Event(kind, detail, outcome);
         if (shown?.LookS is { } look && look > 0)
         {
             // A1542: a knock at the glass - it turns to the player first (as when it hears the voice).
