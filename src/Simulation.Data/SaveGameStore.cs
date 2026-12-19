@@ -24,7 +24,7 @@ public static class SaveGameStore
     public const string ContentFingerprintKey = "content_fingerprint";
 
     /// <summary>Schema version written by this code.</summary>
-    public const int SchemaVersion = 13;
+    public const int SchemaVersion = 14;
 
     private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
 
@@ -139,6 +139,12 @@ public static class SaveGameStore
         // from before keep their rows in decision_log; they are read from there as before.
         """
         CREATE TABLE IF NOT EXISTS decision_log_packed(block INTEGER PRIMARY KEY, count INTEGER NOT NULL, data BLOB NOT NULL);
+        """,
+
+        // 14 (A2809, B2932): a remembered event may keep words - what the voice said, what another inhabitant retold of
+        // it. Files from before have none: their remembered events stay as they were.
+        """
+        ALTER TABLE memory_events ADD COLUMN said TEXT;
         """,
     ];
 
@@ -414,7 +420,11 @@ public static class SaveGameStore
         for (; version < SchemaVersion; version++)
         {
             using var tx = connection.BeginTransaction();
-            Execute(connection, tx, Migrations[version]);
+            if (!OnlyAddsExistingColumns(connection, tx, Migrations[version]))
+            {
+                Execute(connection, tx, Migrations[version]);
+            }
+
             Execute(connection, tx, string.Create(CultureInfo.InvariantCulture, $"PRAGMA user_version = {version + 1};"));
             tx.Commit();
         }
@@ -807,7 +817,7 @@ public static class SaveGameStore
                 Insert(c, tx, "INSERT INTO memories VALUES($a,$b,$c,$d,$e)", (i.Id, memory.Summary, memory.LastSeq, JsonSerializer.Serialize(memory.Firsts), memory.SealedSeq));
                 foreach (var e in memory.Events)
                 {
-                    Insert(c, tx, "INSERT INTO memory_events VALUES($a,$b,$c,$d,$e,$f,$g,$h,$i,$j,$k)", (i.Id, e.Seq, e.Tick, e.Kind, e.AboutKind, e.AboutId, e.Formative ? 1 : 0, e.Condensed ? 1 : 0, e.Times, e.Since, e.Outcome));
+                    Insert(c, tx, "INSERT INTO memory_events VALUES($a,$b,$c,$d,$e,$f,$g,$h,$i,$j,$k,$l)", (i.Id, e.Seq, e.Tick, e.Kind, e.AboutKind, e.AboutId, e.Formative ? 1 : 0, e.Condensed ? 1 : 0, e.Times, e.Since, e.Outcome, e.Said));
                 }
             }
         }
@@ -940,8 +950,8 @@ public static class SaveGameStore
         var imprints = Query(c, "SELECT inhabitant, action, about_kind, about_id, time_of_day, count FROM imprints ORDER BY inhabitant, action, about_kind, about_id, time_of_day",
                 r => (Inhabitant: r.GetString(0), Imprint: new SavedImprint(r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetDouble(5))))
             .ToLookup(x => x.Inhabitant, x => x.Imprint, StringComparer.Ordinal);
-        var memoryEvents = Query(c, "SELECT inhabitant, seq, tick, kind, about_kind, about_id, formative, condensed, times, since, outcome FROM memory_events ORDER BY inhabitant, seq",
-                r => (Inhabitant: r.GetString(0), Entry: new MemoryEntry(r.GetInt64(1), r.GetInt64(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4), r.IsDBNull(5) ? null : r.GetString(5), r.GetInt64(6) != 0, r.GetInt64(7) != 0, r.GetInt32(8), r.IsDBNull(9) ? null : r.GetInt64(9), r.IsDBNull(10) ? null : r.GetString(10))))
+        var memoryEvents = Query(c, "SELECT inhabitant, seq, tick, kind, about_kind, about_id, formative, condensed, times, since, outcome, said FROM memory_events ORDER BY inhabitant, seq",
+                r => (Inhabitant: r.GetString(0), Entry: new MemoryEntry(r.GetInt64(1), r.GetInt64(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4), r.IsDBNull(5) ? null : r.GetString(5), r.GetInt64(6) != 0, r.GetInt64(7) != 0, r.GetInt32(8), r.IsDBNull(9) ? null : r.GetInt64(9), r.IsDBNull(10) ? null : r.GetString(10), r.IsDBNull(11) ? null : r.GetString(11))))
             .ToLookup(x => x.Inhabitant, x => x.Entry, StringComparer.Ordinal);
         var memories = Query(c, "SELECT inhabitant, summary, last_seq, firsts, sealed_seq FROM memories ORDER BY inhabitant",
                 r => (Inhabitant: r.GetString(0), Summary: r.GetString(1), LastSeq: r.GetInt64(2), Firsts: JsonSerializer.Deserialize<List<string>>(r.GetString(3)) ?? [], SealedSeq: r.GetInt64(4)))
@@ -1092,6 +1102,44 @@ public static class SaveGameStore
     private static string Str(ulong value) => value.ToString(CultureInfo.InvariantCulture);
 
     private static string Str(long value) => value.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// A2809: a step that only adds columns (ALTER TABLE t ADD COLUMN c ...) whose columns are all there already is
+    /// skipped - SQLite has no ADD COLUMN IF NOT EXISTS, and a file whose version number was set back (as the tests do)
+    /// would otherwise fail with 'duplicate column'. Any other step runs as written.
+    /// </summary>
+    private static bool OnlyAddsExistingColumns(SqliteConnection c, SqliteTransaction tx, string sql)
+    {
+        var statements = sql.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (statements.Length == 0)
+        {
+            return false;
+        }
+
+        foreach (var statement in statements)
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(
+                statement,
+                @"^ALTER\s+TABLE\s+(?<table>\w+)\s+ADD\s+COLUMN\s+(?<column>\w+)\b",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+            if (!match.Success)
+            {
+                return false;
+            }
+
+            using var command = c.CreateCommand();
+            command.Transaction = tx;
+            command.CommandText = "SELECT COUNT(*) FROM pragma_table_info($t) WHERE name = $c";
+            command.Parameters.AddWithValue("$t", match.Groups["table"].Value);
+            command.Parameters.AddWithValue("$c", match.Groups["column"].Value);
+            if (Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture) == 0)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     private static void Execute(SqliteConnection c, SqliteTransaction tx, string sql)
     {
