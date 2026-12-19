@@ -13,6 +13,7 @@
     { "kind": "unknown_object", "enabled": true },
     { "kind": "noticed_player", "enabled": true, "interrupts": true },
     { "kind": "unknown_inhabitant", "enabled": true },
+    { "kind": "unknown_feeling", "enabled": true },
     { "kind": "leisure", "enabled": true },
     { "kind": "action_failed", "enabled": true }
   ],

@@ -139,6 +139,7 @@ class Kind(StrEnum):
     unknown_inhabitant = 'unknown_inhabitant'
     leisure = 'leisure'
     action_failed = 'action_failed'
+    unknown_feeling = 'unknown_feeling'
 
 
 class Ask(StrEnum):
@@ -152,7 +153,7 @@ class Trigger(BaseModel):
     )
     kind: Kind = Field(
         ...,
-        description='unknown_object: a thing of a type without any belief in sight; noticed_player: the player noticed (click); unknown_inhabitant: another inhabitant in sight whose own name it does not know (B4a R8); leisure: nothing presses the inhabitant and it is bored (B2663, conditions in leisure). action_failed: an action of the inhabitant failed at the core (A1778, B2814, conditions in failures).',
+        description='unknown_object: a thing of a type without any belief in sight; noticed_player: the player noticed (click); unknown_inhabitant: another inhabitant in sight whose own name it does not know (B4a R8); leisure: nothing presses the inhabitant and it is bored (B2663, conditions in leisure). action_failed: an action of the inhabitant failed at the core (A1778, B2814, conditions in failures). unknown_feeling: a felt condition of the data the inhabitant felt for the first time (A3118; pain first), asked once, it waits like any question.',
     )
     enabled: bool
     ask: Ask | None = Field(
