@@ -169,7 +169,7 @@
         {"shape": "ball", "size_m": [0.24, 0.16, 0.28], "at_m": [0, 0.772, -0.3], "color": "#e0a8a0"},
         {"shape": "cylinder", "size_m": [0.04, 0.6, 0.04], "at_m": [0, 1.056, -0.824], "turn_deg": [-10, 0, 0]}
       ],
-      "kept_mark": {"shape": "cylinder", "size_m": [0.351, 0.13, 0.351], "at_m": [0, 1.267, 0.935], "turn_deg": [77.229, 0, 0], "color": "#4a7fb5"}
+      "kept_mark": {"shape": "cylinder", "size_m": [0.351, 0.13, 0.351], "at_m": [0, 1.236, 0.8], "turn_deg": [77.229, 0, 0], "color": "#4a7fb5"}
     },
     {
       "id": "horse", "color": "#5e4330", "length_m": 2.3, "height_m": 1.6, "young_days": 90, "young_scale": 0.6,
