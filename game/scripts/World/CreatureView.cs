@@ -20,6 +20,8 @@ public partial class CreatureView : Node3D
     private readonly List<Layer> _layers = [];
     private readonly Dictionary<string, List<CreatureShown>> _bySpecies = new(StringComparer.Ordinal);
     private CreatureMotion _motion = null!;
+    private LookCreatures _look = null!;
+    private bool _lineup;
     private Func<double, double, double> _ground = null!;
     private double _seconds;
 
@@ -36,7 +38,7 @@ public partial class CreatureView : Node3D
     public static CreatureView Create(LookCreatures look, Func<double, double, double> ground)
     {
         ArgumentNullException.ThrowIfNull(look);
-        var view = new CreatureView { Name = "Creatures", _motion = new CreatureMotion(look), _ground = ground };
+        var view = new CreatureView { Name = "Creatures", _motion = new CreatureMotion(look), _look = look, _ground = ground };
         foreach (var kind in look.Species)
         {
             if (kind.Parts is { Count: > 0 } parts)
@@ -64,13 +66,35 @@ public partial class CreatureView : Node3D
         return view;
     }
 
-    /// <summary>The core's animals after a tick.</summary>
-    public void Show(IReadOnlyList<CreatureSnapshot> creatures) => _motion.Update(creatures, _seconds);
+    /// <summary>The core's animals after a tick (not while a check run's lineup stands).</summary>
+    public void Show(IReadOnlyList<CreatureSnapshot> creatures)
+    {
+        if (!_lineup)
+        {
+            _motion.Update(creatures, _seconds);
+        }
+    }
+
+    /// <summary>
+    /// Check runs only (A3125, the game never calls it): instead of the core's animals, these stand still facing east -
+    /// every species once, for pictures of their looks; null gives the core's animals back. Presentation only.
+    /// </summary>
+    public void Lineup(IReadOnlyList<CreatureSnapshot>? lineup)
+    {
+        _motion = new CreatureMotion(_look);
+        _lineup = lineup is not null;
+        if (lineup is not null)
+        {
+            // A tiny step east first, so each faces east (sideways to a camera from the south).
+            _motion.Update([.. lineup.Select(c => c with { Position = new GlassWorld.Simulation.Objects.Position(c.Position.X - 0.01, c.Position.Z) })], _seconds);
+            _motion.Update(lineup, _seconds);
+        }
+    }
 
     /// <inheritdoc/>
     public override void _Process(double delta)
     {
-        if (!Frozen)
+        if (!Frozen || _lineup)
         {
             _seconds += delta;
         }

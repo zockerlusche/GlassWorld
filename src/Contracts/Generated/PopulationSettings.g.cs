@@ -43,6 +43,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("census")]
         public Census? Census { get; set; } = default!;
 
+        /// <summary>
+        /// A1393 (B9 R22, ADR-0010): how much new land the population may reach - a neighbour island is revealed only while the cells of all reached regions, the new one included, stay within the population times area_per_inhabitant_cells. Omitted = no limit by population.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("new_land")]
+        public NewLand? NewLand { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -54,6 +61,18 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("days_kept")]
         public int DaysKept { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class NewLand
+    {
+
+        /// <summary>
+        /// Cells of new land per living inhabitant. Placeholder (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("area_per_inhabitant_cells")]
+        public int AreaPerInhabitantCells { get; set; } = default!;
 
     }
 }
