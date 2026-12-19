@@ -39,6 +39,24 @@ public sealed class PlayerNameTests
     }
 
     [Fact]
+    public void TheNameGoesIntoTheCommandLogOnlyWhenThePlayerSaysIt()
+    {
+        // Review GWTL #51877 (B2535, A1427): no private data in the save game or a shared world - the game's command
+        // carries the name only when the text holds it.
+        var (host, id) = Host();
+        host.World.Step();
+        host.Conversation.Port = new AnswerPort(null);
+        Assert.Null(ConversationSystem.SendTextCommand(id, "Hallo, wie geht es dir?", null, "Marcel").PlayerName);
+        Assert.Equal("Marcel", ConversationSystem.SendTextCommand(id, "Ich bin marcel.", null, "Marcel").PlayerName);
+
+        host.Decisions.Submit(ConversationSystem.SendTextCommand(id, "Hallo, wie geht es dir?", null, "Marcel"));
+        host.World.Run(2);
+        var logged = Assert.Single(host.Decisions.Log.Entries, e => e.Kind == DecisionLogKind.Command && e.Json.Contains(ConversationSystem.SendText, StringComparison.Ordinal));
+        Assert.DoesNotContain("Marcel", logged.Json, StringComparison.Ordinal);
+        Assert.DoesNotContain("PlayerName", logged.Json, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheNameCountsOnlyAsAWholeWord()
     {
         var (host, id) = Host();

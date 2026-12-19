@@ -666,12 +666,8 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
     /// </summary>
     private void LearnPlayerName(World world, Inhabitant inhabitant, string text, string? playerName)
     {
-        var name = ProperPlayerName(playerName);
-        if (name is null || (inhabitant.PlayerNameHeard && inhabitant.PlayerCalled == name)
-            || !System.Text.RegularExpressions.Regex.IsMatch(
-                text,
-                @"(?<!\p{L})" + System.Text.RegularExpressions.Regex.Escape(name) + @"(?!\p{L})",
-                System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+        var name = SaidPlayerName(text, playerName);
+        if (name is null || (inhabitant.PlayerNameHeard && inhabitant.PlayerCalled == name))
         {
             return;
         }
@@ -680,6 +676,29 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
         inhabitant.PlayerNameHeard = true;
         _inhabitants.Report(new WorldEvent(PlayerNameLearned, world.Tick, inhabitant.Id, null, null) { Text = name });
     }
+
+    /// <summary>
+    /// A2816 (B2535): the player's name in the game's proper-name form when <paramref name="text"/> holds it as a whole word
+    /// (case does not matter), else null. The game and the core use this one check, so the name only goes with a command -
+    /// and into the command log and the save game - when the player really says it (review GWTL #51877: no private data).
+    /// </summary>
+    public static string? SaidPlayerName(string? text, string? playerName)
+    {
+        var name = ProperPlayerName(playerName);
+        return name is not null && !string.IsNullOrEmpty(text) && System.Text.RegularExpressions.Regex.IsMatch(
+            text,
+            @"(?<!\p{L})" + System.Text.RegularExpressions.Regex.Escape(name) + @"(?!\p{L})",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)
+            ? name
+            : null;
+    }
+
+    /// <summary>
+    /// A2816: the send_text command of the game - the player's name goes with it only when the text says it
+    /// (<see cref="SaidPlayerName"/>); otherwise it stays outside the world, as B2535 wants.
+    /// </summary>
+    public static PlayerCommand SendTextCommand(string inhabitantId, string text, string? typeId, string? playerName) =>
+        new(SendText, inhabitantId) { Text = text, TypeId = typeId, PlayerName = SaidPlayerName(text, playerName) };
 
     /// <summary>The player's name in the game's proper-name form (first letter upper case), or null when it is none.</summary>
     private static string? ProperPlayerName(string? name)
