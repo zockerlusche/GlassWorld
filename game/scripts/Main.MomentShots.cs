@@ -292,7 +292,10 @@ public partial class Main
         var who = found.Near;
         var finished = 0;
         _world!.Speed = 1;
-        while (finished < (moment.Feedings ?? 10) && creatures.Find(found.Animal.Id) is { KeptBy: null } && !late())
+        // Fed until it trusts enough to follow (the data's follows_at, above tame_at; L10737: kept at 600 it stayed where it was).
+        var followsAt = host.Content.Creatures?.Taming?.FollowsAtPermille ?? 0;
+        while (finished < (moment.Feedings ?? 10) && creatures.Find(found.Animal.Id) is not null
+            && (creatures.Find(found.Animal.Id)!.KeptBy is null || creatures.TrustOf(who.Id, found.Animal.Species) < followsAt) && !late())
         {
             creatures.Fed(who.Id, found.Animal.Id);
             finished++;
