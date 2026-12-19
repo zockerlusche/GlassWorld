@@ -441,6 +441,18 @@ public partial class WorldPresenter
         return true;
     }
 
+    /// <summary>
+    /// Check runs only (A3128): the cloud cover over unexplored land shown or hidden - the animal lineup is a look at the
+    /// shapes, not at what the inhabitants have seen (L10829: the row stood under the cover). Presentation only.
+    /// </summary>
+    public void CoverForShots(bool shown)
+    {
+        if (_cover is not null)
+        {
+            _cover.Visible = shown;
+        }
+    }
+
     /// <summary>Check runs only (A3125): every animal species standing in a row instead of the core's animals (null: back). False without animals.</summary>
     public bool CreatureLineup(IReadOnlyList<GlassWorld.Simulation.View.CreatureSnapshot>? lineup)
     {

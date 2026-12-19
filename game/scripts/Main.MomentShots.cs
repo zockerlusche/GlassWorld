@@ -64,6 +64,7 @@ public partial class Main
                     await Frames(1);
                 }
 
+                LogPeople(host, moment);
                 var taken = moment.Subject switch
                 {
                     MomentShotSubject.Gift => await GiftMomentAsync(host, moment),
@@ -269,13 +270,14 @@ public partial class Main
         var shapes = ContractSerializer.Deserialize<LookCreatures>(System.IO.File.ReadAllText(System.IO.Path.Combine(_contentDirectory, "look", "creatures.json")));
         var who = host.Inhabitants.All.OrderBy(i => i.Id, StringComparer.Ordinal).First();
         // An open, dry, flat place near the first inhabitant - L10788: the row stood in the sea; L10789: trees and a hill hid it.
-        var total = shapes.Species.Sum(k => k.LengthM + 1.0) - 1.0;
-        var (x, z) = OpenRow(host, who.Position.X, who.Position.Z, total);
+        var total = shapes.Species.Sum(k => k.LengthM + 0.5) - 0.5;
+        var (x, z, clearM) = OpenRow(host, who.Position.X, who.Position.Z, total);
+        GD.Print(System.FormattableString.Invariant($"MOMENT_LINEUP_PLACE {moment.Id} west={x:0.0} z={z:0.0} tall_near={(clearM is { } c ? c.ToString("0", System.Globalization.CultureInfo.InvariantCulture) : "none")}"));
         var row = new List<(string Species, double X)>();
         foreach (var kind in shapes.Species)
         {
             row.Add((kind.Id, x + (kind.LengthM / 2)));
-            x += kind.LengthM + 1.0;
+            x += kind.LengthM + 0.5;
         }
 
         var lineup = row.Select(r => new GlassWorld.Simulation.View.CreatureSnapshot(
@@ -287,6 +289,8 @@ public partial class Main
             GD.Print($"MOMENT_MISSED {moment.Id} reason=no_creature_view");
             return 0;
         }
+
+        _world.CoverForShots(false);
 
         var taken = 0;
         foreach (var (species, at) in row)
@@ -300,59 +304,141 @@ public partial class Main
         await WaitRealAsync(1);
         taken += await MomentPictureAsync(moment, "row", System.FormattableString.Invariant($"species={row.Count}"), taken + 1);
         _world.CreatureLineup(null);
+        _world.CoverForShots(true);
         _world.Speed = 1;
         return taken;
     }
 
     /// <summary>
-    /// A3125: the west end and line of a row of the given length near (x, z) on dry, flat (walk cost of a meadow) land
-    /// with no object (trees, bushes, stones) within 8 m north or south of it, so neither water nor a tree crown stands
-    /// between it and the camera; searched in rings of 4 m out to 120 m, else beside (x, z).
+    /// A3125/A3128: the west end and line of a row of the given length near (x, z): on dry land, in sight of the camera on
+    /// the +z side, and with the fewest trees, bushes and rough cells around it - searched in rings of 4 m out to 200 m. The third value is that count (0: free);
+    /// null when no place qualified and the row stands beside (x, z).
     /// </summary>
-    private static (double X, double Z) OpenRow(SimulationHost host, double x, double z, double length)
+    private static (double X, double Z, double? ClearM) OpenRow(SimulationHost host, double x, double z, double length)
     {
         if (host.Map is not { } map)
         {
-            return (x - (length / 2), z + 3);
+            return (x - (length / 2), z + 3, null);
         }
 
-        var objects = host.Objects.All.Select(o => o.Position).ToList();
-        bool Open(double west, double line)
+        var unitM = host.Content.WorldGen.Presets[map.Island.PresetId].Grid.HeightUnitMm / 1000.0;
+        // L10829: unexplored land lies under the cloud cover - the lineup hides the cover (CoverForShots), so any land counts
+        // (L10845: on the little land seen on day 1 no row with its line of sight fitted).
+        double Height(double atX, double atZ) =>
+            map.CellOf(new GlassWorld.Simulation.Objects.Position(atX, atZ)) is { } c ? map.Map.Cell(c.X, c.Z).Height * unitM : double.MaxValue;
+
+        // L10827: the row stood behind a dune. The camera looks from the +z side (CameraModel, yaw 0) at up to 30 m;
+        // the ground there must stay below a line rising at 20 degrees from the row's ground, so nothing hides it (15 m:
+        // the single pictures' camera stands 6.5 m off; L10832 found no place on the little land seen on day 1 with 30 m).
+        bool InSight(double west, double line)
         {
-            for (var at = west - 2; at <= west + length + 2; at += 0.5)
+            var baseM = Height(west + (length / 2), line);
+            var rise = Math.Tan(20 * Math.PI / 180);
+            for (var at = west; at <= west + length; at += 2)
             {
-                for (var across = line - 8; across <= line + 8; across += 0.5)
+                for (var away = 0.0; away <= 15; away += 1)
+                {
+                    if (Height(at, line + away) > baseM + 0.5 + (away * rise))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        // Only what stands tall hides an animal: trees and bushes (small finds on the ground do not).
+        var tall = host.Objects.All
+            .Where(o => o.TypeId.Contains("tree", StringComparison.Ordinal) || o.TypeId.Contains("bush", StringComparison.Ordinal))
+            .Select(o => o.Position)
+            .ToList();
+        var (tried, wet, hidden) = (0, 0, 0);
+        int Ground(double west, double line)
+        {
+            var rough = 0;
+            for (var at = west - 1; at <= west + length + 1; at += 0.5)
+            {
+                for (var across = line - 1.5; across <= line + 1.5; across += 0.5)
                 {
                     if (map.CellOf(new GlassWorld.Simulation.Objects.Position(at, across)) is not { } cell)
                     {
-                        return false;
+                        return -1;
                     }
 
                     var ground = map.Map.Cell(cell.X, cell.Z);
-                    if (ground.Water != GlassWorld.Simulation.Map.WaterKind.None || ground.WalkCost > 1000)
+                    if (ground.Water != GlassWorld.Simulation.Map.WaterKind.None)
                     {
-                        return false;
+                        wet++;
+                        return -1;
                     }
+
+                    rough += ground.WalkCost > 1500 ? 1 : 0;
                 }
             }
 
-            return !objects.Any(o => o.X >= west - 3 && o.X <= west + length + 3 && Math.Abs(o.Z - line) <= 9);
+            if (!InSight(west, line))
+            {
+                hidden++;
+                return -1;
+            }
+
+            return rough;
         }
 
-        for (var ring = 0; ring <= 30; ring++)
+        // L10834: on the little land seen on day 1 no place had even 1.5 m clear - so the best place wins: dry, seen and
+        // in sight, with the fewest trees and bushes within 3 m behind the row and 8 m in front of it (camera side).
+        (double X, double Z, double? ClearM)? best = null;
+        var bestCount = int.MaxValue;
+        for (var ring = 0; ring <= 50 && bestCount > 0; ring++)
         {
-            for (var step = 0; step < Math.Max(1, ring * 8); step++)
+            for (var step = 0; step < Math.Max(1, ring * 8) && bestCount > 0; step++)
             {
                 var angle = step * 2 * Math.PI / Math.Max(1, ring * 8);
                 var (cx, cz) = (x + (Math.Cos(angle) * ring * 4), z + (Math.Sin(angle) * ring * 4));
-                if (Open(cx - (length / 2), cz))
+                var west = cx - (length / 2);
+                tried++;
+                var rough = Ground(west, cz);
+                if (rough < 0)
                 {
-                    return (cx - (length / 2), cz);
+                    continue;
+                }
+
+                // a rough cell (steep, rocky, thick) counts half a bush - the animals stand on it, but crooked
+                var count = (rough / 2) + tall.Count(o => o.X >= west - 1.5 && o.X <= west + length + 1.5 && o.Z >= cz - 3 && o.Z <= cz + 8);
+                if (count < bestCount)
+                {
+                    (best, bestCount) = ((west, cz, count), count);
                 }
             }
         }
 
-        return (x - (length / 2), z + 3);
+        GD.Print(System.FormattableString.Invariant($"MOMENT_LINEUP_SEARCH tried={tried} wet={wet} hidden={hidden}"));
+        if (best is { } found)
+        {
+            return found;
+        }
+
+        return (x - (length / 2), z + 3, null);
+    }
+
+    /// <summary>
+    /// A3128 (finding D4512: an inhabitant lying see-through over a bush): before each moment, where every inhabitant is,
+    /// what it does, how high the drawn ground is under it, and the three nearest objects with their distance - so a
+    /// picture's oddity can be traced to the core's state.
+    /// </summary>
+    private void LogPeople(SimulationHost host, MomentShot moment)
+    {
+        var objects = host.Objects.All.ToList();
+        foreach (var i in host.Inhabitants.All.OrderBy(i => i.Id, StringComparer.Ordinal))
+        {
+            var near = objects
+                .Select(o => (o.TypeId, Apart: Math.Sqrt(Math.Pow(o.Position.X - i.Position.X, 2) + Math.Pow(o.Position.Z - i.Position.Z, 2))))
+                .OrderBy(o => o.Apart)
+                .Take(3)
+                .Select(o => System.FormattableString.Invariant($"{o.TypeId}@{o.Apart:0.00}"));
+            GD.Print(System.FormattableString.Invariant($"MOMENT_PEOPLE {moment.Id} who={i.Id} x={i.Position.X:0.00} z={i.Position.Z:0.00} ground_m={_world!.GroundHeight(i.Position.X, i.Position.Z):0.00} action={i.Activity?.Action ?? "-"} target={i.Activity?.TargetId ?? "-"} near={string.Join(',', near)}"));
+        }
     }
 
     /// <summary>A1383: the animal nearest to an inhabitant, by day.</summary>
