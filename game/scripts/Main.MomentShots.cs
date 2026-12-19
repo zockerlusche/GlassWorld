@@ -70,6 +70,7 @@ public partial class Main
                     MomentShotSubject.Creature => await CreatureMomentAsync(host, moment, fast, Late),
                     MomentShotSubject.Kept_creature => await KeptMomentAsync(host, moment, fast, Late),
                     MomentShotSubject.Hurt => await HurtMomentAsync(host, moment),
+                    MomentShotSubject.Lineup => await LineupMomentAsync(host, moment),
                     _ => await LyingMomentAsync(host, moment, fast, Late),
                 };
                 if (taken == 0)
@@ -255,6 +256,103 @@ public partial class Main
         }
 
         return best;
+    }
+
+    /// <summary>
+    /// A3125: every species of look/creatures.json in a row east of the first inhabitant (the tameable ones wearing their
+    /// band), the world standing still - one picture per species, then the row from further away. Presentation only: the
+    /// core's animals come back afterwards. For species that seldom come near anyone (L10772, L10780).
+    /// </summary>
+    private async Task<int> LineupMomentAsync(SimulationHost host, MomentShot moment)
+    {
+        var look = host.Content.Creatures?.Species ?? [];
+        var shapes = ContractSerializer.Deserialize<LookCreatures>(System.IO.File.ReadAllText(System.IO.Path.Combine(_contentDirectory, "look", "creatures.json")));
+        var who = host.Inhabitants.All.OrderBy(i => i.Id, StringComparer.Ordinal).First();
+        // An open, dry, flat place near the first inhabitant - L10788: the row stood in the sea; L10789: trees and a hill hid it.
+        var total = shapes.Species.Sum(k => k.LengthM + 1.0) - 1.0;
+        var (x, z) = OpenRow(host, who.Position.X, who.Position.Z, total);
+        var row = new List<(string Species, double X)>();
+        foreach (var kind in shapes.Species)
+        {
+            row.Add((kind.Id, x + (kind.LengthM / 2)));
+            x += kind.LengthM + 1.0;
+        }
+
+        var lineup = row.Select(r => new GlassWorld.Simulation.View.CreatureSnapshot(
+            "lineup-" + r.Species, r.Species, new GlassWorld.Simulation.Objects.Position(r.X, z), false, 10_000,
+            look.FirstOrDefault(s => s.Id == r.Species)?.Tameable == true ? "lineup" : null)).ToList();
+        _world!.Speed = 0;
+        if (!_world.CreatureLineup(lineup))
+        {
+            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_creature_view");
+            return 0;
+        }
+
+        var taken = 0;
+        foreach (var (species, at) in row)
+        {
+            Aim(at, z, moment);
+            await WaitRealAsync(moment.WaitS ?? 2);
+            taken += await MomentPictureAsync(moment, species, System.FormattableString.Invariant($"species={species} x={at:0.0} z={z:0.0} band={lineup.Single(l => l.Species == species).KeptBy is not null}"), taken + 1);
+        }
+
+        _world.LookFrom((row[0].X + row[^1].X) / 2, z, moment.YawDeg ?? 0, Math.Max(moment.DistanceM * 3, (row[^1].X - row[0].X) * 1.2), moment.PitchDeg ?? 25);
+        await WaitRealAsync(1);
+        taken += await MomentPictureAsync(moment, "row", System.FormattableString.Invariant($"species={row.Count}"), taken + 1);
+        _world.CreatureLineup(null);
+        _world.Speed = 1;
+        return taken;
+    }
+
+    /// <summary>
+    /// A3125: the west end and line of a row of the given length near (x, z) on dry, flat (walk cost of a meadow) land
+    /// with no object (trees, bushes, stones) within 8 m north or south of it, so neither water nor a tree crown stands
+    /// between it and the camera; searched in rings of 4 m out to 120 m, else beside (x, z).
+    /// </summary>
+    private static (double X, double Z) OpenRow(SimulationHost host, double x, double z, double length)
+    {
+        if (host.Map is not { } map)
+        {
+            return (x - (length / 2), z + 3);
+        }
+
+        var objects = host.Objects.All.Select(o => o.Position).ToList();
+        bool Open(double west, double line)
+        {
+            for (var at = west - 2; at <= west + length + 2; at += 0.5)
+            {
+                for (var across = line - 8; across <= line + 8; across += 0.5)
+                {
+                    if (map.CellOf(new GlassWorld.Simulation.Objects.Position(at, across)) is not { } cell)
+                    {
+                        return false;
+                    }
+
+                    var ground = map.Map.Cell(cell.X, cell.Z);
+                    if (ground.Water != GlassWorld.Simulation.Map.WaterKind.None || ground.WalkCost > 1000)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return !objects.Any(o => o.X >= west - 3 && o.X <= west + length + 3 && Math.Abs(o.Z - line) <= 9);
+        }
+
+        for (var ring = 0; ring <= 30; ring++)
+        {
+            for (var step = 0; step < Math.Max(1, ring * 8); step++)
+            {
+                var angle = step * 2 * Math.PI / Math.Max(1, ring * 8);
+                var (cx, cz) = (x + (Math.Cos(angle) * ring * 4), z + (Math.Sin(angle) * ring * 4));
+                if (Open(cx - (length / 2), cz))
+                {
+                    return (cx - (length / 2), cz);
+                }
+            }
+        }
+
+        return (x - (length / 2), z + 3);
     }
 
     /// <summary>A1383: the animal nearest to an inhabitant, by day.</summary>

@@ -96,6 +96,26 @@ public sealed class CreatureMotionTests
     }
 
     [Fact]
+    public void EverySpeciesIsDrawnFromPiecesAndOnlyTheTameableWearABand()
+    {
+        // A3125: the wild animals too - no placeholder box is left; a wild animal is never kept, so it has no band.
+        var looks = ContractSerializer.Deserialize<LookCreatures>(File.ReadAllText(Path.Combine(Content, "look", "creatures.json")));
+        var core = ContractSerializer.Deserialize<NatureCreatures>(File.ReadAllText(Path.Combine(Content, "nature", "creatures.json")));
+        foreach (var species in core.Species)
+        {
+            var look = looks.Species.Single(s => s.Id == species.Id);
+            Assert.True(look.Parts is { Count: > 1 }, $"{species.Id}: drawn from pieces");
+            Assert.Equal(species.Tameable == true, look.KeptMark is not null);
+            Assert.All(look.Parts!, part =>
+            {
+                Assert.InRange(Math.Abs(part.AtM.ElementAt(0)), 0, look.LengthM / 2);
+                Assert.InRange(part.AtM.ElementAt(1), 0, look.HeightM * 1.5);
+                Assert.InRange(Math.Abs(part.AtM.ElementAt(2)), 0, look.LengthM * 0.6);
+            });
+        }
+    }
+
+    [Fact]
     public void EveryTameableSpeciesIsDrawnFromPiecesWithAColouredBandInsideItsSize()
     {
         var looks = ContractSerializer.Deserialize<LookCreatures>(File.ReadAllText(Path.Combine(Content, "look", "creatures.json")));
