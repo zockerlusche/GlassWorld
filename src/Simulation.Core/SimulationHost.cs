@@ -1484,7 +1484,11 @@ public sealed class SimulationHost
             .OrderBy(r => r.Tick)];
 
     /// <summary>Read-only snapshot for the UI.</summary>
-    public WorldSnapshot Snapshot() => WithPains(WorldView.Snapshot(World, Inhabitants, Objects, Decisions, Body) with { Weather = WeatherSystem?.Read(World), LookEpoch = LookEpoch.Current, Tide = Map?.TideAt(World.Tick), ExploredVersion = Exploration?.Version, ComputeNight = Inventions.IsComputeNight, Creatures = CreatureSnapshots() });
+    public WorldSnapshot Snapshot() => WithPains(WorldView.Snapshot(World, Inhabitants, Objects, Decisions, Body) with { Weather = WeatherSystem?.Read(World), LookEpoch = LookEpoch.Current, Tide = Map?.TideAt(World.Tick), ExploredVersion = Exploration?.Version, ExploredRegionVersions = ExploredRegionVersions(), ComputeNight = Inventions.IsComputeNight, Creatures = CreatureSnapshots() });
+
+    // A1393 PR2a2 (GW3 #52278): the view versions of the reached regions, by index (null on worlds without an island).
+    private IReadOnlyList<int>? ExploredRegionVersions() =>
+        Exploration is not { } exploration || Map is not { } map ? null : [.. map.RegionViews.Select(r => exploration.RegionVersion(r.Index))];
 
     // A1392 PR4: the pains for the presentation (stars, an ouch bubble, limping; R14, B2501) - only with pain data.
     private WorldSnapshot WithPains(WorldSnapshot snapshot) =>

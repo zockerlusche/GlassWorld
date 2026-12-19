@@ -545,6 +545,13 @@ public static class StateCodec
         }
 
         host.LookEpoch.Restore(state.LookEpoch);
+
+        // A1393: the reached regions before what lies on them (the seen cells of a region need its grid).
+        foreach (var region in state.Regions ?? [])
+        {
+            host.Map?.Reach(new Map.RegionIsland(region.Index, region.OffsetX, region.OffsetZ, Map.IslandCodec.Decode(region.Data).Island), region.Tick);
+        }
+
         if (host.Exploration is { } exploration)
         {
             if (state.Exploration is not null)
@@ -578,10 +585,6 @@ public static class StateCodec
         host.Conditions?.Restore(state.Conditions);
         host.Pain?.Restore(state.Pain);
         host.Map?.RestoreOveruse(state.Overuse);
-        foreach (var region in state.Regions ?? [])
-        {
-            host.Map?.Reach(new Map.RegionIsland(region.Index, region.OffsetX, region.OffsetZ, Map.IslandCodec.Decode(region.Data).Island), region.Tick);
-        }
         host.Body?.RestoreUp(state.Climbed);
         host.Milestones.Restore(state.Milestones);
         host.ChronicleNight.Restore(state.ChronicleNight);
