@@ -6,5 +6,8 @@
   ],
   "census": {
     "days_kept": 365
+  },
+  "new_land": {
+    "area_per_inhabitant_cells": 4608
   }
 }
