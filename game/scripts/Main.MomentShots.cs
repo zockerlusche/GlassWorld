@@ -176,7 +176,11 @@ public partial class Main
     private async Task<int> HurtMomentAsync(SimulationHost host, MomentShot moment)
     {
         var hurt = host.Content.Pain?.ByEvent.FirstOrDefault(e => string.Equals(e.Event, moment.Event, StringComparison.Ordinal));
-        var who = host.Inhabitants.All.OrderBy(i => i.Id, StringComparer.Ordinal).FirstOrDefault(i => i.Activity?.Action != "sleep");
+        // Someone awake without a pain at that place yet - a pain already there would not begin anew (no ouch, L10737).
+        var who = host.Inhabitants.All.OrderBy(i => i.Id, StringComparer.Ordinal)
+            .Where(i => i.Activity?.Action != "sleep")
+            .OrderBy(i => host.Pain?.Of(i.Id).Any(p => p.Place == hurt?.Place) == true ? 1 : 0)
+            .FirstOrDefault();
         if (host.Pain is not { } pain || hurt is null || who is null)
         {
             GD.Print($"MOMENT_MISSED {moment.Id} reason=no_pain_system_event_or_inhabitant event={moment.Event}");
@@ -192,8 +196,9 @@ public partial class Main
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
 
+        var before = string.Join(",", pain.Of(who.Id).Select(p => System.FormattableString.Invariant($"{p.Place}:{p.Strength:0.00}")));
         pain.Hurt(host.World, who, hurt, cause: null, doing: null);
-        GD.Print($"MOMENT_HURT {moment.Id} who={who.Id} event={hurt.Event} place={hurt.Place} strength={hurt.Strength} via=pain_system");
+        GD.Print($"MOMENT_HURT {moment.Id} who={who.Id} event={hurt.Event} place={hurt.Place} strength={hurt.Strength} via=pain_system pains_before=[{before}]");
         var began = Time.GetTicksMsec();
         var taken = 0;
         IReadOnlyList<double> moments = moment.PicturesS is { Count: > 0 } list ? [.. list] : [moment.WaitS ?? 1];
@@ -206,7 +211,7 @@ public partial class Main
             }
 
             var at = (Time.GetTicksMsec() - began) / 1000.0;
-            taken += await MomentPictureAsync(moment, System.FormattableString.Invariant($"{at:0.0}s_{hurt.Place}"), System.FormattableString.Invariant($"who={who.Id} place={hurt.Place} after_s={at:0.0} action={who.Activity?.Action}"), i + 1);
+            taken += await MomentPictureAsync(moment, System.FormattableString.Invariant($"{at:0.0}s_{hurt.Place}"), System.FormattableString.Invariant($"who={who.Id} place={hurt.Place} after_s={at:0.0} action={who.Activity?.Action} ouch={(_world.FindChild(who.Id, true, false) as GlassWorld.Game.World.FigureView)?.OuchShown} stars={(_world.FindChild(who.Id, true, false) as GlassWorld.Game.World.FigureView)?.PainShown.Stars.Count}"), i + 1);
         }
 
         return taken;
@@ -307,6 +312,7 @@ public partial class Main
         var followed = Time.GetTicksMsec();
         var now = kept;
         var at = creatures.PositionOf(now);
+        var (startAt, startApart) = (at, Apart(at, who.Position));
         while ((Time.GetTicksMsec() - followed) / 1000.0 < (moment.WaitS ?? 1) && Apart(at, who.Position) > 4)
         {
             now = creatures.Find(kept.Id) ?? now;
@@ -315,6 +321,7 @@ public partial class Main
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
 
+        GD.Print(System.FormattableString.Invariant($"MOMENT_FOLLOW {moment.Id} animal_moved_m={Apart(startAt, at):0.0} apart_start_m={startApart:0.0} apart_end_m={Apart(at, who.Position):0.0} who_action={who.Activity?.Action} kept_by={now.KeptBy ?? "-"}"));
         Aim((at.X + who.Position.X) / 2, (at.Z + who.Position.Z) / 2, moment);
         await Frames(10);
         return await MomentPictureAsync(moment, $"{now.Species}_{(now.KeptBy is null ? "fed" : "kept")}", System.FormattableString.Invariant($"animal={now.Id} species={now.Species} kept_by={now.KeptBy ?? "-"} trust={creatures.TrustOf(who.Id, now.Species)} apart_m={Apart(at, who.Position):0.0}"));
