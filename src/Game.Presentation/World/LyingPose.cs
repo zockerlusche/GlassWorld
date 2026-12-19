@@ -46,6 +46,53 @@ public readonly record struct LyingFit(Point3 Up, double HipY);
 /// </summary>
 public static class LyingPose
 {
+    /// <summary>
+    /// A3117: how far a figure lying down turns (radians, added to its facing) so that its lying body lies on land: 0
+    /// when every body point is dry already, else the smallest turn among the data's steps (left before right) with all
+    /// points dry, or - if there is none - the one with the fewest points over water. The points are the lying
+    /// body's offsets from the figure's spot in world axes; a point is over water when water lies within the margin.
+    /// </summary>
+    public static double DryTurn(IReadOnlyList<BodyPoint> points, double x, double z, Func<double, double, bool> wet, int steps, double marginM)
+    {
+        ArgumentNullException.ThrowIfNull(points);
+        ArgumentNullException.ThrowIfNull(wet);
+        if (steps <= 0 || points.Count == 0)
+        {
+            return 0;
+        }
+
+        var (best, bestWet) = (0.0, int.MaxValue);
+        for (var k = 0; k < steps; k++)
+        {
+            // 0, +1, -1, +2, -2 ... steps: the smallest turn first.
+            var step = (k + 1) / 2 * (k % 2 == 1 ? 1 : -1);
+            var turn = step * 2 * Math.PI / steps;
+            var (sin, cos) = (Math.Sin(turn), Math.Cos(turn));
+            var count = 0;
+            foreach (var p in points)
+            {
+                // The same turn as a Godot basis about +Y: x' = x cos + z sin, z' = -x sin + z cos.
+                var (px, pz) = (x + (p.X * cos) + (p.Z * sin), z - (p.X * sin) + (p.Z * cos));
+                if (wet(px, pz) || (marginM > 0 && (wet(px + marginM, pz) || wet(px - marginM, pz) || wet(px, pz + marginM) || wet(px, pz - marginM))))
+                {
+                    count++;
+                }
+            }
+
+            if (count == 0)
+            {
+                return turn;
+            }
+
+            if (count < bestWet)
+            {
+                (best, bestWet) = (turn, count);
+            }
+        }
+
+        return best;
+    }
+
     /// <summary>Whether the library clip <paramref name="clipId"/> is played lying.</summary>
     public static bool IsLying(FigureLying lying, string clipId)
     {

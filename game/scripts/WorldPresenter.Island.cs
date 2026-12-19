@@ -607,6 +607,12 @@ public partial class WorldPresenter
             Expressions = Read<LookExpressions>(content, "look", "expressions.json"),
             Carried = Read<LookCarried>(content, "look", "carried.json"),
             PropertiesOf = type => host.Types.Contains(type) ? host.Types.TrueProperties(type) : new HashSet<string>(),
+            Wet = (x, z) => // A3117: the island map's water cells (streams, ponds, the sea)
+            {
+                var cellM = map.CellSizeCm / 100.0;
+                var (cx, cz) = ((int)Math.Floor(x / cellM), (int)Math.Floor(z / cellM));
+                return map.Map.Contains(cx, cz) && map.Map.Cell(cx, cz).Water != GlassWorld.Simulation.Map.WaterKind.None;
+            },
             HullOutline = quality.HullOutline,
             ReachOf = type => looks.Knows(type) && Enum.TryParse<AnimationMappingReach>(looks.For(type).Reach, ignoreCase: true, out var reach) ? reach : null,
             // Review GW1 #459: a finished plan does not change - its colour is worked out once per type, not every frame.
