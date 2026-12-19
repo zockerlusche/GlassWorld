@@ -321,6 +321,30 @@ public partial class Main
         }
 
         var objects = host.Objects.All.Select(o => o.Position).ToList();
+        var unitM = host.Content.WorldGen.Presets[map.Island.PresetId].Grid.HeightUnitMm / 1000.0;
+        double Height(double atX, double atZ) =>
+            map.CellOf(new GlassWorld.Simulation.Objects.Position(atX, atZ)) is { } c ? map.Map.Cell(c.X, c.Z).Height * unitM : double.MaxValue;
+
+        // L10827: the row stood behind a dune. The camera looks from the +z side (CameraModel, yaw 0) at up to 30 m;
+        // the ground there must stay below a line rising at 20 degrees from the row's ground, so nothing hides it.
+        bool InSight(double west, double line)
+        {
+            var baseM = Height(west + (length / 2), line);
+            var rise = Math.Tan(20 * Math.PI / 180);
+            for (var at = west; at <= west + length; at += 2)
+            {
+                for (var away = 0.0; away <= 30; away += 1)
+                {
+                    if (Height(at, line + away) > baseM + 0.5 + (away * rise))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
         bool Open(double west, double line, double clear)
         {
             for (var at = west - 1; at <= west + length + 1; at += 0.5)
@@ -340,7 +364,7 @@ public partial class Main
                 }
             }
 
-            return !objects.Any(o => o.X >= west - 2 && o.X <= west + length + 2 && Math.Abs(o.Z - line) <= clear);
+            return InSight(west, line) && !objects.Any(o => o.X >= west - 2 && o.X <= west + length + 2 && Math.Abs(o.Z - line) <= clear);
         }
 
         foreach (var clear in new[] { 6.0, 4.0, 2.5 })
