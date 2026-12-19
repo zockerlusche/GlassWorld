@@ -112,6 +112,13 @@ namespace GlassWorld.Contracts
         public KnowledgeMemoryEventFormative Formative { get; set; } = default!;
 
         /// <summary>
+        /// A2809 (B2932, B2585): true = the remembered event keeps the event's text (what the voice said, as the player wrote it after the content guard; what another inhabitant retold of it). Only a memory, never a truth the core confirms. Omitted = false.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("with_text")]
+        public bool? WithText { get; set; } = default!;
+
+        /// <summary>
         /// True = the remembered event carries what came of the action (done, found_out, nothing; only finished actions have an outcome), so an attempt is not remembered as a deed. Each outcome then has its own first time and its own count. Omitted = false.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

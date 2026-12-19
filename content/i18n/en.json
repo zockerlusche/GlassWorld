@@ -2303,6 +2303,14 @@
       "text": "Cradle"
     },
     {
+      "key": "vocab.object.departed",
+      "text": "Departed"
+    },
+    {
+      "key": "vocab.object.grave",
+      "text": "Grave"
+    },
+    {
       "key": "vocab.object.feather",
       "text": "Feather"
     },
@@ -2777,6 +2785,14 @@
     {
       "key": "vocab.event.calling_found",
       "text": "Found a calling"
+    },
+    {
+      "key": "vocab.event.voice_spoke",
+      "text": "The voice spoke"
+    },
+    {
+      "key": "vocab.event.voice_retold",
+      "text": "Retold what the voice said"
     },
     {
       "key": "vocab.event.voice_tested",

@@ -63,6 +63,9 @@ public sealed class DreamImages(NightDreams data)
     /// <summary>Images waiting their turn.</summary>
     public int Waiting => _waiting.Count;
 
+    /// <summary>A3109: what the last <see cref="Take"/> did with its page - taken, and why anything was not (for check runs).</summary>
+    public string LastTake { get; private set; } = string.Empty;
+
     /// <summary>The job ids of every image shown so far this night, in order (acceptance A6).</summary>
     public IReadOnlyList<string> Shown => _shown;
 
@@ -73,8 +76,11 @@ public sealed class DreamImages(NightDreams data)
     public bool Take(NightItems items, int pageSize = 512)
     {
         ArgumentNullException.ThrowIfNull(items);
+        var before = _waiting.Count;
+        var otherLanguage = 0;
         if (_session is not null && _session != items.Session)
         {
+            LastTake = $"session changed ({items.Items.Count} items dropped, asked again)";
             // The service started anew: its numbers begin again, and so does the list. This page was asked
             // for with the old number, so it may lack the new session's first items: drop it and ask again
             // from the start (review GW1 #213).
@@ -87,6 +93,7 @@ public sealed class DreamImages(NightDreams data)
         if (items.Phase != NightItemsPhase.Night)
         {
             // The service has not switched to the night yet: what it lists is last night's (review GW1 #213).
+            LastTake = $"phase {items.Phase}: {items.Items.Count} items not taken";
             return false;
         }
 
@@ -109,6 +116,11 @@ public sealed class DreamImages(NightDreams data)
             }
 
             // A1716: the dream of a done look back, as the service let it through (B2776).
+            if (item.Dream is { Text.Length: > 0 } other && Language is not null && other.Locale is not null && other.Locale != Language)
+            {
+                otherLanguage++;
+            }
+
             if (_data.ShowDreams == true && item.State == JobState.Done && item.Dream is { Text.Length: > 0 } dream
                 && (Language is null || dream.Locale is null || dream.Locale == Language) && _taken.Add(item.JobId + "|dream"))
             {
@@ -132,6 +144,8 @@ public sealed class DreamImages(NightDreams data)
             }
         }
 
+        LastTake = $"phase night: {items.Items.Count} items, {_waiting.Count - before} taken"
+            + (otherLanguage > 0 ? $", {otherLanguage} dreams in another language left out" : string.Empty);
         return items.Items.Count >= pageSize;
     }
 

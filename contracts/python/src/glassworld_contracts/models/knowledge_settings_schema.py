@@ -459,6 +459,10 @@ class KnowledgeMemoryEvent(BaseModel):
         ...,
         description='never = an everyday event; first = formative the first time the inhabitant remembers this kind about this subject (with with_outcome: and with this outcome); always = formative every time.',
     )
+    with_text: bool | None = Field(
+        None,
+        description="A2809 (B2932, B2585): true = the remembered event keeps the event's text (what the voice said, as the player wrote it after the content guard; what another inhabitant retold of it). Only a memory, never a truth the core confirms. Omitted = false.",
+    )
     with_outcome: bool | None = Field(
         None,
         description='True = the remembered event carries what came of the action (done, found_out, nothing; only finished actions have an outcome), so an attempt is not remembered as a deed. Each outcome then has its own first time and its own count. Omitted = false.',
