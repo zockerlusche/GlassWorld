@@ -1134,6 +1134,11 @@ public sealed class SimulationHost
         // tick by the last system, so nothing waits across a save.
         inhabitants.Reported += decisions.ObserveFailure;
         world.Add(new FailureQuestionsSystem(decisions));
+        // A1391 PR2 (B9 R4, R10): the family view for the host and for the decider's request (a child's people).
+        Family.IFamilyView familyView = familySystem is { } births
+            ? new Family.FamilyTreeView(inhabitants, world.Calendar.TicksPerDay, () => births.Births, id => lifeEnd?.IsDead(id) == true)
+            : new Family.FirstGenerationView(inhabitants, world.Calendar.TicksPerDay);
+        decisions.FamilyOf = familyView.FamilyOf;
         var host = new SimulationHost(content, world, map, types, objects, decisions, inhabitants, player, inventions, chronicle, settings, writing, skills, mailbox)
         {
             WeatherSystem = weather,
@@ -1151,9 +1156,7 @@ public sealed class SimulationHost
             Aging = agingSystem,
             Activities = activities,
             Census = census,
-            FamilyView = familySystem is { } births
-                ? new Family.FamilyTreeView(inhabitants, world.Calendar.TicksPerDay, () => births.Births, id => lifeEnd?.IsDead(id) == true)
-                : new Family.FirstGenerationView(inhabitants, world.Calendar.TicksPerDay),
+            FamilyView = familyView,
             Forgetting = forgetting,
             Durability = durability,
             Body = body,

@@ -250,6 +250,9 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>Whether the asker's life phase allows an action (B9 R1, data); null = every action.</summary>
     public Func<Inhabitant, string, bool>? ActionAllowed { get; set; }
 
+    /// <summary>A1391 PR2 (B9 R4): an inhabitant's family as it knows it (the family view); set by the host.</summary>
+    public Func<string, IReadOnlyList<FamilyTie>>? FamilyOf { get; set; }
+
     /// <summary>A1390 PR4 (B9 R9): whether the decider is asked for an inhabitant at all (its life phase; a baby is not); set by the host.</summary>
     public Func<Inhabitant, bool>? Decides { get; set; }
 
@@ -644,6 +647,13 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 }
 
                 var unknown = NearestUnknown(world, inhabitant);
+
+                // A1391 PR2 (B9 R10): a child asks someone familiar near first - answered so, nobody asks the decider.
+                if (unknown is not null && _inhabitants.AnswerChild(world, inhabitant, unknown))
+                {
+                    continue;
+                }
+
                 if (unknown is not null)
                 {
                     Ask(world, inhabitant, UnknownObject, "type:" + unknown.TypeId, unknown);
@@ -805,6 +815,13 @@ public sealed partial class DecisionsSystem : IWorldSystem
 
     private InhabitantState WithLife(InhabitantState state, string inhabitantId)
     {
+        // A1391 PR2 (B9 R4, R10): its family as it knows it (parents, children, siblings, partners) - for a child its
+        // people to turn to; absent while it has none.
+        if (FamilyOf?.Invoke(inhabitantId) is { Count: > 0 } family)
+        {
+            state.Family = [.. family];
+        }
+
         if (LifeOf?.Invoke(inhabitantId) is not { } life)
         {
             return state;
@@ -1195,7 +1212,11 @@ public sealed partial class DecisionsSystem : IWorldSystem
     private bool HasRoom(Inhabitant inhabitant, string kind)
     {
         var questions = _openOf.GetValueOrDefault(inhabitant.Id);
-        if (questions is null || questions.Count < _settings.MaxOpenQuestions)
+        // A1391 PR2 (B9 R10): a child has its own limit of open questions (knowledge data child_questions.max_open).
+        var limit = Knowledge?.ChildQuestions is { } children && inhabitant.LifeStage is { } stage && children.Stages.Contains(stage)
+            ? Math.Min(children.MaxOpen, _settings.MaxOpenQuestions)
+            : _settings.MaxOpenQuestions;
+        if (questions is null || questions.Count < limit)
         {
             return true;
         }
