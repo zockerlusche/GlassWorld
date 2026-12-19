@@ -290,6 +290,8 @@ public partial class Main
             return 0;
         }
 
+        _world.CoverForShots(false);
+
         var taken = 0;
         foreach (var (species, at) in row)
         {
@@ -302,14 +304,14 @@ public partial class Main
         await WaitRealAsync(1);
         taken += await MomentPictureAsync(moment, "row", System.FormattableString.Invariant($"species={row.Count}"), taken + 1);
         _world.CreatureLineup(null);
+        _world.CoverForShots(true);
         _world.Speed = 1;
         return taken;
     }
 
     /// <summary>
-    /// A3125/A3128: the west end and line of a row of the given length near (x, z): on dry land that the inhabitants have
-    /// seen (else it lies under the cloud cover), in sight of the camera on the +z side, and with the fewest trees, bushes
-    /// and rough cells around it - searched in rings of 4 m out to 200 m. The third value is that count (0: free);
+    /// A3125/A3128: the west end and line of a row of the given length near (x, z): on dry land, in sight of the camera on
+    /// the +z side, and with the fewest trees, bushes and rough cells around it - searched in rings of 4 m out to 200 m. The third value is that count (0: free);
     /// null when no place qualified and the row stands beside (x, z).
     /// </summary>
     private static (double X, double Z, double? ClearM) OpenRow(SimulationHost host, double x, double z, double length)
@@ -320,11 +322,10 @@ public partial class Main
         }
 
         var unitM = host.Content.WorldGen.Presets[map.Island.PresetId].Grid.HeightUnitMm / 1000.0;
-        // L10829: a place nobody has seen yet lies under the cloud cover (CloudCover) - only revealed cells count, and an
-        // unrevealed one counts as a wall in the line of sight.
-        bool Revealed(int cx, int cz) => host.Exploration is not { } seen || seen.IsRevealed(cx, cz);
+        // L10829: unexplored land lies under the cloud cover - the lineup hides the cover (CoverForShots), so any land counts
+        // (L10845: on the little land seen on day 1 no row with its line of sight fitted).
         double Height(double atX, double atZ) =>
-            map.CellOf(new GlassWorld.Simulation.Objects.Position(atX, atZ)) is { } c && Revealed(c.X, c.Z) ? map.Map.Cell(c.X, c.Z).Height * unitM : double.MaxValue;
+            map.CellOf(new GlassWorld.Simulation.Objects.Position(atX, atZ)) is { } c ? map.Map.Cell(c.X, c.Z).Height * unitM : double.MaxValue;
 
         // L10827: the row stood behind a dune. The camera looks from the +z side (CameraModel, yaw 0) at up to 30 m;
         // the ground there must stay below a line rising at 20 degrees from the row's ground, so nothing hides it (15 m:
@@ -352,7 +353,7 @@ public partial class Main
             .Where(o => o.TypeId.Contains("tree", StringComparison.Ordinal) || o.TypeId.Contains("bush", StringComparison.Ordinal))
             .Select(o => o.Position)
             .ToList();
-        var (tried, wet, unseen, hidden) = (0, 0, 0, 0);
+        var (tried, wet, hidden) = (0, 0, 0);
         int Ground(double west, double line)
         {
             var rough = 0;
@@ -369,12 +370,6 @@ public partial class Main
                     if (ground.Water != GlassWorld.Simulation.Map.WaterKind.None)
                     {
                         wet++;
-                        return -1;
-                    }
-
-                    if (!Revealed(cell.X, cell.Z))
-                    {
-                        unseen++;
                         return -1;
                     }
 
@@ -418,7 +413,7 @@ public partial class Main
             }
         }
 
-        GD.Print(System.FormattableString.Invariant($"MOMENT_LINEUP_SEARCH tried={tried} wet={wet} unseen={unseen} hidden={hidden} revealed_version={host.Exploration?.Version}"));
+        GD.Print(System.FormattableString.Invariant($"MOMENT_LINEUP_SEARCH tried={tried} wet={wet} hidden={hidden}"));
         if (best is { } found)
         {
             return found;
