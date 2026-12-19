@@ -37,12 +37,21 @@ public sealed record CreatureContactFelt(string InhabitantId, string Sensation, 
 /// <param name="Felt">A2805: what the pushed inhabitants still feel (null in saves from before).</param>
 /// <param name="Trust">A2806: trust from feeding, per inhabitant and species (null in saves from before).</param>
 /// <param name="Products">A2806 PR3: when each animal last gave each of its products (null in saves from before).</param>
+/// <param name="Laid">A2806 PR3b: the products laid by animals that still lie untouched (null in saves from before).</param>
 public sealed record CreatureState(
     IReadOnlyList<Creature> Creatures,
     long NextNumber,
     IReadOnlyList<CreatureContactFelt>? Felt = null,
     IReadOnlyList<CreatureTrust>? Trust = null,
-    IReadOnlyList<CreatureProductClock>? Products = null);
+    IReadOnlyList<CreatureProductClock>? Products = null,
+    IReadOnlyList<CreatureLaid>? Laid = null);
+
+/// <summary>A2806 PR3b: a product an animal laid by itself, until when it lies if nobody takes it (review GWTL #51932).</summary>
+/// <param name="ObjectId">The thing.</param>
+/// <param name="X">Where it was laid, x.</param>
+/// <param name="Z">Where it was laid, z.</param>
+/// <param name="UntilTick">From this tick it goes, if it still lies there untouched.</param>
+public sealed record CreatureLaid(string ObjectId, double X, double Z, long UntilTick);
 
 /// <summary>A2806 PR3: when an animal last gave a product (or appeared - the first comes one interval later).</summary>
 /// <param name="CreatureId">The animal.</param>
@@ -90,6 +99,7 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
     private readonly SortedDictionary<string, CreatureContactFelt> _felt = new(StringComparer.Ordinal);
     private readonly SortedDictionary<(string Inhabitant, string Species), int> _trust = new(TrustOrder.Instance);
     private readonly SortedDictionary<(string Creature, string Type), long> _products = new(TrustOrder.Instance);
+    private readonly SortedDictionary<string, CreatureLaid> _laid = new(StringComparer.Ordinal);
     private readonly double _bucketM;
     private readonly Dictionary<(int X, int Z), List<int>> _buckets = [];
     private bool _bucketsStale = true;
@@ -137,13 +147,22 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
     public string Name => "creatures";
 
     /// <inheritdoc/>
-    public bool HasState => _creatures.Count > 0 || NextNumber > 1 || _felt.Count > 0 || _trust.Count > 0 || _products.Count > 0;
+    public bool HasState => _creatures.Count > 0 || NextNumber > 1 || _felt.Count > 0 || _trust.Count > 0 || _products.Count > 0 || _laid.Count > 0;
+
+    /// <summary>A2806 PR3b: whether a type may be laid in a season (its nature growth group above 0 there) - set by the host; absent = always.</summary>
+    public Func<string, string, bool>? InSeason { get; set; }
+
+    /// <summary>
+    /// A2806 PR3b: takes a laid product away quietly when it still lies where it was laid and nobody holds it (object id,
+    /// where) - true when it went. Set by the host (the world's objects).
+    /// </summary>
+    public Func<string, Position, bool>? ClearProduct { get; set; }
 
     /// <summary>A2806 PR3: whether a thing of a type lies within a distance of a place (metres) - set by the host (the world's objects).</summary>
     public Func<string, Position, double, bool>? ProductNear { get; set; }
 
-    /// <summary>A2806 PR3: lays a product (type) at a place - set by the host (the world's objects).</summary>
-    public Action<string, Position>? LayProduct { get; set; }
+    /// <summary>A2806 PR3: lays a product (type) at a place, its object id - set by the host (the world's objects).</summary>
+    public Func<string, Position, string?>? LayProduct { get; set; }
 
     /// <summary>
     /// A2806 PR3: whether an animal takes an action of an inhabitant now. The taming action always (a wild animal eats
@@ -379,7 +398,7 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
             var watchers = Watchers(world.Tick);
             Leave(world.Tick, watchers);
             Appear(world.Tick, watchers, random);
-            Produce(world.Tick);
+            Produce(world.Tick, world.Calendar.At(world.Tick).SeasonId);
         }
 
         for (var i = 0; i < _creatures.Count; i++)
@@ -470,6 +489,16 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
             }
         }
 
+        // A2806 PR3b: what lies laid - only when anything does.
+        if (_laid.Count > 0)
+        {
+            hasher.Write("laid").Write(_laid.Count);
+            foreach (var l in _laid.Values)
+            {
+                hasher.Write(l.ObjectId).Write(l.X).Write(l.Z).Write(l.UntilTick);
+            }
+        }
+
         // A2806 PR3: the products' clocks - only when any species gives something (worlds without keep their hash).
         if (_products.Count > 0)
         {
@@ -487,7 +516,8 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
         NextNumber,
         _felt.Count > 0 ? [.. _felt.Values] : null,
         _trust.Count > 0 ? [.. _trust.Select(t => new CreatureTrust(t.Key.Inhabitant, t.Key.Species, t.Value))] : null,
-        _products.Count > 0 ? [.. _products.Select(p => new CreatureProductClock(p.Key.Creature, p.Key.Type, p.Value))] : null);
+        _products.Count > 0 ? [.. _products.Select(p => new CreatureProductClock(p.Key.Creature, p.Key.Type, p.Value))] : null,
+        _laid.Count > 0 ? [.. _laid.Values] : null);
 
     /// <summary>Takes a saved state; animals of species no longer in the data, or off the map, are left out.</summary>
     public void Restore(CreatureState? state)
@@ -506,6 +536,12 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
         foreach (var f in state.Felt ?? [])
         {
             _felt[f.InhabitantId] = f;
+        }
+
+        _laid.Clear();
+        foreach (var l in state.Laid ?? [])
+        {
+            _laid[l.ObjectId] = l;
         }
 
         _products.Clear();
@@ -570,8 +606,15 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
     /// takes its clocks along; an animal lays a ready product of its own (via self) beside itself unless a thing of that
     /// type lies within product_near (otherwise the clock starts again - calm, nothing piles up). Animals in id order.
     /// </summary>
-    private void Produce(long tick)
+    private void Produce(long tick, string season)
     {
+        // A2806 PR3b (review GWTL #51932): what was laid and nobody took goes quietly after its time - the island stays calm.
+        foreach (var done in _laid.Values.Where(l => l.UntilTick <= tick).ToList())
+        {
+            ClearProduct?.Invoke(done.ObjectId, new Position(done.X, done.Z));
+            _laid.Remove(done.ObjectId);
+        }
+
         if (!_species.Values.Any(s => s.Produces is { Count: > 0 }))
         {
             return;
@@ -602,9 +645,10 @@ public sealed class CreatureSystem : IWorldSystem, IOptionalWorldState
 
                 _products[key] = tick;
                 var at = PositionOf(animal);
-                if (near <= 0 || ProductNear?.Invoke(product.Type, at, near) != true)
+                if (InSeason?.Invoke(product.Type, season) != false && (near <= 0 || ProductNear?.Invoke(product.Type, at, near) != true)
+                    && LayProduct?.Invoke(product.Type, at) is { } laid && product.LiesHours is { } hours)
                 {
-                    LayProduct?.Invoke(product.Type, at);
+                    _laid[laid] = new CreatureLaid(laid, at.X, at.Z, tick + ((long)hours * TicksPerHour));
                 }
             }
         }

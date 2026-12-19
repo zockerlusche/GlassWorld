@@ -665,7 +665,13 @@ public sealed class SimulationHost
             decisions.AnimalAccepts = (action, asker, id) => seenBy.Accepts(action, asker.Id, id, property => inhabitants.HoldsWith(asker, property));
             seenBy.ProductNear = (type, at, radius) => objects.All.Any(o => o.TypeId == type && Math.Abs(o.Position.X - at.X) <= radius && Math.Abs(o.Position.Z - at.Z) <= radius
                 && (((o.Position.X - at.X) * (o.Position.X - at.X)) + ((o.Position.Z - at.Z) * (o.Position.Z - at.Z))) <= radius * radius);
-            seenBy.LayProduct = (type, at) => objects.Spawn(type, at); // A2806 PR3: eggs, wool, dung beside the animal
+            seenBy.LayProduct = (type, at) => objects.Spawn(type, at).Id; // A2806 PR3: eggs, wool, dung beside the animal
+            seenBy.ClearProduct = (id, at) => objects.TryGet(id, out var thing) && objects.HeldBy(id) is null
+                && Math.Abs(thing.Position.X - at.X) < 1e-9 && Math.Abs(thing.Position.Z - at.Z) < 1e-9 && objects.Remove(id); // PR3b: untouched, it goes
+            var groupOf = (content.Nature?.Types ?? []).GroupBy(t => t.Type, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Group, StringComparer.Ordinal);
+            var growth = (content.Nature?.Groups ?? []).ToDictionary(g => g.Id, StringComparer.Ordinal);
+            seenBy.InSeason = (type, season) => !groupOf.TryGetValue(type, out var group) || !growth.TryGetValue(group, out var g)
+                || g.Seasons.FirstOrDefault(s => s.Season == season) is not { } inSeason || inSeason.Permille > 0; // PR3b: no eggs in winter
         }
         fire.Caught = (w, thing, burning) =>
         {
