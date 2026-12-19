@@ -69,6 +69,7 @@ public partial class Main
                     MomentShotSubject.Gift => await GiftMomentAsync(host, moment),
                     MomentShotSubject.Creature => await CreatureMomentAsync(host, moment, fast, Late),
                     MomentShotSubject.Kept_creature => await KeptMomentAsync(host, moment, fast, Late),
+                    MomentShotSubject.Hurt => await HurtMomentAsync(host, moment),
                     _ => await LyingMomentAsync(host, moment, fast, Late),
                 };
                 if (taken == 0)
@@ -152,6 +153,43 @@ public partial class Main
         }
 
         _world.Speed = 1;
+        return taken;
+    }
+
+    /// <summary>
+    /// A3120: the first inhabitant awake feels the pain of the data's event (through the pain system's own door, as the
+    /// event would); pictures while the stars circle, the ouch shows and it walks on - the camera follows it.
+    /// </summary>
+    private async Task<int> HurtMomentAsync(SimulationHost host, MomentShot moment)
+    {
+        var hurt = host.Content.Pain?.ByEvent.FirstOrDefault(e => string.Equals(e.Event, moment.Event, StringComparison.Ordinal));
+        var who = host.Inhabitants.All.OrderBy(i => i.Id, StringComparer.Ordinal).FirstOrDefault(i => i.Activity?.Action != "sleep");
+        if (host.Pain is not { } pain || hurt is null || who is null)
+        {
+            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_pain_system_event_or_inhabitant event={moment.Event}");
+            return 0;
+        }
+
+        _world!.Speed = 1;
+        _world.LookAt(who.Position.X, who.Position.Z, moment.DistanceM);
+        await Frames(30);
+        pain.Hurt(host.World, who, hurt, cause: null, doing: null);
+        GD.Print($"MOMENT_HURT {moment.Id} who={who.Id} event={hurt.Event} place={hurt.Place} strength={hurt.Strength} via=pain_system");
+        var began = Time.GetTicksMsec();
+        var taken = 0;
+        IReadOnlyList<double> moments = moment.PicturesS is { Count: > 0 } list ? [.. list] : [moment.WaitS ?? 1];
+        for (var i = 0; i < moments.Count; i++)
+        {
+            while ((Time.GetTicksMsec() - began) / 1000.0 < moments[i])
+            {
+                _world.LookAt(who.Position.X, who.Position.Z, moment.DistanceM);
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+
+            var at = (Time.GetTicksMsec() - began) / 1000.0;
+            taken += await MomentPictureAsync(moment, System.FormattableString.Invariant($"{at:0.0}s_{hurt.Place}"), System.FormattableString.Invariant($"who={who.Id} place={hurt.Place} after_s={at:0.0} action={who.Activity?.Action}"), i + 1);
+        }
+
         return taken;
     }
 

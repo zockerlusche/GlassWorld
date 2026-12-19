@@ -23,11 +23,18 @@ namespace GlassWorld.Contracts
         public string Id { get; set; } = default!;
 
         /// <summary>
-        /// What is photographed: gift (the player's hand lays one beside the first inhabitant), creature (the single animal nearest to an inhabitant), kept_creature (an animal of a tameable species fed by the nearest inhabitant until it is kept by it), lying (an inhabitant lying asleep).
+        /// What is photographed: gift (the player's hand lays one beside the first inhabitant), creature (the single animal nearest to an inhabitant), kept_creature (an animal of a tameable species fed by the nearest inhabitant until it is kept by it), lying (an inhabitant lying asleep), hurt (the first inhabitant awake feels the pain of the data's event - A3120: stars, ouch, limp).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("subject")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MomentShotSubject>))]
         public MomentShotSubject Subject { get; set; } = default!;
+
+        /// <summary>
+        /// hurt: the event of life/pain.json whose pain is felt.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("event")]
+        public string? Event { get; set; } = default!;
 
         /// <summary>
         /// The world runs fast until this hour of the day first (absent: now).
@@ -112,6 +119,10 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("lying")]
         Lying = 3,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("hurt")]
+        Hurt = 4,
 
 
     }

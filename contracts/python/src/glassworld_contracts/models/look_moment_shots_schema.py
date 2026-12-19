@@ -16,6 +16,7 @@ class Subject(StrEnum):
     creature = 'creature'
     kept_creature = 'kept_creature'
     lying = 'lying'
+    hurt = 'hurt'
 
 
 type PicturesSItem = Annotated[float, Field(..., ge=0.0, le=30.0)]
@@ -33,7 +34,13 @@ class MomentShot(BaseModel):
     )
     subject: Subject = Field(
         ...,
-        description="What is photographed: gift (the player's hand lays one beside the first inhabitant), creature (the single animal nearest to an inhabitant), kept_creature (an animal of a tameable species fed by the nearest inhabitant until it is kept by it), lying (an inhabitant lying asleep).",
+        description="What is photographed: gift (the player's hand lays one beside the first inhabitant), creature (the single animal nearest to an inhabitant), kept_creature (an animal of a tameable species fed by the nearest inhabitant until it is kept by it), lying (an inhabitant lying asleep), hurt (the first inhabitant awake feels the pain of the data's event - A3120: stars, ouch, limp).",
+    )
+    event: str | None = Field(
+        None,
+        description='hurt: the event of life/pain.json whose pain is felt.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
     hour: int | None = Field(
         None,
