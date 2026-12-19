@@ -6,6 +6,9 @@ using GlassWorld.Simulation.Random;
 
 namespace GlassWorld.Simulation.State;
 
+/// <summary>A1393 (ADR-0010): a reached neighbour island - index, offset of its map in world cells, the tick it was reached, the island (IslandCodec).</summary>
+public sealed record SavedRegion(int Index, int OffsetX, int OffsetZ, long Tick, byte[] Data);
+
 /// <summary>A belief as saved.</summary>
 public sealed record SavedBelief(string TypeId, string PropertyId, bool Value, double Confidence, string Source = KnowledgeSources.Experienced, string? ToldBy = null, long Tick = 0);
 
@@ -102,6 +105,9 @@ public sealed record SaveState(
 {
     /// <summary>The generated island as compact bytes (B2 R11); null on the placeholder world and in older saves.</summary>
     public byte[]? IslandData { get; init; }
+
+    /// <summary>A1393 (ADR-0010): the reached neighbour islands, each like the start island (IslandCodec); null = none reached.</summary>
+    public IReadOnlyList<SavedRegion>? Regions { get; init; }
 
     /// <summary>Favour, futile attempts and calls for help (B6); null in save games from before.</summary>
     public Player.PlayerState? Player { get; init; }
@@ -316,6 +322,9 @@ public static class StateCodec
             Writing = host.Writing.HasState ? host.Writing.Capture() : null,
             WritingSeen = host.Writing.Seen.Count > 0 ? host.Writing.Seen : null,
             IslandData = host.Map is { } map ? Map.IslandCodec.Encode(map.Island, map.CellSizeCm) : null,
+            Regions = host.Map is { Regions.Count: > 0 } reachedMap
+                ? [.. reachedMap.Regions.Select(r => new SavedRegion(r.Region.Index, r.Region.OffsetX, r.Region.OffsetZ, r.Tick, Map.IslandCodec.Encode(r.Region.Island, reachedMap.CellSizeCm)))]
+                : null,
             Weather = host.WeatherSystem?.Capture(),
             Climate = host.Options.Climate,
             Spec = host.Options.Spec,
@@ -562,6 +571,10 @@ public static class StateCodec
         host.Conditions?.Restore(state.Conditions);
         host.Pain?.Restore(state.Pain);
         host.Map?.RestoreOveruse(state.Overuse);
+        foreach (var region in state.Regions ?? [])
+        {
+            host.Map?.Reach(new Map.RegionIsland(region.Index, region.OffsetX, region.OffsetZ, Map.IslandCodec.Decode(region.Data).Island), region.Tick);
+        }
         host.Body?.RestoreUp(state.Climbed);
         host.Milestones.Restore(state.Milestones);
         host.ChronicleNight.Restore(state.ChronicleNight);

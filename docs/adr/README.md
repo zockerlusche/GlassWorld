@@ -14,3 +14,4 @@ A new decision gets the next free number; a changed decision gets a new ADR that
 | [0007](0007-data-files-and-localization.md) | Data file format, schema validation and DE/EN text keys | accepted |
 | [0008](0008-presentation-logic-in-csharp.md) | UI and presentation logic in a Godot-free C# library | accepted |
 | [0009](0009-outgoing-requests-validated-in-tests-not-in-the-game.md) | Outgoing requests are validated in tests and check runs, not in the running game | accepted |
+| [0010](0010-neighbour-islands-as-region-maps.md) | Neighbour islands are region maps of their own, generated when first reached | proposed |

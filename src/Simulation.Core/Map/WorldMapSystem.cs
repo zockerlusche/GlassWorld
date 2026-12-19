@@ -723,6 +723,57 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         return new Position(obstacle.Centre.X + (dx / length * obstacle.Clear), obstacle.Centre.Z + (dz / length * obstacle.Clear));
     }
 
+    private readonly SortedDictionary<int, ReachedRegion> _regions = [];
+
+    /// <summary>
+    /// A1393 (B9 R22, ADR-0010): a neighbour island's region map once an inhabitant reached it, with the tick it was reached and
+    /// its island hash.
+    /// </summary>
+    public sealed record ReachedRegion(RegionIsland Region, long Tick, string Hash);
+
+    /// <summary>A1393: the reached regions by index (empty until somebody reaches a neighbour island).</summary>
+    public IReadOnlyCollection<ReachedRegion> Regions => _regions.Values;
+
+    /// <summary>A1393: whether the neighbour island <paramref name="index"/> was reached.</summary>
+    public bool Reached(int index) => _regions.ContainsKey(index);
+
+    /// <summary>A1393: the cells of all reached regions together (the new land, R22).</summary>
+    public long RegionCells => _regions.Values.Sum(r => r.Region.Cells);
+
+    /// <summary>
+    /// A1393 (ADR-0010): adds a reached region (first reach or a loaded save); a region already there stays as it is. Its grid is
+    /// its own: <see cref="CellOf"/> and the routes keep to the start island's map; <see cref="RegionAt"/> finds region cells.
+    /// </summary>
+    public bool Reach(RegionIsland region, long tick)
+    {
+        ArgumentNullException.ThrowIfNull(region);
+        return _regions.TryAdd(region.Index, new ReachedRegion(region, tick, region.Island.Hash()));
+    }
+
+    /// <summary>
+    /// A1393 (ADR-0010): the reached region whose map holds the world position and the region map's cell, or null - on the start
+    /// island, at sea between the islands, or on a neighbour island nobody reached yet.
+    /// </summary>
+    public (RegionIsland Region, int X, int Z)? RegionAt(Position position)
+    {
+        if (_regions.Count == 0)
+        {
+            return null;
+        }
+
+        var x = (int)Math.Floor(position.X * 100 / CellSizeCm);
+        var z = (int)Math.Floor(position.Z * 100 / CellSizeCm);
+        foreach (var reached in _regions.Values)
+        {
+            if (reached.Region.Contains(x, z))
+            {
+                return (reached.Region, x - reached.Region.OffsetX, z - reached.Region.OffsetZ);
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>The cell that contains a world position, or null outside the map.</summary>
     public (int X, int Z)? CellOf(Position position)
     {
@@ -1341,6 +1392,16 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         foreach (var place in _occurrences)
         {
             hasher.Write(place.ObjectId).Write(place.TypeId).Write(place.X).Write(place.Z).Write(place.GoneSinceTick ?? -1);
+        }
+
+        // A1393 (ADR-0010): the reached regions only once there is one (worlds without a crossing keep their hashes).
+        if (_regions.Count > 0)
+        {
+            hasher.Write("regions").Write(_regions.Count);
+            foreach (var reached in _regions.Values)
+            {
+                hasher.Write(reached.Region.Index).Write(reached.Region.OffsetX).Write(reached.Region.OffsetZ).Write(reached.Tick).Write(reached.Hash);
+            }
         }
 
         // A1380 N2: overuse only while there is any (worlds without it keep their hashes).

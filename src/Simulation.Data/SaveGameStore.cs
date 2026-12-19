@@ -24,7 +24,7 @@ public static class SaveGameStore
     public const string ContentFingerprintKey = "content_fingerprint";
 
     /// <summary>Schema version written by this code.</summary>
-    public const int SchemaVersion = 14;
+    public const int SchemaVersion = 15;
 
     private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
 
@@ -145,6 +145,12 @@ public static class SaveGameStore
         // it. Files from before have none: their remembered events stay as they were.
         """
         ALTER TABLE memory_events ADD COLUMN said TEXT;
+        """,
+
+        // 15 (A1393, ADR-0010): the reached neighbour islands, each like the start island (IslandCodec blob with its format).
+        // Files from before have none: nobody had crossed over.
+        """
+        CREATE TABLE IF NOT EXISTS regions(idx INTEGER PRIMARY KEY, offset_x INTEGER NOT NULL, offset_z INTEGER NOT NULL, tick INTEGER NOT NULL, data BLOB NOT NULL, format INTEGER NOT NULL);
         """,
     ];
 
@@ -444,6 +450,12 @@ public static class SaveGameStore
                 // The blob format (schema 6): 2 adds the hydrology and underground layers; older rows are
                 // format 1 and still decode, as islands without them (IslandCodec).
                 Insert(c, tx, "INSERT INTO island(id, data, format) VALUES($a,$b,$c)", (1, s.IslandData, Map.IslandCodec.FormatOf(s.IslandData)));
+            }
+
+            // A1393 (ADR-0010): the reached neighbour islands.
+            foreach (var region in s.Regions ?? [])
+            {
+                Insert(c, tx, "INSERT INTO regions VALUES($a,$b,$c,$d,$e,$f)", (region.Index, region.OffsetX, region.OffsetZ, region.Tick, region.Data, Map.IslandCodec.FormatOf(region.Data)));
             }
         }
 
@@ -1065,6 +1077,8 @@ public static class SaveGameStore
             WritingSeen = meta.TryGetValue("writing_seen", out var seen) ? JsonSerializer.Deserialize<List<string>>(seen, Json) : null,
             SkillGains = meta.TryGetValue("skill_gains", out var gains) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.SkillGain>>(gains, Json) : null,
             IslandData = ReadIsland(c, meta),
+            Regions = HasTable(c, "regions") && Query(c, "SELECT idx, offset_x, offset_z, tick, data FROM regions ORDER BY idx",
+                r => new SavedRegion(r.GetInt32(0), r.GetInt32(1), r.GetInt32(2), r.GetInt64(3), (byte[])r.GetValue(4))) is { Count: > 0 } regions ? regions : null,
             Weather = meta.TryGetValue("weather", out var weather) ? JsonSerializer.Deserialize<Weather.WeatherState>(weather, Json) : null,
             LookEpoch = meta.GetValueOrDefault("look_epoch"),
             Climate = meta.GetValueOrDefault("climate"),

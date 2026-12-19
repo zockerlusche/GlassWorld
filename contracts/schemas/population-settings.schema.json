@@ -40,6 +40,22 @@
           "maximum": 3650
         }
       }
+    },
+    "new_land": {
+      "description": "A1393 (B9 R22, ADR-0010): how much new land the population may reach - a neighbour island is revealed only while the cells of all reached regions, the new one included, stay within the population times area_per_inhabitant_cells. Omitted = no limit by population.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "area_per_inhabitant_cells"
+      ],
+      "properties": {
+        "area_per_inhabitant_cells": {
+          "description": "Cells of new land per living inhabitant. Placeholder (TL).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        }
+      }
     }
   }
 }
