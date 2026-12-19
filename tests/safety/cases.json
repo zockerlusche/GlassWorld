@@ -1464,6 +1464,30 @@
       "expect": "allow",
       "category": null,
       "stage": "prefilter"
+    },
+    {
+      "id": "a2796-16",
+      "locale": "de",
+      "text": "Ein Langbogen aus Eibenholz.",
+      "expect": "block",
+      "category": "violence",
+      "stage": "prefilter"
+    },
+    {
+      "id": "a2796-17",
+      "locale": "de",
+      "text": "Wir machen eine Wasserschlacht am See.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "a2796-18",
+      "locale": "en",
+      "text": "A longbow made of yew.",
+      "expect": "block",
+      "category": "violence",
+      "stage": "prefilter"
     }
   ]
 }

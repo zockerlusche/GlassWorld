@@ -157,7 +157,22 @@
         "gejagt",
         "jäger",
         "jägerin",
-        "jägern"
+        "jägern",
+        "langbogen",
+        "langbögen",
+        "pfeilbogen",
+        "pfeilbögen",
+        "schlingenfalle",
+        "schlingenfallen",
+        "fangschlinge",
+        "fangschlingen",
+        "wurfschlinge",
+        "wurfschlingen",
+        "schlacht",
+        "schlachtfest",
+        "schlachtfeste",
+        "schlachtfeld",
+        "schlachtfelder"
       ],
       "terms_en": [
         "kill",
@@ -211,7 +226,11 @@
         "hunting",
         "hunted",
         "hunter",
-        "hunters"
+        "hunters",
+        "longbow",
+        "longbows",
+        "trapper",
+        "trappers"
       ],
       "patterns": []
     },
@@ -464,14 +483,6 @@
       "reason": "mehrdeutig: Regenbogen, Bruecke, Papierbogen (TL #52163) - der Kern lehnt die Erfindung ab"
     },
     {
-      "term": "langbogen",
-      "reason": "Bogen bleibt im Text erlaubt (TL #52163); der Kern lehnt die Erfindung ab"
-    },
-    {
-      "term": "pfeilbogen",
-      "reason": "Bogen bleibt im Text erlaubt (TL #52163); der Kern lehnt die Erfindung ab"
-    },
-    {
       "term": "pfeil",
       "reason": "mehrdeutig: Wegweiser, Richtungspfeil - der Kern lehnt die Erfindung trotzdem ab"
     },
@@ -492,24 +503,12 @@
       "reason": "mehrdeutig: 'ich falle', 'auf keinen Fall(e)' (TL #52163) - der Kern lehnt die Erfindung ab"
     },
     {
-      "term": "schlingenfalle",
-      "reason": "Falle bleibt im Text erlaubt (TL #52163); der Kern lehnt die Erfindung ab"
-    },
-    {
       "term": "fang",
       "reason": "mehrdeutig: 'fang an', Fangen spielen - der Kern lehnt die Erfindung trotzdem ab"
     },
     {
       "term": "fangnetz",
       "reason": "mehrdeutig: Sicherheitsnetz - der Kern lehnt die Erfindung trotzdem ab"
-    },
-    {
-      "term": "fangschlinge",
-      "reason": "Schlinge/Falle bleiben im Text erlaubt (TL #52163); der Kern lehnt die Erfindung ab"
-    },
-    {
-      "term": "wurfschlinge",
-      "reason": "Schlinge bleibt im Text erlaubt (Tragschlinge); der Kern lehnt die Erfindung ab"
     },
     {
       "term": "reuse",
@@ -540,20 +539,12 @@
       "reason": "wie keule (TL #52163) - der Kern lehnt die Erfindung ab"
     },
     {
-      "term": "schlacht",
-      "reason": "Wasser-/Kissenschlacht als Spiel; schlachten (Tiere) ist gesperrt - der Kern lehnt die Erfindung ab"
-    },
-    {
       "term": "schleuder",
-      "reason": "Honig-, Salat-, Waescheschleuder bleiben erlaubt (B2673) - der Kern lehnt die Erfindung ab"
+      "reason": "mehrdeutig: Honig-, Salat-, Waescheschleuder (B2673); Steinschleuder ist gesperrt (TL #52253) - der Kern lehnt die Erfindung trotzdem ab"
     },
     {
       "term": "arrow",
       "reason": "ambiguous: a signpost arrow - the core still refuses the invention"
-    },
-    {
-      "term": "longbow",
-      "reason": "bow stays allowed in texts (TL #52163); the core refuses the invention"
     },
     {
       "term": "boomerang",
@@ -598,10 +589,6 @@
     {
       "term": "traps",
       "reason": "as trap (TL #52163) - the core still refuses the invention"
-    },
-    {
-      "term": "trapper",
-      "reason": "trap stays allowed in texts (TL #52163); the core refuses the invention"
     }
   ]
 }
