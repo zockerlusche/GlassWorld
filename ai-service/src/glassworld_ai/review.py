@@ -691,6 +691,9 @@ class OllamaReviews:
             settings=self._settings,
             log=self._log,
             feedback=_feedback(settings),
+            # A3109: what the checks left out (a dream with an unknown noun, ...)
+            # stays readable in the call log.
+            detail_of=lambda value: "; ".join(value[1]) or None,
         )
         result, _ = answer.value
         return JobOutcome(

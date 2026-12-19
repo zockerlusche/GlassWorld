@@ -2530,6 +2530,9 @@ public partial class GameScreen : CanvasLayer
     /// <summary>Whether the compute night holds the world now (B2680).</summary>
     public bool WorldHeldByNight => _worldHeld;
 
+    /// <summary>A3109: check runs print what the night list brought (NIGHT_ITEMS lines).</summary>
+    public bool NightDiagnostics { get; set; }
+
     private void UpdateNight(double delta)
     {
         if (_night is null || _feed is null || _presenter is null)
@@ -2624,7 +2627,15 @@ public partial class GameScreen : CanvasLayer
             // A1716: dreams only in the language the screen shows now (review GW2 #456).
             dreams.Language = TranslationServer.GetLocale().StartsWith("en", StringComparison.OrdinalIgnoreCase) ? Locale.En : Locale.De;
             var list = await setup.NightItemsAsync(dreams.Since);
-            if (list.Items is null || !IsInstanceValid(this) || !dreams.Take(list.Items))
+            var more = list.Items is not null && IsInstanceValid(this) && dreams.Take(list.Items);
+            if (NightDiagnostics)
+            {
+                // A3109: check runs say what the night list brought and what the scene made of it.
+                GD.Print($"NIGHT_ITEMS since={dreams.Since} problem={list.Problem ?? "-"} skipped={list.Skipped?.Count ?? 0} take='{(list.Items is null ? "-" : dreams.LastTake)}'"
+                    + (list.Skipped is { Count: > 0 } skipped ? " first_skipped='" + skipped[0] + "'" : string.Empty));
+            }
+
+            if (!more)
             {
                 break;
             }
