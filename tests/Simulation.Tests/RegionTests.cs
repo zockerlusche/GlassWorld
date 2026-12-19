@@ -84,19 +84,25 @@ public sealed class RegionTests
     [Fact]
     public void ARegionComesIntoBeingOnlyOnceAndOnlyWithinTheNewLandOfThePopulation()
     {
+        // Review GWTL #52275: the four start inhabitants' land is just enough for four - no new land for them.
+        var four = World(7, 4);
+        Assert.False(four.ReachRegion(four.Inhabitants.All.First().Id, 0));
+        Assert.False(four.Map!.Reached(0));
+
         var host = World(7);
         var who = host.Inhabitants.All.First().Id;
         var perInhabitant = host.Content.Population!.NewLand!.AreaPerInhabitantCells;
         var size = (long)host.Content.WorldGen.Presets[Preset].Neighbours.RegionGridCells!.Value;
-        for (var index = 0; index < host.Map!.Island.Neighbours.Count; index++)
+        var startCells = (long)host.Map!.Island.Map.WidthCells * host.Map.Island.Map.DepthCells;
+        for (var index = 0; index < host.Map.Island.Neighbours.Count; index++)
         {
-            // Allowed exactly while all reached regions, this one included, stay within the living times the data's area.
-            var allowed = host.Map.RegionCells + (size * size) <= host.Inhabitants.All.Count() * perInhabitant;
+            // Allowed exactly while the land lived on (start island, reached regions) and this one stay within the living times the data's area.
+            var allowed = startCells + host.Map.RegionCells + (size * size) <= host.Inhabitants.All.Count() * perInhabitant;
             Assert.Equal(allowed, host.ReachRegion(who, index));
             Assert.False(host.ReachRegion(who, index)); // never twice
         }
 
-        Assert.True(host.Map.Reached(0)); // two start inhabitants reach one region (placeholder data)
+        Assert.True(host.Map.Reached(0)); // eight inhabitants reach one region as large as the start island (placeholder data)
     }
 
     [Fact]
@@ -153,7 +159,8 @@ public sealed class RegionTests
         }
     }
 
-    private static SimulationHost World(ulong seed) => SimulationHost.CreateGeneratedWorld(ContentDirectory, seed, new MockDecisionPort(), "de", Preset);
+    // Eight inhabitants (review GWTL #52275): with the placeholder data a population that has grown beyond its start island's land.
+    private static SimulationHost World(ulong seed, int inhabitants = 8) => SimulationHost.CreateGeneratedWorld(ContentDirectory, seed, new MockDecisionPort(), "de", Preset, inhabitants: inhabitants);
 
     private static List<string> Inhabitants(SimulationHost host) =>
         [.. host.Inhabitants.All.Select(i => FormattableString.Invariant($"{i.Id} {i.Position.X:F3} {i.Position.Z:F3} {string.Join(',', i.Needs.Select(n => $"{n.Key}={n.Value:F4}"))}"))];

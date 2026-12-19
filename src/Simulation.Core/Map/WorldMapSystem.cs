@@ -774,6 +774,100 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         return null;
     }
 
+    /// <summary>
+    /// A1393 PR2a (ADR-0010, review GWTL #52151): the grid a world position lies on and its cell there - the start island's map
+    /// (region -1) or a reached region's map, or null at sea between the islands. The one place for questions about the ground
+    /// (height, biome, water); <see cref="CellOf"/> stays for what only the start island has.
+    /// </summary>
+    public (WorldMap Grid, int X, int Z, int Region)? GridAt(Position position)
+    {
+        if (CellOf(position) is { } cell)
+        {
+            return (Map, cell.X, cell.Z, -1);
+        }
+
+        return RegionAt(position) is { } r ? (r.Region.Island.Map, r.X, r.Z, r.Region.Index) : null;
+    }
+
+    /// <summary>A1393 PR2a: the grid cell of a world cell - the start island's map or a reached region's (see <see cref="GridAt"/>).</summary>
+    public MapCell? GridCell(int worldX, int worldZ)
+    {
+        if (Map.Contains(worldX, worldZ))
+        {
+            return Map.Cell(worldX, worldZ);
+        }
+
+        foreach (var reached in _regions.Values)
+        {
+            if (reached.Region.Contains(worldX, worldZ))
+            {
+                return reached.Region.Island.Map.Cell(worldX - reached.Region.OffsetX, worldZ - reached.Region.OffsetZ);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>A1393 PR2a: the world cell a position lies in (on any grid or at sea; the start island's cells are world cells).</summary>
+    public (int X, int Z) WorldCellOf(Position position) =>
+        ((int)Math.Floor(position.X * 100 / CellSizeCm), (int)Math.Floor(position.Z * 100 / CellSizeCm));
+
+    /// <summary>A1393 PR2a: the biome of a world cell on the start island or a reached region; null at sea.</summary>
+    public string? BiomeAtCell(int worldX, int worldZ) => GridBiome(worldX, worldZ);
+
+    private string? GridBiome(int worldX, int worldZ)
+    {
+        if (Map.Contains(worldX, worldZ))
+        {
+            return Map.BiomeAt(worldX, worldZ);
+        }
+
+        foreach (var reached in _regions.Values)
+        {
+            if (reached.Region.Contains(worldX, worldZ))
+            {
+                return reached.Region.Island.Map.BiomeAt(worldX - reached.Region.OffsetX, worldZ - reached.Region.OffsetZ);
+            }
+        }
+
+        return null;
+    }
+
+    private readonly Dictionary<int, int[]> _regionAreas = [];
+
+    // A1393 PR2a: a reached region's walkable areas - its terrain only (its things are no obstacles yet), built once.
+    private int[] RegionAreas(RegionIsland region)
+    {
+        if (!_regionAreas.TryGetValue(region.Index, out var areas))
+        {
+            _regionAreas[region.Index] = areas = PathFinder.WalkableAreas(region.Island.Map);
+        }
+
+        return areas;
+    }
+
+    // A1393 PR2a: the area of a region cell, or of the nearest walkable cell within two rings (one who stands at a rock's edge).
+    private int RegionAreaOf(RegionIsland region, int x, int z)
+    {
+        var map = region.Island.Map;
+        var areas = RegionAreas(region);
+        for (var ring = 0; ring <= 2; ring++)
+        {
+            for (var dz = -ring; dz <= ring; dz++)
+            {
+                for (var dx = -ring; dx <= ring; dx++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dz)) == ring && map.Contains(x + dx, z + dz) && areas[((z + dz) * map.WidthCells) + x + dx] is var a and not 0)
+                    {
+                        return a;
+                    }
+                }
+            }
+        }
+
+        return 0;
+    }
+
     /// <summary>The cell that contains a world position, or null outside the map.</summary>
     public (int X, int Z)? CellOf(Position position)
     {
@@ -986,7 +1080,9 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
     {
         if (CellOf(a) is not { } from || CellOf(b) is not { } to)
         {
-            return false;
+            // A1393 PR2a: on a reached region by its own areas; between the grids nothing is connected.
+            return RegionAt(a) is { } ra && RegionAt(b) is { } rb && ra.Region.Index == rb.Region.Index
+                && RegionAreaOf(ra.Region, ra.X, ra.Z) is var regionArea and not 0 && regionArea == RegionAreaOf(rb.Region, rb.X, rb.Z);
         }
 
         var areas = Areas();
@@ -1067,7 +1163,10 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
     {
         if (CellOf(at) is not { } cell)
         {
-            return 1.0;
+            // A1393 PR2a: on a region its terrain's cost (no tides there yet).
+            return RegionAt(at) is { } r && r.Region.Island.Map.Cell(r.X, r.Z).WalkCost is var walk
+                ? (walk == MapCell.Blocked ? 0.25 : Math.Min(1.0, 1000.0 / Math.Max(1, walk)))
+                : 1.0;
         }
 
         var cost = TideCosts() is { } costs ? costs[(cell.Z * Map.WidthCells) + cell.X] : Map.Cell(cell.X, cell.Z).WalkCost;
@@ -1085,7 +1184,7 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
     {
         if (CellOf(at) is not { } here)
         {
-            return null;
+            return RegionAt(at) is { } r ? RegionDryGroundNear(r.Region, (r.X, r.Z), at, withinM) : null;
         }
 
         if (Map.Cell(here.X, here.Z).Water == WaterKind.None)
@@ -1166,7 +1265,50 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
             : Grown?.Invoke(place.TypeId, BiomeOfPlace(place), place.GoneSinceTick!.Value, now, ticks) ?? now - place.GoneSinceTick!.Value >= ticks;
 
     /// <summary>A2968: the biome of a place's cell (the growth of what animals leave behind follows them), or null off the map.</summary>
-    private string? BiomeOfPlace(Occurrence place) => Map.Contains(place.X, place.Z) ? Map.BiomeAt(place.X, place.Z) : null;
+    // A place's cell is a world cell: on the start island or (A1393 PR2a) a reached region.
+    private string? BiomeOfPlace(Occurrence place) => GridBiome(place.X, place.Z);
+
+    // A1393 PR2a: DryGroundNear on a region's own grid - the same rule by its terrain areas.
+    private Position? RegionDryGroundNear(RegionIsland region, (int X, int Z) here, Position at, double withinM)
+    {
+        var map = region.Island.Map;
+        if (map.Cell(here.X, here.Z).Water == WaterKind.None)
+        {
+            return at;
+        }
+
+        var area = RegionAreaOf(region, here.X, here.Z);
+        if (area == 0)
+        {
+            return null;
+        }
+
+        var areas = RegionAreas(region);
+        var cells = (int)Math.Ceiling(withinM * 100 / CellSizeCm);
+        Position? best = null;
+        var bestDistance = double.MaxValue;
+        for (var z = here.Z - cells; z <= here.Z + cells; z++)
+        {
+            for (var x = here.X - cells; x <= here.X + cells; x++)
+            {
+                if (!map.Contains(x, z) || map.Cell(x, z) is var cell && (cell.Water != WaterKind.None || cell.WalkCost == MapCell.Blocked)
+                    || areas[(z * map.WidthCells) + x] != area)
+                {
+                    continue;
+                }
+
+                var centre = CentreOf(region.OffsetX + x, region.OffsetZ + z);
+                var distance = Math.Sqrt(((centre.X - at.X) * (centre.X - at.X)) + ((centre.Z - at.Z) * (centre.Z - at.Z)));
+                if (distance <= withinM && distance < bestDistance)
+                {
+                    best = centre;
+                    bestDistance = distance;
+                }
+            }
+        }
+
+        return best;
+    }
 
     /// <summary>A1380 (R14): the stage thing standing in the place's cell (the first by id), or null.</summary>
     private WorldObject? StageAt(Occurrence place, string stage) =>
@@ -1380,7 +1522,7 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
             var direction = random.NextInt(0, 8);
             (fx, fz) = (fx + NeighbourX[direction], fz + NeighbourZ[direction]);
             var (x, z) = ((fx * fieldCells) + random.NextInt(0, fieldCells), (fz * fieldCells) + random.NextInt(0, fieldCells));
-            if (!Map.Contains(x, z) || Map.Cell(x, z) is var cell && (cell.WalkCost == MapCell.Blocked || !spread.Biomes.Contains(cell.Biome))
+            if (GridCell(x, z) is not { } cell || cell.WalkCost == MapCell.Blocked || !spread.Biomes.Contains(cell.Biome) || !SameGrid(place, x, z)
                 || BareAt(CentreOf(x, z)))
             {
                 continue;
@@ -1413,6 +1555,10 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         _occurrences.AddRange(_sown);
         _sown.Clear();
     }
+
+    // A1393 PR2a: a seed lands on the grid of the place it comes from (a region's biome indices are its own map's).
+    private bool SameGrid(Occurrence place, int x, int z) =>
+        Map.Contains(place.X, place.Z) ? Map.Contains(x, z) : _regions.Values.Any(r => r.Region.Contains(place.X, place.Z) && r.Region.Contains(x, z));
 
     private static readonly int[] NeighbourX = [1, 1, 0, -1, -1, -1, 0, 1];
     private static readonly int[] NeighbourZ = [0, 1, 1, 1, 0, -1, -1, -1];
