@@ -2587,6 +2587,26 @@
       "text": "Name gelernt"
     },
     {
+      "key": "vocab.event.woke_none",
+      "text": "Weckversuch ohne Antwort"
+    },
+    {
+      "key": "vocab.event.covered",
+      "text": "zugedeckt"
+    },
+    {
+      "key": "vocab.event.buried",
+      "text": "begraben"
+    },
+    {
+      "key": "vocab.event.stone_set",
+      "text": "Stein gesetzt"
+    },
+    {
+      "key": "vocab.event.body_faded",
+      "text": "sanft verblasst"
+    },
+    {
       "key": "vocab.event.habit_missed",
       "text": "Gewohnheit ausgelassen"
     },

@@ -55,6 +55,26 @@
       "description": "An inhabitant now knows another inhabitant's own name (W1698): actor = the learner, target = the one whose name it learned."
     },
     {
+      "id": "woke_none",
+      "description": "A1392 PR2 (R16): someone tried to wake a body - the world does not answer. Inhabitant = who tried, target = the body, detail = the one who died."
+    },
+    {
+      "id": "covered",
+      "description": "A1392 PR2 (R16): a body was covered gently. Target = the body, detail = the one who died."
+    },
+    {
+      "id": "buried",
+      "description": "A1392 PR2 (R16): a body was laid into a pit and is a grave now. Target = the grave, detail = the one who died."
+    },
+    {
+      "id": "stone_set",
+      "description": "A1392 PR2 (R16): a stone was set at a grave as a mark. Target = the grave, detail = the one who died."
+    },
+    {
+      "id": "body_faded",
+      "description": "A1392 PR2 (R16): a body nobody tended faded away gently after the data's days. Inhabitant and detail = the one who died, target = the body that was."
+    },
+    {
       "id": "habit_missed",
       "description": "A1391 PR4 (B9 R12): the time of day of one of an inhabitant's habits passed without it - action = the habit's action, target = what it was about, detail = the time of day."
     },

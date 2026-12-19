@@ -119,6 +119,8 @@ def build_values(
         "thought_language": language,
         "building": _building(request, settings, locale),
         "occasion": _occasion(request, settings),
+        "animals": _animals(request, settings),
+        "farther": _farther(request, settings),
     }
 
     if template.version >= 2:
@@ -234,7 +236,116 @@ def _occasion(request: DecisionRequest, settings: dict[str, Any]) -> str:
             .replace("$failed_target", target)
             .replace("$failed_reason", reason)
         )
+    if "$proposer" in line:
+        # v21 (A1390, B9 R7/R8): who asked, by the name the asked one knows for them.
+        proposal: Any = getattr(request, "proposal", None)
+        if proposal is None:
+            return ""
+        name = str(proposal.known_name or "").replace('"', "").strip()
+        unknown = _table_of(settings, "proposer").get("unknown", "the one who asked")
+        said = f'"{name}"' if name else unknown
+        line = line.replace("$proposer", said)
+        line = line[:1].upper() + line[1:]
     return f"{table['heading']}\n{line}\n\n"
+
+
+def _metres(value: float) -> str:
+    return f"{value:.0f}"
+
+
+def _ago(hours: int, words: dict[str, str]) -> str:
+    if hours < 1:
+        return words.get("now", "within the last hour")
+    if hours == 1:
+        return words.get("one_hour", "about an hour ago")
+    return Template(words.get("hours", "about $hours hours ago")).safe_substitute(hours=hours)
+
+
+def _animals(request: DecisionRequest, settings: dict[str, Any]) -> str:
+    """v21 (A2805): the animals in sight, nearest first - without a word for their kind (the
+    inhabitants have none yet, D763); only when the request has some and the prompt words."""
+    seen: Any = getattr(request.perception, "animals", None)
+    words = _table_of(settings, "animals")
+    if not seen or "line" not in words:
+        return ""
+    directions = _table_of(settings, "direction_words")
+    states = _table_of(settings, "animal_states")
+    lines = [
+        Template(words["line"]).safe_substitute(
+            distance=_metres(a.distance_m),
+            direction=directions.get(_id(a.direction), _humanize(_id(a.direction))),
+            state=states.get(_id(a.state), _humanize(_id(a.state))),
+        )
+        for a in sorted(seen, key=lambda a: (a.distance_m, _id(a.direction), _id(a.state)))
+    ]
+    return f"{words['heading']}\n" + "\n".join(lines) + "\n\n"
+
+
+def _farther(request: DecisionRequest, settings: dict[str, Any]) -> str:
+    """v21 (A1691, A2839): what lies beyond sight - outlines and sounds, the people out of sight
+    with where and when they were last seen, the places remembered by how they felt. Each only as
+    it is, never what to do (R32, B2584). Empty without such fields or without prompt words."""
+    words = _table_of(settings, "farther")
+    if "heading" not in words:
+        return ""
+    perception: Any = request.perception
+    directions = _table_of(settings, "direction_words")
+
+    def where(direction: object) -> str:
+        return directions.get(_id(direction), _humanize(_id(direction)))
+
+    sizes = _table_of(settings, "outline_sizes")
+    lines = [
+        Template(words["outline"]).safe_substitute(
+            size=sizes.get(_id(o.size), _humanize(_id(o.size))),
+            distance=_metres(o.distance_m),
+            direction=where(o.direction),
+        )
+        for o in sorted(
+            getattr(perception, "outlines", None) or [],
+            key=lambda o: (o.distance_m, _id(o.size), _id(o.direction)),
+        )
+    ]
+    relations = {_id(r.other): r for r in request.inhabitant.relationships}
+    relation_words = _bands(settings, "relation_words")
+    people = sorted(
+        getattr(perception, "remembered_inhabitants", None) or [],
+        key=lambda p: (p.hours_ago, _id(p.id)),
+    )[: int(words.get("max_people", "6"))]
+    for person in people:
+        relation = relations.get(_id(person.id))
+        who = (
+            Template(words["known"]).safe_substitute(
+                affection=_word(relation_words, relation.affection),
+                trust=_word(relation_words, relation.trust),
+            )
+            if relation is not None
+            else words["stranger"]
+        )
+        lines.append(
+            Template(words["person"]).safe_substitute(
+                who=f"{who} [{_id(person.id)}]",
+                ago=_ago(person.hours_ago, words),
+                direction=where(person.direction),
+            )
+        )
+    felt = _table_of(settings, "felt_place_words")
+    places = sorted(
+        getattr(perception, "felt_places", None) or [],
+        key=lambda p: (p.distance_m, p.hours_ago, _id(p.felt)),
+    )[: int(words.get("max_places", "4"))]
+    for place in places:
+        lines.append(
+            Template(words["place"]).safe_substitute(
+                distance=_metres(place.distance_m),
+                direction=where(place.direction),
+                felt=felt.get(_id(place.felt), _humanize(_id(place.felt))),
+                ago=_ago(place.hours_ago, words),
+            )
+        )
+    if not lines:
+        return ""
+    return f"{words['heading']}\n" + "\n".join(lines) + "\n\n"
 
 
 def _labels(request: DecisionRequest, locale: str) -> dict[str, str]:

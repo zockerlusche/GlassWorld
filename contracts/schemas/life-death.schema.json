@@ -33,6 +33,22 @@
       "description": "The object type a body becomes when it is buried (A1392 PR2): a place with a memory, it stays (look by GW3); omitted = no burying yet.",
       "$ref": "common.schema.json#/$defs/VocabId"
     },
+    "remains_actions": {
+      "description": "A1392 PR2 (B2472): the only actions that may take a body or a grave (body_type, grave_type) as target - offered only on them, and every other action is refused on them when offered, answered and carried out. Nothing else in the world touches them.",
+      "type": "object", "additionalProperties": false, "required": ["body", "grave"],
+      "properties": {
+        "body": { "description": "The actions at a body.", "type": "array", "maxItems": 8, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/VocabId" } },
+        "grave": { "description": "The actions at a grave.", "type": "array", "maxItems": 8, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/VocabId" } }
+      }
+    },
+    "bury_needs": {
+      "description": "A1392 PR2: the object type that must lie within reach of a body for burying it (a pit dug with hands or a tool, the digging data) - it is filled by the burying.",
+      "$ref": "common.schema.json#/$defs/VocabId"
+    },
+    "bury_reach_m": {
+      "description": "A1392 PR2: how near the pit must be to the body.",
+      "type": "number", "minimum": 0, "maximum": 20
+    },
     "body_fades_after_days": {
       "description": "Game days after which a body nobody tended fades away gently (R16).",
       "type": "integer", "minimum": 1, "maximum": 365

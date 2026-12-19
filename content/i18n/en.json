@@ -2587,6 +2587,26 @@
       "text": "Learned a name"
     },
     {
+      "key": "vocab.event.woke_none",
+      "text": "Tried to wake, no answer"
+    },
+    {
+      "key": "vocab.event.covered",
+      "text": "Covered"
+    },
+    {
+      "key": "vocab.event.buried",
+      "text": "Buried"
+    },
+    {
+      "key": "vocab.event.stone_set",
+      "text": "Stone set"
+    },
+    {
+      "key": "vocab.event.body_faded",
+      "text": "Faded gently"
+    },
+    {
       "key": "vocab.event.habit_missed",
       "text": "Habit missed"
     },

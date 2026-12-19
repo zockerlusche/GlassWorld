@@ -992,7 +992,23 @@ public sealed class SimulationHost
             {
                 LayDown = (type, at) => objects.Spawn(type, at),
                 TakeAway = id => objects.Remove(id),
+                Near = (at, m) =>
+                {
+                    var near = new List<Objects.WorldObject>();
+                    objects.Within(at, m, near);
+                    return near;
+                },
             };
+
+            // A1392 PR2 (B2472): bodies and graves are touched by the remains actions alone - at the offer, the answer and the doing.
+            var remains = lifeEnd;
+            decisions.RemainsAllow = remains.Allows;
+            decisions.RemainsAction = remains.IsRemainsAction;
+            decisions.IsRemains = remains.IsRemains;
+            inhabitants.RemainsAllow = remains.Allows;
+            inhabitants.RemainsAction = remains.IsRemainsAction;
+            inhabitants.IsRemains = remains.IsRemains;
+            inhabitants.RemainsDone = remains.Done;
             lifeEnd.Leaving = (w, who) =>
             {
                 decisions.DropQuestionsOf(w, who.Id);

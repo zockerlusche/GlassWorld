@@ -56,6 +56,27 @@ namespace GlassWorld.Contracts
         public string? GraveType { get; set; } = default!;
 
         /// <summary>
+        /// A1392 PR2 (B2472): the only actions that may take a body or a grave (body_type, grave_type) as target - offered only on them, and every other action is refused on them when offered, answered and carried out. Nothing else in the world touches them.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("remains_actions")]
+        public RemainsActions? RemainsActions { get; set; } = default!;
+
+        /// <summary>
+        /// A1392 PR2: the object type that must lie within reach of a body for burying it (a pit dug with hands or a tool, the digging data) - it is filled by the burying.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("bury_needs")]
+        public string? BuryNeeds { get; set; } = default!;
+
+        /// <summary>
+        /// A1392 PR2: how near the pit must be to the body.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("bury_reach_m")]
+        public double? BuryReachM { get; set; } = default!;
+
+        /// <summary>
         /// Game days after which a body nobody tended fades away gently (R16).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("body_fades_after_days")]
@@ -72,6 +93,24 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("will_per_day")]
         public double WillPerDay { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class RemainsActions
+    {
+
+        /// <summary>
+        /// The actions at a body.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("body")]
+        public System.Collections.Generic.ICollection<string> Body { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        /// <summary>
+        /// The actions at a grave.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("grave")]
+        public System.Collections.Generic.ICollection<string> Grave { get; set; } = new System.Collections.ObjectModel.Collection<string>();
 
     }
 }
