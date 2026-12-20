@@ -1581,7 +1581,25 @@ public sealed class SimulationHost
             .OrderBy(r => r.Tick)];
 
     /// <summary>Read-only snapshot for the UI.</summary>
-    public WorldSnapshot Snapshot() => WithPains(WorldView.Snapshot(World, Inhabitants, Objects, Decisions, Body) with { Weather = WeatherSystem?.Read(World), LookEpoch = LookEpoch.Current, Tide = Map?.TideAt(World.Tick), ExploredVersion = Exploration?.Version, ExploredRegionVersions = ExploredRegionVersions(), ComputeNight = Inventions.IsComputeNight, Creatures = CreatureSnapshots() });
+    public WorldSnapshot Snapshot() => WithBabies(WithPains(WorldView.Snapshot(World, Inhabitants, Objects, Decisions, Body) with { Weather = WeatherSystem?.Read(World), LookEpoch = LookEpoch.Current, Tide = Map?.TideAt(World.Tick), ExploredVersion = Exploration?.Version, ExploredRegionVersions = ExploredRegionVersions(), ComputeNight = Inventions.IsComputeNight, Creatures = CreatureSnapshots() }));
+
+    // A3157 (B9 R28): where a small child is for the presentation - carried on a craft, else in its cradle; neither: where it is.
+    private WorldSnapshot WithBabies(WorldSnapshot snapshot)
+    {
+        if (Family is not { Births.Count: > 0 } && Crossing is not { Voyages.Count: > 0 })
+        {
+            return snapshot;
+        }
+
+        string? Carrier(Inhabitant who) => Crossing is { Voyages.Count: > 0 } aboard ? aboard.CarrierOf(who) : null;
+        return snapshot with
+        {
+            Inhabitants = [.. snapshot.Inhabitants.Select(i => !Inhabitants.TryGet(i.Id, out var who) ? i
+                : Carrier(who) is { } carrier ? i with { CarriedBy = carrier }
+                : Family?.CradleOf(who, Objects) is { } cradle ? i with { Cradle = cradle }
+                : i)],
+        };
+    }
 
     // A1393 PR2a2 (GW3 #52278): the view versions of the reached regions, by index (null on worlds without an island).
     private IReadOnlyList<int>? ExploredRegionVersions() =>

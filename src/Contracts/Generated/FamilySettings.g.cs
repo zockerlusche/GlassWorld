@@ -103,6 +103,20 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("cradle_type")]
         public string? CradleType { get; set; } = default!;
 
+        /// <summary>
+        /// A3157 (B9 R28): life stages (vocabulary life_stage) in which a child lies in its cradle while within cradle_reach_m of it - the view says so. Omitted = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("cradle_stages")]
+        public System.Collections.Generic.ICollection<string>? CradleStages { get; set; } = default!;
+
+        /// <summary>
+        /// A3157: how near its cradle a child of a cradle stage counts as lying in it, in metres. Default 1.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("cradle_reach_m")]
+        public double? CradleReachM { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]

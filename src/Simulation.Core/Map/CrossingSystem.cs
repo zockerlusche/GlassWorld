@@ -167,6 +167,23 @@ public sealed class CrossingSystem : IWorldSystem, IOptionalWorldState
     /// <summary>Who is on the water now, in inhabitant id order (for the look and the tests).</summary>
     public IReadOnlyCollection<Voyage> Voyages => _voyages.Values;
 
+    /// <summary>
+    /// A3157 (B9 R28): who carries a small child (a carried stage) aboard a craft - a parent of it on the same craft, else the first
+    /// other one on it; null when the child is not aboard or not of a carried stage.
+    /// </summary>
+    public string? CarrierOf(Inhabitant child)
+    {
+        ArgumentNullException.ThrowIfNull(child);
+        if (child.LifeStage is not { } stage || !_data.CarriedStages.Contains(stage, StringComparer.Ordinal) || VoyageOf(child.Id) is not { } voyage)
+        {
+            return null;
+        }
+
+        var crew = Crew(voyage).Where(id => id != child.Id).ToList();
+        var parents = (FamilyOf?.Invoke(child.Id) ?? []).Where(t => !t.Deceased && t.Relation == Family.FamilyTreeView.Parent).Select(t => t.Other);
+        return parents.FirstOrDefault(p => crew.Contains(p, StringComparer.Ordinal)) ?? crew.FirstOrDefault();
+    }
+
     /// <summary>Whether an inhabitant is aboard a craft - on the water, or waiting at the shore to set out.</summary>
     public bool Aboard(string inhabitantId) => VoyageOf(inhabitantId) is not null;
 
