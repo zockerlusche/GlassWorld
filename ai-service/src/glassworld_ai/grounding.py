@@ -136,12 +136,28 @@ def thing_aliases(
     settings: dict[str, Any], texts: TextCatalog | None, locale: str
 ) -> dict[str, tuple[str, ...]] | None:
     """A3140 follow-up (GWTL #52415): other words for a kind of thing (general_words.json
-    'aliases') for a prompt with grounding.aliases; None for every other version."""
+    'aliases') for a prompt with grounding.aliases; None for every other version. The category
+    words of a property ('property.container': Gefäß) only with grounding.property_aliases
+    (A3139, GWTL #52448) - a version before reads as measured."""
     raw: object = settings.get("grounding", {})
     table = cast(dict[str, Any], raw) if isinstance(raw, dict) else {}
     if table.get("aliases") is not True or texts is None:
         return None
-    return texts.aliases.get(locale, {})
+    every = texts.aliases.get(locale, {})
+    if table.get("property_aliases") is True:
+        return every
+    return {k: v for k, v in every.items() if not k.startswith("property.")}
+
+
+def memory_words(settings: dict[str, Any], memory: object) -> set[str]:
+    """A3139 (GWTL #52448): the stems of the inhabitant's own memory text for a prompt with
+    grounding.memory_words - a name learned before the recent days stands only there, and whom
+    it knows it may name. Empty for every other version."""
+    raw: object = settings.get("grounding", {})
+    table = cast(dict[str, Any], raw) if isinstance(raw, dict) else {}
+    if table.get("memory_words") is not True or not isinstance(memory, str):
+        return set()
+    return {stem(w) for w in _WORD.findall(memory)}
 
 
 def heard_words(text: str) -> set[str]:
@@ -290,6 +306,9 @@ def request_words(
                     add(other)  # A3140: another word for it ('Quelle' for spring water)
             elif key in _NAME_KEYS:
                 add(node)
+            if key == "property":
+                for other in (aliases or {}).get(f"property.{node}", ()):
+                    add(other)  # A3139: a known property's category word ('Gefäß', container)
 
     walk(data)
     if texts is not None:

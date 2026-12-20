@@ -69,7 +69,10 @@ def test_every_alias_belongs_to_a_thing_and_names_no_other_thing(locale: str) ->
     things = world_things(TEXTS, locale)
     nouns = noun_list(TEXTS, locale)
     for type_id, others in aliases.items():
-        name = TEXTS.thing(locale, type_id)
+        if type_id.startswith("property."):  # A3139: a property's category word ('Gefäß')
+            name = TEXTS.get(locale, f"vocab.{type_id}")
+        else:
+            name = TEXTS.thing(locale, type_id)
         assert name is not None, type_id
         own = {stem(w) for w in name.split()}
         for word in others:
@@ -80,7 +83,9 @@ def test_every_alias_belongs_to_a_thing_and_names_no_other_thing(locale: str) ->
 def test_released_versions_read_as_measured() -> None:
     for settings in (V24, TALK6):
         assert thing_aliases(settings, TEXTS, "de") is None
-    assert thing_aliases(V25, TEXTS, "de") and thing_aliases(TALK7, TEXTS, "de")
+    for settings in (V25, TALK7):
+        aliases = thing_aliases(settings, TEXTS, "de")
+        assert aliases and not any(k.startswith("property.") for k in aliases)  # A3139: v26/v8
 
 
 @pytest.mark.parametrize(

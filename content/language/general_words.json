@@ -307,6 +307,13 @@
       ],
       "waterhole": [
         "Wasserloch"
+      ],
+      "property.container": [
+        "Behälter",
+        "Gefäß"
+      ],
+      "property.fruit": [
+        "Frucht"
       ]
     },
     "en": {
@@ -321,6 +328,10 @@
       ],
       "waterhole": [
         "pond"
+      ],
+      "property.container": [
+        "container",
+        "vessel"
       ]
     }
   }
