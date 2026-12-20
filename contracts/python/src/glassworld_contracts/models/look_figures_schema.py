@@ -891,6 +891,12 @@ class LookFigures(BaseModel):
         None,
         description='A1394 (B9 R28, GWTL #52878): how a figure takes the shape of a new appearance (another life stage) - calmly, never with a flash. Omitted = at once.',
     )
+    inside_shelter_m: float | None = Field(
+        None,
+        description='A1394 part 5 (A3158, B2466 12+, GWTL #53117): one who retreated before a birth (event retreated) and is this near a shelter is inside it - not drawn; the camera stays outside. Omitted = always drawn.',
+        gt=0.0,
+        le=20.0,
+    )
     cradle_rest: FigureCradleRest | None = Field(
         None,
         description="A1394 part 5 (B9 R28, A3157): how a child of a cradle stage (family/settings.json cradle_stages) is shown - lying in its cradle (the core's InhabitantSnapshot.Cradle), on the lap of whoever carries it (CarriedBy), else lying where it is. Omitted = like everyone else.",

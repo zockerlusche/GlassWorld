@@ -62,6 +62,10 @@ public partial class WorldPresenter
     private readonly Dictionary<string, BabyRestPlace> _rests = new(StringComparer.Ordinal);
     private string[] _cradleStages = [];
     private readonly Dictionary<string, MeshInstance3D> _blankets = new(StringComparer.Ordinal);
+    private IReadOnlyList<ShelterStay> _stays = []; // A1394 part 5 (A3158): inside a shelter before a birth
+    private readonly HashSet<string> _inside = new(StringComparer.Ordinal);
+    private BirthNight? _birthNight; // A1394 part 5: the light turns towards the night at a birth
+    private int _birthsSeen = -1;
     private LookAppearance? _appearanceLook;
 
     // A1394 (B9 R28): what each figure was built from - a new appearance (another life stage) builds it again, calmly.
@@ -830,6 +834,10 @@ public partial class WorldPresenter
         _objectsView = null;
         _inventionsView = null;
         _blankets.Clear();
+        _stays = [];
+        _inside.Clear();
+        _birthNight = null;
+        _birthsSeen = -1;
         _focusRing = null;
         _grassView = null;
         _faunaView = null;
@@ -893,6 +901,7 @@ public partial class WorldPresenter
         }
 
         DaylightLook.ApplyRendering(daylight, sun, environment);
+        _birthNight = daylight.BirthNight is { } birthNight ? new BirthNight(birthNight) : null; // A1394 part 5
 
         // The sun's shadow as the quality level renders it (the island set the level; the placeholder world reads it here).
         _quality ??= ReadQuality(content);
@@ -914,6 +923,12 @@ public partial class WorldPresenter
         }
 
         var mix = d.Fixed ?? DaylightClock.At(d.Data, _host.World.Calendar, _host.World.Tick, _accumulator);
+        if (_birthNight is { Weight: > 0 } birth)
+        {
+            // A1394 part 5 (B2466): at a birth the light turns softly towards the night's and back.
+            mix = mix.Lerp(DaylightMix.Of(d.Data, WorldFeed.Phase(Simulation.Time.DayPhase.Night)), birth.Weight);
+        }
+
         WeatherSky? sky = null;
         if (_nature is not null)
         {
@@ -1127,10 +1142,12 @@ public partial class WorldPresenter
         }
 
         ShowBlankets();
+        SeeShelterStays(snapshot);
         foreach (var inhabitant in snapshot.Inhabitants)
         {
             if (_islandFigures.TryGetValue(inhabitant.Id, out var figure))
             {
+                figure.Visible = !_inside.Contains(inhabitant.Id); // A1394 part 5: inside a shelter before a birth
                 var resting = _rests.TryGetValue(inhabitant.Id, out var rest);
                 figure.Borne = resting && rest.Kind == BabyRestKind.Carried;
                 figure.Ride(figure.Borne ? null : RiddenType(inhabitant.Id), _seaLevelM);
@@ -1146,6 +1163,62 @@ public partial class WorldPresenter
             }
         }
     }
+
+    /// <summary>
+    /// A1394 part 5 (A3158, B2466 12+, GWTL #53117): the core's retreated ones near a shelter are inside it - not drawn, the
+    /// camera stays outside (nothing is shown that nobody built, B2741). While the light of a birth darkens or stays dark, who
+    /// is inside stays as it was, so they are never seen coming out in full light.
+    /// </summary>
+    private void SeeShelterStays(Simulation.View.WorldSnapshot snapshot)
+    {
+        if (_host is null)
+        {
+            return;
+        }
+
+        // L11214: the birth is seen here, before who is inside is decided - the core ends the expectation in the same tick, and
+        // they must not come out in full light (the event reaches the thoughts only after this refresh).
+        var births = _host.Family?.Births.Count ?? 0;
+        if (_birthsSeen >= 0 && births > _birthsSeen)
+        {
+            _birthNight?.Start();
+        }
+
+        _birthsSeen = births;
+        if (_figuresLook?.InsideShelterM is not { } reach)
+        {
+            return;
+        }
+
+        if (_birthNight?.Holds != true)
+        {
+            var shelter = _host.Inhabitants.ShelterProperty;
+            var retreated = _host.Family?.Expecting.SelectMany(e => e.Retreated ?? []) ?? [];
+            _stays = shelter is null ? [] : ShelterStays.Plan(retreated, snapshot.Inhabitants, snapshot.Objects, type => _host.Objects.Catalog.HasProperty(type, shelter), reach);
+        }
+
+        _inside.Clear();
+        foreach (var stay in _stays)
+        {
+            _inside.UnionWith(stay.Inside);
+        }
+    }
+
+    /// <summary>A1394 part 5 check runs: the direction a rock niche opens to (x, z; unit), null for any other thing.</summary>
+    internal (double X, double Z)? OpeningOf(string objectId)
+    {
+        if (_objectsView?.NicheOf(objectId) is not { } niche)
+        {
+            return null;
+        }
+
+        var (x, z) = (-niche.Placed.Basis.Column0.X, -niche.Placed.Basis.Column0.Z);
+        var length = Math.Sqrt((x * x) + (z * z));
+        return length > 1e-6 ? (x / length, z / length) : null;
+    }
+
+    /// <summary>A1394 part 5 check runs: how far the light is turned towards the night now, in how many shelters someone is, and how many are inside.</summary>
+    internal (double Night, int Shelters, int Inside) BirthLook => (_birthNight?.Weight ?? 0, _stays.Count, _inside.Count);
 
     /// <summary>
     /// GWTL #53057 (B2466): a child lying where it is (neither cradle nor carrier) lies on a soft round blanket of the data,

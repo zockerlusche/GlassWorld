@@ -332,6 +332,7 @@
     "off_camera_wait_s": 20,
     "grow_s": 3
   },
+  "inside_shelter_m": 3.0,
   "cradle_rest": {
     "action": "sleep",
     "bed_m": 0.14,

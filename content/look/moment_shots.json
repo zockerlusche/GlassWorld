@@ -107,6 +107,15 @@
       "yaw_deg": 20,
       "wait_s": 3,
       "hour": 11
+    },
+    {
+      "id": "birth",
+      "subject": "birth",
+      "distance_m": 7,
+      "pitch_deg": 25,
+      "yaw_deg": 25,
+      "wait_s": 3,
+      "hour": 6
     }
   ]
 }
