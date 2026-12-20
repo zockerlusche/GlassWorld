@@ -46,6 +46,7 @@ public partial class ObjectsView : Node3D
     private LookGiftFall? _giftFall;
     private readonly Dictionary<string, (MultiMesh Multi, int Index, Transform3D Home)> _placedAt = new(StringComparer.Ordinal);
     private readonly Dictionary<string, double> _drops = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (Transform3D Placed, GlassWorld.Presentation.World.RockNicheShape Niche)> _nicheAt = new(StringComparer.Ordinal); // A1394 part 5
 
     /// <summary>A3114: the player's "reduce motion" setting, asked when a gift is laid and while it sinks.</summary>
     public Func<bool> ReduceMotion { get; set; } = () => false;
@@ -273,6 +274,13 @@ public partial class ObjectsView : Node3D
         CrownsFaded = faded;
     }
 
+    /// <summary>
+    /// A1394 part 5: where a rock niche is drawn (its placement, local +x in the wall) and its measures - null for any other
+    /// thing or one not drawn.
+    /// </summary>
+    public (Transform3D Placed, GlassWorld.Presentation.World.RockNicheShape Niche)? NicheOf(string objectId) =>
+        _nicheAt.TryGetValue(objectId, out var at) ? at : null;
+
     /// <summary>Redraws when the objects changed since the last call; returns whether it redrew.</summary>
     public bool Refresh(IEnumerable<WorldObject> objects)
     {
@@ -291,6 +299,7 @@ public partial class ObjectsView : Node3D
         var layout = _looks.Layout(list, _ground, type => GD.Print($"OBJECT_LOOK_FALLBACK type={type} (no entry in content/look/objects.json, drawn as the neutral marker)"));
         Drawn = 0;
         _placedAt.Clear();
+        _nicheAt.Clear();
         var lightsLeft = _maxLights;
         _flicker.Clear();
         foreach (var (id, layer) in _layers)
@@ -307,6 +316,10 @@ public partial class ObjectsView : Node3D
                 var rest = new Transform3D(basis, new Vector3((float)p.X, (float)p.Y, (float)p.Z));
                 multi.SetInstanceTransform(i, rest);
                 _placedAt[p.ObjectId] = (multi, i, rest); // A3114: where a gift that sinks down is drawn
+                if (_byVisual.TryGetValue(id, out var placedLook) && placedLook.Niche is { } niche)
+                {
+                    _nicheAt[p.ObjectId] = (rest, niche); // A1394 part 5: a door hangs in its opening
+                }
             }
 
             if (_crowns.TryGetValue(id, out var crown))

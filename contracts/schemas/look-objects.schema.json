@@ -56,6 +56,7 @@
       "description": "A3114 (B2502, TH145): a gift the player lays in the world sinks gently from the sky to its place - the core has it there at once, only the picture comes down. Calm (B2472): slowing to rest, no bounce, no dust, no sound. With 'reduce motion' on, or omitted, the gift simply appears.",
       "$ref": "#/$defs/LookGiftFall"
     },
+    "shelter_door": { "description": "A1394 part 5 (A3158, B2466 12+): while one who retreated before a birth (event retreated) is within reach of a shelter, the shelter's door is closed and the one is behind it - calm and suggestive. A rock niche gets a woven mat in its opening; any other shelter a free-standing one where the one stood. Omitted = no door.", "$ref": "#/$defs/ObjectShelterDoor" },
     "invention_min_shown_m": {
       "description": "A1715 (D1112 #6): a built invention whose largest extent is below this is drawn uniformly larger up to it, so a cup of 8 cm can be seen at all. Look only - the core keeps its true size. Omitted = true size. Placeholder value (TL).",
       "type": "number",
@@ -98,6 +99,20 @@
     }
   },
   "$defs": {
+    "ObjectShelterDoor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["color", "fill", "inset_m", "thickness_m", "reach_m", "free_width_m", "free_height_m"],
+      "properties": {
+        "color": { "description": "Palette colour id of the woven mat.", "$ref": "common.schema.json#/$defs/VocabId" },
+        "fill": { "description": "Share of a rock niche's opening (width and height) the mat covers.", "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "inset_m": { "description": "How far behind the foot of the opening the mat hangs (metres at size factor 1).", "type": "number", "minimum": 0, "maximum": 2 },
+        "thickness_m": { "description": "Thickness of the mat (metres).", "type": "number", "exclusiveMinimum": 0, "maximum": 0.5 },
+        "reach_m": { "description": "How near one who retreated must be to a shelter to be behind its door (metres).", "type": "number", "exclusiveMinimum": 0, "maximum": 20 },
+        "free_width_m": { "description": "Width of a free-standing door (a shelter without an opening of its own).", "type": "number", "exclusiveMinimum": 0, "maximum": 5 },
+        "free_height_m": { "description": "Height of a free-standing door.", "type": "number", "exclusiveMinimum": 0, "maximum": 5 }
+      }
+    },
     "LookGiftFall": {
       "type": "object",
       "additionalProperties": false,

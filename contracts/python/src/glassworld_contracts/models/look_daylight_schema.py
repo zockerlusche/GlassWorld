@@ -137,6 +137,30 @@ class LookDaylightMoon(BaseModel):
     )
 
 
+class LookBirthNight(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    fade_in_s: float = Field(
+        ...,
+        description='Real seconds the light takes to turn towards the night.',
+        gt=0.0,
+        le=30.0,
+    )
+    hold_s: float = Field(
+        ..., description='Real seconds it stays there.', ge=0.0, le=30.0
+    )
+    fade_out_s: float = Field(
+        ..., description='Real seconds it takes to come back.', gt=0.0, le=30.0
+    )
+    weight: float = Field(
+        ...,
+        description="How far towards the night phase's light, 0..1 (1 = the night's light).",
+        gt=0.0,
+        le=1.0,
+    )
+
+
 class LookDaylight(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -186,4 +210,8 @@ class LookDaylight(BaseModel):
     moon: LookDaylightMoon = Field(
         ...,
         description="Moon disc in the sky and the moonlight; the phase's moon value blends it in.",
+    )
+    birth_night: LookBirthNight | None = Field(
+        None,
+        description='A1394 part 5 (B9 R28, GWTL #52962, B2466): at a birth (event born) the light fades softly towards the night phase, stays a moment and comes back - calm and suggestive. Presentation only. Omitted = no fade.',
     )
