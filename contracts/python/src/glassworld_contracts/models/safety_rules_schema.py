@@ -67,6 +67,12 @@ class SafetyCategory(BaseModel):
         ...,
         description='Regular expressions on the normalised text, e.g. e-mail addresses. Subset that works in Python re and .NET RegexOptions.NonBacktracking (no backreferences, no lookarounds); no wall-clock timeouts in the core.',
     )
+    note: str | None = Field(
+        None,
+        description='A3145 (GWTL #52769): a remark for whoever edits this category - why its lists stand as they do (not read by any check).',
+        max_length=400,
+        min_length=3,
+    )
 
 
 class SafetyRules(BaseModel):

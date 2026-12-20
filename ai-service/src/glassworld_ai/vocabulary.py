@@ -20,6 +20,9 @@ class Vocabulary:
     # kind -> ids never an invention's purpose (no_invention, A1390 PR2): only purpose lists
     # leave them out.
     no_invention: dict[str, set[str]] = field(default_factory=dict[str, set[str]])
+    # property ids whose negative belief no prompt lists (silent_when_false, A3149): 'spring water
+    # is not portion' says nothing and would take a belief place.
+    silent_when_false: frozenset[str] = frozenset()
     # R26 (B9-1b, GW1 #439), the second guard: the actions the core can carry out (with timing in
     # content/effects); None = not known (loaded without the effects), every action counts
     timed_actions: frozenset[str] | None = None
@@ -56,6 +59,7 @@ class Vocabulary:
         occasions: dict[str, dict[str, str]] = {}
         reserved: dict[str, set[str]] = {}
         no_invention: dict[str, set[str]] = {}
+        silent: set[str] = set()
         for path in sorted(directory.glob("*.json")):
             data = VocabularyFile.model_validate(json.loads(path.read_text(encoding="utf-8")))
             kind = str(data.kind.value if hasattr(data.kind, "value") else data.kind)
@@ -71,11 +75,14 @@ class Vocabulary:
                     reserved.setdefault(kind, set()).add(entry.id)
                 if getattr(entry, "no_invention", None):
                     no_invention.setdefault(kind, set()).add(entry.id)
+                if kind == "property" and getattr(entry, "silent_when_false", None):
+                    silent.add(entry.id)
         return cls(
             entries=entries,
             occasions=occasions,
             reserved=reserved,
             no_invention=no_invention,
+            silent_when_false=frozenset(silent),
             timed_actions=_timed_actions(directory.parent / "effects"),
         )
 

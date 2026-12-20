@@ -87,6 +87,10 @@ class VocabularyEntry(BaseModel):
         None,
         description="Actions only (A1390 PR2, B2732): a word of the world that is never an invention's purpose - romantic and partnership actions are nothing a thing is made for. The decider may still be offered it; a prompt that lists purposes leaves it out and the core refuses an invention with it. Absent = false.",
     )
+    silent_when_false: bool | None = Field(
+        None,
+        description="Properties only (A3149, GWTL #52673): a belief that a thing is NOT this is worth no line of a prompt - after every drink the core knows 'spring water is not portion', which said nothing and took one of the few belief places. Every prompt list of beliefs leaves the negative value out, the positive stays; the core keeps the belief as it is. Absent = false.",
+    )
     spoken: bool | None = Field(
         None,
         description="Actions only (A1510, W1728): the inhabitant's thought with this action is said aloud to the one it turns to (introducing, talking, warning, showing, teaching), so the log shows 'says' instead of 'thinks'. Absent = false (a thought).",

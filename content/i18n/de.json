@@ -1111,6 +1111,14 @@
       "text": "English"
     },
     {
+      "key": "ui.settings.name.checking",
+      "text": "Der Name wird geprüft …"
+    },
+    {
+      "key": "ui.settings.name.later",
+      "text": "Der Name wird geprüft, sobald eine Welt mit ihrer KI läuft. Bis dahin steht er nirgends."
+    },
+    {
       "key": "ui.settings.player_name",
       "text": "Dein Name"
     },
@@ -4041,6 +4049,10 @@
     {
       "key": "ui.selfcheck.report_failed",
       "text": "Der Bericht ließ sich gerade nicht erstellen. Versuch es gleich noch einmal."
+    },
+    {
+      "key": "msg.hint.player_name_refused",
+      "text": "Dein Name passt nicht in diese Welt. In den Einstellungen kannst du einen anderen wählen."
     },
     {
       "key": "msg.hint.selfcheck",

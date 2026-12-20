@@ -1111,6 +1111,14 @@
       "text": "English"
     },
     {
+      "key": "ui.settings.name.checking",
+      "text": "Checking the name …"
+    },
+    {
+      "key": "ui.settings.name.later",
+      "text": "The name is checked as soon as a world with its AI is running. Until then it is shown nowhere."
+    },
+    {
       "key": "ui.settings.player_name",
       "text": "Your name"
     },
@@ -4041,6 +4049,10 @@
     {
       "key": "ui.selfcheck.report_failed",
       "text": "The report could not be created just now. Try again in a moment."
+    },
+    {
+      "key": "msg.hint.player_name_refused",
+      "text": "Your name does not fit this world. You can choose another one in the settings."
     },
     {
       "key": "msg.hint.selfcheck",
