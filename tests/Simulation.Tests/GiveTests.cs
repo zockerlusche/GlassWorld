@@ -227,6 +227,37 @@ public sealed class GiveTests(ITestOutputHelper output)
             var events = Events(host);
             var (holding, hungryNear, hungrierNear, familiarHungry, calmGiver) = (0, 0, 0, 0, 0);
             var familiarity = Familiarity.From(host.Content.InhabitantModel.Togetherness, host.Content.Knowledge.RelationshipStart)!;
+
+            // A3162 (GWTL #52960): where all the line's conditions hold - what the giver does at the sample, and at each routine
+            // choice then which line wins with what value, beside the share line's value (0: not offered).
+            bool AllHold(Inhabitant who)
+            {
+                if (who.Needs.GetValueOrDefault("hunger", 1) <= 0.5 || who.Needs.GetValueOrDefault("thirst", 1) <= 0.5)
+                {
+                    return false;
+                }
+
+                var inHand = (who.Held is { } h ? who.Carried.Prepend(h) : who.Carried).Select(id => host.Objects.TryGet(id, out var o) ? o.TypeId : null).ToList();
+                return host.Inhabitants.All.Any(o => o.Id != who.Id && !host.Inhabitants.IsAsleep(o) && familiarity.Familiar(who, o.Id)
+                    && Math.Abs(o.Position.X - who.Position.X) + Math.Abs(o.Position.Z - who.Position.Z) < 30
+                    && ((o.Needs.GetValueOrDefault("hunger", 1) < 0.5 && inHand.Exists(t => t is not null && Believes(who, t, "edible")))
+                        || (o.Needs.GetValueOrDefault("thirst", 1) < 0.5 && inHand.Exists(t => t is not null && Believes(who, t, "drinkable")))));
+            }
+
+            var doing = new List<string>();
+            var choices = new List<string>();
+            host.Inhabitants.ChoiceSeen = (who, options, chosen) =>
+            {
+                if (!AllHold(who))
+                {
+                    return;
+                }
+
+                var give = options.Select((o, i) => (o, i)).Where(x => x.o.Action == Give).OrderBy(x => x.o.Score).LastOrDefault();
+                var won = chosen < 0 ? "nothing" : $"{options[chosen].Action} {options[chosen].Score:0.000}";
+                var kept = give.o.Action is not null && (chosen < 0 || UtilityBrain.Compare(give.o, give.i, options[chosen], chosen) < 0) ? $" (give kept out by a rule; the core's give check: {(give.o.TargetId is { } to && give.o.Partner is { } thing ? host.Inhabitants.GiveRefusal(Give, who, host.Inhabitants.Get(to), thing) ?? "lets it through" : "no thing or receiver")}, receiver holds {(give.o.TargetId is { } r ? host.Inhabitants.Get(r).Held ?? "nothing" : "-")})" : "";
+                choices.Add($"t{host.World.Tick} {who.Id}: wins {won}, give {(give.o.Action is null ? "not offered" : give.o.Score.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture))}{kept}");
+            };
             for (var tick = 0L; tick < host.World.Calendar.TicksPerDay * days; tick++)
             {
                 host.World.Step();
@@ -253,7 +284,22 @@ public sealed class GiveTests(ITestOutputHelper output)
                     var familiarNeedy = near.Where(o => familiarity.Familiar(who, o.Id) && (o.Needs.GetValueOrDefault("hunger", 1) < 0.5 || o.Needs.GetValueOrDefault("thirst", 1) < 0.5)).ToList();
                     familiarHungry += familiarNeedy.Count > 0 ? 1 : 0;
                     calmGiver += familiarNeedy.Count > 0 && who.Needs.GetValueOrDefault("hunger", 1) > 0.5 && who.Needs.GetValueOrDefault("thirst", 1) > 0.5 ? 1 : 0;
+                    if (AllHold(who))
+                    {
+                        doing.Add($"t{host.World.Tick} {who.Id}: {(who.Activity is { } a ? $"busy with {a.Action}{(a.RequestId is null ? "" : " (decider)")}" : "free")}");
+                    }
                 }
+            }
+
+            foreach (var line in doing)
+            {
+                output.WriteLine($"    sample {line}");
+            }
+
+            output.WriteLine($"    routine choices while all hold: {choices.Count}");
+            foreach (var line in choices.Take(40))
+            {
+                output.WriteLine($"    choice {line}");
             }
 
             output.WriteLine($"  seed {seed}/{inhabitants}{(family ? " family" : "")}, {days} days, samples (every 10 ticks): holds something it believes edible/drinkable {holding}; then someone awake within 30 m below 0.5 {hungryNear}, below 0.7 {hungrierNear}; of them familiar {familiarHungry}; and the giver itself not hungry/thirsty {calmGiver}");
@@ -263,9 +309,10 @@ public sealed class GiveTests(ITestOutputHelper output)
             var routine = given.Where(ByRoutine).ToList();
             var used = routine.Count(g => events.Exists(e => e.Kind == InhabitantsSystem.ActionFinished && e.InhabitantId == g.TargetId && e.TargetId == g.Detail && e.Tick >= g.Tick));
             var back = given.Count(g => given.Exists(h => h.Tick > g.Tick && h.Detail == g.Detail && h.InhabitantId == g.TargetId && h.TargetId == g.InhabitantId));
+            var routineBack = routine.Count(g => routine.Exists(h => h.Tick > g.Tick && h.Detail == g.Detail && h.InhabitantId == g.TargetId && h.TargetId == g.InhabitantId)); // A3162
             var refused = string.Join(", ", events.Where(e => e.Kind == InhabitantsSystem.ActionCancelled && e.Action == Give).GroupBy(e => e.Detail ?? "-").OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key} {g.Count()}"));
             var things = string.Join(", ", routine.GroupBy(g => g.TargetType ?? "-").OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key} {g.Count()}"));
-            output.WriteLine($"seed {seed}, {inhabitants} inhabitants{(family ? ", all familiar" : "")}, {days} days: routine {routine.Count} gives [{things}], eaten/drunk by the receiver {used}; decider {given.Count - routine.Count}; back to the giver {back}; refused [{refused}]");
+            output.WriteLine($"seed {seed}, {inhabitants} inhabitants{(family ? ", all familiar" : "")}, {days} days: routine {routine.Count} gives [{things}], eaten/drunk by the receiver {used}; decider {given.Count - routine.Count}; back to the giver {back} (by the routine {routineBack}); refused [{refused}]");
         }
     }
 
