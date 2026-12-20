@@ -451,10 +451,6 @@
       "description": "An inhabitant was given a name (B9 R29): inhabitant = who named, target = who was named, detail = the name."
     },
     {
-      "id": "burial",
-      "description": "Someone was laid into the ground (B9 R29): inhabitant = who buried, target = who was buried."
-    },
-    {
       "id": "custom_created",
       "description": "A custom came about (B9 R29): detail = its kind (vocabulary)."
     },

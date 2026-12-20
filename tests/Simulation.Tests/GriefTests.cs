@@ -180,7 +180,7 @@ public sealed class GriefTests : IDisposable
             b.Partners.Add(a.Id);
         }
 
-        var ticks = (long)Math.Ceiling((host.LifeEnd!.DaysUntilDeath(a, host.World.Tick) * host.World.Calendar.TicksPerDay) + (2 * host.World.Calendar.Settings.TicksPerHour));
+        var ticks = (long)Math.Ceiling((host.LifeEnd!.DaysUntilDeath(a, host.World.Tick) * host.World.Calendar.TicksPerDay) + (((host.Content.Death.Age.AsleepWithinHours ?? 0) + 2) * host.World.Calendar.Settings.TicksPerHour)); // A3159: and the wait for its sleep
         for (var t = 0; t < ticks && host.Inhabitants.TryGet(a.Id, out _); t++)
         {
             a.WillToLive = 0.05;
