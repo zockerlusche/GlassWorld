@@ -96,6 +96,40 @@ class CrossingSettings(BaseModel):
         gt=0.0,
         le=48.0,
     )
+    seats: int = Field(
+        ...,
+        description="A1393 PR2c (GWTL #52367): how many a craft carries, the one setting out included (a data value now; from the invention's size later).",
+        ge=1,
+        le=16,
+    )
+    board_reach_m: float = Field(
+        ...,
+        description="A1393 PR2c: who chose the crossing on the same craft and stands this near it when the waiting is over comes along; one's own small children this near are taken along.",
+        gt=0.0,
+        le=50.0,
+    )
+    board_wait_minutes: int = Field(
+        ...,
+        description='A1393 PR2c (GWTL #52367): how long the craft waits at the shore after the first one chose to set out, so others near can come along (game minutes; 0 = at once).',
+        ge=0,
+        le=240,
+    )
+    only_with_family: list[common_schema.VocabId] = Field(
+        ...,
+        description='A1393 PR2c (GWTL #52318/#52367): life stages (vocabulary) that cross only with a member of their family aboard (a parent or a sibling of a stage that may set out), never alone.',
+        max_length=8,
+    )
+    carried_stages: list[common_schema.VocabId] = Field(
+        ...,
+        description='A1393 PR2c: life stages (vocabulary, within only_with_family) that a parent setting out takes along when they are within board_reach_m - and for whom it does not set out when there is no room, or when they are out of reach with nobody near to look after them.',
+        max_length=8,
+    )
+    minder_reach_m: float = Field(
+        ...,
+        description='A1393 PR2c (GWTL #52367): a small child out of reach is looked after when someone of a stage that may set out (not on the water) is this near it.',
+        gt=0.0,
+        le=500.0,
+    )
     empty_forget_hours: float = Field(
         ...,
         description='GWTL #52318: after no land was found, the inhabitant remembers that direction (as a fruitless target, weighed by behaviour/utility.json repetition.fruitless.weight) for this many game hours.',

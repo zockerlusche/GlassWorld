@@ -1484,7 +1484,7 @@ public sealed class ContentSet
 
         Check(VocabularyKind.Action, [data.Action]);
         Check(VocabularyKind.Property, data.CraftProperties);
-        Check(VocabularyKind.Life_stage, data.LifeStages);
+        Check(VocabularyKind.Life_stage, data.LifeStages.Concat(data.OnlyWithFamily).Concat(data.CarriedStages));
         Check(VocabularyKind.Weather, data.Weather);
         Check(VocabularyKind.Need, data.Needs);
         if (unknown.Count > 0)
@@ -1495,6 +1495,12 @@ public sealed class ContentSet
         if (data.TurnBackBelow >= data.SetOutAbove)
         {
             throw new InvalidDataException("Crossing: turn_back_below must lie below set_out_above (one would turn back at once).");
+        }
+
+        // A1393 PR2c: a carried stage crosses only with family; a stage that may set out alone is never one of them.
+        if (data.CarriedStages.Any(s => !data.OnlyWithFamily.Contains(s, StringComparer.Ordinal)) || data.OnlyWithFamily.Any(s => data.LifeStages.Contains(s, StringComparer.Ordinal)))
+        {
+            throw new InvalidDataException("Crossing: carried_stages must lie within only_with_family, and only_with_family outside life_stages.");
         }
 
         if (Required(vocabularies, VocabularyKind.Action).Entries.Single(e => e.Id == data.Action).Target != VocabularyEntryTarget.Object)

@@ -13,5 +13,11 @@
   "cells_per_hour": 1500,
   "max_hours": 2,
   "search_hours": 0.5,
-  "empty_forget_hours": 240
+  "empty_forget_hours": 240,
+  "seats": 3,
+  "board_reach_m": 3,
+  "board_wait_minutes": 10,
+  "only_with_family": ["baby", "toddler", "child"],
+  "carried_stages": ["baby", "toddler"],
+  "minder_reach_m": 15
 }
