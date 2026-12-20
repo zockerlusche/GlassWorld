@@ -56,6 +56,20 @@ namespace GlassWorld.Contracts
         public double ActionChangeS { get; set; } = default!;
 
         /// <summary>
+        /// A3134 (B6 R18): the benchmark runs in the game scene with the game screen open (inhabitant list, a card, question marks) instead of the bare island scene; the crowd joins as drawn bystanders through the same figure path as the inhabitants, never in the core. The late-game scenario and the sound run keep the island scene.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("game_screen")]
+        public bool? GameScreen { get; set; } = false;
+
+        /// <summary>
+        /// A3134 (B6 R18): with game_screen, every crowd figure has one open question, so its question mark hangs over its head and its row counts it.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("open_questions")]
+        public bool? OpenQuestions { get; set; } = false;
+
+        /// <summary>
         /// The mix: each figure belongs to one group, spread by weight over the crowd.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("groups")]
