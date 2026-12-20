@@ -132,6 +132,23 @@ class WordRules:
         )
 
 
+def thing_aliases(
+    settings: dict[str, Any], texts: TextCatalog | None, locale: str
+) -> dict[str, tuple[str, ...]] | None:
+    """A3140 follow-up (GWTL #52415): other words for a kind of thing (general_words.json
+    'aliases') for a prompt with grounding.aliases; None for every other version."""
+    raw: object = settings.get("grounding", {})
+    table = cast(dict[str, Any], raw) if isinstance(raw, dict) else {}
+    if table.get("aliases") is not True or texts is None:
+        return None
+    return texts.aliases.get(locale, {})
+
+
+def heard_words(text: str) -> set[str]:
+    """The stems of every word of a line - what the other one has just heard (talk v7)."""
+    return {stem(w) for w in _WORD.findall(text)}
+
+
 def word_rules(
     settings: dict[str, Any], texts: TextCatalog | None, locale: str
 ) -> WordRules | None:
@@ -239,7 +256,11 @@ def world_things(texts: TextCatalog | None, locale: str) -> set[str]:
 
 
 def request_words(
-    data: object, texts: TextCatalog | None, locale: str, general: Iterable[str]
+    data: object,
+    texts: TextCatalog | None,
+    locale: str,
+    general: Iterable[str],
+    aliases: dict[str, tuple[str, ...]] | None = None,
 ) -> set[str]:
     """Stems of everything a decision request lets the inhabitant name (TL #22567, W1937): every
     kind of thing the request mentions (seen, known, an option's target or topic, a building) by
@@ -265,6 +286,8 @@ def request_words(
             thing = texts.thing(locale, node) if texts is not None else None
             if thing:
                 add(thing)  # a kind of thing by its name
+                for other in (aliases or {}).get(node, ()):
+                    add(other)  # A3140: another word for it ('Quelle' for spring water)
             elif key in _NAME_KEYS:
                 add(node)
 
