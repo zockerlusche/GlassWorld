@@ -14,6 +14,7 @@ public partial class KneeStraightenModifier : SkeletonModifier3D
 {
     private static readonly string[] Knees = ["DEF-shin.L", "DEF-foot.L", "DEF-shin.R", "DEF-foot.R"];
     private static readonly string[] Thighs = ["DEF-thigh.L", "DEF-thigh.R"];
+    private readonly GlassWorld.Game.Prototype.Look.NameIndices _names = new(); // A3144: no lookup by name each frame
     private string[] _watched = [];
     private int[]? _bones;
     private Vector3[] _points = [];
@@ -92,7 +93,7 @@ public partial class KneeStraightenModifier : SkeletonModifier3D
         _noted = true;
     }
 
-    private static void Straighten(Skeleton3D skeleton, string[] bones, float share)
+    private void Straighten(Skeleton3D skeleton, string[] bones, float share)
     {
         if (share <= 0.001f)
         {
@@ -101,7 +102,7 @@ public partial class KneeStraightenModifier : SkeletonModifier3D
 
         foreach (var name in bones)
         {
-            var bone = skeleton.FindBone(name);
+            var bone = _names.Bone(skeleton, name);
             if (bone < 0)
             {
                 continue;

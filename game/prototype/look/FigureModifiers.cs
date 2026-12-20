@@ -11,6 +11,7 @@ namespace GlassWorld.Game.Prototype.Look;
 /// </summary>
 public partial class WaveModifier : SkeletonModifier3D
 {
+    private readonly NameIndices _bones = new();
     private double _time;
 
     /// <summary>0 = off, 1 = full wave; the prototype eases it.</summary>
@@ -37,9 +38,9 @@ public partial class WaveModifier : SkeletonModifier3D
             return;
         }
 
-        var upper = skeleton.FindBone("DEF-upper_arm.R");
-        var fore = skeleton.FindBone("DEF-forearm.R");
-        var hand = skeleton.FindBone("DEF-hand.R");
+        var upper = _bones.Bone(skeleton, "DEF-upper_arm.R");
+        var fore = _bones.Bone(skeleton, "DEF-forearm.R");
+        var hand = _bones.Bone(skeleton, "DEF-hand.R");
         if (upper < 0 || fore < 0 || hand < 0)
         {
             return;
@@ -82,6 +83,8 @@ public partial class WaveModifier : SkeletonModifier3D
 /// </summary>
 public partial class LookAtModifier : SkeletonModifier3D
 {
+    private readonly NameIndices _bones = new();
+
     /// <summary>0 = off, 1 = full turn; the prototype eases it.</summary>
     public float Weight { get; set; }
 
@@ -118,7 +121,7 @@ public partial class LookAtModifier : SkeletonModifier3D
 
     private void Turn(Skeleton3D skeleton, string name, Vector3 target, float weight)
     {
-        var bone = skeleton.FindBone(name);
+        var bone = _bones.Bone(skeleton, name);
         if (bone < 0)
         {
             return;
@@ -154,6 +157,9 @@ public partial class LookAtModifier : SkeletonModifier3D
 /// </summary>
 public partial class ArmRestModifier : SkeletonModifier3D
 {
+    private static readonly (string Upper, string Fore)[] Arms = [("DEF-upper_arm.L", "DEF-forearm.L"), ("DEF-upper_arm.R", "DEF-forearm.R")];
+    private readonly NameIndices _bones = new();
+
     /// <summary>Share of the sideways spread that remains (1 = clip as is, 0 = straight down).</summary>
     public float Spread { get; set; } = 0.45f;
 
@@ -174,10 +180,10 @@ public partial class ArmRestModifier : SkeletonModifier3D
             return;
         }
 
-        foreach (var side in new[] { "L", "R" })
+        foreach (var arm in Arms)
         {
-            var upper = skeleton.FindBone($"DEF-upper_arm.{side}");
-            var fore = skeleton.FindBone($"DEF-forearm.{side}");
+            var upper = _bones.Bone(skeleton, arm.Upper);
+            var fore = _bones.Bone(skeleton, arm.Fore);
             if (upper < 0 || fore < 0)
             {
                 continue;
@@ -201,6 +207,9 @@ public partial class ArmRestModifier : SkeletonModifier3D
 /// <summary>Head size per inhabitant and a slight forward stoop for elders (on top of every clip).</summary>
 public partial class ProportionModifier : SkeletonModifier3D
 {
+    private static readonly string[] Spine = ["DEF-spine.002", "DEF-spine.003"];
+    private readonly NameIndices _bones = new();
+
     /// <summary>Head scale from the appearance data.</summary>
     public float HeadScale { get; set; } = 1f;
 
@@ -227,7 +236,7 @@ public partial class ProportionModifier : SkeletonModifier3D
             return;
         }
 
-        var head = skeleton.FindBone("DEF-head");
+        var head = _bones.Bone(skeleton, "DEF-head");
         if (head >= 0 && !Mathf.IsEqualApprox(HeadScale, 1f))
         {
             skeleton.SetBonePoseScale(head, Vector3.One * HeadScale);
@@ -237,9 +246,9 @@ public partial class ProportionModifier : SkeletonModifier3D
         var bend = Stoop > 0 ? Stoop : -Upright;
         if (!Mathf.IsZeroApprox(bend))
         {
-            foreach (var name in new[] { "DEF-spine.002", "DEF-spine.003" })
+            foreach (var name in Spine)
             {
-                var bone = skeleton.FindBone(name);
+                var bone = _bones.Bone(skeleton, name);
                 if (bone < 0)
                 {
                     continue;
@@ -260,8 +269,9 @@ public partial class ProportionModifier : SkeletonModifier3D
 /// </summary>
 public partial class FaceDriver : Node
 {
-    private static readonly string[] Mouths = ["smile", "sad", "surprised", "talk"];
+    private static readonly (string Mouth, string Shape)[] Mouths = [("smile", "mouth_smile"), ("sad", "mouth_sad"), ("surprised", "mouth_surprised"), ("talk", "mouth_talk")];
     private static readonly string[] Brows = ["brow_raise", "brow_frown"];
+    private readonly NameIndices _shapes = new();
     private double _time;
     private double _nextBlink = 2.0;
     private uint _state;
@@ -308,9 +318,9 @@ public partial class FaceDriver : Node
 
         _time += delta;
         var talkOpen = Expression == "talk" ? (Mathf.Sin((float)_time * 9f) > 0 ? 1f : 0.15f) : 0f;
-        foreach (var mouth in Mouths)
+        foreach (var (mouth, shape) in Mouths)
         {
-            var index = Body.FindBlendShapeByName($"mouth_{mouth}");
+            var index = _shapes.BlendShape(Body, shape);
             if (index < 0)
             {
                 continue;
@@ -324,7 +334,7 @@ public partial class FaceDriver : Node
         // A1802: the brows rest with the mood's mouth (only while the expression is neutral), eased like the mouth.
         foreach (var brow in Brows)
         {
-            var index = Body.FindBlendShapeByName(brow);
+            var index = _shapes.BlendShape(Body, brow);
             if (index >= 0)
             {
                 var target = Expression == "neutral" && RestBrow == brow ? RestWeight : 0f;
@@ -332,7 +342,7 @@ public partial class FaceDriver : Node
             }
         }
 
-        var blink = Body.FindBlendShapeByName("blink");
+        var blink = _shapes.BlendShape(Body, "blink");
         if (blink >= 0)
         {
             var closed = 0f;
