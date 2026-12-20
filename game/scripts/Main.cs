@@ -93,6 +93,9 @@ public partial class Main : Node3D
 
     /// <summary>Whether the autosave notice was shown in this session (once is enough).</summary>
     private bool _autosaveNoticeShown;
+
+    /// <summary>A3134: this run is the FPS benchmark in the game scene (<c>--benchmark=</c> with <c>crowd.game_screen</c>).</summary>
+    private bool _gameBenchmark;
     private double _speedBeforePause = 1;
     private bool _settingsDirty;
     private MenuData? _menuData;
@@ -100,7 +103,9 @@ public partial class Main : Node3D
     /// <inheritdoc/>
     public override void _Ready()
     {
-        if (OS.GetCmdlineUserArgs().Any(a => a == IslandArgument || a.StartsWith(BenchmarkArgument, StringComparison.Ordinal)))
+        // A3134 (B6 R18): the benchmark with crowd.game_screen runs in this scene, with the game screen open.
+        _gameBenchmark = GlassWorld.Game.World.GameBenchmark.Wanted(OS.GetCmdlineUserArgs(), ContentLocator.ContentDirectory());
+        if (!_gameBenchmark && OS.GetCmdlineUserArgs().Any(a => a == IslandArgument || a.StartsWith(BenchmarkArgument, StringComparison.Ordinal)))
         {
             // The export templates refuse a scene path on the command line ("compiled without support for
             // path overrides"), so the island scene's runs start here; it reads the same arguments itself.
@@ -144,7 +149,7 @@ public partial class Main : Node3D
 
             // Check runs use the defaults, so a player's settings file never changes a smoke result.
             _settingsPath = SettingsStore.DefaultPath;
-            _settings = _smokeFrames > 0 || _shotsFolder is not null ? PlayerSettings.Parse(null, _limits) : SettingsStore.Load(_settingsPath, _limits);
+            _settings = _smokeFrames > 0 || _shotsFolder is not null || _gameBenchmark ? PlayerSettings.Parse(null, _limits) : SettingsStore.Load(_settingsPath, _limits);
 
             // A1789 (B2826): a moved window is kept in the settings (written with them when the game quits or settings close).
             GwWindow.PlaceChosen += (key, place) =>
@@ -164,6 +169,12 @@ public partial class Main : Node3D
         {
             GD.PushError($"LOAD_SAVE_FAIL no save game at '{missing}'");
             GetTree().Quit(1);
+            return;
+        }
+
+        if (_gameBenchmark)
+        {
+            StartGameBenchmark();
             return;
         }
 

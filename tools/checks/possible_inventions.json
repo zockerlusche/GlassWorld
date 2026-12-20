@@ -143,6 +143,20 @@
       "reason": "--bench-scenario option of the benchmark (A1775)"
     },
     {
+      "path": "game/scripts/World/GameBenchmark.cs",
+      "word": "bench",
+      "status": "ok",
+      "owner": "GW2",
+      "reason": "--bench options and BENCH log lines of the benchmark in the game scene (A3134)"
+    },
+    {
+      "path": "game/scripts/Main.GameBenchmark.cs",
+      "word": "bench",
+      "status": "ok",
+      "owner": "GW2",
+      "reason": "BENCH_FAIL log line of the benchmark in the game scene (A3134)"
+    },
+    {
       "path": "prompts/help/suggest.v1.toml",
       "word": "bridge",
       "status": "ok",

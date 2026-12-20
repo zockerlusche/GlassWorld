@@ -222,6 +222,14 @@ class BenchmarkCrowd(BaseModel):
         gt=0.0,
         le=600.0,
     )
+    game_screen: bool | None = Field(
+        False,
+        description='A3134 (B6 R18): the benchmark runs in the game scene with the game screen open (inhabitant list, a card, question marks) instead of the bare island scene; the crowd joins as drawn bystanders through the same figure path as the inhabitants, never in the core. The late-game scenario and the sound run keep the island scene.',
+    )
+    open_questions: bool | None = Field(
+        False,
+        description='A3134 (B6 R18): with game_screen, every crowd figure has one open question, so its question mark hangs over its head and its row counts it.',
+    )
     groups: list[BenchmarkCrowdGroup] = Field(
         ...,
         description='The mix: each figure belongs to one group, spread by weight over the crowd.',

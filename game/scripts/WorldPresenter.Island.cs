@@ -188,7 +188,7 @@ public partial class WorldPresenter
             return null;
         }
 
-        var inhabitant = _host.Snapshot().Inhabitants.FirstOrDefault(i => i.Id == inhabitantId);
+        var inhabitant = DrawnSnapshot().Inhabitants.FirstOrDefault(i => i.Id == inhabitantId);
         if (inhabitant?.Appearance is not { } appearance)
         {
             return null;
@@ -961,9 +961,11 @@ public partial class WorldPresenter
             return;
         }
 
-        var snapshot = _host.Snapshot();
+        var snapshot = DrawnSnapshot();
         _creatureView?.Show(snapshot.Creatures);
-        (_seasonSeen, _weatherSeen, _epochSeen, _tideSeen) = (snapshot.Time.SeasonId, snapshot.Weather, snapshot.LookEpoch, snapshot.Tide);
+        (_seasonSeen, _weatherSeen, _epochSeen, _tideSeen) = _heldLook is { } held
+            ? (held.Season, held.Weather, held.Epoch, snapshot.Tide)
+            : (snapshot.Time.SeasonId, snapshot.Weather, snapshot.LookEpoch, snapshot.Tide);
         if (_host.Exploration is { } exploration)
         {
             // The player's view of the core (R25), asked where the snapshot is taken.
