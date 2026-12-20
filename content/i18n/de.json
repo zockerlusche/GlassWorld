@@ -2991,6 +2991,10 @@
       "text": "Keine Antwort"
     },
     {
+      "key": "vocab.event.text_refused",
+      "text": "Text abgelehnt"
+    },
+    {
       "key": "vocab.event.night_questions",
       "text": "Offene Fragen in der Nacht"
     },

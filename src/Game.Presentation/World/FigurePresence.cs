@@ -263,7 +263,8 @@ public static class GreetingReaction
             "not_understood" => new Reaction(data.AfterAnswerS, wave, talk),
 
             // No answer came (the service was away or too slow): the figure keeps looking, says nothing (TL #21712).
-            "no_answer" => new Reaction(data.AfterAnswerS, 0, 0),
+            // The AI check refused the player's text (A3137): the same - the wait ends, nothing is said.
+            "no_answer" or Simulation.Player.ConversationSystem.TextRefused => new Reaction(data.AfterAnswerS, 0, 0),
             _ => (Reaction?)null,
         };
 
@@ -384,7 +385,7 @@ public static class TalkBubble
         "not_understood" => ("?", speechS),
         // No answer came: no fixed sentence in the inhabitant's mouth (TL #21712). The dots stay only briefly, like
         // a gesture's - no answer is coming, so they must not read as a wait that never ends (review GW1 #281).
-        "no_answer" => ("…", 2.0),
+        "no_answer" or Simulation.Player.ConversationSystem.TextRefused => ("…", 2.0),
         _ => null,
     };
 

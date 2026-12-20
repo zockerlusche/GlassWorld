@@ -91,7 +91,7 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
-    /// Proposal how the inhabitant reacts to the player's text. outcome: reply = says something (reply set); gesture = only a body expression (low understanding); not_understood = the core opens a question to the AI with a question mark (W1595, B2487); decline = does not want to answer. The core checks reply text with the content guard and may still reject it.
+    /// Proposal how the inhabitant reacts to the player's text. outcome: reply = says something (reply set); gesture = only a body expression (low understanding); not_understood = the core opens a question to the AI with a question mark (W1595, B2487); decline = does not want to answer; refused = the service's AI check (B6 R13, A3137) refused the player's text (safety_category set, no reply, no expression): the core gives the favour back and forgets the line. The core checks reply text with the content guard and may still reject it.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class ConversationResponse
@@ -112,6 +112,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("outcome")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ConversationResponseOutcome>))]
         public ConversationResponseOutcome Outcome { get; set; } = default!;
+
+        /// <summary>
+        /// A3137 (B6 R13): only with outcome refused - the category of content/safety/rules.json the AI check found in the player's text (for the log; never shown as text). Absent or null otherwise, and from an older service.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("safety_category")]
+        public string? SafetyCategory { get; set; } = default!;
 
         /// <summary>
         /// Speech bubble in display_locale. Set for reply; since conversation prompt v2 (Marcel W1701) also for decline and not_understood (the inhabitant says no or asks back; a stand-in msg.converse.&lt;outcome&gt; when the model gives none). Null for gesture.
@@ -168,6 +175,10 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("decline")]
         Decline = 3,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("refused")]
+        Refused = 4,
 
 
     }

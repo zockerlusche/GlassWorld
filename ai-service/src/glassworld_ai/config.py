@@ -116,6 +116,10 @@ class Settings(BaseSettings):
         default="guard/text", pattern=r"^[a-z][a-z0-9_]*/[a-z][a-z0-9_-]*$"
     )
     text_guard_prompt_version: int = Field(default=1, ge=1)
+    # A3137 PR2: the check in the conversation (off by default for mock and CI; the shipped
+    # config.toml turns it on - a test reads it there).
+    text_guard_conversation: bool = False
+    text_guard_reply_retries: int = Field(default=2, ge=0, le=2)
     process_prompt: str = Field(pattern=r"^[a-z][a-z0-9_]*/[a-z][a-z0-9_-]*$")
     process_prompt_version: int = Field(ge=1)
     milestone_prompt: str = Field(pattern=r"^[a-z][a-z0-9_]*/[a-z][a-z0-9_-]*$")

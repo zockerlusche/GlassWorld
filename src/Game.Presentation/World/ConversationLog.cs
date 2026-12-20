@@ -92,6 +92,12 @@ public sealed class ConversationLog
         ArgumentNullException.ThrowIfNull(events);
         foreach (var e in events)
         {
+            if (e.Kind == Simulation.Player.ConversationSystem.TextRefused && e.InhabitantId is { } refusedTo)
+            {
+                TakeBack(refusedTo); // A3137 (GW1 #52617): like the prefilter, a refused text is not shown
+                continue;
+            }
+
             LogLineKind? kind = e.Kind switch
             {
                 // A1510 (W1728): with a spoken action (introduce, talk, warn, show, teach) the line is said aloud.
@@ -153,6 +159,26 @@ public sealed class ConversationLog
 
             var (key, args) = line(entry);
             Add(new LogLine(0, entry.InhabitantId, LogLineKind.Chronicle, entry.Kind.Id, entry.Tick, 1, key, args, entry.TargetId is { } target && entry.Kind.Params.Contains("other") ? target : null));
+        }
+    }
+
+    /// <summary>Takes the player's last line to <paramref name="inhabitantId"/> back (once, if said several times).</summary>
+    private void TakeBack(string inhabitantId)
+    {
+        var last = _lines.FindLastIndex(l => l.InhabitantId == inhabitantId && l.Kind == LogLineKind.Player);
+        if (last < 0)
+        {
+            return;
+        }
+
+        Version++;
+        if (_lines[last].Count > 1)
+        {
+            _lines[last] = _lines[last] with { Count = _lines[last].Count - 1 };
+        }
+        else
+        {
+            _lines.RemoveAt(last);
         }
     }
 
