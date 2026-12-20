@@ -111,6 +111,11 @@ class Settings(BaseSettings):
     invention_prompt_version: int = Field(ge=1)
     guard_prompt: str = Field(pattern=r"^[a-z][a-z0-9_]*/[a-z][a-z0-9_-]*$")
     guard_prompt_version: int = Field(ge=1)
+    # A3137 (B6 R13): AI check of free texts after the prefilter (player text, replies, dialogue).
+    text_guard_prompt: str = Field(
+        default="guard/text", pattern=r"^[a-z][a-z0-9_]*/[a-z][a-z0-9_-]*$"
+    )
+    text_guard_prompt_version: int = Field(default=1, ge=1)
     process_prompt: str = Field(pattern=r"^[a-z][a-z0-9_]*/[a-z][a-z0-9_-]*$")
     process_prompt_version: int = Field(ge=1)
     dream_prompt: str = Field(pattern=r"^[a-z][a-z0-9_]*/[a-z][a-z0-9_-]*$")
