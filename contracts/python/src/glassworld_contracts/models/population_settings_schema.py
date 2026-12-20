@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -34,6 +34,66 @@ class NewLand(BaseModel):
     )
 
 
+type ChancePerDayPermilleItemItem = Annotated[float, Field(..., ge=0.0, le=10000.0)]
+
+
+type ChancePerDayPermilleItem = Annotated[
+    list[ChancePerDayPermilleItemItem], Field(..., max_length=2, min_length=2)
+]
+
+
+class GroupSize(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    min: int = Field(..., ge=1, le=10)
+    max: int = Field(..., ge=1, le=10)
+
+
+class Arrival(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    hour: int = Field(
+        ...,
+        description="The hour of the day at which the day's draw is made.",
+        ge=0,
+        le=23,
+    )
+    chance_per_day_permille: list[ChancePerDayPermilleItem] = Field(
+        ...,
+        description='Points [population, permille] with ascending population: the chance per day that some arrive, by the number of inhabitants (linear between the points, flat beyond them). Placeholder (TL).',
+        max_length=16,
+        min_length=2,
+    )
+    group_size: GroupSize = Field(
+        ..., description='How many arrive together (drawn in min..max).'
+    )
+
+
+class OriginKnowledge(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    types: int = Field(..., ge=0, le=20)
+    properties: list[common_schema.VocabId] = Field(
+        ...,
+        description='Properties (vocabulary property) they know of those kinds.',
+        max_length=8,
+        min_length=1,
+    )
+    confidence: float = Field(..., ge=0.0, le=1.0)
+
+
+class Strangers(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    affection: float = Field(..., ge=0.0, le=1.0)
+    trust: float = Field(..., ge=0.0, le=1.0)
+    respect: float = Field(..., ge=0.0, le=1.0)
+
+
 class PopulationSettings(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -60,4 +120,16 @@ class PopulationSettings(BaseModel):
     new_land: NewLand | None = Field(
         None,
         description='A1393 (B9 R22, ADR-0010): how much new land the population may reach - a neighbour island is revealed only while the cells of all reached regions, the new one included, stay within the population times area_per_inhabitant_cells. Omitted = no limit by population.',
+    )
+    arrival: Arrival | None = Field(
+        None,
+        description='A1393 PR3 (B9 R24, B3101): newcomers from across the water - only over a connection the inhabitants made with a craft of their own (a neighbour island reached by crossing), never before, and only while the population with them stays within the cap. Drawn once a day at the hour from the stream world/arrival. Omitted = nobody arrives.',
+    )
+    origin_knowledge: OriginKnowledge | None = Field(
+        None,
+        description="A1393 PR3 (B9 R24, B3101): newcomers and the group living on a reached neighbour island know a little of the biome they come from - up to 'types' kinds of thing that grow or lie there (content/world/spawns.json), each with the listed properties as the world has them, believed with 'confidence', source origin. Omitted = they know nothing.",
+    )
+    strangers: Strangers | None = Field(
+        None,
+        description="A1393 PR3 (B9 R21/R24): the relationship two of a different origin start with when they first meet (low trust); the start island's own people share one origin, so nothing changes among them. Omitted = no start relationship.",
     )

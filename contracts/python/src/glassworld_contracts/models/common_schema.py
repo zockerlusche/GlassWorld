@@ -105,6 +105,7 @@ class KnowledgeSource(StrEnum):
     read = 'read'
     seen = 'seen'
     voice = 'voice'
+    origin = 'origin'
 
 
 class Kind(StrEnum):

@@ -566,6 +566,13 @@ public static class SaveGameStore
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("names", JsonSerializer.Serialize(names, Json)));
         }
 
+        // A1393 PR3 (B9 R24): where newcomers and island groups came from - only while some have an origin (older saves: none).
+        var origins = s.Inhabitants.Where(i => i.Origin is not null).ToDictionary(i => i.Id, i => i.Origin!, StringComparer.Ordinal);
+        if (origins.Count > 0)
+        {
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("origins", JsonSerializer.Serialize(origins, Json)));
+        }
+
         if (s.Player is not null)
         {
             // Player part (B6) as one JSON value; doubles round-trip exactly, so the hash survives.
@@ -720,6 +727,12 @@ public static class SaveGameStore
         if (s.Voyages is not null)
         {
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("voyages", JsonSerializer.Serialize(s.Voyages, Json)));
+        }
+
+        // A1393 PR4: the settlements (only once there is one).
+        if (s.Settlements is not null)
+        {
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("settlements", JsonSerializer.Serialize(s.Settlements, Json)));
         }
 
         if (s.Used is not null)
@@ -1049,6 +1062,9 @@ public static class SaveGameStore
         var names = meta.TryGetValue("names", out var nameJson)
             ? JsonSerializer.Deserialize<Dictionary<string, SavedNames>>(nameJson, Json) ?? []
             : [];
+        var origins = meta.TryGetValue("origins", out var originJson)
+            ? JsonSerializer.Deserialize<Dictionary<string, string>>(originJson, Json) ?? []
+            : [];
         return new SaveState(
             ulong.Parse(meta["seed"], CultureInfo.InvariantCulture),
             long.Parse(meta["tick"], CultureInfo.InvariantCulture),
@@ -1092,7 +1108,8 @@ public static class SaveGameStore
                     habitStartedOf.GetValueOrDefault(r.GetString(0)),
                     names.GetValueOrDefault(r.GetString(0))?.PlayerCalled,
                     names.GetValueOrDefault(r.GetString(0))?.PlayerNameHeard,
-                    repeats.GetValueOrDefault(r.GetString(0))?.Fruitless)),
+                    repeats.GetValueOrDefault(r.GetString(0))?.Fruitless,
+                    origins.GetValueOrDefault(r.GetString(0)))),
             long.Parse(meta["question_counter"], CultureInfo.InvariantCulture),
             Query(c, "SELECT data FROM questions ORDER BY id", r => JsonSerializer.Deserialize<SavedQuestion>(r.GetString(0))!),
             Query(c, "SELECT key, tick FROM last_asked ORDER BY key", r => new KeyValuePair<string, long>(r.GetString(0), r.GetInt64(1))),
@@ -1135,6 +1152,7 @@ public static class SaveGameStore
             Placed = meta.TryGetValue("placed", out var placed) ? JsonSerializer.Deserialize<List<Simulation.Objects.PlacedThing>>(placed, Json) : null,
             Dug = meta.TryGetValue("dug", out var dug) ? JsonSerializer.Deserialize<List<Simulation.Objects.DugCell>>(dug, Json) : null,
             Voyages = meta.TryGetValue("voyages", out var voyages) ? JsonSerializer.Deserialize<List<Simulation.Map.Voyage>>(voyages, Json) : null,
+            Settlements = meta.TryGetValue("settlements", out var settlements) ? JsonSerializer.Deserialize<List<Simulation.Map.Settlement>>(settlements, Json) : null,
             Used = meta.TryGetValue("used", out var used) ? JsonSerializer.Deserialize<List<Simulation.Objects.UsedThing>>(used, Json) : null,
             Wet = meta.TryGetValue("wet", out var wet) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.WetInhabitant>>(wet, Json) : null,
             Stores = meta.TryGetValue("stores", out var stores) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.StoredBody>>(stores, Json) : null,

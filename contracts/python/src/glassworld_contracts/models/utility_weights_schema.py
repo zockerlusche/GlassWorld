@@ -308,6 +308,10 @@ class Consideration(BaseModel):
         max_length=16,
         min_length=2,
     )
+    core_rule: bool | None = Field(
+        None,
+        description='A1393 PR4 (B9 R21): the action is offered (to the routine and the decider) only where the core holds a rule for it - founding and joining a settlement only in a world with settlements; without such a rule never. Absent or false = offered as usual.',
+    )
 
 
 class UtilityWeights(BaseModel):

@@ -22,6 +22,9 @@ public static class KnowledgeSources
 
     /// <summary>What the player's voice said (B6 R20, A1536): believed by trust, awe and fear toward the player.</summary>
     public const string Voice = "voice";
+
+    /// <summary>A1393 PR3 (B9 R24): known from home - a newcomer's or an island group's knowledge of the land it came from.</summary>
+    public const string Origin = "origin";
 }
 
 /// <summary>
@@ -198,6 +201,9 @@ public sealed class RelationshipSet
             }
         }
     }
+
+    /// <summary>A1393 PR3: whether there is a relationship to someone (set or grown, not the start values).</summary>
+    public bool Knows(string other) => Place(other) >= 0;
 
     /// <summary>The relationship to someone, or the start values if they have not met yet (not stored).</summary>
     public Relation Get(string other, Relation start) => Place(other) is var at && at >= 0 ? _relations[at] : start;

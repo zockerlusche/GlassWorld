@@ -27,8 +27,8 @@ env:
   UV_VERSION: "0.11.10"
 
 jobs:
-  dotnet:
-    name: dotnet (format, build, test)
+  dotnet-build:
+    name: dotnet build (format, build, licenses, contracts)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -42,13 +42,56 @@ jobs:
         run: dotnet format --verify-no-changes --no-restore
       - name: Build
         run: dotnet build --no-restore -c Release
-      - name: Test
-        run: dotnet test --no-build -c Release
       - name: License check incl. transitive NuGet packages (B10 S1)
         run: python3 tools/licenses/check_licenses.py --nuget-assets
       - name: Generated C# contract types up to date
         if: hashFiles('contracts/schemas/*.schema.json') != ''
         run: dotnet run --project tools/ContractGen -c Release --no-build -- --check
+
+  # A3143: the tests in parts, side by side - one job ran 13-15 min (Simulation.Tests alone 12:20,
+  # L10970: the time spread evenly over 183 classes). Simulation.Tests in 4 round-robin parts over
+  # its classes (tools/ci/test_shard.py); every test project has an entry (tools/ci/test_test_shard.py).
+  dotnet-test:
+    name: dotnet test (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "Simulation.Tests 1/4", projects: "tests/Simulation.Tests", parts: 4, part: 1 }
+          - { name: "Simulation.Tests 2/4", projects: "tests/Simulation.Tests", parts: 4, part: 2 }
+          - { name: "Simulation.Tests 3/4", projects: "tests/Simulation.Tests", parts: 4, part: 3 }
+          - { name: "Simulation.Tests 4/4", projects: "tests/Simulation.Tests", parts: 4, part: 4 }
+          - { name: "Simulation.Headless.Tests", projects: "tests/Simulation.Headless.Tests", parts: 1, part: 1 }
+          - { name: "Game.Presentation.Tests", projects: "tests/Game.Presentation.Tests", parts: 1, part: 1 }
+          - { name: "Contracts, AiClient, Localization", projects: "tests/Contracts.Tests tests/AiClient.Tests tests/Localization.Tests", parts: 1, part: 1 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build
+        run: for p in ${{ matrix.projects }}; do dotnet build "$p" -c Release || exit 1; done
+      - name: Test
+        run: >-
+          for p in ${{ matrix.projects }}; do
+          python3 tools/ci/test_shard.py "$p" --parts ${{ matrix.parts }} --part ${{ matrix.part }} || exit 1;
+          done
+
+  # The required check keeps its name: green only when the build and every test part are green.
+  dotnet:
+    name: dotnet (format, build, test)
+    needs: [dotnet-build, dotnet-test]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Build and every test part green
+        run: |
+          echo "build=${{ needs.dotnet-build.result }} test=${{ needs.dotnet-test.result }}"
+          test "${{ needs.dotnet-build.result }}" = success
+          test "${{ needs.dotnet-test.result }}" = success
 
   python:
     name: python (ruff, pyright, pytest, contracts)

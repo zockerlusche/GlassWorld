@@ -205,6 +205,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     private readonly ActionRules _actions;
     private readonly UtilityBrain _brain;
     private readonly HashSet<string> _putAway;
+
+    // A1393 PR4: actions offered only where the core holds a rule for them (core_rule) - never while there is none.
+    private readonly HashSet<string> _coreRuled;
     private readonly GaitTable _gaits;
     private readonly WorldObjects _objects;
     private readonly int _ticksPerHour;
@@ -221,6 +224,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         _actions = actions;
         _brain = brain;
         _putAway = [.. brain.Weights.Considerations.Where(c => c.ToOwnPlace == true).Select(c => c.Action)];
+        _coreRuled = [.. brain.Weights.Considerations.Where(c => c.CoreRule == true).Select(c => c.Action)];
         _gaits = gaits;
         _objects = objects;
         _ticksPerHour = ticksPerHour;
@@ -612,6 +616,13 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// is the target's, where it would stand), and the doing checks it again where it stands. Set by the host; null: nothing refused.
     /// </summary>
     public Func<World, Inhabitant, string, WorldObject?, Position, string?>? Refusal { get; set; }
+
+    /// <summary>
+    /// A1393 PR4 (B9 R21): the core's refusal of an action by its target id (who, action, target id or null) - for actions on another
+    /// inhabitant or without a target, which <see cref="Refusal"/> does not see (founding and joining a settlement). Offered by the
+    /// routine only when null, checked again at the doing. Set by the host; null: nothing refused.
+    /// </summary>
+    public Func<Inhabitant, string, string?, string?>? TargetRefusal { get; set; }
 
     /// <summary>
     /// A1393 PR2b (GWTL #52318): what a fruitless experience of an action on a target is remembered by (who, action, target) - the
@@ -1938,7 +1949,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             return;
         }
 
-        if (Refusal?.Invoke(world, inhabitant, activity.Action, target, inhabitant.Position) is { } crossingRefused)
+        if ((Refusal?.Invoke(world, inhabitant, activity.Action, target, inhabitant.Position)
+            ?? TargetRefusal?.Invoke(inhabitant, activity.Action, activity.TargetId)) is { } crossingRefused)
         {
             // A1393 PR2b (B9 R23): the core's own rule at the doing, whatever path the action came on - e.g. no crossing away
             // from the shore, in a storm or without strength.
@@ -2076,6 +2088,11 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <summary>A1393 PR2b: whether the core would let the inhabitant do the action at the target's place (see <see cref="Refusal"/>).</summary>
     private bool Offerable(World world, Inhabitant inhabitant, string action, string? targetId)
     {
+        if (TargetRefusal is { } targetRefusal ? targetRefusal(inhabitant, action, targetId) is not null : _coreRuled.Contains(action))
+        {
+            return false;
+        }
+
         if (Refusal is not { } refusal)
         {
             return true;

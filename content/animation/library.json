@@ -732,6 +732,11 @@
     },
     {
       "kind": "action",
+      "id": "join_settlement",
+      "clip": "family_not_yet_made"
+    },
+    {
+      "kind": "action",
       "id": "sail",
       "clip": "family_not_yet_made"
     },

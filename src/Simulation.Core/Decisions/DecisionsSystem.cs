@@ -274,6 +274,9 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>A1391 PR2 (B9 R4): an inhabitant's family as it knows it (the family view); set by the host.</summary>
     public Func<string, IReadOnlyList<FamilyTie>>? FamilyOf { get; set; }
 
+    /// <summary>A1393 PR4 (B9 R21): the settlement an inhabitant lives in (id) or null; set by the host, null = none.</summary>
+    public Func<string, string?>? SettlementOf { get; set; }
+
     /// <summary>A1390 PR4 (B9 R9): whether the decider is asked for an inhabitant at all (its life phase; a baby is not); set by the host.</summary>
     public Func<Inhabitant, bool>? Decides { get; set; }
 
@@ -866,6 +869,12 @@ public sealed partial class DecisionsSystem : IWorldSystem
         if (FamilyOf?.Invoke(inhabitantId) is { Count: > 0 } family)
         {
             state.Family = [.. family];
+        }
+
+        // A1393 PR4 (B9 R21): the settlement it lives in; its sayings come with the culture entries (A3103) - absent while none.
+        if (SettlementOf?.Invoke(inhabitantId) is { } settlement)
+        {
+            state.Settlement = new SettlementContext { Id = settlement };
         }
 
         if (LifeOf?.Invoke(inhabitantId) is not { } life)
