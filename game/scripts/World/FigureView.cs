@@ -284,8 +284,9 @@ public partial class FigureView : Node3D
 
         var chooser = _shared.Chooser;
         AnimationChooser.CoreValues(_shared.Values, inhabitant.Needs, inhabitant.Moods, inhabitant.Traits);
-        // A3141: a rider on its craft does not walk - the craft carries it; the action's clip (sit) shows.
-        var moving = !place && _riddenType is null && _motion.StepM >= figures.WalkMinStepM;
+        // A3141: a rider on its craft does not walk - the craft carries it; the action's clip (sit) shows. A1394 part 5: nor does
+        // a child carried on a lap (L11197: it strolled beside the rider at the craft's pace).
+        var moving = !place && _riddenType is null && !Borne && _motion.StepM >= figures.WalkMinStepM;
         if (all is not null && MayTurn && InhabitantActivity.FacePoint(inhabitant, all, objects) is { } face)
         {
             // Only an upright figure turns to the other inhabitant or the thing it acts on (W1936); lying or sitting
@@ -789,6 +790,9 @@ public partial class FigureView : Node3D
     /// for a type that was not built from a plan - then the object view's shape stands in.
     /// </summary>
     public Func<string, (Node3D Node, double Scale)?>? CraftOf { get; set; }
+
+    /// <summary>A1394 part 5 (A3157): whether it is carried on someone's lap now - it lies there and never walks.</summary>
+    public bool Borne { get; set; }
 
     /// <summary>The type it carries now (checks), or null.</summary>
     public string? CarriedType => _carriedType;

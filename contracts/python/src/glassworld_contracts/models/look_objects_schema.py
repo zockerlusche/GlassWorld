@@ -88,6 +88,7 @@ class ObjectLookShape(StrEnum):
     shell = 'shell'
     reeds = 'reeds'
     flame = 'flame'
+    cradle = 'cradle'
     marker = 'marker'
     none = 'none'
 

@@ -50,6 +50,21 @@ public partial class Main
         }
 
         var craft = host.Objects.Spawn(VoyageCraft, at);
+        string? childId = null;
+        string ChildLog() => childId is null ? string.Empty
+            : host.Snapshot().Inhabitants.FirstOrDefault(i => i.Id == childId) is { } c
+                ? $" child={c.Id} stage={c.LifeStage} child_aboard={crossing.Aboard(c.Id)} carried_by={c.CarriedBy ?? "none"} child_at=({c.Position.X:0.0},{c.Position.Z:0.0}) child_{_world!.FigureAt(c.Id)}"
+                : " child=gone";
+        if (moment.WithChild == true && host.Family is { } family)
+        {
+            // A1394 part 5 (GWTL #53057): its newborn beside the craft - the core takes its small children along, carried.
+            var child = host.Inhabitants.AddChild(host.World, "inh-009902", who.Sex, who.Group, new Position(at.X + 0.5, at.Z));
+            var state = family.Capture();
+            family.Restore(state with { Births = [.. state.Births ?? [], new Simulation.Family.SavedBirth(child.Id, who.Id, who.Id, host.World.Tick)] });
+            host.Aging?.Refresh(host.World.Tick); // its life stage (baby) now, before it may be carried
+            childId = child.Id;
+            GD.Print($"MOMENT_CHILD {moment.Id} child={child.Id} stage={child.LifeStage} parent={who.Id} at=({child.Position.X:0.0},{child.Position.Z:0.0})");
+        }
         foreach (var need in data.Needs)
         {
             who.Needs[need] = 1.0;
@@ -92,7 +107,7 @@ public partial class Main
             taken += await MomentPictureAsync(
                 moment,
                 System.FormattableString.Invariant($"{after:0}s"),
-                System.FormattableString.Invariant($"who={who.Id} aboard={crossing.Aboard(who.Id)} action={who.Activity?.Action} at=({who.Position.X:0.0},{who.Position.Z:0.0}) ground={ground:0.00} craft_at=({thing?.Position.X:0.0},{thing?.Position.Z:0.0}) after_s={after:0.0} {_world.FigureAt(who.Id)}"),
+                System.FormattableString.Invariant($"who={who.Id} aboard={crossing.Aboard(who.Id)} action={who.Activity?.Action} at=({who.Position.X:0.0},{who.Position.Z:0.0}) ground={ground:0.00} craft_at=({thing?.Position.X:0.0},{thing?.Position.Z:0.0}) after_s={after:0.0} {_world.FigureAt(who.Id)}{ChildLog()}"),
                 i + 1);
         }
 

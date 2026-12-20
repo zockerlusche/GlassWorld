@@ -98,9 +98,24 @@ public partial class WorldPresenter
             $"figure=({at.X:0.0},{at.Y:0.00},{at.Z:0.0}) clip={(node as GlassWorld.Game.World.FigureView)?.CurrentClip} rides={(node as GlassWorld.Game.World.FigureView)?.RiddenType} shown={node.IsVisibleInTree()} on_screen={seen} afloat={_afloat.Contains(inhabitantId)} sea={_seaLevelM:0.00} ground_here={_ground(at.X, at.Z):0.00} cam=({camera?.GlobalPosition.X:0.0},{camera?.GlobalPosition.Y:0.0},{camera?.GlobalPosition.Z:0.0})");
     }
 
-    /// <summary>The height a figure stands or sits on: its craft's deck above the water while it rides one, else the ground.</summary>
-    private double RiderGround(string inhabitantId, double x, double z) =>
-        _look?.Afloat is { } afloat && _afloat.Contains(inhabitantId)
+    /// <summary>
+    /// The height a figure stands or sits on: its craft's deck above the water while it rides one, else the ground; a resting
+    /// little child (A1394 part 5) lies on its cradle's bed or on its carrier's lap.
+    /// </summary>
+    private double RiderGround(string inhabitantId, double x, double z)
+    {
+        if (_figuresLook?.CradleRest is { } cradle && _rests.TryGetValue(inhabitantId, out var rest))
+        {
+            return rest.Kind switch
+            {
+                BabyRestKind.Cradle => _ground(x, z) + cradle.BedM,
+                BabyRestKind.Carried when rest.CarrierId is { } carrier && carrier != inhabitantId => RiderGround(carrier, x, z) + cradle.LapM,
+                _ => _ground(x, z) + (cradle.Blanket?.HeightM ?? 0), // on its blanket (GWTL #53057)
+            };
+        }
+
+        return _look?.Afloat is { } afloat && _afloat.Contains(inhabitantId)
             ? Math.Max(_ground(x, z), _seaLevelM + afloat.SeatAboveWaterM)
             : _ground(x, z);
+    }
 }

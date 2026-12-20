@@ -13,6 +13,58 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class FigureCradleRest
+    {
+
+        /// <summary>
+        /// The action whose clip the resting child shows (a lying clip of the motion library, e.g. sleep).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("action")]
+        public string Action { get; set; } = default!;
+
+        /// <summary>
+        /// Height of the cradle's bed above the ground: the child lies at this height in its cradle.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("bed_m")]
+        public double BedM { get; set; } = default!;
+
+        /// <summary>
+        /// Height above its carrier's seat (or ground) at which a carried child lies on the lap.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("lap_m")]
+        public double LapM { get; set; } = default!;
+
+        /// <summary>
+        /// GWTL #53057 (B2466): a child lying where it is (neither cradle nor carrier) lies on a soft round blanket, never bare on the ground. Omitted = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("blanket")]
+        public FigureBlanket? Blanket { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class FigureBlanket
+    {
+
+        /// <summary>
+        /// Radius of the round blanket (round, so a child lying any way lies on it).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("radius_m")]
+        public double RadiusM { get; set; } = default!;
+
+        /// <summary>
+        /// Thickness of the blanket: the child lies on its top.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("height_m")]
+        public double HeightM { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("color")]
+        public string Color { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class FigureStageChange
     {
 
@@ -952,6 +1004,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("stage_change")]
         public FigureStageChange? StageChange { get; set; } = default!;
+
+        /// <summary>
+        /// A1394 part 5 (B9 R28, A3157): how a child of a cradle stage (family/settings.json cradle_stages) is shown - lying in its cradle (the core's InhabitantSnapshot.Cradle), on the lap of whoever carries it (CarriedBy), else lying where it is. Omitted = like everyone else.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("cradle_rest")]
+        public FigureCradleRest? CradleRest { get; set; } = default!;
 
     }
 

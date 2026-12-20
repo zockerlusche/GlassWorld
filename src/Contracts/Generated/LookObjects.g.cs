@@ -81,7 +81,7 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
-    /// Shape builder of the game (simple low-poly meshes of the look prototype); none draws nothing (for example sea water, the sea is drawn already); spring is a small heap of stones a stream comes out of (W1724), pool a small pond; rock_niche is a shelter in a rock wall (TL #20750): a dark opening under a lintel between side rocks, its measures in the visual's niche.
+    /// Shape builder of the game (simple low-poly meshes of the look prototype); none draws nothing (for example sea water, the sea is drawn already); spring is a small heap of stones a stream comes out of (W1724), pool a small pond; rock_niche is a shelter in a rock wall (TL #20750): a dark opening under a lintel between side rocks, its measures in the visual's niche. cradle (A1394 part 5): a round woven basket with bedding inside (colour roles: basket, bedding); at size 1 it is 1 m across and its bedding lies 0.16 m high.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public enum ObjectLookShape
@@ -163,12 +163,16 @@ namespace GlassWorld.Contracts
         Flame = 18,
 
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("cradle")]
+        Cradle = 19,
+
+
         [System.Text.Json.Serialization.JsonStringEnumMemberName("marker")]
-        Marker = 19,
+        Marker = 20,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("none")]
-        None = 20,
+        None = 21,
 
 
     }
