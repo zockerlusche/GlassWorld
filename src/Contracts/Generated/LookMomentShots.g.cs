@@ -159,6 +159,8 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("voyage")]
         Voyage = 6,
+
+
         [System.Text.Json.Serialization.JsonStringEnumMemberName("growing")]
         Growing = 7,
 
