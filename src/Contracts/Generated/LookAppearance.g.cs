@@ -12,6 +12,24 @@ namespace GlassWorld.Contracts
 {
     #pragma warning disable // Disable all warnings
 
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class AppearanceLifeStageLook
+    {
+
+        /// <summary>
+        /// Life phase id (content/life/aging.json phases).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("life_stage")]
+        public string LifeStage { get; set; } = default!;
+
+        /// <summary>
+        /// Age stage id of age_stages the phase shows.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("age_stage")]
+        public string AgeStage { get; set; } = default!;
+
+    }
+
     /// <summary>
     /// Range (min &lt;= max).
     /// </summary>
@@ -333,6 +351,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("renamed_outfits")]
         public System.Collections.Generic.ICollection<AppearanceRename>? RenamedOutfits { get; set; } = default!;
+
+        /// <summary>
+        /// A1394 (B9 R28, GWTL #52880): which age stage of these looks each life phase (content/life/aging.json) shows. When an inhabitant's life phase maps to another age stage than its record has, the core draws only the age-bound values anew from the same stream (age stage, the sex proportions of the stage, the elder hair colour); everything else stays (also inherited values, Spec 34 R3). Omitted or empty = the record keeps the stage it was drawn with.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("life_stage_looks")]
+        public System.Collections.Generic.ICollection<AppearanceLifeStageLook>? LifeStageLooks { get; set; } = default!;
 
     }
 

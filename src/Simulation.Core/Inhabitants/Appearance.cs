@@ -109,6 +109,54 @@ public sealed record Appearance(
     }
 
     /// <summary>
+    /// A1394 (B9 R28, GWTL #52880): the record at another age stage. Only the age-bound values are drawn anew from
+    /// <paramref name="rng"/> (the inhabitant's appearance stream): the stage, the sex proportions the stage shows and -
+    /// for the oldest stage - the elder hair colour. Everything else stays as it is, inherited values included (Spec 34
+    /// R3); body shapes that are not sex proportions stay too. The redraw does not depend on the place (no outfit is
+    /// taken from it), so the same inhabitant always gets the same values at the same stage.
+    /// </summary>
+    public Appearance AtStage(LookAppearance data, string stageId, Pcg32 rng, string sex)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(stageId);
+        ArgumentNullException.ThrowIfNull(rng);
+        ArgumentNullException.ThrowIfNull(sex);
+        var stages = data.AgeStages.OrderBy(s => s.FromAgeDays).ToList();
+        var stage = stages.FirstOrDefault(s => s.Id == stageId)
+            ?? throw new InvalidDataException($"appearance.json has no age stage '{stageId}'.");
+        if (stage.Id == AgeStage)
+        {
+            return this;
+        }
+
+        var fresh = Draw(data, rng, stage.FromAgeDays, sex, ClothingContext.Unknown);
+        var sexShapes = data.SexShapes.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        var shapes = new SortedDictionary<string, double>(StringComparer.Ordinal);
+        foreach (var (id, weight) in Shapes.Where(s => !sexShapes.Contains(s.Key)))
+        {
+            shapes[id] = weight;
+        }
+
+        foreach (var (id, weight) in fresh.Shapes.Where(s => sexShapes.Contains(s.Key)))
+        {
+            shapes[id] = weight;
+        }
+
+        var oldest = ReferenceEquals(stage, stages[^1]) && stages.Count > 1;
+        return this with { AgeStage = stage.Id, Shapes = shapes, HairColor = oldest ? fresh.HairColor : HairColor };
+    }
+
+    /// <summary>
+    /// A1394: <see cref="AtStage(LookAppearance, string, Pcg32, string)"/> with the inhabitant's own appearance stream of
+    /// the world with <paramref name="worldSeed"/> - what the core gives it at that stage (the aging uses the same).
+    /// </summary>
+    public Appearance AtStageOf(LookAppearance data, string stageId, ulong worldSeed, string inhabitantId, string sex)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitantId);
+        return AtStage(data, stageId, RandomStreams.Create(worldSeed, $"inhabitant/{inhabitantId}/appearance"), sex);
+    }
+
+    /// <summary>
     /// The record with renamed hair style and outfit ids replaced by their current ids
     /// (<c>renamed_hair_styles</c>, <c>renamed_outfits</c> in the data), so worlds saved before a rename
     /// keep their figures (F4: curly, braided, tied and wrap of the first look).

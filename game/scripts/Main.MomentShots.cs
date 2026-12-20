@@ -73,6 +73,7 @@ public partial class Main
                     MomentShotSubject.Hurt => await HurtMomentAsync(host, moment),
                     MomentShotSubject.Lineup => await LineupMomentAsync(host, moment),
                     MomentShotSubject.Voyage => await VoyageMomentAsync(host, moment),
+                    MomentShotSubject.Growing => await GrowingMomentAsync(host, moment),
                     _ => await LyingMomentAsync(host, moment, fast, Late),
                 };
                 if (taken == 0)
@@ -311,6 +312,55 @@ public partial class Main
         _world.CreatureLineup(null);
         _world.CoverForShots(true);
         _world.Speed = 1;
+        return taken;
+    }
+
+    /// <summary>
+    /// A1394 (B9 R28, GWTL #52890): the first inhabitant of each sex at every age stage of the looks, side by side - the
+    /// records the core gives it as it grows (Appearance.AtStage from its own stream), built as still figures; a picture
+    /// per sex. The world stands still and is not changed.
+    /// </summary>
+    private async Task<int> GrowingMomentAsync(SimulationHost host, MomentShot moment)
+    {
+        if (host.Content.Appearance is not { } looks)
+        {
+            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_looks");
+            return 0;
+        }
+
+        var stages = looks.AgeStages.OrderBy(s => s.FromAgeDays).Select(s => s.Id).ToList();
+        var taken = 0;
+        foreach (var who in host.Inhabitants.All.Where(i => i.Appearance is not null).GroupBy(i => i.Sex, StringComparer.Ordinal).Select(g => g.OrderBy(i => i.Id, StringComparer.Ordinal).First()))
+        {
+            const double Gap = 1.4;
+            var total = Gap * (stages.Count - 1);
+            var (west, z, _) = OpenRow(host, who.Position.X, who.Position.Z, total);
+            var row = stages.Select((stage, n) => (
+                who.Appearance!.AtStageOf(looks, stage, host.World.Seed, who.Id, who.Sex),
+                who.Sex,
+                west + (n * Gap),
+                z)).ToList();
+            _world!.Speed = 0;
+            if (!_world.FigureLineup(row))
+            {
+                GD.Print($"MOMENT_MISSED {moment.Id} reason=no_figures");
+                return taken;
+            }
+
+            _world.CoverForShots(false);
+            _world.LookFrom(west + (total / 2), z, moment.YawDeg ?? 0, Math.Max(moment.DistanceM, total * 1.6), moment.PitchDeg ?? 12);
+            await WaitRealAsync(moment.WaitS ?? 2);
+            var shown = string.Join(",", row.Select(r => $"{r.Item1.AgeStage}:{r.Item1.HairColor}"));
+            taken += await MomentPictureAsync(moment, who.Sex, $"who={who.Id} sex={who.Sex} stages={shown}", taken + 1);
+        }
+
+        _world?.FigureLineup(null);
+        _world?.CoverForShots(true);
+        if (_world is not null)
+        {
+            _world.Speed = 1;
+        }
+
         return taken;
     }
 
