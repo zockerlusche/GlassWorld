@@ -1432,6 +1432,7 @@ def _ollama_dialogues(settings: Settings, ollama: OllamaClient, app: FastAPI) ->
         log=_dialogue_log(settings),
         guard=_text_guard(settings),
         texts=_texts(settings),
+        quiet=Vocabulary.load(settings.content_dir / "vocabulary").silent_when_false,
     )
 
 
@@ -1451,6 +1452,7 @@ def _ollama_reviews(settings: Settings, ollama: OllamaClient, app: FastAPI) -> O
         guard=_text_guard(settings),
         moods=Vocabulary.load(settings.content_dir / "vocabulary").ids("mood"),
         texts=_texts(settings),
+        quiet=Vocabulary.load(settings.content_dir / "vocabulary").silent_when_false,
     )
 
 
@@ -1559,6 +1561,7 @@ def _build_conversation(
         ),
         judge=_text_judge(settings, ollama, queue) if settings.text_guard_conversation else None,
         retries=settings.text_guard_reply_retries,
+        quiet=vocabulary.silent_when_false,  # A3149
     )
 
 
