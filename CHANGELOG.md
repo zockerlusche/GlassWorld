@@ -7,6 +7,10 @@ Each release gets its own section (version and date); until then changes collect
 
 ## [Unreleased]
 
+### Removed
+
+- The AI service's own dream job (A3142, A3139 finding #52382): since A1584 dreams come from the night's look back (review/night) and nothing sends a dream job any more - dream.py, its handlers, the prompt dream/tell, its config and call log are gone; a dream job is answered 'not supported by this service version'. The contract keeps the kind for saves for now.
+
 ### Added
 
 - Talks may take up a word just heard (A3140 follow-up, GWTL #52415): in talk v7 the answer line may repeat a word the other has just said ('Apfel? Was ist das?') - the world check lets it through, no knowledge comes of it. decide v25 and talk v7 also accept a few other words for a thing of this world from the data ('Quelle' for spring water).

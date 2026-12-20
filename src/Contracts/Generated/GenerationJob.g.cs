@@ -410,7 +410,7 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
-    /// A dream in the computing night (B7 R8, A1409): a short text in the player's language from the events of the day. The AI only tells the dream and picks a tone from the allowed list; what the dream does (mood, ideas) the core sets through data (content/dreams/settings.json). Shown in the chronicle (B8).
+    /// A dream in the computing night (B7 R8, A1409): a short text in the player's language from the events of the day. The AI only tells the dream and picks a tone from the allowed list; what the dream does (mood, ideas) the core sets through data (content/dreams/settings.json). Shown in the chronicle (B8). No longer sent since A1584 (A3142): the dream comes from the look back (ReviewPayload, result dream); kept so older saves stay readable.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class DreamPayload
