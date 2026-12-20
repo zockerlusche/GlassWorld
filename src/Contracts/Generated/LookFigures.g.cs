@@ -13,6 +13,24 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class FigureStageChange
+    {
+
+        /// <summary>
+        /// The new shape waits this long for a moment when the figure is out of the camera's view; then it changes in sight, growing or shrinking softly over grow_s.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("off_camera_wait_s")]
+        public double OffCameraWaitS { get; set; } = default!;
+
+        /// <summary>
+        /// Seconds of the soft change of size when the new shape comes in sight (from the old height to the new).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("grow_s")]
+        public double GrowS { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class FigureComfort
     {
 
@@ -927,6 +945,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("mood_face_hold")]
         public double? MoodFaceHold { get; set; } = default!;
+
+        /// <summary>
+        /// A1394 (B9 R28, GWTL #52878): how a figure takes the shape of a new appearance (another life stage) - calmly, never with a flash. Omitted = at once.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("stage_change")]
+        public FigureStageChange? StageChange { get; set; } = default!;
 
     }
 

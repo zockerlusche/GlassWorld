@@ -5,13 +5,13 @@
       "age_stage": "baby",
       "sex": "any",
       "model": "child",
-      "model_height_cm": 120
+      "model_height_cm": 169
     },
     {
       "age_stage": "child",
       "sex": "any",
       "model": "child",
-      "model_height_cm": 120
+      "model_height_cm": 169
     },
     {
       "age_stage": "youth",
@@ -327,6 +327,10 @@
     "alpha": 0.3,
     "all_inhabitants": false,
     "focus_within_m": 30
+  },
+  "stage_change": {
+    "off_camera_wait_s": 20,
+    "grow_s": 3
   },
   "gestures": [
     {

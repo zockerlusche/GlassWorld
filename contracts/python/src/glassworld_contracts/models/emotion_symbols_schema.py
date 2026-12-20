@@ -84,6 +84,12 @@ class Mode(StrEnum):
     holds = 'holds'
 
 
+class Over(StrEnum):
+    inhabitant = 'inhabitant'
+    target = 'target'
+    both = 'both'
+
+
 class EmotionTrigger(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -115,6 +121,10 @@ class EmotionTrigger(BaseModel):
         description='Real seconds before the same symbol shows again above the same inhabitant (short feelings).',
         ge=0.0,
         le=600.0,
+    )
+    over: Over | None = Field(
+        None,
+        description="A1394 (B9 R28): for an event, above whom the symbol shows - the event's inhabitant, its target (another inhabitant, e.g. the parent of a newborn) or both (e.g. the two who became partners). Omitted = the inhabitant. A target that is no inhabitant shows nothing.",
     )
 
 

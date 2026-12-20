@@ -18,6 +18,9 @@
   "triggers": [
     { "symbol": "bulb", "event": "invented", "mood": null, "condition": null, "mode": "once", "threshold": 0, "cooldown_s": 5 },
     { "symbol": "bulb", "event": "knowledge_gained", "mood": null, "condition": null, "mode": "once", "threshold": 0, "cooldown_s": 5 },
+    { "symbol": "heart", "event": "partnered", "mood": null, "condition": null, "mode": "once", "threshold": 0, "cooldown_s": 30, "over": "both" },
+    { "symbol": "heart", "event": "born", "mood": null, "condition": null, "mode": "once", "threshold": 0, "cooldown_s": 30, "over": "target" },
+    { "symbol": "storm_cloud", "event": "quarrelled", "mood": null, "condition": null, "mode": "once", "threshold": 0, "cooldown_s": 60, "over": "both" },
     { "symbol": "heart", "event": null, "mood": "love", "condition": null, "mode": "rises", "threshold": 0.6, "cooldown_s": 30 },
     { "symbol": "note", "event": null, "mood": "joy", "condition": null, "mode": "rises", "threshold": 0.7, "cooldown_s": 30 },
     { "symbol": "tear", "event": null, "mood": "sadness", "condition": null, "mode": "rises", "threshold": 0.6, "cooldown_s": 30 },

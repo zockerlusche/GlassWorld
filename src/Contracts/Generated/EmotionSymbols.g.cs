@@ -135,6 +135,14 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("cooldown_s")]
         public double CooldownS { get; set; } = default!;
 
+        /// <summary>
+        /// A1394 (B9 R28): for an event, above whom the symbol shows - the event's inhabitant, its target (another inhabitant, e.g. the parent of a newborn) or both (e.g. the two who became partners). Omitted = the inhabitant. A target that is no inhabitant shows nothing.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("over")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<EmotionTriggerOver>))]
+        public EmotionTriggerOver? Over { get; set; } = default!;
+
     }
 
     /// <summary>
@@ -231,6 +239,24 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("holds")]
         Holds = 2,
+
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public enum EmotionTriggerOver
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("inhabitant")]
+        Inhabitant = 0,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("target")]
+        Target = 1,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("both")]
+        Both = 2,
 
 
     }
