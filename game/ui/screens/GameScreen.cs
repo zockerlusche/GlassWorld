@@ -170,6 +170,11 @@ public partial class GameScreen : CanvasLayer
     private string? _cardId;
     private string? _lastCardId;
     private RefreshGate? _refreshGate;
+    private readonly Dictionary<string, (Label3D Mark, string Text, bool Shown)> _markShown = new(StringComparer.Ordinal);
+    private readonly StagedRefresh _stages = new(RefreshStages);
+
+    /// <summary>A3144: the stages of one refill (see <see cref="RefreshStage"/>).</summary>
+    private const int RefreshStages = 4;
     private long _settledTick = long.MinValue;
 
     /// <summary>Node name of a gift button in the help window (its text is filled in, so the UI tour finds it by name).</summary>
@@ -764,8 +769,14 @@ public partial class GameScreen : CanvasLayer
         _refreshGate ??= new RefreshGate(_style.Tokens.Window.ListRefreshMs);
         if (_refreshGate.Due(delta * 1000, tick, events.Count > 0))
         {
+            _stages.Start();
+        }
+
+        if (_stages.Next() is { } stage)
+        {
+            // A3144: one stage per frame - the tick's frame does not carry the whole refill as well.
             var refreshed = FrameProbe.Begin();
-            Refresh();
+            RefreshStage(stage);
             FrameProbe.End(FrameProbe.Section.ScreenRefresh, refreshed);
         }
     }
@@ -2926,11 +2937,57 @@ public partial class GameScreen : CanvasLayer
     /// <summary>Rebuilds lists, clock, card and question marks from the current snapshot.</summary>
     public void Refresh()
     {
+        // Checks and direct callers want everything at once; the frame loop spreads the same stages (A3144).
+        for (var stage = 0; stage < RefreshStages; stage++)
+        {
+            RefreshStage(stage);
+        }
+    }
+
+    /// <summary>
+    /// One stage of the refill (A3144, B6 R18): 0 the panels and the inhabitant list, 1 questions, log, clock, corners and
+    /// diary, 2 the question marks, 3 the card. The frame loop runs one stage per frame after a new core state; the later
+    /// stages read the rows the first one took.
+    /// </summary>
+    private void RefreshStage(int stage)
+    {
         if (_feed is null || _date is null || _day is null || _time is null)
         {
             return;
         }
 
+        switch (stage)
+        {
+            case 0:
+                RefreshPanelsAndList();
+                break;
+            case 1:
+                RefreshTexts(_inhabitantRows);
+                break;
+            case 2:
+                var marksBegun = FrameProbe.Begin();
+                foreach (var row in _inhabitantRows)
+                {
+                    UpdateMark(row);
+                }
+
+                FrameProbe.End(FrameProbe.Section.RefreshMarks, marksBegun);
+                break;
+            default:
+                var cardBegun = FrameProbe.Begin();
+                if (_cardId is not null)
+                {
+                    FillCard(_cardId);
+                }
+
+                FrameProbe.End(FrameProbe.Section.RefreshCard, cardBegun);
+                break;
+        }
+    }
+
+    /// <summary>Stage 0: the side panels and the inhabitant list from the current rows.</summary>
+    private void RefreshPanelsAndList()
+    {
         var refreshChronicleBegun = FrameProbe.Begin();
         RefreshChronicle();
         FrameProbe.End(FrameProbe.Section.RefreshChronicle, refreshChronicleBegun);
@@ -2948,12 +3005,17 @@ public partial class GameScreen : CanvasLayer
         FrameProbe.End(FrameProbe.Section.RefreshFamily, refreshFamilyBegun);
 
         var listBegun = FrameProbe.Begin();
-        var rows = _feed.Inhabitants();
+        var rows = _feed!.Inhabitants();
         _activities = Activities(rows);
         // The activity column is a text column: GwTable sorts it by its text in the game's language (the 0 is never read).
         _inhabitantRows = rows;
         FillInhabitantList();
         FrameProbe.End(FrameProbe.Section.RefreshList, listBegun);
+    }
+
+    /// <summary>Stage 1: questions, log, the clock's texts, the corners and the diary.</summary>
+    private void RefreshTexts(IReadOnlyList<InhabitantRow> rows)
+    {
         var refreshQuestionsBegun = FrameProbe.Begin();
         RefreshQuestions(rows);
         FrameProbe.End(FrameProbe.Section.RefreshQuestions, refreshQuestionsBegun);
@@ -2962,7 +3024,7 @@ public partial class GameScreen : CanvasLayer
         FrameProbe.End(FrameProbe.Section.RefreshLog, refreshLogBegun);
 
         var clockBegun = FrameProbe.Begin();
-        var clock = _feed.Clock();
+        var clock = _feed!.Clock();
         // B2759 (TL #25773): season with its progress, the running game day and the year; the tooltip says the lengths.
         var values = new Dictionary<string, string>
         {
@@ -2975,21 +3037,21 @@ public partial class GameScreen : CanvasLayer
         // While the corner self-check shows its test digits, the clock does not write over them (review GW3 #496).
         if (!_clockHeld)
         {
-            _date.Text = TextFill.Fill(Tr("ui.clock.date"), values);
-            _day.Text = TextFill.Fill(Tr("ui.clock.day_year"), values);
-            _time.Text = clock.Time;
+            _date!.Text = TextFill.Fill(Tr("ui.clock.date"), values);
+            _day!.Text = TextFill.Fill(Tr("ui.clock.day_year"), values);
+            _time!.Text = clock.Time;
         }
 
-        _date.TooltipText = TextFill.Fill(Tr("ui.clock.date_tooltip"), new Dictionary<string, string>(values)
+        _date!.TooltipText = TextFill.Fill(Tr("ui.clock.date_tooltip"), new Dictionary<string, string>(values)
         {
             ["year_days"] = Number(clock.DaysPerYear),
         });
-        _day.TooltipText = _date.TooltipText;
+        _day!.TooltipText = _date.TooltipText;
 
         // A1762: the numbers change, the widths do not - nothing beside them moves each minute or day.
         UiFit.SteadyDigits(_date);
         UiFit.SteadyDigits(_day);
-        UiFit.SteadyDigits(_time);
+        UiFit.SteadyDigits(_time!);
         FrameProbe.End(FrameProbe.Section.RefreshClock, clockBegun);
         var refreshCornersBegun = FrameProbe.Begin();
         RefreshCorners(rows, clock);
@@ -3003,20 +3065,6 @@ public partial class GameScreen : CanvasLayer
         }
 
         FrameProbe.End(FrameProbe.Section.RefreshDiary, diaryBegun);
-        var marksBegun = FrameProbe.Begin();
-        foreach (var row in rows)
-        {
-            UpdateMark(row);
-        }
-
-        FrameProbe.End(FrameProbe.Section.RefreshMarks, marksBegun);
-        var cardBegun = FrameProbe.Begin();
-        if (_cardId is not null)
-        {
-            FillCard(_cardId);
-        }
-
-        FrameProbe.End(FrameProbe.Section.RefreshCard, cardBegun);
     }
 
     /// <summary>
@@ -4044,6 +4092,16 @@ public partial class GameScreen : CanvasLayer
 
     private void UpdateMark(InhabitantRow row)
     {
+        // A3144 (B6 R18): with 100 figures, finding each mark's anchor every refill cost more than the marks' change;
+        // a mark whose text and visibility stay is left alone.
+        var text = ScreenModel.QuestionMarks(row.PuzzlingQuestions);
+        var shown = ScreenModel.QuestionMarkShown(
+            row.PuzzlingQuestions, _presenter?.LiesNow(row.Id) == true, _presenter?.OuchHidesQuestionMark(row.Id) == true);
+        if (_markShown.TryGetValue(row.Id, out var last) && IsInstanceValid(last.Mark) && last.Text == text && last.Shown == shown)
+        {
+            return;
+        }
+
         if (_style is null || _presenter?.MarkAnchor(row.Id, (float)_style.Tokens.Window.MarkHeightM) is not { } anchor)
         {
             return;
@@ -4076,11 +4134,11 @@ public partial class GameScreen : CanvasLayer
 
         // Only questions that still puzzle the inhabitant show above the head (TL #19921): one about a thing it
         // has looked at since leaves only the effect open; the questions panel still lists every open question.
-        mark.Text = ScreenModel.QuestionMarks(row.PuzzlingQuestions);
+        mark.Text = text;
         // Never over a figure lying asleep (review GW5 #510, like the feeling symbols in #499 and the dots, D1112 #8), and
         // not while an ouch bubble stands at the same place (A3123).
-        mark.Visible = ScreenModel.QuestionMarkShown(
-            row.PuzzlingQuestions, _presenter?.LiesNow(row.Id) == true, _presenter?.OuchHidesQuestionMark(row.Id) == true);
+        mark.Visible = shown;
+        _markShown[row.Id] = (mark, text, shown);
     }
 
     private string? PickAt(Vector2 screen)
