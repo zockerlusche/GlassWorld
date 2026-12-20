@@ -53,6 +53,7 @@ public static class FrameProbe
     }
 
     private static readonly long[] Sums = new long[Enum.GetValues<Section>().Length];
+    private static readonly long[] Bytes = new long[Sums.Length];
 
     /// <summary>Gets or sets a value indicating whether the sections are timed (the benchmark's profile only).</summary>
     public static bool On { get; set; }
@@ -63,18 +64,19 @@ public static class FrameProbe
     /// <summary>The names of the sections, in the order <see cref="Take"/> writes them.</summary>
     public static IReadOnlyList<string> Names { get; } = [.. Enum.GetNames<Section>().Select(n => n.ToLowerInvariant())];
 
-    /// <summary>The start of a section (0 when off).</summary>
-    /// <returns>The stopwatch timestamp.</returns>
-    public static long Begin() => On ? Stopwatch.GetTimestamp() : 0;
+    /// <summary>The start of a section (default when off).</summary>
+    /// <returns>The stopwatch timestamp and the bytes the main thread had allocated.</returns>
+    public static Mark Begin() => On ? new Mark(Stopwatch.GetTimestamp(), GC.GetAllocatedBytesForCurrentThread()) : default;
 
-    /// <summary>Adds the time since <paramref name="begun"/> to a section.</summary>
+    /// <summary>Adds the time and the allocated bytes since <paramref name="begun"/> to a section.</summary>
     /// <param name="section">The section.</param>
     /// <param name="begun">What <see cref="Begin"/> returned.</param>
-    public static void End(Section section, long begun)
+    public static void End(Section section, Mark begun)
     {
         if (On)
         {
-            Sums[(int)section] += Stopwatch.GetTimestamp() - begun;
+            Sums[(int)section] += Stopwatch.GetTimestamp() - begun.Time;
+            Bytes[(int)section] += GC.GetAllocatedBytesForCurrentThread() - begun.Bytes;
         }
     }
 
@@ -88,19 +90,26 @@ public static class FrameProbe
         }
     }
 
-    /// <summary>The sums in milliseconds since the last call, then starts again from zero.</summary>
-    /// <param name="ms">One place per section.</param>
+    /// <summary>The sums since the last call (milliseconds, then kilobytes allocated), then starts again from zero.</summary>
+    /// <param name="values">Two places per section: all times first, then all kilobytes.</param>
     /// <returns>The core ticks in that time.</returns>
-    public static long Take(Span<double> ms)
+    public static long Take(Span<double> values)
     {
         for (var i = 0; i < Sums.Length; i++)
         {
-            ms[i] = Sums[i] * 1000.0 / Stopwatch.Frequency;
+            values[i] = Sums[i] * 1000.0 / Stopwatch.Frequency;
+            values[Sums.Length + i] = Bytes[i] / 1024.0;
             Sums[i] = 0;
+            Bytes[i] = 0;
         }
 
         var ticks = Ticks;
         Ticks = 0;
         return ticks;
     }
+
+    /// <summary>Where a section began: stopwatch timestamp and bytes allocated on the main thread.</summary>
+    /// <param name="Time">The stopwatch timestamp.</param>
+    /// <param name="Bytes">The bytes allocated so far.</param>
+    public readonly record struct Mark(long Time, long Bytes);
 }

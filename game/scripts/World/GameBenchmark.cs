@@ -277,7 +277,7 @@ public partial class GameBenchmark : Node
     private sealed class ProfileTable
     {
         private readonly List<string> _rows = [];
-        private readonly double[] _sections = new double[FrameProbe.Names.Count];
+        private readonly double[] _sections = new double[FrameProbe.Names.Count * 2];
         private readonly int[] _collections = new int[3];
         private long _allocated = GC.GetAllocatedBytesForCurrentThread();
 
@@ -320,7 +320,7 @@ public partial class GameBenchmark : Node
 
         public void Write(TextWriter writer)
         {
-            writer.WriteLine("pass,time_s,frame_ms,distance_m,process_ms,physics_ms,render_cpu_ms,render_gpu_ms,draw_calls,objects,primitives,gc,alloc_bytes,ticks," + string.Join(',', FrameProbe.Names.Select(n => n + "_ms")));
+            writer.WriteLine("pass,time_s,frame_ms,distance_m,process_ms,physics_ms,render_cpu_ms,render_gpu_ms,draw_calls,objects,primitives,gc,alloc_bytes,ticks," + string.Join(',', FrameProbe.Names.Select(n => n + "_ms").Concat(FrameProbe.Names.Select(n => n + "_kb"))));
             foreach (var row in _rows)
             {
                 writer.WriteLine(row);
