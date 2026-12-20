@@ -506,7 +506,7 @@ def test_the_game_screen_with_a_mark_over_every_figure_is_the_acceptance_run(
     text = BM.report([r], SCREEN, {"scenario": "start", "passes": ["day"]})
     assert "Spielbildschirm mit 104 Figuren" in text
     assert "offen (Bewohnerliste und eine Karte), Fragezeichen an" in text and "100/100" in text
-    assert "nicht ereignisgesteuert" in text
+    assert "nur bei einem neuen Kernstand oder neuen Ereignissen" in text  # R18 since #803/#807
 
 
 @pytest.mark.parametrize(
