@@ -121,6 +121,12 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("will_per_day")]
         public double WillPerDay { get; set; } = default!;
 
+        /// <summary>
+        /// A3159 (B9 R28): the age way ends a life only while the inhabitant sleeps (lying down, B2484 gently); its time come while it is awake, it waits up to this many hours, then ends anyway (never put off without end). Omitted = at once, asleep or not.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("asleep_within_hours")]
+        public int? AsleepWithinHours { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
