@@ -39,7 +39,7 @@ public interface IFamilyView
 /// A1390 PR3b (B9 R4/R8): the family view once children are born - partners from the inhabitants, parents, children and
 /// siblings (sharing a parent) from the births the family system keeps. Nobody deceased yet (that comes with death, B9-2).
 /// </summary>
-public sealed class FamilyTreeView(InhabitantsSystem inhabitants, long ticksPerDay, Func<IReadOnlyList<SavedBirth>> births, Func<string, bool>? isDead = null) : IFamilyView
+public sealed class FamilyTreeView(InhabitantsSystem inhabitants, long ticksPerDay, Func<IReadOnlyList<SavedBirth>> births, Func<string, bool>? isDead = null, Func<string, string?>? settlementOf = null) : IFamilyView
 {
     /// <summary>The relations of the vocabulary kinship this view gives.</summary>
     public const string Partner = "partner";
@@ -98,7 +98,7 @@ public sealed class FamilyTreeView(InhabitantsSystem inhabitants, long ticksPerD
     public double? ReputationOf(string inhabitantId) => null;
 
     /// <inheritdoc/>
-    public string? SettlementOf(string inhabitantId) => null;
+    public string? SettlementOf(string inhabitantId) => settlementOf?.Invoke(inhabitantId); // A1393 PR4 (B9 R21)
 
     /// <inheritdoc/>
     public IReadOnlyList<CultureEntry> CultureKnownBy(string inhabitantId) => [];
@@ -108,7 +108,7 @@ public sealed class FamilyTreeView(InhabitantsSystem inhabitants, long ticksPerD
 /// The family view before families exist (B9-1b): everyone is alone in its tree with its own node, nobody has kin,
 /// reputation, settlement or culture yet.
 /// </summary>
-public sealed class FirstGenerationView(InhabitantsSystem inhabitants, long ticksPerDay) : IFamilyView
+public sealed class FirstGenerationView(InhabitantsSystem inhabitants, long ticksPerDay, Func<string, string?>? settlementOf = null) : IFamilyView
 {
     /// <inheritdoc/>
     public IReadOnlyList<FamilyTie> FamilyOf(string inhabitantId) => [];
@@ -130,7 +130,7 @@ public sealed class FirstGenerationView(InhabitantsSystem inhabitants, long tick
     public double? ReputationOf(string inhabitantId) => null;
 
     /// <inheritdoc/>
-    public string? SettlementOf(string inhabitantId) => null;
+    public string? SettlementOf(string inhabitantId) => settlementOf?.Invoke(inhabitantId); // A1393 PR4 (B9 R21)
 
     /// <inheritdoc/>
     public IReadOnlyList<CultureEntry> CultureKnownBy(string inhabitantId) => [];

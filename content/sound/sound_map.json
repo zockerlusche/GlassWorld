@@ -269,7 +269,13 @@
     },
     {
       "action": "found_settlement",
-      "sound": "action.found_settlement"
+      "sound": "action.found_settlement",
+      "group": "settling"
+    },
+    {
+      "action": "join_settlement",
+      "sound": "action.found_settlement",
+      "group": "settling"
     },
     {
       "action": "sail",

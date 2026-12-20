@@ -907,6 +907,20 @@ public sealed class SimulationHost
             world.Add(arrival);
         }
 
+        // A1393 PR4 (B9 R21): settlements - founded and joined by the inhabitants' own choice; the core's rule for the routine,
+        // the decider's options and the doing (only with the data and a map).
+        SettlementSystem? settlements = null;
+        if (content.Settlements is { } settlementData && map is not null)
+        {
+            settlements = new SettlementSystem(settlementData, map, inhabitants, objects, world) { Aboard = crossing is null ? null : crossing.Aboard };
+            inhabitants.Reported += settlements.Observe;
+            inhabitants.TargetRefusal = settlements.Refusal;
+            var thingRefusal = decisions.ThingRefusal;
+            decisions.ThingRefusal = (who, action, thing) => thingRefusal?.Invoke(who, action, thing) ?? (thing is null ? settlements.Refusal(who, action, null) : null);
+            decisions.SettlementOf = settlements.SettlementOf;
+            world.Add(settlements);
+        }
+
         // B5-11 (R29/R30): rain wets, wet cools, the sun warms where no shade falls - islands only (weather and map).
         BodySystem? body = null;
         if (content.Body is { } bodyData && map is not null && weather is not null)
@@ -1176,8 +1190,8 @@ public sealed class SimulationHost
         world.Add(new FailureQuestionsSystem(decisions));
         // A1391 PR2 (B9 R4, R10): the family view for the host and for the decider's request (a child's people).
         Family.IFamilyView familyView = familySystem is { } births
-            ? new Family.FamilyTreeView(inhabitants, world.Calendar.TicksPerDay, () => births.Births, id => lifeEnd?.IsDead(id) == true)
-            : new Family.FirstGenerationView(inhabitants, world.Calendar.TicksPerDay);
+            ? new Family.FamilyTreeView(inhabitants, world.Calendar.TicksPerDay, () => births.Births, id => lifeEnd?.IsDead(id) == true, settlements is null ? null : settlements.SettlementOf)
+            : new Family.FirstGenerationView(inhabitants, world.Calendar.TicksPerDay, settlements is null ? null : settlements.SettlementOf);
         decisions.FamilyOf = familyView.FamilyOf;
         if (crossing is not null)
         {
@@ -1186,6 +1200,22 @@ public sealed class SimulationHost
             // Aboard (waiting at the shore or on the water) nobody asks the decider: it does nothing else until it is back on land.
             var decides = decisions.Decides;
             decisions.Decides = who => !crossing.Aboard(who.Id) && decides?.Invoke(who) != false;
+        }
+
+        if (settlements is not null)
+        {
+            // A1393 PR4: a child or youth joins where its family lives, a small child goes along with its parent; the decider's
+            // answer on a member is refused like the family rules' (on top of them).
+            settlements.FamilyOf = familyView.FamilyOf;
+            var familyRefusal = decisions.Refusal;
+            decisions.Refusal = (who, action, other) => familyRefusal?.Invoke(who, action, other) ?? settlements.Refusal(who, action, other?.Id);
+        }
+        else
+        {
+            // Without the core's rule (no data or no map) the decider is offered nothing only that rule may allow (core_rule).
+            var coreRuled = content.Brain.Weights.Considerations.Where(c => c.CoreRule == true).Select(c => c.Action).ToHashSet(StringComparer.Ordinal);
+            var allows = decisions.ActionAllowed;
+            decisions.ActionAllowed = coreRuled.Count == 0 ? allows : (who, action) => !coreRuled.Contains(action) && allows?.Invoke(who, action) != false;
         }
 
         if (arrival is not null && familySystem is not null)
@@ -1210,6 +1240,7 @@ public sealed class SimulationHost
             Digging = digging,
             Crossing = crossing,
             Arrival = arrival,
+            Settlements = settlements,
             Origins = origins,
             Aging = agingSystem,
             Activities = activities,
@@ -1618,6 +1649,9 @@ public sealed class SimulationHost
 
     /// <summary>A1393 PR3 (B9 R24): newcomers over a connection; null without the population data's arrival block or the crossing.</summary>
     public ArrivalSystem? Arrival { get; private init; }
+
+    /// <summary>A1393 PR4 (B9 R21): the settlements (founded and joined by the inhabitants), or null without the data.</summary>
+    public SettlementSystem? Settlements { get; private init; }
 
     /// <summary>A1393 PR3 (B9 R24): what newcomers and island groups know from home; null without origin_knowledge.</summary>
     public HomeKnowledge? Origins { get; private init; }

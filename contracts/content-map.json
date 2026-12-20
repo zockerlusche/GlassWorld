@@ -407,6 +407,10 @@
       "schema": "crossing-settings"
     },
     {
+      "pattern": "world/settlements.json",
+      "schema": "settlement-settings"
+    },
+    {
       "pattern": "look/creatures.json",
       "schema": "look-creatures"
     },

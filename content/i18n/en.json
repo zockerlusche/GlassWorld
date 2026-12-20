@@ -4963,8 +4963,16 @@
       "text": "keeping a custom"
     },
     {
+      "key": "vocab.action.join_settlement",
+      "text": "Join a settlement"
+    },
+    {
       "key": "vocab.action.found_settlement",
       "text": "Found a settlement"
+    },
+    {
+      "key": "ui.activity.join_settlement",
+      "text": "moving to a new settlement"
     },
     {
       "key": "ui.activity.found_settlement",
