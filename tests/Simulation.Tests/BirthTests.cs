@@ -7,6 +7,7 @@ using GlassWorld.Simulation.Family;
 using GlassWorld.Simulation.Inhabitants;
 using GlassWorld.Simulation.Objects;
 using GlassWorld.Simulation.State;
+using GlassWorld.Simulation.View;
 
 namespace GlassWorld.Simulation.Tests;
 
@@ -66,6 +67,39 @@ public sealed class BirthTests : IDisposable
     }
 
     [Fact]
+    public void TheBirthNamesItsCradleAndTheViewSaysTheBabyLiesInItOnlyWhileItDoes()
+    {
+        // A3157 (B9 R28, GWTL #52962): born names the cradle (Detail), the view says a baby within reach of its cradle lies in it.
+        var (host, a, b) = Partners();
+        var born = new List<WorldEvent>();
+        host.Inhabitants.Reported += e => born.AddRange(e.Kind == FamilySystem.Born ? [e] : []);
+        Expect(host, a, b, dueInTicks: host.World.Calendar.Settings.TicksPerHour);
+        var child = BornWithin(host, days: 2);
+        host.World.Step();
+        var cradle = Assert.Single(host.Objects.All, o => o.TypeId == "cradle");
+        Assert.Equal(cradle.Id, Assert.Single(born).Detail);
+        Assert.Equal(cradle.Id, Assert.Single(host.Family!.Births).Cradle);
+        Assert.Equal("baby", child.LifeStage);
+
+        InhabitantSnapshot Shown() => host.Snapshot().Inhabitants.Single(i => i.Id == child.Id);
+        Assert.Equal(cradle.Id, Shown().Cradle);
+        Assert.Null(Shown().CarriedBy);
+        Assert.All(host.Snapshot().Inhabitants.Where(i => i.Id != child.Id), i => Assert.Null(i.Cradle)); // the parents lie in none
+
+        // Away from it, grown out of the cradle stage, or the cradle gone: in no cradle - the child lies where it is.
+        var at = child.Position;
+        child.Position = new Position(at.X + 3, at.Z);
+        Assert.Null(Shown().Cradle);
+        child.Position = at;
+        child.LifeStage = "toddler";
+        Assert.Null(Shown().Cradle);
+        child.LifeStage = "baby";
+        Assert.True(host.Objects.Remove(cradle.Id));
+        Assert.Null(Shown().Cradle);
+        Assert.Null(Shown().CarriedBy);
+    }
+
+    [Fact]
     public void AfterABirthNoNewWishBeforeTheDaysBetweenBirthsAndTheChildIsCloseKin()
     {
         var (host, a, b) = Partners();
@@ -120,6 +154,7 @@ public sealed class BirthTests : IDisposable
         var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
         var loaded = StateCodec.Restore(new SimulationHostFactory(host.Content, settings, new MockDecisionPort(), "de"), SaveGameStore.Load(path));
         Assert.Equal(host.Family!.Births, loaded.Family!.Births);
+        Assert.NotNull(Assert.Single(loaded.Family.Births).Cradle); // A3157
         Assert.Equal(child.BornTick, loaded.Inhabitants.Get(child.Id).BornTick);
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
     }
