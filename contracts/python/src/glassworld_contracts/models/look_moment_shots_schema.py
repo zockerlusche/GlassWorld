@@ -19,6 +19,7 @@ class Subject(StrEnum):
     hurt = 'hurt'
     lineup = 'lineup'
     voyage = 'voyage'
+    growing = 'growing'
 
 
 type PicturesSItem = Annotated[float, Field(..., ge=0.0, le=60.0)]
@@ -36,7 +37,7 @@ class MomentShot(BaseModel):
     )
     subject: Subject = Field(
         ...,
-        description="What is photographed: gift (the player's hand lays one beside the first inhabitant), creature (the single animal nearest to an inhabitant), kept_creature (an animal of a tameable species fed by the nearest inhabitant until it is kept by it), lying (an inhabitant lying asleep), hurt (the first inhabitant awake feels the pain of the data's event - A3120: stars, ouch, limp). A3125: lineup (check runs only) - every animal species standing in a row beside the first inhabitant, the world still; a picture per species and one of the row. A3141: voyage (check runs only) - the inhabitant nearest to a shore sets out on a thing that floats and carries (the core's crossing), pictures while it is on the water.",
+        description="What is photographed: gift (the player's hand lays one beside the first inhabitant), creature (the single animal nearest to an inhabitant), kept_creature (an animal of a tameable species fed by the nearest inhabitant until it is kept by it), lying (an inhabitant lying asleep), hurt (the first inhabitant awake feels the pain of the data's event - A3120: stars, ouch, limp). A3125: lineup (check runs only) - every animal species standing in a row beside the first inhabitant, the world still; a picture per species and one of the row. A3141: voyage (check runs only) - the inhabitant nearest to a shore sets out on a thing that floats and carries (the core's crossing), pictures while it is on the water. A1394: growing (check runs only) - the first inhabitant of each sex drawn at every age stage side by side (the core's Appearance.AtStage), the world still; a picture per sex.",
     )
     event: str | None = Field(
         None,

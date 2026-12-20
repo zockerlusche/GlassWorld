@@ -87,6 +87,18 @@ class FamilyChild(BaseModel):
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
+    cradle_stages: list[common_schema.VocabId] | None = Field(
+        None,
+        description='A3157 (B9 R28): life stages (vocabulary life_stage) in which a child lies in its cradle while within cradle_reach_m of it - the view says so. Omitted = none.',
+        max_length=8,
+        min_length=1,
+    )
+    cradle_reach_m: float | None = Field(
+        None,
+        description='A3157: how near its cradle a child of a cradle stage counts as lying in it, in metres. Default 1.',
+        ge=0.1,
+        le=10.0,
+    )
 
 
 class FamilyPartnership(BaseModel):

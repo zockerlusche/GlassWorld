@@ -11,6 +11,24 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import common_schema
 
 
+class FigureStageChange(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    off_camera_wait_s: float = Field(
+        ...,
+        description="The new shape waits this long for a moment when the figure is out of the camera's view; then it changes in sight, growing or shrinking softly over grow_s.",
+        ge=0.0,
+        le=600.0,
+    )
+    grow_s: float = Field(
+        ...,
+        description='Seconds of the soft change of size when the new shape comes in sight (from the old height to the new).',
+        ge=0.0,
+        le=30.0,
+    )
+
+
 class FigureComfort(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -821,4 +839,8 @@ class LookFigures(BaseModel):
         description='A1802 (review GW5 #547): a resting face once shown holds until its mood falls this far below its shows_from, so a mood hovering at the threshold does not switch it on and off. Omitted = 0. Placeholder value (TL).',
         ge=0.0,
         le=0.5,
+    )
+    stage_change: FigureStageChange | None = Field(
+        None,
+        description='A1394 (B9 R28, GWTL #52878): how a figure takes the shape of a new appearance (another life stage) - calmly, never with a flash. Omitted = at once.',
     )

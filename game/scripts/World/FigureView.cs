@@ -76,6 +76,25 @@ public partial class FigureView : Node3D
         }
     }
 
+    /// <summary>A1394: the size the figure was built at (the age stage scales the grown-up height).</summary>
+    public double SpecScale => _scale;
+
+    /// <summary>
+    /// A1394 (B9 R28, GWTL #52878): a new shape that comes in sight starts at <paramref name="from"/> of its size (the
+    /// old height) and grows or shrinks softly to it over <paramref name="seconds"/> - no flash.
+    /// </summary>
+    public void GrowFrom(double from, double seconds)
+    {
+        if (seconds <= 0 || Math.Abs(from - 1) < 0.001)
+        {
+            return;
+        }
+
+        Scale = Vector3.One * (float)from;
+        CreateTween().TweenProperty(this, "scale", Vector3.One, seconds)
+            .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+    }
+
     /// <summary>Whether the figure lies now (asleep): it shows no speech, thought or thinking (D1112 #8).</summary>
     public bool Lying => _lying;
     private double _lieSeconds;

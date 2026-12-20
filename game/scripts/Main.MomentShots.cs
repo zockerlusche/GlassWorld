@@ -73,6 +73,7 @@ public partial class Main
                     MomentShotSubject.Hurt => await HurtMomentAsync(host, moment),
                     MomentShotSubject.Lineup => await LineupMomentAsync(host, moment),
                     MomentShotSubject.Voyage => await VoyageMomentAsync(host, moment),
+                    MomentShotSubject.Growing => await GrowingMomentAsync(host, moment),
                     _ => await LyingMomentAsync(host, moment, fast, Late),
                 };
                 if (taken == 0)
@@ -315,11 +316,62 @@ public partial class Main
     }
 
     /// <summary>
+    /// A1394 (B9 R28, GWTL #52890): the first inhabitant of each sex at every age stage of the looks, side by side - the
+    /// records the core gives it as it grows (Appearance.AtStage from its own stream), built as still figures; a picture
+    /// per sex. The world stands still and is not changed.
+    /// </summary>
+    private async Task<int> GrowingMomentAsync(SimulationHost host, MomentShot moment)
+    {
+        if (host.Content.Appearance is not { } looks)
+        {
+            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_looks");
+            return 0;
+        }
+
+        var stages = looks.AgeStages.OrderBy(s => s.FromAgeDays).Select(s => s.Id).ToList();
+        var taken = 0;
+        foreach (var who in host.Inhabitants.All.Where(i => i.Appearance is not null).GroupBy(i => i.Sex, StringComparer.Ordinal).Select(g => g.OrderBy(i => i.Id, StringComparer.Ordinal).First()))
+        {
+            const double Gap = 1.4;
+            var total = Gap * (stages.Count - 1);
+            // D4593: a tree crown near the camera (12 m off) faded over the row - no trees up to where the camera stands.
+            var (west, z, _) = OpenRow(host, who.Position.X, who.Position.Z, total, frontM: 15);
+            var row = stages.Select((stage, n) => (
+                who.Appearance!.AtStageOf(looks, stage, host.World.Seed, who.Id, who.Sex),
+                who.Sex,
+                west + (n * Gap),
+                z)).ToList();
+            _world!.Speed = 0;
+            if (!_world.FigureLineup(row))
+            {
+                GD.Print($"MOMENT_MISSED {moment.Id} reason=no_figures");
+                return taken;
+            }
+
+            _world.CoverForShots(false);
+            // L11150: a low, near camera stood in the hill and cut the row - from above like the animal row, the whole row in view.
+            _world.LookFrom(west + (total / 2), z, moment.YawDeg ?? 0, Math.Max(moment.DistanceM, total * 2.4), moment.PitchDeg ?? 25);
+            await WaitRealAsync(moment.WaitS ?? 2);
+            var shown = string.Join(",", row.Select(r => $"{r.Item1.AgeStage}:{r.Item1.HairColor}"));
+            taken += await MomentPictureAsync(moment, who.Sex, $"who={who.Id} sex={who.Sex} stages={shown}", taken + 1);
+        }
+
+        _world?.FigureLineup(null);
+        _world?.CoverForShots(true);
+        if (_world is not null)
+        {
+            _world.Speed = 1;
+        }
+
+        return taken;
+    }
+
+    /// <summary>
     /// A3125/A3128: the west end and line of a row of the given length near (x, z): on dry land, in sight of the camera on
     /// the +z side, and with the fewest trees, bushes and rough cells around it - searched in rings of 4 m out to 200 m. The third value is that count (0: free);
     /// null when no place qualified and the row stands beside (x, z).
     /// </summary>
-    private static (double X, double Z, double? ClearM) OpenRow(SimulationHost host, double x, double z, double length)
+    private static (double X, double Z, double? ClearM) OpenRow(SimulationHost host, double x, double z, double length, double frontM = 8)
     {
         if (host.Map is not { } map)
         {
@@ -410,7 +462,7 @@ public partial class Main
                 }
 
                 // a rough cell (steep, rocky, thick) counts half a bush - the animals stand on it, but crooked
-                var count = (rough / 2) + tall.Count(o => o.X >= west - 1.5 && o.X <= west + length + 1.5 && o.Z >= cz - 3 && o.Z <= cz + 8);
+                var count = (rough / 2) + tall.Count(o => o.X >= west - 1.5 && o.X <= west + length + 1.5 && o.Z >= cz - 3 && o.Z <= cz + frontM);
                 if (count < bestCount)
                 {
                     (best, bestCount) = ((west, cz, count), count);

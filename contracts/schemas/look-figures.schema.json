@@ -159,9 +159,35 @@
       "type": "number",
       "minimum": 0,
       "maximum": 0.5
+    },
+    "stage_change": {
+      "description": "A1394 (B9 R28, GWTL #52878): how a figure takes the shape of a new appearance (another life stage) - calmly, never with a flash. Omitted = at once.",
+      "$ref": "#/$defs/FigureStageChange"
     }
   },
   "$defs": {
+    "FigureStageChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "off_camera_wait_s",
+        "grow_s"
+      ],
+      "properties": {
+        "off_camera_wait_s": {
+          "description": "The new shape waits this long for a moment when the figure is out of the camera's view; then it changes in sight, growing or shrinking softly over grow_s.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 600
+        },
+        "grow_s": {
+          "description": "Seconds of the soft change of size when the new shape comes in sight (from the old height to the new).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30
+        }
+      }
+    },
     "FigureComfort": {
       "type": "object",
       "additionalProperties": false,

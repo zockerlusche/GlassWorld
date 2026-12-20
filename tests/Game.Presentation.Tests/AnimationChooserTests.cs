@@ -36,6 +36,33 @@ public sealed class AnimationChooserTests
         Assert.Contains("ride", figures.Sitting.SeatedClips); // it sits down on its craft, hips to the seat
     }
 
+    [Theory]
+    [InlineData("bury", "dig")]
+    [InlineData("visit_grave", "kneel")]
+    [InlineData("dance", "dance")]
+    [InlineData("play", "dance")]
+    [InlineData("care", "crouch_act")]
+    [InlineData("set_stone", "kneel_work")]
+    [InlineData("court", "talk")]
+    public void FamilyActionsPlayAClipThatIsMade(string action, string clip)
+    {
+        // A1394 part 3 (B9 R28/R29, D4572 point 10): the family actions no longer share one clip not made yet.
+        var library = Library();
+        Assert.DoesNotContain(library.Clips, c => c.Id == "family_not_yet_made");
+        var chooser = new AnimationChooser(library);
+        var choice = chooser.ForAction(action);
+        Assert.Equal((clip, false), (choice.ClipId, choice.FellBack));
+        Assert.False(chooser.StandsIdle(action)); // it shows its action, not an idle behaviour
+    }
+
+    [Fact]
+    public void NoApprovedClipShowsViolence()
+    {
+        // The asset clips of the library are the allowlist of the GLB (B2466): its fighting and dying clips are never played.
+        string[] never = ["Death", "Hit_", "Punch", "Sword", "Pistol"];
+        Assert.DoesNotContain(Library().Clips, c => c.Asset is { } asset && never.Any(n => asset.StartsWith(n, StringComparison.Ordinal)));
+    }
+
     [Fact]
     public void ClipsNotMadeYetPlayTheFallbackAndSaySo()
     {
