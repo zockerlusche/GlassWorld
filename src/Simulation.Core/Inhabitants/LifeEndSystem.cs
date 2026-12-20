@@ -36,8 +36,9 @@ public sealed record SavedRemains(string Thing, string Who, string? Name, long? 
 
 /// <summary>
 /// A1392 PR1 (B9 R15, Leitbild): the ONE place in the core where a life ends - nowhere else. Exactly two ways, both gentle and
-/// rare: an inhabitant fading (will to live below the model's fading_below) without a break for the data's days dies asleep;
-/// old age lowers the will to live from the data's years on, into the same way. Never in the data's never_stages (baby,
+/// rare: an inhabitant fading (will to live below the model's fading_below) without a break for the data's days dies; old age
+/// lowers the will to live from the data's years on, into the same way - and on the age way it dies asleep (A3159: its time
+/// come while awake, the end waits for its sleep, at most the data's age.asleep_within_hours). Never in the data's never_stages (baby,
 /// toddler until F5765), never by an accident, a quarrel, drowning or a single event - there is no other path. The dead one
 /// leaves the world (its id is never given again), a resting body of the data's type stays where it lay and fades gently
 /// after the data's days; the event died names its cause chain. F5767 = B (Marcel 19.12.): with the data's neglect_ends_life
@@ -219,7 +220,8 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
 
             _fadingSince.TryAdd(inhabitant.Id, world.Tick);
             // F5767 = B: with neglect_ends_life false only old age ends a life; the count runs on (saved), nobody dies of it.
-            if ((old || NeglectEndsLife) && world.Tick - _fadingSince[inhabitant.Id] >= DaysUntilDeath(inhabitant, world.Tick) * _ticksPerDay)
+            var over = world.Tick - _fadingSince[inhabitant.Id] - (DaysUntilDeath(inhabitant, world.Tick) * _ticksPerDay);
+            if ((old || NeglectEndsLife) && over >= 0 && (!old || AsleepOrWaitedEnough(inhabitant, over)))
             {
                 dying.Add((inhabitant, old ? Age : Neglect));
             }
@@ -233,6 +235,11 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
         FadeBodies(world);
         Grieve(world);
     }
+
+    // A3159 (B9 R28, GWTL #53076): the age way ends a life asleep - its time come while awake, it waits for the sleep, at most the
+    // data's hours (then it ends anyway). Nothing new is kept: the wait is counted from the fading start and the days.
+    private bool AsleepOrWaitedEnough(Inhabitant inhabitant, double overTicks) =>
+        _data.Age?.AsleepWithinHours is not { } hours || _inhabitants.IsAsleep(inhabitant) || overTicks >= hours * _ticksPerHour;
 
     /// <summary>Whether an inhabitant is on the age way - from the data's age.from_years on (without age data or aging: never).</summary>
     public bool IsOld(Inhabitant inhabitant, long tick)
