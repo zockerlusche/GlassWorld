@@ -73,6 +73,11 @@ public sealed class EmotionSymbolPlanner
                 problems.Add($"trigger for '{t.Symbol}': mode {t.Mode} does not fit its source");
             }
 
+            if (t.Over is not null && t.Event is null)
+            {
+                problems.Add($"trigger for '{t.Symbol}': 'over' needs an event");
+            }
+
             if (t.Mood is { } mood && !moods.Contains(mood))
             {
                 problems.Add($"trigger names unknown mood '{mood}'");
@@ -99,7 +104,16 @@ public sealed class EmotionSymbolPlanner
         {
             foreach (var t in _triggers.Where(t => t.Event == e.Kind))
             {
-                StartShort(e.InhabitantId, t, now);
+                // A1394 (B9 R28): above the event's inhabitant, its target (another inhabitant) or both.
+                if (t.Over != EmotionTriggerOver.Target)
+                {
+                    StartShort(e.InhabitantId, t, now);
+                }
+
+                if (t.Over is EmotionTriggerOver.Target or EmotionTriggerOver.Both && e.TargetId is { } target && subjects.Any(s => s.Id == target))
+                {
+                    StartShort(target, t, now);
+                }
             }
         }
 

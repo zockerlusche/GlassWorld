@@ -238,6 +238,15 @@
           "type": "number",
           "minimum": 0,
           "maximum": 600
+        },
+        "over": {
+          "description": "A1394 (B9 R28): for an event, above whom the symbol shows - the event's inhabitant, its target (another inhabitant, e.g. the parent of a newborn) or both (e.g. the two who became partners). Omitted = the inhabitant. A target that is no inhabitant shows nothing.",
+          "type": "string",
+          "enum": [
+            "inhabitant",
+            "target",
+            "both"
+          ]
         }
       }
     }

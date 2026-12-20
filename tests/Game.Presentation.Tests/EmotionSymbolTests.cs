@@ -31,6 +31,40 @@ public sealed class EmotionSymbolTests
     }
 
     [Fact]
+    public void BecomingPartnersShowsOneHeartAboveBothAndANewbornOneAboveItsParent()
+    {
+        // A1394 (B9 R28, GWTL #52987): the heart comes from the core's event, once - not pulsing.
+        var planner = New();
+        var partnered = new WorldEvent("partnered", 10, "inh-000001", null, "inh-000002");
+        var shown = planner.Update(0, [partnered], [Calm("inh-000001"), Calm("inh-000002")]);
+        Assert.Equal(["inh-000001", "inh-000002"], shown.Where(s => s.Symbol == "heart").Select(s => s.InhabitantId).Order(StringComparer.Ordinal));
+        Assert.All(shown, s => Assert.Equal(SymbolMotion.Rise, s.Motion));
+
+        var born = new WorldEvent("born", 20, "inh-000003", null, "inh-000001");
+        var later = Data.Triggers.First(t => t.Event == "partnered").CooldownS + 1;
+        var forBirth = planner.Update(later, [born], [Calm("inh-000001"), Calm("inh-000002"), Calm("inh-000003")]);
+        Assert.Equal("inh-000001", Assert.Single(forBirth, s => s.Symbol == "heart").InhabitantId);
+    }
+
+    [Fact]
+    public void AQuarrelShowsACloudOnlyWhenTheCoreReportsIt()
+    {
+        // GWTL #52987: no cloud without the core's event (A1388 is parked); with it, above both.
+        var planner = New();
+        Assert.Empty(planner.Update(0, [], [Calm("inh-000001"), Calm("inh-000002")]));
+        var quarrel = new WorldEvent("quarrelled", 5, "inh-000001", null, "inh-000002");
+        Assert.Equal(2, planner.Update(1, [quarrel], [Calm("inh-000001"), Calm("inh-000002")]).Count(s => s.Symbol == "storm_cloud"));
+    }
+
+    [Fact]
+    public void ATargetThatIsNoInhabitantShowsNothing()
+    {
+        var planner = New();
+        var partnered = new WorldEvent("partnered", 10, "inh-000001", null, "obj-000007");
+        Assert.Equal("inh-000001", Assert.Single(planner.Update(0, [partnered], [Calm("inh-000001")])).InhabitantId);
+    }
+
+    [Fact]
     public void AFeelingThatRisesShowsOnceAndAgainOnlyAfterFallingBack()
     {
         var planner = New();
