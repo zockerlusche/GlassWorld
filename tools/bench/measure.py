@@ -305,8 +305,9 @@ def read_vram(path: Path) -> tuple[int | None, int | None, int, int, float]:
 
 
 LIST_NOTE = (
-    "Die Bewohnerliste wird alle 250 ms ganz aufgefrischt (nicht ereignisgesteuert, Abweichung von"
-    " R18, GWTL #52304) - ihr Aufwand ist in den Zahlen enthalten."
+    "Die Listen des Spielbildschirms werden nur bei einem neuen Kernstand oder neuen Ereignissen"
+    " aufgefrischt, höchstens alle 250 ms und verteilt auf vier Bilder (R18, #803, #807)"
+    " - ihr Aufwand ist in den Zahlen enthalten."
 )
 
 

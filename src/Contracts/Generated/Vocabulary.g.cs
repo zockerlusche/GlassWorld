@@ -55,6 +55,13 @@ namespace GlassWorld.Contracts
         public bool? NoInvention { get; set; } = default!;
 
         /// <summary>
+        /// Properties only (A3149, GWTL #52673): a belief that a thing is NOT this is worth no line of a prompt - after every drink the core knows 'spring water is not portion', which said nothing and took one of the few belief places. Every prompt list of beliefs leaves the negative value out, the positive stays; the core keeps the belief as it is. Absent = false.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("silent_when_false")]
+        public bool? SilentWhenFalse { get; set; } = default!;
+
+        /// <summary>
         /// Actions only (A1510, W1728): the inhabitant's thought with this action is said aloud to the one it turns to (introducing, talking, warning, showing, teaching), so the log shows 'says' instead of 'thinks'. Absent = false (a thought).
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

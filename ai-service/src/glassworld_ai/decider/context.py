@@ -23,6 +23,7 @@ from glassworld_ai.words import (
     quote,
     subject_name,
     without_runtime_ids,
+    worth_saying,
 )
 from glassworld_ai.words import plain_id as _id
 from glassworld_ai.words import vocab_line as _vocab_line
@@ -164,7 +165,11 @@ def build_values(
     lines: list[str] = []
     for obj in objects[:max_objects]:
         line = _object_line(
-            _id(obj.id), _id(obj.type), obj.distance_m, obj.known_properties, called(_id(obj.type))
+            _id(obj.id),
+            _id(obj.type),
+            obj.distance_m,
+            worth_saying(obj.known_properties, vocab.silent_when_false),  # A3149
+            called(_id(obj.type)),
         )
         if _id(obj.id) not in targets and used + len(line) > char_budget:
             break
@@ -406,8 +411,9 @@ def _v2_values(
         )
 
     # Beliefs about what is in sight first, then the newest; stable order for snapshots.
+    # A3149: a silent negative belief takes no place (it is left out before the cut).
     knowledge = sorted(
-        inhabitant.knowledge,
+        worth_saying(inhabitant.knowledge, vocab.silent_when_false),
         key=lambda k: (not about_seen(k), -k.tick, _id(k.subject.id), _id(k.property)),
     )[:max_knowledge]
     summary = inhabitant.memory.summary.strip()

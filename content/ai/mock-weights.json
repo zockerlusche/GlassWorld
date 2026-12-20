@@ -15,6 +15,10 @@
       "permille": 1000
     },
     {
+      "action": "give",
+      "permille": 1000
+    },
+    {
       "action": "carve",
       "permille": 1000
     },

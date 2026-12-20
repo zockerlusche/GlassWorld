@@ -649,6 +649,9 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
     }
 
     /// <inheritdoc/>
+    public bool Standable(Position at) => CellOf(at) is not { } cell || Areas()[(cell.Z * Map.WidthCells) + cell.X] != 0;
+
+    /// <inheritdoc/>
     public bool KeepsOut(Position origin, Position target)
     {
         if (ObstacleAt(target) is not { } obstacle || Distance(target, obstacle.Centre) >= obstacle.Clear - ClearToleranceM)

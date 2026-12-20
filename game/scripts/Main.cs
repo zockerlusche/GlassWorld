@@ -85,6 +85,10 @@ public partial class Main : Node3D
     private WorldLibrary? _library;
     private MainMenu? _menu;
     private WorldPresenter? _world;
+
+    // A3145: the open settings window (hears the name check's verdicts) and the name being checked now.
+    private SettingsWindow? _settingsWindow;
+    private string? _nameChecking;
     private WorldAudio? _audio;
     private FeelingSymbols? _symbols;
     private GameScreen? _screen;
@@ -805,6 +809,7 @@ public partial class Main : Node3D
             _screen.AddChild(debug);
             debug.Setup(_world, _style);
             HintIfAnAiNeedsThePlayer();
+            CheckPlayerNameAtStart();
             _screen.ApplySettings(_settings, _style);
             _screen.SetupChronicle(ContractSerializer.Deserialize<ChronicleKinds>(System.IO.File.ReadAllText(System.IO.Path.Combine(_contentDirectory, "chronicle", "kinds.json"))));
             _world.SaveFailed += _ => _screen?.ShowHint(SaveFailedHint());
@@ -907,6 +912,18 @@ public partial class Main : Node3D
             }).CallDeferred();
         };
         window.Closed += SaveSettings;
+
+        // A3145: the player's name through the AI text check - only with a running world's service; the window shows
+        // 'wird geprüft …' or 'later' and hears every verdict, also one of the check at the start.
+        _settingsWindow = window;
+        window.Closed += () =>
+        {
+            if (_settingsWindow == window)
+            {
+                _settingsWindow = null;
+            }
+        };
+        window.AddNameCheck(_world?.CanCheckPlayerName == true ? name => _ = CheckPlayerName(name) : null);
 
         // The AI self-check (W1703): with a running world's service; in the main menu the calm "not running" text.
         var setup = _world?.SetupPort;
@@ -1053,6 +1070,116 @@ public partial class Main : Node3D
         {
             Text = on ? Simulation.Night.NightQueueSystem.DayModeAi : Simulation.Night.NightQueueSystem.DayModeNightOnly,
         });
+
+    /// <summary>A3155: how often the self-check is asked whether the language AI is ready, after a start check without a verdict.</summary>
+    private const double NameRetryPollSeconds = 10;
+
+    /// <summary>A3155: the most self-checks before the name simply waits for the next start or the settings window (5 minutes).</summary>
+    private const int NameRetryPolls = 30;
+
+    /// <summary>
+    /// A3145: at a world's start an unchecked name from the settings is checked as soon as the service runs. A3155 (GW3
+    /// #52833): the model is often still loading then and the first check gets no verdict - the game then asks the
+    /// self-check now and then and tries once more when the language AI is ready.
+    /// </summary>
+    private async void CheckPlayerNameAtStart()
+    {
+        if (!PlayerNameCheck.Needed(_settings) || _settings.PlayerName is not { } name || _world is not { } world)
+        {
+            return;
+        }
+
+        if (await CheckPlayerName(name) is not null || world.SetupPort is not { } setup)
+        {
+            return;
+        }
+
+        for (var poll = 0; poll < NameRetryPolls; poll++)
+        {
+            await ToSignal(GetTree().CreateTimer(NameRetryPollSeconds), SceneTreeTimer.SignalName.Timeout);
+            if (!IsInstanceValid(this) || _world != world || !PlayerNameCheck.Needed(_settings) || !string.Equals(_settings.PlayerName, name, StringComparison.Ordinal))
+            {
+                return; // the world ended, or the name was settled or changed meanwhile
+            }
+
+            bool ready;
+            try
+            {
+                ready = PlayerNameCheck.LanguageReady((await setup.CheckAsync()).Check);
+            }
+            catch (ObjectDisposedException)
+            {
+                return; // the world ended during the self-check (its ports are disposed)
+            }
+
+            if (ready)
+            {
+                if (IsInstanceValid(this) && _world == world)
+                {
+                    await CheckPlayerName(name);
+                }
+
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A3145 (plan D4567 A, GWTL #52681): asks the AI text check about the player's name without blocking anything; the
+    /// verdict marks it checked, drops it (refused) or leaves it for a later try (no verdict), is saved, and reaches
+    /// an open settings window. One check per name at a time. A3155: a refusal the window does not show gets one calm
+    /// hint on screen; returns the verdict (null also when no check ran).
+    /// </summary>
+    private async Task<bool?> CheckPlayerName(string name)
+    {
+        if (_world is not { CanCheckPlayerName: true } world || _limits is null || _nameChecking == name)
+        {
+            return null;
+        }
+
+        _nameChecking = name;
+        bool? allowed;
+        try
+        {
+            allowed = await world.CheckPlayerNameAsync(name, CheckLocale());
+        }
+        finally
+        {
+            _nameChecking = null;
+        }
+
+        if (!IsInstanceValid(this))
+        {
+            return null;
+        }
+
+        var judged = PlayerNameCheck.Judged(_settings, name, allowed);
+        if (!ReferenceEquals(judged, _settings))
+        {
+            _settings = judged.Clamp(_limits);
+            _settingsDirty = true;
+            ApplySettings(_settings);
+            SaveSettings();
+        }
+
+        var open = false;
+        if (_settingsWindow is { } window && IsInstanceValid(window))
+        {
+            window.NameJudged(name, allowed);
+            open = true;
+        }
+
+        if (PlayerNameCheck.Hint(allowed, open) is { } hint)
+        {
+            _screen?.ShowHint(hint);
+        }
+
+        return allowed;
+    }
+
+    /// <summary>The language the name is judged in: the game's (the settings' choice or the system's).</summary>
+    private GlassWorld.Contracts.Locale CheckLocale() =>
+        (_settings.Language ?? TranslationServer.GetLocale()).StartsWith("de", StringComparison.Ordinal) ? GlassWorld.Contracts.Locale.De : GlassWorld.Contracts.Locale.En;
 
     private void SaveSettings()
     {

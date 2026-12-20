@@ -1111,6 +1111,14 @@
       "text": "English"
     },
     {
+      "key": "ui.settings.name.checking",
+      "text": "Der Name wird geprüft …"
+    },
+    {
+      "key": "ui.settings.name.later",
+      "text": "Der Name wird geprüft, sobald eine Welt mit ihrer KI läuft. Bis dahin steht er nirgends."
+    },
+    {
       "key": "ui.settings.player_name",
       "text": "Dein Name"
     },
@@ -2939,6 +2947,10 @@
       "text": "jemand"
     },
     {
+      "key": "vocab.event.given",
+      "text": "Gegeben"
+    },
+    {
       "key": "vocab.event.scooped",
       "text": "Geschöpft"
     },
@@ -4039,6 +4051,10 @@
       "text": "Der Bericht ließ sich gerade nicht erstellen. Versuch es gleich noch einmal."
     },
     {
+      "key": "msg.hint.player_name_refused",
+      "text": "Dein Name passt nicht in diese Welt. In den Einstellungen kannst du einen anderen wählen."
+    },
+    {
       "key": "msg.hint.selfcheck",
       "text": "Eine KI braucht dich. In den Einstellungen unter „KI“ steht, was zu tun ist."
     },
@@ -4849,6 +4865,14 @@
     {
       "key": "ui.activity.wish_child",
       "text": "wünscht sich ein Kind"
+    },
+    {
+      "key": "vocab.action.give",
+      "text": "Geben"
+    },
+    {
+      "key": "ui.activity.give",
+      "text": "gibt jemandem etwas"
     },
     {
       "key": "vocab.action.care",

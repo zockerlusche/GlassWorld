@@ -131,6 +131,13 @@ namespace GlassWorld.Contracts
         public bool? Releases { get; set; } = default!;
 
         /// <summary>
+        /// A3148: an action aimed at an inhabitant that hands over the thing the option names (its partner: what the actor holds, or a thing in its held container) - into the receiver's free hand, else into the receiver's held container while it has room. Only towards a receiver of receive_stages who is near and awake. Omitted = the action hands over nothing.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("gives")]
+        public Gives? Gives { get; set; } = default!;
+
+        /// <summary>
         /// B2681: game minutes the action has run before a pressing need below its threshold can cut it short (sleep: no flicker between falling asleep exhausted and being woken). Omitted = at once.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -285,6 +292,18 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonStringEnumMemberName("frontier")]
         Frontier = 2,
 
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Gives
+    {
+
+        /// <summary>
+        /// Life stages (vocabulary life_stage) that can be handed a thing.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("receive_stages")]
+        public System.Collections.Generic.ICollection<string> ReceiveStages { get; set; } = new System.Collections.ObjectModel.Collection<string>();
 
     }
 

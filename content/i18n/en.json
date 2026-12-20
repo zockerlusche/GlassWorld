@@ -1111,6 +1111,14 @@
       "text": "English"
     },
     {
+      "key": "ui.settings.name.checking",
+      "text": "Checking the name …"
+    },
+    {
+      "key": "ui.settings.name.later",
+      "text": "The name is checked as soon as a world with its AI is running. Until then it is shown nowhere."
+    },
+    {
       "key": "ui.settings.player_name",
       "text": "Your name"
     },
@@ -2939,6 +2947,10 @@
       "text": "someone"
     },
     {
+      "key": "vocab.event.given",
+      "text": "Given"
+    },
+    {
       "key": "vocab.event.scooped",
       "text": "Scooped"
     },
@@ -4039,6 +4051,10 @@
       "text": "The report could not be created just now. Try again in a moment."
     },
     {
+      "key": "msg.hint.player_name_refused",
+      "text": "Your name does not fit this world. You can choose another one in the settings."
+    },
+    {
       "key": "msg.hint.selfcheck",
       "text": "An AI needs you. The settings say under \"AI\" what to do."
     },
@@ -4849,6 +4865,14 @@
     {
       "key": "ui.activity.wish_child",
       "text": "wishing for a child"
+    },
+    {
+      "key": "vocab.action.give",
+      "text": "Give"
+    },
+    {
+      "key": "ui.activity.give",
+      "text": "giving someone something"
     },
     {
       "key": "vocab.action.care",
