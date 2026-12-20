@@ -379,11 +379,21 @@ def inventor_values(
             f"- {vocab_line(vocab, 'process', p)}" for p in vocab.ids("process")
         ),
         "properties": ", ".join(vocab.ids("property")),
-        "actions": ", ".join(vocab.purpose_ids("action")),
+        "actions": _actions_text(vocab, settings),
         "max_size": f"{payload.limits.max_size_m:g}",
         "thought_language": language,
         "feedback": feedback,
     }
+
+
+def _actions_text(vocab: Vocabulary, settings: dict[str, Any]) -> str:
+    """The actions a thing may be for: bare ids, or (v10, A3101) one line each with what the
+    action means - the ids alone let the model pick one that fits neither the thing nor its name
+    (D4556)."""
+    ids = vocab.purpose_ids("action")
+    if settings.get("action_meanings") is not True:
+        return ", ".join(ids)
+    return "\n".join(f"- {i}: {vocab.describe('action', i) or humanize(i)}" for i in ids)
 
 
 def safety_categories(content_dir: Path, examples: int = 6) -> str:
@@ -394,6 +404,12 @@ def safety_categories(content_dir: Path, examples: int = 6) -> str:
         terms = ", ".join(category.get("terms_en", [])[:examples])
         lines.append(f"- {category['id']}" + (f" (e.g. {terms})" if terms else ""))
     return "\n".join(lines)
+
+
+def _purpose_text(vocab: Vocabulary, invention: dict[str, Any]) -> str:
+    purpose = str(invention.get("purpose") or "")
+    meaning = vocab.describe("action", purpose)
+    return f"{purpose}: {meaning}" if meaning else purpose
 
 
 def guard_values(
@@ -422,6 +438,8 @@ def guard_values(
         "reasons": "\n".join(f"- {r}: {vocab.describe('guard_reason', r)}" for r in reasons),
         "safety": safety,
         "invention": "\n".join("> " + line for line in data.splitlines()),
+        # v7 (A3101): the purpose with what it means, so the guard judges it, not only the name.
+        "purpose": _purpose_text(vocab, invention),
         "materials": _materials_text(payload),
         "tech_level": humanize(plain_id(payload.tech_level)),
         "max_size": f"{payload.limits.max_size_m:g}",
