@@ -7,6 +7,10 @@ Each release gets its own section (version and date); until then changes collect
 
 ## [Unreleased]
 
+### Changed
+
+- An invention's purpose fits the thing (A3101, D4556): the inventor (invent v10) sees what each action means and what purpose is, the rule guard (guard v7) sees the purpose with its meaning and sends back a thing that cannot be used for it. Before, a stone was invented to add fuel and a glove to write.
+
 ### Removed
 
 - The AI service's own dream job (A3142, A3139 finding #52382): since A1584 dreams come from the night's look back (review/night) and nothing sends a dream job any more - dream.py, its handlers, the prompt dream/tell, its config and call log are gone; a dream job is answered 'not supported by this service version'. The contract keeps the kind for saves for now.
