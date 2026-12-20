@@ -1,6 +1,6 @@
 {
   "contract_version": "0.2",
-  "description": "A2842 (D3723 B9): the general words every prompt's noun check accepts besides what the inhabitant knows, sees or does - shared instead of copied into each prompt version. A prompt names it with grounding.general_words_shared and adds its own words. English base forms of the noun check are derived by the service, not listed. Placeholders. A3140 (D4544): 'abstract' - directions and abstract words, no things; a prompt names them with grounding.abstract_words. 'verbal_nouns' - a verb used as a noun after one of these words ('nicht zum Trinken') is no thing unless it is the name of a thing of this world; a prompt names it with grounding.verbal_nouns.",
+  "description": "A2842 (D3723 B9): the general words every prompt's noun check accepts besides what the inhabitant knows, sees or does - shared instead of copied into each prompt version. A prompt names it with grounding.general_words_shared and adds its own words. English base forms of the noun check are derived by the service, not listed. Placeholders. A3140 (D4544): 'abstract' - directions and abstract words, no things; a prompt names them with grounding.abstract_words. 'verbal_nouns' - a verb used as a noun after one of these words ('nicht zum Trinken') is no thing unless it is the name of a thing of this world; a prompt names it with grounding.verbal_nouns. A3140 follow-up (GWTL #52415): 'aliases' - a few other words for a kind of thing of this world (by vocabulary id); a prompt with grounding.aliases lets an inhabitant who may name the thing say them too. Kept small; no alias names another thing of this world.",
   "de": [
     "Sie",
     "Ihr",
@@ -291,6 +291,36 @@
         "en",
         "eln",
         "ern"
+      ]
+    }
+  },
+  "aliases": {
+    "de": {
+      "spring_water": [
+        "Quelle",
+        "Quell",
+        "Bach",
+        "Fluss"
+      ],
+      "sea_water": [
+        "Welle"
+      ],
+      "waterhole": [
+        "Wasserloch"
+      ]
+    },
+    "en": {
+      "spring_water": [
+        "spring",
+        "stream",
+        "brook",
+        "river"
+      ],
+      "sea_water": [
+        "wave"
+      ],
+      "waterhole": [
+        "well"
       ]
     }
   }

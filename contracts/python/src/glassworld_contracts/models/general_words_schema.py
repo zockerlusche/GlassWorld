@@ -51,6 +51,26 @@ class VerbalNouns(BaseModel):
     en: En | None = None
 
 
+type De1Item = Annotated[str, Field(..., max_length=40, min_length=1)]
+
+
+type De1 = Annotated[list[De1Item], Field(..., min_length=1)]
+
+
+type En1Item = Annotated[str, Field(..., max_length=40, min_length=1)]
+
+
+type En1 = Annotated[list[En1Item], Field(..., min_length=1)]
+
+
+class Aliases(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    de: dict[str, De1] | None = None
+    en: dict[str, En1] | None = None
+
+
 class GeneralWords(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -66,4 +86,8 @@ class GeneralWords(BaseModel):
     verbal_nouns: VerbalNouns | None = Field(
         None,
         description="A3140: a verb used as a noun after one of 'after', ending in one of 'endings', names no thing (grounding.verbal_nouns).",
+    )
+    aliases: Aliases | None = Field(
+        None,
+        description='A3140: other words for a kind of thing of this world, by vocabulary id (grounding.aliases).',
     )

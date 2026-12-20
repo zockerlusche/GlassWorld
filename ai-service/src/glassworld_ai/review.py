@@ -43,6 +43,7 @@ from glassworld_ai.grounding import (
     judged_things,
     noun_list,
     request_words,
+    thing_aliases,
     unknown_nouns,
     word_rules,
 )
@@ -533,6 +534,7 @@ class Shown:
                 texts,
                 self._locale,
                 general_words(settings, self._locale, texts),
+                thing_aliases(settings, texts, self._locale),
             )
             self._world = judged_things(settings, texts, self._locale)
             self._nouns = noun_list(texts, self._locale)
