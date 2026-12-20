@@ -2532,6 +2532,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             : activity.TargetId is { } id && ResolveTarget(id) is { } target ? target.Position
             : activity.Destination;
 
+    /// <summary>
+    /// A3162 (GWTL #52960): measurement only, never set in a world - the options of a routine choice as weighed, and the
+    /// index of the chosen one (-1: none). An option that compares better than the chosen one was kept out by a rule.
+    /// </summary>
+    internal Action<Inhabitant, IReadOnlyList<Candidate>, int>? ChoiceSeen { get; set; }
+
     private Activity? Choose(World world, Inhabitant inhabitant)
     {
         // B2680: at bedtime an awake inhabitant lies down, unless a pressing need keeps it awake (B2681).
@@ -2661,6 +2667,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
             if (chosen < 0)
             {
+                ChoiceSeen?.Invoke(inhabitant, options, -1);
                 return null;
             }
 
@@ -2679,6 +2686,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             atFrontier = false;
         }
 
+        ChoiceSeen?.Invoke(inhabitant, options, chosen);
         var best = options[chosen];
         if (best.SearchFor is { } search)
         {
