@@ -1588,7 +1588,12 @@ public sealed class SimulationHost
             .OrderBy(r => r.Tick)];
 
     /// <summary>Read-only snapshot for the UI.</summary>
-    public WorldSnapshot Snapshot() => WithBabies(WithPains(WorldView.Snapshot(World, Inhabitants, Objects, Decisions, Body) with { Weather = WeatherSystem?.Read(World), LookEpoch = LookEpoch.Current, Tide = Map?.TideAt(World.Tick), ExploredVersion = Exploration?.Version, ExploredRegionVersions = ExploredRegionVersions(), ComputeNight = Inventions.IsComputeNight, Creatures = CreatureSnapshots() }));
+    public WorldSnapshot Snapshot() => WithBabies(WithPains(WorldView.Snapshot(World, Inhabitants, Objects, Decisions, Body) with { Weather = WeatherSystem?.Read(World), LookEpoch = LookEpoch.Current, Tide = Map?.TideAt(World.Tick), ExploredVersion = Exploration?.Version, ExploredRegionVersions = ExploredRegionVersions(), ComputeNight = Inventions.IsComputeNight, Creatures = CreatureSnapshots(), Remains = RemainsSnapshots() }));
+
+    /// <summary>A3160: copies of the bodies and graves for the presentation (empty without any).</summary>
+    private IReadOnlyList<RemainsSnapshot> RemainsSnapshots() => LifeEnd is not { Remains.Count: > 0 } lifeEnd
+        ? []
+        : [.. lifeEnd.Remains.Select(r => new RemainsSnapshot(r.Thing, r.Who, r.Name, r.Covered, r.Stones))];
 
     // A3157 (B9 R28): where a small child is for the presentation - carried on a craft, else in its cradle; neither: where it is.
     private WorldSnapshot WithBabies(WorldSnapshot snapshot)

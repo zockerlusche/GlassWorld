@@ -117,6 +117,16 @@ public sealed record InhabitantSnapshot(
 /// <param name="KeptBy">A2806 PR4: the inhabitant who keeps it (a tame farm animal), or null - the presentation draws its band.</param>
 public sealed record CreatureSnapshot(string Id, string Species, Position Position, bool Fleeing, long AgeDays, string? KeptBy = null);
 
+/// <summary>
+/// A3160 (B9 R28): a body or a grave as the presentation reads it - a copy of the core's remains (no new world state).
+/// </summary>
+/// <param name="Thing">The id of the body or grave thing (in <see cref="WorldSnapshot.Objects"/>).</param>
+/// <param name="Who">The inhabitant who died.</param>
+/// <param name="Name">Its name, or null if it had none.</param>
+/// <param name="Covered">Whether the body is covered.</param>
+/// <param name="Stones">How many stones mark it (set_stone) - the presentation draws them at the grave.</param>
+public sealed record RemainsSnapshot(string Thing, string Who, string? Name, bool Covered, int Stones);
+
 /// <summary>Read-only picture of the world at one tick.</summary>
 /// <param name="Time">World time.</param>
 /// <param name="Inhabitants">Inhabitants in id order.</param>
@@ -126,6 +136,9 @@ public sealed record WorldSnapshot(WorldTime Time, IReadOnlyList<InhabitantSnaps
 {
     /// <summary>A2805 PR4: the single animals near the inhabitants (empty without any), for the presentation to draw.</summary>
     public IReadOnlyList<CreatureSnapshot> Creatures { get; init; } = [];
+
+    /// <summary>A3160 (B9 R28): the bodies and graves with their stones (empty without any), for the presentation to draw.</summary>
+    public IReadOnlyList<RemainsSnapshot> Remains { get; init; } = [];
 
     /// <summary>The weather now (B2 R13), or null without a weather system.</summary>
     public Weather.WeatherReading? Weather { get; init; }
