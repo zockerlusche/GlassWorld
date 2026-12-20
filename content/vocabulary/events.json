@@ -485,6 +485,22 @@
     {
       "id": "feeling_believed",
       "description": "A3118: the answer to the first feeling - inhabitant = who, detail = the felt condition, text = its own words. A belief, no truth (B2585)."
+    },
+    {
+      "id": "landed",
+      "description": "A1393 PR2b (B9 R23): an inhabitant came ashore on another island after crossing the water - inhabitant = who, target = the craft, detail = the island (start, or the region index)."
+    },
+    {
+      "id": "no_land_found",
+      "description": "A1393 PR2b (B9 R23): a voyage found no land it could reach (none that way, or no new land for so few) - inhabitant = who, target = the craft; it goes back."
+    },
+    {
+      "id": "turned_back",
+      "description": "A1393 PR2b (B9 R23, R15): on the way out the weather turned or the strength ran low - inhabitant = who, target = the craft, detail = weather or needs; it goes back calmly, never harmed."
+    },
+    {
+      "id": "came_back",
+      "description": "A1393 PR2b (B9 R23): back ashore where the voyage set out from - inhabitant = who, target = the craft."
     }
   ]
 }

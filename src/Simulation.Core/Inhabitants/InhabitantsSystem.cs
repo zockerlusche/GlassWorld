@@ -600,6 +600,25 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <summary>A1392 PR2: a remains action was done at a body or grave (world, inhabitant, action, thing); set by the host.</summary>
     public Action<World, string, string, WorldObject>? RemainsDone { get; set; }
 
+    /// <summary>
+    /// A1393 PR2b (B9 R23): whether an inhabitant is on the water - it does nothing else then (no choosing, no walking); the
+    /// crossing moves it. Set by the host; null: nobody ever is.
+    /// </summary>
+    public Func<string, bool>? Aboard { get; set; }
+
+    /// <summary>
+    /// A1393 PR2b (B9 R23): the core's refusal of an action on a target for an inhabitant standing at a place (world, who,
+    /// action, target, place) - a reason, or null when the action may be done there. The routine offers nothing refused (the place
+    /// is the target's, where it would stand), and the doing checks it again where it stands. Set by the host; null: nothing refused.
+    /// </summary>
+    public Func<World, Inhabitant, string, WorldObject?, Position, string?>? Refusal { get; set; }
+
+    /// <summary>
+    /// A1393 PR2b (GWTL #52318): what a fruitless experience of an action on a target is remembered by (who, action, target) - the
+    /// target itself when null or for null; e.g. a voyage remembers the direction it went into nothing, not the craft. Set by the host.
+    /// </summary>
+    public Func<Inhabitant, string, string, string?>? FruitlessKey { get; set; }
+
     /// <summary>A1391 PR5 (B9 R20): an inhabitant's generation (family data); null = all of one generation.</summary>
     public Func<string, int>? GenerationOf { get; set; }
 
@@ -944,6 +963,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             UpdateMoods(inhabitant);
             UpdateWillToLive(inhabitant);
             probe?.Leave(PartState);
+            if (Aboard?.Invoke(inhabitant.Id) == true)
+            {
+                // A1393 PR2b: one on the water feels its needs, but does nothing else; the crossing moves it.
+                continue;
+            }
+
             var before = inhabitant.Position;
             var planned = inhabitant.Activity;
             probe?.Enter(PartAct);
@@ -1913,6 +1938,15 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             return;
         }
 
+        if (Refusal?.Invoke(world, inhabitant, activity.Action, target, inhabitant.Position) is { } crossingRefused)
+        {
+            // A1393 PR2b (B9 R23): the core's own rule at the doing, whatever path the action came on - e.g. no crossing away
+            // from the shore, in a storm or without strength.
+            Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = crossingRefused });
+            inhabitant.Activity = null;
+            return;
+        }
+
         if (!PartnersReady(activity, target))
         {
             // B2687: and again at the end - someone may have taken or eaten the partner meanwhile; then
@@ -2031,11 +2065,24 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         for (var i = 0; i < options.Count; i++)
         {
             var option = options[i];
-            if (option.TargetId is { } targetId && inhabitant.Fruitless.Exists(f => f.Until > world.Tick && f.Action == option.Action && f.TargetId == targetId))
+            if (option.TargetId is { } targetId && (FruitlessKey?.Invoke(inhabitant, option.Action, targetId) ?? targetId) is var key
+                && inhabitant.Fruitless.Exists(f => f.Until > world.Tick && f.Action == option.Action && f.TargetId == key))
             {
                 options[i] = option with { Score = option.Score * fruitless.Weight };
             }
         }
+    }
+
+    /// <summary>A1393 PR2b: whether the core would let the inhabitant do the action at the target's place (see <see cref="Refusal"/>).</summary>
+    private bool Offerable(World world, Inhabitant inhabitant, string action, string? targetId)
+    {
+        if (Refusal is not { } refusal)
+        {
+            return true;
+        }
+
+        var thing = targetId is not null && _objects.TryGet(targetId, out var found) ? found : null;
+        return refusal(world, inhabitant, action, thing, thing?.Position ?? inhabitant.Position) is null;
     }
 
     /// <summary>Whether the action on that target (or, without one, here) rests for the inhabitant (W1696).</summary>
@@ -2360,6 +2407,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         var keptAwake = sleepAction is not null && PressingBelowNeglect(inhabitant, sleepAction) is not null;
         bool Allowed(in Candidate o) =>
             PhaseAllows?.Invoke(inhabitant, o.Action) != false
+            && Offerable(world, inhabitant, o.Action, o.TargetId)
             && !(keptAwake && string.Equals(o.Action, sleepAction, StringComparison.Ordinal))
             && (!resting || (!Rests(inhabitant, o.Action, o.TargetId, world.Tick) && o.Score > 0))
             && (waitFor is null

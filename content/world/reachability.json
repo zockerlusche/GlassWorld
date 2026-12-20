@@ -33,6 +33,8 @@
     { "gap": "process:smelt_ore", "reason": "A1579: needs heat level melting_heat (a fire with encloses_fire and draws_air near, both only from inventions); charcoal (char_wood) is reachable since A1533." },
     { "gap": "property:encloses_fire", "reason": "A1579: only an invention with the base function enclose_fire has it (like wearable); the analysis does not model inventions." },
     { "gap": "property:draws_air", "reason": "A1579: only an invention with the base function blow_air has it (like wearable)." },
-    { "gap": "property:metallic", "reason": "A1579: only made by smelt_ore (see there)." }
+    { "gap": "property:metallic", "reason": "A1579: only made by smelt_ore (see there)." },
+    { "gap": "property:floats", "reason": "A1393 PR2b (B9 R23): only an invention with the base function carry_on_water has it (like wearable); there is no blueprint for a craft, and the analysis does not model inventions." },
+    { "gap": "property:carries", "reason": "A1393 PR2b (B9 R23): only an invention with the base function carry_on_water has it (see property:floats)." }
   ]
 }

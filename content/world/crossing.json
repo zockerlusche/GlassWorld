@@ -1,0 +1,17 @@
+{
+  "contract_version": "0.2",
+  "action": "sail",
+  "craft_properties": ["floats", "carries"],
+  "life_stages": ["youth", "adult", "elder"],
+  "weather": ["clear", "cloudy", "heat"],
+  "needs": ["hunger", "thirst", "sleep"],
+  "set_out_above": 0.5,
+  "turn_back_below": 0.25,
+  "shore_cells": 2,
+  "coast_cells": 8,
+  "cone_cos": 0.866,
+  "cells_per_hour": 1500,
+  "max_hours": 2,
+  "search_hours": 0.5,
+  "empty_forget_hours": 240
+}

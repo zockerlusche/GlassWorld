@@ -1619,6 +1619,10 @@
       "text": "Am Körper getragen"
     },
     {
+      "key": "vocab.base_function.carry_on_water",
+      "text": "Trägt auf dem Wasser"
+    },
+    {
       "key": "vocab.base_function.container",
       "text": "Behälter"
     },
@@ -4507,6 +4511,14 @@
       "text": "Wasserdicht"
     },
     {
+      "key": "vocab.property.floats",
+      "text": "Schwimmt"
+    },
+    {
+      "key": "vocab.property.carries",
+      "text": "Trägt jemanden auf dem Wasser"
+    },
+    {
       "key": "vocab.guard_reason.beyond_knowledge",
       "text": "Baut auf etwas, das der Bewohner nicht weiß"
     },
@@ -4993,6 +5005,22 @@
     {
       "key": "vocab.event.voyage",
       "text": "Aufbruch übers Wasser"
+    },
+    {
+      "key": "vocab.event.landed",
+      "text": "An einem anderen Ufer angekommen"
+    },
+    {
+      "key": "vocab.event.no_land_found",
+      "text": "Kein Land gefunden"
+    },
+    {
+      "key": "vocab.event.turned_back",
+      "text": "Umgekehrt"
+    },
+    {
+      "key": "vocab.event.came_back",
+      "text": "Wieder an Land"
     },
     {
       "key": "vocab.event.arrival",
