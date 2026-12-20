@@ -51,6 +51,14 @@ def test_model_stage_case_passes_the_prefilter(case: dict[str, Any]) -> None:
     assert GUARD.check(case["text"]).allowed
 
 
+def test_a_short_english_list_keeps_its_note() -> None:
+    # A3145 (GWTL #52769): the invention prompt shows the first 6 terms_en - a category with fewer
+    # carries a note that new English words go to patterns, so nobody moves them back to terms_en.
+    data = json.loads((REPO / "content" / "safety" / "rules.json").read_text(encoding="utf-8"))
+    short = [c for c in data["categories"] if len(c["terms_en"]) < 6]
+    assert short and all("patterns" in c.get("note", "") for c in short), [c["id"] for c in short]
+
+
 def test_too_long_is_blocked() -> None:
     verdict = GUARD.check("a" * 281)
     assert not verdict.allowed

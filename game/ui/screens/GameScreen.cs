@@ -1010,7 +1010,7 @@ public partial class GameScreen : CanvasLayer
         // "Watch only" (XAG 117): bars, panels and hints disappear; Esc still opens the pause menu.
         _root.Visible = !settings.HideUi;
         _pauseOnKnock = settings.PauseOnKnock;
-        _playerName = settings.PlayerName; // A2816: sent with what the player says (B2535)
+        _playerName = PlayerNameCheck.Shown(settings); // A2816: sent with what the player says (B2535); A3145: only once checked
         _worldTheme = UiTheme.BuildWorld(style);
         _windowTheme = UiTheme.BuildWindowOnWorld(style);
         ApplyWorldTheme();

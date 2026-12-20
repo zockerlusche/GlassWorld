@@ -44,6 +44,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("patterns")]
         public System.Collections.Generic.ICollection<string> Patterns { get; set; } = new System.Collections.ObjectModel.Collection<string>();
 
+        /// <summary>
+        /// A3145 (GWTL #52769): a remark for whoever edits this category - why its lists stand as they do (not read by any check).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("note")]
+        public string? Note { get; set; } = default!;
+
     }
 
     /// <summary>

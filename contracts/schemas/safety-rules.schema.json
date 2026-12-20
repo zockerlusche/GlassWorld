@@ -146,6 +146,12 @@
             "minLength": 2,
             "maxLength": 200
           }
+        },
+        "note": {
+          "description": "A3145 (GWTL #52769): a remark for whoever edits this category - why its lists stand as they do (not read by any check).",
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 400
         }
       }
     }
