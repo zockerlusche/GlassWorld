@@ -7,6 +7,10 @@ Each release gets its own section (version and date); until then changes collect
 
 ## [Unreleased]
 
+### Removed
+
+- The AI service's own dream job (A3142, A3139 finding #52382): since A1584 dreams come from the night's look back (review/night) and nothing sends a dream job any more - dream.py, its handlers, the prompt dream/tell, its config and call log are gone; a dream job is answered 'not supported by this service version'. The contract keeps the kind for saves for now.
+
 ### Added
 
 - Crossing the water (A1393 PR2b, B9 R23, ADR-0010, GWTL #52317/#52318): no blueprint for a craft - a thing carries someone over the water when it has the properties `floats` and `carries`, which only an invention with the new base function `carry_on_water` grants. The action `sail` (no longer reserved, never an invention's purpose) is offered only where the core allows it (`content/world/crossing.json`): beside such a thing at the shore, in a life stage of the data (children never alone), in calm weather, with strength. The voyage sets out along the coast's normal; the nearest island whose map lies within the cone and the reach is reached at its map edge (a region comes into being only then, under the new land rule) and one lands on its nearest dry shore (event `landed`). No land - none that way, or no new land for so few - is `no_land_found` and a calm way back (`came_back`), and the direction is remembered for a while (weighed like a fruitless target); weather or strength turning on the way out is `turned_back` (R15: never harm). While on the water an inhabitant does nothing else; its needs go on. Hashed and saved (meta `voyages`) only while someone is on the water; goldens unchanged.

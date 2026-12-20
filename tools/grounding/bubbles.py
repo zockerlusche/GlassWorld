@@ -1,6 +1,6 @@
 """A3136 (B6 acceptance 16): do the bubbles of a run name only what the speaker may name?
 
-Reads the AI service's call logs of one run (decider, dialogue, dream; rolled parts too) and
+Reads the AI service's call logs of one run (decider, dialogue; rolled parts too) and
 counts,
 per kind of bubble, what was generated, what was shown and what the service left out and why. The
 service leaves out a sentence that names something outside vocabulary and knowledge (B2644, F5296=B:
@@ -193,22 +193,6 @@ def tally_dialogue(rows: Iterable[dict[str, Any]], recheck: Recheck) -> Tally:
     return tally
 
 
-def tally_dream(rows: Iterable[dict[str, Any]], recheck: Recheck) -> Tally:
-    tally = Tally()
-    for record in rows:
-        data = _raw(record)
-        if data is None or not data.get("text"):
-            continue
-        text = " ".join(str(data["text"]).split())
-        tally.generated += 1
-        if record.get("outcome") != "ok":
-            tally.left_other[str(record.get("outcome"))] += 1
-            continue
-        request = record.get("request") if isinstance(record.get("request"), dict) else None
-        _shown(tally, recheck, text, request, str(record.get("prompt_version") or ""))
-    return tally
-
-
 def _pct(value: float | None) -> str:
     return "-" if value is None else f"{value * 100:.1f} %"
 
@@ -262,7 +246,6 @@ def main(argv: list[str] | None = None) -> int:
     tallies = {
         "decider": tally_decider(records(args.logs, "decider"), recheck),
         "dialogue": tally_dialogue(records(args.logs, "dialogue"), recheck),
-        "dream": tally_dream(records(args.logs, "dream"), recheck),
     }
     if not any(t.generated for t in tallies.values()):
         print(f"BUBBLES_NONE no bubbles in {args.logs}")

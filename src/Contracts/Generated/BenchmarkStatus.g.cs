@@ -550,7 +550,7 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
-    /// What a generation job produces (B7 R1). Payload and result carry the part of the same name; a kind without a payload definition is not supported yet.
+    /// What a generation job produces (B7 R1). Payload and result carry the part of the same name; a kind without a payload definition is not supported yet. 'dream' is no longer sent since A1584 (A3142): the dream of the night comes from the look back (review result, night item field dream); the AI service answers a dream job 'not supported'. The kind stays for saves that still hold such a job.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public enum JobKind
