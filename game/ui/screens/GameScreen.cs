@@ -169,7 +169,8 @@ public partial class GameScreen : CanvasLayer
     private GwWindow? _card;
     private string? _cardId;
     private string? _lastCardId;
-    private double _sinceRefreshMs = double.MaxValue;
+    private RefreshGate? _refreshGate;
+    private long _settledTick = long.MinValue;
 
     /// <summary>Node name of a gift button in the help window (its text is filled in, so the UI tour finds it by name).</summary>
     public const string HelpGiveName = "HelpGive";
@@ -692,6 +693,7 @@ public partial class GameScreen : CanvasLayer
             {
                 _aiCards[answer.Key] = answer.Cards;
                 _helpShape = "-";
+                _refreshGate?.Force(); // the AI's suggestions come between ticks
             }
             else
             {
@@ -708,8 +710,14 @@ public partial class GameScreen : CanvasLayer
         }
 
         var events = _feed.NewEvents();
-        var rowsNow = _feed.Inhabitants();
-        _board.DismissWhere(m => ScreenModel.IsSettledQuestionHint(m, rowsNow));
+        var tick = _presenter.Host?.World.Tick ?? long.MinValue;
+        if (events.Count > 0 || tick != _settledTick)
+        {
+            // A3144 (B6 R18): a settled question's hint goes with a new core state, not looked for every frame.
+            _settledTick = tick;
+            var rowsNow = _feed.Inhabitants();
+            _board.DismissWhere(m => ScreenModel.IsSettledQuestionHint(m, rowsNow));
+        }
         if (events.Count > 0)
         {
             _log?.Add(events);
@@ -751,10 +759,11 @@ public partial class GameScreen : CanvasLayer
 
         UpdateNight(delta);
 
-        _sinceRefreshMs += delta * 1000;
-        if (_sinceRefreshMs >= _style.Tokens.Window.ListRefreshMs)
+        // A3144 (B6 R18): lists, clock, card and marks fill again only for something new (a tick, new events), at most
+        // once per window.list_refresh_ms; a change on the screen itself forces it.
+        _refreshGate ??= new RefreshGate(_style.Tokens.Window.ListRefreshMs);
+        if (_refreshGate.Due(delta * 1000, tick, events.Count > 0))
         {
-            _sinceRefreshMs = 0;
             var refreshed = FrameProbe.Begin();
             Refresh();
             FrameProbe.End(FrameProbe.Section.ScreenRefresh, refreshed);
@@ -776,7 +785,7 @@ public partial class GameScreen : CanvasLayer
             _chronicleDay = null;
             _helpShape = "-";
             _mailShape = "-";
-            _sinceRefreshMs = double.MaxValue;
+            _refreshGate?.Force();
         }
     }
 
@@ -1927,6 +1936,7 @@ public partial class GameScreen : CanvasLayer
                 var result = host.Decisions.Submit(WeatherWishes.Command(weather));
                 ShowHint(new ToastMessage(result.Accepted ? "msg.hint.weather_wished" : result.ReasonKey ?? "msg.command.unknown_weather", new Dictionary<string, string> { ["weather"] = Tr(VocabKeys.Weather(weather)) }, null));
                 _helpShape = "-";
+                _refreshGate?.Force();
             };
             row.AddChild(button);
         }
