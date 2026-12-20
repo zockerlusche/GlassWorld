@@ -875,6 +875,21 @@ public sealed class SimulationHost
             world.Add(digging);
         }
 
+        // A1393 PR2b (B9 R23): crossing the water; after the inhabitants, so the end of setting out and the first stretch fall in
+        // one tick. The core's rule holds for the routine, the decider's options and the doing alike.
+        Map.CrossingSystem? crossing = null;
+        if (content.Crossing is { } crossingData && map is not null)
+        {
+            var regionSize = content.WorldGen.Presets.TryGetValue(map.Island.PresetId, out var crossingPreset) ? crossingPreset.Neighbours.RegionGridCells : null;
+            crossing = new Map.CrossingSystem(crossingData, objects, types.HasProperty, map, inhabitants, () => weather?.Current, regionSize, world.Calendar.Settings.TicksPerHour);
+            inhabitants.Reported += crossing.Observe;
+            inhabitants.Aboard = crossing.Aboard;
+            inhabitants.Refusal = (_, who, action, thing, at) => crossing.Refusal(who, action, thing, at);
+            inhabitants.FruitlessKey = crossing.FruitlessKey;
+            decisions.ThingRefusal = (who, action, thing) => crossing.Refusal(who, action, thing, thing?.Position ?? who.Position);
+            world.Add(crossing);
+        }
+
         // B5-11 (R29/R30): rain wets, wet cools, the sun warms where no shade falls - islands only (weather and map).
         BodySystem? body = null;
         if (content.Body is { } bodyData && map is not null && weather is not null)
@@ -1162,6 +1177,7 @@ public sealed class SimulationHost
             Processes = processes,
             Fire = fire,
             Digging = digging,
+            Crossing = crossing,
             Aging = agingSystem,
             Activities = activities,
             Census = census,
@@ -1201,6 +1217,13 @@ public sealed class SimulationHost
 
         // The day mode (A1568, A1766): a logged command, so a replay holds and sends at the same ticks.
         decisions.RegisterCommand(Night.NightQueueSystem.DayModeCommand, CheckDayMode, (_, command) => nightQueue.NightOnly = command.Text == Night.NightQueueSystem.DayModeNightOnly);
+
+        // A1393 PR2b: reaching an island's map edge reaches the island (its region comes into being under the new land rule).
+        if (crossing is not null)
+        {
+            crossing.Reach = host.ReachRegion;
+        }
+
         return host;
     }
 
@@ -1556,6 +1579,9 @@ public sealed class SimulationHost
 
     /// <summary>Digging into the underground (A1578, B4b K5); null without the data or on a world without a map.</summary>
     public DiggingSystem? Digging { get; private init; }
+
+    /// <summary>A1393 PR2b (B9 R23): crossing the water; null without content/world/crossing.json or without a map.</summary>
+    public Map.CrossingSystem? Crossing { get; private init; }
 
     /// <summary>Burning things and the warmth around them (B2687 K3).</summary>
     public FireSystem Fire { get; private init; } = null!;

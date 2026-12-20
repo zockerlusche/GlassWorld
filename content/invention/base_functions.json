@@ -72,6 +72,14 @@
       "grants_properties": [
         "draws_air"
       ]
+    },
+    {
+      "id": "carry_on_water",
+      "description": "Floats on the water and carries someone on it.",
+      "grants_properties": [
+        "floats",
+        "carries"
+      ]
     }
   ]
 }

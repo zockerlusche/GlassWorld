@@ -151,6 +151,9 @@ public sealed class ContentSet
     /// <summary>A1578 (B4b K5): digging into the island's underground (content/world/digging.json), or null.</summary>
     public DiggingSettings? Digging { get; init; }
 
+    /// <summary>A1393 PR2b (B9 R23): crossing the water on a thing that floats and carries (content/world/crossing.json), or null.</summary>
+    public CrossingSettings? Crossing { get; init; }
+
     /// <summary>Rain, drying and sun on the body (B5-11, D1084); null = only the air is felt.</summary>
     public BodySettings? Body { get; init; }
 
@@ -405,6 +408,7 @@ public sealed class ContentSet
             Aging = aging,
             Death = LoadDeath(contentDirectory, vocabularies, aging),
             Pain = LoadPain(contentDirectory, vocabularies),
+            Crossing = LoadCrossing(contentDirectory, vocabularies),
             Digging = LoadDigging(contentDirectory, objects, vocabularies, worldGen.Presets.Values.SelectMany(p => p.Underground.SoilRules.Select(r => r.Soil).Append(p.Underground.FallbackSoil)).ToHashSet(StringComparer.Ordinal)),
             Durability = File.Exists(Path.Combine(contentDirectory, "durability", "settings.json"))
                 ? ContractSerializer.Deserialize<DurabilitySettings>(File.ReadAllText(Path.Combine(contentDirectory, "durability", "settings.json")))
@@ -1460,6 +1464,46 @@ public sealed class ContentSet
         vocabularies.TryGetValue(kind, out var vocabulary)
             ? vocabulary
             : throw new InvalidDataException($"Vocabulary '{kind}' is missing.");
+
+    /// <summary>A1393 PR2b: the crossing data, checked against the vocabularies; null without the file.</summary>
+    private static CrossingSettings? LoadCrossing(string contentDirectory, Dictionary<VocabularyKind, Vocabulary> vocabularies)
+    {
+        var path = Path.Combine(contentDirectory, "world", "crossing.json");
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var data = ContractSerializer.Deserialize<CrossingSettings>(File.ReadAllText(path));
+        var unknown = new List<string>();
+        void Check(VocabularyKind kind, IEnumerable<string> ids)
+        {
+            var known = Ids(vocabularies, kind);
+            unknown.AddRange(ids.Where(id => !known.Contains(id)).Select(id => $"{kind} '{id}'"));
+        }
+
+        Check(VocabularyKind.Action, [data.Action]);
+        Check(VocabularyKind.Property, data.CraftProperties);
+        Check(VocabularyKind.Life_stage, data.LifeStages);
+        Check(VocabularyKind.Weather, data.Weather);
+        Check(VocabularyKind.Need, data.Needs);
+        if (unknown.Count > 0)
+        {
+            throw new InvalidDataException($"Crossing names what the vocabulary does not have [{string.Join(", ", unknown)}].");
+        }
+
+        if (data.TurnBackBelow >= data.SetOutAbove)
+        {
+            throw new InvalidDataException("Crossing: turn_back_below must lie below set_out_above (one would turn back at once).");
+        }
+
+        if (Required(vocabularies, VocabularyKind.Action).Entries.Single(e => e.Id == data.Action).Target != VocabularyEntryTarget.Object)
+        {
+            throw new InvalidDataException($"Crossing: the action '{data.Action}' must take an object (the craft) as its target.");
+        }
+
+        return data;
+    }
 
     /// <summary>A1578: the digging data, checked against the catalog and the vocabularies; null without the file.</summary>
     private static DiggingSettings? LoadDigging(string contentDirectory, ObjectCatalog catalog, Dictionary<VocabularyKind, Vocabulary> vocabularies, HashSet<string> soils)

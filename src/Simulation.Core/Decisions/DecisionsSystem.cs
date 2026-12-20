@@ -268,6 +268,9 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>Whether the asker's life phase allows an action (B9 R1, data); null = every action.</summary>
     public Func<Inhabitant, string, bool>? ActionAllowed { get; set; }
 
+    /// <summary>A1393 PR2b (B9 R23): the core's refusal of an action on a thing for the asker (a reason, or null); null = none refused.</summary>
+    public Func<Inhabitant, string, WorldObject?, string?>? ThingRefusal { get; set; }
+
     /// <summary>A1391 PR2 (B9 R4): an inhabitant's family as it knows it (the family view); set by the host.</summary>
     public Func<string, IReadOnlyList<FamilyTie>>? FamilyOf { get; set; }
 
@@ -1731,6 +1734,13 @@ public sealed partial class DecisionsSystem : IWorldSystem
             // queued answer cannot chain sleeps while thirsty.
             // B9 R1: only what its life phase allows (data) - checked by the core, not the prompt.
             if (ActionAllowed?.Invoke(asker, action) == false)
+            {
+                continue;
+            }
+
+            // A1393 PR2b (B9 R23): nothing the core would refuse at the thing's place (a crossing only at the shore, in calm
+            // weather, with strength) - checked by the core, not the prompt.
+            if (ThingRefusal?.Invoke(asker, action, target) is not null)
             {
                 continue;
             }

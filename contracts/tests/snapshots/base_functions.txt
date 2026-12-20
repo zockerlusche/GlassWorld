@@ -34,3 +34,6 @@ enclose_fire | Keep heat in
 blow_air | Moves air by hand or by its shape.
 blow_air | Luft zuführen
 blow_air | Blow air
+carry_on_water | Floats on the water and carries someone on it.
+carry_on_water | Trägt auf dem Wasser
+carry_on_water | Carries on the water

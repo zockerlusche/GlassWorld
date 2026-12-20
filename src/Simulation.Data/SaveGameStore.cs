@@ -716,6 +716,12 @@ public static class SaveGameStore
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("dug", JsonSerializer.Serialize(s.Dug, Json)));
         }
 
+        // A1393 PR2b: who is on the water (only while someone is).
+        if (s.Voyages is not null)
+        {
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("voyages", JsonSerializer.Serialize(s.Voyages, Json)));
+        }
+
         if (s.Used is not null)
         {
             // A1576: things worn by use; no entry = none.
@@ -1128,6 +1134,7 @@ public static class SaveGameStore
             Creatures = meta.TryGetValue("creatures", out var creatures) ? JsonSerializer.Deserialize<Simulation.Nature.CreatureState>(creatures, Json) : null,
             Placed = meta.TryGetValue("placed", out var placed) ? JsonSerializer.Deserialize<List<Simulation.Objects.PlacedThing>>(placed, Json) : null,
             Dug = meta.TryGetValue("dug", out var dug) ? JsonSerializer.Deserialize<List<Simulation.Objects.DugCell>>(dug, Json) : null,
+            Voyages = meta.TryGetValue("voyages", out var voyages) ? JsonSerializer.Deserialize<List<Simulation.Map.Voyage>>(voyages, Json) : null,
             Used = meta.TryGetValue("used", out var used) ? JsonSerializer.Deserialize<List<Simulation.Objects.UsedThing>>(used, Json) : null,
             Wet = meta.TryGetValue("wet", out var wet) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.WetInhabitant>>(wet, Json) : null,
             Stores = meta.TryGetValue("stores", out var stores) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.StoredBody>>(stores, Json) : null,

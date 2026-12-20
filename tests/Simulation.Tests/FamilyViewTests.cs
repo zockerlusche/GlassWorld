@@ -37,11 +37,16 @@ public sealed class FamilyViewTests
     {
         // R26: no word in the contract the core cannot carry out - an action is offered only once a step gives it a timing.
         var actions = Content.Value.Vocabularies[VocabularyKind.Action].Entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
-        string[] family = ["court", "sail"];
+        string[] family = ["court"];
         Assert.All(family, a => Assert.Contains(a, actions));
         Assert.DoesNotContain(Content.Value.Actions.OfferedActions, a => family.Contains(a));
         Assert.All(family, a => Assert.True(Content.Value.Vocabularies[VocabularyKind.Action].Entries.Single(e => e.Id == a).Reserved == true));
         Assert.DoesNotContain(family, a => Content.Value.Inventions.Actions.Contains(a));
+
+        // A1393 PR2b (B9 R23): crossing the water exists now (offered at the shore beside a craft), but nothing is made for it - the
+        // craft comes from its base function (carry_on_water), never from the purpose.
+        Assert.Contains("sail", Content.Value.Actions.OfferedActions);
+        Assert.DoesNotContain("sail", (IEnumerable<string>)Content.Value.Inventions.Actions);
 
         // A1390 PR2/PR3: proposing, parting and wishing for a child exist now (offered by the family rules), but never as an
         // invention's purpose.

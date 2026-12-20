@@ -20,7 +20,8 @@ SNAPSHOT = Path(__file__).resolve().parent / "snapshots" / "base_functions.txt"
 
 # A function may name the world thing it works with (not what it is made of): heat_source holds a
 # fire (reviewed in #403). Every exception is listed here with its reason.
-WORKS_WITH: dict[str, set[str]] = {"heat_source": {"fire"}}
+# carry_on_water goes on the water (A1393 PR2b, B9 R23).
+WORKS_WITH: dict[str, set[str]] = {"heat_source": {"fire"}, "carry_on_water": {"water", "wasser"}}
 
 
 def _load(relative: str) -> Any:
