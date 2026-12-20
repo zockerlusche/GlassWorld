@@ -157,7 +157,7 @@
       "reason": "'Hause' (zu Hause, at home) in the grounding check's general words - not rendered (A1818, B3065: moved with the active version)"
     },
     {
-      "path": "prompts/decider/decide.v23.toml",
+      "path": "prompts/decider/decide.v24.toml",
       "word": "haus",
       "status": "ok",
       "owner": "GW2",
@@ -178,7 +178,7 @@
       "reason": "as above"
     },
     {
-      "path": "prompts/dialogue/talk.v5.toml",
+      "path": "prompts/dialogue/talk.v6.toml",
       "word": "haus",
       "status": "ok",
       "owner": "GW2",

@@ -34,6 +34,98 @@
         "minLength": 1,
         "maxLength": 40
       }
+    },
+    "abstract": {
+      "description": "A3140: directions and abstract words (no things) a prompt adds with grounding.abstract_words.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "de": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "en": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        }
+      }
+    },
+    "verbal_nouns": {
+      "description": "A3140: a verb used as a noun after one of 'after', ending in one of 'endings', names no thing (grounding.verbal_nouns).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "de": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "after",
+            "endings"
+          ],
+          "properties": {
+            "after": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "minItems": 1
+            },
+            "endings": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "minItems": 1
+            }
+          }
+        },
+        "en": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "after",
+            "endings"
+          ],
+          "properties": {
+            "after": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "minItems": 1
+            },
+            "endings": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "minItems": 1
+            }
+          }
+        }
+      }
     }
   }
 }
