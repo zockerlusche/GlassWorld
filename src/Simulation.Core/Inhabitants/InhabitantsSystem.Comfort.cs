@@ -32,6 +32,9 @@ public sealed partial class InhabitantsSystem
     /// </summary>
     public Func<Inhabitant, string, bool>? Feels { get; set; }
 
+    /// <summary>A3158: whether an inhabitant expects a child born soon itself (family retreat_hours); set by the host, null: none.</summary>
+    public Func<Inhabitant, bool>? ExpectsSoon { get; set; }
+
     /// <summary>A1690 (B5 R48): how a resting place is rated (body data rest_place); null = places are not rated.</summary>
     public Contracts.BodyRestPlace? RestPlace { get; set; }
 

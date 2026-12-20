@@ -2887,6 +2887,10 @@
       "text": "{inhabitant} found old signs: {target}."
     },
     {
+      "key": "vocab.event.retreated",
+      "text": "Retreated"
+    },
+    {
       "key": "vocab.event.born",
       "text": "Born"
     },

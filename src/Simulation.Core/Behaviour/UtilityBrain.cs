@@ -281,6 +281,12 @@ public sealed class UtilityBrain
         public Func<Inhabitant, string, bool>? Feels { get; set; }
 
         /// <summary>
+        /// A3158: whether the inhabitant itself expects a child born soon (family retreat_hours), for considerations with
+        /// <c>when_expecting</c>; null = nobody does, so such considerations are not offered. Set by the caller.
+        /// </summary>
+        public Func<Inhabitant, bool>? ExpectsSoon { get; set; }
+
+        /// <summary>
         /// B3057 (A2812): a factor on searching further away for a need (inhabitant id, need), 0..1 and never 0 by its
         /// data - frequent help from the player makes the own search for the same thing weaker. Null = 1.
         /// </summary>
@@ -417,6 +423,12 @@ public sealed class UtilityBrain
         {
             // K4 (review GW1 #436): only while the inhabitant feels the data's sensation (put on only when too cold).
             if (c.WhenFelt is { } felt && scratch.Feels?.Invoke(inhabitant, felt) != true)
+            {
+                continue;
+            }
+
+            // A3158 (B9 R28): only while it expects a child soon itself (it was told so) - a possibility, never a script.
+            if (c.WhenExpecting == true && scratch.ExpectsSoon?.Invoke(inhabitant) != true)
             {
                 continue;
             }

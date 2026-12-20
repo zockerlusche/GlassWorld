@@ -99,6 +99,12 @@ class FamilyChild(BaseModel):
         ge=0.1,
         le=10.0,
     )
+    retreat_hours: int | None = Field(
+        None,
+        description='A3158 (B9 R28): the hours before a birth in which the two expecting it may retreat to a shelter (routine lines with when_expecting) and the event retreated is reported when one of them ends an action at a shelter. Omitted = none.',
+        ge=1,
+        le=72,
+    )
 
 
 class FamilyPartnership(BaseModel):

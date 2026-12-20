@@ -2576,6 +2576,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         // looked for (UtilityBrain.Compare is the order a sorted list would have), and a rule is asked only
         // about an option that would be the best so far.
         _scoring.Feels = Feels;
+        _scoring.ExpectsSoon = ExpectsSoon; // A3158
         _scoring.SearchFactor = SearchFactor;
         _scoring.HasToPass ??= (teller, listener, action) => Knowledge is { } known && PassableBelief(known, teller, listener, action) is not null; // A1391 PR5
         _scoring.TypeOfThing ??= id => _objects.TryGet(id, out var thing) ? thing.TypeId : null; // A3156
