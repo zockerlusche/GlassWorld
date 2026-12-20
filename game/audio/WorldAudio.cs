@@ -1,5 +1,6 @@
 using System.Reflection;
 using GlassWorld.Contracts;
+using GlassWorld.Game.World;
 using GlassWorld.Presentation.Audio;
 using GlassWorld.Presentation.World;
 using GlassWorld.Simulation;
@@ -188,6 +189,14 @@ public partial class WorldAudio : Node3D
     }
 
     public override void _Process(double delta)
+    {
+        var begun = FrameProbe.Begin();
+        FrameWork(delta);
+        FrameProbe.End(FrameProbe.Section.Audio, begun);
+    }
+
+    /// <summary>A3144: the work of <see cref="_Process"/>, timed in the benchmark's profile (<see cref="FrameProbe"/>).</summary>
+    private void FrameWork(double delta)
     {
         if (_silenced || _feed is null || _director is null || _mixer is null)
         {

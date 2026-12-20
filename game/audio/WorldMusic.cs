@@ -1,5 +1,6 @@
 using System.Reflection;
 using GlassWorld.Contracts;
+using GlassWorld.Game.World;
 using GlassWorld.Presentation.Audio;
 using GlassWorld.Simulation;
 using Godot;
@@ -66,6 +67,14 @@ public partial class WorldMusic : Node
     public string? WantedMood => _host is null || _director is null ? null : _director.MoodAt(_host.World.Calendar.At(_host.World.Tick), DefaultEpoch);
 
     public override void _Process(double delta)
+    {
+        var begun = FrameProbe.Begin();
+        FrameWork(delta);
+        FrameProbe.End(FrameProbe.Section.Audio, begun);
+    }
+
+    /// <summary>A3144: the work of <see cref="_Process"/>, timed in the benchmark's profile (<see cref="FrameProbe"/>).</summary>
+    private void FrameWork(double delta)
     {
         if (_director is null || _settings is null || WantedMood is not { } wanted)
         {
