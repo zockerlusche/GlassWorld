@@ -26,6 +26,7 @@
     { "action": "propose_partnership", "destination": "here", "duration_minutes": 5, "reach_m": 2 },
     { "action": "end_partnership", "destination": "here", "duration_minutes": 5, "reach_m": 2 },
     { "action": "care", "destination": "here", "duration_minutes": 10, "reach_m": 1.5 },
+    { "action": "give", "destination": "here", "duration_minutes": 2, "reach_m": 1.5, "gives": { "receive_stages": ["toddler", "child", "youth", "adult", "elder"] } },
     { "action": "wake", "destination": "here", "duration_minutes": 5, "reach_m": 1.5 },
     { "action": "cover", "destination": "here", "duration_minutes": 10, "reach_m": 1.5 },
     { "action": "bury", "destination": "here", "duration_minutes": 60, "reach_m": 1.5 },
@@ -170,6 +171,9 @@
       { "kind": "need", "id": "thirst", "delta": 0.3, "listener_only": true },
       { "kind": "need", "id": "warmth", "delta": 0.1, "listener_only": true },
       { "kind": "need", "id": "cleanliness", "delta": 0.1, "listener_only": true },
+      { "kind": "mood", "id": "joy", "delta": 0.02, "listener_share": 1 }
+    ] },
+    { "action": "give", "requires_property": null, "consumes_target": false, "effects": [
       { "kind": "mood", "id": "joy", "delta": 0.02, "listener_share": 1 }
     ] },
     { "action": "talk_to", "requires_property": null, "consumes_target": false, "effects": [

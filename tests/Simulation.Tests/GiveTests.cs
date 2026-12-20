@@ -1,0 +1,289 @@
+using GlassWorld.Contracts;
+using GlassWorld.Contracts.Validation;
+using GlassWorld.Simulation.Content;
+using GlassWorld.Simulation.Data;
+using GlassWorld.Simulation.Decisions;
+using GlassWorld.Simulation.Inhabitants;
+using GlassWorld.Simulation.Objects;
+using GlassWorld.Simulation.State;
+
+namespace GlassWorld.Simulation.Tests;
+
+/// <summary>
+/// A3148 (D4566, GWTL #52677): giving - an inhabitant hands a thing from its hand (or its held container) to someone near and
+/// awake; it goes into the receiver's free hand, else into the container it holds while there is room. The receiver does not decide
+/// again; joy and the relationship come only from the data. The thing is the option's partner, so which one, to whom, is the giver's
+/// own choice; the routine has no line for it yet (measured: routine alone, 10 days).
+/// </summary>
+public sealed class GiveTests(ITestOutputHelper output)
+{
+    private const string Give = "give";
+    private static readonly string ContentDirectory = Path.Combine(TestData.Root, "content");
+    private static readonly Lazy<ContentSet> Content = new(() => ContentSet.Load(ContentDirectory));
+
+    [Fact]
+    public void AThingInTheHandGoesIntoTheReceiversFreeHandWithJoyAndBondFromTheData()
+    {
+        var (host, a, b) = Pair();
+        var events = Events(host);
+        var apple = Take(host, a, "apple");
+        var joy = b.Moods["joy"];
+        var affection = b.Relationships.Get(a.Id, default).Affection;
+
+        Do(host, a, b, apple.Id);
+
+        Assert.Null(a.Held);
+        Assert.Equal(apple.Id, b.Held);
+        Assert.Equal(b.Id, host.Objects.HeldBy(apple.Id));
+        var given = Assert.Single(events, e => e.Kind == InhabitantsSystem.Given);
+        Assert.Equal((a.Id, b.Id, apple.Id, "apple"), (given.InhabitantId, given.TargetId!, given.Detail!, given.TargetType!));
+        Assert.True(b.Moods["joy"] > joy);
+        Assert.True(b.Relationships.Get(a.Id, default).Affection > affection);
+
+        // It is the receiver's now: it may put it down whenever it likes.
+        b.Activity = new Activity("drop", apple.Id, b.Position, null);
+        for (var i = 0; i < 200 && b.Held is not null; i++)
+        {
+            host.World.Step();
+        }
+
+        Assert.Null(b.Held);
+    }
+
+    [Fact]
+    public void IntoTheReceiversContainerWhileThereIsRoomElseNothingMoves()
+    {
+        var (host, a, b) = Pair();
+        var apple = Take(host, a, "apple");
+        var shell = Take(host, b, "shell");
+        Do(host, a, b, apple.Id);
+        Assert.Equal(shell.Id, b.Held);
+        Assert.Equal([apple.Id], b.Carried);
+
+        // A hand full with no container: cancelled, nothing changes hands.
+        var (host2, c, d) = Pair();
+        var events = Events(host2);
+        var pear = Take(host2, c, "apple");
+        var stone = Take(host2, d, "flint");
+        Do(host2, c, d, pear.Id);
+        Assert.Equal(pear.Id, c.Held);
+        Assert.Equal(stone.Id, d.Held);
+        Assert.Contains(events, e => e.Kind == InhabitantsSystem.ActionCancelled && e.Action == Give && e.Detail == InhabitantsSystem.HandsFull);
+    }
+
+    [Fact]
+    public void AContainerIsGivenWithWhatIsInItAndAThingFromItAlone()
+    {
+        var (host, a, b) = Pair();
+        var shell = Take(host, a, "shell");
+        var apple = host.Objects.Spawn("apple", a.Position);
+        var berry = host.Objects.Spawn("apple", a.Position);
+        DoAction(host, a, "pick_up", apple.Id);
+        DoAction(host, a, "pick_up", berry.Id);
+
+        Do(host, a, b, berry.Id); // one thing from the container
+        Assert.Equal([apple.Id], a.Carried);
+        Assert.Equal(berry.Id, b.Held);
+
+        var (host2, c, d) = Pair();
+        var basket = Take(host2, c, "shell");
+        var fruit = host2.Objects.Spawn("apple", c.Position);
+        DoAction(host2, c, "pick_up", fruit.Id);
+        Do(host2, c, d, basket.Id); // the container with what is in it
+        Assert.Null(c.Held);
+        Assert.Empty(c.Carried);
+        Assert.Equal(basket.Id, d.Held);
+        Assert.Equal([fruit.Id], d.Carried);
+        Assert.Equal(d.Id, host2.Objects.HeldBy(fruit.Id));
+    }
+
+    [Fact]
+    public void NobodyHandsAThingToASleeperOrABaby()
+    {
+        var (host, a, b) = Pair();
+        var apple = Take(host, a, "apple");
+        b.Activity = new Activity(Content.Value.InhabitantModel.Togetherness!.SleepAction, null, b.Position, 100_000);
+        Assert.Equal(InhabitantsSystem.ReceiverAsleep, host.Inhabitants.GiveRefusal(Give, a, b, apple.Id));
+        b.Activity = new Activity("idle", null, b.Position, 100_000_000);
+        b.LifeStage = "baby";
+        Assert.Equal(InhabitantsSystem.ReceiverStage, host.Inhabitants.GiveRefusal(Give, a, b, apple.Id));
+        b.LifeStage = "toddler";
+        Assert.Null(host.Inhabitants.GiveRefusal(Give, a, b, apple.Id));
+        Assert.Equal(InhabitantsSystem.NotInHand, host.Inhabitants.GiveRefusal(Give, a, b, "obj-999999"));
+    }
+
+    [Fact]
+    public void TheDeciderIsOfferedGivePerThingAndPersonWithTheThingAsPartner()
+    {
+        var port = new HoldingPort();
+        var (host, a, b) = Pair(port);
+        var shell = Take(host, a, "shell");
+        var apple = host.Objects.Spawn("apple", a.Position);
+        DoAction(host, a, "pick_up", apple.Id);
+        a.OwnPlace = a.Position; // at its own place nothing is put away meanwhile (A2396), so the hand stays full
+        a.Activity = null;
+
+        var before = port.Held.Count;
+        host.Decisions.Submit(new PlayerCommand(DecisionsSystem.InhabitantClicked, a.Id));
+        DecisionRequest? request = null;
+        for (var i = 0; i < 200 && request is null; i++)
+        {
+            host.World.Step();
+            request = port.Held.Skip(before).FirstOrDefault(r => r.Inhabitant.Id == a.Id);
+        }
+
+        Assert.NotNull(request);
+        var gives = request!.Options.Where(o => o.Action == Give).ToList();
+        Assert.Equal([(b.Id, shell.Id), (b.Id, apple.Id)], gives.Select(o => (o.Target!, o.Partners.Single())).OrderBy(g => g.Item2 == shell.Id ? 0 : 1));
+
+        // The answer is carried out: the thing chosen goes to the one chosen.
+        var option = gives.Single(o => o.Partners.Single() == apple.Id);
+        var events = Events(host);
+        port.Answer(request, option);
+        for (var i = 0; i < 2000 && b.Held is null; i++)
+        {
+            host.World.Step();
+        }
+
+        Assert.True(apple.Id == b.Held, string.Join(" | ", events.Where(e => e.InhabitantId == a.Id).Take(12).Select(e => $"{e.Tick} {e.Kind} {e.Action} {e.TargetId} {e.Detail}")));
+        Assert.Equal(shell.Id, a.Held);
+        Assert.Empty(a.Carried);
+    }
+
+    [Fact]
+    public void WhatWasGivenSurvivesSavingAndLoadingWithTheSameHash()
+    {
+        var (host, a, b) = Pair();
+        var apple = Take(host, a, "apple");
+        Do(host, a, b, apple.Id);
+        var path = Path.Combine(Path.GetTempPath(), "gw-give-" + Guid.NewGuid().ToString("N") + ".sqlite");
+        try
+        {
+            SaveGameStore.Save(path, StateCodec.Capture(host));
+            var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
+            var loaded = StateCodec.Restore(new SimulationHostFactory(ContentSet.Load(ContentDirectory), settings, new MockDecisionPort(), "de"), SaveGameStore.Load(path));
+            loaded.ResendPendingAfterLoad(); // every loader does (GWTL #50680)
+            Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+            Assert.Equal(apple.Id, loaded.Inhabitants.Get(b.Id).Held);
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + ".sha256");
+        }
+    }
+
+    [Fact]
+    public void RoutineAloneGivesNothingInTenDays()
+    {
+        // GWTL #52677: a measurement before a routine line is proposed (expected 0: the routine has no line for give); slow, so it
+        // runs with GW_MEASURE_GIVE=1. Gives the decider chose (request id) are counted apart.
+        if (Environment.GetEnvironmentVariable("GW_MEASURE_GIVE") != "1")
+        {
+            return;
+        }
+
+        foreach (var (seed, inhabitants) in new (ulong, int)[] { (7, 8), (7, 4), (8, 4), (9, 4) })
+        {
+            var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, seed, new MockDecisionPort(), "de", "start_island", inhabitants: inhabitants);
+            var finished = new List<WorldEvent>();
+            host.Inhabitants.Reported += e => finished.AddRange(e.Kind == InhabitantsSystem.ActionFinished && e.Action == Give ? [e] : []);
+            host.World.Run(host.World.Calendar.TicksPerDay * 10);
+            var routine = finished.Count(e => e.RequestId is null);
+            output.WriteLine($"seed {seed}, {inhabitants} inhabitants: routine {routine} gives, decider {finished.Count - routine}");
+            Assert.Equal(0, routine);
+        }
+    }
+
+    private static void Do(SimulationHost host, Inhabitant giver, Inhabitant receiver, string thingId)
+    {
+        giver.Activity = new Activity(Give, receiver.Id, receiver.Position, null, Partners: [thingId]);
+        for (var i = 0; i < 400 && giver.Activity is { Action: Give }; i++)
+        {
+            host.World.Step();
+        }
+
+        Busy(giver);
+    }
+
+    private static void DoAction(SimulationHost host, Inhabitant who, string action, string targetId)
+    {
+        Assert.True(host.Objects.TryGet(targetId, out var target));
+        who.Activity = new Activity(action, targetId, target.Position, null);
+        for (var i = 0; i < 400 && who.Activity is { } doing && doing.Action == action; i++)
+        {
+            host.World.Step();
+        }
+
+        Busy(who);
+    }
+
+    private static WorldObject Take(SimulationHost host, Inhabitant who, string typeId)
+    {
+        var thing = host.Objects.Spawn(typeId, who.Position);
+        DoAction(host, who, "pick_up", thing.Id);
+        Assert.Equal(thing.Id, who.Held);
+        return thing;
+    }
+
+    private static List<WorldEvent> Events(SimulationHost host)
+    {
+        var events = new List<WorldEvent>();
+        host.Inhabitants.Reported += events.Add;
+        return events;
+    }
+
+    private static void Busy(Inhabitant who) => who.Activity = new Activity("idle", null, who.Position, 100_000_000);
+
+    // Two adults 1 m apart who know each other.
+    private static (SimulationHost Host, Inhabitant A, Inhabitant B) Pair(IDecisionPort? port = null)
+    {
+        var host = SimulationHost.CreateEmpty(ContentDirectory, 43, port ?? new MockDecisionPort(), "de");
+        var model = Content.Value.InhabitantModel;
+        Inhabitant Person(string id, double x)
+        {
+            var who = new Inhabitant(id, "female", 1, new Position(x, 0), model.Needs.ToDictionary(n => n.Id, _ => 1.0, StringComparer.Ordinal),
+                model.Moods.ToDictionary(m => m.Id, m => m.Baseline, StringComparer.Ordinal),
+                model.Start.Traits.ToDictionary(t => t.Id, t => (t.Min + t.Max) / 2, StringComparer.Ordinal), model.WillToLive.Start);
+            host.Inhabitants.Add(who);
+            Busy(who);
+            return who;
+        }
+
+        var a = Person("inh-000001", 0);
+        var b = Person("inh-000002", 1);
+        a.Met.Add(b.Id);
+        b.Met.Add(a.Id);
+        a.Relationships.Set(b.Id, new Relation(0.5, 0.5, 0.5));
+        b.Relationships.Set(a.Id, new Relation(0.5, 0.5, 0.5));
+        return (host, a, b);
+    }
+
+    /// <summary>Holds every request unanswered until the test answers one of them.</summary>
+    private sealed class HoldingPort : IDecisionPort
+    {
+        private readonly Queue<PortMessage> _ready = new();
+
+        public List<DecisionRequest> Held { get; } = [];
+
+        public void Answer(DecisionRequest request, Option option) =>
+            _ready.Enqueue(new PortMessage(request.RequestId, ContractSerializer.Serialize(new DecisionResponse
+            {
+                ContractVersion = ContractInfo.Version,
+                RequestId = request.RequestId,
+                Tick = request.Tick,
+                OptionId = option.OptionId,
+                Rationale = "x",
+                Meta = new ResponseMeta { Source = ResponseMetaSource.Mock, Model = "mock", LatencyMs = 0, Attempts = 1 },
+            }), false));
+
+        public void Send(string requestId, string requestJson) => Held.Add(ContractSerializer.Deserialize<DecisionRequest>(requestJson));
+
+        public IReadOnlyList<PortMessage> Receive(long tick)
+        {
+            var messages = _ready.ToList();
+            _ready.Clear();
+            return messages;
+        }
+    }
+}

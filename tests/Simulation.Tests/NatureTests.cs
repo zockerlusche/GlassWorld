@@ -228,6 +228,7 @@ public sealed class NatureTests
             }
 
             var old = StateCodec.Restore(factory, SaveGameStore.Load(path));
+            old.ResendPendingAfterLoad(); // every loader does (GWTL #50680): a question out at the save goes out again (A3148: one is now)
             Assert.Equal(host.World.StateHash(), old.World.StateHash());
             host.World.Run(120);
             old.World.Run(120);

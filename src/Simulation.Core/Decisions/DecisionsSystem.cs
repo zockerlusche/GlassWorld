@@ -1809,6 +1809,27 @@ public sealed partial class DecisionsSystem : IWorldSystem
                     // An action at the frontier (B2-6 R14) only while unseen land can be reached on foot.
                     (isIntended ? first : raw).Add((action, null, null));
                     break;
+                case VocabularyEntryTarget.Inhabitant when _actions.Timing(action).Gives:
+                    // A3148: handing a thing over - one option per awake person in sight and thing in the asker's own hand (the held
+                    // one, then what is in its held container), each only while the core's check lets it through. Which one, to whom,
+                    // or not at all, is the asker's choice.
+                    foreach (var receiver in others.Where(o => !_inhabitants.IsAsleep(o)).Take(Knowledge?.RequestMaxInhabitants ?? MaxAnimals))
+                    {
+                        if (Rests(asker, action, receiver.Id, tick))
+                        {
+                            continue;
+                        }
+
+                        foreach (var thing in (asker.Held is { } held ? asker.Carried.Prepend(held) : asker.Carried).ToList())
+                        {
+                            if (_inhabitants.GiveRefusal(action, asker, receiver, thing) is null)
+                            {
+                                (isIntended ? first : raw).Add((action, receiver.Id, thing));
+                            }
+                        }
+                    }
+
+                    break;
                 case VocabularyEntryTarget.Inhabitant when Knowledge is { } knowledge:
                     // Passing on knowledge (B4a R4): offered towards someone in sight when the asker knows
                     // something this action carries and the other has not experienced it. The naming action
@@ -2547,7 +2568,8 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 return;
             }
         }
-        else if (question.Kind != BuildStuck && resolved?.Inhabitant is { } listener && (Knowledge is not { } knowledge || !InhabitantsSystem.HasPurpose(knowledge, inhabitant, listener, action)))
+        else if (question.Kind != BuildStuck && resolved?.Inhabitant is { } listener && !_actions.Timing(action).Gives
+            && (Knowledge is not { } knowledge || !InhabitantsSystem.HasPurpose(knowledge, inhabitant, listener, action)))
         {
             // Between offer and answer the listener may have learned it themselves (or the asker the name):
             // no walk over for nothing.

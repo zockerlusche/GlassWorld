@@ -81,6 +81,7 @@
       { "action": "approach", "actor": { "affection": 0.01, "trust": 0.0, "respect": 0.0 }, "listener": { "affection": 0.0, "trust": 0.01, "respect": 0.0 } },
       { "action": "talk_to", "actor": { "affection": 0.03, "trust": 0.02, "respect": 0.01 }, "listener": { "affection": 0.03, "trust": 0.02, "respect": 0.01 } },
       { "action": "care", "actor": { "affection": 0.03, "trust": 0.01, "respect": 0.0 }, "listener": { "affection": 0.03, "trust": 0.03, "respect": 0.0 } },
+      { "action": "give", "actor": { "affection": 0.03, "trust": 0.01, "respect": 0.0 }, "listener": { "affection": 0.03, "trust": 0.03, "respect": 0.0 } },
       { "action": "introduce", "actor": { "affection": 0.04, "trust": 0.03, "respect": 0.01 }, "listener": { "affection": 0.04, "trust": 0.03, "respect": 0.01 } },
       { "action": "warn", "actor": { "affection": 0.01, "trust": 0.0, "respect": 0.0 }, "listener": { "affection": 0.02, "trust": 0.0, "respect": 0.02 } },
       { "action": "show", "actor": { "affection": 0.01, "trust": 0.0, "respect": 0.0 }, "listener": { "affection": 0.02, "trust": 0.0, "respect": 0.03 } },

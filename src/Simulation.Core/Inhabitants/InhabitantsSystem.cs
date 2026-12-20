@@ -156,6 +156,21 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <summary>A3146: an inhabitant scooped a portion at a source into the container it holds (target = the portion, detail = the source).</summary>
     public const string Scooped = "scooped";
 
+    /// <summary>A3148: an inhabitant handed a thing to someone (inhabitant = giver, target = receiver, detail = the thing).</summary>
+    public const string Given = "given";
+
+    /// <summary>A3148, detail of a cancelled give: the thing is no longer in the giver's hand or held container.</summary>
+    public const string NotInHand = "not_in_hand";
+
+    /// <summary>A3148, detail of a cancelled give: the receiver sleeps.</summary>
+    public const string ReceiverAsleep = "receiver_asleep";
+
+    /// <summary>A3148, detail of a cancelled give: the receiver's life stage takes nothing handed (the data's receive_stages).</summary>
+    public const string ReceiverStage = "receiver_stage";
+
+    /// <summary>A3148, detail of a cancelled give: the receiver has no free hand and no room in a held container for it.</summary>
+    public const string HandsFull = "hands_full";
+
     /// <summary>A3146: what a held container can do (the data's), set by the host; null = a hand holds one thing, as before.</summary>
     public ContainerRules? Containers { get; set; }
 
@@ -930,6 +945,76 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         return Containers is { } rules && _objects.TryGet(inhabitant.Held, out var container) && rules.IsContainer(container.TypeId)
             && inhabitant.Carried.Count < rules.Capacity
             && (rules.PortionFrom(target.TypeId, container.TypeId) is not null || rules.Small(target.TypeId));
+    }
+
+    /// <summary>
+    /// A3148: why a giving action cannot hand <paramref name="thingId"/> from <paramref name="giver"/> to <paramref name="receiver"/> now, or
+    /// null when it can - the thing in the giver's hand (or held container), the receiver awake and of a life stage of the data, with a
+    /// free hand or room for it in the container it holds (a container with things in it only into a free hand). Reach is the walk's.
+    /// </summary>
+    public string? GiveRefusal(string action, Inhabitant giver, Inhabitant receiver, string thingId)
+    {
+        ArgumentNullException.ThrowIfNull(giver);
+        ArgumentNullException.ThrowIfNull(receiver);
+        if (giver.Id == receiver.Id || !(giver.Held == thingId || giver.Carried.Contains(thingId)) || !_objects.TryGet(thingId, out var thing))
+        {
+            return NotInHand;
+        }
+
+        if (IsAsleep(receiver))
+        {
+            return ReceiverAsleep;
+        }
+
+        if (receiver.LifeStage is { } stage && _actions.Timing(action).GiveStages is { } stages && !stages.Contains(stage, StringComparer.Ordinal))
+        {
+            return ReceiverStage;
+        }
+
+        if (receiver.Held is null)
+        {
+            return null;
+        }
+
+        var full = giver.Held == thingId && giver.Carried.Count > 0;
+        return !full && Containers is { } rules && _objects.TryGet(receiver.Held, out var container) && rules.IsContainer(container.TypeId)
+            && receiver.Carried.Count < rules.Capacity && rules.Small(thing.TypeId) && !rules.IsSource(thing.TypeId) ? null : HandsFull;
+    }
+
+    // A3148: the thing goes from the giver's hand (or held container, with what is in it when it is the container) to the receiver's
+    // free hand or into the container it holds; checked before with GiveRefusal.
+    private void Hand(World world, Inhabitant giver, Inhabitant receiver, string action, string thingId)
+    {
+        List<string> along = [];
+        if (giver.Held == thingId)
+        {
+            giver.Held = null;
+            along.AddRange(giver.Carried);
+            giver.Carried.Clear();
+        }
+        else
+        {
+            giver.Carried.Remove(thingId);
+        }
+
+        if (receiver.Held is null)
+        {
+            receiver.Held = thingId;
+            receiver.Carried.AddRange(along);
+        }
+        else
+        {
+            receiver.Carried.Add(thingId);
+        }
+
+        foreach (var id in along.Prepend(thingId))
+        {
+            _objects.SetHeld(id, receiver.Id);
+            _objects.Move(id, receiver.Position);
+        }
+
+        _objects.TryGet(thingId, out var thing);
+        Report(new WorldEvent(Given, world.Tick, giver.Id, action, receiver.Id) { Detail = thingId, TargetType = thing?.TypeId });
     }
 
     /// <summary>A3146: whether the putting-down action may take this thing - the held one, or one in the held container.</summary>
@@ -1888,7 +1973,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 return;
             }
 
-            if (!PartnersReady(activity, target))
+            if (!_actions.Timing(activity.Action).Gives && !PartnersReady(activity, target))
             {
                 // B2687: the rule checker at the start - the partner thing must still lie within reach.
                 Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = PartnerGone });
@@ -2055,7 +2140,17 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             return;
         }
 
-        if (!PartnersReady(activity, target))
+        // A3148: handing over - the core's check again at the end (the thing still in the hand, the receiver awake, room for it).
+        var given = timingNow.Gives && listener is not null && activity.Partners is [var handed] ? handed : null;
+        if (timingNow.Gives && (listener is null || given is null || GiveRefusal(activity.Action, inhabitant, listener, given) is not null))
+        {
+            var why = listener is not null && given is not null ? GiveRefusal(activity.Action, inhabitant, listener, given) : NotInHand;
+            Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = why });
+            inhabitant.Activity = null;
+            return;
+        }
+
+        if (!timingNow.Gives && !PartnersReady(activity, target))
         {
             // B2687: and again at the end - someone may have taken or eaten the partner meanwhile; then
             // nothing is used up and nothing comes of it.
@@ -2087,6 +2182,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         {
             done(world, inhabitant.Id, activity.Action, target);
         }
+        if (listener is not null && given is not null)
+        {
+            Hand(world, inhabitant, listener, activity.Action, given);
+            effect = true;
+        }
+
         if (listener is not null)
         {
             Share(listener, activity.Action);
@@ -2222,7 +2323,11 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// Whether a step from <paramref name="from"/> to <paramref name="to"/> stays on walkable ground - and, A1502 (B2611),
     /// does not end inside a trunk or a rock (making room by the rock niche put one into the rock).
     /// </summary>
-    private bool Walkable(Position from, Position to) => Routes is null || (Routes.Connected(from, to) && Routes.KeepsOut(from, to));
+    // A3148: a short step (keeping apart, giving way, stepping aside) never ends on a cell nobody can stand on when it starts on one
+    // that can be stood on - Connected lets an obstacle cell at the edge of an area through (A2414), and a push there left the one
+    // pushed on a rock (IslandWalkTests, seed 7, beside a rock niche someone else used).
+    private bool Walkable(Position from, Position to) =>
+        Routes is null || (Routes.Connected(from, to) && Routes.KeepsOut(from, to) && (Routes.Standable(to) || !Routes.Standable(from)));
 
     /// <summary>
     /// W1691: an actor that arrived closer to its listener than the lower conversation distance steps back

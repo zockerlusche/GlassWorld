@@ -35,7 +35,8 @@
     },
     {
       "action": "pick_up",
-      "sound": "action.pick_up"
+      "sound": "action.pick_up",
+      "group": "handling"
     },
     {
       "action": "drop",
@@ -194,6 +195,11 @@
     {
       "action": "care",
       "sound": "action.care"
+    },
+    {
+      "action": "give",
+      "sound": "action.pick_up",
+      "group": "handling"
     },
     {
       "action": "feed",

@@ -472,6 +472,11 @@
     },
     {
       "kind": "action",
+      "id": "give",
+      "clip": "handle"
+    },
+    {
+      "kind": "action",
       "id": "teach",
       "clip": "talk"
     },

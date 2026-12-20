@@ -2939,6 +2939,10 @@
       "text": "jemand"
     },
     {
+      "key": "vocab.event.given",
+      "text": "Gegeben"
+    },
+    {
       "key": "vocab.event.scooped",
       "text": "Geschöpft"
     },
@@ -4849,6 +4853,14 @@
     {
       "key": "ui.activity.wish_child",
       "text": "wünscht sich ein Kind"
+    },
+    {
+      "key": "vocab.action.give",
+      "text": "Geben"
+    },
+    {
+      "key": "ui.activity.give",
+      "text": "gibt jemandem etwas"
     },
     {
       "key": "vocab.action.care",

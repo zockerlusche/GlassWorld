@@ -31,4 +31,10 @@ public interface IRouteFinder
     /// rock's clearance, unless it starts there and comes no closer to it. Without such things always true.
     /// </summary>
     bool KeepsOut(Position origin, Position target) => true;
+
+    /// <summary>
+    /// A3148: whether one can stand at <paramref name="at"/> - a cell of a walkable area, not a blocked one (a rock, the covered cells
+    /// of a niche). Without a map always true.
+    /// </summary>
+    bool Standable(Position at) => true;
 }
