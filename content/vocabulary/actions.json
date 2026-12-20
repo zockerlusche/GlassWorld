@@ -43,6 +43,7 @@
     { "id": "accept_child", "spoken": true, "description": "Say yes when one's partner wishes for a child.", "target": "inhabitant", "only_when": "child_wished" },
     { "id": "decline_child", "spoken": true, "description": "Say no, kindly, when one's partner wishes for a child.", "target": "inhabitant", "only_when": "child_wished" },
     { "id": "decline_partnership", "spoken": true, "description": "Say no, kindly, when another inhabitant asks to stay together for good.", "target": "inhabitant", "only_when": "partnership_proposed" },
+    { "id": "give", "no_invention": true, "description": "Hand a thing one holds (or one from the held container) to a person near who is awake; it goes into their hand.", "target": "inhabitant" },
     { "id": "care", "no_invention": true, "description": "Stay with a baby or a small child and look after it: feed it, give it to drink, keep it warm and company.", "target": "inhabitant" },
     { "id": "play", "no_invention": true, "description": "Move about freely for the joy of it.", "target": "none" },
     { "id": "carve", "no_invention": true, "description": "Work the surface of a thing with the hands for a long time.", "target": "object" },

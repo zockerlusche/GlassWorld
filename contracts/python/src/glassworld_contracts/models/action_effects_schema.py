@@ -65,6 +65,18 @@ class Kind(StrEnum):
     trait = 'trait'
 
 
+class Gives(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    receive_stages: list[common_schema.VocabId] = Field(
+        ...,
+        description='Life stages (vocabulary life_stage) that can be handed a thing.',
+        max_length=8,
+        min_length=1,
+    )
+
+
 class ActionTiming(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -133,6 +145,10 @@ class ActionTiming(BaseModel):
     releases: bool | None = Field(
         None,
         description='AK1a: when the action ends, the inhabitant puts down what it holds (its target) at its feet. Omitted = no.',
+    )
+    gives: Gives | None = Field(
+        None,
+        description="A3148: an action aimed at an inhabitant that hands over the thing the option names (its partner: what the actor holds, or a thing in its held container) - into the receiver's free hand, else into the receiver's held container while it has room. Only towards a receiver of receive_stages who is near and awake. Omitted = the action hands over nothing.",
     )
     wake_after_minutes: int | None = Field(
         None,
