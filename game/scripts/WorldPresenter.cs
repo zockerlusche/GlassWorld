@@ -504,9 +504,6 @@ public partial class WorldPresenter : Node3D
             FollowTheClock();
             FrameProbe.End(FrameProbe.Section.Clock, begun);
             begun = FrameProbe.Begin();
-            FollowNature(delta);
-            FrameProbe.End(FrameProbe.Section.Nature, begun);
-            begun = FrameProbe.Begin();
             _clock += delta;
             ShowThoughts();
             ObserverCamera();

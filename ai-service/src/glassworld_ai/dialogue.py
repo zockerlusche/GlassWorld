@@ -37,6 +37,7 @@ from glassworld_ai.grounding import (
     request_words,
     thing_aliases,
     unknown_nouns,
+    variant_roots,
     word_rules,
 )
 from glassworld_ai.jobs import JobOutcome
@@ -289,6 +290,7 @@ class Turns:
                     self._locale,
                     general,
                     thing_aliases(settings, texts, self._locale),
+                    variant_roots(settings),
                 )
                 | self._names[i]
                 for i in range(count)

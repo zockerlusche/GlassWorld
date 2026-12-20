@@ -31,6 +31,7 @@ from glassworld_ai.grounding import (
     request_words,
     thing_aliases,
     unknown_nouns,
+    variant_roots,
     word_rules,
 )
 from glassworld_ai.llm.ollama import (
@@ -179,6 +180,7 @@ class OllamaDecider:
                 locale,
                 general_words(settings, locale, self._texts),
                 thing_aliases(settings, self._texts, locale),
+                variant_roots(settings),
             )
             unknown = unknown_nouns(
                 choice.thought,
