@@ -141,7 +141,8 @@ public sealed class DeathRuleTests : IDisposable
         b.BornTick = host.World.Tick - (long)Math.Round(25.5 * host.Aging.TicksPerYear);
         var died = new List<WorldEvent>();
         host.Inhabitants.Reported += e => died.AddRange(e.Kind == LifeEndSystem.Died ? [e] : []);
-        var limit = (long)Math.Ceiling((host.LifeEnd!.DaysUntilDeath(a, host.World.Tick) + 1) * host.World.Calendar.TicksPerDay);
+        // A3159: plus the wait for its sleep (at most the data's hours).
+        var limit = (long)Math.Ceiling((host.LifeEnd!.DaysUntilDeath(a, host.World.Tick) + 1 + (host.Content.Death.Age.AsleepWithinHours!.Value / 24.0)) * host.World.Calendar.TicksPerDay);
         for (var t = 0; t < limit && died.Count == 0; t++)
         {
             a.WillToLive = b.WillToLive = 0.05;
@@ -152,6 +153,91 @@ public sealed class DeathRuleTests : IDisposable
         Assert.Equal((a.Id, LifeEndSystem.Age), (e.InhabitantId, e.Detail));
         Assert.Equal("age_fading_days", e.Causes!.Check);
         Assert.True(host.Inhabitants.TryGet(b.Id, out _), "the young one does not die of neglect");
+    }
+
+    [Fact]
+    public void OnTheAgeWayALifeEndsAsleepItsTimeComeWhileAwakeItWaitsForTheSleep()
+    {
+        // A3159 (B9 R28, GWTL #53076): died comes at a sleeping, lying figure - the presentation's gentle light.
+        var (host, a, _) = Two();
+        var (died, due) = Due(host, a);
+        Assert.Empty(died);
+
+        // Awake when its time has come: nothing yet, for hours.
+        var tph = host.World.Calendar.Settings.TicksPerHour;
+        for (var t = 0L; t < 10 * tph && died.Count == 0; t++)
+        {
+            Awake(host, a);
+        }
+
+        Assert.Empty(died);
+        Assert.True(host.World.Tick >= due + (10 * tph) - 1);
+
+        // It falls asleep: at the next hour it ends, asleep.
+        for (var t = 0L; t < 2 * tph && died.Count == 0; t++)
+        {
+            a.Activity = new Activity("sleep", null, a.Position, 10_000);
+            a.WillToLive = 0.05;
+            host.World.Step();
+        }
+
+        var e = Assert.Single(died);
+        Assert.Equal((a.Id, LifeEndSystem.Age), (e.InhabitantId, e.Detail));
+        Assert.Equal("sleep", a.Activity?.Action);
+    }
+
+    [Fact]
+    public void KeptAwakeTheAgeWayEndsAfterTheDataHoursAllTheSame()
+    {
+        // A3159: never put off without end - kept awake (a pressing need), it ends after the data's hours.
+        var (host, a, _) = Two();
+        var (died, due) = Due(host, a);
+        var hours = host.Content.Death!.Age!.AsleepWithinHours!.Value;
+        var tph = host.World.Calendar.Settings.TicksPerHour;
+        for (var t = 0L; t < (hours + 2) * tph && died.Count == 0; t++)
+        {
+            Awake(host, a);
+        }
+
+        var e = Assert.Single(died);
+        Assert.Equal(LifeEndSystem.Age, e.Detail);
+        Assert.InRange(e.Tick - due, (hours * tph) - tph, (hours + 1) * tph);
+    }
+
+    // An old one fading until its time has come (kept awake): the died events, and the tick its time came.
+    private static (List<WorldEvent> Died, long Due) Due(SimulationHost host, Inhabitant who)
+    {
+        who.BornTick = host.World.Tick - (long)Math.Round((host.Content.Death!.Age!.FromYears + 5.5) * host.Aging!.TicksPerYear);
+        var died = new List<WorldEvent>();
+        host.Inhabitants.Reported += e => died.AddRange(e.Kind == LifeEndSystem.Died ? [e] : []);
+        Awake(host, who);
+        var since = host.LifeEnd!.FadingSince(who.Id);
+        for (var t = 0; since is null && t < host.World.Calendar.Settings.TicksPerHour * 2; t++)
+        {
+            Awake(host, who);
+            since = host.LifeEnd.FadingSince(who.Id);
+        }
+
+        Assert.NotNull(since);
+        var due = since.Value + (long)Math.Ceiling(host.LifeEnd.DaysUntilDeath(who, host.World.Tick) * host.World.Calendar.TicksPerDay);
+        while (host.World.Tick < due && died.Count == 0)
+        {
+            Awake(host, who);
+        }
+
+        return (died, due);
+    }
+
+    // One step with the inhabitant fading and awake (busy with something that is no sleep).
+    private static void Awake(SimulationHost host, Inhabitant who)
+    {
+        if (host.Inhabitants.TryGet(who.Id, out _))
+        {
+            who.WillToLive = 0.05;
+            who.Activity = new Activity("idle", null, who.Position, 100_000_000);
+        }
+
+        host.World.Step();
     }
 
     [Fact]

@@ -37,7 +37,8 @@
       "type": "object", "additionalProperties": false, "required": ["from_years", "will_per_day"],
       "properties": {
         "from_years": { "type": "integer", "minimum": 1, "maximum": 500 },
-        "will_per_day": { "type": "number", "minimum": 0, "maximum": 1 }
+        "will_per_day": { "type": "number", "minimum": 0, "maximum": 1 },
+        "asleep_within_hours": { "description": "A3159 (B9 R28): the age way ends a life only while the inhabitant sleeps (lying down, B2484 gently); its time come while it is awake, it waits up to this many hours, then ends anyway (never put off without end). Omitted = at once, asleep or not.", "type": "integer", "minimum": 1, "maximum": 168 }
       }
     },
     "body_type": {
