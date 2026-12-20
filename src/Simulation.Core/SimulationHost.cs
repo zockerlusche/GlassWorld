@@ -1162,6 +1162,15 @@ public sealed class SimulationHost
             ? new Family.FamilyTreeView(inhabitants, world.Calendar.TicksPerDay, () => births.Births, id => lifeEnd?.IsDead(id) == true)
             : new Family.FirstGenerationView(inhabitants, world.Calendar.TicksPerDay);
         decisions.FamilyOf = familyView.FamilyOf;
+        if (crossing is not null)
+        {
+            crossing.FamilyOf = familyView.FamilyOf; // A1393 PR2c: small children come along, family aboard for a child
+
+            // Aboard (waiting at the shore or on the water) nobody asks the decider: it does nothing else until it is back on land.
+            var decides = decisions.Decides;
+            decisions.Decides = who => !crossing.Aboard(who.Id) && decides?.Invoke(who) != false;
+        }
+
         inhabitants.GenerationOf = familySystem is { } generations ? generations.GenerationOf : null; // A1391 PR5 (B9 R20)
         var host = new SimulationHost(content, world, map, types, objects, decisions, inhabitants, player, inventions, chronicle, settings, writing, skills, mailbox)
         {

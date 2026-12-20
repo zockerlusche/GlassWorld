@@ -19,12 +19,16 @@ public enum VoyageLeg
 
     /// <summary>Back to the shore it set out from.</summary>
     Back = 3,
+
+    /// <summary>A1393 PR2c (GWTL #52367): waiting at the shore a little, so others near can come along.</summary>
+    Boarding = 4,
 }
 
 /// <summary>
 /// A1393 PR2b (B9 R23): one inhabitant on the water - who, on which craft, the shore it set out from (home, metres), the leg it is on
 /// (from, to, from tick, to tick: it moves evenly between them), the island it heads for (-1 = the start island, a region index, or
-/// null) and the direction it set out into (a sector of the compass, for remembering where it found nothing).
+/// null) and the direction it set out into (a sector of the compass, for remembering where it found nothing); A1393 PR2c: who came
+/// along (passengers, in the order they boarded; null = alone).
 /// </summary>
 public sealed record Voyage(
     string InhabitantId,
@@ -39,7 +43,8 @@ public sealed record Voyage(
     long ToTick,
     VoyageLeg Leg,
     int? Island,
-    int Sector);
+    int Sector,
+    IReadOnlyList<string>? Passengers = null);
 
 /// <summary>
 /// A1393 PR2b (B9 R23, ADR-0010, GWTL #52317/#52318): crossing the water. There is no blueprint for a craft in code - a thing is one
@@ -87,6 +92,15 @@ public sealed class CrossingSystem : IWorldSystem, IOptionalWorldState
 
     /// <summary>Refusal: already on the water.</summary>
     public const string OnTheWater = "on_the_water";
+
+    /// <summary>A1393 PR2c: refusal - the craft is away on the water.</summary>
+    public const string CraftAway = "craft_away";
+
+    /// <summary>A1393 PR2c: refusal - no seat left for oneself and one's own small children within reach.</summary>
+    public const string NoRoom = "no_room";
+
+    /// <summary>A1393 PR2c (GWTL #52367): refusal - one's own small child is out of reach and nobody near looks after it.</summary>
+    public const string ChildUnattended = "child_unattended";
 
     /// <summary>The island detail of the start island.</summary>
     public const string StartIsland = "start";
@@ -145,15 +159,20 @@ public sealed class CrossingSystem : IWorldSystem, IOptionalWorldState
     /// <summary>Reaches a neighbour island for an inhabitant (who, region index): true when its region came into being; set by the host.</summary>
     public Func<string, int, bool>? Reach { get; set; }
 
+    /// <summary>A1393 PR2c: an inhabitant's family ties (partner, parent, child, sibling); set by the host, null: nobody has family.</summary>
+    public Func<string, IReadOnlyList<FamilyTie>>? FamilyOf { get; set; }
+
     /// <summary>Who is on the water now, in inhabitant id order (for the look and the tests).</summary>
     public IReadOnlyCollection<Voyage> Voyages => _voyages.Values;
 
-    /// <summary>Whether an inhabitant is on the water.</summary>
-    public bool Aboard(string inhabitantId) => _voyages.ContainsKey(inhabitantId);
+    /// <summary>Whether an inhabitant is aboard a craft - on the water, or waiting at the shore to set out.</summary>
+    public bool Aboard(string inhabitantId) => VoyageOf(inhabitantId) is not null;
 
     /// <summary>
     /// The core's rule for the crossing action (other actions: null): a reason why the inhabitant may not set out on that thing from
     /// that place, or null when it may. Checked by the routine at the thing's place, for the decider's options and at the doing.
+    /// A1393 PR2c: one may come along on a craft waiting at the shore - a stage of only_with_family only with family aboard; never
+    /// without a seat for oneself and one's own small children within reach, and never leaving a small child unattended.
     /// </summary>
     public string? Refusal(Inhabitant who, string action, WorldObject? craft, Position at)
     {
@@ -163,7 +182,7 @@ public sealed class CrossingSystem : IWorldSystem, IOptionalWorldState
             return null;
         }
 
-        if (_voyages.ContainsKey(who.Id))
+        if (Aboard(who.Id))
         {
             return OnTheWater;
         }
@@ -173,7 +192,13 @@ public sealed class CrossingSystem : IWorldSystem, IOptionalWorldState
             return NotACraft;
         }
 
-        if (who.LifeStage is { } stage && !_data.LifeStages.Contains(stage, StringComparer.Ordinal))
+        var boarding = _voyages.Values.FirstOrDefault(v => v.CraftId == craft.Id);
+        if (boarding is { Leg: not VoyageLeg.Boarding })
+        {
+            return CraftAway;
+        }
+
+        if (!MaySetOut(who) && !(who.LifeStage is { } stage && _data.OnlyWithFamily.Contains(stage, StringComparer.Ordinal) && boarding is not null && FamilyAboard(who, boarding)))
         {
             return LifeStageRefused;
         }
@@ -188,7 +213,39 @@ public sealed class CrossingSystem : IWorldSystem, IOptionalWorldState
             return NeedsRefused;
         }
 
-        return Departure(at) is null ? NotAtShore : null;
+        if (Departure(at) is null)
+        {
+            return NotAtShore;
+        }
+
+        var (carried, unattended) = SmallChildren(who, at);
+        if (unattended)
+        {
+            return ChildUnattended;
+        }
+
+        return (boarding is null ? 0 : Crew(boarding).Count()) + 1 + carried.Count > _data.Seats ? NoRoom : null;
+    }
+
+    /// <summary>
+    /// A1393 PR2c (GW3 #52368, A3141): a check entry for the photo mode, never called by play - the core's rule at the craft's place
+    /// (<see cref="Refusal"/>), and when it allows: the inhabitant stands at the craft and sets out as after the action (from the next
+    /// step: the waiting at the shore, then the water). The reason when refused, else null.
+    /// </summary>
+    public string? TrySetOut(Inhabitant who, WorldObject craft)
+    {
+        ArgumentNullException.ThrowIfNull(who);
+        ArgumentNullException.ThrowIfNull(craft);
+        if (Refusal(who, _data.Action, craft, craft.Position) is { } refused)
+        {
+            return refused;
+        }
+
+        who.Position = craft.Position;
+        who.Activity = null;
+        who.Planned = null;
+        _pending.Add((who.Id, craft.Id));
+        return null;
     }
 
     /// <summary>Whether a type is a craft (all craft properties).</summary>
@@ -285,7 +342,11 @@ public sealed class CrossingSystem : IWorldSystem, IOptionalWorldState
         foreach (var v in _voyages.Values)
         {
             hasher.Write(v.InhabitantId).Write(v.CraftId).Write(v.HomeX).Write(v.HomeZ).Write(v.FromX).Write(v.FromZ).Write(v.ToX).Write(v.ToZ)
-                .Write(v.FromTick).Write(v.ToTick).Write((int)v.Leg).Write(v.Island ?? int.MinValue).Write(v.Sector);
+                .Write(v.FromTick).Write(v.ToTick).Write((int)v.Leg).Write(v.Island ?? int.MinValue).Write(v.Sector).Write(v.Passengers?.Count ?? 0);
+            foreach (var passenger in v.Passengers ?? [])
+            {
+                hasher.Write(passenger);
+            }
         }
     }
 
@@ -305,102 +366,185 @@ public sealed class CrossingSystem : IWorldSystem, IOptionalWorldState
 
     private void Start(World world, string whoId, string craftId)
     {
-        if (!_inhabitants.TryGet(whoId, out var who) || !_objects.TryGet(craftId, out _) || Departure(who.Position) is not { } d)
+        if (!_inhabitants.TryGet(whoId, out var who) || !_objects.TryGet(craftId, out _) || Aboard(whoId))
+        {
+            return;
+        }
+
+        var carried = SmallChildren(who, who.Position).Carried.Select(c => c.Id).ToList();
+        var existing = _voyages.Values.FirstOrDefault(v => v.CraftId == craftId);
+        if (existing is not null)
+        {
+            // A1393 PR2c: coming along on a craft waiting at the shore - who chose the crossing on it (its own consent), with its
+            // small children; nothing when the craft is away or full (the rule at the doing keeps that from happening).
+            var crew = Crew(existing).Count();
+            if (existing.Leg != VoyageLeg.Boarding || crew + 1 + carried.Count > _data.Seats
+                || Distance(who.Position, Home(existing)) > _data.BoardReachM)
+            {
+                return;
+            }
+
+            var joined = existing with { Passengers = [.. existing.Passengers ?? [], whoId, .. carried] };
+            Continue(joined, world.Tick);
+            return;
+        }
+
+        if (Departure(who.Position) is null)
         {
             return;
         }
 
         var home = who.Position;
-        var sector = SectorOf(d.Nx, d.Nz);
-        Voyage voyage;
-        if (Goal(d.Region, home, d.Nx, d.Nz) is { } goal)
-        {
-            voyage = Leg(whoId, craftId, home, home, goal.Entry, world.Tick, VoyageLeg.Out, goal.Island, sector);
-        }
-        else
-        {
-            var far = _metresPerHour * _data.SearchHours;
-            voyage = Leg(whoId, craftId, home, home, new Position(home.X + (d.Nx * far), home.Z + (d.Nz * far)), world.Tick, VoyageLeg.Empty, null, sector);
-        }
-
-        _voyages[whoId] = voyage;
-        who.Activity = new Activity(_data.Action, craftId, new Position(voyage.ToX, voyage.ToZ), voyage.ToTick - world.Tick);
-        _inhabitants.Report(new WorldEvent(SetOut, world.Tick, whoId, _data.Action, craftId));
+        var wait = Math.Max(0, (long)Math.Round(_data.BoardWaitMinutes * _ticksPerHour / 60.0));
+        var voyage = new Voyage(whoId, craftId, home.X, home.Z, home.X, home.Z, home.X, home.Z, world.Tick, world.Tick + wait, VoyageLeg.Boarding, null, 0,
+            carried.Count > 0 ? carried : null);
+        Continue(voyage, world.Tick); // stepped in this tick's step right after (Advance), so no wait sets out at once
     }
 
     private void Step(World world, Voyage voyage)
     {
-        if (!_inhabitants.TryGet(voyage.InhabitantId, out var who))
+        // Who is still there (one may have left the world on the way): the first of them leads the voyage on.
+        var crew = Crew(voyage).Select(id => _inhabitants.TryGet(id, out var i) ? i : null).OfType<Inhabitant>().ToList();
+        if (crew.Count == 0)
         {
             _voyages.Remove(voyage.InhabitantId);
             return;
         }
 
-        var tick = world.Tick;
-        var at = At(voyage, tick);
-        Place(who, voyage.CraftId, at);
-        if (voyage.Leg is VoyageLeg.Out or VoyageLeg.Empty && TurnReason(who) is { } reason)
+        if (crew[0].Id != voyage.InhabitantId || crew.Count != Crew(voyage).Count())
         {
-            // R15: weather or strength turned - back calmly to the shore it set out from.
-            _inhabitants.Report(new WorldEvent(TurnedBack, tick, who.Id, _data.Action, voyage.CraftId) { Detail = reason });
-            Continue(who, Leg(who.Id, voyage.CraftId, Home(voyage), at, Home(voyage), tick, VoyageLeg.Back, voyage.Island, voyage.Sector), tick);
-            return;
+            _voyages.Remove(voyage.InhabitantId);
+            voyage = voyage with { InhabitantId = crew[0].Id, Passengers = crew.Count > 1 ? [.. crew.Skip(1).Select(c => c.Id)] : null };
+            _voyages[voyage.InhabitantId] = voyage;
         }
 
-        if (tick < voyage.ToTick)
+        var tick = world.Tick;
+        var at = At(voyage, tick);
+        Place(crew, voyage.CraftId, at);
+        if (voyage.Leg == VoyageLeg.Boarding)
         {
-            if (who.Activity is { } activity && activity.Action == _data.Action)
+            if (tick < voyage.ToTick)
             {
-                who.Activity = activity with { RemainingTicks = voyage.ToTick - tick };
+                Remaining(crew, voyage, tick);
+            }
+            else
+            {
+                SetOff(world, voyage, crew);
             }
 
             return;
         }
 
+        if (voyage.Leg is VoyageLeg.Out or VoyageLeg.Empty && crew.Select(TurnReason).FirstOrDefault(r => r is not null) is { } reason)
+        {
+            // R15: weather or strength turned (for anyone aboard) - back calmly to the shore it set out from.
+            Report(crew, TurnedBack, tick, voyage.CraftId, reason);
+            Continue(Leg(voyage, at, Home(voyage), tick, VoyageLeg.Back, voyage.Island, voyage.Sector), tick);
+            return;
+        }
+
+        if (tick < voyage.ToTick)
+        {
+            Remaining(crew, voyage, tick);
+            return;
+        }
+
         switch (voyage.Leg)
         {
-            case VoyageLeg.Out when voyage.Island is { } island && Arrive(who, island) && Landing(island, at) is { } shore:
-                Continue(who, Leg(who.Id, voyage.CraftId, Home(voyage), at, shore, tick, VoyageLeg.Landing, island, voyage.Sector), tick);
+            case VoyageLeg.Out when voyage.Island is { } island && Arrive(crew[0], island) && Landing(island, at) is { } shore:
+                Continue(Leg(voyage, at, shore, tick, VoyageLeg.Landing, island, voyage.Sector), tick);
                 break;
             case VoyageLeg.Out:
             case VoyageLeg.Empty:
                 // No land it could reach: honest and calm (review GWTL #52275) - back, and the direction is remembered (GWTL #52318).
-                _inhabitants.Report(new WorldEvent(NoLandFound, tick, who.Id, _data.Action, voyage.CraftId));
-                Remember(who, voyage.Sector, tick);
-                Continue(who, Leg(who.Id, voyage.CraftId, Home(voyage), at, Home(voyage), tick, VoyageLeg.Back, voyage.Island, voyage.Sector), tick);
+                Report(crew, NoLandFound, tick, voyage.CraftId, null);
+                crew.ForEach(who => Remember(who, voyage.Sector, tick));
+                Continue(Leg(voyage, at, Home(voyage), tick, VoyageLeg.Back, voyage.Island, voyage.Sector), tick);
                 break;
             case VoyageLeg.Landing:
-                End(who, voyage);
-                who.Fruitless.RemoveAll(f => f.Action == _data.Action && f.TargetId == SectorKey(voyage.Sector));
-                _inhabitants.Report(new WorldEvent(Landed, tick, who.Id, _data.Action, voyage.CraftId)
-                {
-                    Detail = voyage.Island is { } i and >= 0 ? i.ToString(System.Globalization.CultureInfo.InvariantCulture) : StartIsland,
-                });
+                End(crew, voyage);
+                crew.ForEach(who => who.Fruitless.RemoveAll(f => f.Action == _data.Action && f.TargetId == SectorKey(voyage.Sector)));
+                Report(crew, Landed, tick, voyage.CraftId, voyage.Island is { } i and >= 0 ? i.ToString(System.Globalization.CultureInfo.InvariantCulture) : StartIsland);
                 break;
             default:
-                End(who, voyage);
-                _inhabitants.Report(new WorldEvent(CameBack, tick, who.Id, _data.Action, voyage.CraftId));
+                End(crew, voyage);
+                Report(crew, CameBack, tick, voyage.CraftId, null);
                 break;
         }
     }
 
-    private void Continue(Inhabitant who, Voyage next, long tick)
+    // The waiting is over: out along the coast's normal - to the island in the cone, or into nothing. Each aboard sets out (the
+    // passengers with the one they came along with as detail, A1393 PR2c: so a run can count how often someone comes along).
+    private void SetOff(World world, Voyage voyage, List<Inhabitant> crew)
     {
-        _voyages[who.Id] = next;
-        who.Activity = new Activity(_data.Action, next.CraftId, new Position(next.ToX, next.ToZ), Math.Max(1, next.ToTick - tick));
+        var home = Home(voyage);
+        if (Departure(home) is not { } d)
+        {
+            End(crew, voyage);
+            return;
+        }
+
+        var sector = SectorOf(d.Nx, d.Nz);
+        var next = Goal(d.Region, home, d.Nx, d.Nz) is { } goal
+            ? Leg(voyage, home, goal.Entry, world.Tick, VoyageLeg.Out, goal.Island, sector)
+            : Leg(voyage, home, new Position(home.X + (d.Nx * _metresPerHour * _data.SearchHours), home.Z + (d.Nz * _metresPerHour * _data.SearchHours)), world.Tick, VoyageLeg.Empty, null, sector);
+        Continue(next, world.Tick);
+        foreach (var who in crew)
+        {
+            _inhabitants.Report(new WorldEvent(SetOut, world.Tick, who.Id, _data.Action, voyage.CraftId) { Detail = who.Id == next.InhabitantId ? null : next.InhabitantId });
+        }
     }
 
-    private void End(Inhabitant who, Voyage voyage)
+    private void Report(List<Inhabitant> crew, string kind, long tick, string craftId, string? detail)
     {
-        var to = new Position(voyage.ToX, voyage.ToZ);
-        Place(who, voyage.CraftId, to);
-        who.Activity = null;
-        _voyages.Remove(who.Id);
+        foreach (var who in crew)
+        {
+            _inhabitants.Report(new WorldEvent(kind, tick, who.Id, _data.Action, craftId) { Detail = detail });
+        }
     }
 
-    private void Place(Inhabitant who, string craftId, Position at)
+    private void Continue(Voyage next, long tick)
     {
-        who.Position = at;
+        _voyages[next.InhabitantId] = next;
+        foreach (var id in Crew(next))
+        {
+            if (_inhabitants.TryGet(id, out var who))
+            {
+                who.Activity = new Activity(_data.Action, next.CraftId, new Position(next.ToX, next.ToZ), Math.Max(1, next.ToTick - tick));
+                who.Planned = null;
+            }
+        }
+    }
+
+    private void Remaining(List<Inhabitant> crew, Voyage voyage, long tick)
+    {
+        foreach (var who in crew)
+        {
+            if (who.Activity is { } activity && activity.Action == _data.Action)
+            {
+                who.Activity = activity with { RemainingTicks = Math.Max(1, voyage.ToTick - tick) };
+            }
+        }
+    }
+
+    private void End(List<Inhabitant> crew, Voyage voyage)
+    {
+        Place(crew, voyage.CraftId, new Position(voyage.ToX, voyage.ToZ));
+        foreach (var who in crew)
+        {
+            who.Activity = null;
+        }
+
+        _voyages.Remove(voyage.InhabitantId);
+    }
+
+    private void Place(List<Inhabitant> crew, string craftId, Position at)
+    {
+        foreach (var who in crew)
+        {
+            who.Position = at;
+        }
+
         if (_objects.TryGet(craftId, out _))
         {
             _objects.Move(craftId, at);
@@ -409,6 +553,55 @@ public sealed class CrossingSystem : IWorldSystem, IOptionalWorldState
 
     private bool Arrive(Inhabitant who, int island) =>
         island < 0 || _map.Reached(island) || Reach?.Invoke(who.Id, island) == true;
+
+    private Voyage? VoyageOf(string id) =>
+        _voyages.TryGetValue(id, out var own) ? own : _voyages.Values.FirstOrDefault(v => v.Passengers?.Contains(id, StringComparer.Ordinal) == true);
+
+    private static IEnumerable<string> Crew(Voyage v) => v.Passengers is { } passengers ? passengers.Prepend(v.InhabitantId) : [v.InhabitantId];
+
+    private bool MaySetOut(Inhabitant who) => who.LifeStage is not { } stage || _data.LifeStages.Contains(stage, StringComparer.Ordinal);
+
+    // A parent or a sibling of a stage that may set out is aboard the craft waiting at the shore.
+    private bool FamilyAboard(Inhabitant who, Voyage boarding)
+    {
+        var aboard = Crew(boarding).ToHashSet(StringComparer.Ordinal);
+        return (FamilyOf?.Invoke(who.Id) ?? []).Any(tie => !tie.Deceased && tie.Relation is Family.FamilyTreeView.Parent or Family.FamilyTreeView.Sibling
+            && aboard.Contains(tie.Other) && _inhabitants.TryGet(tie.Other, out var member) && MaySetOut(member));
+    }
+
+    // One's own small children (carried stages) not aboard elsewhere: those within reach of the place come along; one out of reach
+    // with nobody near who may set out (and is not on the water) would be left unattended.
+    private (List<Inhabitant> Carried, bool Unattended) SmallChildren(Inhabitant who, Position at)
+    {
+        var carried = new List<Inhabitant>();
+        var unattended = false;
+        foreach (var tie in FamilyOf?.Invoke(who.Id) ?? [])
+        {
+            if (tie.Deceased || tie.Relation != Family.FamilyTreeView.Child || !_inhabitants.TryGet(tie.Other, out var child)
+                || child.LifeStage is not { } stage || !_data.CarriedStages.Contains(stage, StringComparer.Ordinal) || Aboard(child.Id))
+            {
+                continue;
+            }
+
+            if (Distance(child.Position, at) <= _data.BoardReachM)
+            {
+                carried.Add(child);
+            }
+            else if (!_inhabitants.All.Any(o => o.Id != who.Id && o.Id != child.Id && MaySetOut(o) && !Aboard(o.Id) && Distance(o.Position, child.Position) <= _data.MinderReachM))
+            {
+                unattended = true;
+            }
+        }
+
+        return (carried, unattended);
+    }
+
+    private static double Distance(Position a, Position b)
+    {
+        var dx = a.X - b.X;
+        var dz = a.Z - b.Z;
+        return Math.Sqrt((dx * dx) + (dz * dz));
+    }
 
     private void Remember(Inhabitant who, int sector, long tick)
     {
@@ -429,13 +622,11 @@ public sealed class CrossingSystem : IWorldSystem, IOptionalWorldState
 
     private bool WeatherTurns() => _weather() is { } now && !_data.Weather.Contains(now, StringComparer.Ordinal);
 
-    private Voyage Leg(string who, string craft, Position home, Position from, Position to, long tick, VoyageLeg leg, int? island, int sector)
+    private Voyage Leg(Voyage voyage, Position from, Position to, long tick, VoyageLeg leg, int? island, int sector)
     {
-        var dx = to.X - from.X;
-        var dz = to.Z - from.Z;
-        var hours = Math.Sqrt((dx * dx) + (dz * dz)) / _metresPerHour;
+        var hours = Distance(from, to) / _metresPerHour;
         var ticks = Math.Max(1, (long)Math.Ceiling(hours * _ticksPerHour));
-        return new Voyage(who, craft, home.X, home.Z, from.X, from.Z, to.X, to.Z, tick, tick + ticks, leg, island, sector);
+        return voyage with { FromX = from.X, FromZ = from.Z, ToX = to.X, ToZ = to.Z, FromTick = tick, ToTick = tick + ticks, Leg = leg, Island = island, Sector = sector };
     }
 
     private static Position Home(Voyage v) => new(v.HomeX, v.HomeZ);
