@@ -2559,6 +2559,10 @@
       "text": "Praised"
     },
     {
+      "key": "vocab.event.noticed",
+      "text": "Noticed something"
+    },
+    {
       "key": "vocab.event.player_helped",
       "text": "Helped by the player"
     },
