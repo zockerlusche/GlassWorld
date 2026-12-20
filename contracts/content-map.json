@@ -403,6 +403,10 @@
       "schema": "digging-settings"
     },
     {
+      "pattern": "world/crossing.json",
+      "schema": "crossing-settings"
+    },
+    {
       "pattern": "look/creatures.json",
       "schema": "look-creatures"
     },

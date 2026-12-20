@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/crossing-settings.schema.json",
+  "title": "CrossingSettings",
+  "description": "Data file content/world/crossing.json (A1393 PR2b, B9 R23, ADR-0010): crossing the water on a thing that floats and carries. There is no blueprint for such a thing: it is an invention whose base function grants craft_properties (B4b). The action is offered at the shore beside such a thing; the core checks the craft, the life stage, the weather, the needs and the shore. The way out goes along the coast's normal at the place of setting out; a neighbour island within the cone and the reach is the goal, otherwise it is a voyage into nothing. Failing ends gently: turning back to the shore set out from, never death (R15). Placeholder values (TL).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "action",
+    "craft_properties",
+    "life_stages",
+    "weather",
+    "needs",
+    "set_out_above",
+    "turn_back_below",
+    "shore_cells",
+    "coast_cells",
+    "cone_cos",
+    "cells_per_hour",
+    "max_hours",
+    "search_hours",
+    "empty_forget_hours"
+  ],
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/ContractVersion"
+    },
+    "action": {
+      "description": "The action that sets out (vocabulary action, target object: the craft).",
+      "$ref": "common.schema.json#/$defs/VocabId"
+    },
+    "craft_properties": {
+      "description": "Properties (vocabulary) the thing must all have to carry someone over the water.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "uniqueItems": true,
+      "items": { "$ref": "common.schema.json#/$defs/VocabId" }
+    },
+    "life_stages": {
+      "description": "Life stages (vocabulary) that may set out alone (GWTL #52318: babies, toddlers and children never alone). One without a life stage (the first inhabitants) may.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": { "$ref": "common.schema.json#/$defs/VocabId" }
+    },
+    "weather": {
+      "description": "Weather (vocabulary) in which one sets out and goes on; any other makes one stay or turn back.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": { "$ref": "common.schema.json#/$defs/VocabId" }
+    },
+    "needs": {
+      "description": "Needs (vocabulary) that stand for the strength to cross.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": { "$ref": "common.schema.json#/$defs/VocabId" }
+    },
+    "set_out_above": {
+      "description": "Each of the needs must be at least this to set out (0..1).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "turn_back_below": {
+      "description": "On the way out, a need below this makes one turn back (0..1; below set_out_above).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "shore_cells": {
+      "description": "Open water (sea, or beyond the map) must lie within this many cells of the place of setting out.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
+    },
+    "coast_cells": {
+      "description": "The coast's normal is the mean direction to the open water within this many cells.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32
+    },
+    "cone_cos": {
+      "description": "The cosine of half the opening of the cone around the coast's normal in which an island is found (0.866 = 30 degrees, 0.707 = 45 degrees; a cosine, as the core uses no trigonometry).",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 1
+    },
+    "cells_per_hour": {
+      "description": "How far one goes over the water in a game hour, in map cells.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100000
+    },
+    "max_hours": {
+      "description": "The longest way out, in game hours: an island farther than cells_per_hour times this is not reached.",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 48
+    },
+    "search_hours": {
+      "description": "How long a voyage into nothing goes out before it turns back, in game hours.",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 48
+    },
+    "empty_forget_hours": {
+      "description": "GWTL #52318: after no land was found, the inhabitant remembers that direction (as a fruitless target, weighed by behaviour/utility.json repetition.fruitless.weight) for this many game hours.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100000
+    }
+  }
+}

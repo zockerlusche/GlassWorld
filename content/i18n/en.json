@@ -1619,6 +1619,10 @@
       "text": "Worn on the body"
     },
     {
+      "key": "vocab.base_function.carry_on_water",
+      "text": "Carries on the water"
+    },
+    {
       "key": "vocab.base_function.container",
       "text": "Container"
     },
@@ -4507,6 +4511,14 @@
       "text": "Waterproof"
     },
     {
+      "key": "vocab.property.floats",
+      "text": "Floats"
+    },
+    {
+      "key": "vocab.property.carries",
+      "text": "Carries someone on the water"
+    },
+    {
       "key": "vocab.guard_reason.beyond_knowledge",
       "text": "Builds on something the inhabitant does not know"
     },
@@ -4993,6 +5005,22 @@
     {
       "key": "vocab.event.voyage",
       "text": "Set out across the water"
+    },
+    {
+      "key": "vocab.event.landed",
+      "text": "Came ashore on another island"
+    },
+    {
+      "key": "vocab.event.no_land_found",
+      "text": "No land found"
+    },
+    {
+      "key": "vocab.event.turned_back",
+      "text": "Turned back"
+    },
+    {
+      "key": "vocab.event.came_back",
+      "text": "Back ashore"
     },
     {
       "key": "vocab.event.arrival",

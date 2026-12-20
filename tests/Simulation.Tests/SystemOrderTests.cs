@@ -36,7 +36,7 @@ public sealed class SystemOrderTests
     private static readonly string[] IslandOff =
     [
         "worldmap", "weather", "nature", "animals", "creatures", "objects", "ai_budget", "decisions", "inhabitants", "exploration",
-        "player", "invention", "night_jobs", "night_queue", "processes", "fire", "digging", "body", "forgetting",
+        "player", "invention", "night_jobs", "night_queue", "processes", "fire", "digging", "crossing", "body", "forgetting",
         "census", "activities", "aging", "family", "life_end", "pain", "durability", "milestones", "chronicle", "chronicle_night", "writing",
         "skills", "needs", "skill_levels", "mailbox", "favourites", "conversation", "dialogue", "look_epoch",
         "material_ideas", "failure_questions"
@@ -45,7 +45,7 @@ public sealed class SystemOrderTests
     private static readonly string[] IslandStores =
     [
         "worldmap", "weather", "nature", "animals", "creatures", "objects", "ai_budget", "decisions", "inhabitants", "exploration",
-        "player", "invention", "night_jobs", "night_queue", "processes", "fire", "digging", "body", "forgetting",
+        "player", "invention", "night_jobs", "night_queue", "processes", "fire", "digging", "crossing", "body", "forgetting",
         "census", "activities", "aging", "family", "life_end", "stores", "conditions", "pain", "durability", "milestones", "chronicle",
         "chronicle_night", "writing", "skills", "needs", "skill_levels", "mailbox", "favourites", "conversation",
         "dialogue", "look_epoch", "material_ideas", "failure_questions"
