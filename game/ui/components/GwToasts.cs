@@ -1,3 +1,4 @@
+using GlassWorld.Game.World;
 using GlassWorld.Presentation.Ui;
 using Godot;
 
@@ -29,6 +30,14 @@ public partial class GwToasts : VBoxContainer
     }
 
     public override void _Process(double delta)
+    {
+        var begun = FrameProbe.Begin();
+        FrameWork(delta);
+        FrameProbe.End(FrameProbe.Section.Toasts, begun);
+    }
+
+    /// <summary>A3144: the work of <see cref="_Process"/>, timed in the benchmark's profile (<see cref="FrameProbe"/>).</summary>
+    private void FrameWork(double delta)
     {
         if (Board is null)
         {

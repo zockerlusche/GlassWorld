@@ -58,6 +58,14 @@ public partial class BubbleOverlay : CanvasLayer
 
     public override void _Process(double delta)
     {
+        var begun = FrameProbe.Begin();
+        FrameWork(delta);
+        FrameProbe.End(FrameProbe.Section.Bubbles, begun);
+    }
+
+    /// <summary>A3144: one frame's work, timed as a whole in the benchmark's profile (<see cref="FrameProbe"/>).</summary>
+    private void FrameWork(double delta)
+    {
         var camera = GetViewport()?.GetCamera3D();
         var view = GetViewport()?.GetVisibleRect() ?? new Rect2();
         var area = Area() ?? view;

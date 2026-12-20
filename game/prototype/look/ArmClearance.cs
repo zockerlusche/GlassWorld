@@ -1,3 +1,4 @@
+using GlassWorld.Game.World;
 using Godot;
 
 namespace GlassWorld.Game.Prototype.Look;
@@ -99,6 +100,11 @@ public sealed class TorsoProfile
 /// </summary>
 public partial class ArmClearanceModifier : SkeletonModifier3D
 {
+    private static readonly (string Upper, string Fore, string Hand)[] Arms =
+        [("DEF-upper_arm.L", "DEF-forearm.L", "DEF-hand.L"), ("DEF-upper_arm.R", "DEF-forearm.R", "DEF-hand.R")];
+
+    private readonly NameIndices _bones = new();
+
     /// <summary>The figure's torso profile.</summary>
     public TorsoProfile? Profile { get; set; }
 
@@ -108,25 +114,34 @@ public partial class ArmClearanceModifier : SkeletonModifier3D
     /// <inheritdoc/>
     public override void _ProcessModificationWithDelta(double delta)
     {
+        var begun = FrameProbe.Begin();
+        ModificationWork(delta);
+        FrameProbe.End(FrameProbe.Section.Modifiers, begun);
+    }
+
+    /// <summary>A3144: the work of <see cref="_ProcessModificationWithDelta"/>, timed in the benchmark's profile (<see cref="FrameProbe"/>).</summary>
+    private void ModificationWork(double delta)
+    {
         var skeleton = GetSkeleton();
         if (skeleton is null || Profile is null)
         {
             return;
         }
 
-        var hipsBone = skeleton.FindBone("DEF-hips");
-        var chestBone = skeleton.FindBone("DEF-spine.003");
+        var hipsBone = _bones.Bone(skeleton, "DEF-hips");
+        var chestBone = _bones.Bone(skeleton, "DEF-spine.003");
         if (hipsBone < 0 || chestBone < 0)
         {
             return;
         }
 
         var hipsRest = skeleton.GetBoneGlobalRest(hipsBone).Origin;
-        foreach (var side in new[] { "L", "R" })
+        Span<Vector3> points = stackalloc Vector3[6];
+        foreach (var arm in Arms)
         {
-            var upper = skeleton.FindBone($"DEF-upper_arm.{side}");
-            var fore = skeleton.FindBone($"DEF-forearm.{side}");
-            var hand = skeleton.FindBone($"DEF-hand.{side}");
+            var upper = _bones.Bone(skeleton, arm.Upper);
+            var fore = _bones.Bone(skeleton, arm.Fore);
+            var hand = _bones.Bone(skeleton, arm.Hand);
             if (upper < 0 || fore < 0 || hand < 0)
             {
                 continue;
@@ -142,7 +157,12 @@ public partial class ArmClearanceModifier : SkeletonModifier3D
                 // Elbow, two points along the forearm, wrist, middle of the hand and the finger tips (the open hand reaches ~0.6 forearm lengths).
                 var elbow = skeleton.GetBoneGlobalPose(fore).Origin;
                 var along = handPose.Basis.Y.Normalized() * (handPose.Origin - elbow).Length();
-                Vector3[] points = [elbow, elbow.Lerp(handPose.Origin, 0.33f), elbow.Lerp(handPose.Origin, 0.67f), handPose.Origin, handPose.Origin + (along * 0.3f), handPose.Origin + (along * 0.6f)];
+                points[0] = elbow;
+                points[1] = elbow.Lerp(handPose.Origin, 0.33f);
+                points[2] = elbow.Lerp(handPose.Origin, 0.67f);
+                points[3] = handPose.Origin;
+                points[4] = handPose.Origin + (along * 0.3f);
+                points[5] = handPose.Origin + (along * 0.6f);
                 var push = 0f;
                 var outward = Vector3.Zero;
                 foreach (var p in points)

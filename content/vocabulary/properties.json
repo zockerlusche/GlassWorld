@@ -84,7 +84,7 @@
     },
     {
       "id": "container",
-      "description": "Can hold other things."
+      "description": "Held in the hand, it carries several small things; a waterproof one scoops water at a source and keeps it for drinking later. Put down, everything in it is put down."
     },
     {
       "id": "rooted",
@@ -140,7 +140,11 @@
     },
     {
       "id": "waterproof",
-      "description": "Tight: water does not seep through it."
+      "description": "Tight: water does not seep through it, so a container with it can scoop and keep water."
+    },
+    {
+      "id": "portion",
+      "description": "One portion: drinking or washing with it uses it up."
     },
     {
       "id": "floats",

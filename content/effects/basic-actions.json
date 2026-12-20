@@ -77,6 +77,8 @@
       { "kind": "need", "id": "thirst", "delta": -0.6 },
       { "kind": "mood", "id": "frustration", "delta": 0.1 }
     ] },
+    { "action": "drink", "requires_property": "portion", "consumes_target": true, "effects": [] },
+    { "action": "wash", "requires_property": "portion", "consumes_target": true, "effects": [] },
     { "action": "sleep", "requires_property": null, "consumes_target": false, "effects": [
       { "kind": "need", "id": "sleep", "delta": 0.9 }
     ] },

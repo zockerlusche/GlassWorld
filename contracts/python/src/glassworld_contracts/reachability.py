@@ -143,6 +143,13 @@ def analyse(content: Path, start: Sources) -> Reach:
         if digging_path.exists()
         else None
     )
+    # A3146: a held container with the scoop property scoops a portion at a source.
+    containers_path = content / "world/containers.json"
+    containers = (
+        cast(dict[str, Any], json.loads(containers_path.read_text(encoding="utf-8")))
+        if containers_path.exists()
+        else None
+    )
     soils = start.soils
     types = set(start.types & catalog.keys())
     things: set[Thing] = {catalog[t] for t in types}
@@ -214,6 +221,17 @@ def analyse(content: Path, start: Sources) -> Reach:
                 types.add(dug)
                 things.add(catalog[dug])
                 changed = True
+
+        if containers is not None and any(
+            str(containers["property"]) in t and str(containers["scoop"]["needs_property"]) in t
+            for t in things
+        ):
+            for scoop in cast(list[dict[str, str]], containers["scoop"]["portions"]):
+                portion = scoop["portion"]
+                if scoop["source"] in types and portion in catalog and portion not in types:
+                    types.add(portion)
+                    things.add(catalog[portion])
+                    changed = True
 
         for left in remains:
             if left["burnt"] in types and left["left"] in catalog and left["left"] not in types:
