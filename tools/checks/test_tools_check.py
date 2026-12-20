@@ -14,6 +14,7 @@ from types import ModuleType
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+CI_ONLY_JOBS = frozenset({"dotnet-test", "dotnet"})  # A3143: the test parts and their gate
 
 
 def _check() -> ModuleType:
@@ -27,12 +28,19 @@ def _check() -> ModuleType:
 
 def _ci_commands() -> list[str]:
     """Every one-line `run:` command and every line of a `run: |` block of the dotnet and
-    python jobs (the godot-smoke job needs Godot and is not a step)."""
+    python jobs (the godot-smoke job needs Godot and is not a step). A3143: the dotnet test parts
+    (dotnet-test, a matrix over tools/ci/test_shard.py) and the gate over them (dotnet) are CI
+    orchestration - locally the one whole `dotnet test` runs them all (test below)."""
     text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     jobs = text.split("\n  godot-smoke:")[0]
     commands: list[str] = []
     block = False
+    job = ""
     for line in jobs.splitlines():
+        if (head := re.fullmatch(r"  ([a-z][a-z-]*):", line)) is not None:
+            job = head.group(1)
+        if job in CI_ONLY_JOBS:
+            continue
         stripped = line.strip()
         if stripped.startswith("run: |"):
             block = True
@@ -60,6 +68,15 @@ def test_every_ci_step_is_a_step_of_the_full_run() -> None:
     ours = {_normal(" ".join(s.command)) for s in check.full_steps()}
     missing = [c for c in _ci_commands() if _normal(c) not in ours]
     assert missing == [], f"ci.yml steps not in tools/check.py: {missing}"
+
+
+def test_the_full_run_keeps_the_whole_dotnet_test_the_ci_parts_add_up_to() -> None:
+    # A3143: CI runs the tests of every project in parts side by side; locally one whole
+    # `dotnet test` runs them all - and every test project has a part in CI (tools/ci).
+    ours = {_normal(" ".join(s.command)) for s in _check().full_steps()}
+    assert "dotnet test --no-build -c Release" in ours
+    text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "tools/ci/test_shard.py" in text
 
 
 def test_a_failing_step_ends_red_with_its_name_and_a_passing_run_green() -> None:
