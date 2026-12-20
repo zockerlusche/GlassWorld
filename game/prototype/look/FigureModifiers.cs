@@ -1,3 +1,4 @@
+using GlassWorld.Game.World;
 using Godot;
 
 namespace GlassWorld.Game.Prototype.Look;
@@ -20,6 +21,14 @@ public partial class WaveModifier : SkeletonModifier3D
 
     /// <inheritdoc/>
     public override void _ProcessModificationWithDelta(double delta)
+    {
+        var begun = FrameProbe.Begin();
+        ModificationWork(delta);
+        FrameProbe.End(FrameProbe.Section.Modifiers, begun);
+    }
+
+    /// <summary>A3144: the work of <see cref="_ProcessModificationWithDelta"/>, timed in the benchmark's profile (<see cref="FrameProbe"/>).</summary>
+    private void ModificationWork(double delta)
     {
         _time += delta;
         var skeleton = GetSkeleton();
@@ -85,6 +94,14 @@ public partial class LookAtModifier : SkeletonModifier3D
     /// <inheritdoc/>
     public override void _ProcessModificationWithDelta(double delta)
     {
+        var begun = FrameProbe.Begin();
+        ModificationWork(delta);
+        FrameProbe.End(FrameProbe.Section.Modifiers, begun);
+    }
+
+    /// <summary>A3144: the work of <see cref="_ProcessModificationWithDelta"/>, timed in the benchmark's profile (<see cref="FrameProbe"/>).</summary>
+    private void ModificationWork(double delta)
+    {
         var skeleton = GetSkeleton();
         if (skeleton is null || Weight <= 0.001f)
         {
@@ -143,6 +160,14 @@ public partial class ArmRestModifier : SkeletonModifier3D
     /// <inheritdoc/>
     public override void _ProcessModificationWithDelta(double delta)
     {
+        var begun = FrameProbe.Begin();
+        ModificationWork(delta);
+        FrameProbe.End(FrameProbe.Section.Modifiers, begun);
+    }
+
+    /// <summary>A3144: the work of <see cref="_ProcessModificationWithDelta"/>, timed in the benchmark's profile (<see cref="FrameProbe"/>).</summary>
+    private void ModificationWork(double delta)
+    {
         var skeleton = GetSkeleton();
         if (skeleton is null)
         {
@@ -187,6 +212,14 @@ public partial class ProportionModifier : SkeletonModifier3D
 
     /// <inheritdoc/>
     public override void _ProcessModificationWithDelta(double delta)
+    {
+        var begun = FrameProbe.Begin();
+        ModificationWork(delta);
+        FrameProbe.End(FrameProbe.Section.Modifiers, begun);
+    }
+
+    /// <summary>A3144: the work of <see cref="_ProcessModificationWithDelta"/>, timed in the benchmark's profile (<see cref="FrameProbe"/>).</summary>
+    private void ModificationWork(double delta)
     {
         var skeleton = GetSkeleton();
         if (skeleton is null)
@@ -259,6 +292,14 @@ public partial class FaceDriver : Node
 
     /// <inheritdoc/>
     public override void _Process(double delta)
+    {
+        var begun = FrameProbe.Begin();
+        FrameWork(delta);
+        FrameProbe.End(FrameProbe.Section.Face, begun);
+    }
+
+    /// <summary>A3144: the work of <see cref="_Process"/>, timed in the benchmark's profile (<see cref="FrameProbe"/>).</summary>
+    private void FrameWork(double delta)
     {
         if (Body is null)
         {

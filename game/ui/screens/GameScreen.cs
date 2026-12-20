@@ -2931,20 +2931,37 @@ public partial class GameScreen : CanvasLayer
             return;
         }
 
+        var refreshChronicleBegun = FrameProbe.Begin();
         RefreshChronicle();
+        FrameProbe.End(FrameProbe.Section.RefreshChronicle, refreshChronicleBegun);
+        var refreshStatisticsBegun = FrameProbe.Begin();
         RefreshStatistics();
+        FrameProbe.End(FrameProbe.Section.RefreshStatistics, refreshStatisticsBegun);
+        var refreshHelpBegun = FrameProbe.Begin();
         RefreshHelp();
+        FrameProbe.End(FrameProbe.Section.RefreshHelp, refreshHelpBegun);
+        var refreshMailBegun = FrameProbe.Begin();
         RefreshMail();
+        FrameProbe.End(FrameProbe.Section.RefreshMail, refreshMailBegun);
+        var refreshFamilyBegun = FrameProbe.Begin();
         RefreshFamily();
+        FrameProbe.End(FrameProbe.Section.RefreshFamily, refreshFamilyBegun);
 
+        var listBegun = FrameProbe.Begin();
         var rows = _feed.Inhabitants();
         _activities = Activities(rows);
         // The activity column is a text column: GwTable sorts it by its text in the game's language (the 0 is never read).
         _inhabitantRows = rows;
         FillInhabitantList();
+        FrameProbe.End(FrameProbe.Section.RefreshList, listBegun);
+        var refreshQuestionsBegun = FrameProbe.Begin();
         RefreshQuestions(rows);
+        FrameProbe.End(FrameProbe.Section.RefreshQuestions, refreshQuestionsBegun);
+        var refreshLogBegun = FrameProbe.Begin();
         RefreshLog(rows);
+        FrameProbe.End(FrameProbe.Section.RefreshLog, refreshLogBegun);
 
+        var clockBegun = FrameProbe.Begin();
         var clock = _feed.Clock();
         // B2759 (TL #25773): season with its progress, the running game day and the year; the tooltip says the lengths.
         var values = new Dictionary<string, string>
@@ -2973,23 +2990,33 @@ public partial class GameScreen : CanvasLayer
         UiFit.SteadyDigits(_date);
         UiFit.SteadyDigits(_day);
         UiFit.SteadyDigits(_time);
+        FrameProbe.End(FrameProbe.Section.RefreshClock, clockBegun);
+        var refreshCornersBegun = FrameProbe.Begin();
         RefreshCorners(rows, clock);
+        FrameProbe.End(FrameProbe.Section.RefreshCorners, refreshCornersBegun);
 
         // Each inhabitant's diary (W1726): the core keeps it (TL #20472); take what is new.
+        var diaryBegun = FrameProbe.Begin();
         if (_presenter?.Host is { } diaryHost)
         {
             _diary?.Sync(diaryHost.Diary);
         }
 
+        FrameProbe.End(FrameProbe.Section.RefreshDiary, diaryBegun);
+        var marksBegun = FrameProbe.Begin();
         foreach (var row in rows)
         {
             UpdateMark(row);
         }
 
+        FrameProbe.End(FrameProbe.Section.RefreshMarks, marksBegun);
+        var cardBegun = FrameProbe.Begin();
         if (_cardId is not null)
         {
             FillCard(_cardId);
         }
+
+        FrameProbe.End(FrameProbe.Section.RefreshCard, cardBegun);
     }
 
     /// <summary>

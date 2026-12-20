@@ -50,6 +50,63 @@ public static class FrameProbe
 
         /// <summary>The small ambient animals.</summary>
         Fauna,
+
+        /// <summary>All skeleton modifiers of all figures (wave, look at, arm rest, proportion, arm clearance, knee).</summary>
+        Modifiers,
+
+        /// <summary>The face drivers of all figures.</summary>
+        Face,
+
+        /// <summary>The camera rig.</summary>
+        Camera,
+
+        /// <summary>World sound and music.</summary>
+        Audio,
+
+        /// <summary>The portrait list's frame.</summary>
+        Portraits,
+
+        /// <summary>The hint box's frame.</summary>
+        Toasts,
+
+        /// <summary>Refresh: chronicle.</summary>
+        RefreshChronicle,
+
+        /// <summary>Refresh: statistics.</summary>
+        RefreshStatistics,
+
+        /// <summary>Refresh: help.</summary>
+        RefreshHelp,
+
+        /// <summary>Refresh: mailbox.</summary>
+        RefreshMail,
+
+        /// <summary>Refresh: family tree.</summary>
+        RefreshFamily,
+
+        /// <summary>Refresh: rows, activities and the inhabitant list.</summary>
+        RefreshList,
+
+        /// <summary>Refresh: questions.</summary>
+        RefreshQuestions,
+
+        /// <summary>Refresh: log.</summary>
+        RefreshLog,
+
+        /// <summary>Refresh: clock texts.</summary>
+        RefreshClock,
+
+        /// <summary>Refresh: corners (portraits, season, weather, favour, badges).</summary>
+        RefreshCorners,
+
+        /// <summary>Refresh: diary.</summary>
+        RefreshDiary,
+
+        /// <summary>Refresh: question marks.</summary>
+        RefreshMarks,
+
+        /// <summary>Refresh: the card.</summary>
+        RefreshCard,
     }
 
     private static readonly long[] Sums = new long[Enum.GetValues<Section>().Length];

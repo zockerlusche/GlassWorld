@@ -34,6 +34,7 @@ public partial class GameBenchmark : Node
     private bool _envShown;
     private string? _shot;
     private ProfileTable? _profile;
+    private bool _animationOff;
     private double _distanceM;
 
     /// <summary>The name of the question mark node the game screen hangs at a head (GameScreen.UpdateMark).</summary>
@@ -125,6 +126,9 @@ public partial class GameBenchmark : Node
             _profile = new ProfileTable();
         }
 
+        // A3144: an experiment for the profile only - the figures' animation trees stand still from the first measured frame.
+        _animationOff = Arg("--bench-anim") == "off";
+
         // A3144: the same run without the game screen (hidden and not processed), for the profile's comparison.
         var screenOn = Arg("--bench-screen") != "off";
         if (!screenOn)
@@ -194,6 +198,12 @@ public partial class GameBenchmark : Node
             {
                 _envShown = true;
                 Drawn();
+                if (_animationOff)
+                {
+                    var trees = _world.FindChildren("*", "AnimationTree", true, false).OfType<AnimationTree>().ToList();
+                    trees.ForEach(t => t.Active = false);
+                    GD.Print(string.Create(CultureInfo.InvariantCulture, $"BENCH_ANIMATION off trees={trees.Count}"));
+                }
                 GD.Print(new BenchmarkEnvironment(Size(), DisplayServer.WindowGetMode().ToString(), DisplayServer.WindowGetVsyncMode().ToString(), Engine.MaxFps, RenderingServer.GetVideoAdapterName(), _driver, RenderingServer.GetVideoAdapterApiVersion(), _build).Line());
             }
 
