@@ -303,7 +303,8 @@
         "Fluss"
       ],
       "sea_water": [
-        "Welle"
+        "Welle",
+        "Ozean"
       ],
       "waterhole": [
         "Wasserloch"
@@ -324,7 +325,8 @@
         "river"
       ],
       "sea_water": [
-        "wave"
+        "wave",
+        "ocean"
       ],
       "waterhole": [
         "pond"

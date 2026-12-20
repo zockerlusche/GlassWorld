@@ -68,6 +68,9 @@ def test_v12_leaves_out_a_dream_of_a_thing_never_met_that_v11_let_pass() -> None
         "Ich sehe ein Licht in der Ferne.",  # what every inhabitant perceives (GWTL #52448 B)
         "Ich höre Schritte und meinen Atem.",
         "Ich zeige Jemandem die Haselnuss.",  # 'jemand', the prescribed word for a nameless one
+        "Ich sehe den Mond und die Sterne.",  # GWTL #52598: seen every night
+        "Mein Magen knurrt und meine Hände sind kalt.",  # the own body
+        "I see the moon and the stars.",
     ],
 )
 def test_v12_lets_pass_what_every_inhabitant_perceives_and_jemand(dream: str) -> None:
@@ -91,6 +94,15 @@ def test_a_known_propertys_category_word_counts_where_switched_on() -> None:
     # Only a property the request mentions: no category word for one it does not know.
     alone = request_words({}, TEXTS, "de", [], thing_aliases(DECIDE26, TEXTS, "de"))
     assert stem("Gefäß") not in alone
+
+
+def test_ozean_is_another_word_for_sea_water() -> None:
+    # GWTL #52598: like 'Welle' - the sea is seen, 'Ozean' names it.
+    request = {"sees": [{"id": "sea_water"}]}
+    for locale, word in (("de", "Ozean"), ("en", "ocean")):
+        aliases = thing_aliases(V12.settings, TEXTS, locale)
+        words = request_words(request, TEXTS, locale, [], aliases)
+        assert stem(word) in words
 
 
 # L10995 (A3139): false hits found in the 30-day run - a changed thing, the ground, a compound's
