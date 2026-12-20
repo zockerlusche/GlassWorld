@@ -170,6 +170,12 @@
       "asset": "Sitting_Idle"
     },
     {
+      "id": "ride",
+      "source": "asset",
+      "loop": true,
+      "asset": "Sitting_Idle"
+    },
+    {
       "id": "sit_down",
       "source": "asset",
       "loop": false,
@@ -743,7 +749,7 @@
     {
       "kind": "action",
       "id": "sail",
-      "clip": "family_not_yet_made"
+      "clip": "ride"
     },
     {
       "kind": "action",

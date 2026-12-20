@@ -169,9 +169,10 @@ public sealed class CrossingTests : IDisposable
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
         Assert.True(loaded.Crossing!.Aboard(who.Id));
 
-        // Both go on alike - to the same shore (the same calm sky for both).
+        // Both go on alike - to the same shore (the same calm sky for both), however long the way at the data's pace (A3150).
         var data = host.Content.Crossing!;
-        for (var i = 0; i < host.World.Calendar.Settings.TicksPerHour; i++)
+        var longest = (int)Math.Ceiling((data.MaxHours + 1) * host.World.Calendar.Settings.TicksPerHour);
+        for (var i = 0; i < longest && crossing.Aboard(who.Id); i++)
         {
             foreach (var h in new[] { host, loaded })
             {
@@ -360,12 +361,15 @@ public sealed class CrossingTests : IDisposable
         var perDay = host.World.Calendar.TicksPerDay;
         var start = host.World.Tick;
         var sectors = new List<(long Tick, string Who, int Sector)>();
+        var legs = new List<(VoyageLeg Leg, long Ticks)>();
+        var seen = new HashSet<(string Who, long From)>();
         for (var tick = 0L; tick < perDay * 10; tick++)
         {
             host.World.Step();
-            foreach (var v in crossing.Voyages.Where(v => v.Leg is VoyageLeg.Out or VoyageLeg.Empty && v.FromTick == host.World.Tick))
+            foreach (var v in crossing.Voyages.Where(v => v.Leg is VoyageLeg.Out or VoyageLeg.Empty && seen.Add((v.InhabitantId, v.FromTick))))
             {
                 sectors.Add((v.FromTick, v.InhabitantId, v.Sector));
+                legs.Add((v.Leg, v.ToTick - v.FromTick));
             }
         }
 
@@ -380,7 +384,69 @@ public sealed class CrossingTests : IDisposable
             && sectors.Exists(o => o.Who == e.InhabitantId && o.Tick < e.Tick && o.Sector == s.Sector)));
         _output.WriteLine($"seed {seed}, {inhabitants} inhabitants, ten days: {voyages.Count} voyages (per day {days}), {sets.Count - voyages.Count} came along; landed {events.Count(e => e.Kind == CrossingSystem.Landed)}, no land {empty.Count} (the same way again while remembered: {sameWayAgain}), turned back {events.Count(e => e.Kind == CrossingSystem.TurnedBack)}, came back {events.Count(e => e.Kind == CrossingSystem.CameBack)}, refused at the doing {events.Count(e => e.Kind == InhabitantsSystem.ActionCancelled && e.Action == data.Action)}");
         _output.WriteLine($"  who set out: {sailors}");
+
+        // A3150: how long the ways out took (game hours), and why the turned back did.
+        var perHour = (double)host.World.Calendar.Settings.TicksPerHour;
+        string Hours(VoyageLeg leg) => legs.Where(l => l.Leg == leg).Select(l => l.Ticks / perHour).ToList() is { Count: > 0 } h
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{h.Count}x, {h.Min():F1}-{h.Max():F1} h, mean {h.Average():F1} h")
+            : "none";
+        var reasons = string.Join(", ", events.Where(e => e.Kind == CrossingSystem.TurnedBack).GroupBy(e => e.Detail ?? "-").OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key} {g.Count()}"));
+        _output.WriteLine($"  ways out to land: {Hours(VoyageLeg.Out)}; into nothing: {Hours(VoyageLeg.Empty)}; turned back by reason: [{reasons}]");
         return voyages.Count;
+    }
+
+    [Fact]
+    public void WhichNeighbourIslandsAPaceAndMaxHoursReach()
+    {
+        // A3150 (GWTL, GW3 #52784): a measurement for the TL, slow, with GW_MEASURE_CROSSING=1. For ten seeds and some max_hours at
+        // the data's pace: how many neighbour islands some shore of the start island heads for (of all neighbours), and from how many
+        // shore places a way to land starts at all.
+        if (Environment.GetEnvironmentVariable("GW_MEASURE_CROSSING") != "1")
+        {
+            return;
+        }
+
+        var data = ContractSerializer.Deserialize<CrossingSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "world", "crossing.json")));
+        foreach (var hours in new[] { 1.0, 1.5, 2.0, 3.0, 4.0 })
+        {
+            var copy = Path.Combine(Path.GetTempPath(), "gw-crossing-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                CopyTree(ContentDirectory, copy);
+                var text = File.ReadAllText(Path.Combine(copy, "world", "crossing.json"));
+                File.WriteAllText(Path.Combine(copy, "world", "crossing.json"), text.Replace(
+                    string.Create(System.Globalization.CultureInfo.InvariantCulture, $"\"max_hours\": {data.MaxHours}"),
+                    string.Create(System.Globalization.CultureInfo.InvariantCulture, $"\"max_hours\": {hours}"), StringComparison.Ordinal));
+                var (reached, total, places, shores) = (0, 0, 0, 0);
+                foreach (var seed in Enumerable.Range(1, 10).Select(s => (ulong)s))
+                {
+                    var host = SimulationHost.CreateGeneratedWorld(copy, seed, new MockDecisionPort(), "de", "start_island", inhabitants: 2);
+                    var all = Shores(host, -1).ToList();
+                    var heads = all.Select(s => host.Crossing!.Heading(s)).ToList();
+                    total += host.Map!.Island.Neighbours.Count;
+                    reached += heads.Where(h => h >= 0).Distinct().Count();
+                    places += heads.Count(h => h is not null);
+                    shores += all.Count;
+                }
+
+                _output.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                    $"pace {data.PaceOfWalk} x walk, max_hours {hours}: neighbours headed for {reached} of {total}; shore places with a way to land {places} of {shores}"));
+            }
+            finally
+            {
+                Directory.Delete(copy, recursive: true);
+            }
+        }
+    }
+
+    private static void CopyTree(string from, string to)
+    {
+        foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Combine(to, Path.GetRelativePath(from, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target);
+        }
     }
 
     // A family for the tests: the parent's child (stage child) and small child (a carried stage); null leaves one out.

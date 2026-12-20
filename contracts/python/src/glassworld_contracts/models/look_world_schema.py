@@ -140,6 +140,24 @@ class WorldLookStandIn(BaseModel):
     height_m: float = Field(..., gt=0.0, le=5.0)
 
 
+class WorldLookAfloat(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    property: str = Field(
+        ...,
+        description='The property that makes a thing float (vocabulary property).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    seat_above_water_m: float = Field(
+        ...,
+        description="How high above the water surface a rider sits (the craft's deck, placeholder).",
+        ge=0.0,
+        le=2.0,
+    )
+
+
 class LookWorld(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -172,3 +190,4 @@ class LookWorld(BaseModel):
         le=1.0,
     )
     stand_in: WorldLookStandIn
+    afloat: WorldLookAfloat | None = None

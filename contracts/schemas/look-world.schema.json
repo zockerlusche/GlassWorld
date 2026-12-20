@@ -55,6 +55,9 @@
     },
     "stand_in": {
       "$ref": "#/$defs/WorldLookStandIn"
+    },
+    "afloat": {
+      "$ref": "#/$defs/WorldLookAfloat"
     }
   },
   "$defs": {
@@ -227,6 +230,27 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "maximum": 5
+        }
+      }
+    },
+    "WorldLookAfloat": {
+      "description": "A3141 (B9 R23): things on the water and who rides them. A thing whose type has the property lies on the water surface where the ground under it is below the sea (a craft crossing, a thing drifting), not on the sea floor; an inhabitant whose action aims at such a thing out on the water sits on it, the given height above the surface. Left out = everything stays on the ground. Presentation only - the core decides who crosses (CrossingSystem).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "property",
+        "seat_above_water_m"
+      ],
+      "properties": {
+        "property": {
+          "description": "The property that makes a thing float (vocabulary property).",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "seat_above_water_m": {
+          "description": "How high above the water surface a rider sits (the craft's deck, placeholder).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
         }
       }
     }

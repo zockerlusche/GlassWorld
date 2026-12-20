@@ -21,6 +21,12 @@ public partial class InventionsView : Node3D
     /// <summary>Things and sites drawn now.</summary>
     public int Drawn => _drawn.Count;
 
+    /// <summary>A3141 (B9 R23): whether a type floats - such a thing lies on the water surface (<see cref="WaterLevel"/>) out on the water.</summary>
+    public Func<string, bool>? Floats { get; set; }
+
+    /// <summary>A3141: height of the water surface in metres; null = no water.</summary>
+    public double? WaterLevel { get; set; }
+
     /// <summary>Parts visible now, over all drawings.</summary>
     public int VisibleParts => _drawn.Values.Sum(d => d.Node.VisibleParts);
 
@@ -61,7 +67,13 @@ public partial class InventionsView : Node3D
                 _drawn[s.Key] = drawn;
             }
 
-            drawn.Node.Position = new Vector3((float)s.X, (float)_ground(s.X, s.Z), (float)s.Z);
+            var y = _ground(s.X, s.Z);
+            if (WaterLevel is { } water && Floats?.Invoke(s.TypeId) == true)
+            {
+                y = Math.Max(y, water);
+            }
+
+            drawn.Node.Position = new Vector3((float)s.X, (float)y, (float)s.Z);
             // A1715: a tiny finished thing is drawn larger so it can be seen at all (from its ground point up).
             drawn.Node.Scale = Vector3.One * (float)(s.Finished ? InventionLooks.ShownScale(LargestExtent(drawn.Node), _minShownM) : 1.0);
             // Up to the step the model says: a whole thing says int.MaxValue, one finished smaller its last step (review GW3 #295).

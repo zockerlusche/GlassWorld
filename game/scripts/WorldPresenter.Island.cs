@@ -26,6 +26,10 @@ public partial class WorldPresenter
     private readonly Dictionary<string, Node3D> _islandNodes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, FigureView> _islandFigures = new(StringComparer.Ordinal);
     private readonly HashSet<string> _islandReported = new(StringComparer.Ordinal);
+
+    // A3141 (B9 R23): who rides a floating thing out on the water now - drawn sitting on it, above the surface.
+    private readonly HashSet<string> _afloat = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (string CraftId, string TypeId)> _riding = new(StringComparer.Ordinal);
     private string _contentDirectory = string.Empty;
     private LookWorld? _look;
     private IslandView? _islandView;
@@ -610,6 +614,8 @@ public partial class WorldPresenter
         var quality = _quality = ReadQuality(content);
         _objectsView = ObjectsView.Create(objectLooks, palette, _ground, otherDecor, _nature.Season.Slots, TerrainMesher.StreamSources(ground, terrain), quality.HullOutline);
         _objectsView.Looks.RootOf = typeId => _host?.Processes?.RootOf(typeId);
+        _objectsView.Looks.Floats = Floats;
+        _objectsView.Looks.WaterLevel = _look.Afloat is null ? null : _seaLevelM;
         _objectsView.ReduceMotion = () => ReduceMotion();
         AddChild(_objectsView);
         _focusLook = objectLooks.Focus;
@@ -620,6 +626,8 @@ public partial class WorldPresenter
 
         var kit = Read<BuildKit>(content, "build", "kit.json");
         _inventionsView = Build.InventionsView.Create(kit, _ground, objectLooks.InventionMinShownM);
+        _inventionsView.Floats = Floats;
+        _inventionsView.WaterLevel = _look.Afloat is null ? null : _seaLevelM;
         AddChild(_inventionsView);
         _grassView = GrassView.Create(_objectsView, grass, _ground, _nature.Data.Grass, quality.Level);
         AddChild(_grassView);
@@ -1003,8 +1011,11 @@ public partial class WorldPresenter
             objects = planned.Count == 0 ? snapshot.Objects : [.. snapshot.Objects.Where(o => !planned.Contains(o.TypeId))];
         }
 
-        // A1785 (B2823): a carried thing is drawn in its carrier's hands, not where the core keeps it (at the feet).
+        // A1785 (B2823): a carried thing is drawn in its carrier's hands, not where the core keeps it (at the feet);
+        // A3141: a ridden craft out on the water under its rider (see Ridden).
+        Afloat(snapshot);
         var carried = snapshot.Inhabitants.Select(i => i.Held).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        carried.UnionWith(Ridden());
         if (carried.Count > 0)
         {
             objects = [.. objects.Where(o => !carried.Contains(o.Id))];
@@ -1042,6 +1053,7 @@ public partial class WorldPresenter
         {
             if (_islandFigures.TryGetValue(inhabitant.Id, out var figure))
             {
+                figure.Ride(RiddenType(inhabitant.Id), _seaLevelM);
                 figure.Apply(inhabitant, snapshot.Time.Tick, ticks, place || fresh?.Contains(inhabitant.Id) == true, snapshot.Inhabitants, snapshot.Objects);
             }
             else if (_islandNodes.TryGetValue(inhabitant.Id, out var standIn))
@@ -1064,7 +1076,8 @@ public partial class WorldPresenter
             }
 
             var spec = FigureSpec.From(appearance, inhabitant.Sex, _figuresLook!, _appearanceLook!);
-            var figure = FigureView.Create(inhabitant, spec, _figureShared!, (x, z) => (float)_ground(x, z), () => _seats ?? []);
+            var id = inhabitant.Id;
+            var figure = FigureView.Create(inhabitant, spec, _figureShared!, (x, z) => (float)RiderGround(id, x, z), () => _seats ?? []);
             // A1785: the carried thing has the shape and size the object view gives its type.
             figure.ShapeOf = type => _objectsView is { } view && view.LayerOf(view.Looks.For(type).VisualId) is { } layer ? (layer.Mesh, layer.Material, view.Looks.For(type).SizeM) : null;
             figure.SetFrozen(_freeze.Frozen);

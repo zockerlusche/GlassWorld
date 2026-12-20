@@ -255,7 +255,8 @@
   },
   "sitting": {
     "seated_clips": [
-      "sit"
+      "sit",
+      "ride"
     ],
     "clip_seat_height_m": 0.45,
     "seat_search_m": 0.9,

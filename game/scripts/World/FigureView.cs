@@ -96,6 +96,10 @@ public partial class FigureView : Node3D
     private Node3D _body = null!;
     private MeshInstance3D? _carried;
     private string? _carriedType;
+    private MeshInstance3D? _ridden;
+    private string? _riddenType;
+    private float _riddenSizeM;
+    private float _waterY;
     private FigureGesture? _carryGesture;
     private Vector3 _bodyScale = Vector3.One;
     private Vector3 _bodyRotation;
@@ -261,7 +265,8 @@ public partial class FigureView : Node3D
 
         var chooser = _shared.Chooser;
         AnimationChooser.CoreValues(_shared.Values, inhabitant.Needs, inhabitant.Moods, inhabitant.Traits);
-        var moving = !place && _motion.StepM >= figures.WalkMinStepM;
+        // A3141: a rider on its craft does not walk - the craft carries it; the action's clip (sit) shows.
+        var moving = !place && _riddenType is null && _motion.StepM >= figures.WalkMinStepM;
         if (all is not null && MayTurn && InhabitantActivity.FacePoint(inhabitant, all, objects) is { } face)
         {
             // Only an upright figure turns to the other inhabitant or the thing it acts on (W1936); lying or sitting
@@ -591,6 +596,14 @@ public partial class FigureView : Node3D
         }
 
         Position = new Vector3((float)x, y, (float)z);
+        if (_ridden is not null && IsInsideTree())
+        {
+            // A3141: the craft floats at the water line under the rider, whatever its seated hips do; its length along the way.
+            var at = GlobalPosition;
+            _ridden.GlobalTransform = new Transform3D(
+                new Basis(Vector3.Up, GlobalRotation.Y + (Mathf.Pi / 2)).Scaled(Vector3.One * _riddenSizeM), new Vector3(at.X, _waterY, at.Z));
+        }
+
         _knees.Share = (float)knees;
         _knees.HipShare = (float)hips;
 
@@ -754,6 +767,37 @@ public partial class FigureView : Node3D
 
     /// <summary>The type it carries now (checks), or null.</summary>
     public string? CarriedType => _carriedType;
+
+    /// <summary>The type of the craft it rides on the water now (checks), or null.</summary>
+    public string? RiddenType => _riddenType;
+
+    /// <summary>
+    /// A3141 (B9 R23): the craft it rides out on the water lies under it on the surface, along its way, with the shape and
+    /// size the object view gives the type - so rider and craft move as one. Changed only when another craft (or none) is ridden.
+    /// </summary>
+    /// <param name="typeId">The craft's type, or null when it rides none.</param>
+    /// <param name="waterY">The height of the water surface in the world, where the craft floats.</param>
+    public void Ride(string? typeId, double waterY)
+    {
+        if (string.Equals(typeId, _riddenType, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _riddenType = typeId;
+        _ridden?.QueueFree();
+        _ridden = null;
+        if (typeId is null || ShapeOf?.Invoke(typeId) is not { } shape)
+        {
+            return;
+        }
+
+        // Its own place in the world (top level): it floats at the water line while the seated rider's hips go down to it;
+        // placed each frame under the figure (see the frame's position).
+        (_riddenSizeM, _waterY) = ((float)shape.SizeM, (float)waterY);
+        _ridden = new MeshInstance3D { Name = "Ridden", Mesh = shape.Mesh, MaterialOverride = shape.Material, TopLevel = true };
+        AddChild(_ridden);
+    }
 
     /// <summary>
     /// A1785 (B2823): the carried thing in front of the body at the data's height and lie, turning with the body; the arms

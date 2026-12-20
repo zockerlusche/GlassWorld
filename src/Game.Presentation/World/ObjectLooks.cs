@@ -280,6 +280,15 @@ public sealed class ObjectLooks
     /// </summary>
     public Func<string, string?>? RootOf { get; set; }
 
+    /// <summary>
+    /// A3141 (B9 R23): whether a type floats (look/world.json <c>afloat.property</c>); with <see cref="WaterLevel"/> such a
+    /// thing lies on the water surface where the ground under it is below it, not on the sea floor. Null = nothing floats.
+    /// </summary>
+    public Func<string, bool>? Floats { get; set; }
+
+    /// <summary>A3141: height of the water surface in metres (the island's sea level); null = no water.</summary>
+    public double? WaterLevel { get; set; }
+
     /// <summary>True the first time an unknown type is asked for in this run (log it once), false after.</summary>
     public bool FirstUnknown(string typeId) => !Knows(typeId) && _reported.Add(typeId);
 
@@ -296,6 +305,7 @@ public sealed class ObjectLooks
         var layout = new Dictionary<string, List<ObjectPlacement>>(StringComparer.Ordinal);
         var known = ReferenceEquals(ground, _placedOn) ? _placed : [];
         var placed = new Dictionary<(string Id, string Type, double X, double Z), ObjectPlacement>(known.Count);
+        Func<double, double, double>? onWater = WaterLevel is { } water ? (x, z) => Math.Max(ground(x, z), water) : null;
         foreach (var obj in objects)
         {
             if (FirstUnknown(obj.TypeId))
@@ -318,7 +328,7 @@ public sealed class ObjectLooks
             var key = (obj.Id, obj.TypeId, obj.Position.X, obj.Position.Z);
             if (!known.TryGetValue(key, out var placement))
             {
-                placement = Place(obj, look, ground, Fit, source);
+                placement = Place(obj, look, onWater is not null && Floats?.Invoke(obj.TypeId) == true ? onWater : ground, Fit, source);
             }
 
             placed[key] = placement;
