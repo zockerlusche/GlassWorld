@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/settlement-settings.schema.json",
+  "title": "SettlementSettings",
+  "description": "Data file content/world/settlements.json (A1393 PR4, B9 R21): settlements as a frame. The core offers founding at a far, dry, reachable place on an island the inhabitants have reached, when one feels crowded (inhabitants near its own centre per food and water source it knows) or is adventurous (courage and curiosity); who comes along decides oneself (join on a member). Small children go with a parent, children and youths only with family; no parent leaves a small child unattended. Placeholder values (TL).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "found_action",
+    "join_action",
+    "life_stages",
+    "only_with_family",
+    "carried_stages",
+    "min_distance_m",
+    "crowding",
+    "adventure",
+    "open_days",
+    "carry_reach_m",
+    "minder_reach_m"
+  ],
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/ContractVersion"
+    },
+    "found_action": {
+      "description": "The action that founds a settlement where one stands (vocabulary action, target none).",
+      "$ref": "common.schema.json#/$defs/VocabId"
+    },
+    "join_action": {
+      "description": "The action that joins the settlement of a member (vocabulary action, target inhabitant).",
+      "$ref": "common.schema.json#/$defs/VocabId"
+    },
+    "life_stages": {
+      "description": "Life stages (vocabulary life_stage) that found and join on their own.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "common.schema.json#/$defs/VocabId"
+      }
+    },
+    "only_with_family": {
+      "description": "Life stages that join only a settlement where a parent or sibling of a stage of life_stages is a member; never found one.",
+      "type": "array",
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "common.schema.json#/$defs/VocabId"
+      }
+    },
+    "carried_stages": {
+      "description": "Life stages (within only_with_family) that go along with a parent within carry_reach_m when it founds or joins.",
+      "type": "array",
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "common.schema.json#/$defs/VocabId"
+      }
+    },
+    "min_distance_m": {
+      "description": "A new settlement's centre lies at least this far from every settlement's centre and from the founder's own centre (its settlement's, else its group's).",
+      "type": "number",
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "crowding": {
+      "description": "Feeling crowded: the inhabitants within radius_m of one's own centre per food or water source there that one knows (a thing believed to have one of the properties with at least min_confidence) exceed per_source. No known source near counts as crowded.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "radius_m",
+        "per_source",
+        "properties",
+        "min_confidence"
+      ],
+      "properties": {
+        "radius_m": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "per_source": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "properties": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
+        },
+        "min_confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "adventure": {
+      "description": "Being adventurous: every listed trait (vocabulary trait) at least its value.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "trait",
+          "at_least"
+        ],
+        "properties": {
+          "trait": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          },
+          "at_least": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      }
+    },
+    "open_days": {
+      "description": "Days after its founding during which one may still join a settlement.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3650
+    },
+    "carry_reach_m": {
+      "description": "A parent's small child within this distance goes along.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1000
+    },
+    "minder_reach_m": {
+      "description": "A small child out of carry reach counts as looked after when someone who may found or join (and stays) is within this distance of it.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1000
+    }
+  }
+}

@@ -26,7 +26,15 @@ def test_partnership_words_are_offered_but_never_an_inventions_purpose() -> None
     purpose = vocab.purpose_ids("action")
     # A1393 PR2b (B9 R23): crossing the water too - the craft comes from its base
     # function, never from a purpose.
-    for word in ("propose_partnership", "end_partnership", "wish_child", "sail"):
+    # A1393 PR4 (B9 R21): founding and joining a settlement too - no thing is made for them.
+    for word in (
+        "propose_partnership",
+        "end_partnership",
+        "wish_child",
+        "sail",
+        "found_settlement",
+        "join_settlement",
+    ):
         assert word in general
         assert word not in purpose
     assert "eat" in purpose

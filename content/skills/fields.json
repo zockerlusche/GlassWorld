@@ -181,7 +181,8 @@
         "visit_grave",
         "name_person",
         "perform_custom",
-        "found_settlement"
+        "found_settlement",
+        "join_settlement"
       ],
       "processes": []
     }

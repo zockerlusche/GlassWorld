@@ -47,6 +47,10 @@
       "permille": 1000
     },
     {
+      "action": "join_settlement",
+      "permille": 1000
+    },
+    {
       "action": "gossip",
       "permille": 1000
     },

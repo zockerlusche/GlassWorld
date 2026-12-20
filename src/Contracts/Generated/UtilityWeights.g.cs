@@ -285,6 +285,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("curve")]
         public System.Collections.Generic.ICollection<System.Collections.Generic.ICollection<double>> Curve { get; set; } = new System.Collections.ObjectModel.Collection<System.Collections.Generic.ICollection<double>>();
 
+        /// <summary>
+        /// A1393 PR4 (B9 R21): the action is offered (to the routine and the decider) only where the core holds a rule for it - founding and joining a settlement only in a world with settlements; without such a rule never. Absent or false = offered as usual.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("core_rule")]
+        public bool? CoreRule { get; set; } = default!;
+
     }
 
     /// <summary>

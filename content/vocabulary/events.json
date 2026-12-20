@@ -308,7 +308,7 @@
     },
     {
       "id": "migrated",
-      "description": "An inhabitant moved to live somewhere else (B8 R9; reported by the core once settlements exist)."
+      "description": "An inhabitant moved to live somewhere else: it founded or joined a settlement (detail = the settlement)."
     },
     {
       "id": "picked_up",
