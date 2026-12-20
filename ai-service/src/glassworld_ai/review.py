@@ -47,6 +47,7 @@ from glassworld_ai.grounding import (
     request_words,
     thing_aliases,
     unknown_nouns,
+    variant_roots,
     word_rules,
 )
 from glassworld_ai.jobs import JobOutcome
@@ -537,6 +538,7 @@ class Shown:
                 self._locale,
                 general_words(settings, self._locale, texts),
                 thing_aliases(settings, texts, self._locale),
+                variant_roots(settings),
             ) | memory_words(settings, getattr(review_payload(job), "memory", None))
             self._world = judged_things(settings, texts, self._locale)
             self._nouns = noun_list(texts, self._locale)

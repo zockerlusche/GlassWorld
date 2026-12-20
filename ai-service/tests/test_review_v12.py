@@ -14,7 +14,16 @@ import httpx
 import pytest
 
 from glassworld_ai.calllog import CallLog
-from glassworld_ai.grounding import memory_words, request_words, stem, thing_aliases
+from glassworld_ai.grounding import (
+    general_words,
+    memory_words,
+    request_words,
+    stem,
+    thing_aliases,
+    unknown_nouns,
+    variant_roots,
+    word_rules,
+)
 from glassworld_ai.llm.jobcall import ModelCallSettings
 from glassworld_ai.llm.ollama import OllamaClient
 from glassworld_ai.prompts import load_prompt
@@ -82,6 +91,39 @@ def test_a_known_propertys_category_word_counts_where_switched_on() -> None:
     # Only a property the request mentions: no category word for one it does not know.
     alone = request_words({}, TEXTS, "de", [], thing_aliases(DECIDE26, TEXTS, "de"))
     assert stem("Gefäß") not in alone
+
+
+# L10995 (A3139): false hits found in the 30-day run - a changed thing, the ground, a compound's
+# first part. Switched on in review v12, decide v26 and talk v8; earlier versions read as measured.
+NEW = (V12.settings, DECIDE26, TALK8)
+OLD = (V11.settings, DECIDE25, TALK7)
+
+
+def test_a_changed_thing_is_named_by_the_kind_it_came_from() -> None:
+    request = {"events": [{"about": {"id": "flax_v85eec4a9eac3"}}]}  # dried flax (ProcessSystem)
+    for settings in NEW + OLD:
+        words = request_words(request, TEXTS, "de", [], None, variant_roots(settings))
+        assert (stem("Flachs") in words) is (settings in NEW), settings
+    # Only the variant suffix of the core (_v + 12 hex digits) - no other id is cut.
+    other = request_words({"id": "flax_vx"}, TEXTS, "de", [], None, True)
+    assert stem("Flachs") not in other
+
+
+def test_the_soils_names_are_general_words_where_switched_on() -> None:
+    for settings in NEW + OLD:
+        words = set(general_words(settings, "de", TEXTS))
+        assert ({"Sand", "Ton", "Fels"} <= words) is (settings in NEW), settings
+
+
+def test_the_first_part_of_a_known_compound_counts_where_switched_on() -> None:
+    known = {stem("Beerenstrauch"), stem("Nadelbaum"), stem("Flachs")}
+    for settings in NEW + OLD:
+        rules = word_rules(settings, TEXTS, "de")
+        found = unknown_nouns("Ich esse Beeren und Nadeln.", known, heads=True, rules=rules)
+        assert found == ([] if settings in NEW else ["Beeren", "Nadeln"]), settings
+    # The rest must be a word of its own (compound_rest letters): 'moosig' does not make 'Moos'.
+    rules = word_rules(V12.settings, TEXTS, "de")
+    assert unknown_nouns("Ich sehe das Moos.", {"moosig"}, heads=True, rules=rules) == ["Moos"]
 
 
 def test_the_reason_a_dream_was_left_out_is_read_from_the_notes() -> None:

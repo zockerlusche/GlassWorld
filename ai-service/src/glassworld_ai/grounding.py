@@ -25,6 +25,8 @@ from glassworld_contracts.models.conversation_request_schema import Conversation
 # Vocabulary kinds whose display texts are general words of the world (not things to invent).
 GENERAL_KINDS = ("need", "mood", "weather", "time_of_day", "biome", "season")
 _WORD = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*")
+# A changed thing's type (Simulation.Core ProcessSystem.VariantFor): <root>_v<12 hex digits>.
+_VARIANT = re.compile(r"_v[0-9a-f]{12}$")
 _SENTENCE_END = re.compile(r"[.!?…:]+[\"'»«)]*\s*$")
 
 
@@ -115,13 +117,16 @@ class WordRules:
     Brunnen' is still judged). compounds = "edges": a known word makes a compound known only as
     its first or last part ('Stein' for 'Steinaxt' and 'Feuerstein'), never from inside it, and
     only when the other part has at least compound_rest letters, a word of its own ('lach' from
-    'Lachen' makes neither 'Flachs' nor 'flach' known)."""
+    'Lachen' makes neither 'Flachs' nor 'flach' known). compound_fronts (A3139, L10995): the
+    first part of a known compound is known too, with the same rest ('Beeren' of the known
+    'Beerenstrauch', 'Nadel' of 'Nadelbaum') - who knows a berry bush has seen its berries."""
 
     after: frozenset[str] = frozenset()
     endings: tuple[str, ...] = ()
     things: frozenset[str] = frozenset()
     edges: bool = False
     rest: int = 0
+    fronts: bool = False
 
     def verbal(self, before: str | None, word: str) -> bool:
         return (
@@ -147,6 +152,14 @@ def thing_aliases(
     if table.get("property_aliases") is True:
         return every
     return {k: v for k, v in every.items() if not k.startswith("property.")}
+
+
+def variant_roots(settings: dict[str, Any]) -> bool:
+    """A3139 (L10995): whether a prompt version names a variant type by its root
+    (grounding.variant_roots) - a dried flax is still 'Flachs'. False for every version before."""
+    raw: object = settings.get("grounding", {})
+    table = cast(dict[str, Any], raw) if isinstance(raw, dict) else {}
+    return table.get("variant_roots") is True
 
 
 def memory_words(settings: dict[str, Any], memory: object) -> set[str]:
@@ -179,10 +192,11 @@ def word_rules(
     )
     edges = table.get("compounds") == "edges"
     rest = int(table.get("compound_rest", 0))
+    fronts = edges and table.get("compound_fronts") is True
     if rule is None and not edges:
         return None
     if rule is None:
-        return WordRules(edges=edges, rest=rest)
+        return WordRules(edges=edges, rest=rest, fronts=fronts)
     after, endings = rule
     return WordRules(
         frozenset(w.lower() for w in after),
@@ -190,6 +204,7 @@ def word_rules(
         frozenset(world_things(texts, locale)),
         edges,
         rest,
+        fronts,
     )
 
 
@@ -210,6 +225,7 @@ def unknown_nouns(
     start = True
     before: str | None = None
     edges = rules.rest if rules is not None and rules.edges else None
+    fronts = rules is not None and rules.fronts
     for match in re.finditer(r"\S+", text):
         token = match.group(0)
         for word in _WORD.findall(token):
@@ -220,7 +236,7 @@ def unknown_nouns(
             if (
                 noun
                 and (only is None or stem(judged) in only)
-                and not _known(judged, words, heads, edges)
+                and not _known(judged, words, heads, edges, fronts)
             ):
                 found.append(word)
             start = False
@@ -231,10 +247,25 @@ def unknown_nouns(
     return found
 
 
-def _known(word: str, words: set[str], heads: bool = False, edges: int | None = None) -> bool:
+def _known(
+    word: str,
+    words: set[str],
+    heads: bool = False,
+    edges: int | None = None,
+    fronts: bool = False,
+) -> bool:
     """`edges` (A3140): a known word counts only at the start or end of a compound whose other
-    part has at least that many letters; None keeps the measured rule (anywhere inside)."""
+    part has at least that many letters; None keeps the measured rule (anywhere inside).
+    `fronts` (A3139): with `edges` also the first part of a known compound ('Beeren' of
+    'Beerenstrauch'), with the same rest."""
     own = stem(word)
+    if (
+        fronts
+        and edges is not None
+        and len(own) >= 4
+        and any(len(w) - len(own) >= edges and w.startswith(own) for w in words)
+    ):
+        return True
     if heads:
         return any(
             own == w
@@ -277,12 +308,15 @@ def request_words(
     locale: str,
     general: Iterable[str],
     aliases: dict[str, tuple[str, ...]] | None = None,
+    roots: bool = False,
 ) -> set[str]:
     """Stems of everything a decision request lets the inhabitant name (TL #22567, W1937): every
     kind of thing the request mentions (seen, known, an option's target or topic, a building) by
     its name in the player's language, every name it carries (own names of made things, people,
     itself), the words of its memory, the world's general words (needs, moods, weather ...) and
-    the prompt's general words. Walks the request as JSON, so a new field is covered too."""
+    the prompt's general words. Walks the request as JSON, so a new field is covered too.
+    `roots` (A3139, L10995): a changed thing's variant type ('flax_v85eec4a9eac3', dried flax)
+    is named by the kind it came from - see variant_roots."""
     words: set[str] = set()
 
     def add(text: str) -> None:
@@ -300,6 +334,9 @@ def request_words(
                 walk(v, key)
         elif isinstance(node, str):
             thing = texts.thing(locale, node) if texts is not None else None
+            if thing is None and roots and texts is not None and _VARIANT.search(node):
+                node = _VARIANT.sub("", node)  # A3139: a variant by its root's name
+                thing = texts.thing(locale, node)
             if thing:
                 add(thing)  # a kind of thing by its name
                 for other in (aliases or {}).get(node, ()):
@@ -347,7 +384,9 @@ def general_words(settings: dict[str, Any], locale: str, texts: TextCatalog | No
     before its own words, and - for a language judged by a noun list - the base form the check
     compares each word by ('does' is judged as 'doe'), derived here instead of listed. A prompt
     without the flag keeps exactly its own list (released versions behave as before). A3140:
-    with grounding.abstract_words also the shared directions and abstract words."""
+    with grounding.abstract_words also the shared directions and abstract words. A3139: with
+    grounding.soil_words also the names of the ground's soils (vocab.soil: Sand, Ton, Fels) -
+    every inhabitant walks on them."""
     own = settings_words(settings, "general_words", locale)
     raw: object = settings.get("grounding", {})
     table = cast(dict[str, Any], raw) if isinstance(raw, dict) else {}
@@ -357,6 +396,12 @@ def general_words(settings: dict[str, Any], locale: str, texts: TextCatalog | No
     if table.get("abstract_words") is True and texts is not None:
         # A3140: directions and abstract words - no things (a test keeps it so).
         shared += list(texts.abstract_words.get(locale, ()))
+    if table.get("soil_words") is True and texts is not None:
+        shared += [
+            text
+            for key, text in texts.texts.get(locale, {}).items()
+            if key.startswith("vocab.soil.")
+        ]
     words = list(dict.fromkeys([*shared, *own]))
     nouns = noun_list(texts, locale)
     if nouns is not None:

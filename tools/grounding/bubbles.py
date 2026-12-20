@@ -32,6 +32,7 @@ from glassworld_ai.grounding import (
     request_words,
     thing_aliases,
     unknown_nouns,
+    variant_roots,
     word_rules,
 )
 from glassworld_ai.prompts import PromptError, load_prompt
@@ -125,7 +126,12 @@ class Recheck:
         general = general_words(settings, locale, self._texts)
         general += list(self._texts.shared_words.get(locale, ()))
         words = request_words(
-            request, self._texts, locale, general, thing_aliases(settings, self._texts, locale)
+            request,
+            self._texts,
+            locale,
+            general,
+            thing_aliases(settings, self._texts, locale),
+            variant_roots(settings),
         )
         return unknown_nouns(
             text,

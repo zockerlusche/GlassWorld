@@ -92,5 +92,10 @@ compound_rest = 3
 aliases = true
 heard_words = true
 property_aliases = true   # A3139: 'property.container' -> Gefäß, Behälter
+# A3139 (L10995): a changed thing ('flax_v85eec4a9eac3') by the kind it came from, the soils'
+# names (Sand, Ton, Fels), the first part of a known compound ('Beeren' of 'Beerenstrauch').
+variant_roots = true
+soil_words = true
+compound_fronts = true
 general_words.de = ["Ich", "Du", "Wir", "Dir", "Dich", "Dein", "Deine", "Gedanke", "Gedanken", "Gefühl", "Traum", "Hallo", "Hause", "Sachen", "Hunger", "Durst", "Wasser", "Essen", "Ruhe", "Gegend", "Baum", "Bäume", "Gras", "Steine", "Stein", "Regen", "Wind", "Bauch", "Kopf", "Füße", "Augen", "Ahnung", "Lust", "Angst", "Ja", "Nein", "Hm", "Na", "Oh", "Ach", "Okay", "Danke", "Bitte", "Gute", "Gut", "Spaß", "Lied", "Geschichte", "Frage", "Idee", "Neues", "Neue", "Gespräch", "Gespräche", "Pause", "Ausruhen", "Schlaf", "Trost", "Nähe", "Wärme", "Kälte", "Stück", "Gegenstand", "Regentropfen", "Platz", "Stelle", "Ort", "Seite", "Mal", "Weile", "Plan", "Spiel", "Hilfe", "Sorge", "Glück", "Lachen", "Antwort"]
 general_words.en = ["i", "we", "your", "thought", "thoughts", "feeling", "dream", "hello", "home", "stuff", "hunger", "thirst", "water", "food", "meal", "rest", "quiet", "area", "tree", "trees", "grass", "stones", "stone", "rain", "wind", "belly", "tummy", "head", "feet", "eyes", "idea", "clue", "mood", "fear", "yes", "no", "hm", "well", "oh", "ah", "okay", "thanks", "please", "good", "fun", "song", "story", "question", "news", "new", "talk", "chat", "talks", "break", "sleep", "comfort", "closeness", "warmth", "cold", "piece", "object", "raindrop", "raindrops", "place", "spot", "side", "while", "plan", "game", "play", "help", "worry", "luck", "happiness", "laugh", "laughter", "answer"]

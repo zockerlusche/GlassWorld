@@ -361,6 +361,11 @@ compound_rest = 3
 # A3140 follow-up: other words for a thing (general_words.json 'aliases').
 aliases = true
 property_aliases = true   # A3139: 'property.container' -> Gefäß, Behälter
+# A3139 (L10995): a changed thing ('flax_v85eec4a9eac3') by the kind it came from, the soils'
+# names (Sand, Ton, Fels), the first part of a known compound ('Beeren' of 'Beerenstrauch').
+variant_roots = true
+soil_words = true
+compound_fronts = true
 # General words a sentence may use besides the things the inhabitant knows, sees or does and the
 # display texts of needs, moods, weather, times of day and biomes (content i18n). Placeholders.
 general_words.de = ["Tier", "Tiere", "Geräusch", "Umriss", "Ort", "Partner", "Partnerin", "Kind", "Ich", "Du", "Wir", "Ihre", "Ihnen", "Dir", "Dich", "Euch", "Dein", "Deine", "Gedanke", "Gedanken", "Gefühl", "Gefühle", "Traum", "Träume", "Stimme", "Hallo", "Hause", "Sachen", "Hunger", "Durst", "Wasser", "Essen", "Ruhe", "Spaziergang", "Gegend", "Baum", "Bäume", "Gras", "Steine", "Stein", "Regen", "Wind", "Bauch", "Kopf", "Füße", "Beine", "Augen", "Ohren", "Glas", "Ahnung", "Lust", "Angst", "Leute", "Ja", "Nein", "Hm", "Na", "Oh", "Ach", "Okay", "Danke", "Bitte", "Gute", "Gut", "Neues", "Neue", "Gespräch", "Gespräche", "Pause", "Ausruhen", "Schlaf", "Trost", "Nähe", "Wärme", "Kälte", "Stück", "Gegenstand", "Regentropfen", "Platz", "Stelle", "Ort", "Seite", "Mal", "Weile", "Plan", "Spiel", "Hilfe", "Sorge", "Glück", "Lachen", "Antwort", "Frage", "Idee", "Geschichte", "Lied", "Spaß"]

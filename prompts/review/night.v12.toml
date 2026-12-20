@@ -130,6 +130,11 @@ compounds = "edges"
 compound_rest = 3
 aliases = true
 property_aliases = true   # A3139: 'property.container' -> Gefäß, Behälter
+# A3139 (L10995): a changed thing ('flax_v85eec4a9eac3') by the kind it came from, the soils'
+# names (Sand, Ton, Fels), the first part of a known compound ('Beeren' of 'Beerenstrauch').
+variant_roots = true
+soil_words = true
+compound_fronts = true
 memory_words = true   # A3139: a name learned before the recent days stands only in the memory text
 # General words a sentence may use besides the things the inhabitant knows, sees or does and the
 # display texts of needs, moods, weather, times of day and biomes (content i18n). Placeholders.
