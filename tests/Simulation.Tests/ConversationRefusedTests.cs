@@ -3,6 +3,7 @@ using GlassWorld.Contracts.Validation;
 using GlassWorld.Simulation.Decisions;
 using GlassWorld.Simulation.Inhabitants;
 using GlassWorld.Simulation.Player;
+using GlassWorld.Simulation.State;
 
 namespace GlassWorld.Simulation.Tests;
 
@@ -63,6 +64,50 @@ public sealed class ConversationRefusedTests
     }
 
     [Fact]
+    public void ARefusedSentenceWithThePlayersNameTeachesNoName()
+    {
+        // GW1 #52617 (1): the name the sentence says is learned only with an answer that is no refusal.
+        var (host, id) = Host();
+        host.Conversation.Port = new RefusingPort();
+        var events = Collect(host);
+        var who = host.Inhabitants.Get(id);
+
+        Assert.True(Say(host, id, "Ich heisse Marcel.", "Marcel").Accepted);
+        host.World.Run(2);
+
+        Assert.Equal(((string?)null, false), (who.PlayerCalled, who.PlayerNameHeard));
+        Assert.DoesNotContain(events, e => e.Kind == ConversationSystem.PlayerNameLearned);
+
+        host.Conversation.Port = new MockConversationPort();
+        Assert.True(Say(host, id, "Ich heisse Marcel.", "Marcel").Accepted);
+        host.World.Run(3);
+        Assert.Equal(("Marcel", true), (who.PlayerCalled, who.PlayerNameHeard)); // answered: learned as before
+    }
+
+    [Fact]
+    public void AFirstSentenceRefusedLeavesNoStateBehind()
+    {
+        // GW1 #52617 (2): no empty entries with start values - the world is as if the sentence had never come.
+        var (host, id) = Host();
+        host.Conversation.Port = new RefusingPort();
+        Assert.False(host.Conversation.HasState);
+
+        Say(host, id, "Ein abgelehnter erster Satz.");
+        host.World.Run(2);
+
+        Assert.False(host.Conversation.HasState);
+        var state = host.Conversation.Capture();
+
+        // GWTL #52620: the hash as without the sentence - only the request counter counts on (request ids never repeat,
+        // the replay log keeps request and answer under their id): an untouched world with the same counter hashes alike.
+        var (twin, _) = Host();
+        twin.Conversation.Restore(new ConversationState(new Dictionary<string, ConversationMemory>(), [], state.Counter, []));
+        Assert.Equal(Hash(twin.Conversation), Hash(host.Conversation));
+        Assert.Empty(state.Memories);
+        Assert.True(state.History is null || state.History.Count == 0);
+    }
+
+    [Fact]
     public void TheEventIsAWordOfTheVocabularyInBothLanguages()
     {
         var events = File.ReadAllText(Path.Combine(ContentDirectory, "vocabulary", "events.json"));
@@ -80,8 +125,15 @@ public sealed class ConversationRefusedTests
         return (host, host.Inhabitants.All.OrderBy(i => i.Id, StringComparer.Ordinal).First().Id);
     }
 
-    private static CommandResult Say(SimulationHost host, string id, string text) =>
-        host.Decisions.Submit(new PlayerCommand(ConversationSystem.SendText, id) { Text = text });
+    private static CommandResult Say(SimulationHost host, string id, string text, string? playerName = null) =>
+        host.Decisions.Submit(new PlayerCommand(ConversationSystem.SendText, id) { Text = text, PlayerName = playerName });
+
+    private static string Hash(ConversationSystem conversation)
+    {
+        using var hasher = new StateHasher();
+        conversation.WriteState(hasher);
+        return hasher.Finish();
+    }
 
     private static List<WorldEvent> Collect(SimulationHost host)
     {

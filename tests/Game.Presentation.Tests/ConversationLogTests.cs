@@ -18,6 +18,42 @@ public sealed class ConversationLogTests
     }
 
     [Fact]
+    public void ATextTheAICheckRefusedIsTakenOutOfTheLog()
+    {
+        // A3137 (GW1 #52617): like the prefilter's refusal, a refused text is never shown - only that line goes.
+        var log = new ConversationLog(10);
+        log.Add([Event("conversation_started", "i-1", "Hallo", 1), Event("said", "i-1", "Hallo du", 2), Event("conversation_started", "i-2", "Hallo", 3)]);
+        log.Add([Event("conversation_started", "i-1", "Ein abgelehnter Satz", 4)]);
+        var version = log.Version;
+
+        log.Add([Event(GlassWorld.Simulation.Player.ConversationSystem.TextRefused, "i-1", null, 5)]);
+
+        Assert.True(log.Version > version);
+        Assert.DoesNotContain(log.Newest(), l => l.Text == "Ein abgelehnter Satz");
+        Assert.Equal(3, log.Newest().Count); // the earlier lines and the other inhabitant's stay
+        Assert.Contains(log.Newest(), l => l.InhabitantId == "i-2" && l.Kind == LogLineKind.Player);
+        Assert.Contains(log.Newest(), l => l.InhabitantId == "i-1" && l.Text == "Hallo");
+    }
+
+    [Fact]
+    public void ASentenceSaidAgainAndThenRefusedCountsDownByOne()
+    {
+        // GW3 #52625: the same sentence twice is one line with a count - the refusal takes one back, not the line.
+        var log = new ConversationLog(10);
+        log.Add([Event("conversation_started", "i-1", "Noch mal", 1), Event("conversation_started", "i-1", "Noch mal", 2)]);
+        Assert.Equal(2, Assert.Single(log.Newest()).Count);
+
+        log.Add([Event(GlassWorld.Simulation.Player.ConversationSystem.TextRefused, "i-1", null, 3)]);
+        Assert.Equal(1, Assert.Single(log.Newest()).Count);
+
+        log.Add([Event(GlassWorld.Simulation.Player.ConversationSystem.TextRefused, "i-1", null, 4)]);
+        Assert.Empty(log.Newest());
+
+        log.Add([Event(GlassWorld.Simulation.Player.ConversationSystem.TextRefused, "i-1", null, 5)]);
+        Assert.Empty(log.Newest()); // nothing left to take back: nothing happens
+    }
+
+    [Fact]
     public void TheSameLineAgainCountsUpAndMovesToTheTop()
     {
         var log = new ConversationLog(10);

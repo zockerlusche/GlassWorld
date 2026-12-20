@@ -680,9 +680,13 @@ class OllamaConversation:
             if self._voice
             else None
         )
-        data["player_name"] = (
-            checked_player_name(data, self._guard, self._names) if naming else None
-        )
+        name = checked_player_name(data, self._guard, self._names) if naming else None
+        # GWTL #52616: the name the inhabitant gives the voice stands in every later request and
+        # on screen - the same AI check as its sentences; refused or unchecked: not kept (the next
+        # conversation asks for a name again).
+        kept, spent = await _judged_name(self._judge, name, locale, deadline)
+        latency_ms += spent
+        data["player_name"] = kept
         return _response(request, data, "model", self._client.model, latency_ms, attempts)
 
 
@@ -699,6 +703,20 @@ async def _judged_sentence(
     except (InvalidOutputError, DeadlineExpiredError, QueueFullError, QueueClosedError, OSError):
         return "failed", 0
     return ("allowed" if verdict.allowed else "refused"), verdict.latency_ms
+
+
+async def _judged_name(
+    judge: TextJudge | None, name: str | None, locale: str, deadline: float
+) -> tuple[str | None, int]:
+    """GWTL #52616: the proposed name for the voice through the AI text check (as a word the
+    inhabitant says) - kept only when allowed; refused or no verdict in time: None."""
+    if judge is None or name is None:
+        return name, 0
+    try:
+        verdict = await judge.judge(name, locale, "reply", deadline)
+    except (InvalidOutputError, DeadlineExpiredError, QueueFullError, QueueClosedError, OSError):
+        return None, 0
+    return (name if verdict.allowed else None), verdict.latency_ms
 
 
 def _refused_feedback(template: PromptTemplate) -> str | None:

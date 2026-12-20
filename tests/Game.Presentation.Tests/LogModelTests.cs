@@ -33,6 +33,20 @@ public sealed class LogModelTests
     }
 
     [Fact]
+    public void ARefusedTextIsReplacedInTheLogByTheCalmHint()
+    {
+        // A3137 (GWTL #52620): the log takes the refused line back (ConversationLog) and the calm hint of the refusal
+        // (ScreenModel's toast) becomes a note line in its place - it is no box key, so it goes into the log.
+        Assert.DoesNotContain(GlassWorld.Simulation.Player.ConversationSystem.ReasonRefused, Tokens.Log.BoxKeys);
+        var log = new ConversationLog(10);
+        log.Add([new GlassWorld.Simulation.Inhabitants.WorldEvent("conversation_started", 4, "i-1", null, null) { Text = "Ein abgelehnter Satz" }]);
+        log.Add([new GlassWorld.Simulation.Inhabitants.WorldEvent(GlassWorld.Simulation.Player.ConversationSystem.TextRefused, 5, "i-1", null, null) { Detail = "violence" }]);
+        log.AddHint(null, LogModel.NoteHint, GlassWorld.Simulation.Player.ConversationSystem.ReasonRefused, NoArgs, 5);
+        var line = Assert.Single(log.Newest());
+        Assert.Equal((LogLineKind.Hint, GlassWorld.Simulation.Player.ConversationSystem.ReasonRefused), (line.Kind, line.Key));
+    }
+
+    [Fact]
     public void FailuresAndTheSelfCheckStayInTheHintBox()
     {
         // Review GW3 #463 (B2712): a failed save or a faulted world must be noticed, not be one of five log lines.

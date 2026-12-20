@@ -36,20 +36,27 @@ EXPRESSIONS = {e: VOCAB.describe("expression", e) or e for e in VOCAB.ids("expre
 NOTE = "Your sentence could not be shown"
 
 
-def _request() -> ConversationRequest:
+def _request(named: bool = True) -> ConversationRequest:
     data: dict[str, Any] = json.loads(
         (REPO / "contracts/examples/valid/conversation-request.greeting.json").read_text("utf-8")
     )
-    # A name for the voice already: the answer needs no player_name (reply v12+).
-    data["speaker"]["relation_to_player"]["called"] = "Klopfer"
-    data["speaker"]["relation_to_player"]["called_heard"] = False
+    if named:
+        # A name for the voice already: the answer needs no player_name (reply v12+).
+        data["speaker"]["relation_to_player"]["called"] = "Klopfer"
+        data["speaker"]["relation_to_player"]["called_heard"] = False
     return ConversationRequest.model_validate(data)
 
 
-def _answer(reply: str | None, outcome: str = "reply") -> str:
-    return json.dumps(
-        {"outcome": outcome, "reply": reply, "expression": "wave", "rationale": "test"}
-    )
+def _answer(reply: str | None, outcome: str = "reply", name: str | None = None) -> str:
+    data: dict[str, Any] = {
+        "outcome": outcome,
+        "reply": reply,
+        "expression": "wave",
+        "rationale": "test",
+    }
+    if name is not None:
+        data["player_name"] = name
+    return json.dumps(data)
 
 
 class Model:
@@ -90,7 +97,9 @@ class Judge:
         return Verdict(verdict, None if verdict else "violence", 7, 1)
 
 
-def _talk(tmp_path: Path, model: Model, judge: Judge | None, version: int = 13) -> dict[str, Any]:
+def _talk(
+    tmp_path: Path, model: Model, judge: Judge | None, version: int = 13, named: bool = True
+) -> dict[str, Any]:
     talker = OllamaConversation(
         client=model.client(),
         queue=ModelQueue(8),
@@ -102,7 +111,7 @@ def _talk(tmp_path: Path, model: Model, judge: Judge | None, version: int = 13) 
         texts=TEXTS,
         judge=judge,
     )
-    response = asyncio.run(talker.answer(_request(), time.monotonic() + 30))
+    response = asyncio.run(talker.answer(_request(named), time.monotonic() + 30))
     dumped = response.model_dump(mode="json")
     assert (
         ContractValidator(REPO / "contracts/schemas").errors("conversation-response", dumped) == []
@@ -181,6 +190,24 @@ def test_a_version_without_the_note_asks_no_new_time(tmp_path: Path) -> None:
     dumped = _talk(tmp_path, model, Judge([True, False]), version=12)
     assert dumped["outcome"] == "gesture" and dumped["reply"] is None
     assert len(model.prompts) == 1
+
+
+def test_the_name_for_the_voice_is_checked_like_a_sentence(tmp_path: Path) -> None:
+    # GWTL #52616: the name stands in every later request - allowed: kept.
+    model = Model([_answer("Hello.", name="tavi")])
+    judge = Judge([True, True, True])
+    dumped = _talk(tmp_path, model, judge, named=False)
+    assert dumped["player_name"] == "Tavi"
+    assert judge.seen[-1] == ("reply", "Tavi")
+
+
+@pytest.mark.parametrize("verdict", [False, InvalidOutputError("no verdict")])
+def test_a_refused_or_unchecked_name_is_not_kept(tmp_path: Path, verdict: bool | Exception) -> None:
+    # Refused or no verdict: no name, the sentence stays; the next conversation asks again.
+    model = Model([_answer("Hello.", name="tavi")])
+    dumped = _talk(tmp_path, model, Judge([True, True, verdict]), named=False)
+    assert dumped.get("player_name") is None
+    assert dumped["reply"]["text"] == "Hello."
 
 
 def test_the_shipped_config_runs_the_check_in_the_game() -> None:
