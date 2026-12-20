@@ -194,6 +194,37 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1.5
+        },
+        "blanket": {
+          "description": "GWTL #53057 (B2466): a child lying where it is (neither cradle nor carrier) lies on a soft round blanket, never bare on the ground. Omitted = none.",
+          "$ref": "#/$defs/FigureBlanket"
+        }
+      }
+    },
+    "FigureBlanket": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "radius_m",
+        "height_m",
+        "color"
+      ],
+      "properties": {
+        "radius_m": {
+          "description": "Radius of the round blanket (round, so a child lying any way lies on it).",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2
+        },
+        "height_m": {
+          "description": "Thickness of the blanket: the child lies on its top.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.2
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-f]{6}$"
         }
       }
     },

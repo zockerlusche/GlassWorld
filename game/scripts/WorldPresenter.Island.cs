@@ -61,6 +61,7 @@ public partial class WorldPresenter
     // A1394 part 5 (A3157): how the little children rest now (cradle, lap, where they are) and which stages lie in a cradle.
     private readonly Dictionary<string, BabyRestPlace> _rests = new(StringComparer.Ordinal);
     private string[] _cradleStages = [];
+    private readonly Dictionary<string, MeshInstance3D> _blankets = new(StringComparer.Ordinal);
     private LookAppearance? _appearanceLook;
 
     // A1394 (B9 R28): what each figure was built from - a new appearance (another life stage) builds it again, calmly.
@@ -828,6 +829,7 @@ public partial class WorldPresenter
         _islandView = null;
         _objectsView = null;
         _inventionsView = null;
+        _blankets.Clear();
         _focusRing = null;
         _grassView = null;
         _faunaView = null;
@@ -1124,12 +1126,14 @@ public partial class WorldPresenter
             }
         }
 
+        ShowBlankets();
         foreach (var inhabitant in snapshot.Inhabitants)
         {
             if (_islandFigures.TryGetValue(inhabitant.Id, out var figure))
             {
                 var resting = _rests.TryGetValue(inhabitant.Id, out var rest);
-                figure.Ride(resting && rest.Kind == BabyRestKind.Carried ? null : RiddenType(inhabitant.Id), _seaLevelM);
+                figure.Borne = resting && rest.Kind == BabyRestKind.Carried;
+                figure.Ride(figure.Borne ? null : RiddenType(inhabitant.Id), _seaLevelM);
                 var shown = resting
                     ? inhabitant with { Position = new Simulation.Objects.Position(rest.X, rest.Z), Action = _figuresLook!.CradleRest!.Action, TargetId = null }
                     : inhabitant;
@@ -1140,6 +1144,43 @@ public partial class WorldPresenter
                 var (x, z) = (inhabitant.Position.X, inhabitant.Position.Z);
                 standIn.Position = new Vector3((float)x, GroundHeight(x, z), (float)z);
             }
+        }
+    }
+
+    /// <summary>
+    /// GWTL #53057 (B2466): a child lying where it is (neither cradle nor carrier) lies on a soft round blanket of the data,
+    /// never bare on the ground; the blanket goes when the child is in a cradle, carried or grown.
+    /// </summary>
+    private void ShowBlankets()
+    {
+        var blanket = _figuresLook?.CradleRest?.Blanket;
+        foreach (var id in _blankets.Keys.Where(k => blanket is null || !_rests.TryGetValue(k, out var r) || r.Kind != BabyRestKind.Here).ToList())
+        {
+            _blankets[id].QueueFree();
+            _blankets.Remove(id);
+        }
+
+        if (blanket is null)
+        {
+            return;
+        }
+
+        foreach (var (id, rest) in _rests.Where(r => r.Value.Kind == BabyRestKind.Here))
+        {
+            if (!_blankets.TryGetValue(id, out var node))
+            {
+                var radius = (float)blanket.RadiusM;
+                node = new MeshInstance3D
+                {
+                    Name = "Blanket_" + id,
+                    Mesh = new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = (float)Math.Max(0.005, blanket.HeightM), RadialSegments = 16 },
+                    MaterialOverride = new StandardMaterial3D { AlbedoColor = Color.FromHtml(blanket.Color), Roughness = 1f },
+                };
+                AddChild(node);
+                _blankets[id] = node;
+            }
+
+            node.Position = new Vector3((float)rest.X, (float)(_ground(rest.X, rest.Z) + (blanket.HeightM / 2)), (float)rest.Z);
         }
     }
 

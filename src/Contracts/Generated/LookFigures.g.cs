@@ -34,6 +34,34 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("lap_m")]
         public double LapM { get; set; } = default!;
 
+        /// <summary>
+        /// GWTL #53057 (B2466): a child lying where it is (neither cradle nor carrier) lies on a soft round blanket, never bare on the ground. Omitted = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("blanket")]
+        public FigureBlanket? Blanket { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class FigureBlanket
+    {
+
+        /// <summary>
+        /// Radius of the round blanket (round, so a child lying any way lies on it).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("radius_m")]
+        public double RadiusM { get; set; } = default!;
+
+        /// <summary>
+        /// Thickness of the blanket: the child lies on its top.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("height_m")]
+        public double HeightM { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("color")]
+        public string Color { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]

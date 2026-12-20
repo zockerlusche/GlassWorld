@@ -113,6 +113,13 @@ namespace GlassWorld.Contracts
         public string? LookAs { get; set; } = default!;
 
         /// <summary>
+        /// voyage (A1394 part 5, GWTL #53057): a newborn of the rider beside the craft comes along on the crossing as the core's rule takes small children (carried by its parent).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("with_child")]
+        public bool? WithChild { get; set; } = default!;
+
+        /// <summary>
         /// voyage (A1394 part 6c): the photo's craft is drawn from these building-plan parts under its rider, as an invented craft is in the game (wins over look_as). Same fields as a building plan part of job-status.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

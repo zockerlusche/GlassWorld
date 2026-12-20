@@ -11,28 +11,23 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import common_schema
 
 
-class FigureCradleRest(BaseModel):
+class FigureBlanket(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    action: str = Field(
+    radius_m: float = Field(
         ...,
-        description='The action whose clip the resting child shows (a lying clip of the motion library, e.g. sleep).',
-        max_length=64,
-        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+        description='Radius of the round blanket (round, so a child lying any way lies on it).',
+        gt=0.0,
+        le=2.0,
     )
-    bed_m: float = Field(
+    height_m: float = Field(
         ...,
-        description="Height of the cradle's bed above the ground: the child lies at this height in its cradle.",
+        description='Thickness of the blanket: the child lies on its top.',
         ge=0.0,
-        le=1.5,
+        le=0.2,
     )
-    lap_m: float = Field(
-        ...,
-        description="Height above its carrier's seat (or ground) at which a carried child lies on the lap.",
-        ge=0.0,
-        le=1.5,
-    )
+    color: str = Field(..., pattern='^#[0-9a-f]{6}$')
 
 
 class FigureStageChange(BaseModel):
@@ -636,6 +631,34 @@ class FigureMoodFace(BaseModel):
     brow: Brow | None = Field(
         None,
         description='A1802 (GW1 #553): the brows that go with this mood - raise (surprise, worry) or frown (anger, frustration), at the same weight as the mouth. Omitted = brows stay.',
+    )
+
+
+class FigureCradleRest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    action: str = Field(
+        ...,
+        description='The action whose clip the resting child shows (a lying clip of the motion library, e.g. sleep).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    bed_m: float = Field(
+        ...,
+        description="Height of the cradle's bed above the ground: the child lies at this height in its cradle.",
+        ge=0.0,
+        le=1.5,
+    )
+    lap_m: float = Field(
+        ...,
+        description="Height above its carrier's seat (or ground) at which a carried child lies on the lap.",
+        ge=0.0,
+        le=1.5,
+    )
+    blanket: FigureBlanket | None = Field(
+        None,
+        description='GWTL #53057 (B2466): a child lying where it is (neither cradle nor carrier) lies on a soft round blanket, never bare on the ground. Omitted = none.',
     )
 
 

@@ -55,6 +55,8 @@ public sealed class BabyRestTests
         var clip = new AnimationChooser(library).ForAction(rest.Action);
         Assert.False(clip.FellBack);
         Assert.Contains(clip.ClipId, figures.Lying.Clips); // the child lies, not stands
+        var blanket = Assert.IsType<FigureBlanket>(rest.Blanket); // GWTL #53057: never bare on the ground
+        Assert.True(blanket.RadiusM >= 0.35, "the blanket is wide enough for a baby lying any way");
     }
 
     private static InhabitantSnapshot Child(string stage, string id = "inh-000009", Position? at = null) =>

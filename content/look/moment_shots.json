@@ -74,6 +74,7 @@
       "pitch_deg": 30,
       "settle_s": 3,
       "look_as": "driftwood",
+      "with_child": true,
       "craft_plan": [
         {"shape": "box", "size_m": {"x": 2.2, "y": 0.22, "z": 0.26}, "position_m": {"x": 0, "y": 0.11, "z": -0.56}, "rotation_y_deg": 0, "material": "driftwood", "color": "bark_brown", "step": 1},
         {"shape": "box", "size_m": {"x": 2.2, "y": 0.22, "z": 0.26}, "position_m": {"x": 0, "y": 0.11, "z": -0.28}, "rotation_y_deg": 0, "material": "driftwood", "color": "wood_dark", "step": 1},

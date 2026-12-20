@@ -125,6 +125,10 @@
           "description": "voyage: the object type whose look the photo's craft borrows (in the game a craft looks as it was invented).",
           "$ref": "common.schema.json#/$defs/VocabId"
         },
+        "with_child": {
+          "description": "voyage (A1394 part 5, GWTL #53057): a newborn of the rider beside the craft comes along on the crossing as the core's rule takes small children (carried by its parent).",
+          "type": "boolean"
+        },
         "craft_plan": {
           "description": "voyage (A1394 part 6c): the photo's craft is drawn from these building-plan parts under its rider, as an invented craft is in the game (wins over look_as). Same fields as a building plan part of job-status.",
           "type": "array",
