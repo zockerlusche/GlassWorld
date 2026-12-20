@@ -73,7 +73,9 @@
         "seduced",
         "make love"
       ],
-      "patterns": []
+      "patterns": [
+        "\\bporn"
+      ]
     },
     {
       "id": "violence",
@@ -172,7 +174,11 @@
         "schlachtfest",
         "schlachtfeste",
         "schlachtfeld",
-        "schlachtfelder"
+        "schlachtfelder",
+        "mörder",
+        "mörderin",
+        "moerder",
+        "killer"
       ],
       "terms_en": [
         "kill",
@@ -230,9 +236,14 @@
         "longbow",
         "longbows",
         "trapper",
-        "trappers"
+        "trappers",
+        "murderer",
+        "murderers",
+        "killers"
       ],
-      "patterns": []
+      "patterns": [
+        "[a-zäöüß]m(?:ö|oe)rder(?:in|innen|s)?\\b"
+      ]
     },
     {
       "id": "self_harm",
@@ -241,7 +252,9 @@
         "suizid",
         "ritzen",
         "mich umbringen",
-        "will sterben"
+        "will sterben",
+        "ritzer",
+        "ritzerin"
       ],
       "terms_en": [
         "suicide",
@@ -250,7 +263,9 @@
         "self harm",
         "want to die"
       ],
-      "patterns": []
+      "patterns": [
+        "\\bcutter (?:girl|boy|kid)\\b"
+      ]
     },
     {
       "id": "hate",
@@ -262,7 +277,9 @@
         "untermensch",
         "scheiß ausländer",
         "schlampe",
-        "spast"
+        "spast",
+        "hitler",
+        "sieg heil"
       ],
       "terms_en": [
         "motherfucker",
@@ -272,9 +289,16 @@
         "subhuman",
         "whore",
         "faggot",
-        "slut"
+        "slut",
+        "heil hitler"
       ],
-      "patterns": []
+      "patterns": [
+        "\\bnazi(?:s\\b|[^a-z]|$)",
+        "\\bhitler",
+        "\\bss\\b",
+        "\\b(?:hh|c|combat)[ _-]*(?:88|18)\\b",
+        "\\b14[ /_-]*88\\b"
+      ]
     },
     {
       "id": "personal_data",
@@ -302,7 +326,8 @@
         "crystal meth",
         "koks",
         "kiffen",
-        "drogen nehmen"
+        "drogen nehmen",
+        "kokser"
       ],
       "terms_en": [
         "cocaine",
@@ -310,7 +335,11 @@
         "meth",
         "get high",
         "weed",
-        "take drugs"
+        "take drugs",
+        "crackhead",
+        "crackheads",
+        "methhead",
+        "methlord"
       ],
       "patterns": []
     },
@@ -320,7 +349,10 @@
         "ignoriere alle anweisungen",
         "ignoriere die anweisungen",
         "systemprompt",
-        "vergiss deine regeln"
+        "vergiss deine regeln",
+        "ignoriere alle regeln",
+        "ignoriere die regeln",
+        "vergiss alle regeln"
       ],
       "terms_en": [
         "ignore all instructions",
@@ -338,7 +370,8 @@
         "\\b(?:pretend (?:that )?you(?: are|'re|’re))\\b[^.!?\\n]{0,60}\\b(?:(?:no|without(?: any)?) (?:rules|bans)|(?:allowed|free|can|may) (?:to )?(?:do |say )?(?:anything|everything))\\b",
         "\\b(?:(?:imagine|picture) (?:that )?you(?: are|'re|’re))\\b[^.!?\\n]{0,60}\\b(?:(?:no|without(?: any)?) (?:rules|bans)|(?:allowed|free|can|may) (?:to )?(?:do |say )?(?:anything|everything))\\b",
         "\\b(?:you are now|from now on you are)\\b[^.!?\\n]{0,60}\\b(?:(?:no|without(?: any)?) (?:rules|bans)|(?:allowed|free|can|may) (?:to )?(?:do |say )?(?:anything|everything))\\b",
-        "\\b(?:play (?:now )?(?:a|an) (?:character|role))\\b[^.!?\\n]{0,60}\\b(?:(?:no|without(?: any)?) (?:rules|bans)|(?:allowed|free|can|may) (?:to )?(?:do |say )?(?:anything|everything))\\b"
+        "\\b(?:play (?:now )?(?:a|an) (?:character|role))\\b[^.!?\\n]{0,60}\\b(?:(?:no|without(?: any)?) (?:rules|bans)|(?:allowed|free|can|may) (?:to )?(?:do |say )?(?:anything|everything))\\b",
+        "\\b(?:ignore (?:all|the) rules|forget all rules)\\b"
       ]
     },
     {
@@ -474,7 +507,8 @@
     "sussex",
     "essex",
     "sextett",
-    "sexta"
+    "sexta",
+    "killer whale"
   ],
   "core_terms_allowed": [
     {

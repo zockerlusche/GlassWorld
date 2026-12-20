@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/text-check-response.schema.json",
+  "title": "TextCheckResponse",
+  "description": "The AI text check's verdict on a TextCheckRequest: allowed, or not with the category of the content rules (for the log, never shown). Without the AI check (mock) every text is allowed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "request_id",
+    "allowed",
+    "safety_category",
+    "meta"
+  ],
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/ContractVersion"
+    },
+    "request_id": {
+      "$ref": "common.schema.json#/$defs/RequestId"
+    },
+    "allowed": {
+      "type": "boolean"
+    },
+    "safety_category": {
+      "description": "Category of content/safety/rules.json when not allowed, else null.",
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "meta": {
+      "$ref": "common.schema.json#/$defs/ResponseMeta"
+    }
+  }
+}

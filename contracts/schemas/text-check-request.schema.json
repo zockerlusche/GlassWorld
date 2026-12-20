@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/text-check-request.schema.json",
+  "title": "TextCheckRequest",
+  "description": "A3145 (B6 R13, GWTL #52681): a short text the player enters outside the world - the player's name in the settings - for the AI text check (guard/text) before the game uses it. The game has already run the prefilter; an unchecked name is used nowhere.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "request_id",
+    "deadline_ms",
+    "locale",
+    "kind",
+    "text"
+  ],
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/ContractVersion"
+    },
+    "request_id": {
+      "$ref": "common.schema.json#/$defs/RequestId"
+    },
+    "deadline_ms": {
+      "description": "The service answers within this time or with an error.",
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 60000
+    },
+    "locale": {
+      "$ref": "common.schema.json#/$defs/Locale"
+    },
+    "kind": {
+      "description": "What the text is: player_name = the name the player enters in the settings.",
+      "type": "string",
+      "enum": [
+        "player_name"
+      ]
+    },
+    "text": {
+      "description": "The text as entered (after the prefilter); never logged by the game.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    }
+  }
+}

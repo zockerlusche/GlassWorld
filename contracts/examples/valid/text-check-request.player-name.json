@@ -1,0 +1,8 @@
+{
+  "contract_version": "0.2",
+  "request_id": "3b8f2c1d-6e4a-4f7b-9c2d-1a5e8b7c6d40",
+  "deadline_ms": 4000,
+  "locale": "de",
+  "kind": "player_name",
+  "text": "Marcel"
+}

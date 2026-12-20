@@ -8,7 +8,7 @@ from them, never written by hand.
 
 | Path | Content |
 |---|---|
-| `schemas/` | `common`, `decision-request`, `decision-response`, `service-error`, `health-status`, `vocabulary`, `i18n`, `hardware-tiers`, `safety-rules`; B6: `player-message`, `conversation-request`/`-response`, `help-suggestions-request`/`-response`, data files `favor-settings`, `gift-rules`, `message-kinds`, `world-options`; UI data files `ui-tokens`, `ui-frames` (D366); sound data files `sound-map`, `synth-recipes`, `sound-mix` (B8) |
+| `schemas/` | `common`, `decision-request`, `decision-response`, `service-error`, `health-status`, `vocabulary`, `i18n`, `hardware-tiers`, `safety-rules`; B6: `player-message`, `conversation-request`/`-response`, `help-suggestions-request`/`-response`, `text-check-request`/`-response` (A3145: the player's name through the AI text check), data files `favor-settings`, `gift-rules`, `message-kinds`, `world-options`; UI data files `ui-tokens`, `ui-frames` (D366); sound data files `sound-map`, `synth-recipes`, `sound-mix` (B8) |
 | `examples/valid/`, `examples/invalid/` | Example messages named `<schema>.<case>.json`; both languages test against them |
 | `python/` | Package `glassworld_contracts` with generated pydantic v2 models (checked in) |
 | `generate_python.py` | Regenerates the Python models; `--check` fails if they are stale |
