@@ -34,6 +34,24 @@ type ElderHairColor = Annotated[
 ]
 
 
+class AppearanceLifeStageLook(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    life_stage: str = Field(
+        ...,
+        description='Life phase id (content/life/aging.json phases).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    age_stage: str = Field(
+        ...,
+        description='Age stage id of age_stages the phase shows.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+
+
 class AppearanceIntRange(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -290,4 +308,9 @@ class LookAppearance(BaseModel):
         None,
         description='Outfit ids that were renamed or dropped (F4), each with the outfit that replaces it: saves and records with the old id get the new one on load.',
         max_length=32,
+    )
+    life_stage_looks: list[AppearanceLifeStageLook] | None = Field(
+        None,
+        description="A1394 (B9 R28, GWTL #52880): which age stage of these looks each life phase (content/life/aging.json) shows. When an inhabitant's life phase maps to another age stage than its record has, the core draws only the age-bound values anew from the same stream (age stage, the sex proportions of the stage, the elder hair colour); everything else stays (also inherited values, Spec 34 R3). Omitted or empty = the record keeps the stage it was drawn with.",
+        max_length=16,
     )

@@ -52,11 +52,13 @@ public sealed class AgingSystem : IWorldSystem
             {
                 inhabitant.BornTick = world.Tick - (long)Math.Round(StartYears(inhabitant.Id) * TicksPerYear);
                 Refresh(inhabitant, world.Tick);
+                LookFollows(inhabitant);
             }
             else if (day || inhabitant.LifeStage is null)
             {
                 var before = inhabitant.LifeStage;
                 Refresh(inhabitant, world.Tick);
+                LookFollows(inhabitant);
                 if (before is not null && inhabitant.LifeStage != before)
                 {
                     _inhabitants.Report(new WorldEvent(StageChanged, world.Tick, inhabitant.Id, null, null) { Detail = inhabitant.LifeStage, Causes = new EventCauses([], "age") });
@@ -111,6 +113,25 @@ public sealed class AgingSystem : IWorldSystem
         var age = AgeAt(inhabitant.BornTick!.Value, tick);
         inhabitant.AgeYears = age;
         inhabitant.LifeStage = _phases.LastOrDefault(p => p.FromYears <= age)?.Id ?? _phases[0].Id;
+    }
+
+    /// <summary>
+    /// A1394 (B9 R28, GWTL #52880): the appearance shows the age stage the life phase maps to (appearance.json
+    /// life_stage_looks) - only the age-bound values are drawn anew, from the inhabitant's own appearance stream. Checked
+    /// with the phase, so a loaded older world catches up at its next check. Without a mapping nothing changes.
+    /// </summary>
+    private void LookFollows(Inhabitant inhabitant)
+    {
+        if (_inhabitants.Looks is not { LifeStageLooks.Count: > 0 } looks
+            || inhabitant.Appearance is not { } appearance
+            || inhabitant.LifeStage is not { } phase
+            || looks.LifeStageLooks.FirstOrDefault(l => l.LifeStage == phase)?.AgeStage is not { } stage
+            || stage == appearance.AgeStage)
+        {
+            return;
+        }
+
+        inhabitant.Appearance = appearance.AtStageOf(looks, stage, _seed, inhabitant.Id, inhabitant.Sex);
     }
 
     private double StartYears(string inhabitantId)

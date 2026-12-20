@@ -347,5 +347,31 @@
       "old_id": "wrap",
       "new_id": "tunic"
     }
+  ],
+  "life_stage_looks": [
+    {
+      "life_stage": "baby",
+      "age_stage": "baby"
+    },
+    {
+      "life_stage": "toddler",
+      "age_stage": "child"
+    },
+    {
+      "life_stage": "child",
+      "age_stage": "child"
+    },
+    {
+      "life_stage": "youth",
+      "age_stage": "youth"
+    },
+    {
+      "life_stage": "adult",
+      "age_stage": "adult"
+    },
+    {
+      "life_stage": "elder",
+      "age_stage": "elder"
+    }
   ]
 }

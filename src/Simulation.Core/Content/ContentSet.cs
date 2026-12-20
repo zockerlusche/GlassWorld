@@ -1160,6 +1160,11 @@ public sealed class ContentSet
         problems.AddRange(data.SexShapes.SelectMany(s => s.AgeStages).Where(a => !stages.Contains(a)).Distinct().Select(a => $"sex shape names unknown age stage '{a}'"));
         problems.AddRange(data.SexShapes.Where(s => data.Shapes.Any(b => b.Id == s.Id)).Select(s => $"sex shape '{s.Id}' is also a body shape"));
 
+        // A1394: every life phase shows a known age stage, each phase once.
+        var looks = data.LifeStageLooks ?? [];
+        problems.AddRange(looks.Where(l => !stages.Contains(l.AgeStage)).Select(l => $"life stage '{l.LifeStage}' shows unknown age stage '{l.AgeStage}'"));
+        problems.AddRange(looks.GroupBy(l => l.LifeStage, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => $"life stage '{g.Key}' is mapped twice"));
+
         return problems.Count == 0 ? data : throw new InvalidDataException("Appearance data: " + string.Join("; ", problems) + ".");
     }
 

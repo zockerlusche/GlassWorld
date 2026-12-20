@@ -58,6 +58,9 @@ public partial class WorldPresenter
     private FigureShared? _figureShared;
     private LookFigures? _figuresLook;
     private LookAppearance? _appearanceLook;
+
+    // A1394 (B9 R28): what each figure was built from - a new appearance (another life stage) builds it again, calmly.
+    private FigureRebuild _rebuild = new(null);
     private ObserverFocus? _observer;
     private Func<double, double, double> _ground = (_, _) => 0;
     private double _seaLevelM = double.NegativeInfinity;
@@ -472,6 +475,44 @@ public partial class WorldPresenter
         return true;
     }
 
+    /// <summary>
+    /// Check runs only (A1394, GWTL #52890): figures built from the given appearance records standing still at the given
+    /// places, facing +z (the camera of the moment looks from there) - the age stages of one inhabitant side by side. Null
+    /// clears the row. Never touches the core. False on the placeholder world or when a figure cannot be built.
+    /// </summary>
+    public bool FigureLineup(IReadOnlyList<(GlassWorld.Simulation.Inhabitants.Appearance Look, string Sex, double X, double Z)>? row)
+    {
+        foreach (var node in _lineup)
+        {
+            node.QueueFree();
+        }
+
+        _lineup.Clear();
+        if (row is null)
+        {
+            return true;
+        }
+
+        if (_figuresLook is null || _appearanceLook is null)
+        {
+            return false;
+        }
+
+        var shader = GD.Load<Shader>("res://shaders/figure_comic.gdshader");
+        foreach (var (look, sex, x, z) in row)
+        {
+            var root = FigureFactory.Build(FigureLook.From(FigureSpec.From(look, sex, _figuresLook, _appearanceLook)), shader, null).Root;
+            root.Name = "Lineup" + _lineup.Count;
+            root.Position = new Vector3((float)x, GroundHeight(x, z), (float)z);
+            AddChild(root);
+            _lineup.Add(root);
+        }
+
+        return true;
+    }
+
+    private readonly List<Node3D> _lineup = [];
+
     /// <summary>Check runs (A1542): hands an event straight to one figure's expression layer (presentation only); the shown expression's id, else null.</summary>
     public string? ExpressFor(string inhabitantId, string kind, string? detail, string? outcome = null) =>
         _islandFigures.TryGetValue(inhabitantId, out var figure) ? figure.Express(kind, detail, outcome)?.Id : null;
@@ -659,6 +700,7 @@ public partial class WorldPresenter
         }
 
         _figuresLook = Read<LookFigures>(content, "look", "figures.json");
+        _rebuild = new FigureRebuild(_figuresLook.StageChange);
         _objectsView.SetupCrownFade(_figuresLook.CrownFade);
         _appearanceLook = Read<LookAppearance>(content, "look", "appearance.json");
         var library = Read<AnimationLibrary>(content, "animation", "library.json");
@@ -793,6 +835,7 @@ public partial class WorldPresenter
         _observer = null;
         _islandNodes.Clear();
         _islandFigures.Clear();
+        _rebuild = new FigureRebuild(null);
         _thoughts.Clear();
         _groups.Clear();
         _groupMembers.Clear();
@@ -1049,6 +1092,18 @@ public partial class WorldPresenter
             RebuildGroups();
         }
 
+        // A1394 (B9 R28): a figure whose appearance changed (a new life stage) takes its new shape - out of sight at once,
+        // in sight after a while with a soft change of size; it is placed anew like a fresh one.
+        foreach (var inhabitant in snapshot.Inhabitants)
+        {
+            var swap = _rebuild.Decide(inhabitant.Id, inhabitant.Appearance, InSight(inhabitant.Id), _clock);
+            if (swap != FigureSwap.None)
+            {
+                RebuildFigure(inhabitant, swap);
+                (fresh ??= new HashSet<string>(StringComparer.Ordinal)).Add(inhabitant.Id);
+            }
+        }
+
         foreach (var inhabitant in snapshot.Inhabitants)
         {
             if (_islandFigures.TryGetValue(inhabitant.Id, out var figure))
@@ -1082,6 +1137,7 @@ public partial class WorldPresenter
             figure.ShapeOf = type => _objectsView is { } view && view.LayerOf(view.Looks.For(type).VisualId) is { } layer ? (layer.Mesh, layer.Material, view.Looks.For(type).SizeM) : null;
             figure.SetFrozen(_freeze.Frozen);
             _islandFigures[inhabitant.Id] = figure;
+            _rebuild.Built(inhabitant.Id, inhabitant.Appearance);
             node = figure;
             head = figure.HeadAnchor;
         }
@@ -1116,6 +1172,42 @@ public partial class WorldPresenter
         _thoughts[inhabitant.Id] = (label, 0);
     }
 
+    /// <summary>
+    /// A1394 (B9 R28): builds an inhabitant's figure again from its new appearance. Camera follow, speech and the player's
+    /// choice stay (they go by id); the old node leaves the tree first, so the new one keeps the inhabitant's id as name.
+    /// </summary>
+    private void RebuildFigure(InhabitantSnapshot inhabitant, FigureSwap swap)
+    {
+        var oldScale = _islandFigures.TryGetValue(inhabitant.Id, out var old) ? old.SpecScale : 0;
+        if (_islandNodes.Remove(inhabitant.Id, out var node))
+        {
+            RemoveChild(node);
+            node.QueueFree();
+        }
+
+        _islandFigures.Remove(inhabitant.Id);
+        _thoughts.Remove(inhabitant.Id);
+        AddFigure(inhabitant);
+        if (swap == FigureSwap.Grow && _figuresLook?.StageChange is { } change && _islandFigures.TryGetValue(inhabitant.Id, out var figure))
+        {
+            figure.GrowFrom(FigureRebuild.GrowFrom(oldScale, figure.SpecScale), change.GrowS);
+        }
+
+        RebuildGroups();
+    }
+
+    /// <summary>A1394: whether the camera sees the figure now (its feet or its head anchor in view).</summary>
+    private bool InSight(string id)
+    {
+        if (_rig?.Camera is not { } camera || !_islandNodes.TryGetValue(id, out var node) || !node.IsInsideTree() || !node.IsVisibleInTree())
+        {
+            return false;
+        }
+
+        return camera.IsPositionInFrustum(node.GlobalPosition)
+            || (node.GetNodeOrNull<Node3D>(HeadAnchorName) is { } head && camera.IsPositionInFrustum(head.GlobalPosition));
+    }
+
     private void RemoveFigure(string id)
     {
         if (_islandNodes.Remove(id, out var node))
@@ -1123,6 +1215,7 @@ public partial class WorldPresenter
             node.QueueFree();
         }
 
+        _rebuild.Forget(id);
         _islandFigures.Remove(id);
         _thoughts.Remove(id);
         _speechUntil.Remove(id);
