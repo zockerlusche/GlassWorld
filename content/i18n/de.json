@@ -2943,6 +2943,26 @@
       "text": "{inhabitant} ist fortgezogen, um anderswo zu leben."
     },
     {
+      "key": "msg.chronicle.voyage",
+      "text": "{inhabitant} fährt mit {target} aufs Wasser hinaus."
+    },
+    {
+      "key": "msg.chronicle.landed",
+      "text": "{inhabitant} ist mit {target} an einem anderen Ufer angekommen."
+    },
+    {
+      "key": "msg.chronicle.no_land_found",
+      "text": "{inhabitant} hat draußen auf dem Wasser kein Land gefunden und fährt zurück."
+    },
+    {
+      "key": "msg.chronicle.turned_back",
+      "text": "{inhabitant} kehrt auf dem Wasser um und fährt ruhig zurück."
+    },
+    {
+      "key": "msg.chronicle.came_back",
+      "text": "{inhabitant} ist mit {target} wieder an Land."
+    },
+    {
       "key": "ui.chronicle.someone",
       "text": "jemand"
     },

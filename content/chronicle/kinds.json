@@ -114,6 +114,49 @@
       "params": [
         "inhabitant"
       ]
+    },
+    {
+      "id": "voyage",
+      "event": "voyage",
+      "text_key": "msg.chronicle.voyage",
+      "params": [
+        "inhabitant",
+        "target"
+      ]
+    },
+    {
+      "id": "landed",
+      "event": "landed",
+      "text_key": "msg.chronicle.landed",
+      "params": [
+        "inhabitant",
+        "target"
+      ]
+    },
+    {
+      "id": "no_land_found",
+      "event": "no_land_found",
+      "text_key": "msg.chronicle.no_land_found",
+      "params": [
+        "inhabitant"
+      ]
+    },
+    {
+      "id": "turned_back",
+      "event": "turned_back",
+      "text_key": "msg.chronicle.turned_back",
+      "params": [
+        "inhabitant"
+      ]
+    },
+    {
+      "id": "came_back",
+      "event": "came_back",
+      "text_key": "msg.chronicle.came_back",
+      "params": [
+        "inhabitant",
+        "target"
+      ]
     }
   ]
 }

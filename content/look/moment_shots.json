@@ -65,6 +65,20 @@
       "yaw_deg": 0,
       "wait_s": 2,
       "hour": 11
+    },
+    {
+      "id": "crossing",
+      "subject": "voyage",
+      "hour": 10,
+      "distance_m": 14,
+      "pitch_deg": 30,
+      "settle_s": 3,
+      "look_as": "driftwood",
+      "pictures_s": [
+        12,
+        36,
+        58
+      ]
     }
   ]
 }

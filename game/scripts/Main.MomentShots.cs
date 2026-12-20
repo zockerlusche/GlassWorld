@@ -72,6 +72,7 @@ public partial class Main
                     MomentShotSubject.Kept_creature => await KeptMomentAsync(host, moment, fast, Late),
                     MomentShotSubject.Hurt => await HurtMomentAsync(host, moment),
                     MomentShotSubject.Lineup => await LineupMomentAsync(host, moment),
+                    MomentShotSubject.Voyage => await VoyageMomentAsync(host, moment),
                     _ => await LyingMomentAsync(host, moment, fast, Late),
                 };
                 if (taken == 0)

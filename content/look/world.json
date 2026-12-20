@@ -31,5 +31,9 @@
   "stand_in": {
     "radius_m": 0.35,
     "height_m": 1.7
+  },
+  "afloat": {
+    "property": "floats",
+    "seat_above_water_m": 0.25
   }
 }

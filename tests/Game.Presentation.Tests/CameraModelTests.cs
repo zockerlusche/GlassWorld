@@ -54,6 +54,24 @@ public sealed class CameraModelTests
     }
 
     [Fact]
+    public void AFollowedFigureOutOnTheWaterStaysInViewBeyondTheArea()
+    {
+        // A3141 (L11078): the rider of a craft went 150 m out to sea; the camera stopped at the area's margin and lost it.
+        var data = Data();
+        var camera = new CameraModel(data, 0, 0, 192, 192);
+        var rider = (X: 10d, Z: 100d);
+        camera.Follow(() => rider);
+        rider = (-150, 110);
+        Settle(camera);
+        Assert.True(camera.Following);
+        Assert.Equal((-150, 110), (Math.Round(camera.Target.X, 2), Math.Round(camera.Target.Z, 2)));
+        camera.StopFollowing();
+        camera.Move(1, 0, 0, 0.1);
+        Settle(camera);
+        Assert.InRange(camera.Target.X, -data.BoundsMarginM - 1e-6, 192 + data.BoundsMarginM + 1e-6); // panning brings it back
+    }
+
+    [Fact]
     public void FollowingCanKeepTheDistanceOfAShotPoint()
     {
         var data = Data();

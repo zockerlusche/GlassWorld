@@ -376,6 +376,13 @@ public sealed class CameraModel
 
     private void Clamp()
     {
+        // A3141 (B9 R23): a followed figure may cross the water far beyond the area; the camera stays with it (panning, the
+        // reset and a fixed view stay within the area).
+        if (_follow is not null)
+        {
+            return;
+        }
+
         _wantX = Math.Clamp(_wantX, _bounds.MinX, _bounds.MaxX);
         _wantZ = Math.Clamp(_wantZ, _bounds.MinZ, _bounds.MaxZ);
     }

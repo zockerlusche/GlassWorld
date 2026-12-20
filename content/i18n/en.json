@@ -2943,6 +2943,26 @@
       "text": "{inhabitant} moved away to live somewhere else."
     },
     {
+      "key": "msg.chronicle.voyage",
+      "text": "{inhabitant} sets out across the water on {target}."
+    },
+    {
+      "key": "msg.chronicle.landed",
+      "text": "{inhabitant} came ashore on another shore with {target}."
+    },
+    {
+      "key": "msg.chronicle.no_land_found",
+      "text": "{inhabitant} found no land out on the water and is heading back."
+    },
+    {
+      "key": "msg.chronicle.turned_back",
+      "text": "{inhabitant} turned back on the water and is heading home calmly."
+    },
+    {
+      "key": "msg.chronicle.came_back",
+      "text": "{inhabitant} is back ashore with {target}."
+    },
+    {
       "key": "ui.chronicle.someone",
       "text": "someone"
     },
