@@ -1096,6 +1096,16 @@ public sealed class SimulationHost
             }
         }
 
+        // A3146: what a held container can do - only with its data; without, a hand holds one thing as before.
+        if (content.Containers is { } containerData)
+        {
+            inhabitants.Containers = new ContainerRules(containerData, objects.Catalog, typeId =>
+            {
+                var source = content.Objects.Contains(typeId) ? typeId : processes?.RootOf(typeId);
+                return source is not null && content.Objects.Contains(source) ? content.Objects.Params(source).WeightKg : null;
+            });
+        }
+
         // A1816 (D1203 v3 layer 2): the body's stores - only with the switch on; off, the world and its hashes stay as they were.
         StoresSystem? stores = null;
         ConditionsSystem? conditions = null;

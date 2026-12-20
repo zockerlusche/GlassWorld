@@ -67,7 +67,8 @@ public sealed record SavedInhabitant(
     string? PlayerCalled = null,
     bool? PlayerNameHeard = null,
     IReadOnlyList<FruitlessTarget>? Fruitless = null,
-    string? Origin = null);
+    string? Origin = null,
+    IReadOnlyList<string>? Carried = null);
 
 /// <summary>A1691 (B5 R35): where an inhabitant last saw another, as saved.</summary>
 public sealed record SavedSeen(string Other, Position Position, long Tick);
@@ -320,7 +321,8 @@ public static class StateCodec
                 i.PlayerCalled,
                 i.PlayerCalled is null ? null : i.PlayerNameHeard,
                 i.Fruitless.Count > 0 ? [.. i.Fruitless] : null,
-                i.Origin))],
+                i.Origin,
+                i.Carried.Count > 0 ? [.. i.Carried] : null))],
             counter,
             [.. questions.Select(q => new SavedQuestion(q.Id, q.InhabitantId, q.Kind, q.Subject, q.RequestId, q.AskedTick, [.. q.Options.Select(o => new SavedOption(o.OptionId, o.Action, o.TargetId, q.PartnersOf(o.OptionId) is { Count: > 0 } p ? p : null))], q.RetryAtTick, q.Json))],
             lastAsked,
@@ -483,6 +485,12 @@ public static class StateCodec
             if (saved.Held is { } held)
             {
                 host.Objects.SetHeld(held, inhabitant.Id);
+            }
+
+            foreach (var thing in saved.Carried ?? [])
+            {
+                inhabitant.Carried.Add(thing);
+                host.Objects.SetHeld(thing, inhabitant.Id);
             }
 
             inhabitant.Worn = saved.Worn;

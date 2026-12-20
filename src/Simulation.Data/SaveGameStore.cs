@@ -567,6 +567,13 @@ public static class SaveGameStore
         }
 
         // A1393 PR3 (B9 R24): where newcomers and island groups came from - only while some have an origin (older saves: none).
+        // A3146: what lies in held containers; older saves have no entry.
+        var carried = s.Inhabitants.Where(i => i.Carried is { Count: > 0 }).ToDictionary(i => i.Id, i => i.Carried!, StringComparer.Ordinal);
+        if (carried.Count > 0)
+        {
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("carried", JsonSerializer.Serialize(carried, Json)));
+        }
+
         var origins = s.Inhabitants.Where(i => i.Origin is not null).ToDictionary(i => i.Id, i => i.Origin!, StringComparer.Ordinal);
         if (origins.Count > 0)
         {
@@ -1062,6 +1069,9 @@ public static class SaveGameStore
         var names = meta.TryGetValue("names", out var nameJson)
             ? JsonSerializer.Deserialize<Dictionary<string, SavedNames>>(nameJson, Json) ?? []
             : [];
+        var carriedThings = meta.TryGetValue("carried", out var carriedJson)
+            ? JsonSerializer.Deserialize<Dictionary<string, List<string>>>(carriedJson, Json) ?? []
+            : [];
         var origins = meta.TryGetValue("origins", out var originJson)
             ? JsonSerializer.Deserialize<Dictionary<string, string>>(originJson, Json) ?? []
             : [];
@@ -1109,7 +1119,8 @@ public static class SaveGameStore
                     names.GetValueOrDefault(r.GetString(0))?.PlayerCalled,
                     names.GetValueOrDefault(r.GetString(0))?.PlayerNameHeard,
                     repeats.GetValueOrDefault(r.GetString(0))?.Fruitless,
-                    origins.GetValueOrDefault(r.GetString(0)))),
+                    origins.GetValueOrDefault(r.GetString(0)),
+                    carriedThings.GetValueOrDefault(r.GetString(0)))),
             long.Parse(meta["question_counter"], CultureInfo.InvariantCulture),
             Query(c, "SELECT data FROM questions ORDER BY id", r => JsonSerializer.Deserialize<SavedQuestion>(r.GetString(0))!),
             Query(c, "SELECT key, tick FROM last_asked ORDER BY key", r => new KeyValuePair<string, long>(r.GetString(0), r.GetInt64(1))),

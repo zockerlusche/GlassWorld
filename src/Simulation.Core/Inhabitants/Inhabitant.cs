@@ -176,6 +176,12 @@ public sealed class Inhabitant
     /// <summary>The thing it holds in its hand (AK1a, D1046 v2), or null. The thing stays in the world and follows it.</summary>
     public string? Held { get; internal set; }
 
+    /// <summary>
+    /// A3146: what lies in the container it holds, in the order it went in; empty without one. The things stay in the world, held
+    /// by it like the container, and follow it; putting the container down puts them down.
+    /// </summary>
+    public List<string> Carried { get; } = [];
+
     /// <summary>A2396 (B2540): its own place - where it lays down what it holds when it puts things away; null until it first does.</summary>
     public Position? OwnPlace { get; internal set; }
 
@@ -368,6 +374,16 @@ public sealed class Inhabitant
         if (Held is { } held)
         {
             hasher.Write("held").Write(held);
+        }
+
+        // A3146: what is in the held container, only while something is, so states without keep their hashes.
+        if (Carried.Count > 0)
+        {
+            hasher.Write("carried").Write(Carried.Count);
+            foreach (var thing in Carried)
+            {
+                hasher.Write(thing);
+            }
         }
 
         // A worn thing only while it wears one (K4), so states without wearing keep their hashes.
