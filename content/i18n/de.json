@@ -2311,6 +2311,14 @@
       "text": "Ei"
     },
     {
+      "key": "vocab.object.scooped_water",
+      "text": "Geschöpftes Wasser"
+    },
+    {
+      "key": "vocab.object.scooped_sea_water",
+      "text": "Geschöpftes Meerwasser"
+    },
+    {
       "key": "vocab.object.milk",
       "text": "Milch"
     },
@@ -2925,6 +2933,10 @@
     {
       "key": "ui.chronicle.someone",
       "text": "jemand"
+    },
+    {
+      "key": "vocab.event.scooped",
+      "text": "Geschöpft"
     },
     {
       "key": "vocab.event.picked_up",
@@ -4509,6 +4521,10 @@
     {
       "key": "ui.card.musing.male",
       "text": "Was ihn beschäftigt"
+    },
+    {
+      "key": "vocab.property.portion",
+      "text": "Portion"
     },
     {
       "key": "vocab.property.waterproof",

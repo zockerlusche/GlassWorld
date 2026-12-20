@@ -1774,7 +1774,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
             switch (_actionTargets.GetValueOrDefault(action, VocabularyEntryTarget.None))
             {
                 case VocabularyEntryTarget.Object when target is not null && !Rests(asker, action, target.Id, tick)
-                    && Fits(asker, _actions.Timing(action), target.Id) && OffersOn?.Invoke(action, target) != false
+                    && Fits(asker, _actions.Timing(action), target) && OffersOn?.Invoke(action, target) != false
                     && OffersFor?.Invoke(asker, action, target) != false:
                     if (_actions.Timing(action) is { PartnerOptions: > 0 } withOthers)
                     {
@@ -1930,10 +1930,14 @@ public sealed partial class DecisionsSystem : IWorldSystem
         return [.. cut.Select((o, i) => (string.Create(CultureInfo.InvariantCulture, $"o{i + 1}"), o.Action, o.TargetId))];
     }
 
-    /// <summary>AK1a: taking into the hand only with a free hand, putting down only the held thing; K4 the same for the body.</summary>
-    private static bool Fits(Inhabitant asker, Behaviour.ActionTimingInfo timing, string targetId) =>
-        (!timing.Holds || asker.Held is null) && (!timing.Releases || asker.Held == targetId)
-        && (!timing.Wears || asker.Worn is null) && (!timing.Unwears || asker.Worn == targetId);
+    /// <summary>
+    /// AK1a: taking into the hand only with a free hand, putting down only the held thing; K4 the same for the body. A3146: with a
+    /// container in the hand also a small thing into it (or a portion at a source) while it has room, and a thing in it out again.
+    /// </summary>
+    private bool Fits(Inhabitant asker, Behaviour.ActionTimingInfo timing, WorldObject target) =>
+        (!timing.Holds || asker.Held is null || (target.Id != asker.Held && _inhabitants.MayTake(asker, target)))
+        && (!timing.Releases || InhabitantsSystem.MayPutDown(asker, target.Id))
+        && (!timing.Wears || asker.Worn is null) && (!timing.Unwears || asker.Worn == target.Id);
 
     /// <summary>A question's options in the data's order: the shuffle of <see cref="BuildOptions"/> or <see cref="Shuffled"/> undone (D1025).</summary>
     private static (string OptionId, string Action, string? TargetId)[] InDataOrder(OpenQuestion question, ulong worldSeed)

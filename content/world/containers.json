@@ -1,0 +1,14 @@
+{
+  "contract_version": "0.2",
+  "property": "container",
+  "capacity_items": 6,
+  "max_item_kg": 1.0,
+  "scoop": {
+    "needs_property": "waterproof",
+    "portions": [
+      { "source": "spring_water", "portion": "scooped_water" },
+      { "source": "waterhole", "portion": "scooped_water" },
+      { "source": "sea_water", "portion": "scooped_sea_water" }
+    ]
+  }
+}

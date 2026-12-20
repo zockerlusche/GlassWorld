@@ -153,6 +153,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <summary>An inhabitant put down the thing it held (AK1a).</summary>
     public const string Dropped = "dropped";
 
+    /// <summary>A3146: an inhabitant scooped a portion at a source into the container it holds (target = the portion, detail = the source).</summary>
+    public const string Scooped = "scooped";
+
+    /// <summary>A3146: what a held container can do (the data's), set by the host; null = a hand holds one thing, as before.</summary>
+    public ContainerRules? Containers { get; set; }
+
     /// <summary>An inhabitant put a thing on its body (K4).</summary>
     public const string PutOn = "worn";
 
@@ -237,7 +243,18 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 if (holder.Held == gone.Id)
                 {
                     holder.Held = null;
+
+                    // A3146: what was in a container that is gone lies where the container was.
+                    foreach (var thing in holder.Carried)
+                    {
+                        _objects.SetHeld(thing, null);
+                        _objects.Move(thing, gone.Position);
+                    }
+
+                    holder.Carried.Clear();
                 }
+
+                holder.Carried.Remove(gone.Id);
 
                 if (holder.Worn == gone.Id)
                 {
@@ -714,6 +731,15 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         var radius = _brain.Weights.PerceptionRadiusM;
         var sight = Sight.MetresAt(radius, inhabitant.Position);
         _objects.Within(inhabitant.Position, sight, aim);
+
+        // A3146: what is in its own container is at hand (water scooped for later, berries carried along).
+        foreach (var id in inhabitant.Carried)
+        {
+            if (_objects.TryGet(id, out var inside))
+            {
+                aim.Add(inside);
+            }
+        }
         if (sight < radius)
         {
             foreach (var (objectId, place) in inhabitant.Places)
@@ -883,6 +909,70 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     }
 
     /// <summary>
+    /// AK1a, A3146: whether the holding action may take this thing now - with a free hand any thing nobody holds; with a container
+    /// in the hand a small thing nobody holds (or a portion at a source it scoops at) while the container has room. Whether it
+    /// really goes into the hand is still the effect rules' (portable): this is only about the hand.
+    /// </summary>
+    public bool MayTake(Inhabitant inhabitant, WorldObject target)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        ArgumentNullException.ThrowIfNull(target);
+        if (_objects.HeldBy(target.Id) is not null)
+        {
+            return false;
+        }
+
+        if (inhabitant.Held is null)
+        {
+            return true;
+        }
+
+        return Containers is { } rules && _objects.TryGet(inhabitant.Held, out var container) && rules.IsContainer(container.TypeId)
+            && inhabitant.Carried.Count < rules.Capacity
+            && (rules.PortionFrom(target.TypeId, container.TypeId) is not null || rules.Small(target.TypeId));
+    }
+
+    /// <summary>A3146: whether the putting-down action may take this thing - the held one, or one in the held container.</summary>
+    public static bool MayPutDown(Inhabitant inhabitant, string targetId)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        return inhabitant.Held == targetId || inhabitant.Carried.Contains(targetId);
+    }
+
+    /// <summary>
+    /// A3146: the portion the holding action scoops at this source with the held container now, or null - none when the source lacks
+    /// one of the portion's properties right now (a spring that ran dry has no water to scoop).
+    /// </summary>
+    private string? ScoopAt(World world, Inhabitant inhabitant, string action, WorldObject source)
+    {
+        if (Containers is not { } rules || !_actions.Timing(action).Holds || inhabitant.Held is not { } held
+            || !_objects.TryGet(held, out var container) || !rules.IsContainer(container.TypeId) || inhabitant.Carried.Count >= rules.Capacity
+            || rules.PortionFrom(source.TypeId, container.TypeId) is not { } portion)
+        {
+            return null;
+        }
+
+        var shared = _objects.Catalog.TrueProperties(portion).Where(p => _objects.Catalog.HasProperty(source.TypeId, p));
+        return Lacks is { } lacks && shared.Any(p => lacks(world, source, p)) ? null : portion;
+    }
+
+    // A3146: puts down what is in the held container at the inhabitant's feet, each thing reported.
+    private void PutDownContents(World world, Inhabitant inhabitant, string action)
+    {
+        foreach (var id in inhabitant.Carried)
+        {
+            _objects.SetHeld(id, null);
+            _objects.Move(id, inhabitant.Position);
+            if (_objects.TryGet(id, out var thing))
+            {
+                Report(new WorldEvent(Dropped, world.Tick, inhabitant.Id, action, id) { TargetType = thing.TypeId });
+            }
+        }
+
+        inhabitant.Carried.Clear();
+    }
+
+    /// <summary>
     /// The gait the inhabitant walks in (gait id of content/behaviour/gaits.json), or null when it is not on
     /// its way (no activity, or the action has started). Derived from the state, so it is not saved or hashed.
     /// </summary>
@@ -1015,6 +1105,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             if (holder.Held is { } held && !_objects.Move(held, holder.Position))
             {
                 holder.Held = null;
+            }
+
+            // A3146: what is in the held container goes along with it.
+            if (holder.Carried.Count > 0)
+            {
+                holder.Carried.RemoveAll(thing => !_objects.Move(thing, holder.Position));
             }
 
             if (holder.Worn is { } worn && !_objects.Move(worn, holder.Position))
@@ -2869,7 +2965,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             }
 
             // Only a thing the data let it take (a rule of the action fits its truth, e.g. portable) goes into the hand.
-            changed |= (applying.Count > 0 || _actions.Timing(activity.Action) is { Releases: true } or { Unwears: true }) && HoldOrRelease(world, inhabitant, activity.Action, target);
+            changed |= (applying.Count > 0 || _actions.Timing(activity.Action) is { Releases: true } or { Unwears: true } || ScoopAt(world, inhabitant, activity.Action, target) is not null)
+                && HoldOrRelease(world, inhabitant, activity.Action, target);
 
             if (activity.Partners is { Count: > 0 })
             {
@@ -2900,6 +2997,26 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             return true;
         }
 
+        // A3146: with a container in the hand - a portion scooped at a source, else the small thing goes in while there is room.
+        if (timing.Holds && inhabitant.Held is not null && ScoopAt(world, inhabitant, action, target) is { } portionType)
+        {
+            var portion = _objects.Spawn(portionType, inhabitant.Position);
+            inhabitant.Carried.Add(portion.Id);
+            _objects.SetHeld(portion.Id, inhabitant.Id);
+            Report(new WorldEvent(Scooped, world.Tick, inhabitant.Id, action, portion.Id) { TargetType = portion.TypeId, Detail = target.Id });
+            return true;
+        }
+
+        if (timing.Holds && inhabitant.Held is { } holding && target.Id != holding && MayTake(inhabitant, target) && !Containers!.IsSource(target.TypeId)
+            && _objects.TryGet(target.Id, out _))
+        {
+            inhabitant.Carried.Add(target.Id);
+            _objects.SetHeld(target.Id, inhabitant.Id);
+            _objects.Move(target.Id, inhabitant.Position);
+            Report(new WorldEvent(PickedUp, world.Tick, inhabitant.Id, action, target.Id) { TargetType = target.TypeId, Detail = holding });
+            return true;
+        }
+
         // K4 (B2752): wearing works like holding - one thing on the body, nobody else's; a thing in its own hand may go on.
         var on = _objects.HeldBy(target.Id);
         if (timing.Wears && inhabitant.Worn is null && (on is null || (on == inhabitant.Id && inhabitant.Held == target.Id))
@@ -2907,6 +3024,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         {
             if (inhabitant.Held == target.Id)
             {
+                PutDownContents(world, inhabitant, action); // A3146: a container put on keeps nothing in it
                 inhabitant.Held = null;
             }
 
@@ -2929,6 +3047,17 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         if (timing.Releases && inhabitant.Held == target.Id)
         {
             inhabitant.Held = null;
+            _objects.SetHeld(target.Id, null);
+            _objects.Move(target.Id, inhabitant.Position);
+            RememberPutDown(world, inhabitant, target);
+            Report(new WorldEvent(Dropped, world.Tick, inhabitant.Id, action, target.Id) { TargetType = target.TypeId });
+            PutDownContents(world, inhabitant, action); // A3146: the container put down, everything in it is put down
+            return true;
+        }
+
+        // A3146: putting down a thing in the held container takes that one out.
+        if (timing.Releases && inhabitant.Carried.Remove(target.Id))
+        {
             _objects.SetHeld(target.Id, null);
             _objects.Move(target.Id, inhabitant.Position);
             RememberPutDown(world, inhabitant, target);

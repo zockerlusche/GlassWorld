@@ -312,7 +312,11 @@
     },
     {
       "id": "picked_up",
-      "description": "An inhabitant took a thing into its hand (AK1a): target = the thing, target type = its type."
+      "description": "An inhabitant took a thing into its hand (AK1a): target = the thing, target type = its type; detail = the held container it went into, if it went into one."
+    },
+    {
+      "id": "scooped",
+      "description": "An inhabitant scooped a portion at a water source into the container it holds: target = the portion, target type = its type, detail = the source."
     },
     {
       "id": "dropped",
