@@ -98,6 +98,14 @@ public partial class GameBenchmark : Node
         string? Arg(string name) => args.FirstOrDefault(a => a.StartsWith(name + "=", StringComparison.Ordinal))?[(name.Length + 1)..];
         double? Seconds(string name) => Arg(name) is { } text ? double.Parse(text, CultureInfo.InvariantCulture) : null;
         (_data, _world) = (data, world);
+
+        // A3144 (GWTL #52683): every switch below - the profile, the screen off and the experiments that stop animation,
+        // hide marks or far figures - is read here only. Main adds this driver only for --benchmark= (Wanted); a game
+        // without it never reaches this code, and the guard makes sure no other caller does.
+        if (!args.Any(a => a.StartsWith("--benchmark=", StringComparison.Ordinal)))
+        {
+            throw new InvalidOperationException("GameBenchmark.Setup outside a --benchmark run: its switches must never act in the game.");
+        }
         _schedule = BenchmarkSchedule.From(data, Arg("--bench-pass"), Seconds("--bench-seconds"), Seconds("--bench-warmup"));
         BenchmarkCameraPath.Check([.. data.Camera], Crowd.Plan.Walkers.Count);
         // The crowd's centre, as the island benchmark has it: the first inhabitant with a look (the plan was laid around it).
