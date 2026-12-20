@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from glassworld_ai.app import _offline_handlers
+from conftest import make_app
 from glassworld_ai.config import Settings
 
 REPO = Path(__file__).resolve().parents[2]
@@ -18,9 +18,9 @@ REPO = Path(__file__).resolve().parents[2]
 def test_no_backend_has_a_dream_job_and_the_look_back_stays(
     settings: Settings, backend: str
 ) -> None:
-    handlers = _offline_handlers(settings.model_copy(update={"decider_backend": backend}))
-    assert "dream" not in handlers
-    assert "review" in handlers  # where the dream of the night comes from
+    app = make_app(settings.model_copy(update={"decider_backend": backend}))
+    assert not app.state.jobs.supports("dream")  # answered "not supported by this service version"
+    assert app.state.jobs.supports("review")  # where the dream of the night comes from
 
 
 def test_the_old_dream_prompt_and_its_settings_are_gone(settings: Settings) -> None:
