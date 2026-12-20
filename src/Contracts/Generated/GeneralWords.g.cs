@@ -32,5 +32,67 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("en")]
         public System.Collections.Generic.ICollection<string> En { get; set; } = new System.Collections.ObjectModel.Collection<string>();
 
+        /// <summary>
+        /// A3140: directions and abstract words (no things) a prompt adds with grounding.abstract_words.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("abstract")]
+        public Abstract? Abstract { get; set; } = default!;
+
+        /// <summary>
+        /// A3140: a verb used as a noun after one of 'after', ending in one of 'endings', names no thing (grounding.verbal_nouns).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("verbal_nouns")]
+        public VerbalNouns? VerbalNouns { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Abstract
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("de")]
+        public System.Collections.Generic.ICollection<string>? De { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("en")]
+        public System.Collections.Generic.ICollection<string>? En { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class VerbalNouns
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("de")]
+        public De? De { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("en")]
+        public En? En { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class De
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("after")]
+        public System.Collections.Generic.ICollection<string> After { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("endings")]
+        public System.Collections.Generic.ICollection<string> Endings { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class En
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("after")]
+        public System.Collections.Generic.ICollection<string> After { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("endings")]
+        public System.Collections.Generic.ICollection<string> Endings { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
     }
 }

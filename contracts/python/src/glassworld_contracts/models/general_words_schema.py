@@ -13,6 +13,44 @@ type DeItem = Annotated[str, Field(..., max_length=40, min_length=1)]
 type EnItem = Annotated[str, Field(..., max_length=40, min_length=1)]
 
 
+class Abstract(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    de: list[DeItem] | None = None
+    en: list[EnItem] | None = None
+
+
+type AfterItem = Annotated[str, Field(..., max_length=40, min_length=1)]
+
+
+type Ending = Annotated[str, Field(..., max_length=40, min_length=1)]
+
+
+class De(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    after: list[AfterItem] = Field(..., min_length=1)
+    endings: list[Ending] = Field(..., min_length=1)
+
+
+class En(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    after: list[AfterItem] = Field(..., min_length=1)
+    endings: list[Ending] = Field(..., min_length=1)
+
+
+class VerbalNouns(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    de: De | None = None
+    en: En | None = None
+
+
 class GeneralWords(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -21,3 +59,11 @@ class GeneralWords(BaseModel):
     description: str | None = None
     de: list[DeItem]
     en: list[EnItem]
+    abstract: Abstract | None = Field(
+        None,
+        description='A3140: directions and abstract words (no things) a prompt adds with grounding.abstract_words.',
+    )
+    verbal_nouns: VerbalNouns | None = Field(
+        None,
+        description="A3140: a verb used as a noun after one of 'after', ending in one of 'endings', names no thing (grounding.verbal_nouns).",
+    )

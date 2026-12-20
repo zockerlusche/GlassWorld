@@ -25,7 +25,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
 
-from glassworld_ai.grounding import general_words, noun_list, request_words, unknown_nouns
+from glassworld_ai.grounding import (
+    general_words,
+    noun_list,
+    request_words,
+    unknown_nouns,
+    word_rules,
+)
 from glassworld_ai.prompts import PromptError, load_prompt
 from glassworld_ai.texts import TextCatalog
 
@@ -117,7 +123,13 @@ class Recheck:
         general = general_words(settings, locale, self._texts)
         general += list(self._texts.shared_words.get(locale, ()))
         words = request_words(request, self._texts, locale, general)
-        return unknown_nouns(text, words, heads=True, nouns=noun_list(self._texts, locale))
+        return unknown_nouns(
+            text,
+            words,
+            heads=True,
+            nouns=noun_list(self._texts, locale),
+            rules=word_rules(settings, self._texts, locale),
+        )
 
 
 def _left_out(tally: Tally, note: str, text: str) -> None:
