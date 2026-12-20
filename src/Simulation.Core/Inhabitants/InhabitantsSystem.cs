@@ -981,6 +981,11 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             && receiver.Carried.Count < rules.Capacity && rules.Small(thing.TypeId) && !rules.IsSource(thing.TypeId) ? null : HandsFull;
     }
 
+    // A3156: a routine option of a giving action only with its thing and while the core's check lets it through (as the decider's).
+    private bool Handable(Inhabitant inhabitant, in Candidate o) =>
+        !_actions.Timing(o.Action).Gives
+        || (o.Partner is { } thing && o.TargetId is { } to && _inhabitants.TryGetValue(to, out var receiver) && GiveRefusal(o.Action, inhabitant, receiver, thing) is null);
+
     // A3148: the thing goes from the giver's hand (or held container, with what is in it when it is the container) to the receiver's
     // free hand or into the container it holds; checked before with GiveRefusal.
     private void Hand(World world, Inhabitant giver, Inhabitant receiver, string action, string thingId)
@@ -2567,6 +2572,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         _scoring.Feels = Feels;
         _scoring.SearchFactor = SearchFactor;
         _scoring.HasToPass ??= (teller, listener, action) => Knowledge is { } known && PassableBelief(known, teller, listener, action) is not null; // A1391 PR5
+        _scoring.TypeOfThing ??= id => _objects.TryGet(id, out var thing) ? thing.TypeId : null; // A3156
         if (IsRemains is { } isRemains)
         {
             perceived.RemoveAll(o => isRemains(o)); // A1392 PR2: the routine never takes a body or a grave as target
@@ -2626,6 +2632,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         bool Allowed(in Candidate o) =>
             PhaseAllows?.Invoke(inhabitant, o.Action) != false
             && Offerable(world, inhabitant, o.Action, o.TargetId)
+            && Handable(inhabitant, o)
             && !(keptAwake && string.Equals(o.Action, sleepAction, StringComparison.Ordinal))
             && (!resting || (!Rests(inhabitant, o.Action, o.TargetId, world.Tick) && o.Score > 0))
             && (waitFor is null
@@ -2687,8 +2694,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         if (best.TargetId is not null && ResolveTarget(best.TargetId) is { } target)
         {
-            // A thing, or another inhabitant where it is seen now (W1744); the walk follows them (Act).
-            return new Activity(best.Action, best.TargetId, target.Position, null);
+            // A thing, or another inhabitant where it is seen now (W1744); the walk follows them (Act). A3156: with the thing to hand over.
+            return new Activity(best.Action, best.TargetId, target.Position, null, Partners: best.Partner is { } partner ? [partner] : null);
         }
 
         // Actions without a target happen here or, if the data says so, at a random spot nearby

@@ -144,6 +144,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("passes_on")]
         public bool? PassesOn { get; set; } = default!;
 
+        /// <summary>
+        /// A3156 (GWTL #52862/#52867): only while the inhabitant holds a thing (in the hand, else in its held container, in that order) it believes has one of these properties (vocabulary; its own belief, not the truth) - that thing is the option's partner (what a giving action hands over). Needs need_of_target. Omitted = no such condition.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("holds_property")]
+        public System.Collections.Generic.ICollection<string>? HoldsProperty { get; set; } = default!;
+
     }
 
     /// <summary>

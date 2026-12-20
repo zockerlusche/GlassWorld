@@ -23,7 +23,8 @@ public sealed record ScoredOption(string Action, string? TargetId, double Score)
 /// <param name="TargetId">Id of the target or null.</param>
 /// <param name="Score">Utility score (higher is better).</param>
 /// <param name="SearchFor">For a search: the search key it serves; null otherwise.</param>
-public readonly record struct Candidate(string Action, string? TargetId, double Score, string? SearchFor = null);
+/// <param name="Partner">A3156: the thing the action hands over (a giving action), or null.</param>
+public readonly record struct Candidate(string Action, string? TargetId, double Score, string? SearchFor = null, string? Partner = null);
 
 /// <summary>
 /// The routine layer (utility AI): scores the options the core allows with weights and curves from data
@@ -85,6 +86,12 @@ public sealed class UtilityBrain
                 if (c.TargetProperty is not null || c.AvoidProperties.Count > 0 || novelty is not null)
                 {
                     throw new InvalidDataException($"Utility consideration for '{c.Action}': target_inhabitant needs target_property and novelty_curve null and no avoid_properties.");
+                }
+
+                if (c.TargetInhabitant.HoldsProperty is { Count: > 0 } held
+                    && (c.TargetInhabitant.NeedOfTarget is null || held.Any(p => !properties.Contains(p))))
+                {
+                    throw new InvalidDataException($"Utility consideration for '{c.Action}': holds_property needs need_of_target and known properties.");
                 }
 
                 if (c.TargetInhabitant.PassesOn == true && c.TargetInhabitant.NeedOfTarget is not null)
@@ -199,8 +206,9 @@ public sealed class UtilityBrain
             // A consideration that yields to the needs (yields_to_needs, B2-6 R14) counts like a need-based
             // one: it suggests its action only while the needs leave room for it.
             var yields = c.YieldsToNeeds ?? false;
-            if (c.Need is null && !yields)
+            if (c.Need is null && (!yields || c.TargetInhabitant?.NeedOfTarget is not null))
             {
+                // A3156: a line on another's need (need_of_target) is no need of the asker's - the decider offers the action as without it.
                 continue;
             }
 
@@ -283,6 +291,9 @@ public sealed class UtilityBrain
         /// data's pass_on); null = nothing, so a consideration with passes_on offers nothing.
         /// </summary>
         public Func<Inhabitant, Inhabitant, string, bool>? HasToPass { get; set; }
+
+        /// <summary>A3156: the type of a thing by its id (what the inhabitant holds), or null; without it holds_property offers nothing.</summary>
+        public Func<string, string?>? TypeOfThing { get; set; }
 
         internal List<Candidate> Options { get; } = [];
 
@@ -440,7 +451,7 @@ public sealed class UtilityBrain
             if (c.TargetInhabitant is { NeedOfTarget: { } ofTarget } aimed)
             {
                 // A1390 PR4 (B9 R9): the other's own need is the input (a baby's hunger) - a consideration, no rule.
-                Cared(inhabitant, c, aimed, curve, ofTarget, inSight ?? [], options);
+                Cared(inhabitant, c, aimed, curve, ofTarget, inSight ?? [], scratch.TypeOfThing, options);
                 continue;
             }
 
@@ -559,12 +570,27 @@ public sealed class UtilityBrain
     /// A1390 PR4 (B9 R9): a consideration whose input is the other's need - for every familiar one in sight in the data's stages
     /// and awake, weight x curve(its need) x the inhabitant's trait factors x nearness. Never for oneself.
     /// </summary>
-    private void Cared(Inhabitant inhabitant, Consideration c, InhabitantTarget aimed, Curve curve, string need, IReadOnlyList<Inhabitant> inSight, List<Candidate> options)
+    private void Cared(Inhabitant inhabitant, Consideration c, InhabitantTarget aimed, Curve curve, string need, IReadOnlyList<Inhabitant> inSight, Func<string, string?>? typeOf, List<Candidate> options)
     {
         if (_familiarity is not { } familiarity)
         {
             return;
         }
+
+        // A3156: sharing - only with a thing in hand (or held container) it believes would help; that thing is the partner.
+        string? partner = null;
+        if (aimed.HoldsProperty is { Count: > 0 } wanted)
+        {
+            partner = (inhabitant.Held is { } hand ? inhabitant.Carried.Prepend(hand) : inhabitant.Carried)
+                .FirstOrDefault(id => typeOf?.Invoke(id) is { } type && wanted.Any(p => BelievedFactor(inhabitant, type, p) > 0));
+            if (partner is null)
+            {
+                return;
+            }
+        }
+
+        // A3156: yielding to its own pressing needs, as the data say (one shares what it does not need now).
+        var calm = c.YieldsToNeeds ?? false ? Calm(inhabitant) : 1.0;
 
         foreach (var other in inSight)
         {
@@ -574,10 +600,10 @@ public sealed class UtilityBrain
                 continue;
             }
 
-            var score = c.Weight * curve.At(other.Needs.GetValueOrDefault(need, 1.0)) * TraitFactor(inhabitant, c) * DistanceFactor(inhabitant.Position, other.Position);
+            var score = c.Weight * curve.At(other.Needs.GetValueOrDefault(need, 1.0)) * TraitFactor(inhabitant, c) * DistanceFactor(inhabitant.Position, other.Position) * calm;
             if (score > 0)
             {
-                options.Add(new Candidate(c.Action, other.Id, score));
+                options.Add(new Candidate(c.Action, other.Id, score, Partner: partner));
             }
         }
     }

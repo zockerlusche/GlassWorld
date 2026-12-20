@@ -118,6 +118,12 @@ class InhabitantTarget(BaseModel):
         None,
         description='A1391 PR5 (B9 R20): only others the inhabitant has something to pass on to by this action (knowledge pass_on: the belief it would tell) - nothing to pass on, no option. Omitted = false.',
     )
+    holds_property: list[common_schema.VocabId] | None = Field(
+        None,
+        description="A3156 (GWTL #52862/#52867): only while the inhabitant holds a thing (in the hand, else in its held container, in that order) it believes has one of these properties (vocabulary; its own belief, not the truth) - that thing is the option's partner (what a giving action hands over). Needs need_of_target. Omitted = no such condition.",
+        max_length=4,
+        min_length=1,
+    )
 
 
 class ByStageItem(BaseModel):
