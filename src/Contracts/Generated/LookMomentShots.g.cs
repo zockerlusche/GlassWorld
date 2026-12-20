@@ -23,7 +23,7 @@ namespace GlassWorld.Contracts
         public string Id { get; set; } = default!;
 
         /// <summary>
-        /// What is photographed: gift (the player's hand lays one beside the first inhabitant), creature (the single animal nearest to an inhabitant), kept_creature (an animal of a tameable species fed by the nearest inhabitant until it is kept by it), lying (an inhabitant lying asleep), hurt (the first inhabitant awake feels the pain of the data's event - A3120: stars, ouch, limp). A3125: lineup (check runs only) - every animal species standing in a row beside the first inhabitant, the world still; a picture per species and one of the row.
+        /// What is photographed: gift (the player's hand lays one beside the first inhabitant), creature (the single animal nearest to an inhabitant), kept_creature (an animal of a tameable species fed by the nearest inhabitant until it is kept by it), lying (an inhabitant lying asleep), hurt (the first inhabitant awake feels the pain of the data's event - A3120: stars, ouch, limp). A3125: lineup (check runs only) - every animal species standing in a row beside the first inhabitant, the world still; a picture per species and one of the row. A3141: voyage (check runs only) - the inhabitant nearest to a shore sets out on a thing that floats and carries (the core's crossing), pictures while it is on the water.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("subject")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MomentShotSubject>))]
@@ -99,11 +99,18 @@ namespace GlassWorld.Contracts
         public int? Feedings { get; set; } = default!;
 
         /// <summary>
-        /// gift: the moments of the pictures, seconds after it was laid (absent: one after wait_s).
+        /// gift: the moments of the pictures, seconds after it was laid (absent: one after wait_s); voyage: seconds after setting out.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("pictures_s")]
         public System.Collections.Generic.ICollection<double>? PicturesS { get; set; } = default!;
+
+        /// <summary>
+        /// voyage: the object type whose look the photo's craft borrows (in the game a craft looks as it was invented).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("look_as")]
+        public string? LookAs { get; set; } = default!;
 
     }
 
@@ -148,6 +155,10 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("lineup")]
         Lineup = 5,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("voyage")]
+        Voyage = 6,
 
 
     }

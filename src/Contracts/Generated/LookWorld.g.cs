@@ -163,6 +163,27 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
+    /// A3141 (B9 R23): things on the water and who rides them. A thing whose type has the property lies on the water surface where the ground under it is below the sea (a craft crossing, a thing drifting), not on the sea floor; an inhabitant whose action aims at such a thing out on the water sits on it, the given height above the surface. Left out = everything stays on the ground. Presentation only - the core decides who crosses (CrossingSystem).
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class WorldLookAfloat
+    {
+
+        /// <summary>
+        /// The property that makes a thing float (vocabulary property).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("property")]
+        public string Property { get; set; } = default!;
+
+        /// <summary>
+        /// How high above the water surface a rider sits (the craft's deck, placeholder).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("seat_above_water_m")]
+        public double SeatAboveWaterM { get; set; } = default!;
+
+    }
+
+    /// <summary>
     /// Data file content/look/world.json: which world the main game builds for a new world (TL decision #19505): the flat placeholder start with capsules and spheres, or the generated island with the real figures and objects. The placeholder stays as the safe fallback; the environment variable GLASSWORLD_WORLD=island|placeholder overrides the value for tests and start scripts. A loaded world is always drawn the way it was made (a world with an island map as island). Also the presentation values of island mode. Presentation only, not part of the hash.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -208,6 +229,10 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("stand_in")]
         public WorldLookStandIn StandIn { get; set; } = new WorldLookStandIn();
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("afloat")]
+        public WorldLookAfloat? Afloat { get; set; } = default!;
 
     }
 

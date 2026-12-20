@@ -18,9 +18,10 @@ class Subject(StrEnum):
     lying = 'lying'
     hurt = 'hurt'
     lineup = 'lineup'
+    voyage = 'voyage'
 
 
-type PicturesSItem = Annotated[float, Field(..., ge=0.0, le=30.0)]
+type PicturesSItem = Annotated[float, Field(..., ge=0.0, le=60.0)]
 
 
 class MomentShot(BaseModel):
@@ -35,7 +36,7 @@ class MomentShot(BaseModel):
     )
     subject: Subject = Field(
         ...,
-        description="What is photographed: gift (the player's hand lays one beside the first inhabitant), creature (the single animal nearest to an inhabitant), kept_creature (an animal of a tameable species fed by the nearest inhabitant until it is kept by it), lying (an inhabitant lying asleep), hurt (the first inhabitant awake feels the pain of the data's event - A3120: stars, ouch, limp). A3125: lineup (check runs only) - every animal species standing in a row beside the first inhabitant, the world still; a picture per species and one of the row.",
+        description="What is photographed: gift (the player's hand lays one beside the first inhabitant), creature (the single animal nearest to an inhabitant), kept_creature (an animal of a tameable species fed by the nearest inhabitant until it is kept by it), lying (an inhabitant lying asleep), hurt (the first inhabitant awake feels the pain of the data's event - A3120: stars, ouch, limp). A3125: lineup (check runs only) - every animal species standing in a row beside the first inhabitant, the world still; a picture per species and one of the row. A3141: voyage (check runs only) - the inhabitant nearest to a shore sets out on a thing that floats and carries (the core's crossing), pictures while it is on the water.",
     )
     event: str | None = Field(
         None,
@@ -95,8 +96,14 @@ class MomentShot(BaseModel):
     )
     pictures_s: list[PicturesSItem] | None = Field(
         None,
-        description='gift: the moments of the pictures, seconds after it was laid (absent: one after wait_s).',
+        description='gift: the moments of the pictures, seconds after it was laid (absent: one after wait_s); voyage: seconds after setting out.',
         max_length=8,
+    )
+    look_as: str | None = Field(
+        None,
+        description="voyage: the object type whose look the photo's craft borrows (in the game a craft looks as it was invented).",
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
 
 

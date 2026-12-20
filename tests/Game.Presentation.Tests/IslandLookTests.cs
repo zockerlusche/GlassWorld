@@ -352,6 +352,29 @@ public sealed class IslandLookTests
     }
 
     [Fact]
+    public void AThingThatFloatsLiesOnTheWaterAndOneThatDoesNotOnTheSeaFloor()
+    {
+        // A3141 (B9 R23): a craft crossing lies on the surface, not on the sea floor - only a type that floats, only out on the water.
+        var looks = Looks();
+        var objects = new List<WorldObject> { new("raft", "dry_wood", new Position(3, 4)), new("stone", "flint", new Position(5, 6)) };
+        Func<double, double, double> seaFloor = (_, _) => -2.0;
+        double Y(IReadOnlyDictionary<string, List<GlassWorld.Presentation.World.ObjectPlacement>> layout, string id) => layout.Values.SelectMany(l => l).Single(p => p.ObjectId == id).Y;
+
+        // Without water data everything stays on the ground.
+        Assert.True(Y(looks.Layout(objects, seaFloor), "raft") < -1.5);
+
+        looks.Floats = type => type == "dry_wood";
+        looks.WaterLevel = 0;
+        var afloat = looks.Layout(objects, (x, z) => seaFloor(x, z));
+        Assert.InRange(Y(afloat, "raft"), -0.05, 0.5);
+        Assert.True(Y(afloat, "stone") < -1.5);
+
+        // On land above the water it lies on the ground as before.
+        var ashore = looks.Layout(objects, (_, _) => 1.0);
+        Assert.InRange(Y(ashore, "raft"), 0.95, 1.5);
+    }
+
+    [Fact]
     public void ARefreshPlacesOnlyNewObjects()
     {
         // The ground never changes: placements are kept by id, type and position (GW3 #120).
