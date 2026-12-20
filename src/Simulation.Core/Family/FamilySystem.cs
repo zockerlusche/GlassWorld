@@ -15,8 +15,11 @@ public sealed record SavedProposal(string From, string To, long Tick, long? Aske
 /// <summary>A1390 PR2/PR3: two who are not offered such a wish again before a tick (ordered pair a &lt; b; kind null = a proposal).</summary>
 public sealed record SavedCooldown(string A, string B, long Until, string? Kind = null);
 
-/// <summary>A1390 PR3 (B9 R8): two who expect a child - since when, and the day it is due (ordered pair a &lt; b).</summary>
-public sealed record SavedExpecting(string A, string B, long SinceTick, long DueTick);
+/// <summary>
+/// A1390 PR3 (B9 R8): two who expect a child - since when, and the day it is due (ordered pair a &lt; b); A3158 who of them has
+/// retreated to a shelter before the birth (null: nobody yet).
+/// </summary>
+public sealed record SavedExpecting(string A, string B, long SinceTick, long DueTick, IReadOnlyList<string>? Retreated = null);
 
 /// <summary>A1390 PR3b (B9 R8): a child born to two (ordered pair a &lt; b), when - and A3157 the cradle laid beside it (null: none).</summary>
 public sealed record SavedBirth(string Child, string A, string B, long Tick, string? Cradle = null);
@@ -75,6 +78,9 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
 
     /// <summary>A1390 PR3: event - a child is expected (private, not in the chronicle; target = the other parent).</summary>
     public const string ChildExpected = "child_expected";
+
+    /// <summary>A3158 (B9 R28): one expecting a child ended an action at a shelter within retreat_hours before the birth (target = the shelter).</summary>
+    public const string Retreated = "retreated";
 
     /// <summary>A1390 PR3b: event - an inhabitant is born (inhabitant = the child, target = the parent it lies beside).</summary>
     public const string Born = "born";
@@ -138,6 +144,39 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
 
     /// <summary>A1392 PR1: the ids of inhabitants who are no more (the dead) - never given to a newborn; set by the host.</summary>
     public Func<IEnumerable<string>>? FormerIds { get; set; }
+
+    /// <summary>A3158: whether a thing is a shelter (its type has the body data's shelter property); set by the host, null: none is.</summary>
+    public Func<string, bool>? IsShelter { get; set; }
+
+    /// <summary>
+    /// A3158 (B9 R28, GWTL #53047): whether the inhabitant expects a child itself (it was told: child_expected) that will be born
+    /// within the data's retreat_hours from <paramref name="tick"/> - only its own expectation, never what others do not know.
+    /// </summary>
+    public bool ExpectsSoon(string inhabitantId, long tick)
+    {
+        if (_expecting.Count == 0 || _rules.Child is not { RetreatHours: { } hours })
+        {
+            return false;
+        }
+
+        foreach (var e in _expecting)
+        {
+            if ((e.A == inhabitantId || e.B == inhabitantId) && BirthTick(e) - tick is var left && left >= 0 && left <= hours * _ticksPerHour)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // A3158: the birth comes at the first birth hour at or after the due tick (BirthsDue).
+    private long BirthTick(SavedExpecting e)
+    {
+        var hour = _rules.Child?.BirthHour ?? 0;
+        var at = e.DueTick - (e.DueTick % _ticksPerDay) + (hour * _ticksPerHour);
+        return at < e.DueTick ? at + _ticksPerDay : at;
+    }
 
     /// <summary>A1390 PR3b: lays a thing of a type down at a place (the cradle beside a newborn) and gives it; set by the host.</summary>
     public Func<string, Position, WorldObject>? LayDown { get; set; }
@@ -361,6 +400,10 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             foreach (var e in _expecting)
             {
                 hasher.Write(e.A).Write(e.B).Write(e.SinceTick).Write(e.DueTick);
+                foreach (var who in e.Retreated ?? [])
+                {
+                    hasher.Write("retreated").Write(who); // A3158
+                }
             }
 
             hasher.Write(_lastBirths.Count);
@@ -654,11 +697,35 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         return name;
     }
 
+    // A3158: once per expectation and parent, when it ends an action at a shelter within retreat_hours before the birth.
+    private void Retreat(WorldEvent worldEvent, string shelter)
+    {
+        var who = worldEvent.InhabitantId;
+        var index = _expecting.FindIndex(e => (e.A == who || e.B == who) && e.Retreated?.Contains(who, StringComparer.Ordinal) != true);
+        if (index < 0 || !ExpectsSoon(who, worldEvent.Tick))
+        {
+            return;
+        }
+
+        var e = _expecting[index];
+        _expecting[index] = e with { Retreated = [.. e.Retreated ?? [], who] };
+        _inhabitants.Report(new WorldEvent(Retreated, worldEvent.Tick, who, null, shelter)
+        {
+            Causes = new EventCauses([], "retreat_hours", null, null, $"{ChildExpected}:{e.A}|{e.B}@{e.SinceTick}"),
+        });
+    }
+
     private static long NumberOf(string id) =>
         id.Length > 4 && long.TryParse(id.AsSpan(4), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0;
 
     private void OnReported(WorldEvent worldEvent)
     {
+        if (worldEvent.Kind == InhabitantsSystem.ActionFinished && worldEvent.TargetId is { } at && _expecting.Count > 0 && IsShelter?.Invoke(at) == true)
+        {
+            Retreat(worldEvent, at);
+            return;
+        }
+
         if (worldEvent.Kind != InhabitantsSystem.ActionFinished || worldEvent.TargetId is not { } targetId
             || !_inhabitants.TryGet(worldEvent.InhabitantId, out var actor) || !_inhabitants.TryGet(targetId, out var other))
         {

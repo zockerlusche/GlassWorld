@@ -257,6 +257,10 @@ class Consideration(BaseModel):
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
+    when_expecting: bool | None = Field(
+        None,
+        description="A3158 (B9 R28): offered only while the inhabitant itself expects a child born within the family data's retreat_hours (it was told: child_expected) - never from what others do not know. Omitted or false = always.",
+    )
     need: common_schema.VocabId | None = Field(
         ..., description='Need whose value is the curve input; null = constant input 1.'
     )
