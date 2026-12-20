@@ -53,5 +53,20 @@ def test_guard_v7_sees_the_purpose_with_its_meaning_and_v6_does_not(settings: Se
     assert "What it is for" not in old.user
 
 
-def test_the_service_uses_v10_and_guard_v7(settings: Settings) -> None:
-    assert (settings.invention_prompt_version, settings.guard_prompt_version) == (10, 7)
+def test_guard_v8_lets_knowledge_purposes_pass_only_for_a_thing_made_for_them(
+    settings: Settings,
+) -> None:
+    # GWTL #52589 (2), D4559: 3 of 5 purposes that did not fit in L11007 were 'show'.
+    g8 = load_prompt(settings.prompts_dir, "guard/invention", 8)
+    assert "(show, teach, talk_to, warn)" in g8.system
+    assert "made for" in g8.system and "reason implausible" in g8.system
+    g7 = load_prompt(settings.prompts_dir, "guard/invention", 7)
+    assert "(show, teach, talk_to, warn)" not in g7.system  # v7 reads as measured
+    # Everything else as v7: the rest of the instruction is unchanged.
+    rule = g8.system.index("- Showing, teaching")
+    end = g8.system.index("reason implausible.", rule) + len("reason implausible.\n")
+    assert g8.system[:rule] + g8.system[end:] == g7.system
+
+
+def test_the_service_uses_v10_and_guard_v8(settings: Settings) -> None:
+    assert (settings.invention_prompt_version, settings.guard_prompt_version) == (10, 8)
