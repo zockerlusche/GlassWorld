@@ -120,3 +120,47 @@ def test_a_reason_with_brackets_inside_is_read_whole() -> None:
 
     assert bubbles._reason(note) == "a name it never learned (Dara)"
     assert bubbles._reason("thought left out (repeat): Ich heiße Elin.") == "repeat"
+
+
+def _night(request_id: str, dream: str, detail: str | None = None) -> dict[str, object]:
+    request = {
+        "request_id": request_id,
+        "display_locale": "de",
+        "inhabitant": {"id": "inh-000001", "name": "Elin"},
+    }
+    return {
+        "role": "review",
+        "request_id": request_id,
+        "outcome": "ok",
+        "prompt_version": "review/night.v12",
+        "raw_output": json.dumps({"summary": "s", "dream": {"text": dream, "tone": "calm"}}),
+        "request": request,
+        "detail": detail,
+    }
+
+
+def test_the_dreams_are_counted_from_the_review_log_with_a_second_try(tmp_path: Path) -> None:
+    # A3139: the dream of each night, left out by the review's checks or shown and checked again;
+    # a second try (review v12) is one more dream written.
+    _write(
+        tmp_path / "review.jsonl",
+        [
+            _night("n1", "Ich ruhe mich aus."),
+            _night(
+                "n2", "Ich baue ein Regal.", "dream left out (unknown: Regal): Ich baue ein Regal."
+            ),
+            _night("n2", "Ich ruhe mich wieder aus.", "dream again"),
+            _night("n3", "Ich sehe Gold.", "dream left out (unknown: Gold): Ich sehe Gold."),
+            {"role": "review", "request_id": "n4", "outcome": "invalid", "raw_output": "kaputt"},
+        ],
+    )
+    recheck = bubbles.Recheck(bubbles.TextCatalog.load(ROOT / "content" / "i18n"))
+
+    tally = bubbles.tally_review_dream(bubbles.records(tmp_path, "review"), recheck)
+
+    assert (tally.generated, tally.shown, tally.left_unknown) == (4, 2, 2)
+    assert tally.unknown_words["Regal"] == 1 and tally.unknown_words["Gold"] == 1
+    assert tally.rechecked == 2
+    out = tmp_path / "bubbles.md"
+    assert bubbles.main([str(tmp_path), "--out", str(out), "--content", str(ROOT / "content")]) == 0
+    assert "dream (review)" in out.read_text(encoding="utf-8")
