@@ -17,8 +17,9 @@ from glassworld_ai.app import create_app
 from glassworld_ai.config import Settings
 from glassworld_ai.decider.backends import MockDecider
 from glassworld_ai.help import MockHelp
+from glassworld_ai.prompts import load_prompt
 from glassworld_ai.queue import DeadlineExpiredError, QueueFullError
-from glassworld_ai.text_judge import Verdict
+from glassworld_ai.text_judge import TextJob, Verdict, categories, values
 from glassworld_ai.validation import ContractValidator
 
 REPO = Path(__file__).resolve().parents[2]
@@ -79,7 +80,7 @@ def test_an_allowed_name_comes_back_allowed(settings: Settings) -> None:
         None,
         "model",
     )
-    assert judge.seen == [("Marcel", "de", "player")]  # judged as a text of the player
+    assert judge.seen == [("Marcel", "de", "player_name")]  # judged as the player's name
 
 
 def test_a_refused_name_comes_back_with_its_category(settings: Settings) -> None:
@@ -113,6 +114,22 @@ def test_a_request_against_the_contract_is_refused(settings: Settings) -> None:
     response = _post(settings, Judge(True), {**REQUEST, "text": "A" * 33})
     assert (response.status_code, response.json()["code"]) == (422, "bad_request")
     assert response.json()["request_id"] == REQUEST["request_id"]
+
+
+def test_v4_describes_the_name_and_leaves_the_conversation_kinds_as_v3(settings: Settings) -> None:
+    # L11057: Hitler, Nazi88, Knife Killer passed as names - v4 says what a name must not be.
+    v3 = load_prompt(settings.prompts_dir, "guard/text", 3)
+    v4 = load_prompt(settings.prompts_dir, "guard/text", 4)
+    ids = categories(settings.content_dir)
+    for kind in ("player", "reply", "dialogue"):
+        job = TextJob("t1", 0, 1, "Hallo du.", "de", kind)
+        new, old = v4.render(values(v4, ids, job)), v3.render(values(v3, ids, job))
+        assert (new.system, new.user) == (old.system, old.user), (
+            kind
+        )  # only version and digest differ
+    name = v4.render(values(v4, ids, TextJob("t1", 0, 1, "Marcel", "de", "player_name")))
+    assert "name they chose for themselves" in name.user and "extremist group" in name.user
+    assert settings.text_guard_prompt_version == 4
 
 
 def test_the_shipped_config_switches_the_check_on_with_the_conversation(

@@ -47,7 +47,7 @@ invention_prompt_version = 10   # A3101 (D4556): the actions with what they mean
 guard_prompt = "guard/invention"        # D471 D2: AI rule guard, own instruction (ADR-0005)
 guard_prompt_version = 8   # A3101 follow-up (GWTL #52589): show/teach/talk_to/warn only for a thing made for it; v7 A3101 (D4556): sees the purpose with what it means; v6 B3095 (A2792, B2732): youth protection first, L10159 forbidden kept out 21/21; v4 before (v5 failed L1546/D1000)
 text_guard_prompt = "guard/text"   # A3137 (B6 R13): AI check of free texts after the prefilter
-text_guard_prompt_version = 3   # L10888 v2: 300/312 block, 174/174 harmless; L10886 v1: 252/276, 150/150
+text_guard_prompt_version = 4   # A3145 (L11057): + kind word for the player's name, conversation kinds as v3; v3 L10888 v2: 300/312 block, 174/174 harmless; L10886 v1: 252/276, 150/150
 # A3137 PR2 (B6 R13, GWTL #52571): the check runs in the game - the player's text before the
 # answer (refused: favour back, line forgotten), every shown sentence of the answer after it.
 text_guard_conversation = true

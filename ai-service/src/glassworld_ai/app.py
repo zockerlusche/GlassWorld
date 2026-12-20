@@ -915,8 +915,9 @@ def create_app(
             return JSONResponse(_text_check_answer(request_id, True, None, "mock", "mock", 0, 1))
         locale = str(getattr(check.locale, "value", check.locale))
         try:
+            kind = str(getattr(check.kind, "value", check.kind))  # player_name (guard/text v4+)
             verdict = await judge.judge(
-                check.text, locale, "player", received + check.deadline_ms / 1000
+                check.text, locale, kind, received + check.deadline_ms / 1000
             )
         except DeadlineExpiredError:
             return error_response("timeout", "No verdict in time.", request_id=request_id)
