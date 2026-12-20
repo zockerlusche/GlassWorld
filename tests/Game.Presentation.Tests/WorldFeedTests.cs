@@ -29,6 +29,26 @@ public sealed class WorldFeedTests
     }
 
     [Fact]
+    public void TheRowsAreBuiltOncePerCoreStateAndAFavouriteShowsAfterItsTick()
+    {
+        // A3144 (B6 R18): the screen asks for the rows several times a frame - the same list until the core moves on.
+        var host = NewWorld();
+        var feed = new WorldFeed(host);
+        var first = feed.Inhabitants();
+        Assert.Same(first, feed.Inhabitants());
+
+        var id = first[0].Id;
+        Assert.False(first[0].Favourite);
+        Assert.True(host.Decisions.Submit(new PlayerCommand(GlassWorld.Simulation.Player.FavouritesSystem.Mark, id)).Accepted);
+        host.World.Step();
+
+        var after = feed.Inhabitants();
+        Assert.NotSame(first, after);
+        Assert.True(after.Single(r => r.Id == id).Favourite);
+        Assert.Same(after, feed.Inhabitants());
+    }
+
+    [Fact]
     public void ListCarriesTheOwnNames()
     {
         // W1698: every inhabitant has its own name (#171), the list shows it instead of the number.
