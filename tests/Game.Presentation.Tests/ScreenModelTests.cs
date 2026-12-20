@@ -1,4 +1,5 @@
 using GlassWorld.Contracts.Validation;
+using GlassWorld.Presentation.Ui;
 using GlassWorld.Presentation.World;
 using GlassWorld.Simulation.Inhabitants;
 
@@ -136,6 +137,27 @@ public sealed class ScreenModelTests
         var events = new[] { new WorldEvent("no_answer", 9, "inh-000001", null, null), new WorldEvent("no_answer", 9, "inh-000002", null, null) };
         var hint = Assert.Single(ScreenModel.Hints(events, rows, Unnamed));
         Assert.Equal("msg.hint.no_answer", hint.TextKey);
+    }
+
+    [Fact]
+    public void ATextTheAICheckRefusedGivesTheSameCalmHintAsThePrefilter()
+    {
+        // A3137 (B6 R13): the service's AI check refused the player's text - no new sentence, the prefilter's own.
+        var rows = new[] { new InhabitantRow("inh-000001", 1, 80, false, null, 0) };
+        var events = new[] { new WorldEvent(Simulation.Player.ConversationSystem.TextRefused, 9, "inh-000001", null, null) { Detail = "violence" } };
+        var hint = Assert.Single(ScreenModel.Hints(events, rows, Unnamed));
+        Assert.Equal(Simulation.Player.ConversationSystem.ReasonRefused, hint.TextKey);
+        Assert.Equal(LogModel.NoteHint, ScreenModel.LogCategory(hint)); // GW3 #52647: a note in the log, no question
+    }
+
+    [Fact]
+    public void AHintGoesIntoTheLogUnderItsCategory()
+    {
+        var empty = new Dictionary<string, string>();
+        Assert.Equal(LogModel.HelpHint, ScreenModel.LogCategory(new ToastMessage("msg.hint.help", empty, "help")));
+        Assert.Equal(LogModel.NoteHint, ScreenModel.LogCategory(new ToastMessage(Simulation.Player.ConversationSystem.ReasonRefused, empty, "text_refused")));
+        Assert.Equal(LogModel.QuestionHint, ScreenModel.LogCategory(new ToastMessage("msg.hint.question", empty, "question")));
+        Assert.Equal(LogModel.QuestionHint, ScreenModel.LogCategory(new ToastMessage("msg.hint.question", empty, null)));
     }
 
     [Fact]

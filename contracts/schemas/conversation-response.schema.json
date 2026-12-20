@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://glassworld.local/contracts/v0/conversation-response.schema.json",
   "title": "ConversationResponse",
-  "description": "Proposal how the inhabitant reacts to the player's text. outcome: reply = says something (reply set); gesture = only a body expression (low understanding); not_understood = the core opens a question to the AI with a question mark (W1595, B2487); decline = does not want to answer. The core checks reply text with the content guard and may still reject it.",
+  "description": "Proposal how the inhabitant reacts to the player's text. outcome: reply = says something (reply set); gesture = only a body expression (low understanding); not_understood = the core opens a question to the AI with a question mark (W1595, B2487); decline = does not want to answer; refused = the service's AI check (B6 R13, A3137) refused the player's text (safety_category set, no reply, no expression): the core gives the favour back and forgets the line. The core checks reply text with the content guard and may still reject it.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -32,7 +32,19 @@
         "reply",
         "gesture",
         "not_understood",
-        "decline"
+        "decline",
+        "refused"
+      ]
+    },
+    "safety_category": {
+      "description": "A3137 (B6 R13): only with outcome refused - the category of content/safety/rules.json the AI check found in the player's text (for the log; never shown as text). Absent or null otherwise, and from an older service.",
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        {
+          "type": "null"
+        }
       ]
     },
     "reply": {

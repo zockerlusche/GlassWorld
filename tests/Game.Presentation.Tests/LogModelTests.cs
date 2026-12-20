@@ -33,6 +33,29 @@ public sealed class LogModelTests
     }
 
     [Fact]
+    public void ARefusedTextIsReplacedInTheLogByTheCalmHint()
+    {
+        // A3137 (GWTL #52620): the log takes the refused line back (ConversationLog) and the calm hint of the refusal
+        // (ScreenModel's toast) becomes a note line in its place - it is no box key, so it goes into the log.
+        Assert.DoesNotContain(GlassWorld.Simulation.Player.ConversationSystem.ReasonRefused, Tokens.Log.BoxKeys);
+        var log = new ConversationLog(10);
+        log.Add([new GlassWorld.Simulation.Inhabitants.WorldEvent("conversation_started", 4, "i-1", null, null) { Text = "Ein abgelehnter Satz" }]);
+        log.Add([new GlassWorld.Simulation.Inhabitants.WorldEvent(GlassWorld.Simulation.Player.ConversationSystem.TextRefused, 5, "i-1", null, null) { Detail = "violence" }]);
+        // The game's path (GameScreen, GW3 #52647): the hint from ScreenModel.Hints goes in under ScreenModel.LogCategory.
+        var refusal = new GlassWorld.Simulation.Inhabitants.WorldEvent(GlassWorld.Simulation.Player.ConversationSystem.TextRefused, 5, "i-1", null, null) { Detail = "violence" };
+        var rows = new[] { new InhabitantRow("i-1", 1, 80, false, null, 0) };
+        foreach (var hint in ScreenModel.Hints([refusal], rows, "?"))
+        {
+            log.AddHint(hint.LookAt, ScreenModel.LogCategory(hint), hint.TextKey, hint.Args, 5, hint.LookAt);
+        }
+
+        var line = Assert.Single(log.Newest());
+        Assert.Equal((LogLineKind.Hint, GlassWorld.Simulation.Player.ConversationSystem.ReasonRefused), (line.Kind, line.Key));
+        Assert.Equal(LogModel.NoteHint, LogModel.KindId(line));
+        Assert.Contains(Tokens.Log.Categories, c => c.Id == "note" && c.Kinds.Contains(LogModel.KindId(line)));
+    }
+
+    [Fact]
     public void FailuresAndTheSelfCheckStayInTheHintBox()
     {
         // Review GW3 #463 (B2712): a failed save or a faulted world must be noticed, not be one of five log lines.
