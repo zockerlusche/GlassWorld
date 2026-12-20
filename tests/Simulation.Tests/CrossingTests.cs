@@ -300,18 +300,54 @@ public sealed class CrossingTests : IDisposable
     }
 
     [Fact]
-    public void HowOftenTheRoutineCrossesAndComesAlong()
+    public void TheRoutineMayCrossWhenCuriousAndBraveAndHasHadItsFunAfter()
     {
-        // GWTL #52367: count how often coming along happens at all - eight who know a raft at the shore, the routine alone, two
-        // days. A measurement for the TL (written out), not a target: zero would call for an offer 'come along' later.
+        // GWTL #52394: the routine alone must be able to cross (else new land hangs on the AI alone - a lock by weights, not a
+        // frame): beside a known raft, curious and brave, crossing can outweigh doing nothing; once it has had its fun it does not.
         var host = World(7);
         var crossing = host.Crossing!;
+        var shore = Shores(host, -1).First(s => crossing.Heading(s) >= 0);
+        var (who, raft) = AtShore(host, shore);
+        who.Traits["curiosity"] = 0.9;
+        who.Traits["courage"] = 0.9;
+        foreach (var property in host.Content.Crossing!.CraftProperties)
+        {
+            who.Beliefs.Set(Craft, property, true, 1.0);
+        }
+
+        double Of(string action) => host.Content.Brain.Score(who, [raft]).Where(o => o.Action == action).Select(o => o.Score).DefaultIfEmpty(0).Max();
+        who.Needs["fun"] = 0.5;
+        Assert.True(Of(host.Content.Crossing!.Action) > Of("idle"), $"sail {Of(host.Content.Crossing!.Action):F3} idle {Of("idle"):F3}");
+        who.Needs["fun"] = 1.0;
+        Assert.True(Of(host.Content.Crossing!.Action) < Of("idle"), $"sail {Of(host.Content.Crossing!.Action):F3} idle {Of("idle"):F3}");
+    }
+
+    [Fact]
+    public void HowOftenTheRoutineCrossesInTenDays()
+    {
+        // GWTL #52367/#52394: a measurement for the TL, not a target, and slow (minutes): run with GW_MEASURE_CROSSING=1. Who know a
+        // raft at the shore, ten days, the routine alone - voyages per day, who came along, and whether a direction found empty
+        // is set out into again while remembered (four: no new land for so few).
+        if (Environment.GetEnvironmentVariable("GW_MEASURE_CROSSING") != "1")
+        {
+            return;
+        }
+
+        var total = Measure(7, 8) + Measure(7, 4) + Measure(8, 4) + Measure(9, 4);
+        Assert.True(total >= 0);
+    }
+
+    private int Measure(ulong seed, int inhabitants)
+    {
+        var host = World(seed, inhabitants);
+        var crossing = host.Crossing!;
+        var data = host.Content.Crossing!;
         var events = Record(host);
         var shore = Shores(host, -1).First(s => crossing.Heading(s) >= 0);
-        var raft = host.Objects.Spawn(Craft, shore);
+        host.Objects.Spawn(Craft, shore);
         foreach (var who in host.Inhabitants.All)
         {
-            foreach (var property in host.Content.Crossing!.CraftProperties)
+            foreach (var property in data.CraftProperties)
             {
                 who.Beliefs.Set(Craft, property, true, 1.0);
             }
@@ -321,11 +357,30 @@ public sealed class CrossingTests : IDisposable
             who.Planned = null;
         }
 
-        host.World.Run(host.World.Calendar.TicksPerDay * 2);
-        var setOut = events.Count(e => e.Kind == CrossingSystem.SetOut);
-        var along = events.Count(e => e.Kind == CrossingSystem.SetOut && e.Detail is not null);
-        _output.WriteLine($"crossings set out: {setOut - along} voyages, {along} came along; landed {events.Count(e => e.Kind == CrossingSystem.Landed)}, no land {events.Count(e => e.Kind == CrossingSystem.NoLandFound)}, turned back {events.Count(e => e.Kind == CrossingSystem.TurnedBack)}, refused at the doing {events.Count(e => e.Kind == InhabitantsSystem.ActionCancelled && e.Action == host.Content.Crossing!.Action)}");
-        Assert.True(raft.Id.Length > 0);
+        var perDay = host.World.Calendar.TicksPerDay;
+        var start = host.World.Tick;
+        var sectors = new List<(long Tick, string Who, int Sector)>();
+        for (var tick = 0L; tick < perDay * 10; tick++)
+        {
+            host.World.Step();
+            foreach (var v in crossing.Voyages.Where(v => v.Leg is VoyageLeg.Out or VoyageLeg.Empty && v.FromTick == host.World.Tick))
+            {
+                sectors.Add((v.FromTick, v.InhabitantId, v.Sector));
+            }
+        }
+
+        var sets = events.Where(e => e.Kind == CrossingSystem.SetOut).ToList();
+        var voyages = sets.Where(e => e.Detail is null).ToList();
+        var days = string.Join(" ", Enumerable.Range(0, 10).Select(d => voyages.Count(e => (e.Tick - start) / perDay == d)));
+        var sailors = string.Join(", ", voyages.GroupBy(e => e.InhabitantId).Select(g =>
+            $"{g.Key} x{g.Count()} (curiosity {host.Inhabitants.Get(g.Key).Traits.GetValueOrDefault("curiosity"):F2}, courage {host.Inhabitants.Get(g.Key).Traits.GetValueOrDefault("courage"):F2})"));
+        var empty = events.Where(e => e.Kind == CrossingSystem.NoLandFound).ToList();
+        var window = data.EmptyForgetHours * host.World.Calendar.Settings.TicksPerHour;
+        var sameWayAgain = empty.Count(e => sectors.Exists(s => s.Who == e.InhabitantId && s.Tick > e.Tick && s.Tick - e.Tick < window
+            && sectors.Exists(o => o.Who == e.InhabitantId && o.Tick < e.Tick && o.Sector == s.Sector)));
+        _output.WriteLine($"seed {seed}, {inhabitants} inhabitants, ten days: {voyages.Count} voyages (per day {days}), {sets.Count - voyages.Count} came along; landed {events.Count(e => e.Kind == CrossingSystem.Landed)}, no land {empty.Count} (the same way again while remembered: {sameWayAgain}), turned back {events.Count(e => e.Kind == CrossingSystem.TurnedBack)}, came back {events.Count(e => e.Kind == CrossingSystem.CameBack)}, refused at the doing {events.Count(e => e.Kind == InhabitantsSystem.ActionCancelled && e.Action == data.Action)}");
+        _output.WriteLine($"  who set out: {sailors}");
+        return voyages.Count;
     }
 
     // A family for the tests: the parent's child (stage child) and small child (a carried stage); null leaves one out.
