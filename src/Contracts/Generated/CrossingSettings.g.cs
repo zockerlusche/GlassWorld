@@ -83,13 +83,13 @@ namespace GlassWorld.Contracts
         public double ConeCos { get; set; } = default!;
 
         /// <summary>
-        /// How far one goes over the water in a game hour, in map cells.
+        /// A3150 (GWTL, GW3 #52784): how fast one goes over the water, as a multiple of walking (gaits walk_m_per_tick) - a calm crossing, not a dash (B2466).
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("cells_per_hour")]
-        public int CellsPerHour { get; set; } = default!;
+        [System.Text.Json.Serialization.JsonPropertyName("pace_of_walk")]
+        public double PaceOfWalk { get; set; } = default!;
 
         /// <summary>
-        /// The longest way out, in game hours: an island farther than cells_per_hour times this is not reached.
+        /// The longest way out, in game hours: an island farther than the pace over the water times this is not reached.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("max_hours")]
         public double MaxHours { get; set; } = default!;

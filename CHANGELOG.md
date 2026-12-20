@@ -9,6 +9,7 @@ Each release gets its own section (version and date); until then changes collect
 
 ### Changed
 
+- Crossing the water is a calm trip, not a dash (A3150, GW3 #52784): the pace over the water is now a multiple of walking (`crossing.json` `pace_of_walk` 2.0, about 180 m per game hour) instead of a fixed 1500 cells per hour (25 m per tick); max_hours/search_hours checked against the neighbour islands of the region maps (see the PR's numbers)
 - The rule guard asks whether showing, teaching or talking is really what a thing is for (A3101 follow-up, GWTL #52589): guard/invention v8 lets show, teach, talk_to and warn pass as a purpose only for a thing made for showing, teaching or talking - otherwise the thing is only the occasion and goes back to the inventor (implausible).
 - An invention's purpose fits the thing (A3101, D4556): the inventor (invent v10) sees what each action means and what purpose is, the rule guard (guard v7) sees the purpose with its meaning and sends back a thing that cannot be used for it. Before, a stone was invented to add fuel and a glove to write.
 

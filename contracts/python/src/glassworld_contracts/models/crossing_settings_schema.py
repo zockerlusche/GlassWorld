@@ -78,15 +78,15 @@ class CrossingSettings(BaseModel):
         gt=0.0,
         lt=1.0,
     )
-    cells_per_hour: int = Field(
+    pace_of_walk: float = Field(
         ...,
-        description='How far one goes over the water in a game hour, in map cells.',
-        ge=1,
-        le=100000,
+        description='A3150 (GWTL, GW3 #52784): how fast one goes over the water, as a multiple of walking (gaits walk_m_per_tick) - a calm crossing, not a dash (B2466).',
+        ge=0.5,
+        le=3.0,
     )
     max_hours: float = Field(
         ...,
-        description='The longest way out, in game hours: an island farther than cells_per_hour times this is not reached.',
+        description='The longest way out, in game hours: an island farther than the pace over the water times this is not reached.',
         gt=0.0,
         le=48.0,
     )
