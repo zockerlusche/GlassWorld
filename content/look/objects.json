@@ -114,12 +114,12 @@
       "types": [
         "cradle"
       ],
-      "shape": "log",
+      "shape": "cradle",
       "colors": [
         "driftwood",
         "straw"
       ],
-      "size_m": 0.7,
+      "size_m": 0.9,
       "size_jitter": 0.05,
       "lift_m": 0.0,
       "rest": "centre",

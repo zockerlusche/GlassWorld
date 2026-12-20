@@ -122,7 +122,7 @@
       }
     },
     "ObjectLookShape": {
-      "description": "Shape builder of the game (simple low-poly meshes of the look prototype); none draws nothing (for example sea water, the sea is drawn already); spring is a small heap of stones a stream comes out of (W1724), pool a small pond; rock_niche is a shelter in a rock wall (TL #20750): a dark opening under a lintel between side rocks, its measures in the visual's niche.",
+      "description": "Shape builder of the game (simple low-poly meshes of the look prototype); none draws nothing (for example sea water, the sea is drawn already); spring is a small heap of stones a stream comes out of (W1724), pool a small pond; rock_niche is a shelter in a rock wall (TL #20750): a dark opening under a lintel between side rocks, its measures in the visual's niche. cradle (A1394 part 5): a round woven basket with bedding inside (colour roles: basket, bedding); at size 1 it is 1 m across and its bedding lies 0.16 m high.",
       "type": "string",
       "enum": [
         "conifer_tree",
@@ -144,6 +144,7 @@
         "shell",
         "reeds",
         "flame",
+        "cradle",
         "marker",
         "none"
       ]

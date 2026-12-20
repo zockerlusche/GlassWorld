@@ -165,6 +165,15 @@ public static class ObjectShapes
                 parts.Add(new CylinderMesh { TopRadius = 0, BottomRadius = 0.13f, Height = 0.5f, RadialSegments = 6 }, At(0.12f, 0.33f, 0.06f), color(0));
                 parts.Add(new CylinderMesh { TopRadius = 0, BottomRadius = 0.11f, Height = 0.42f, RadialSegments = 6 }, At(-0.1f, 0.29f, -0.08f), color(1));
                 break;
+            case ObjectLookShape.Cradle:
+                // A1394 part 5 (L11190): a round woven basket (role 0) with bedding inside (role 1) - round, so a child lying in it
+                // in any direction stays inside; 1 m across at size 1, the bedding's top 0.16 m high (figures.json cradle_rest bed_m,
+                // times the size).
+                parts.Add(new CylinderMesh { TopRadius = 0.5f, BottomRadius = 0.46f, Height = 0.1f, RadialSegments = 12 }, At(0, 0.05f, 0), color(0));
+                parts.Add(new CylinderMesh { TopRadius = 0.44f, BottomRadius = 0.44f, Height = 0.06f, RadialSegments = 12 }, At(0, 0.13f, 0), color(1));
+                parts.Add(new TorusMesh { InnerRadius = 0.44f, OuterRadius = 0.52f, Rings = 12, RingSegments = 5 }, At(0, 0.14f, 0, 1, 1.6f, 1), color(0));
+                parts.Add(new TorusMesh { InnerRadius = 0.45f, OuterRadius = 0.53f, Rings = 12, RingSegments = 5 }, At(0, 0.24f, 0), color(0));
+                break;
             case ObjectLookShape.Marker:
                 // Calm and neutral: a low rounded post, nothing that looks like a warning.
                 parts.Add(new CylinderMesh { TopRadius = 0.13f, BottomRadius = 0.16f, Height = 0.3f, RadialSegments = 8 }, At(0, 0.15f, 0), color(0));

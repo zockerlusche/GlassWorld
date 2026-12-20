@@ -332,6 +332,11 @@
     "off_camera_wait_s": 20,
     "grow_s": 3
   },
+  "cradle_rest": {
+    "action": "sleep",
+    "bed_m": 0.14,
+    "lap_m": 0.3
+  },
   "gestures": [
     {
       "id": "scoop",

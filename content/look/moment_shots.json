@@ -97,6 +97,15 @@
       "yaw_deg": 0,
       "wait_s": 2,
       "hour": 11
+    },
+    {
+      "id": "cradle",
+      "subject": "cradle",
+      "distance_m": 4,
+      "pitch_deg": 35,
+      "yaw_deg": 20,
+      "wait_s": 3,
+      "hour": 11
     }
   ]
 }

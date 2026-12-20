@@ -57,6 +57,10 @@ public partial class WorldPresenter
     private CameraRig? _rig;
     private FigureShared? _figureShared;
     private LookFigures? _figuresLook;
+
+    // A1394 part 5 (A3157): how the little children rest now (cradle, lap, where they are) and which stages lie in a cradle.
+    private readonly Dictionary<string, BabyRestPlace> _rests = new(StringComparer.Ordinal);
+    private string[] _cradleStages = [];
     private LookAppearance? _appearanceLook;
 
     // A1394 (B9 R28): what each figure was built from - a new appearance (another life stage) builds it again, calmly.
@@ -700,6 +704,7 @@ public partial class WorldPresenter
         }
 
         _figuresLook = Read<LookFigures>(content, "look", "figures.json");
+        _cradleStages = [.. Read<FamilySettings>(content, "family", "settings.json").Child?.CradleStages ?? []];
         _rebuild = new FigureRebuild(_figuresLook.StageChange);
         _objectsView.SetupCrownFade(_figuresLook.CrownFade);
         _appearanceLook = Read<LookAppearance>(content, "look", "appearance.json");
@@ -1106,12 +1111,29 @@ public partial class WorldPresenter
             }
         }
 
+        // A1394 part 5 (A3157): a little child lies in its cradle, on its carrier's lap or where it is - drawn there, lying.
+        _rests.Clear();
+        if (_figuresLook?.CradleRest is not null)
+        {
+            foreach (var inhabitant in snapshot.Inhabitants)
+            {
+                if (BabyRest.For(inhabitant, _cradleStages, snapshot.Inhabitants, snapshot.Objects) is { Kind: not BabyRestKind.None } rest)
+                {
+                    _rests[inhabitant.Id] = rest;
+                }
+            }
+        }
+
         foreach (var inhabitant in snapshot.Inhabitants)
         {
             if (_islandFigures.TryGetValue(inhabitant.Id, out var figure))
             {
-                figure.Ride(RiddenType(inhabitant.Id), _seaLevelM);
-                figure.Apply(inhabitant, snapshot.Time.Tick, ticks, place || fresh?.Contains(inhabitant.Id) == true, snapshot.Inhabitants, snapshot.Objects);
+                var resting = _rests.TryGetValue(inhabitant.Id, out var rest);
+                figure.Ride(resting && rest.Kind == BabyRestKind.Carried ? null : RiddenType(inhabitant.Id), _seaLevelM);
+                var shown = resting
+                    ? inhabitant with { Position = new Simulation.Objects.Position(rest.X, rest.Z), Action = _figuresLook!.CradleRest!.Action, TargetId = null }
+                    : inhabitant;
+                figure.Apply(shown, snapshot.Time.Tick, ticks, place || fresh?.Contains(inhabitant.Id) == true, snapshot.Inhabitants, snapshot.Objects);
             }
             else if (_islandNodes.TryGetValue(inhabitant.Id, out var standIn))
             {

@@ -74,6 +74,7 @@ public partial class Main
                     MomentShotSubject.Lineup => await LineupMomentAsync(host, moment),
                     MomentShotSubject.Voyage => await VoyageMomentAsync(host, moment),
                     MomentShotSubject.Growing => await GrowingMomentAsync(host, moment),
+                    MomentShotSubject.Cradle => await CradleMomentAsync(host, moment),
                     _ => await LyingMomentAsync(host, moment, fast, Late),
                 };
                 if (taken == 0)
@@ -363,6 +364,41 @@ public partial class Main
             _world.Speed = 1;
         }
 
+        return taken;
+    }
+
+    /// <summary>
+    /// A1394 part 5 (check runs only): a newborn beside the first inhabitant awake, its birth naming a cradle laid there as
+    /// the core's birth does (A3157) - the view says it lies in it; a picture. Then the cradle is taken away: the child lies
+    /// where it is; a second picture.
+    /// </summary>
+    private async Task<int> CradleMomentAsync(SimulationHost host, MomentShot moment)
+    {
+        if (host.Family is not { } family || host.Content.Family?.Child?.CradleType is not { } cradleType
+            || host.Inhabitants.All.Where(i => !_world!.LiesNow(i.Id)).OrderBy(i => i.Id, StringComparer.Ordinal).FirstOrDefault() is not { } parent)
+        {
+            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_family_or_parent");
+            return 0;
+        }
+
+        // L11189: beside the parent stood a tree over the cradle - an open place near it (no trees up to the camera's side).
+        var (west, line, _) = OpenRow(host, parent.Position.X, parent.Position.Z, 1.6, frontM: 6);
+        var at = new Position(west + 0.8, line);
+        var cradle = host.Objects.Spawn(cradleType, at);
+        var child = host.Inhabitants.AddChild(host.World, "inh-009901", parent.Sex, parent.Group, at);
+        var state = family.Capture();
+        family.Restore(state with { Births = [.. state.Births ?? [], new Simulation.Family.SavedBirth(child.Id, parent.Id, parent.Id, host.World.Tick, cradle.Id)] });
+        _world!.Speed = 1;
+        await WaitRealAsync(moment.WaitS ?? 3);
+        Aim(at.X, at.Z, moment);
+        await WaitRealAsync(1);
+        string Where() => host.Snapshot().Inhabitants.FirstOrDefault(i => i.Id == child.Id) is { } c
+            ? $"stage={c.LifeStage} cradle={c.Cradle ?? "none"} carried_by={c.CarriedBy ?? "none"} lies={_world!.LiesNow(child.Id)} {_world.FigureAt(child.Id)}"
+            : "child=gone";
+        var taken = await MomentPictureAsync(moment, "in_cradle", $"parent={parent.Id} child={child.Id} {Where()}", 1);
+        host.Objects.Remove(cradle.Id);
+        await WaitRealAsync(moment.WaitS ?? 3);
+        taken += await MomentPictureAsync(moment, "no_cradle", $"child={child.Id} {Where()}", 2);
         return taken;
     }
 
