@@ -2887,6 +2887,10 @@
       "text": "{inhabitant} hat alte Zeichen gefunden: {target}."
     },
     {
+      "key": "vocab.event.retreated",
+      "text": "Zurückgezogen"
+    },
+    {
       "key": "vocab.event.born",
       "text": "Geboren"
     },

@@ -291,6 +291,10 @@
       "description": "The AI check refused the player's text (A3137, B6 R13): calm hint, favour given back, the line forgotten (Detail = category, no text)."
     },
     {
+      "id": "retreated",
+      "description": "A3158 (B9 R28): one expecting a child ended an action at a shelter within the family data's retreat_hours before the birth (target = the shelter); once per expectation and parent."
+    },
+    {
       "id": "born",
       "description": "An inhabitant is born (B8 R9 chronicle; reported by the core once families exist, B9; target = a parent; Detail = the cradle laid beside it, A3157, none without one)."
     },

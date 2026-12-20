@@ -1045,6 +1045,13 @@ public sealed class SimulationHost
                 LayDown = (type, at) => objects.Spawn(type, at), // A1390 PR3b: the cradle beside a newborn
             };
             world.Add(familySystem);
+            if (familyData.Child?.RetreatHours is not null)
+            {
+                // A3158 (B9 R28): before a birth the two may retreat to a shelter (routine lines with when_expecting) - retreated.
+                var expecting = familySystem;
+                expecting.IsShelter = id => inhabitants.ShelterProperty is { } shelter && objects.TryGet(id, out var thing) && objects.Catalog.HasProperty(thing.TypeId, shelter);
+                inhabitants.ExpectsSoon = who => expecting.ExpectsSoon(who.Id, world.Tick);
+            }
         }
         // A1392 PR1 (B9 R15): the one place where a life ends - after long fading (or old age), never otherwise.
         Inhabitants.LifeEndSystem? lifeEnd = null;
