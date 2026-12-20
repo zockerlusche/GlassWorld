@@ -29,6 +29,7 @@ public partial class WorldPresenter
 
     // A3141 (B9 R23): who rides a floating thing out on the water now - drawn sitting on it, above the surface.
     private readonly HashSet<string> _afloat = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (string CraftId, string TypeId)> _riding = new(StringComparer.Ordinal);
     private string _contentDirectory = string.Empty;
     private LookWorld? _look;
     private IslandView? _islandView;
@@ -1010,8 +1011,11 @@ public partial class WorldPresenter
             objects = planned.Count == 0 ? snapshot.Objects : [.. snapshot.Objects.Where(o => !planned.Contains(o.TypeId))];
         }
 
-        // A1785 (B2823): a carried thing is drawn in its carrier's hands, not where the core keeps it (at the feet).
+        // A1785 (B2823): a carried thing is drawn in its carrier's hands, not where the core keeps it (at the feet);
+        // A3141: a ridden craft out on the water under its rider (see Ridden).
+        Afloat(snapshot);
         var carried = snapshot.Inhabitants.Select(i => i.Held).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        carried.UnionWith(Ridden());
         if (carried.Count > 0)
         {
             objects = [.. objects.Where(o => !carried.Contains(o.Id))];
@@ -1045,11 +1049,11 @@ public partial class WorldPresenter
             RebuildGroups();
         }
 
-        Afloat(snapshot);
         foreach (var inhabitant in snapshot.Inhabitants)
         {
             if (_islandFigures.TryGetValue(inhabitant.Id, out var figure))
             {
+                figure.Ride(RiddenType(inhabitant.Id), _seaLevelM);
                 figure.Apply(inhabitant, snapshot.Time.Tick, ticks, place || fresh?.Contains(inhabitant.Id) == true, snapshot.Inhabitants, snapshot.Objects);
             }
             else if (_islandNodes.TryGetValue(inhabitant.Id, out var standIn))

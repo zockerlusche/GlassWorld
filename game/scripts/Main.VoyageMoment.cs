@@ -52,7 +52,7 @@ public partial class Main
         weather.Force(data.Weather.First(), host.World.Tick);
 
         // The core's rule decides (GW1 #52369): it boards at the craft's place and sets out after the data's boarding wait.
-        var refused = crossing.SetOut(who, craft);
+        var refused = crossing.TrySetOut(who, craft);
         GD.Print(System.FormattableString.Invariant($"MOMENT_VOYAGE {moment.Id} who={who.Id} shore=({at.X:0.0},{at.Z:0.0}) craft={craft.Id} refused={refused ?? "none"}"));
         if (refused is not null)
         {
@@ -61,6 +61,10 @@ public partial class Main
         }
 
         _world!.Speed = 1;
+        // The camera follows the rider like a player's click on the figure - out over the water too (L11078: a fixed aim
+        // stopped at the island's margin and lost it).
+        Aim(who.Position.X, who.Position.Z, moment);
+        _world.FollowInMoment(who.Id, moment.DistanceM);
         var began = Time.GetTicksMsec();
         var taken = 0;
         IReadOnlyList<double> moments = moment.PicturesS is { Count: > 0 } list ? [.. list] : [moment.WaitS ?? 4];
@@ -73,7 +77,6 @@ public partial class Main
                     weather.Force(data.Weather.First(), host.World.Tick);
                 }
 
-                Aim(who.Position.X, who.Position.Z, moment);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
 
@@ -83,7 +86,7 @@ public partial class Main
             taken += await MomentPictureAsync(
                 moment,
                 System.FormattableString.Invariant($"{after:0}s"),
-                System.FormattableString.Invariant($"who={who.Id} aboard={crossing.Aboard(who.Id)} action={who.Activity?.Action} at=({who.Position.X:0.0},{who.Position.Z:0.0}) ground={ground:0.00} craft_at=({thing?.Position.X:0.0},{thing?.Position.Z:0.0}) after_s={after:0.0}"),
+                System.FormattableString.Invariant($"who={who.Id} aboard={crossing.Aboard(who.Id)} action={who.Activity?.Action} at=({who.Position.X:0.0},{who.Position.Z:0.0}) ground={ground:0.00} craft_at=({thing?.Position.X:0.0},{thing?.Position.Z:0.0}) after_s={after:0.0} {_world.FigureAt(who.Id)}"),
                 i + 1);
         }
 

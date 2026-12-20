@@ -22,6 +22,21 @@ public sealed class AnimationChooserTests
     }
 
     [Fact]
+    public void ARiderSitsOnItsCraftAndDoesNotFallIntoTheIdleBehaviour()
+    {
+        // A3141 (L11083): sail played "sit", which is also an idle clip - the rider stood in its idle behaviour on the water.
+        var library = Library();
+        var chooser = new AnimationChooser(library);
+        var values = new Dictionary<string, double>();
+        var rider = chooser.ForInhabitant("sail", moving: false, "inh-000001", 0, values, AnimationMappingTarget.Object);
+        Assert.False(rider.Walking);
+        Assert.Equal("ride", rider.Clip.ClipId);
+        Assert.DoesNotContain(library.Idle, i => i.Clip == rider.Clip.ClipId);
+        var figures = ContractSerializer.Deserialize<LookFigures>(File.ReadAllText(Path.Combine(TestPaths.Root, "content", "look", "figures.json")));
+        Assert.Contains("ride", figures.Sitting.SeatedClips); // it sits down on its craft, hips to the seat
+    }
+
+    [Fact]
     public void ClipsNotMadeYetPlayTheFallbackAndSaySo()
     {
         var library = Library();
