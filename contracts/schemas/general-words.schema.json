@@ -126,6 +126,39 @@
           }
         }
       }
+    },
+    "aliases": {
+      "description": "A3140: other words for a kind of thing of this world, by vocabulary id (grounding.aliases).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "de": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "uniqueItems": true,
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        },
+        "en": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "uniqueItems": true,
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        }
+      }
     }
   }
 }

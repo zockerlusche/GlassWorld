@@ -50,6 +50,8 @@ class TextCatalog:
     verbal_rules: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = field(
         default_factory=lambda: {}
     )
+    # A3140 follow-up: other words for a kind of thing, per language and vocabulary id.
+    aliases: dict[str, dict[str, tuple[str, ...]]] = field(default_factory=lambda: {})
 
     @classmethod
     def load(cls, i18n_dir: Path) -> TextCatalog:
@@ -67,6 +69,7 @@ class TextCatalog:
         shared: dict[str, tuple[str, ...]] = {}
         abstract: dict[str, tuple[str, ...]] = {}
         verbal: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {}
+        aliases: dict[str, dict[str, tuple[str, ...]]] = {}
         general = i18n_dir.parent / "language" / "general_words.json"
         if general.exists():
             data = json.loads(general.read_text(encoding="utf-8"))
@@ -78,7 +81,11 @@ class TextCatalog:
                     tuple(str(w) for w in rule["after"]),
                     tuple(str(e) for e in rule["endings"]),
                 )
-        return cls(texts, lists, shared, abstract, verbal)
+            for lang, table in dict(data.get("aliases", {})).items():
+                aliases[str(lang)] = {
+                    str(k): tuple(str(w) for w in v) for k, v in dict(table).items()
+                }
+        return cls(texts, lists, shared, abstract, verbal, aliases)
 
     def nouns(self, locale: str) -> NounList | None:
         """The noun list of a language without capitalised nouns, None for German (capitals)."""

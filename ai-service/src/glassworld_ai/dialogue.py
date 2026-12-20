@@ -6,7 +6,10 @@
 One call writes 2 to max_turns turns, the first speaker first, then taking turns. Content only from
 what each one knows, remembers and feels and from their bond; the tone from their traits (words of
 the prompt's settings, no example sentence, D1025). A talk changes nothing in the world - knowledge
-passes only through teach. The service checks every turn before it goes out:
+passes only through teach. Talk v7 (A3140, GWTL #52415): who has just heard a word from the other
+may repeat it in the answer line ('Apfel? Was ist das?') - learning by asking (B4a); the world
+check lets the word through, no knowledge comes of it. The service checks every turn before it
+goes out:
 - the order (taking turns, first speaker first) and the schema - else ask again with the reason;
 - each text: content guard, the world check of A1613 (no thing of the world it does not know), no
   tick, number or key (A1721), the right language (TL #26281), no made-up name (A1728), the word
@@ -28,9 +31,11 @@ from glassworld_ai.grounding import (
     WordRules,
     checks_nouns,
     general_words,
+    heard_words,
     judged_things,
     noun_list,
     request_words,
+    thing_aliases,
     unknown_nouns,
     word_rules,
 )
@@ -278,14 +283,23 @@ class Turns:
         if checks_nouns(settings, self._locale):
             general = general_words(settings, self._locale, texts)
             self._words = [
-                request_words(_speaker_job(job, i), texts, self._locale, general) | self._names[i]
+                request_words(
+                    _speaker_job(job, i),
+                    texts,
+                    self._locale,
+                    general,
+                    thing_aliases(settings, texts, self._locale),
+                )
+                | self._names[i]
                 for i in range(count)
             ]
             self._world = judged_things(settings, texts, self._locale)
             self._nouns = noun_list(texts, self._locale)
             self._rules = word_rules(settings, texts, self._locale)
+        # Talk v7 (A3140): a word just heard from the other may be repeated in the answer line.
+        self.hears = _table(settings, "grounding").get("heard_words") is True
 
-    def problem(self, text: str, speaker: int) -> str | None:
+    def problem(self, text: str, speaker: int, heard: frozenset[str] = frozenset()) -> str | None:
         if not self._guard.check(text).allowed:
             return "content guard"
         if (found := not_plain(text)) is not None:
@@ -305,7 +319,7 @@ class Turns:
         if self._words is not None:
             unknown = unknown_nouns(
                 text,
-                self._words[speaker],
+                self._words[speaker] | heard,
                 heads=True,
                 only=self._world,
                 nouns=self._nouns,
@@ -345,12 +359,15 @@ def parse_dialogue(
     check = Turns(job, guard, texts, settings or {})
     out: list[dict[str, Any]] = []
     notes: list[str] = []
+    heard: frozenset[str] = frozenset()
     for n, turn in enumerate(turns, start=1):
         text = " ".join(str(turn["text"]).split())
-        problem = check.problem(text, SPEAKER_KEYS.index(str(turn["speaker"])))
+        problem = check.problem(text, SPEAKER_KEYS.index(str(turn["speaker"])), heard)
         if problem is not None:
             notes.append(f"talk ends before turn {n} ({problem}): {text}")
             break
+        # Talk v7: the next speaker has just heard this line (only the line right before).
+        heard = frozenset(heard_words(text)) if check.hears else frozenset()
         out.append(
             {
                 "speaker": ids[SPEAKER_KEYS.index(str(turn["speaker"]))],

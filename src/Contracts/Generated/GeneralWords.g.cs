@@ -46,6 +46,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("verbal_nouns")]
         public VerbalNouns? VerbalNouns { get; set; } = default!;
 
+        /// <summary>
+        /// A3140: other words for a kind of thing of this world, by vocabulary id (grounding.aliases).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("aliases")]
+        public Aliases? Aliases { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -69,6 +76,18 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("en")]
         public En? En { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Aliases
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("de")]
+        public System.Collections.Generic.IDictionary<string, System.Collections.Generic.ICollection<string>>? De { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("en")]
+        public System.Collections.Generic.IDictionary<string, System.Collections.Generic.ICollection<string>>? En { get; set; } = default!;
 
     }
 
