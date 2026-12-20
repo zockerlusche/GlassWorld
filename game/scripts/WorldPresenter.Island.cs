@@ -66,6 +66,8 @@ public partial class WorldPresenter
     private readonly HashSet<string> _inside = new(StringComparer.Ordinal);
     private BirthNight? _birthNight; // A1394 part 5: the light turns towards the night at a birth
     private int _birthsSeen = -1;
+    private readonly Dictionary<string, (Node3D Node, string Thing, double X, double Z)> _departed = new(StringComparer.Ordinal); // A1394 part 4
+    private readonly Dictionary<string, (MeshInstance3D Disc, StandardMaterial3D Material, double Share, double? DiedAt)> _restLights = new(StringComparer.Ordinal);
     private LookAppearance? _appearanceLook;
 
     // A1394 (B9 R28): what each figure was built from - a new appearance (another life stage) builds it again, calmly.
@@ -838,6 +840,8 @@ public partial class WorldPresenter
         _inside.Clear();
         _birthNight = null;
         _birthsSeen = -1;
+        _departed.Clear();
+        _restLights.Clear();
         _focusRing = null;
         _grassView = null;
         _faunaView = null;
@@ -1083,6 +1087,7 @@ public partial class WorldPresenter
         // A3141: a ridden craft out on the water under its rider (see Ridden).
         var carried = snapshot.Inhabitants.Select(i => i.Held).OfType<string>().ToHashSet(StringComparer.Ordinal);
         carried.UnionWith(ridden);
+        carried.UnionWith(RestingBodies()); // A1394 part 4: the one who died is still drawn lying, not as a bundle
         if (carried.Count > 0)
         {
             objects = [.. objects.Where(o => !carried.Contains(o.Id))];
@@ -1104,7 +1109,10 @@ public partial class WorldPresenter
             var (added, removed) = FigureRoster.Diff(_islandNodes.Keys, snapshot.Inhabitants.Select(i => i.Id));
             foreach (var id in removed)
             {
-                RemoveFigure(id);
+                if (!KeepDeparted(id))
+                {
+                    RemoveFigure(id);
+                }
             }
 
             fresh = new HashSet<string>(added, StringComparer.Ordinal);
@@ -1143,6 +1151,8 @@ public partial class WorldPresenter
 
         ShowBlankets();
         SeeShelterStays(snapshot);
+        LetDepartedGo();
+        ShowRestLights(snapshot);
         foreach (var inhabitant in snapshot.Inhabitants)
         {
             if (_islandFigures.TryGetValue(inhabitant.Id, out var figure))
@@ -1163,6 +1173,191 @@ public partial class WorldPresenter
             }
         }
     }
+
+    /// <summary>
+    /// A1394 part 4 (B9 R28, A3159): the bodies (the death data's body type) of the dead whose figure still lies where they
+    /// died - uncovered and the figure kept (or the death just now, its figure not yet let go). Not drawn as a thing.
+    /// </summary>
+    private HashSet<string> RestingBodies()
+    {
+        var bodies = new HashSet<string>(StringComparer.Ordinal);
+        if (_host?.LifeEnd is not { } lifeEnd || _figuresLook?.RestLight is null)
+        {
+            return bodies;
+        }
+
+        foreach (var remains in lifeEnd.Remains)
+        {
+            if (!remains.Covered && (_departed.ContainsKey(remains.Who) || _islandFigures.ContainsKey(remains.Who)))
+            {
+                bodies.Add(remains.Thing);
+            }
+        }
+
+        return bodies;
+    }
+
+    /// <summary>
+    /// A1394 part 4 (B9 R28, A3159, B2466): one who died (asleep, lying) stays drawn lying where it was, still - no jump to
+    /// another shape. Its figure is kept, frozen, while its body lies uncovered; false when there is no such body.
+    /// </summary>
+    private bool KeepDeparted(string id)
+    {
+        if (_host?.LifeEnd is not { } lifeEnd || _figuresLook?.RestLight is null
+            || lifeEnd.Remains.FirstOrDefault(r => r.Who == id && !r.Covered) is not { } body
+            || !_islandFigures.TryGetValue(id, out var figure) || !_host.Objects.TryGet(body.Thing, out var thing))
+        {
+            return false;
+        }
+
+        _islandNodes.Remove(id);
+        _islandFigures.Remove(id);
+        _rebuild.Forget(id);
+        _thoughts.Remove(id);
+        _speechUntil.Remove(id);
+        if (_observer?.Chosen == id)
+        {
+            _observer.Release(_clock);
+            _rig?.Model.StopFollowing();
+        }
+
+        figure.SetFrozen(true);
+        _departed[id] = (figure, body.Thing, thing.Position.X, thing.Position.Z);
+        if (_restLights.TryGetValue(id, out var light))
+        {
+            _restLights[id] = light with { DiedAt = _clock };
+        }
+
+        return true;
+    }
+
+    /// <summary>A1394 part 4: a kept figure goes once its body is covered, buried or faded (then the core's thing is drawn).</summary>
+    private void LetDepartedGo()
+    {
+        if (_departed.Count == 0)
+        {
+            return;
+        }
+
+        var lying = _host?.LifeEnd?.Remains.Where(r => !r.Covered).Select(r => r.Thing).ToHashSet(StringComparer.Ordinal) ?? [];
+        foreach (var (id, kept) in _departed.Where(d => !lying.Contains(d.Value.Thing)).ToList())
+        {
+            _departed.Remove(id);
+            if (IsInstanceValid(kept.Node))
+            {
+                kept.Node.QueueFree();
+            }
+        }
+    }
+
+    /// <summary>
+    /// A1394 part 4 (B9 R28, A3159): the soft light under each one who is fading and lies asleep (RestLight.Share from the core's
+    /// will to live); after a death it fades out (FadeRestLights, each frame).
+    /// </summary>
+    private void ShowRestLights(Simulation.View.WorldSnapshot snapshot)
+    {
+        if (_host is null || _figuresLook?.RestLight is not { } look)
+        {
+            return;
+        }
+
+        var below = _host.Content.InhabitantModel.WillToLive.FadingBelow;
+        var living = snapshot.Inhabitants.Select(i => i.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var (id, stale) in _restLights.Where(l => l.Value.DiedAt is null && !living.Contains(l.Key)).ToList())
+        {
+            // Gone without a body to lie on (none of the data's): the light goes with it.
+            _restLights.Remove(id);
+            if (IsInstanceValid(stale.Disc))
+            {
+                stale.Disc.QueueFree();
+            }
+        }
+
+        foreach (var inhabitant in snapshot.Inhabitants)
+        {
+            var lies = _islandFigures.TryGetValue(inhabitant.Id, out var figure) && figure.Lying && figure.Visible;
+            var will = _host.Inhabitants.TryGet(inhabitant.Id, out var who) ? who.WillToLive : 1;
+            var share = RestLight.Share(inhabitant.Fading, lies, will, below, look.MinShare);
+            if (share <= 0)
+            {
+                if (_restLights.Remove(inhabitant.Id, out var gone) && IsInstanceValid(gone.Disc))
+                {
+                    gone.Disc.QueueFree();
+                }
+
+                continue;
+            }
+
+            if (!_restLights.TryGetValue(inhabitant.Id, out var light))
+            {
+                // L11244: a flat disc read as a grey patch - a soft glow instead, brightest in the middle, gone at the rim.
+                var glow = new Gradient { Colors = [new Color(1, 1, 1, 1), new Color(1, 1, 1, 0.55f), new Color(1, 1, 1, 0)], Offsets = [0, 0.45f, 1] };
+                var material = new StandardMaterial3D
+                {
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                    BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+                    AlbedoColor = new Color(look.Color),
+                    AlbedoTexture = new GradientTexture2D { Gradient = glow, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(1, 0.5f), Width = 128, Height = 128 },
+                    CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+                };
+                var disc = new MeshInstance3D
+                {
+                    Name = $"RestLight_{inhabitant.Id}",
+                    Mesh = new PlaneMesh { Size = new Vector2((float)(look.RadiusM * 2), (float)(look.RadiusM * 2)) },
+                    MaterialOverride = material,
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                };
+                AddChild(disc);
+                light = (disc, material, share, null);
+            }
+
+            var centre = figure!.Centre(look.CentreBones);
+            light.Disc.Position = new Vector3(centre.X, GroundHeight(centre.X, centre.Z) + 0.03f, centre.Z);
+            _restLights[inhabitant.Id] = light with { Share = share };
+            Tint(light.Material, look.Color, share * look.Strength);
+        }
+    }
+
+    /// <summary>A1394 part 4: each frame, the light of one who died fades out over the data's seconds, then it goes.</summary>
+    private void FadeRestLights()
+    {
+        if (_figuresLook?.RestLight is not { } look || _restLights.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var (id, light) in _restLights.Where(l => l.Value.DiedAt is not null).ToList())
+        {
+            var share = RestLight.AfterDeath(light.Share, _clock - light.DiedAt!.Value, look.FadeOutS);
+            if (share <= 0)
+            {
+                _restLights.Remove(id);
+                if (IsInstanceValid(light.Disc))
+                {
+                    light.Disc.QueueFree();
+                }
+
+                continue;
+            }
+
+            Tint(light.Material, look.Color, share * look.Strength);
+        }
+    }
+
+    private static void Tint(StandardMaterial3D material, string color, double alpha)
+    {
+        var c = new Color(color);
+        material.AlbedoColor = new Color(c.R, c.G, c.B, (float)Math.Clamp(alpha, 0, 1));
+    }
+
+    /// <summary>A1394 part 4 check runs: how long the light of one who died takes to fade out (null: no light in the data).</summary>
+    internal double? RestLightFadeS => _figuresLook?.RestLight?.FadeOutS;
+
+    /// <summary>A1394 part 4 check runs: the light under one (its share now, 0: none) and whether one who died is still drawn lying.</summary>
+    internal (double Light, bool Departed) RestLook(string id) =>
+        (_restLights.TryGetValue(id, out var l) ? (l.DiedAt is { } at && _figuresLook?.RestLight is { } look ? RestLight.AfterDeath(l.Share, _clock - at, look.FadeOutS) : l.Share) : 0,
+         _departed.ContainsKey(id));
 
     /// <summary>
     /// A1394 part 5 (A3158, B2466 12+, GWTL #53117): the core's retreated ones near a shelter are inside it - not drawn, the
