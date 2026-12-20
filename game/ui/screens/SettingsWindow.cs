@@ -19,7 +19,7 @@ public partial class SettingsWindow : GwWindow
     private const string DescriptionHint = "ui.settings.desc_hint";
 
     // What the name row can say is wrong; the page keeps room for the longest, so it never grows (B2791).
-    private static readonly string[] NameProblems = ["ui.settings.problem.name_long", "ui.settings.problem.name_characters", "ui.settings.problem.name_blocked", "ui.settings.problem.name_empty"];
+    private static readonly string[] NameProblems = ["ui.settings.problem.name_long", "ui.settings.problem.name_characters", "ui.settings.problem.name_blocked", "ui.settings.problem.name_empty", PlayerNameCheck.CheckingKey, PlayerNameCheck.LaterKey];
 
     private static readonly Lazy<SettingsLayout> Layout = new(() =>
         GlassWorld.Contracts.Validation.ContractSerializer.Deserialize<SettingsLayout>(UiSetup.ReadEmbedded("content.ui.settings.json")));
@@ -57,6 +57,13 @@ public partial class SettingsWindow : GwWindow
     private VBoxContainer? _keyRows;
     private readonly Label _keyConflicts = new() { Name = "KeyConflicts", AutowrapMode = TextServer.AutowrapMode.WordSmart, AutoTranslateMode = AutoTranslateModeEnum.Disabled };
     private Label? _nameProblem;
+
+    // A3145: asks the AI text check about a name (null without a running world's service), the field, and the last
+    // refused name (typed again it gets the calm line at once and is not stored again).
+    private Action<string>? _checkName;
+    private LineEdit? _nameField;
+    private string? _refusedName;
+    private string _nameLine = string.Empty;
 
     // Every text the description column can show (the room of the longest stays reserved, B2791).
     private readonly List<string> _descriptions = [DescriptionHint];
@@ -161,9 +168,24 @@ public partial class SettingsWindow : GwWindow
                         null => string.Empty,
                         _ => "ui.settings.problem.name_empty",
                     };
-                    if (problem is null && text != (_settings.PlayerName ?? string.Empty))
+                    if (problem is null && text.Length > 0 && text == _refusedName)
                     {
-                        Apply(_settings with { PlayerName = text.Length == 0 ? null : text });
+                        // A3145: the name the AI text check refused, typed again - the calm line at once, nothing stored.
+                        nameProblem.Text = PlayerNameCheck.RefusedKey;
+                    }
+                    else if (problem is null && text.Length > 0 && text == _settings.PlayerName)
+                    {
+                        // Unchanged: the check's line stays ('wird geprüft …', 'later' or none once it passed).
+                        nameProblem.Text = _nameLine;
+                    }
+                    else if (problem is null && text != (_settings.PlayerName ?? string.Empty))
+                    {
+                        // A3145: a new name is stored unchecked and shown nowhere until the AI text check passed.
+                        Apply(PlayerNameCheck.Entered(_settings, text.Length == 0 ? null : text));
+                        if (text.Length > 0)
+                        {
+                            CheckName(text);
+                        }
                     }
                 }
 
@@ -171,6 +193,12 @@ public partial class SettingsWindow : GwWindow
                 name.FocusExited += TakeName;
                 Row("ui.settings.player_name", name, "ui.settings.player_name.desc");
                 _page.AddChild(nameProblem);
+                _nameField = name;
+                if (PlayerNameCheck.Needed(settings))
+                {
+                    _nameLine = nameProblem.Text = PlayerNameCheck.LaterKey;
+                }
+
                 _shows.Add(s => name.Text = s.PlayerName ?? string.Empty);
                 break;
 
@@ -392,7 +420,7 @@ public partial class SettingsWindow : GwWindow
             s = row switch
             {
                 "language" => s with { Language = d.Language },
-                "player_name" => s with { PlayerName = d.PlayerName },
+                "player_name" => s with { PlayerName = d.PlayerName, PlayerNameChecked = d.PlayerNameChecked },
                 "ui_scale" => s with { UiScale = d.UiScale },
                 "text_scale" => s with { TextScale = d.TextScale },
                 "high_contrast" => s with { HighContrast = d.HighContrast },
@@ -526,6 +554,49 @@ public partial class SettingsWindow : GwWindow
             ["actions"] = string.Join(", ", c.Actions.Select(a => Tr(KeyBindings.LabelKey(a)).ToString())),
         }));
         _keyConflicts.Text = string.Join("\n", lines);
+    }
+
+    /// <summary>
+    /// A3145: how the player's name is checked - <paramref name="check"/> asks the AI text check (the verdict comes back
+    /// through <see cref="NameJudged"/>), null without a running world's service (a new name then waits, 'later'). An
+    /// unchecked name in the settings is asked about at once. Never blocks: the field stays editable all the time.
+    /// </summary>
+    public void AddNameCheck(Action<string>? check)
+    {
+        _checkName = check;
+        if (check is not null && PlayerNameCheck.Needed(_settings) && _settings.PlayerName is { } name)
+        {
+            CheckName(name);
+        }
+    }
+
+    /// <summary>
+    /// A3145: the verdict on <paramref name="name"/> (true allowed, false refused, null none in time) - the same step as
+    /// the game's settings take, and the calm line under the field while it still shows that name.
+    /// </summary>
+    public void NameJudged(string name, bool? allowed)
+    {
+        _settings = PlayerNameCheck.Judged(_settings, name, allowed);
+        if (allowed == false)
+        {
+            _refusedName = name;
+        }
+
+        if (_nameProblem is not null && _nameField is not null && _nameField.Text.Trim() == name)
+        {
+            _nameLine = _nameProblem.Text = PlayerNameCheck.VerdictKey(allowed);
+        }
+    }
+
+    private void CheckName(string name)
+    {
+        if (_nameProblem is null)
+        {
+            return;
+        }
+
+        _nameLine = _nameProblem.Text = _checkName is null ? PlayerNameCheck.LaterKey : PlayerNameCheck.CheckingKey;
+        _checkName?.Invoke(name);
     }
 
     /// <summary>A1748: shows these settings in every control without applying them again (after 'Behalten?' fell back).</summary>

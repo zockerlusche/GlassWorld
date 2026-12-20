@@ -1111,6 +1111,14 @@
       "text": "English"
     },
     {
+      "key": "ui.settings.name.checking",
+      "text": "Checking the name …"
+    },
+    {
+      "key": "ui.settings.name.later",
+      "text": "The name is checked as soon as a world with its AI is running. Until then it is shown nowhere."
+    },
+    {
       "key": "ui.settings.player_name",
       "text": "Your name"
     },

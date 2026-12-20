@@ -40,6 +40,10 @@ public partial class WorldPresenter : Node3D
     private HttpJobPort? _jobPort;
     private HttpHelpPort? _helpPort;
     private HttpSetupPort? _setupPort;
+
+    // A3145: the AI text check of the player's name (null without the live service) and its deadline.
+    private HttpTextCheckPort? _textCheckPort;
+    private int _textCheckDeadlineMs;
     private string? _contentFingerprint;
     private long _seenEvents;
 
@@ -62,6 +66,32 @@ public partial class WorldPresenter : Node3D
 
     /// <summary>Self-check and diagnostics of the AI service (W1703); null without the live service.</summary>
     public HttpSetupPort? SetupPort => _setupPort;
+
+    /// <summary>True when the player's name can be checked now (the live service runs, A3145).</summary>
+    public bool CanCheckPlayerName => _textCheckPort is not null;
+
+    /// <summary>
+    /// A3145 (B6 R13): the AI text check's verdict on the player's name - true allowed, false refused, null no verdict
+    /// (no live service, no answer in time, a broken answer); never throws for service problems.
+    /// </summary>
+    public async Task<bool?> CheckPlayerNameAsync(string name, Contracts.Locale locale)
+    {
+        if (_textCheckPort is not { } port)
+        {
+            return null;
+        }
+
+        var answer = await port.CheckAsync(new Contracts.TextCheckRequest
+        {
+            ContractVersion = Contracts.ContractInfo.Version,
+            RequestId = System.Guid.NewGuid().ToString(),
+            DeadlineMs = _textCheckDeadlineMs,
+            Locale = locale,
+            Kind = Contracts.TextCheckRequestKind.Player_name,
+            Text = name,
+        });
+        return answer.Response?.Allowed;
+    }
 
     /// <summary>The running simulation (null until <see cref="Start"/>).</summary>
     public SimulationHost? Host => _host;
@@ -536,6 +566,8 @@ public partial class WorldPresenter : Node3D
         _helpPort?.Dispose();
         _setupPort?.Dispose();
         _setupPort = null;
+        _textCheckPort?.Dispose();
+        _textCheckPort = null;
         if (_service is not null)
         {
             // ADR-0006: shutdown endpoint unloads the model (frees VRAM), then the process is killed.
@@ -595,6 +627,8 @@ public partial class WorldPresenter : Node3D
             _helpPort = HttpHelpPort.ForService(_service, settings.DeadlineMs);
             _setupPort = HttpSetupPort.ForService(_service);
             _conversationPort = HttpConversationPort.ForService(_service, settings.DeadlineMs);
+            _textCheckDeadlineMs = Math.Clamp(settings.DeadlineMs, 100, 60000); // the contract's range
+            _textCheckPort = HttpTextCheckPort.ForService(_service, _textCheckDeadlineMs);
             GD.Print($"AI_SERVICE live on port {_service.Port}");
             return _livePort;
         }

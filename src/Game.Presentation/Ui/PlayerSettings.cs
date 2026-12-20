@@ -44,11 +44,17 @@ public sealed record PlayerSettings
     public string? Language { get; init; }
 
     /// <summary>
-    /// The player's name (B2535): used only outside the aquarium (chronicle, hints, how the game
-    /// addresses the player). Never sent to the AI; inhabitants learn it only when the player tells
-    /// them. Null = no name.
+    /// The player's name (B2535): used outside the aquarium (chronicle, hints, how the game addresses the player);
+    /// inhabitants learn it only when the player tells them (sent with what the player says, A2816). The AI service
+    /// sees it first for its text check (A3145); until that passed the game uses it nowhere. Null = no name.
     /// </summary>
     public string? PlayerName { get; init; }
+
+    /// <summary>
+    /// A3145 (GWTL #52681 A): true once <see cref="PlayerName"/> passed the AI text check; until then the game shows and
+    /// sends the name nowhere (<see cref="PlayerNameCheck.Shown"/>). A new name starts unchecked.
+    /// </summary>
+    public bool PlayerNameChecked { get; init; }
 
     /// <summary>UI size 0.75..2 (B2513).</summary>
     public double UiScale { get; init; } = 1;
@@ -174,10 +180,14 @@ public sealed record PlayerSettings
     {
         ArgumentNullException.ThrowIfNull(limits);
         var tokens = limits.Tokens;
+        var name = CleanName(PlayerName, limits.PlayerNameMaxLength, limits.Guard);
         return this with
         {
             Language = Language is not null && limits.Locales.Contains(Language, StringComparer.Ordinal) ? Language : null,
-            PlayerName = CleanName(PlayerName, limits.PlayerNameMaxLength, limits.Guard),
+            PlayerName = name,
+
+            // A3145: the check holds only for the very name it judged - a name the cleaning changed is checked anew.
+            PlayerNameChecked = PlayerNameChecked && name is not null && string.Equals(name, PlayerName, StringComparison.Ordinal),
             UiScale = UiScaling.Snap(UiScale, tokens.UiScale),
             TextScale = UiScaling.Snap(TextScale, tokens.TextScale),
             HintDurationFactor = Math.Clamp(HintDurationFactor, 1, tokens.Toast.MaxDurationFactor),
