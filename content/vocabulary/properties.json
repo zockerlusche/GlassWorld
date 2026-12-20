@@ -144,7 +144,8 @@
     },
     {
       "id": "portion",
-      "description": "One portion: drinking or washing with it uses it up."
+      "description": "One portion: drinking or washing with it uses it up.",
+      "silent_when_false": true
     },
     {
       "id": "floats",

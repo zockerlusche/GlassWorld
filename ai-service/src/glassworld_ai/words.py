@@ -6,7 +6,7 @@ Deterministic, so rendered prompts can be snapshot-tested.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from typing import Any, cast
 
 from glassworld_ai.vocabulary import Vocabulary
@@ -97,6 +97,13 @@ def source_words(settings: dict[str, Any]) -> dict[str, str]:
 def unsure(entry: Any) -> bool:
     """D1017 G1 (GW1 D1077): a fading belief comes with sure: false; absent means sure."""
     return getattr(entry, "sure", None) is False
+
+
+def worth_saying(entries: Iterable[Any], quiet: Collection[str]) -> list[Any]:
+    """The beliefs a prompt lists (A3149, GWTL #52673): without the negative value of a property
+    marked silent_when_false (`quiet`, Vocabulary.silent_when_false) - 'spring water is not
+    portion' says nothing and would take one of the few belief places. Order kept."""
+    return [e for e in entries if e.value or plain_id(e.property) not in quiet]
 
 
 def knowledge_line(entry: Any, settings: dict[str, Any]) -> str:

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Collection
 from typing import Any, cast
 
 from jsonschema import Draft202012Validator
@@ -54,7 +55,7 @@ from glassworld_ai.queue import ModelQueue
 from glassworld_ai.review import made_up_name, not_plain
 from glassworld_ai.safety import TextGuard
 from glassworld_ai.texts import TextCatalog
-from glassworld_ai.words import ContextError, humanize, plain_id, quote
+from glassworld_ai.words import ContextError, humanize, plain_id, quote, worth_saying
 from glassworld_contracts import GenerationJob
 from glassworld_contracts.models.job_status_schema import Act
 
@@ -127,6 +128,7 @@ def _speaker_block(
     job: GenerationJob,
     settings: dict[str, Any],
     texts: TextCatalog | None,
+    quiet: Collection[str] = (),
 ) -> str:
     locale = plain_id(job.display_locale)
     who = speaker.inhabitant
@@ -169,7 +171,7 @@ def _speaker_block(
     if memory:
         lines.append(f"- remembers: {quote(memory[:400])}")
     beliefs: dict[str, list[str]] = {}
-    for entry in who.knowledge:
+    for entry in worth_saying(who.knowledge, quiet):  # A3149
         if plain_id(entry.subject.kind) != "type":
             continue
         ident = plain_id(entry.subject.id)
@@ -183,8 +185,12 @@ def _speaker_block(
 
 
 def build_values(
-    job: GenerationJob, template: PromptTemplate, texts: TextCatalog | None = None
+    job: GenerationJob,
+    template: PromptTemplate,
+    texts: TextCatalog | None = None,
+    quiet: Collection[str] = (),
 ) -> dict[str, str]:
+    """`quiet` (A3149): the properties whose negative belief no speaker's knowledge lists."""
     payload = dialogue_payload(job)
     settings = template.settings
     locale = plain_id(job.display_locale)
@@ -193,7 +199,7 @@ def build_values(
         raise ContextError(f"no language name for {locale}")
     ids = [plain_id(s.inhabitant.id) for s in payload.speakers]
     blocks = [
-        _speaker_block(s, k, ids[1 - n], job, settings, texts)
+        _speaker_block(s, k, ids[1 - n], job, settings, texts, quiet)
         for n, (s, k) in enumerate(zip(payload.speakers, SPEAKER_KEYS, strict=True))
     ]
     minor_rule = str(settings.get("minor_rule", "")) if minors(job, settings) else ""
@@ -405,12 +411,16 @@ class OllamaDialogues:
         log: CallLog,
         guard: TextGuard,
         texts: TextCatalog | None = None,
+        quiet: frozenset[str] = frozenset(),
     ) -> None:
         self._client, self._queue, self._template = client, queue, template
         self._settings, self._log, self._guard, self._texts = settings, log, guard, texts
+        self._quiet = quiet  # A3149: Vocabulary.silent_when_false
 
     async def __call__(self, job: GenerationJob) -> JobOutcome:
-        rendered = self._template.render(build_values(job, self._template, self._texts))
+        rendered = self._template.render(
+            build_values(job, self._template, self._texts, self._quiet)
+        )
         settings = self._template.settings
         answer = await ask_model(
             role=ROLE,
