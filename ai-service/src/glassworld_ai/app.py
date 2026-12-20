@@ -60,7 +60,7 @@ from glassworld_ai.invention.flow import (
     tech_levels,
 )
 from glassworld_ai.jobs import Handler, JobConflictError, JobFailedError, JobRunner, JobsFullError
-from glassworld_ai.llm.jobcall import ModelCallSettings
+from glassworld_ai.llm.jobcall import InvalidOutputError, ModelCallSettings
 from glassworld_ai.llm.ollama import (
     OllamaClient,
     OllamaResponseError,
@@ -83,7 +83,7 @@ from glassworld_ai.process.judge import (
 )
 from glassworld_ai.prompts import PromptTemplate, load_prompt
 from glassworld_ai.questions.handlers import MockQuestions, OllamaQuestions, ReplayQuestions
-from glassworld_ai.queue import ModelQueue
+from glassworld_ai.queue import DeadlineExpiredError, ModelQueue, QueueClosedError, QueueFullError
 from glassworld_ai.residency import (
     ComfyUIDriver,
     HookDriver,
@@ -98,7 +98,7 @@ from glassworld_ai.safety import TextGuard
 from glassworld_ai.security import make_access_guard
 from glassworld_ai.selfcheck import learn_by_day, self_check
 from glassworld_ai.sound import MockSound, MossSound, MossWorker, load_generation_settings
-from glassworld_ai.text_judge import OllamaTextJudge, categories
+from glassworld_ai.text_judge import OllamaTextJudge, TextJudge, categories
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.validation import ContractValidator
 from glassworld_ai.vocabulary import Vocabulary
@@ -115,6 +115,8 @@ from glassworld_contracts import (
     NightItems,
     PhaseChange,
     PhaseStatus,
+    TextCheckRequest,
+    TextCheckResponse,
 )
 
 READY_LINE = "AI_SERVICE_READY port={port}"
@@ -138,6 +140,7 @@ def create_app(
     decider: Decider | None = None,
     helper: HelpSuggester | None = None,
     conversation: Conversationalist | None = None,
+    text_judge: TextJudge | None = None,
     queue: ModelQueue | None = None,
     on_started: Callable[[], None] | None = None,
     request_exit: Callable[[], None] | None = None,
@@ -196,6 +199,13 @@ def create_app(
                 app.state.helper = _build_helper(settings, ollama, app.state.queue)
             if conversation is None:
                 app.state.conversation = _build_conversation(settings, ollama, app.state.queue)
+            if (
+                text_judge is None
+                and settings.text_guard_conversation
+                and settings.decider_backend == "ollama"
+            ):
+                # A3145: the same AI text check for the player's name in the settings.
+                app.state.text_judge = _text_judge(settings, ollama, app.state.queue)
             if job_handlers is None and settings.image_backend == "comfyui":
                 app.state.jobs.register("image", _comfy_images(settings, client, app))
             if job_handlers is None and settings.decider_backend == "ollama":
@@ -359,6 +369,7 @@ def create_app(
         app.state.helper = helper
     if conversation is not None:
         app.state.conversation = conversation
+    app.state.text_judge = text_judge  # A3145: None = no AI text check (mock), every text allowed
     app.state.warm_up = "done"
     app.state.ollama = None
     app.state.stopping = False
@@ -873,7 +884,86 @@ def create_app(
             )
         return JSONResponse(answer.model_dump(mode="json"))
 
+    @app.post("/text-check")
+    async def text_check(request: Request) -> Response:
+        """A3145 (B6 R13, GWTL #52681): the AI text check of the player's name before the game
+        uses it - the player waits (PLAYER). Without the check (mock) every text is allowed."""
+        received = time.monotonic()
+        body = await _read_body(request)
+        if body is None:
+            return error_response("bad_request", f"Request body above {MAX_BODY_BYTES} bytes.")
+        try:
+            data: object = json.loads(body)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return error_response("bad_request", "Request body is not valid JSON.")
+        problems = validator.errors("text-check-request", data)
+        if problems:
+            rid, _ = _ids_if_valid(data)
+            return error_response(
+                "bad_request",
+                "Invalid TextCheckRequest: " + "; ".join(problems[:3]),
+                request_id=rid,
+            )
+        check = TextCheckRequest.model_validate(data)
+        request_id = str(getattr(check.request_id, "root", check.request_id))
+        if app.state.stopping:
+            return error_response(
+                "model_unavailable", "Service is stopping.", request_id=request_id
+            )
+        judge: TextJudge | None = app.state.text_judge
+        if judge is None:
+            return JSONResponse(_text_check_answer(request_id, True, None, "mock", "mock", 0, 1))
+        locale = str(getattr(check.locale, "value", check.locale))
+        try:
+            verdict = await judge.judge(
+                check.text, locale, "player", received + check.deadline_ms / 1000
+            )
+        except DeadlineExpiredError:
+            return error_response("timeout", "No verdict in time.", request_id=request_id)
+        except (QueueFullError, QueueClosedError):
+            return error_response("overloaded", "The model queue is full.", request_id=request_id)
+        except (InvalidOutputError, OSError) as error:
+            return error_response("model_unavailable", type(error).__name__, request_id=request_id)
+        model = str(getattr(getattr(judge, "_client", None), "model", "model"))
+        return JSONResponse(
+            _text_check_answer(
+                request_id,
+                verdict.allowed,
+                verdict.category,
+                "model",
+                model,
+                verdict.latency_ms,
+                max(1, min(3, verdict.attempts)),
+            )
+        )
+
     return app
+
+
+def _text_check_answer(
+    request_id: str,
+    allowed: bool,
+    category: str | None,
+    source: str,
+    model: str,
+    latency_ms: int,
+    attempts: int,
+) -> dict[str, object]:
+    """A3145: a TextCheckResponse as JSON (the category only when the text is not allowed)."""
+    return TextCheckResponse.model_validate(
+        {
+            "contract_version": CONTRACT_VERSION,
+            "request_id": request_id,
+            "allowed": allowed,
+            "safety_category": None if allowed else category,
+            "meta": {
+                "source": source,
+                "model": model[:64],
+                "latency_ms": latency_ms,
+                "attempts": attempts,
+            },
+        }
+    ).model_dump(mode="json")
 
 
 MAX_BODY_BYTES = 256 * 1024  # largest request; real ones are a few KiB

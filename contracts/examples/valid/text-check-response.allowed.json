@@ -1,0 +1,12 @@
+{
+  "contract_version": "0.2",
+  "request_id": "3b8f2c1d-6e4a-4f7b-9c2d-1a5e8b7c6d40",
+  "allowed": true,
+  "safety_category": null,
+  "meta": {
+    "source": "model",
+    "model": "qwen3.5:9b",
+    "latency_ms": 412,
+    "attempts": 1
+  }
+}

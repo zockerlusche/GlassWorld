@@ -34,6 +34,8 @@ from glassworld_contracts import (
     PlayerMessage,
     SelfCheck,
     ServiceError,
+    TextCheckRequest,
+    TextCheckResponse,
     Vocabulary,
 )
 
@@ -63,6 +65,8 @@ MODELS: dict[str, type[BaseModel]] = {
     "model-setup-status": ModelSetupStatus,
     "self-check": SelfCheck,
     "diagnostics-report": DiagnosticsReport,
+    "text-check-request": TextCheckRequest,
+    "text-check-response": TextCheckResponse,
 }
 
 # Schema rules the generated pydantic models do not enforce. JSON Schema validation

@@ -63,6 +63,7 @@ RESPONSES: dict[str, str | None] = {
     "POST /decide": "decision-response",
     "POST /conversation": "conversation-response",
     "POST /help-suggestions": "help-suggestions-response",
+    "POST /text-check": "text-check-response",
 }
 
 # Contracts with an optional field that must be absent, never null (checked by the scan below).

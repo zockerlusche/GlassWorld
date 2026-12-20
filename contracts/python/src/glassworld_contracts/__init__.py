@@ -26,6 +26,8 @@ from glassworld_contracts.models.phase_status_schema import PhaseStatus
 from glassworld_contracts.models.player_message_schema import PlayerMessage
 from glassworld_contracts.models.self_check_schema import SelfCheck
 from glassworld_contracts.models.service_error_schema import ServiceError
+from glassworld_contracts.models.text_check_request_schema import TextCheckRequest
+from glassworld_contracts.models.text_check_response_schema import TextCheckResponse
 from glassworld_contracts.models.vocabulary_schema import Vocabulary
 
 CONTRACT_VERSION: str = "0.2"
@@ -54,5 +56,7 @@ __all__ = [
     "PlayerMessage",
     "SelfCheck",
     "ServiceError",
+    "TextCheckRequest",
+    "TextCheckResponse",
     "Vocabulary",
 ]

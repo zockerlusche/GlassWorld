@@ -1,0 +1,11 @@
+{
+  "contract_version": "0.2",
+  "request_id": "3b8f2c1d-6e4a-4f7b-9c2d-1a5e8b7c6d40",
+  "safety_category": null,
+  "meta": {
+    "source": "mock",
+    "model": "mock",
+    "latency_ms": 0,
+    "attempts": 1
+  }
+}
