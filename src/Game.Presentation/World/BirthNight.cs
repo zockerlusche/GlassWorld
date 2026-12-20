@@ -17,8 +17,8 @@ public sealed class BirthNight(LookBirthNight data)
     public double Weight { get; private set; }
 
     /// <summary>
-    /// True while the light darkens or stays dark: what was behind a closed door stays so until the light comes back,
-    /// so the door is never seen opening in full light.
+    /// True while the light darkens or stays dark: who was inside a shelter stays so until the light comes back, so they are
+    /// never seen coming out in full light.
     /// </summary>
     public bool Holds => _since is { } s && s < _data.FadeInS + _data.HoldS;
 

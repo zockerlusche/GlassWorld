@@ -11,48 +11,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import common_schema
 
 
-class ObjectShelterDoor(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    color: str = Field(
-        ...,
-        description='Palette colour id of the woven mat.',
-        max_length=64,
-        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
-    )
-    fill: float = Field(
-        ...,
-        description="Share of a rock niche's opening (width and height) the mat covers.",
-        gt=0.0,
-        le=1.0,
-    )
-    inset_m: float = Field(
-        ...,
-        description='How far behind the foot of the opening the mat hangs (metres at size factor 1).',
-        ge=0.0,
-        le=2.0,
-    )
-    thickness_m: float = Field(
-        ..., description='Thickness of the mat (metres).', gt=0.0, le=0.5
-    )
-    reach_m: float = Field(
-        ...,
-        description='How near one who retreated must be to a shelter to be behind its door (metres).',
-        gt=0.0,
-        le=20.0,
-    )
-    free_width_m: float = Field(
-        ...,
-        description='Width of a free-standing door (a shelter without an opening of its own).',
-        gt=0.0,
-        le=5.0,
-    )
-    free_height_m: float = Field(
-        ..., description='Height of a free-standing door.', gt=0.0, le=5.0
-    )
-
-
 class LookGiftFall(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -492,10 +450,6 @@ class LookObjects(BaseModel):
     gift_fall: LookGiftFall | None = Field(
         None,
         description="A3114 (B2502, TH145): a gift the player lays in the world sinks gently from the sky to its place - the core has it there at once, only the picture comes down. Calm (B2472): slowing to rest, no bounce, no dust, no sound. With 'reduce motion' on, or omitted, the gift simply appears.",
-    )
-    shelter_door: ObjectShelterDoor | None = Field(
-        None,
-        description="A1394 part 5 (A3158, B2466 12+): while one who retreated before a birth (event retreated) is within reach of a shelter, the shelter's door is closed and the one is behind it - calm and suggestive. A rock niche gets a woven mat in its opening; any other shelter a free-standing one where the one stood. Omitted = no door.",
     )
     invention_min_shown_m: float | None = Field(
         None,

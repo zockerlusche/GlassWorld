@@ -62,10 +62,8 @@ public partial class WorldPresenter
     private readonly Dictionary<string, BabyRestPlace> _rests = new(StringComparer.Ordinal);
     private string[] _cradleStages = [];
     private readonly Dictionary<string, MeshInstance3D> _blankets = new(StringComparer.Ordinal);
-    private ShelterDoorsView? _doorsView; // A1394 part 5 (A3158): closed doors before a birth
-    private IReadOnlyList<ShelterDoor> _doors = [];
-    private readonly HashSet<string> _behindDoors = new(StringComparer.Ordinal);
-    private double _doorReachM;
+    private IReadOnlyList<ShelterStay> _stays = []; // A1394 part 5 (A3158): inside a shelter before a birth
+    private readonly HashSet<string> _inside = new(StringComparer.Ordinal);
     private BirthNight? _birthNight; // A1394 part 5: the light turns towards the night at a birth
     private int _birthsSeen = -1;
     private LookAppearance? _appearanceLook;
@@ -670,15 +668,6 @@ public partial class WorldPresenter
         _objectsView.Looks.WaterLevel = _look.Afloat is null ? null : _seaLevelM;
         _objectsView.ReduceMotion = () => ReduceMotion();
         AddChild(_objectsView);
-        if (objectLooks.ShelterDoor is { } door && palette.Colors.FirstOrDefault(c => c.Id == door.Color) is { } doorColor)
-        {
-            // A1394 part 5 (A3158): a closed door at a shelter while one who retreated before a birth is there.
-            _doorsView = new ShelterDoorsView { Name = "ShelterDoors" };
-            _doorsView.Setup(door, new Color(doorColor.Color));
-            _doorReachM = door.ReachM;
-            AddChild(_doorsView);
-        }
-
         _focusLook = objectLooks.Focus;
         if (_focusLook is { } focus && palette.Colors.FirstOrDefault(c => c.Id == focus.Color) is { } ringColor)
         {
@@ -845,9 +834,8 @@ public partial class WorldPresenter
         _objectsView = null;
         _inventionsView = null;
         _blankets.Clear();
-        _doorsView = null;
-        _doors = [];
-        _behindDoors.Clear();
+        _stays = [];
+        _inside.Clear();
         _birthNight = null;
         _birthsSeen = -1;
         _focusRing = null;
@@ -1154,12 +1142,12 @@ public partial class WorldPresenter
         }
 
         ShowBlankets();
-        ShowDoors(snapshot);
+        SeeShelterStays(snapshot);
         foreach (var inhabitant in snapshot.Inhabitants)
         {
             if (_islandFigures.TryGetValue(inhabitant.Id, out var figure))
             {
-                figure.Visible = !_behindDoors.Contains(inhabitant.Id); // A1394 part 5: behind a closed door
+                figure.Visible = !_inside.Contains(inhabitant.Id); // A1394 part 5: inside a shelter before a birth
                 var resting = _rests.TryGetValue(inhabitant.Id, out var rest);
                 figure.Borne = resting && rest.Kind == BabyRestKind.Carried;
                 figure.Ride(figure.Borne ? null : RiddenType(inhabitant.Id), _seaLevelM);
@@ -1177,19 +1165,19 @@ public partial class WorldPresenter
     }
 
     /// <summary>
-    /// A1394 part 5 (A3158, B2466 12+): the doors of the shelters the core's retreated ones are at - closed, the ones behind
-    /// them not drawn. While the light of a birth darkens or stays dark, the doors stay as they were, so a door is never
-    /// seen opening in full light.
+    /// A1394 part 5 (A3158, B2466 12+, GWTL #53117): the core's retreated ones near a shelter are inside it - not drawn, the
+    /// camera stays outside (nothing is shown that nobody built, B2741). While the light of a birth darkens or stays dark, who
+    /// is inside stays as it was, so they are never seen coming out in full light.
     /// </summary>
-    private void ShowDoors(Simulation.View.WorldSnapshot snapshot)
+    private void SeeShelterStays(Simulation.View.WorldSnapshot snapshot)
     {
-        if (_doorsView is null || _host is null)
+        if (_host is null)
         {
             return;
         }
 
-        // L11214: the birth is seen here, before the doors are decided - the core ends the expectation in the same tick, and the
-        // door must not open in full light (the event reaches the thoughts only after this refresh).
+        // L11214: the birth is seen here, before who is inside is decided - the core ends the expectation in the same tick, and
+        // they must not come out in full light (the event reaches the thoughts only after this refresh).
         var births = _host.Family?.Births.Count ?? 0;
         if (_birthsSeen >= 0 && births > _birthsSeen)
         {
@@ -1197,20 +1185,23 @@ public partial class WorldPresenter
         }
 
         _birthsSeen = births;
+        if (_figuresLook?.InsideShelterM is not { } reach)
+        {
+            return;
+        }
+
         if (_birthNight?.Holds != true)
         {
             var shelter = _host.Inhabitants.ShelterProperty;
             var retreated = _host.Family?.Expecting.SelectMany(e => e.Retreated ?? []) ?? [];
-            _doors = shelter is null ? [] : ShelterDoors.Plan(retreated, snapshot.Inhabitants, snapshot.Objects, type => _host.Objects.Catalog.HasProperty(type, shelter), _doorReachM);
+            _stays = shelter is null ? [] : ShelterStays.Plan(retreated, snapshot.Inhabitants, snapshot.Objects, type => _host.Objects.Catalog.HasProperty(type, shelter), reach);
         }
 
-        _behindDoors.Clear();
-        foreach (var door in _doors)
+        _inside.Clear();
+        foreach (var stay in _stays)
         {
-            _behindDoors.UnionWith(door.Hidden);
+            _inside.UnionWith(stay.Inside);
         }
-
-        _doorsView.Show(_doors, id => _objectsView?.NicheOf(id), (x, z) => GroundHeight(x, z));
     }
 
     /// <summary>A1394 part 5 check runs: the direction a rock niche opens to (x, z; unit), null for any other thing.</summary>
@@ -1226,8 +1217,8 @@ public partial class WorldPresenter
         return length > 1e-6 ? (x / length, z / length) : null;
     }
 
-    /// <summary>A1394 part 5 check runs: how far the light is turned towards the night now, and how many doors are closed.</summary>
-    internal (double Night, int Doors, int Behind) BirthLook => (_birthNight?.Weight ?? 0, _doorsView?.Shown ?? 0, _behindDoors.Count);
+    /// <summary>A1394 part 5 check runs: how far the light is turned towards the night now, in how many shelters someone is, and how many are inside.</summary>
+    internal (double Night, int Shelters, int Inside) BirthLook => (_birthNight?.Weight ?? 0, _stays.Count, _inside.Count);
 
     /// <summary>
     /// GWTL #53057 (B2466): a child lying where it is (neither cradle nor carrier) lies on a soft round blanket of the data,

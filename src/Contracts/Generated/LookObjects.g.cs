@@ -13,54 +13,6 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
-    public partial class ObjectShelterDoor
-    {
-
-        /// <summary>
-        /// Palette colour id of the woven mat.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("color")]
-        public string Color { get; set; } = default!;
-
-        /// <summary>
-        /// Share of a rock niche's opening (width and height) the mat covers.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("fill")]
-        public double Fill { get; set; } = default!;
-
-        /// <summary>
-        /// How far behind the foot of the opening the mat hangs (metres at size factor 1).
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("inset_m")]
-        public double InsetM { get; set; } = default!;
-
-        /// <summary>
-        /// Thickness of the mat (metres).
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("thickness_m")]
-        public double ThicknessM { get; set; } = default!;
-
-        /// <summary>
-        /// How near one who retreated must be to a shelter to be behind its door (metres).
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("reach_m")]
-        public double ReachM { get; set; } = default!;
-
-        /// <summary>
-        /// Width of a free-standing door (a shelter without an opening of its own).
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("free_width_m")]
-        public double FreeWidthM { get; set; } = default!;
-
-        /// <summary>
-        /// Height of a free-standing door.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("free_height_m")]
-        public double FreeHeightM { get; set; } = default!;
-
-    }
-
-    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class LookGiftFall
     {
 
@@ -700,13 +652,6 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("gift_fall")]
         public LookGiftFall? GiftFall { get; set; } = default!;
-
-        /// <summary>
-        /// A1394 part 5 (A3158, B2466 12+): while one who retreated before a birth (event retreated) is within reach of a shelter, the shelter's door is closed and the one is behind it - calm and suggestive. A rock niche gets a woven mat in its opening; any other shelter a free-standing one where the one stood. Omitted = no door.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        [System.Text.Json.Serialization.JsonPropertyName("shelter_door")]
-        public ObjectShelterDoor? ShelterDoor { get; set; } = default!;
 
         /// <summary>
         /// A1715 (D1112 #6): a built invention whose largest extent is below this is drawn uniformly larger up to it, so a cup of 8 cm can be seen at all. Look only - the core keeps its true size. Omitted = true size. Placeholder value (TL).

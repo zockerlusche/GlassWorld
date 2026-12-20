@@ -218,27 +218,6 @@
       "status": "open",
       "owner": "GW2",
       "reason": "part examples 'a rim, a lid, a foot' - removed in builder v3; released v2 is not edited"
-    },
-    {
-      "path": "content/look/objects.json",
-      "word": "door",
-      "status": "ok",
-      "owner": "GW3",
-      "reason": "A1394 part 5 (B9 R28 'Tuer zu', plan D4597 GWTL #52987): presentation only - a closed door drawn at a shelter while the core's retreated ones are there before a birth; no object, no type, nothing to use or invent"
-    },
-    {
-      "path": "game/scripts/Main.BirthMoment.cs",
-      "word": "door",
-      "status": "ok",
-      "owner": "GW3",
-      "reason": "A1394 part 5 (B9 R28 'Tuer zu', plan D4597 GWTL #52987): presentation only - a closed door drawn at a shelter while the core's retreated ones are there before a birth; no object, no type, nothing to use or invent"
-    },
-    {
-      "path": "game/scripts/World/ShelterDoorsView.cs",
-      "word": "door",
-      "status": "ok",
-      "owner": "GW3",
-      "reason": "A1394 part 5 (B9 R28 'Tuer zu', plan D4597 GWTL #52987): presentation only - a closed door drawn at a shelter while the core's retreated ones are there before a birth; no object, no type, nothing to use or invent"
     }
   ],
   "dictionaries": [

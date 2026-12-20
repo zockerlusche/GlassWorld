@@ -8,7 +8,6 @@
   "turn_tries": 8,
   "focus": { "seconds": 3.0, "radius_m": 0.6, "margin_m": 0.2, "width_m": 0.08, "color": "cave_inside", "mark_events": ["built"], "mark_seconds": 30.0 },
   "gift_fall": { "height_m": 6.0, "seconds": 2.5 },
-  "shelter_door": { "color": "reed", "fill": 0.86, "inset_m": 0.12, "thickness_m": 0.05, "reach_m": 3.0, "free_width_m": 1.2, "free_height_m": 1.5 },
   "invention_min_shown_m": 0.4,
   "min_footprint_m": 0.05,
   "fallback": {

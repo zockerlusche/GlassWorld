@@ -318,7 +318,7 @@ public partial class ObjectsView : Node3D
                 _placedAt[p.ObjectId] = (multi, i, rest); // A3114: where a gift that sinks down is drawn
                 if (_byVisual.TryGetValue(id, out var placedLook) && placedLook.Niche is { } niche)
                 {
-                    _nicheAt[p.ObjectId] = (rest, niche); // A1394 part 5: a door hangs in its opening
+                    _nicheAt[p.ObjectId] = (rest, niche); // A1394 part 5: the camera of a check run looks into its opening
                 }
             }
 

@@ -6,14 +6,14 @@ using Godot;
 
 namespace GlassWorld.Game;
 
-/// <summary>A1394 part 5 (A3158, B2466 12+): photo mode - a birth behind a closed door, the light of the birth (check runs only).</summary>
+/// <summary>A1394 part 5 (A3158, B2466 12+): photo mode - a birth in a shelter (the camera outside), the light of the birth (check runs only).</summary>
 public partial class Main
 {
     /// <summary>
     /// Two newcomers stand before the shelter nearest to the first inhabitant (a rock niche if one is drawn), expecting a child
-    /// due now and both retreated there - the same entry the core writes (A3158). A picture of the closed door; then the world
+    /// due now and both retreated there - the same entry the core writes (A3158). A picture of the shelter with both inside; then the world
     /// runs to the data's birth hour and the core lets the child be born; a picture while the light of the birth is dark and
-    /// one after it came back (door open, parents and cradle there).
+    /// one after it came back (both out again, the cradle there).
     /// </summary>
     private async Task<int> BirthMomentAsync(SimulationHost host, MomentShot moment, double fast, Func<bool> late)
     {
@@ -47,8 +47,8 @@ public partial class Main
         await WaitRealAsync((moment.WaitS ?? 3) + 3);
         _world.LookFrom(lookX, lookZ, yaw, moment.DistanceM, moment.PitchDeg ?? 30);
         await WaitRealAsync(1);
-        string Look() => System.FormattableString.Invariant($"shelter={place.Id} type={place.TypeId} niche={_world.OpeningOf(place.Id) is not null} night={_world.BirthLook.Night:0.00} doors={_world.BirthLook.Doors} behind={_world.BirthLook.Behind} expecting={family.Expecting.Count} births={family.Births.Count}");
-        var taken = await MomentPictureAsync(moment, "door_closed", Look(), 1);
+        string Look() => System.FormattableString.Invariant($"shelter={place.Id} type={place.TypeId} niche={_world.OpeningOf(place.Id) is not null} night={_world.BirthLook.Night:0.00} shelters={_world.BirthLook.Shelters} inside={_world.BirthLook.Inside} expecting={family.Expecting.Count} births={family.Births.Count}");
+        var taken = await MomentPictureAsync(moment, "inside", Look(), 1);
 
         // The core lets the child be born at the data's birth hour; the world runs there fast.
         var births = family.Births.Count;
