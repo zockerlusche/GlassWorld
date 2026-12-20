@@ -57,6 +57,9 @@ public partial class WorldPresenter
     private ObserverFocus? _observer;
     private Func<double, double, double> _ground = (_, _) => 0;
     private double _seaLevelM = double.NegativeInfinity;
+
+    /// <summary>A3144: the process frame nature last stepped in, and how often it stepped twice in one frame.</summary>
+    private (ulong Frame, int Twice) _natureStep = (ulong.MaxValue, 0);
     private float _cellM = 1;
     private long _bareSeen = -1; // A1385: the core's BareVersion last shown
     private GlassWorld.Game.World.WritingView? _writingView; // A1356: marks above written things
@@ -514,6 +517,16 @@ public partial class WorldPresenter
             return "no objects drawn";
         }
 
+        if (_natureStep.Twice > 0)
+        {
+            return $"nature stepped twice in one frame {_natureStep.Twice} times (wind, waves and weather at double speed, A3144)";
+        }
+
+        if (_natureStep.Frame == ulong.MaxValue)
+        {
+            return "nature never stepped";
+        }
+
         if (GetViewport()?.GetCamera3D() != _rig.Camera)
         {
             return "the island camera is not the current camera";
@@ -873,6 +886,10 @@ public partial class WorldPresenter
             return;
         }
 
+        // A3144: nature steps once per frame - stepped twice, wind, waves, weather blends, falling particles and the
+        // cloud cover ran at double speed (and cost twice); the island self-check reads the count.
+        var frame = Engine.GetProcessFrames();
+        _natureStep = (frame, _natureStep.Twice + (frame == _natureStep.Frame ? 1 : 0));
         var (x, z) = _rig.Model.Target;
         var focus = new Vector3((float)x, Math.Max(GroundHeight(x, z), (float)_seaLevelM), (float)z);
         var calendar = _host!.World.Calendar;
