@@ -48,6 +48,18 @@ public static class InventionLooks
         return shown;
     }
 
+    /// <summary>
+    /// A1394 part 6c (B9 R23): the plan a finished thing of an invented type is drawn from, and up to which step (a thing
+    /// finished smaller as far as it was built) - so a craft ridden out on the water is the thing that was invented under
+    /// its rider, not a neutral marker; null for a type without a finished plan.
+    /// </summary>
+    public static (string PlanJson, int Step)? PlanFor(IEnumerable<BuildTask> builds, string typeId)
+    {
+        ArgumentNullException.ThrowIfNull(builds);
+        var task = builds.FirstOrDefault(b => b.PlanJson is not null && b.BuiltObjectId is not null && string.Equals(b.TypeId, typeId, StringComparison.Ordinal));
+        return task is null ? null : (task.PlanJson!, task.Smaller ? task.StepsDone : int.MaxValue);
+    }
+
     /// <summary>The invented types drawn from a plan: the object view leaves their objects out (no neutral marker).</summary>
     public static IReadOnlySet<string> DrawnTypes(IEnumerable<BuildTask> builds)
     {

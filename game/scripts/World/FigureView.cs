@@ -115,7 +115,7 @@ public partial class FigureView : Node3D
     private Node3D _body = null!;
     private MeshInstance3D? _carried;
     private string? _carriedType;
-    private MeshInstance3D? _ridden;
+    private Node3D? _ridden;
     private string? _riddenType;
     private float _riddenSizeM;
     private float _waterY;
@@ -784,6 +784,12 @@ public partial class FigureView : Node3D
     /// <summary>A1785: the shape of an object type and its size factor (from the object view), set by the presenter.</summary>
     public Func<string, (Mesh Mesh, Material Material, double SizeM)?>? ShapeOf { get; set; }
 
+    /// <summary>
+    /// A1394 part 6c: the drawing of a ridden craft from its building plan and its scale (set by the presenter), or null
+    /// for a type that was not built from a plan - then the object view's shape stands in.
+    /// </summary>
+    public Func<string, (Node3D Node, double Scale)?>? CraftOf { get; set; }
+
     /// <summary>The type it carries now (checks), or null.</summary>
     public string? CarriedType => _carriedType;
 
@@ -806,15 +812,30 @@ public partial class FigureView : Node3D
         _riddenType = typeId;
         _ridden?.QueueFree();
         _ridden = null;
-        if (typeId is null || ShapeOf?.Invoke(typeId) is not { } shape)
+        if (typeId is null)
         {
             return;
         }
 
         // Its own place in the world (top level): it floats at the water line while the seated rider's hips go down to it;
-        // placed each frame under the figure (see the frame's position).
-        (_riddenSizeM, _waterY) = ((float)shape.SizeM, (float)waterY);
-        _ridden = new MeshInstance3D { Name = "Ridden", Mesh = shape.Mesh, MaterialOverride = shape.Material, TopLevel = true };
+        // placed each frame under the figure (see the frame's position). An invented craft is drawn from its plan (A1394 6c).
+        if (CraftOf?.Invoke(typeId) is { } drawn)
+        {
+            (_riddenSizeM, _ridden) = ((float)drawn.Scale, drawn.Node);
+        }
+        else if (ShapeOf?.Invoke(typeId) is { } shape)
+        {
+            _riddenSizeM = (float)shape.SizeM;
+            _ridden = new MeshInstance3D { Mesh = shape.Mesh, MaterialOverride = shape.Material };
+        }
+        else
+        {
+            return;
+        }
+
+        _waterY = (float)waterY;
+        _ridden.Name = "Ridden";
+        _ridden.TopLevel = true;
         AddChild(_ridden);
     }
 

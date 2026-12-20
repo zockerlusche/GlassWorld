@@ -1,3 +1,4 @@
+using GlassWorld.Presentation.World;
 using GlassWorld.Simulation.View;
 using Godot;
 
@@ -11,6 +12,8 @@ namespace GlassWorld.Game;
 /// </summary>
 public partial class WorldPresenter
 {
+    private readonly Dictionary<string, string> _craftPlansForShots = new(StringComparer.Ordinal);
+
     /// <summary>Whether a type floats (the data's property among its true properties).</summary>
     private bool Floats(string typeId) =>
         _look?.Afloat is { } afloat && _host is { } host && host.Types.Contains(typeId) && host.Types.TrueProperties(typeId).Contains(afloat.Property);
@@ -44,6 +47,25 @@ public partial class WorldPresenter
 
     /// <summary>The type of the craft an inhabitant rides now, or null.</summary>
     private string? RiddenType(string inhabitantId) => _riding.TryGetValue(inhabitantId, out var ride) ? ride.TypeId : null;
+
+    /// <summary>
+    /// A1394 part 6c: the drawing of a craft from its building plan (a finished invention; in photo mode the moment's plan),
+    /// or null when the type was not built from a plan.
+    /// </summary>
+    private (Node3D Node, double Scale)? CraftDrawing(string typeId)
+    {
+        if (_inventionsView is not { } view || _host is not { } host)
+        {
+            return null;
+        }
+
+        var plan = InventionLooks.PlanFor(host.Inventions.Builds, typeId)
+            ?? (_craftPlansForShots.TryGetValue(typeId, out var shot) ? (shot, int.MaxValue) : null);
+        return plan is { } p ? view.Drawing(p.PlanJson, p.Step) : null;
+    }
+
+    /// <summary>Photo mode only (A1394 part 6c): a type is drawn from this building plan under its rider, as an invented craft.</summary>
+    public void CraftPlanForShots(string typeId, string planJson) => _craftPlansForShots[typeId] = planJson;
 
     /// <summary>Photo mode only (A3141): a type is drawn with the look of another (the moment's craft borrows a log's).</summary>
     public void LookLike(string typeId, string lookType)

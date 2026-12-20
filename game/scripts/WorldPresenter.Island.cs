@@ -1047,18 +1047,20 @@ public partial class WorldPresenter
         // A world without a building plan (most of the time) costs nothing here.
         IReadOnlyList<Simulation.Objects.WorldObject> objects = snapshot.Objects;
         var builds = _host.Inventions.Builds.Where(b => b.PlanJson is not null).ToList();
+        // A3141/A1394 6c: who rides a floating thing out on the water - its rider draws it (from its plan), not the views.
+        Afloat(snapshot);
+        var ridden = Ridden();
         if (builds.Count > 0 || _inventionsView?.Drawn > 0)
         {
-            _inventionsView?.Refresh(InventionLooks.Shown(builds, snapshot.Objects));
+            _inventionsView?.Refresh(InventionLooks.Shown(builds, ridden.Count == 0 ? snapshot.Objects : snapshot.Objects.Where(o => !ridden.Contains(o.Id))));
             var planned = InventionLooks.DrawnTypes(builds);
             objects = planned.Count == 0 ? snapshot.Objects : [.. snapshot.Objects.Where(o => !planned.Contains(o.TypeId))];
         }
 
         // A1785 (B2823): a carried thing is drawn in its carrier's hands, not where the core keeps it (at the feet);
         // A3141: a ridden craft out on the water under its rider (see Ridden).
-        Afloat(snapshot);
         var carried = snapshot.Inhabitants.Select(i => i.Held).OfType<string>().ToHashSet(StringComparer.Ordinal);
-        carried.UnionWith(Ridden());
+        carried.UnionWith(ridden);
         if (carried.Count > 0)
         {
             objects = [.. objects.Where(o => !carried.Contains(o.Id))];
@@ -1135,6 +1137,7 @@ public partial class WorldPresenter
             var figure = FigureView.Create(inhabitant, spec, _figureShared!, (x, z) => (float)RiderGround(id, x, z), () => _seats ?? []);
             // A1785: the carried thing has the shape and size the object view gives its type.
             figure.ShapeOf = type => _objectsView is { } view && view.LayerOf(view.Looks.For(type).VisualId) is { } layer ? (layer.Mesh, layer.Material, view.Looks.For(type).SizeM) : null;
+            figure.CraftOf = CraftDrawing;
             figure.SetFrozen(_freeze.Frozen);
             _islandFigures[inhabitant.Id] = figure;
             _rebuild.Built(inhabitant.Id, inhabitant.Appearance);

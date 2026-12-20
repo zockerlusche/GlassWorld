@@ -112,6 +112,82 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("look_as")]
         public string? LookAs { get; set; } = default!;
 
+        /// <summary>
+        /// voyage (A1394 part 6c): the photo's craft is drawn from these building-plan parts under its rider, as an invented craft is in the game (wins over look_as). Same fields as a building plan part of job-status.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("craft_plan")]
+        public System.Collections.Generic.ICollection<MomentCraftPart>? CraftPlan { get; set; } = default!;
+
+    }
+
+    /// <summary>
+    /// A part of the photo craft's building plan (as job-status BuildPart).
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class MomentCraftPart
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("shape")]
+        public string Shape { get; set; } = default!;
+
+        /// <summary>
+        /// Size of the part in metres.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("size_m")]
+        public MomentCraftSize SizeM { get; set; } = new MomentCraftSize();
+
+        /// <summary>
+        /// Centre relative to the object origin, metres.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("position_m")]
+        public MomentCraftPoint PositionM { get; set; } = new MomentCraftPoint();
+
+        [System.Text.Json.Serialization.JsonPropertyName("rotation_y_deg")]
+        public double RotationYDeg { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("material")]
+        public string Material { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("color")]
+        public string Color { get; set; } = default!;
+
+        /// <summary>
+        /// Building step that adds the part (1-based).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("step")]
+        public int Step { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class MomentCraftSize
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("x")]
+        public double X { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("y")]
+        public double Y { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("z")]
+        public double Z { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class MomentCraftPoint
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("x")]
+        public double X { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("y")]
+        public double Y { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("z")]
+        public double Z { get; set; } = default!;
+
     }
 
     /// <summary>
