@@ -333,6 +333,7 @@
     "grow_s": 3
   },
   "inside_shelter_m": 3.0,
+  "rest_light": { "radius_m": 1.1, "color": "#ffe4ad", "strength": 0.5, "min_share": 0.3, "fade_out_s": 8.0, "centre_bones": ["DEF-hips", "DEF-head"] },
   "cradle_rest": {
     "action": "sleep",
     "bed_m": 0.14,

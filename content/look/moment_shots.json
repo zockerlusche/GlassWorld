@@ -116,6 +116,16 @@
       "yaw_deg": 25,
       "wait_s": 3,
       "hour": 6
+    },
+    {
+      "id": "dying",
+      "subject": "dying",
+      "distance_m": 5,
+      "pitch_deg": 35,
+      "yaw_deg": 30,
+      "wait_s": 3,
+      "hour": 23,
+      "within_s": 400
     }
   ]
 }

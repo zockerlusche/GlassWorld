@@ -10,6 +10,44 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import common_schema
 
+type CentreBone = Annotated[str, Field(..., max_length=64, min_length=1)]
+
+
+class FigureRestLight(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    radius_m: float = Field(
+        ..., description='Radius of the light on the ground (metres).', gt=0.0, le=5.0
+    )
+    color: str = Field(
+        ..., description='Colour of the light as #rrggbb.', pattern='^#[0-9a-f]{6}$'
+    )
+    strength: float = Field(
+        ...,
+        description='How strong (opaque) it is at its fullest, 0..1.',
+        gt=0.0,
+        le=1.0,
+    )
+    min_share: float = Field(
+        ...,
+        description='The least share of its strength while the one lives (the will to live near 0).',
+        ge=0.0,
+        le=1.0,
+    )
+    fade_out_s: float = Field(
+        ...,
+        description='Real seconds it takes to fade out after the death.',
+        gt=0.0,
+        le=60.0,
+    )
+    centre_bones: list[CentreBone] = Field(
+        ...,
+        description='Bones of the figure whose middle the light lies under (a lying body reaches away from its place).',
+        max_length=4,
+        min_length=1,
+    )
+
 
 class FigureBlanket(BaseModel):
     model_config = ConfigDict(
@@ -896,6 +934,10 @@ class LookFigures(BaseModel):
         description='A1394 part 5 (A3158, B2466 12+, GWTL #53117): one who retreated before a birth (event retreated) and is this near a shelter is inside it - not drawn; the camera stays outside. Omitted = always drawn.',
         gt=0.0,
         le=20.0,
+    )
+    rest_light: FigureRestLight | None = Field(
+        None,
+        description='A1394 part 4 (B9 R28, A3159, B2466): a soft warm light on the ground under one who is fading and lies asleep; it grows weaker as the will to live sinks, and after the death it fades out while the figure stays lying. Omitted = none.',
     )
     cradle_rest: FigureCradleRest | None = Field(
         None,

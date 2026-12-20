@@ -97,6 +97,32 @@ public partial class FigureView : Node3D
 
     /// <summary>Whether the figure lies now (asleep): it shows no speech, thought or thinking (D1112 #8).</summary>
     public bool Lying => _lying;
+
+    /// <summary>
+    /// A1394 part 4: the middle of the given bones in the world (a lying body reaches away from the figure's place); the
+    /// figure's place when none of them is found.
+    /// </summary>
+    public Vector3 Centre(IEnumerable<string> bones)
+    {
+        ArgumentNullException.ThrowIfNull(bones);
+        if (_skeleton is not { } skeleton || !IsInstanceValid(skeleton))
+        {
+            return GlobalPosition;
+        }
+
+        var (sum, count) = (Vector3.Zero, 0);
+        foreach (var bone in bones)
+        {
+            var index = skeleton.FindBone(bone);
+            if (index >= 0)
+            {
+                sum += skeleton.ToGlobal(skeleton.GetBoneGlobalPose(index).Origin);
+                count++;
+            }
+        }
+
+        return count > 0 ? sum / count : GlobalPosition;
+    }
     private double _lieSeconds;
     private FigureClip _lieClip;
     private LieClip? _lieStage;
@@ -113,6 +139,7 @@ public partial class FigureView : Node3D
     private readonly AnimationNodeAnimation[] _act = new AnimationNodeAnimation[2];
     private readonly Label3D[] _dots = new Label3D[ThinkingDots.Count];
     private Node3D _body = null!;
+    private Skeleton3D? _skeleton; // A1394 part 4: where a lying body is
     private MeshInstance3D? _carried;
     private string? _carriedType;
     private Node3D? _ridden;
@@ -224,6 +251,7 @@ public partial class FigureView : Node3D
         view._knees.Watch(figures.Lying.BodyPoints.Select(p => p.Bone));
         var skeleton = figure.Root.FindChildren("*", "Skeleton3D", true, false).OfType<Skeleton3D>().Single();
         skeleton.AddChild(view._knees);
+        view._skeleton = skeleton;
 
         // Eating and drinking as arm gestures over the clip (D958 D2), after the clip and the knees.
         view._gestures = new GestureLayer(skeleton, view, spec.Scale);
