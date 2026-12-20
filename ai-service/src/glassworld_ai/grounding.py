@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
@@ -104,38 +105,115 @@ def known_words(
     return words
 
 
+@dataclass(frozen=True)
+class WordRules:
+    """A3140 (D4544): how a newer prompt version's noun check reads a sentence - prompt data
+    [settings.grounding], word lists in content/language/general_words.json.
+
+    verbal_nouns: a verb used as a noun after 'zum', 'beim' ... ('nicht zum Trinken', 'etwas zum
+    Sammeln') names no thing - unless the word is the name of a thing of this world ('zum
+    Brunnen' is still judged). compounds = "edges": a known word makes a compound known only as
+    its first or last part ('Stein' for 'Steinaxt' and 'Feuerstein'), never from inside it, and
+    only when the other part has at least compound_rest letters, a word of its own ('lach' from
+    'Lachen' makes neither 'Flachs' nor 'flach' known)."""
+
+    after: frozenset[str] = frozenset()
+    endings: tuple[str, ...] = ()
+    things: frozenset[str] = frozenset()
+    edges: bool = False
+    rest: int = 0
+
+    def verbal(self, before: str | None, word: str) -> bool:
+        return (
+            before is not None
+            and before.lower() in self.after
+            and word.lower().endswith(self.endings)
+            and stem(word) not in self.things
+        )
+
+
+def word_rules(
+    settings: dict[str, Any], texts: TextCatalog | None, locale: str
+) -> WordRules | None:
+    """The reading rules a prompt version switches on; None for a version without them (every
+    released version before A3140 reads as it was measured)."""
+    raw: object = settings.get("grounding", {})
+    table = cast(dict[str, Any], raw) if isinstance(raw, dict) else {}
+    rule = (
+        texts.verbal_rules.get(locale)
+        if table.get("verbal_nouns") is True and texts is not None
+        else None
+    )
+    edges = table.get("compounds") == "edges"
+    rest = int(table.get("compound_rest", 0))
+    if rule is None and not edges:
+        return None
+    if rule is None:
+        return WordRules(edges=edges, rest=rest)
+    after, endings = rule
+    return WordRules(
+        frozenset(w.lower() for w in after),
+        tuple(e.lower() for e in endings),
+        frozenset(world_things(texts, locale)),
+        edges,
+        rest,
+    )
+
+
 def unknown_nouns(
     text: str,
     words: set[str],
     heads: bool = False,
     only: set[str] | None = None,
     nouns: NounList | None = None,
+    rules: WordRules | None = None,
 ) -> list[str]:
     """Capitalised words inside a sentence that name nothing the inhabitant may name. With
     `heads` a word counts as known only as itself, as a compound containing a known word, or as
     the head of a known compound ('Stein' for 'Feuerstein') - never as its first part ('Feuer'
     for 'Feuerstein', W1937). With `nouns` (English, A1818): every word the noun list knows is
-    judged, wherever it stands, by its base form ('baskets' as 'basket')."""
+    judged, wherever it stands, by its base form ('baskets' as 'basket'). `rules`: A3140."""
     found: list[str] = []
     start = True
+    before: str | None = None
+    edges = rules.rest if rules is not None and rules.edges else None
     for match in re.finditer(r"\S+", text):
         token = match.group(0)
         for word in _WORD.findall(token):
             noun = nouns.is_noun(word) if nouns is not None else not start and word[:1].isupper()
+            if noun and rules is not None and rules.verbal(before, word):
+                noun = False
             judged = nouns.base(word) if nouns is not None else word
-            if noun and (only is None or stem(judged) in only) and not _known(judged, words, heads):
+            if (
+                noun
+                and (only is None or stem(judged) in only)
+                and not _known(judged, words, heads, edges)
+            ):
                 found.append(word)
             start = False
+            before = word
         if _SENTENCE_END.search(token):
             start = True
+            before = None
     return found
 
 
-def _known(word: str, words: set[str], heads: bool = False) -> bool:
+def _known(word: str, words: set[str], heads: bool = False, edges: int | None = None) -> bool:
+    """`edges` (A3140): a known word counts only at the start or end of a compound whose other
+    part has at least that many letters; None keeps the measured rule (anywhere inside)."""
     own = stem(word)
     if heads:
         return any(
-            own == w or (len(w) >= 4 and w in own) or (len(own) >= 4 and w.endswith(own))
+            own == w
+            or (
+                len(w) >= 4
+                and (
+                    (len(own) - len(w) >= edges and (own.startswith(w) or own.endswith(w)))
+                    if edges is not None
+                    else w in own
+                )
+            )
+            or (len(own) >= 4 and w.endswith(own))
             for w in words
         )
     return any(own == w or (len(w) >= 4 and (w in own or own in w)) for w in words)
@@ -226,13 +304,17 @@ def general_words(settings: dict[str, Any], locale: str, texts: TextCatalog | No
     grounding.general_words_shared gets the shared list (content/language/general_words.json)
     before its own words, and - for a language judged by a noun list - the base form the check
     compares each word by ('does' is judged as 'doe'), derived here instead of listed. A prompt
-    without the flag keeps exactly its own list (released versions behave as before)."""
+    without the flag keeps exactly its own list (released versions behave as before). A3140:
+    with grounding.abstract_words also the shared directions and abstract words."""
     own = settings_words(settings, "general_words", locale)
     raw: object = settings.get("grounding", {})
     table = cast(dict[str, Any], raw) if isinstance(raw, dict) else {}
     if table.get("general_words_shared") is not True:
         return own
     shared = list(texts.shared_words.get(locale, ())) if texts is not None else []
+    if table.get("abstract_words") is True and texts is not None:
+        # A3140: directions and abstract words - no things (a test keeps it so).
+        shared += list(texts.abstract_words.get(locale, ()))
     words = list(dict.fromkeys([*shared, *own]))
     nouns = noun_list(texts, locale)
     if nouns is not None:

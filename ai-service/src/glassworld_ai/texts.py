@@ -45,6 +45,11 @@ class TextCatalog:
     noun_lists: dict[str, NounList] = field(default_factory=lambda: {})
     # A2842: the shared general words per language (content/language/general_words.json).
     shared_words: dict[str, tuple[str, ...]] = field(default_factory=lambda: {})
+    # A3140: directions and abstract words (no things) and the verbs-as-nouns rule per language.
+    abstract_words: dict[str, tuple[str, ...]] = field(default_factory=lambda: {})
+    verbal_rules: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = field(
+        default_factory=lambda: {}
+    )
 
     @classmethod
     def load(cls, i18n_dir: Path) -> TextCatalog:
@@ -60,11 +65,20 @@ class TextCatalog:
                 {str(k): str(v) for k, v in dict(data.get("irregular_plurals", {})).items()},
             )
         shared: dict[str, tuple[str, ...]] = {}
+        abstract: dict[str, tuple[str, ...]] = {}
+        verbal: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {}
         general = i18n_dir.parent / "language" / "general_words.json"
         if general.exists():
             data = json.loads(general.read_text(encoding="utf-8"))
             shared = {lang: tuple(str(w) for w in data.get(lang, [])) for lang in ("de", "en")}
-        return cls(texts, lists, shared)
+            more = dict(data.get("abstract", {}))
+            abstract = {lang: tuple(str(w) for w in more.get(lang, [])) for lang in ("de", "en")}
+            for lang, rule in dict(data.get("verbal_nouns", {})).items():
+                verbal[str(lang)] = (
+                    tuple(str(w) for w in rule["after"]),
+                    tuple(str(e) for e in rule["endings"]),
+                )
+        return cls(texts, lists, shared, abstract, verbal)
 
     def nouns(self, locale: str) -> NounList | None:
         """The noun list of a language without capitalised nouns, None for German (capitals)."""
