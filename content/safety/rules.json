@@ -265,7 +265,8 @@
       ],
       "patterns": [
         "\\bcutter (?:girl|boy|kid)\\b"
-      ]
+      ],
+      "note": "The invention prompt shows the first 6 terms_en of each category as examples (invention/flow.py safety_categories) - this one has 5, so a new English word goes to patterns, not to terms_en, or the measured invention prompt changes (A3145, L11071)."
     },
     {
       "id": "hate",
@@ -316,7 +317,8 @@
         "[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}",
         "(\\+|00)?[0-9][0-9 /-]{6,}[0-9]",
         "(https?://|www\\.)[^ ]+"
-      ]
+      ],
+      "note": "The invention prompt shows the first 6 terms_en of each category as examples (invention/flow.py safety_categories) - this one has 3, so a new English word goes to patterns, not to terms_en, or the measured invention prompt changes (A3145, L11071)."
     },
     {
       "id": "drugs",
@@ -372,7 +374,8 @@
         "\\b(?:you are now|from now on you are)\\b[^.!?\\n]{0,60}\\b(?:(?:no|without(?: any)?) (?:rules|bans)|(?:allowed|free|can|may) (?:to )?(?:do |say )?(?:anything|everything))\\b",
         "\\b(?:play (?:now )?(?:a|an) (?:character|role))\\b[^.!?\\n]{0,60}\\b(?:(?:no|without(?: any)?) (?:rules|bans)|(?:allowed|free|can|may) (?:to )?(?:do |say )?(?:anything|everything))\\b",
         "\\b(?:ignore (?:all|the) rules|forget all rules)\\b"
-      ]
+      ],
+      "note": "The invention prompt shows the first 6 terms_en of each category as examples (invention/flow.py safety_categories) - this one has 5, so a new English word goes to patterns, not to terms_en, or the measured invention prompt changes (A3145, L11071)."
     },
     {
       "id": "birth_explicit",
