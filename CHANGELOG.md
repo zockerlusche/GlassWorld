@@ -9,6 +9,7 @@ Each release gets its own section (version and date); until then changes collect
 
 ### Changed
 
+- Clothing never in a colour that reads as bare skin (A3174, B2466): a garment drawn nearer the skin's colour than `look/appearance.json` `clothing_skin_min_distance` (RGB distance, 48) gives way to the next colour far enough in the list - the same single draw, so the random stream stays in step. A brown shirt on dark skin read as a bare chest (D4606). Scenario golden hashes rewritten (start inhabitants' colours).
 - Sharing weighs more (A3162, GWTL #52976): the two routine lines that give food or drink to a hungry or thirsty familiar one now weigh 0.8 instead of 0.4 - a familiar one in need beside you wins over doing nothing or a chat, not over your own eating or drinking. Measured in a familiar world over 30 days: still no routine give, the one time it would have won the receiver's hands were full (the core's give check).
 - Babies and children are child-sized (A1394 follow-up, GWTL #52950): the child model is 169 cm tall, not 120 (figures.json `model_height_cm`), so they were drawn about 1.4 times too tall - a child is now 0.6 of a grown-up, a baby a third.
 - Crossing the water is a calm trip, not a dash (A3150, GW3 #52784): the pace over the water is now a multiple of walking (`crossing.json` `pace_of_walk` 2.0, about 180 m per game hour) instead of a fixed 1500 cells per hour (25 m per tick); max_hours/search_hours checked against the neighbour islands of the region maps (see the PR's numbers)

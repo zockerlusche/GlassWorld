@@ -254,6 +254,12 @@ class LookAppearance(BaseModel):
     hair_colors: list[HairColor] = Field(
         ..., description='Hair colours.', max_length=64, min_length=1
     )
+    clothing_skin_min_distance: float | None = Field(
+        None,
+        description="A3174 (B2466 12+, GWTL #53111): the least distance (RGB, 0..441) between a garment's colour and the skin's, so a shirt never reads as bare skin. A drawn colour too near the skin gives way to the next far enough in the list (the same draw - the random stream stays in step). Omitted = any colour.",
+        ge=0.0,
+        le=441.0,
+    )
     clothing_colors: list[ClothingColor] = Field(
         ..., description='Clothing colours.', max_length=64, min_length=1
     )
