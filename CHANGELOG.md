@@ -7,6 +7,10 @@ Each release gets its own section (version and date); until then changes collect
 
 ## [Unreleased]
 
+### Removed
+
+- The AI service's own dream job (A3142, A3139 finding #52382): since A1584 dreams come from the night's look back (review/night) and nothing sends a dream job any more - dream.py, its handlers, the prompt dream/tell, its config and call log are gone; a dream job is answered 'not supported by this service version'. The contract keeps the kind for saves for now.
+
 ### Added
 
 - Coming along over the water (A1393 PR2c, B9 R23, GWTL #52367): who chose the crossing sets out only after a short wait at the shore (`board_wait_minutes`), and whoever chooses the crossing on the same craft meanwhile comes along - its own choice, no new prompt. Seats come from the data (`seats`). A child (`only_with_family`) crosses only with a parent or a sibling aboard; a parent takes its baby or toddler within reach along (`carried_stages`, `board_reach_m`), sets out not when there is no seat for them (`no_room`) and never leaves one out of reach with nobody near to look after it (`child_unattended`, `minder_reach_m`). A craft away on the water is `craft_away`. Aboard nobody asks the decider. A check entry `CrossingSystem.TrySetOut` lets the photo mode show a crossing under the core's rule. Passengers are hashed and saved with the voyage; goldens unchanged. The routine may now cross on its own (GWTL #52394: before, the weight kept it below doing nothing): `sail` in `content/behaviour/utility.json` weighs 0.35 by curiosity and courage and fades once its fun is had - in ten days with eight inhabitants a few voyages on two days, two came along.

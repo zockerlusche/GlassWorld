@@ -2,7 +2,7 @@
 
 The core reports the world's phase (POST /phase). By day only kinds marked "any" run (questions,
 inventions, build plans, processes) as soon as the language model is free. In the computing night
-also the "night" kinds run (memory, dreams, chronicle, image, sound) within the night budget; what
+also the "night" kinds run (memory, review, chronicle, image, sound) within the night budget; what
 does not finish becomes "deferred" and runs in the next night. On the comfort tier "night" kinds
 may run any time (B7 R5). Before a job starts, the residency makes its model resident (it unloads
 others first, never two big models above the budget). All values are data

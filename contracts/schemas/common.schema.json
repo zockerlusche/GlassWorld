@@ -639,7 +639,7 @@
       }
     },
     "JobKind": {
-      "description": "What a generation job produces (B7 R1). Payload and result carry the part of the same name; a kind without a payload definition is not supported yet.",
+      "description": "What a generation job produces (B7 R1). Payload and result carry the part of the same name; a kind without a payload definition is not supported yet. 'dream' is no longer sent since A1584 (A3142): the dream of the night comes from the look back (review result, night item field dream); the AI service answers a dream job 'not supported'. The kind stays for saves that still hold such a job.",
       "type": "string",
       "enum": [
         "question",
