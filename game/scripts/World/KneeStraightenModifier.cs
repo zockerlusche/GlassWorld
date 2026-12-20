@@ -60,6 +60,14 @@ public partial class KneeStraightenModifier : SkeletonModifier3D
     /// <inheritdoc/>
     public override void _ProcessModificationWithDelta(double delta)
     {
+        var begun = FrameProbe.Begin();
+        ModificationWork(delta);
+        FrameProbe.End(FrameProbe.Section.Modifiers, begun);
+    }
+
+    /// <summary>A3144: the work of <see cref="_ProcessModificationWithDelta"/>, timed in the benchmark's profile (<see cref="FrameProbe"/>).</summary>
+    private void ModificationWork(double delta)
+    {
         var skeleton = GetSkeleton();
         if (skeleton is null)
         {

@@ -157,6 +157,9 @@ public sealed class ContentSet
     /// <summary>A1393 PR4 (B9 R21): founding and joining settlements (content/world/settlements.json), or null.</summary>
     public SettlementSettings? Settlements { get; init; }
 
+    /// <summary>A3146: what a held container can do (content/world/containers.json), or null.</summary>
+    public ContainerSettings? Containers { get; init; }
+
     /// <summary>Rain, drying and sun on the body (B5-11, D1084); null = only the air is felt.</summary>
     public BodySettings? Body { get; init; }
 
@@ -413,6 +416,7 @@ public sealed class ContentSet
             Pain = LoadPain(contentDirectory, vocabularies),
             Crossing = LoadCrossing(contentDirectory, vocabularies),
             Settlements = LoadSettlements(contentDirectory, vocabularies),
+            Containers = LoadContainers(contentDirectory, objects, vocabularies),
             Digging = LoadDigging(contentDirectory, objects, vocabularies, worldGen.Presets.Values.SelectMany(p => p.Underground.SoilRules.Select(r => r.Soil).Append(p.Underground.FallbackSoil)).ToHashSet(StringComparer.Ordinal)),
             Durability = File.Exists(Path.Combine(contentDirectory, "durability", "settings.json"))
                 ? ContractSerializer.Deserialize<DurabilitySettings>(File.ReadAllText(Path.Combine(contentDirectory, "durability", "settings.json")))
@@ -1578,6 +1582,34 @@ public sealed class ContentSet
             || actions.Single(e => e.Id == data.JoinAction).Target != VocabularyEntryTarget.Inhabitant)
         {
             throw new InvalidDataException($"Settlements: '{data.FoundAction}' takes no target (where one stands), '{data.JoinAction}' an inhabitant (a member).");
+        }
+
+        return data;
+    }
+
+    /// <summary>
+    /// A3146: the container data, checked against the vocabulary and the catalog (every source named once); null without the file.
+    /// </summary>
+    private static ContainerSettings? LoadContainers(string contentDirectory, ObjectCatalog catalog, Dictionary<VocabularyKind, Vocabulary> vocabularies)
+    {
+        var path = Path.Combine(contentDirectory, "world", "containers.json");
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var data = ContractSerializer.Deserialize<ContainerSettings>(File.ReadAllText(path));
+        var properties = Ids(vocabularies, VocabularyKind.Property);
+        var unknown = new[] { data.Property, data.Scoop.NeedsProperty }.Where(p => !properties.Contains(p))
+            .Concat(data.Scoop.Portions.SelectMany(p => new[] { p.Source, p.Portion }).Where(t => !catalog.Contains(t))).ToList();
+        if (unknown.Count > 0)
+        {
+            throw new InvalidDataException($"Containers name what the vocabulary or the catalog does not have [{string.Join(", ", unknown)}].");
+        }
+
+        if (data.Scoop.Portions.Select(p => p.Source).Distinct(StringComparer.Ordinal).Count() != data.Scoop.Portions.Count)
+        {
+            throw new InvalidDataException("Containers: every source gives one kind of portion (a source is named once).");
         }
 
         return data;

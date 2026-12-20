@@ -71,6 +71,14 @@ public partial class AmbientFaunaView : Node3D
     /// <inheritdoc/>
     public override void _Process(double delta)
     {
+        var begun = FrameProbe.Begin();
+        FrameWork(delta);
+        FrameProbe.End(FrameProbe.Section.Fauna, begun);
+    }
+
+    /// <summary>A3144: one frame's work, timed as a whole in the benchmark's profile (<see cref="FrameProbe"/>).</summary>
+    private void FrameWork(double delta)
+    {
         if (!Frozen)
         {
             _seconds += delta;
