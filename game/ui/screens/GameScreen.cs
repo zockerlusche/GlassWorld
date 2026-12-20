@@ -724,7 +724,7 @@ public partial class GameScreen : CanvasLayer
 
                 if (_zones && _log is not null && hint.TextKey != ScreenModel.KnockHint && hint.Group != "no_answer")
                 {
-                    _log.AddHint(hint.LookAt, help ? LogModel.HelpHint : LogModel.QuestionHint, hint.TextKey, hint.Args, _presenter.Host?.World.Tick ?? 0, hint.LookAt);
+                    _log.AddHint(hint.LookAt, ScreenModel.LogCategory(hint), hint.TextKey, hint.Args, _presenter.Host?.World.Tick ?? 0, hint.LookAt);
                 }
             }
 

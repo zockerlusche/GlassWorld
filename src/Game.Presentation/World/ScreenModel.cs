@@ -166,6 +166,21 @@ public static class ScreenModel
         }
     }
 
+    /// <summary>
+    /// The log category of a hint from <see cref="Hints"/> (A1684): a call for help is help, the calm hint of a refused
+    /// text a note - it stands where the player's line was (A3137, GWTL #52620, GW3 #52647) - and every other a question.
+    /// </summary>
+    public static string LogCategory(ToastMessage hint)
+    {
+        ArgumentNullException.ThrowIfNull(hint);
+        return hint.Group switch
+        {
+            "help" => LogModel.HelpHint,
+            "text_refused" => LogModel.NoteHint,
+            _ => LogModel.QuestionHint,
+        };
+    }
+
     /// <summary>The figure nearest to a click within the pick radius, or null (screen positions in logical px).</summary>
     public static string? Pick(IEnumerable<(string Id, double X, double Y)> figures, double clickX, double clickY, double radius)
     {
