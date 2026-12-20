@@ -1,3 +1,4 @@
+using GlassWorld.Contracts;
 using GlassWorld.Presentation.Ui;
 
 namespace GlassWorld.Presentation.Tests;
@@ -101,5 +102,50 @@ public sealed class PlayerNameCheckTests
         var old = PlayerSettings.Parse("{\"version\":1,\"player_name\":\"Marcel\"}", Limits);
         Assert.Equal("Marcel", old.PlayerName);
         Assert.Null(PlayerNameCheck.Shown(old));
+    }
+
+    [Fact]
+    public void ARefusalTheWindowDoesNotShowGetsOneCalmHint()
+    {
+        // A3155 (GW3 #52833): the check at a world's start refuses while the settings window is closed.
+        var hint = PlayerNameCheck.Hint(false, windowShowsIt: false);
+        Assert.NotNull(hint);
+        Assert.Equal(PlayerNameCheck.RefusedHintKey, hint.TextKey);
+        Assert.Equal(PlayerNameCheck.HintGroup, hint.Group);
+        Assert.Empty(hint.Args);
+
+        Assert.Null(PlayerNameCheck.Hint(false, windowShowsIt: true)); // the window has its own line
+        Assert.Null(PlayerNameCheck.Hint(true, windowShowsIt: false));
+        Assert.Null(PlayerNameCheck.Hint(null, windowShowsIt: false)); // no verdict: the name just waits
+
+        // Once per name: the refusal drops it, so nothing is left to check and refuse again.
+        var refused = PlayerNameCheck.Judged(new PlayerSettings { PlayerName = "Bad" }, "Bad", false);
+        Assert.False(PlayerNameCheck.Needed(refused));
+    }
+
+    [Fact]
+    public void TheSecondTryWaitsForTheLanguageAiToBeReady()
+    {
+        static SelfCheck With(AiCheckAi ai, AiCheckState state) => new()
+        {
+            ContractVersion = ContractInfo.Version,
+            Checks = [new AiCheck { Ai = ai, State = state, Reason = "x", MessageKey = "m" }],
+        };
+
+        Assert.True(PlayerNameCheck.LanguageReady(With(AiCheckAi.Language, AiCheckState.Ok)));
+        Assert.False(PlayerNameCheck.LanguageReady(With(AiCheckAi.Language, AiCheckState.Preparing)));
+        Assert.False(PlayerNameCheck.LanguageReady(With(AiCheckAi.Language, AiCheckState.Problem)));
+        Assert.False(PlayerNameCheck.LanguageReady(With(AiCheckAi.Image, AiCheckState.Ok)));
+        Assert.False(PlayerNameCheck.LanguageReady(null));
+    }
+
+    [Fact]
+    public void TheHintHasItsTextInBothLanguages()
+    {
+        foreach (var language in new[] { "de", "en" })
+        {
+            var catalogue = File.ReadAllText(Path.Combine(TestPaths.Root, "content", "i18n", language + ".json"));
+            Assert.Contains("\"" + PlayerNameCheck.RefusedHintKey + "\"", catalogue, StringComparison.Ordinal);
+        }
     }
 }

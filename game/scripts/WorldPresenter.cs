@@ -81,16 +81,24 @@ public partial class WorldPresenter : Node3D
             return null;
         }
 
-        var answer = await port.CheckAsync(new Contracts.TextCheckRequest
+        try
         {
-            ContractVersion = Contracts.ContractInfo.Version,
-            RequestId = System.Guid.NewGuid().ToString(),
-            DeadlineMs = _textCheckDeadlineMs,
-            Locale = locale,
-            Kind = Contracts.TextCheckRequestKind.Player_name,
-            Text = name,
-        });
-        return answer.Response?.Allowed;
+            var answer = await port.CheckAsync(new Contracts.TextCheckRequest
+            {
+                ContractVersion = Contracts.ContractInfo.Version,
+                RequestId = System.Guid.NewGuid().ToString(),
+                DeadlineMs = _textCheckDeadlineMs,
+                Locale = locale,
+                Kind = Contracts.TextCheckRequestKind.Player_name,
+                Text = name,
+            });
+            return answer.Response?.Allowed;
+        }
+        catch (ObjectDisposedException)
+        {
+            // A3155 (GW3 #52833): the world ended during the check and _ExitTree disposed the port - no verdict.
+            return null;
+        }
     }
 
     /// <summary>The running simulation (null until <see cref="Start"/>).</summary>

@@ -4047,6 +4047,10 @@
       "text": "The report could not be created just now. Try again in a moment."
     },
     {
+      "key": "msg.hint.player_name_refused",
+      "text": "Your name does not fit this world. You can choose another one in the settings."
+    },
+    {
       "key": "msg.hint.selfcheck",
       "text": "An AI needs you. The settings say under \"AI\" what to do."
     },
