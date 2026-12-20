@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Collection
 from dataclasses import dataclass, replace
 from string import Template
 from typing import Any, cast
@@ -72,6 +73,7 @@ from glassworld_ai.words import (
     quote,
     subject_name,
     unsure,
+    worth_saying,
 )
 from glassworld_contracts import GenerationJob
 
@@ -277,8 +279,12 @@ def calling_name_problem(name: str, guard: TextGuard) -> str | None:
 
 
 def build_values(
-    job: GenerationJob, template: PromptTemplate, texts: TextCatalog | None = None
+    job: GenerationJob,
+    template: PromptTemplate,
+    texts: TextCatalog | None = None,
+    quiet: Collection[str] = (),
 ) -> dict[str, str]:
+    """`quiet` (A3149): the properties whose negative belief the knowledge list leaves out."""
     payload = review_payload(job)
     settings = template.settings
     locale = plain_id(job.display_locale)
@@ -316,7 +322,7 @@ def build_values(
         events.append(f"- {when}{humanize(plain_id(event.kind))}{about}{came}{heard}{mark}")
     keys = known(job, texts, settings)
     beliefs: dict[str, list[str]] = {}
-    for entry in payload.knowledge:
+    for entry in worth_saying(payload.knowledge, quiet):  # A3149
         pair = {"kind": plain_id(entry.subject.kind), "id": plain_id(entry.subject.id)}
         key = next(k for k, s in keys.items() if s == pair)
         word = "is" if entry.value else "is not"
@@ -741,13 +747,17 @@ class OllamaReviews:
         guard: TextGuard,
         moods: list[str],
         texts: TextCatalog | None = None,
+        quiet: frozenset[str] = frozenset(),
     ) -> None:
         self._client, self._queue, self._template = client, queue, template
         self._settings, self._log, self._guard = settings, log, guard
         self._moods, self._texts = moods, texts
+        self._quiet = quiet  # A3149: Vocabulary.silent_when_false
 
     async def __call__(self, job: GenerationJob) -> JobOutcome:
-        rendered = self._template.render(build_values(job, self._template, self._texts))
+        rendered = self._template.render(
+            build_values(job, self._template, self._texts, self._quiet)
+        )
         settings = self._template.settings
         answer = await ask_model(
             role=ROLE,

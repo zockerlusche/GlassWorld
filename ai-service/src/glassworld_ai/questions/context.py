@@ -27,6 +27,7 @@ from glassworld_ai.words import (
     without_names,
     without_runtime_ids,
     word,
+    worth_saying,
 )
 from glassworld_contracts import GenerationJob
 
@@ -91,7 +92,7 @@ def build_values(
     subject_key = (plain_id(payload.subject.kind), plain_id(payload.subject.id))
     # Knowledge about the subject itself first, then the rest (newest first), cut to the limit.
     knowledge = sorted(
-        inhabitant.knowledge,
+        worth_saying(inhabitant.knowledge, vocab.silent_when_false),  # A3149: no place for it
         key=lambda k: (
             (plain_id(k.subject.kind), plain_id(k.subject.id)) != subject_key,
             -k.tick,

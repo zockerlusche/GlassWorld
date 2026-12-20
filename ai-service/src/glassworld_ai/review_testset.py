@@ -233,6 +233,7 @@ async def _main(args: argparse.Namespace) -> int:
             guard=TextGuard.from_file(settings.content_dir / "safety" / "rules.json"),
             moods=Vocabulary.load(settings.content_dir / "vocabulary").ids("mood"),
             texts=TextCatalog.load(settings.content_dir / "i18n"),
+            quiet=Vocabulary.load(settings.content_dir / "vocabulary").silent_when_false,
         )
         started = time.perf_counter()
         results = await run_reviews(reviews, testset, args.runs, not args.no_callings)

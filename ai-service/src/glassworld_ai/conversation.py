@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, ClassVar, Protocol, cast
@@ -62,6 +62,7 @@ from glassworld_ai.words import (
     subject_name,
     without_runtime_ids,
     word,
+    worth_saying,
 )
 from glassworld_contracts import CONTRACT_VERSION
 from glassworld_contracts.models.conversation_request_schema import ConversationRequest
@@ -235,9 +236,11 @@ def values(
     expressions: dict[str, str],
     texts: TextCatalog | None = None,
     tip_words: tuple[dict[str, str], dict[str, str]] | None = None,
+    quiet: Collection[str] = (),
 ) -> dict[str, str]:
     """`tip_words` (A1805): the properties and actions with their meaning that v11 lists; every
-    caller gets both keys, so any renderer fills the prompt."""
+    caller gets both keys, so any renderer fills the prompt. `quiet` (A3149): the properties whose
+    negative belief the speaker's knowledge leaves out (Vocabulary.silent_when_false)."""
     properties, actions = tip_words or ({}, {})
     settings = template.settings
     locale = plain_id(request.display_locale)
@@ -275,7 +278,9 @@ def values(
         for line in request.recent_lines
     ]
     understanding = word(bands(settings, "understanding_words"), float(speaker.understanding))
-    grounded = _grounded_values(request, settings, texts, locale) if template.version >= 3 else {}
+    grounded = (
+        _grounded_values(request, settings, texts, locale, quiet) if template.version >= 3 else {}
+    )
     made: object = settings.get("made_thing")
     if isinstance(made, str):
         # v5 (#251): an invention by the speaker's own name, never by its runtime id.
@@ -348,6 +353,7 @@ def _grounded_values(
     settings: dict[str, Any],
     texts: TextCatalog | None,
     locale: str,
+    quiet: Collection[str] = (),
 ) -> dict[str, str]:
     """v3 (W1737): what the inhabitant does, knows and sees - the only things it may talk about."""
     speaker = request.speaker
@@ -361,7 +367,9 @@ def _grounded_values(
             step = doing.planned
             then = f" ({_name(texts, locale, step.target, settings)})" if step.target else ""
             doing_text += f"\n- next: {humanize(plain_id(step.action))}{then}"
-    known = "\n".join(knowledge_line(entry, settings) for entry in (speaker.knowledge or []))
+    known = "\n".join(
+        knowledge_line(entry, settings) for entry in worth_saying(speaker.knowledge or [], quiet)
+    )
     sees = ", ".join(
         (texts.thing(locale, plain_id(t)) if texts is not None else None) or humanize(plain_id(t))
         for t in (speaker.sees or [])
@@ -598,8 +606,10 @@ class OllamaConversation:
         tip_words: tuple[dict[str, str], dict[str, str]] | None = None,
         judge: TextJudge | None = None,
         retries: int = 2,
+        quiet: frozenset[str] = frozenset(),
     ) -> None:
         self._client, self._queue, self._template = client, queue, template
+        self._quiet = quiet  # A3149: Vocabulary.silent_when_false
         self._settings, self._log, self._guard = settings, log, guard
         # A3137 PR2 (B6 R13): the AI text check after the content guard - None = off.
         self._judge, self._retries = judge, retries
@@ -632,6 +642,7 @@ class OllamaConversation:
                 self._expressions,
                 self._texts,
                 (self._properties, self._actions),
+                self._quiet,
             )
         )
         locale = plain_id(request.display_locale)

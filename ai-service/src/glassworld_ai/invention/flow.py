@@ -16,7 +16,7 @@ purpose/processes/properties only from the vocabulary, tech level only up to the
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol, cast
@@ -48,6 +48,7 @@ from glassworld_ai.words import (
     unsure,
     vocab_line,
     word,
+    worth_saying,
 )
 from glassworld_contracts import GenerationJob
 
@@ -290,14 +291,16 @@ def parse_guard(raw: str, schema: dict[str, Any]) -> dict[str, Any]:
 # --- prompt values ---------------------------------------------------------------------------
 
 
-def _knowledge_text(payload: Any, settings: dict[str, Any], locale: str = "en") -> str:
+def _knowledge_text(
+    payload: Any, settings: dict[str, Any], locale: str = "en", quiet: Collection[str] = ()
+) -> str:
     """v6 (A1582, R8): what the inhabitant believes about the things it sees - its own beliefs
     with where they come from, never the truth (GW1 #372). Empty without the setting."""
     if not isinstance(settings.get("source_words"), dict):
         return ""
     sources = source_words(settings)
     lines = []
-    for entry in getattr(payload.inhabitant, "knowledge", None) or []:
+    for entry in worth_saying(getattr(payload.inhabitant, "knowledge", None) or [], quiet):
         if plain_id(entry.subject.kind) != "type":
             continue
         verb = "is" if entry.value else "is not"
@@ -373,7 +376,9 @@ def inventor_values(
         "why": why,
         "character": character,
         "materials": _materials_text(payload, _material_names(job, template)),
-        "knowledge": _knowledge_text(payload, settings, plain_id(job.display_locale)),
+        "knowledge": _knowledge_text(
+            payload, settings, plain_id(job.display_locale), vocab.silent_when_false
+        ),
         "tech_level": humanize(plain_id(payload.tech_level)),
         "processes": "\n".join(
             f"- {vocab_line(vocab, 'process', p)}" for p in vocab.ids("process")
