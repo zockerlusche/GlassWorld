@@ -201,6 +201,12 @@ public sealed class Inhabitant
     public List<FruitlessTarget> Fruitless { get; } = [];
 
     /// <summary>
+    /// A1393 PR3 (B9 R24): where it came from across the water (e.g. region/2) - the group of a reached neighbour island and the
+    /// newcomers over a connection; null for the start island's people and the children born here (one origin, home).
+    /// </summary>
+    public string? Origin { get; set; }
+
+    /// <summary>
     /// Whether <paramref name="action"/> on <paramref name="targetId"/> rests at <paramref name="tick"/>; an action
     /// without a target rests only within <paramref name="samePlaceM"/> of where it began to rest
     /// (<paramref name="at"/>: where the inhabitant would do it). Resting with one target never blocks another.
@@ -435,6 +441,12 @@ public sealed class Inhabitant
             {
                 hasher.Write(r.Action).Write(r.TargetId ?? string.Empty).Write(r.Place.X).Write(r.Place.Z).Write(r.Until);
             }
+        }
+
+        // A1393 PR3: the origin only where there is one, so the start island's people keep their hashes.
+        if (Origin is { } origin)
+        {
+            hasher.Write("origin").Write(origin);
         }
 
         // A3121: fruitless targets only while there are any, so states without them keep their hashes.

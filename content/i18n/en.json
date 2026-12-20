@@ -2759,6 +2759,10 @@
       "text": "the voice"
     },
     {
+      "key": "vocab.knowledge_source.origin",
+      "text": "from home"
+    },
+    {
       "key": "vocab.knowledge_source.read",
       "text": "read"
     },

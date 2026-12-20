@@ -79,6 +79,7 @@ UNSURE = "you think so, but are no longer sure"
 # whose own [settings.source_words] lacks it. A version that has the source keeps its own words.
 SHARED_SOURCE_WORDS: dict[str, str] = {
     "voice": "a voice from outside said so",  # B6 R20, A1536: the player's tip
+    "origin": "you know it from home",  # B9 R24: what one brought from where one came from
 }
 
 

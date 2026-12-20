@@ -637,6 +637,18 @@ public sealed class CrossingSystem : IWorldSystem, IOptionalWorldState
         return new Position(v.FromX + ((v.ToX - v.FromX) * f), v.FromZ + ((v.ToZ - v.FromZ) * f));
     }
 
+    /// <summary>
+    /// A1393 PR3: the compass sector (of 16, as <see cref="FruitlessKey"/> names them: sector/k) of the way from one place towards
+    /// another - for a newcomer, the direction it came from over the water.
+    /// </summary>
+    public static int SectorTowards(Position from, Position to)
+    {
+        var dx = to.X - from.X;
+        var dz = to.Z - from.Z;
+        var length = Math.Sqrt((dx * dx) + (dz * dz));
+        return length <= 0 ? 0 : SectorOf(dx / length, dz / length);
+    }
+
     private static int SectorOf(double nx, double nz)
     {
         var best = 0;
@@ -729,6 +741,12 @@ public sealed class CrossingSystem : IWorldSystem, IOptionalWorldState
     }
 
     // The dry, walkable cell of the island's map nearest to where the way entered it (its centre, metres); null when it has none.
+    /// <summary>
+    /// A1393 PR3: the dry, walkable place of an island (the start island: below 0, else a reached neighbour) nearest to a place -
+    /// where one lands coming from there; null when the island is not reached or has no such place.
+    /// </summary>
+    public Position? LandingOn(int island, Position toward) => Landing(island, toward);
+
     private Position? Landing(int island, Position at)
     {
         WorldMap grid;

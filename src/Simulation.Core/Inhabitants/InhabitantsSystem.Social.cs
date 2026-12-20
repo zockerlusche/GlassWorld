@@ -61,6 +61,30 @@ public sealed partial class InhabitantsSystem
     }
 
     /// <summary>
+    /// A1393 PR3 (B9 R21/R24, population.json strangers): the relationship two of a different origin start with when they first
+    /// meet - low trust; null = none. The start island's people share one origin (none), so nothing changes among them.
+    /// </summary>
+    public Relation? StrangerStart { get; set; }
+
+    private void Strangers(Inhabitant a, Inhabitant b)
+    {
+        if (StrangerStart is not { } start || string.Equals(a.Origin, b.Origin, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (!a.Relationships.Knows(b.Id))
+        {
+            a.Relationships.Set(b.Id, start);
+        }
+
+        if (!b.Relationships.Knows(a.Id))
+        {
+            b.Relationships.Set(a.Id, start);
+        }
+    }
+
+    /// <summary>
     /// A1393 PR2a: a neighbour island's small group, when the island is first reached - like a start group (see MeetStartGroups):
     /// its members have not met as the world counts it, but stand to each other as the data's partners of one start group; to
     /// everybody else they are strangers (their relationships stay unset). Without start_relationships nothing is set.
@@ -117,6 +141,7 @@ public sealed partial class InhabitantsSystem
                 b.Met.Add(a.Id);
                 if (first)
                 {
+                    Strangers(a, b);
                     Report(new WorldEvent(FirstMeeting, world.Tick, a.Id, null, b.Id));
                 }
             }
