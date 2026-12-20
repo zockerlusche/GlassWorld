@@ -348,7 +348,8 @@ public partial class Main
             }
 
             _world.CoverForShots(false);
-            _world.LookFrom(west + (total / 2), z, moment.YawDeg ?? 0, Math.Max(moment.DistanceM, total * 1.6), moment.PitchDeg ?? 12);
+            // L11150: a low, near camera stood in the hill and cut the row - from above like the animal row, the whole row in view.
+            _world.LookFrom(west + (total / 2), z, moment.YawDeg ?? 0, Math.Max(moment.DistanceM, total * 2.4), moment.PitchDeg ?? 25);
             await WaitRealAsync(moment.WaitS ?? 2);
             var shown = string.Join(",", row.Select(r => $"{r.Item1.AgeStage}:{r.Item1.HairColor}"));
             taken += await MomentPictureAsync(moment, who.Sex, $"who={who.Id} sex={who.Sex} stages={shown}", taken + 1);

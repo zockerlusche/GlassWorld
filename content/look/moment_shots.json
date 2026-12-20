@@ -83,8 +83,8 @@
     {
       "id": "growing_up",
       "subject": "growing",
-      "distance_m": 7,
-      "pitch_deg": 12,
+      "distance_m": 12,
+      "pitch_deg": 25,
       "yaw_deg": 0,
       "wait_s": 2,
       "hour": 11
