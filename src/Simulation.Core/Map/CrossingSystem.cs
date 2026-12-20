@@ -136,7 +136,8 @@ public sealed class CrossingSystem : IWorldSystem, IOptionalWorldState
     /// <param name="weather">The weather now (vocabulary id), or null without weather.</param>
     /// <param name="regionSize">The preset's region map size in cells (neighbours.region_grid_cells), or null: no islands to find.</param>
     /// <param name="ticksPerHour">Game ticks per hour.</param>
-    public CrossingSystem(CrossingSettings data, WorldObjects objects, Func<string, string, bool> hasProperty, WorldMapSystem map, InhabitantsSystem inhabitants, Func<string?> weather, int? regionSize, int ticksPerHour)
+    /// <param name="walkMetresPerTick">How far one walks in a tick (gaits walk_m_per_tick): the pace over the water is a multiple of it (A3150).</param>
+    public CrossingSystem(CrossingSettings data, WorldObjects objects, Func<string, string, bool> hasProperty, WorldMapSystem map, InhabitantsSystem inhabitants, Func<string?> weather, int? regionSize, int ticksPerHour, double walkMetresPerTick)
     {
         _data = data ?? throw new ArgumentNullException(nameof(data));
         _objects = objects ?? throw new ArgumentNullException(nameof(objects));
@@ -147,7 +148,8 @@ public sealed class CrossingSystem : IWorldSystem, IOptionalWorldState
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ticksPerHour);
         _regionSize = regionSize;
         _ticksPerHour = ticksPerHour;
-        _metresPerHour = data.CellsPerHour * map.CellSizeCm / 100.0;
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(walkMetresPerTick);
+        _metresPerHour = data.PaceOfWalk * walkMetresPerTick * ticksPerHour;
     }
 
     /// <inheritdoc/>

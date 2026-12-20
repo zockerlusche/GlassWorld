@@ -881,7 +881,7 @@ public sealed class SimulationHost
         if (content.Crossing is { } crossingData && map is not null)
         {
             var regionSize = content.WorldGen.Presets.TryGetValue(map.Island.PresetId, out var crossingPreset) ? crossingPreset.Neighbours.RegionGridCells : null;
-            crossing = new Map.CrossingSystem(crossingData, objects, types.HasProperty, map, inhabitants, () => weather?.Current, regionSize, world.Calendar.Settings.TicksPerHour);
+            crossing = new Map.CrossingSystem(crossingData, objects, types.HasProperty, map, inhabitants, () => weather?.Current, regionSize, world.Calendar.Settings.TicksPerHour, content.Gaits.Data.WalkMPerTick);
             inhabitants.Reported += crossing.Observe;
             inhabitants.Aboard = crossing.Aboard;
             inhabitants.Refusal = (_, who, action, thing, at) => crossing.Refusal(who, action, thing, at);
