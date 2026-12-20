@@ -2311,6 +2311,14 @@
       "text": "Egg"
     },
     {
+      "key": "vocab.object.scooped_water",
+      "text": "Scooped water"
+    },
+    {
+      "key": "vocab.object.scooped_sea_water",
+      "text": "Scooped sea water"
+    },
+    {
       "key": "vocab.object.milk",
       "text": "Milk"
     },
@@ -2929,6 +2937,10 @@
     {
       "key": "ui.chronicle.someone",
       "text": "someone"
+    },
+    {
+      "key": "vocab.event.scooped",
+      "text": "Scooped"
     },
     {
       "key": "vocab.event.picked_up",
@@ -4517,6 +4529,10 @@
     {
       "key": "ui.card.musing.male",
       "text": "What occupies them"
+    },
+    {
+      "key": "vocab.property.portion",
+      "text": "Portion"
     },
     {
       "key": "vocab.property.waterproof",

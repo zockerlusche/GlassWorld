@@ -411,6 +411,10 @@
       "schema": "settlement-settings"
     },
     {
+      "pattern": "world/containers.json",
+      "schema": "container-settings"
+    },
+    {
       "pattern": "look/creatures.json",
       "schema": "look-creatures"
     },

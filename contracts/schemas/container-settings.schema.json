@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/container-settings.schema.json",
+  "title": "ContainerSettings",
+  "description": "Data file content/world/containers.json (A3146): what a held container can do, as a frame. Who holds a thing with the container property takes small things into it with the holding action (pick_up) while it has room, and with a container that also has scoop.needs_property it scoops a portion at a water source the data name; putting the container down (drop) puts down everything in it, putting down a thing in it takes that one out. No new action, no outcome: what the inhabitant does with it is its own. Values B2649 (GWTL #52605).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "property",
+    "capacity_items",
+    "max_item_kg",
+    "scoop"
+  ],
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/ContractVersion"
+    },
+    "property": {
+      "description": "The property (vocabulary property) that makes a held thing a container.",
+      "$ref": "common.schema.json#/$defs/VocabId"
+    },
+    "capacity_items": {
+      "description": "How many things fit in one container at a time (portions included).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64
+    },
+    "max_item_kg": {
+      "description": "A thing goes in only up to this weight (catalog params.weight_kg, for a process variant its root's); a thing without a weight counts as small.",
+      "type": "number",
+      "minimum": 0.01,
+      "maximum": 100
+    },
+    "scoop": {
+      "description": "Scooping at a water source: the holding action on a source of the list, with a held container that has needs_property, puts one portion of the source's portion type into the container (not while the source has run dry).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "needs_property",
+        "portions"
+      ],
+      "properties": {
+        "needs_property": {
+          "description": "The property (vocabulary property) a container needs to scoop, e.g. waterproof.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "portions": {
+          "description": "Source type (catalog) to the type of the portion it gives (catalog; portable and drinkable).",
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "portion"
+            ],
+            "properties": {
+              "source": {
+                "$ref": "common.schema.json#/$defs/VocabId"
+              },
+              "portion": {
+                "$ref": "common.schema.json#/$defs/VocabId"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
