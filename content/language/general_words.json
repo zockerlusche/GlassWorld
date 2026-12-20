@@ -303,10 +303,18 @@
         "Fluss"
       ],
       "sea_water": [
-        "Welle"
+        "Welle",
+        "Ozean"
       ],
       "waterhole": [
         "Wasserloch"
+      ],
+      "property.container": [
+        "Behälter",
+        "Gefäß"
+      ],
+      "property.fruit": [
+        "Frucht"
       ]
     },
     "en": {
@@ -317,10 +325,15 @@
         "river"
       ],
       "sea_water": [
-        "wave"
+        "wave",
+        "ocean"
       ],
       "waterhole": [
         "pond"
+      ],
+      "property.container": [
+        "container",
+        "vessel"
       ]
     }
   }
