@@ -35,6 +35,10 @@ public partial class GameBenchmark : Node
     private string? _shot;
     private ProfileTable? _profile;
     private bool _animationOff;
+    private bool _marksOff;
+    private double? _farOffM;
+    private List<Node3D> _crowdFigures = [];
+    private int _switchFrame;
     private double _distanceM;
 
     /// <summary>The name of the question mark node the game screen hangs at a head (GameScreen.UpdateMark).</summary>
@@ -129,6 +133,11 @@ public partial class GameBenchmark : Node
         // A3144: an experiment for the profile only - the figures' animation trees stand still from the first measured frame.
         _animationOff = Arg("--bench-anim") == "off";
 
+        // A3144 (GWTL #52661): two more experiments - the question marks not drawn (render layers 0, the screen still sets
+        // them), and the bystanders farther from the camera than the given metres hidden and not processed.
+        _marksOff = Arg("--bench-marks") == "off";
+        _farOffM = Arg("--bench-far-off") is { } far ? double.Parse(far, CultureInfo.InvariantCulture) : null;
+
         // A3144: the same run without the game screen (hidden and not processed), for the profile's comparison.
         var screenOn = Arg("--bench-screen") != "off";
         if (!screenOn)
@@ -204,9 +213,16 @@ public partial class GameBenchmark : Node
                     trees.ForEach(t => t.Active = false);
                     GD.Print(string.Create(CultureInfo.InvariantCulture, $"BENCH_ANIMATION off trees={trees.Count}"));
                 }
+
+                _crowdFigures = [.. _world.GetChildren().OfType<Node3D>().Where(n => n.Name.ToString().StartsWith(BenchmarkCrowdPlan.IdPrefix, StringComparison.Ordinal))];
+                if (_marksOff || _farOffM is not null)
+                {
+                    GD.Print(string.Create(CultureInfo.InvariantCulture, $"BENCH_SWITCHES marks={(_marksOff ? "off" : "on")} far_off_m={_farOffM?.ToString(CultureInfo.InvariantCulture) ?? "-"} figures={_crowdFigures.Count}"));
+                }
                 GD.Print(new BenchmarkEnvironment(Size(), DisplayServer.WindowGetMode().ToString(), DisplayServer.WindowGetVsyncMode().ToString(), Engine.MaxFps, RenderingServer.GetVideoAdapterName(), _driver, RenderingServer.GetVideoAdapterApiVersion(), _build).Line());
             }
 
+            Switches();
             if (frameMs > 0)
             {
                 _recorder.Add(pass.Id, moment.MeasureS, frameMs);
@@ -237,6 +253,34 @@ public partial class GameBenchmark : Node
         {
             var error = GetViewport().GetTexture().GetImage().SavePng(shot);
             GD.Print($"BENCH_SHOT {shot} {(error == Error.Ok ? "ok" : error.ToString())}");
+        }
+    }
+
+    /// <summary>A3144: the experiments of the profile, applied while measuring (marks once a second, far figures every frame).</summary>
+    private void Switches()
+    {
+        if (_marksOff && _switchFrame++ % 60 == 0)
+        {
+            foreach (var mark in _crowdFigures.Select(f => f.FindChild(MarkName, recursive: true, owned: false)).OfType<VisualInstance3D>())
+            {
+                mark.Layers = 0;
+            }
+        }
+
+        if (_farOffM is not { } far || GetViewport().GetCamera3D() is not { } camera)
+        {
+            return;
+        }
+
+        var eye = camera.GlobalPosition;
+        foreach (var figure in _crowdFigures)
+        {
+            var near = figure.GlobalPosition.DistanceTo(eye) <= far;
+            if (figure.Visible != near)
+            {
+                figure.Visible = near;
+                figure.ProcessMode = near ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
+            }
         }
     }
 
