@@ -7,13 +7,17 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
+import httpx
 import pytest
-from test_dialogue import GOOD, GUARD, JOB, _answer, _turn
-from test_thoughts import REQUEST, _decider
+from test_dialogue import GOOD, GUARD, JOB
+from test_thoughts import REQUEST
 
-from conftest import post
+from conftest import make_app, post
+from glassworld_ai.calllog import CallLog
 from glassworld_ai.config import Settings
+from glassworld_ai.decider.backends import ModelSettings, OllamaDecider
 from glassworld_ai.dialogue import parse_dialogue
 from glassworld_ai.grounding import (
     general_words,
@@ -23,8 +27,11 @@ from glassworld_ai.grounding import (
     word_rules,
     world_things,
 )
+from glassworld_ai.llm.ollama import OllamaClient
 from glassworld_ai.prompts import load_prompt
+from glassworld_ai.queue import ModelQueue
 from glassworld_ai.texts import TextCatalog
+from glassworld_ai.vocabulary import Vocabulary
 
 REPO = Path(__file__).resolve().parents[2]
 TEXTS = TextCatalog.load(REPO / "content" / "i18n")
@@ -33,6 +40,37 @@ V23 = load_prompt(PROMPTS, "decider/decide", 23).settings
 V24 = load_prompt(PROMPTS, "decider/decide", 24).settings
 TALK5 = load_prompt(PROMPTS, "dialogue/talk", 5).settings
 TALK6 = load_prompt(PROMPTS, "dialogue/talk", 6).settings
+
+
+def _turn(speaker: str, text: str, act: str = "tell") -> dict[str, Any]:
+    return {"speaker": speaker, "text": text, "act": act, "expression": None}
+
+
+def _answer(*turns: dict[str, Any]) -> str:
+    return json.dumps({"turns": list(turns)}, ensure_ascii=False)
+
+
+def _decider(settings: Settings, content: str, version: int) -> Any:
+    """The decider with a model that always answers `content` (as test_thoughts)."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"message": {"role": "assistant", "content": content}})
+
+    decider = OllamaDecider(
+        client=OllamaClient(
+            "http://ollama.test",
+            "qwen3.5:9b",
+            httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+            keep_alive="5m",
+        ),
+        queue=ModelQueue(8),
+        template=load_prompt(settings.prompts_dir, "decider/decide", version),
+        vocab=Vocabulary.load(settings.content_dir / "vocabulary"),
+        settings=ModelSettings(temperature=0.7, num_ctx=8192, char_budget=6000, max_retries=0),
+        log=CallLog(settings.log_dir / "decider.jsonl"),
+        texts=TextCatalog.load(settings.content_dir / "i18n"),
+    )
+    return make_app(settings, decider=decider)
 
 
 def _unknown(
@@ -147,7 +185,7 @@ def test_v24_shows_a_thought_v23_left_out(settings: Settings) -> None:
         {"rationale": "x", "option_id": "o1", "expression": None, "thought": thought}
     )
     for version, shown in ((23, False), (24, True)):
-        app, _ = _decider(settings, answer, version=version)
+        app = _decider(settings, answer, version=version)
         body = post(app, "/decide", REQUEST).json()
         assert body["option_id"] == "o1"
         said = body["thought"]["text"] if body["thought"] else None
