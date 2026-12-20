@@ -126,6 +126,10 @@
           "description": "voyage: the object type whose look the photo's craft borrows (in the game a craft looks as it was invented).",
           "$ref": "common.schema.json#/$defs/VocabId"
         },
+        "skins": {
+          "description": "growing (A3174, GWTL #53145): after the age rows one more row - an adult of each skin tone of the data, drawn as the core draws (Appearance.Draw), so one sees that no garment reads as bare skin.",
+          "type": "boolean"
+        },
         "with_child": {
           "description": "voyage (A1394 part 5, GWTL #53057): a newborn of the rider beside the craft comes along on the crossing as the core's rule takes small children (carried by its parent).",
           "type": "boolean"

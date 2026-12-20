@@ -34,6 +34,43 @@ public sealed record Appearance(
     double HeadScale)
 {
     /// <summary>
+    /// A3174 (B2466 12+): a garment's colour - one draw from the data's clothing colours as always; a colour nearer the skin than
+    /// <c>clothing_skin_min_distance</c> gives way to the next far enough in the list, so a shirt never reads as bare skin. One
+    /// draw either way, so the random stream stays in step. None far enough: the drawn one (the data keep one for every skin).
+    /// </summary>
+    public static string Garment(LookAppearance data, Pcg32 rng, string skin)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(rng);
+        var colors = data.ClothingColors;
+        var drawn = rng.NextInt(0, colors.Count);
+        if (data.ClothingSkinMinDistance is not { } least)
+        {
+            return colors.ElementAt(drawn);
+        }
+
+        for (var k = 0; k < colors.Count; k++)
+        {
+            var color = colors.ElementAt((drawn + k) % colors.Count);
+            if (ColorDistance(color, skin) >= least)
+            {
+                return color;
+            }
+        }
+
+        return colors.ElementAt(drawn);
+    }
+
+    /// <summary>A3174: the distance of two colours #rrggbb in RGB (0..441).</summary>
+    public static double ColorDistance(string a, string b)
+    {
+        static (int R, int G, int B) Rgb(string c) => (Convert.ToInt32(c[1..3], 16), Convert.ToInt32(c[3..5], 16), Convert.ToInt32(c[5..7], 16));
+        var (x, y) = (Rgb(a), Rgb(b));
+        var (dr, dg, db) = (x.R - y.R, x.G - y.G, x.B - y.B);
+        return Math.Sqrt((dr * dr) + (dg * dg) + (db * db)); // integers squared: exact, the same on every platform
+    }
+
+    /// <summary>
     /// Draws an appearance from the data ranges with the given stream. <paramref name="sex"/> keeps the
     /// matching sex proportions; <paramref name="place"/> says which outfits fit (season, climate,
     /// biome, tech level).
@@ -82,8 +119,8 @@ public sealed record Appearance(
         }
 
         var clothing = Weighted(fitting, o => o.Weight).Id;
-        var top = Pick(data.ClothingColors);
-        var bottom = Pick(data.ClothingColors);
+        var top = Garment(data, rng, skin);
+        var bottom = Garment(data, rng, skin);
         var shapes = new SortedDictionary<string, double>(StringComparer.Ordinal);
         if (data.Shapes.Count > 0 && rng.NextInt(0, 1000) < data.ShapeChancePermille)
         {

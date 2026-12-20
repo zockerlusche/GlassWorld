@@ -158,6 +158,10 @@ class MomentShot(BaseModel):
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
+    skins: bool | None = Field(
+        None,
+        description='growing (A3174, GWTL #53145): after the age rows one more row - an adult of each skin tone of the data, drawn as the core draws (Appearance.Draw), so one sees that no garment reads as bare skin.',
+    )
     with_child: bool | None = Field(
         None,
         description="voyage (A1394 part 5, GWTL #53057): a newborn of the rider beside the craft comes along on the crossing as the core's rule takes small children (carried by its parent).",

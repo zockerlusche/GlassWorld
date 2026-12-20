@@ -113,6 +113,13 @@ namespace GlassWorld.Contracts
         public string? LookAs { get; set; } = default!;
 
         /// <summary>
+        /// growing (A3174, GWTL #53145): after the age rows one more row - an adult of each skin tone of the data, drawn as the core draws (Appearance.Draw), so one sees that no garment reads as bare skin.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("skins")]
+        public bool? Skins { get; set; } = default!;
+
+        /// <summary>
         /// voyage (A1394 part 5, GWTL #53057): a newborn of the rider beside the craft comes along on the crossing as the core's rule takes small children (carried by its parent).
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

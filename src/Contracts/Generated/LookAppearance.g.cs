@@ -288,6 +288,13 @@ namespace GlassWorld.Contracts
         public System.Collections.Generic.ICollection<string> HairColors { get; set; } = new System.Collections.ObjectModel.Collection<string>();
 
         /// <summary>
+        /// A3174 (B2466 12+, GWTL #53111): the least distance (RGB, 0..441) between a garment's colour and the skin's, so a shirt never reads as bare skin. A drawn colour too near the skin gives way to the next far enough in the list (the same draw - the random stream stays in step). Omitted = any colour.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("clothing_skin_min_distance")]
+        public double? ClothingSkinMinDistance { get; set; } = default!;
+
+        /// <summary>
         /// Clothing colours.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("clothing_colors")]

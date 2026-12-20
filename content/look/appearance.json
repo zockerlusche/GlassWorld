@@ -178,6 +178,7 @@
       }
     }
   ],
+  "clothing_skin_min_distance": 48,
   "clothing_colors": [
     "#39656b",
     "#517a88",
