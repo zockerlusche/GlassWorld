@@ -22,7 +22,9 @@
     "window_hours": 36,
     "ask_again_hours": 2,
     "cooldown_hours": 72,
-    "cradle_type": "cradle"
+    "cradle_type": "cradle",
+    "cradle_stages": ["baby"],
+    "cradle_reach_m": 1.0
   },
   "care": {
     "stages": ["baby", "toddler"],

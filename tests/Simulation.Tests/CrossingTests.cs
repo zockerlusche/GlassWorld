@@ -236,6 +236,9 @@ public sealed class CrossingTests : IDisposable
         Assert.Equal(VoyageLeg.Boarding, boarding.Leg);
         Assert.Contains(toddler.Id, boarding.Passengers!);
         Assert.True(crossing.Aboard(toddler.Id));
+        // A3157 (B9 R28): the view says who carries the small child - its parent; the child of stage child walks on its own.
+        Assert.Equal(parent.Id, host.Snapshot().Inhabitants.Single(i => i.Id == toddler.Id).CarriedBy);
+        Assert.Null(crossing.CarrierOf(child));
         Assert.Null(crossing.Refusal(child, data.Action, raft, shore));
         Join(host, child, raft, shore, finishesIn: 1);
         host.World.Run(2);
@@ -245,8 +248,10 @@ public sealed class CrossingTests : IDisposable
         Strong(stranger, data);
         Assert.Equal(CrossingSystem.NoRoom, crossing.Refusal(stranger, data.Action, raft, shore));
 
+        Assert.Equal(parent.Id, crossing.CarrierOf(toddler));
         Run(host, until: () => events.Count(e => e.Kind == CrossingSystem.Landed) == 3);
         Assert.All(new[] { parent, child, toddler }, who => Assert.Equal(parent.Position, who.Position));
+        Assert.Null(host.Snapshot().Inhabitants.Single(i => i.Id == toddler.Id).CarriedBy); // landed: set down
     }
 
     [Fact]

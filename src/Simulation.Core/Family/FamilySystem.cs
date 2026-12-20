@@ -18,8 +18,8 @@ public sealed record SavedCooldown(string A, string B, long Until, string? Kind 
 /// <summary>A1390 PR3 (B9 R8): two who expect a child - since when, and the day it is due (ordered pair a &lt; b).</summary>
 public sealed record SavedExpecting(string A, string B, long SinceTick, long DueTick);
 
-/// <summary>A1390 PR3b (B9 R8): a child born to two (ordered pair a &lt; b), when.</summary>
-public sealed record SavedBirth(string Child, string A, string B, long Tick);
+/// <summary>A1390 PR3b (B9 R8): a child born to two (ordered pair a &lt; b), when - and A3157 the cradle laid beside it (null: none).</summary>
+public sealed record SavedBirth(string Child, string A, string B, long Tick, string? Cradle = null);
 
 /// <summary>A1391 PR5 (review GWTL #51983-1): a name a parent chose for its child that passed the check, until the naming is done.</summary>
 public sealed record SavedPendingName(string Parent, string Child, string Name, string RequestId);
@@ -139,8 +139,27 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
     /// <summary>A1392 PR1: the ids of inhabitants who are no more (the dead) - never given to a newborn; set by the host.</summary>
     public Func<IEnumerable<string>>? FormerIds { get; set; }
 
-    /// <summary>A1390 PR3b: lays a thing of a type down at a place (the cradle beside a newborn); set by the host.</summary>
-    public Action<string, Position>? LayDown { get; set; }
+    /// <summary>A1390 PR3b: lays a thing of a type down at a place (the cradle beside a newborn) and gives it; set by the host.</summary>
+    public Func<string, Position, WorldObject>? LayDown { get; set; }
+
+    /// <summary>
+    /// A3157 (B9 R28, GWTL #52962): the cradle a child lies in - its own cradle from its birth, while the child is of a cradle stage
+    /// (data cradle_stages) and within cradle_reach_m of it; null otherwise (no cradle, the cradle gone, the child grown or away).
+    /// </summary>
+    public string? CradleOf(Inhabitant child, WorldObjects objects)
+    {
+        ArgumentNullException.ThrowIfNull(child);
+        ArgumentNullException.ThrowIfNull(objects);
+        if (_rules.Child is not { CradleStages: { Count: > 0 } stages } rule || child.LifeStage is not { } stage || !stages.Contains(stage, StringComparer.Ordinal)
+            || _births.Find(b => b.Child == child.Id)?.Cradle is not { } cradle || !objects.TryGet(cradle, out var bed))
+        {
+            return null;
+        }
+
+        var (dx, dz) = (bed.Position.X - child.Position.X, bed.Position.Z - child.Position.Z);
+        var reach = rule.CradleReachM ?? 1.0;
+        return dx * dx + dz * dz <= reach * reach ? cradle : null;
+    }
 
     /// <summary>A1390 PR3b: the children born, in order.</summary>
     public IReadOnlyList<SavedBirth> Births => _births;
@@ -357,6 +376,10 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
                 foreach (var b in _births)
                 {
                     hasher.Write(b.Child).Write(b.A).Write(b.B).Write(b.Tick);
+                    if (b.Cradle is { } cradle)
+                    {
+                        hasher.Write("cradle").Write(cradle); // A3157
+                    }
                 }
             }
 
@@ -475,7 +498,9 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             var sexDrawn = world.Random.Get("family/birth").NextInt(0, 2);
             var sex = sexDrawn == 0 ? "female" : "male";
             var child = _inhabitants.AddChild(world, id, sex, beside.Group, beside.Position);
-            _births.Add(new SavedBirth(child.Id, due.A, due.B, world.Tick));
+            // A3157 (B9 R28): the cradle beside the newborn is its own - the birth and the event born name it.
+            var cradle = rule.CradleType is { } cradleType ? LayDown?.Invoke(cradleType, beside.Position)?.Id : null;
+            _births.Add(new SavedBirth(child.Id, due.A, due.B, world.Tick, cradle));
             _caredAt[child.Id] = world.Tick;
 
             // A1390 PR4 (B9 R9): parents and newborn are bound from the start (the data's start relationship).
@@ -495,14 +520,10 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             }
             _lastBirths[due.A] = world.Tick;
             _lastBirths[due.B] = world.Tick;
-            if (rule.CradleType is { } cradle)
-            {
-                LayDown?.Invoke(cradle, beside.Position);
-            }
-
             // A1390 PR5 (A2): a birth follows from its expectation (pair and tick), the due day is the core's check.
             _inhabitants.Report(new WorldEvent(Born, world.Tick, child.Id, null, beside.Id)
             {
+                Detail = cradle, // A3157: the cradle (null without one)
                 Causes = new EventCauses([], "expecting_due", "family/birth", sexDrawn, $"{ChildExpected}:{due.A}|{due.B}@{due.SinceTick}"),
             });
         }
