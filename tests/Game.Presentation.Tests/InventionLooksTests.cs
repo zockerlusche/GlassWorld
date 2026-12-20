@@ -114,6 +114,18 @@ public sealed class InventionLooksTests
         Assert.Equal(kit.Colors.Single(c => c.Id == largest.Color).Color, InventionLooks.MainColor(Plan.Value, kit));
     }
 
+    [Fact]
+    public void ARiddenCraftIsDrawnFromItsPlanOnlyOnceItIsBuilt()
+    {
+        // A1394 part 6c (B9 R23): under its rider an invented craft is the thing that was built, not a neutral marker.
+        Assert.Null(InventionLooks.PlanFor([Task(steps: 2)], Type)); // still a building site
+        Assert.Null(InventionLooks.PlanFor([Task(steps: 2, planJson: null) with { BuiltObjectId = "obj-1" }], Type));
+        var built = Task(steps: 2) with { BuiltObjectId = "obj-1" };
+        Assert.Equal((Plan.Value, int.MaxValue), InventionLooks.PlanFor([built], Type));
+        Assert.Equal((Plan.Value, 2), InventionLooks.PlanFor([built with { Smaller = true }], Type)); // as far as it was built
+        Assert.Null(InventionLooks.PlanFor([built], "inv_other"));
+    }
+
     private static BuildTask Task(int steps = 0, string? planJson = "plan") =>
         new(Type, "inh-000001", 1, null, null, planJson == "plan" ? Plan.Value : planJson, 10, 20, steps, [], null, null, null, false);
 }

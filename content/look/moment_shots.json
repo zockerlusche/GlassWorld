@@ -74,6 +74,15 @@
       "pitch_deg": 30,
       "settle_s": 3,
       "look_as": "driftwood",
+      "craft_plan": [
+        {"shape": "box", "size_m": {"x": 2.2, "y": 0.22, "z": 0.26}, "position_m": {"x": 0, "y": 0.11, "z": -0.56}, "rotation_y_deg": 0, "material": "driftwood", "color": "bark_brown", "step": 1},
+        {"shape": "box", "size_m": {"x": 2.2, "y": 0.22, "z": 0.26}, "position_m": {"x": 0, "y": 0.11, "z": -0.28}, "rotation_y_deg": 0, "material": "driftwood", "color": "wood_dark", "step": 1},
+        {"shape": "box", "size_m": {"x": 2.2, "y": 0.22, "z": 0.26}, "position_m": {"x": 0, "y": 0.11, "z": 0.0}, "rotation_y_deg": 0, "material": "driftwood", "color": "bark_brown", "step": 1},
+        {"shape": "box", "size_m": {"x": 2.2, "y": 0.22, "z": 0.26}, "position_m": {"x": 0, "y": 0.11, "z": 0.28}, "rotation_y_deg": 0, "material": "driftwood", "color": "wood_dark", "step": 1},
+        {"shape": "box", "size_m": {"x": 2.2, "y": 0.22, "z": 0.26}, "position_m": {"x": 0, "y": 0.11, "z": 0.56}, "rotation_y_deg": 0, "material": "driftwood", "color": "bark_brown", "step": 1},
+        {"shape": "plank", "size_m": {"x": 0.14, "y": 0.05, "z": 1.5}, "position_m": {"x": -0.75, "y": 0.245, "z": 0}, "rotation_y_deg": 0, "material": "driftwood", "color": "wood_light", "step": 2},
+        {"shape": "plank", "size_m": {"x": 0.14, "y": 0.05, "z": 1.5}, "position_m": {"x": 0.75, "y": 0.245, "z": 0}, "rotation_y_deg": 0, "material": "driftwood", "color": "wood_light", "step": 2}
+      ],
       "pictures_s": [
         12,
         36,

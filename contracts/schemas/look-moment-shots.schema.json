@@ -123,6 +123,102 @@
         "look_as": {
           "description": "voyage: the object type whose look the photo's craft borrows (in the game a craft looks as it was invented).",
           "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "craft_plan": {
+          "description": "voyage (A1394 part 6c): the photo's craft is drawn from these building-plan parts under its rider, as an invented craft is in the game (wins over look_as). Same fields as a building plan part of job-status.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/MomentCraftPart"
+          }
+        }
+      }
+    },
+    "MomentCraftPart": {
+      "description": "A part of the photo craft's building plan (as job-status BuildPart).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "shape",
+        "size_m",
+        "position_m",
+        "rotation_y_deg",
+        "material",
+        "color",
+        "step"
+      ],
+      "properties": {
+        "shape": {
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "size_m": {
+          "description": "Size of the part in metres.",
+          "$ref": "#/$defs/MomentCraftSize"
+        },
+        "position_m": {
+          "description": "Centre relative to the object origin, metres.",
+          "$ref": "#/$defs/MomentCraftPoint"
+        },
+        "rotation_y_deg": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "material": {
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "color": {
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "step": {
+          "description": "Building step that adds the part (1-based).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        }
+      }
+    },
+    "MomentCraftSize": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0.005
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0.005
+        },
+        "z": {
+          "type": "number",
+          "minimum": 0.005
+        }
+      }
+    },
+    "MomentCraftPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
         }
       }
     }

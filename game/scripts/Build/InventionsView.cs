@@ -37,6 +37,17 @@ public partial class InventionsView : Node3D
     public static InventionsView Create(BuildKit kit, Func<double, double, double> ground, double? minShownM = null) =>
         new() { Name = "Inventions", _kit = kit ?? throw new ArgumentNullException(nameof(kit)), _ground = ground ?? throw new ArgumentNullException(nameof(ground)), _minShownM = minShownM };
 
+    /// <summary>
+    /// A1394 part 6c: a new drawing of a finished thing from its plan, up to a step, and the scale the view would draw it
+    /// with - for a figure that rides it out on the water (it places the drawing under itself every frame).
+    /// </summary>
+    public (Node3D Node, double Scale) Drawing(string planJson, int step)
+    {
+        var node = BuildPlanNode.Create(InventionSystem.PlanOf(planJson), _kit);
+        node.ShowUpToStep(Math.Min(step, node.LastStep));
+        return (node, InventionLooks.ShownScale(LargestExtent(node), _minShownM));
+    }
+
     /// <summary>Redraws when what is shown changed since the last call; returns whether it did.</summary>
     public bool Refresh(IReadOnlyList<InventionShown> shown)
     {

@@ -25,6 +25,56 @@ class Subject(StrEnum):
 type PicturesSItem = Annotated[float, Field(..., ge=0.0, le=60.0)]
 
 
+class MomentCraftSize(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    x: float = Field(..., ge=0.005)
+    y: float = Field(..., ge=0.005)
+    z: float = Field(..., ge=0.005)
+
+
+class MomentCraftPoint(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    x: float
+    y: float
+    z: float
+
+
+class MomentCraftPart(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    shape: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    size_m: MomentCraftSize = Field(..., description='Size of the part in metres.')
+    position_m: MomentCraftPoint = Field(
+        ..., description='Centre relative to the object origin, metres.'
+    )
+    rotation_y_deg: float = Field(..., ge=-180.0, le=180.0)
+    material: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    color: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    step: int = Field(
+        ..., description='Building step that adds the part (1-based).', ge=1, le=8
+    )
+
+
 class MomentShot(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -105,6 +155,12 @@ class MomentShot(BaseModel):
         description="voyage: the object type whose look the photo's craft borrows (in the game a craft looks as it was invented).",
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    craft_plan: list[MomentCraftPart] | None = Field(
+        None,
+        description="voyage (A1394 part 6c): the photo's craft is drawn from these building-plan parts under its rider, as an invented craft is in the game (wins over look_as). Same fields as a building plan part of job-status.",
+        max_length=64,
+        min_length=2,
     )
 
 

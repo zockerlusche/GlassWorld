@@ -43,6 +43,12 @@ public partial class Main
             _world!.LookLike(VoyageCraft, look);
         }
 
+        if (moment.CraftPlan is { } plan)
+        {
+            // A1394 part 6c: under its rider the craft is the thing as it was built - here the moment's plan.
+            _world!.CraftPlanForShots(VoyageCraft, System.Text.Json.JsonSerializer.Serialize(new { parts = plan }));
+        }
+
         var craft = host.Objects.Spawn(VoyageCraft, at);
         foreach (var need in data.Needs)
         {
