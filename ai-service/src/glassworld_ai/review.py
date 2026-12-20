@@ -37,12 +37,14 @@ from jsonschema import Draft202012Validator
 
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.grounding import (
+    WordRules,
     checks_nouns,
     general_words,
     judged_things,
     noun_list,
     request_words,
     unknown_nouns,
+    word_rules,
 )
 from glassworld_ai.jobs import JobOutcome
 from glassworld_ai.llm.jobcall import (
@@ -514,6 +516,7 @@ class Shown:
         }
         self._words: set[str] | None = None
         self._world: set[str] | None = set()
+        self._rules: WordRules | None = None
         # v10 (A3116): how a person without a name must NOT be said in this language (data).
         unnamed: object = settings.get("unnamed_person")
         wrong: object = (
@@ -533,6 +536,7 @@ class Shown:
             )
             self._world = judged_things(settings, texts, self._locale)
             self._nouns = noun_list(texts, self._locale)
+            self._rules = word_rules(settings, texts, self._locale)
 
     def problem(self, text: str) -> str | None:
         if not self._guard.check(text).allowed:
@@ -550,7 +554,12 @@ class Shown:
                     return f"a person without a name said as '{phrase}'"
         if self._words is not None:
             unknown = unknown_nouns(
-                text, self._words, heads=True, only=self._world, nouns=self._nouns
+                text,
+                self._words,
+                heads=True,
+                only=self._world,
+                nouns=self._nouns,
+                rules=self._rules,
             )
             if unknown:
                 return f"unknown: {', '.join(unknown[:3])}"

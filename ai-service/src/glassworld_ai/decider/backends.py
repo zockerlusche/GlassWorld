@@ -30,6 +30,7 @@ from glassworld_ai.grounding import (
     noun_list,
     request_words,
     unknown_nouns,
+    word_rules,
 )
 from glassworld_ai.llm.ollama import (
     ChatMessage,
@@ -183,6 +184,7 @@ class OllamaDecider:
                 heads=True,
                 only=judged_things(settings, self._texts, locale),
                 nouns=noun_list(self._texts, locale),
+                rules=word_rules(settings, self._texts, locale),
             )
             if unknown:
                 return replace(choice, thought=None), (
