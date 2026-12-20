@@ -45,7 +45,7 @@ memory_prompt_version = 6
 invention_prompt = "invention/invent"   # D471 D2: inventor
 invention_prompt_version = 10   # A3101 (D4556): the actions with what they mean, purpose said; v9 A3072 (L10176): the height axis - all plans valid; v8 before (B3095, youth protection first)
 guard_prompt = "guard/invention"        # D471 D2: AI rule guard, own instruction (ADR-0005)
-guard_prompt_version = 7   # A3101 (D4556): sees the purpose with what it means; v6 B3095 (A2792, B2732): youth protection first, L10159 forbidden kept out 21/21; v4 before (v5 failed L1546/D1000)
+guard_prompt_version = 8   # A3101 follow-up (GWTL #52589): show/teach/talk_to/warn only for a thing made for it; v7 A3101 (D4556): sees the purpose with what it means; v6 B3095 (A2792, B2732): youth protection first, L10159 forbidden kept out 21/21; v4 before (v5 failed L1546/D1000)
 text_guard_prompt = "guard/text"   # A3137 (B6 R13): AI check of free texts after the prefilter
 text_guard_prompt_version = 3   # L10888 v2: 300/312 block, 174/174 harmless; L10886 v1: 252/276, 150/150
 # A3137 PR2 (B6 R13, GWTL #52571): the check runs in the game - the player's text before the
