@@ -66,7 +66,8 @@ public sealed record SavedInhabitant(
     IReadOnlyList<SavedHabitStart>? HabitStarted = null,
     string? PlayerCalled = null,
     bool? PlayerNameHeard = null,
-    IReadOnlyList<FruitlessTarget>? Fruitless = null);
+    IReadOnlyList<FruitlessTarget>? Fruitless = null,
+    string? Origin = null);
 
 /// <summary>A1691 (B5 R35): where an inhabitant last saw another, as saved.</summary>
 public sealed record SavedSeen(string Other, Position Position, long Tick);
@@ -315,7 +316,8 @@ public static class StateCodec
                 i.HabitStarted.Count > 0 ? [.. i.HabitStarted.Select(h => new SavedHabitStart(h.Key.Action, h.Key.AboutKind, h.Key.AboutId, h.Key.TimeOfDay, h.Value))] : null,
                 i.PlayerCalled,
                 i.PlayerCalled is null ? null : i.PlayerNameHeard,
-                i.Fruitless.Count > 0 ? [.. i.Fruitless] : null))],
+                i.Fruitless.Count > 0 ? [.. i.Fruitless] : null,
+                i.Origin))],
             counter,
             [.. questions.Select(q => new SavedQuestion(q.Id, q.InhabitantId, q.Kind, q.Subject, q.RequestId, q.AskedTick, [.. q.Options.Select(o => new SavedOption(o.OptionId, o.Action, o.TargetId, q.PartnersOf(o.OptionId) is { Count: > 0 } p ? p : null))], q.RetryAtTick, q.Json))],
             lastAsked,
@@ -488,6 +490,7 @@ public static class StateCodec
 
             inhabitant.Resting.AddRange(saved.Resting ?? []);
             inhabitant.Fruitless.AddRange(saved.Fruitless ?? []);
+            inhabitant.Origin = saved.Origin;
 
             foreach (var place in saved.Places ?? [])
             {

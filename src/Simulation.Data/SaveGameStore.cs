@@ -566,6 +566,13 @@ public static class SaveGameStore
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("names", JsonSerializer.Serialize(names, Json)));
         }
 
+        // A1393 PR3 (B9 R24): where newcomers and island groups came from - only while some have an origin (older saves: none).
+        var origins = s.Inhabitants.Where(i => i.Origin is not null).ToDictionary(i => i.Id, i => i.Origin!, StringComparer.Ordinal);
+        if (origins.Count > 0)
+        {
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("origins", JsonSerializer.Serialize(origins, Json)));
+        }
+
         if (s.Player is not null)
         {
             // Player part (B6) as one JSON value; doubles round-trip exactly, so the hash survives.
@@ -1049,6 +1056,9 @@ public static class SaveGameStore
         var names = meta.TryGetValue("names", out var nameJson)
             ? JsonSerializer.Deserialize<Dictionary<string, SavedNames>>(nameJson, Json) ?? []
             : [];
+        var origins = meta.TryGetValue("origins", out var originJson)
+            ? JsonSerializer.Deserialize<Dictionary<string, string>>(originJson, Json) ?? []
+            : [];
         return new SaveState(
             ulong.Parse(meta["seed"], CultureInfo.InvariantCulture),
             long.Parse(meta["tick"], CultureInfo.InvariantCulture),
@@ -1092,7 +1102,8 @@ public static class SaveGameStore
                     habitStartedOf.GetValueOrDefault(r.GetString(0)),
                     names.GetValueOrDefault(r.GetString(0))?.PlayerCalled,
                     names.GetValueOrDefault(r.GetString(0))?.PlayerNameHeard,
-                    repeats.GetValueOrDefault(r.GetString(0))?.Fruitless)),
+                    repeats.GetValueOrDefault(r.GetString(0))?.Fruitless,
+                    origins.GetValueOrDefault(r.GetString(0)))),
             long.Parse(meta["question_counter"], CultureInfo.InvariantCulture),
             Query(c, "SELECT data FROM questions ORDER BY id", r => JsonSerializer.Deserialize<SavedQuestion>(r.GetString(0))!),
             Query(c, "SELECT key, tick FROM last_asked ORDER BY key", r => new KeyValuePair<string, long>(r.GetString(0), r.GetInt64(1))),

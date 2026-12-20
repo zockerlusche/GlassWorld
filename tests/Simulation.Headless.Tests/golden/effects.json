@@ -20,6 +20,7 @@
     { "system": "fire", "kind": "reader", "file": "src/Simulation.Core/SimulationHost.cs", "text": "HeatAt" },
     { "system": "digging", "kind": "event", "id": "dug" },
     { "system": "crossing", "kind": "reader", "file": "src/Simulation.Core/Inhabitants/InhabitantsSystem.cs", "text": "Aboard?.Invoke(inhabitant.Id)" },
+    { "system": "arrival", "kind": "reader", "file": "src/Simulation.Core/Map/ArrivalSystem.cs", "text": "_inhabitants.AddNewcomer(world, id, sexes[n], group, shore)" },
     { "system": "family", "kind": "reader", "file": "src/Simulation.Core/Decisions/DecisionsSystem.cs", "text": "FamilyOffers?.Invoke" },
     { "system": "body", "kind": "request", "path": "environment.wet" },
     { "system": "forgetting", "kind": "reader", "file": "src/Simulation.Core/Inhabitants/ForgettingSystem.cs", "text": "inhabitant.Beliefs.Set" },

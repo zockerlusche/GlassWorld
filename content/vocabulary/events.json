@@ -452,7 +452,7 @@
     },
     {
       "id": "arrival",
-      "description": "Inhabitants arrived from across the water (B9 R29)."
+      "description": "Inhabitants arrived from across the water over a connection made by crossing: detail = where they came from, target = the direction they came from."
     },
     {
       "id": "flinched",

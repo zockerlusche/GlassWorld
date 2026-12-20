@@ -9,5 +9,20 @@
   },
   "new_land": {
     "area_per_inhabitant_cells": 9216
+  },
+  "arrival": {
+    "hour": 10,
+    "chance_per_day_permille": [[0, 150], [40, 100], [100, 0]],
+    "group_size": { "min": 1, "max": 2 }
+  },
+  "origin_knowledge": {
+    "types": 3,
+    "properties": ["edible", "drinkable", "poisonous"],
+    "confidence": 0.7
+  },
+  "strangers": {
+    "affection": 0.2,
+    "trust": 0.2,
+    "respect": 0.4
   }
 }

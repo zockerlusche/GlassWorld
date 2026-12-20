@@ -2759,6 +2759,10 @@
       "text": "die Stimme"
     },
     {
+      "key": "vocab.knowledge_source.origin",
+      "text": "aus der Heimat"
+    },
+    {
       "key": "vocab.knowledge_source.read",
       "text": "gelesen"
     },

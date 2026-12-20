@@ -416,9 +416,7 @@ public sealed class ContentSet
             Nature = File.Exists(Path.Combine(contentDirectory, "nature", "settings.json"))
                 ? ContractSerializer.Deserialize<NatureSettings>(File.ReadAllText(Path.Combine(contentDirectory, "nature", "settings.json")))
                 : null,
-            Population = File.Exists(Path.Combine(contentDirectory, "world", "population.json"))
-                ? ContractSerializer.Deserialize<PopulationSettings>(File.ReadAllText(Path.Combine(contentDirectory, "world", "population.json")))
-                : null,
+            Population = LoadPopulation(contentDirectory, vocabularies),
             Family = File.Exists(Path.Combine(contentDirectory, "family", "settings.json"))
                 ? ContractSerializer.Deserialize<FamilySettings>(File.ReadAllText(Path.Combine(contentDirectory, "family", "settings.json")))
                 : null,
@@ -1466,6 +1464,35 @@ public sealed class ContentSet
             : throw new InvalidDataException($"Vocabulary '{kind}' is missing.");
 
     /// <summary>A1393 PR2b: the crossing data, checked against the vocabularies; null without the file.</summary>
+    // A1393 PR3 (B9 R24): the population data; what newcomers know from home names properties of the vocabulary, and the arrival
+    // chance is a curve over the population (ascending points), a group at least one.
+    private static PopulationSettings? LoadPopulation(string contentDirectory, Dictionary<VocabularyKind, Vocabulary> vocabularies)
+    {
+        var path = Path.Combine(contentDirectory, "world", "population.json");
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var data = ContractSerializer.Deserialize<PopulationSettings>(File.ReadAllText(path));
+        if (data.OriginKnowledge is { } fromHome && fromHome.Properties.Where(p => !Ids(vocabularies, VocabularyKind.Property).Contains(p)).ToList() is { Count: > 0 } unknown)
+        {
+            throw new InvalidDataException($"Population: origin_knowledge names properties the vocabulary does not have [{string.Join(", ", unknown)}].");
+        }
+
+        if (data.Arrival is { } arrival)
+        {
+            if (arrival.GroupSize.Min > arrival.GroupSize.Max)
+            {
+                throw new InvalidDataException("Population: arrival group_size min lies above max.");
+            }
+
+            _ = new Behaviour.Curve(arrival.ChancePerDayPermille); // ascending points, at least two (throws otherwise)
+        }
+
+        return data;
+    }
+
     private static CrossingSettings? LoadCrossing(string contentDirectory, Dictionary<VocabularyKind, Vocabulary> vocabularies)
     {
         var path = Path.Combine(contentDirectory, "world", "crossing.json");

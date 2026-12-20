@@ -56,6 +56,120 @@
           "maximum": 1000000
         }
       }
+    },
+    "arrival": {
+      "description": "A1393 PR3 (B9 R24, B3101): newcomers from across the water - only over a connection the inhabitants made with a craft of their own (a neighbour island reached by crossing), never before, and only while the population with them stays within the cap. Drawn once a day at the hour from the stream world/arrival. Omitted = nobody arrives.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hour",
+        "chance_per_day_permille",
+        "group_size"
+      ],
+      "properties": {
+        "hour": {
+          "description": "The hour of the day at which the day's draw is made.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 23
+        },
+        "chance_per_day_permille": {
+          "description": "Points [population, permille] with ascending population: the chance per day that some arrive, by the number of inhabitants (linear between the points, flat beyond them). Placeholder (TL).",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 16,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000
+            }
+          }
+        },
+        "group_size": {
+          "description": "How many arrive together (drawn in min..max).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "min",
+            "max"
+          ],
+          "properties": {
+            "min": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "max": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            }
+          }
+        }
+      }
+    },
+    "origin_knowledge": {
+      "description": "A1393 PR3 (B9 R24, B3101): newcomers and the group living on a reached neighbour island know a little of the biome they come from - up to 'types' kinds of thing that grow or lie there (content/world/spawns.json), each with the listed properties as the world has them, believed with 'confidence', source origin. Omitted = they know nothing.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "types",
+        "properties",
+        "confidence"
+      ],
+      "properties": {
+        "types": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "properties": {
+          "description": "Properties (vocabulary property) they know of those kinds.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "strangers": {
+      "description": "A1393 PR3 (B9 R21/R24): the relationship two of a different origin start with when they first meet (low trust); the start island's own people share one origin, so nothing changes among them. Omitted = no start relationship.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "affection",
+        "trust",
+        "respect"
+      ],
+      "properties": {
+        "affection": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "trust": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "respect": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
     }
   }
 }

@@ -890,6 +890,23 @@ public sealed class SimulationHost
             world.Add(crossing);
         }
 
+        // A1393 PR3 (B9 R24, B3101): what newcomers and island groups know from home, strangers' start, and newcomers over a
+        // connection the inhabitants made (only with the population data's blocks).
+        var origins = content.Population?.OriginKnowledge is { } fromHome
+            ? new HomeKnowledge(fromHome.Types, fromHome.Properties, fromHome.Confidence, content.WorldGen.Spawns.Spawns.Select(s => (s.Biome, s.ObjectType)), types.HasProperty)
+            : null;
+        if (content.Population?.Strangers is { } strangers)
+        {
+            inhabitants.StrangerStart = new Relation(strangers.Affection, strangers.Trust, strangers.Respect);
+        }
+
+        ArrivalSystem? arrival = null;
+        if (content.Population is { Arrival: not null } populationData && crossing is not null && map is not null)
+        {
+            arrival = new ArrivalSystem(populationData, map, inhabitants, crossing) { KnowFromHome = origins is null ? null : origins.Teach };
+            world.Add(arrival);
+        }
+
         // B5-11 (R29/R30): rain wets, wet cools, the sun warms where no shade falls - islands only (weather and map).
         BodySystem? body = null;
         if (content.Body is { } bodyData && map is not null && weather is not null)
@@ -1171,6 +1188,11 @@ public sealed class SimulationHost
             decisions.Decides = who => !crossing.Aboard(who.Id) && decides?.Invoke(who) != false;
         }
 
+        if (arrival is not null && familySystem is not null)
+        {
+            arrival.NextId = familySystem.NextInhabitantId; // A1393 PR3: newcomers numbered like the born
+        }
+
         inhabitants.GenerationOf = familySystem is { } generations ? generations.GenerationOf : null; // A1391 PR5 (B9 R20)
         var host = new SimulationHost(content, world, map, types, objects, decisions, inhabitants, player, inventions, chronicle, settings, writing, skills, mailbox)
         {
@@ -1187,6 +1209,8 @@ public sealed class SimulationHost
             Fire = fire,
             Digging = digging,
             Crossing = crossing,
+            Arrival = arrival,
+            Origins = origins,
             Aging = agingSystem,
             Activities = activities,
             Census = census,
@@ -1592,6 +1616,12 @@ public sealed class SimulationHost
     /// <summary>A1393 PR2b (B9 R23): crossing the water; null without content/world/crossing.json or without a map.</summary>
     public Map.CrossingSystem? Crossing { get; private init; }
 
+    /// <summary>A1393 PR3 (B9 R24): newcomers over a connection; null without the population data's arrival block or the crossing.</summary>
+    public ArrivalSystem? Arrival { get; private init; }
+
+    /// <summary>A1393 PR3 (B9 R24): what newcomers and island groups know from home; null without origin_knowledge.</summary>
+    public HomeKnowledge? Origins { get; private init; }
+
     /// <summary>Burning things and the warmth around them (B2687 K3).</summary>
     public FireSystem Fire { get; private init; } = null!;
 
@@ -1664,6 +1694,14 @@ public sealed class SimulationHost
         }
 
         // A1393 PR2a: the group lived together on its island - partners to each other like a start group, strangers to all else.
+        // A1393 PR3 (B9 R24): of that island's origin, with a little knowledge of its land.
+        var biome = ArrivalSystem.HomeBiome(map, region);
+        foreach (var member in members)
+        {
+            member.Origin = ArrivalSystem.OriginOf(index);
+            Origins?.Teach(World, member, biome);
+        }
+
         Inhabitants.BondNewGroup(members);
 
         Inhabitants.Report(new Inhabitants.WorldEvent(LandRevealed, World.Tick, inhabitantId, null, index.ToString(System.Globalization.CultureInfo.InvariantCulture)));
