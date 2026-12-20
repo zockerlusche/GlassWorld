@@ -1,5 +1,6 @@
 using GlassWorld.Contracts;
 using GlassWorld.Contracts.Validation;
+using GlassWorld.Simulation.Behaviour;
 using GlassWorld.Simulation.Content;
 using GlassWorld.Simulation.Data;
 using GlassWorld.Simulation.Decisions;
@@ -174,26 +175,101 @@ public sealed class GiveTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void RoutineAloneGivesNothingInTenDays()
+    public void TheRoutineSharesWhatItBelievesEdibleWithAHungryFamiliarOneOnly()
     {
-        // GWTL #52677: a measurement before a routine line is proposed (expected 0: the routine has no line for give); slow, so it
-        // runs with GW_MEASURE_GIVE=1. Gives the decider chose (request id) are counted apart.
+        // A3156 (GWTL #52867): the data's line - a familiar, awake one near is hungry, and it holds what it believes edible.
+        foreach (var (believes, hunger, expected) in new[] { (true, 0.1, true), (false, 0.1, false), (true, 0.9, false) })
+        {
+            var (host, a, b) = Pair(new HoldingPort()); // the routine alone: no answer from the decider
+            var events = Events(host);
+            var apple = Take(host, a, "apple");
+            a.OwnPlace = a.Position; // nothing is put away meanwhile (A2396)
+            a.Beliefs.Set("apple", "edible", believes, 1.0);
+            b.Needs["hunger"] = hunger;
+            a.Activity = null;
+            for (var i = 0; i < 300 && b.Held is null; i++)
+            {
+                b.Needs["hunger"] = hunger;
+                host.World.Step();
+            }
+
+            Assert.True(expected == (b.Held == apple.Id), $"believes {believes}, hunger {hunger}: {string.Join(" | ", events.Where(e => e.InhabitantId == a.Id).Take(8).Select(e => $"{e.Kind} {e.Action} {e.TargetId} {e.Detail}"))}");
+        }
+    }
+
+    [Fact]
+    public void HowOftenTheRoutineSharesInTenDays()
+    {
+        // GWTL #52677/#52867: a measurement, slow, with GW_MEASURE_GIVE=1. The routine's gives (no request id) apart from the
+        // decider's, whether the receiver ate or drank the thing afterwards, the core's refusals (asleep, too far, hands full), and
+        // whether a thing went back to the one who gave it (back and forth).
         if (Environment.GetEnvironmentVariable("GW_MEASURE_GIVE") != "1")
         {
             return;
         }
 
-        foreach (var (seed, inhabitants) in new (ulong, int)[] { (7, 8), (7, 4), (8, 4), (9, 4) })
+        // GWTL #52905: as well a world where all know each other as a family does (familiar from the start), for 30 days.
+        foreach (var (seed, inhabitants, days, family) in new (ulong, int, int, bool)[] { (7, 8, 10, false), (7, 4, 10, false), (8, 4, 10, false), (9, 4, 10, false), (7, 4, 30, true), (9, 4, 30, true) })
         {
             var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, seed, new MockDecisionPort(), "de", "start_island", inhabitants: inhabitants);
-            var finished = new List<WorldEvent>();
-            host.Inhabitants.Reported += e => finished.AddRange(e.Kind == InhabitantsSystem.ActionFinished && e.Action == Give ? [e] : []);
-            host.World.Run(host.World.Calendar.TicksPerDay * 10);
-            var routine = finished.Count(e => e.RequestId is null);
-            output.WriteLine($"seed {seed}, {inhabitants} inhabitants: routine {routine} gives, decider {finished.Count - routine}");
-            Assert.Equal(0, routine);
+            if (family)
+            {
+                foreach (var a in host.Inhabitants.All)
+                {
+                    foreach (var b in host.Inhabitants.All.Where(o => o.Id != a.Id))
+                    {
+                        a.Met.Add(b.Id);
+                        a.Relationships.Set(b.Id, new Relation(0.6, 0.6, 0.5));
+                    }
+                }
+            }
+
+            var events = Events(host);
+            var (holding, hungryNear, hungrierNear, familiarHungry, calmGiver) = (0, 0, 0, 0, 0);
+            var familiarity = Familiarity.From(host.Content.InhabitantModel.Togetherness, host.Content.Knowledge.RelationshipStart)!;
+            for (var tick = 0L; tick < host.World.Calendar.TicksPerDay * days; tick++)
+            {
+                host.World.Step();
+                if (tick % 10 != 0)
+                {
+                    continue;
+                }
+
+                // Why the routine gives so rarely: how often one holds what it believes edible or drinkable, and how often a
+                // familiar, awake one is near then whose hunger or thirst is below 0.5 (the line's curve) or 0.7.
+                foreach (var who in host.Inhabitants.All)
+                {
+                    var inHand = (who.Held is { } h ? who.Carried.Prepend(h) : who.Carried).ToList();
+                    if (!inHand.Any(id => host.Objects.TryGet(id, out var o) && (Believes(who, o.TypeId, "edible") || Believes(who, o.TypeId, "drinkable"))))
+                    {
+                        continue;
+                    }
+
+                    holding++;
+                    var near = host.Inhabitants.All.Where(o => o.Id != who.Id && !host.Inhabitants.IsAsleep(o)
+                        && Math.Abs(o.Position.X - who.Position.X) + Math.Abs(o.Position.Z - who.Position.Z) < 30).ToList();
+                    hungryNear += near.Any(o => o.Needs.GetValueOrDefault("hunger", 1) < 0.5 || o.Needs.GetValueOrDefault("thirst", 1) < 0.5) ? 1 : 0;
+                    hungrierNear += near.Any(o => o.Needs.GetValueOrDefault("hunger", 1) < 0.7 || o.Needs.GetValueOrDefault("thirst", 1) < 0.7) ? 1 : 0;
+                    var familiarNeedy = near.Where(o => familiarity.Familiar(who, o.Id) && (o.Needs.GetValueOrDefault("hunger", 1) < 0.5 || o.Needs.GetValueOrDefault("thirst", 1) < 0.5)).ToList();
+                    familiarHungry += familiarNeedy.Count > 0 ? 1 : 0;
+                    calmGiver += familiarNeedy.Count > 0 && who.Needs.GetValueOrDefault("hunger", 1) > 0.5 && who.Needs.GetValueOrDefault("thirst", 1) > 0.5 ? 1 : 0;
+                }
+            }
+
+            output.WriteLine($"  seed {seed}/{inhabitants}{(family ? " family" : "")}, {days} days, samples (every 10 ticks): holds something it believes edible/drinkable {holding}; then someone awake within 30 m below 0.5 {hungryNear}, below 0.7 {hungrierNear}; of them familiar {familiarHungry}; and the giver itself not hungry/thirsty {calmGiver}");
+            var finished = events.Where(e => e.Kind == InhabitantsSystem.ActionFinished && e.Action == Give).ToList();
+            var given = events.Where(e => e.Kind == InhabitantsSystem.Given).ToList();
+            bool ByRoutine(WorldEvent g) => finished.Exists(f => f.Tick == g.Tick && f.InhabitantId == g.InhabitantId && f.RequestId is null);
+            var routine = given.Where(ByRoutine).ToList();
+            var used = routine.Count(g => events.Exists(e => e.Kind == InhabitantsSystem.ActionFinished && e.InhabitantId == g.TargetId && e.TargetId == g.Detail && e.Tick >= g.Tick));
+            var back = given.Count(g => given.Exists(h => h.Tick > g.Tick && h.Detail == g.Detail && h.InhabitantId == g.TargetId && h.TargetId == g.InhabitantId));
+            var refused = string.Join(", ", events.Where(e => e.Kind == InhabitantsSystem.ActionCancelled && e.Action == Give).GroupBy(e => e.Detail ?? "-").OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key} {g.Count()}"));
+            var things = string.Join(", ", routine.GroupBy(g => g.TargetType ?? "-").OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key} {g.Count()}"));
+            output.WriteLine($"seed {seed}, {inhabitants} inhabitants{(family ? ", all familiar" : "")}, {days} days: routine {routine.Count} gives [{things}], eaten/drunk by the receiver {used}; decider {given.Count - routine.Count}; back to the giver {back}; refused [{refused}]");
         }
     }
+
+    private static bool Believes(Inhabitant who, string type, string property) => who.Beliefs.TryGet(type, property, out var b) && b.Value;
 
     private static void Do(SimulationHost host, Inhabitant giver, Inhabitant receiver, string thingId)
     {
