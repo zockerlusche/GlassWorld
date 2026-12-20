@@ -33,6 +33,8 @@ public partial class GameBenchmark : Node
     private int _warmupFrames;
     private bool _envShown;
     private string? _shot;
+    private ProfileTable? _profile;
+    private double _distanceM;
 
     /// <summary>The name of the question mark node the game screen hangs at a head (GameScreen.UpdateMark).</summary>
     private const string MarkName = "QuestionMark";
@@ -114,6 +116,22 @@ public partial class GameBenchmark : Node
 
         Engine.MaxFps = 0;
         world.CameraHeld = true;
+        if (args.Contains("--bench-profile"))
+        {
+            // A3144: first in every frame, so one row holds the whole frame before it (scripts, render times, sections).
+            ProcessPriority = int.MinValue;
+            FrameProbe.On = true;
+            RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
+            _profile = new ProfileTable();
+        }
+
+        // A3144: the same run without the game screen (hidden and not processed), for the profile's comparison.
+        var screenOn = Arg("--bench-screen") != "off";
+        if (!screenOn)
+        {
+            screen.Visible = false;
+            screen.ProcessMode = ProcessModeEnum.Disabled;
+        }
 
         // The game screen as a player has it open: the inhabitant list, and the card of the first inhabitant.
         screen.OpenPanelForShots("inhabitants");
@@ -127,7 +145,7 @@ public partial class GameBenchmark : Node
         var rows = new WorldFeed(world.Host, () => Crowd.At(0)).Inhabitants();
         _csv = Path.GetFullPath(Arg("--benchmark")!);
         _shot = Arg("--bench-shot") is { } picture ? Path.GetFullPath(picture) : null;
-        GD.Print(string.Create(CultureInfo.InvariantCulture, $"BENCH_START seed={world.Host.World.Seed} scenario=start sound=game placed=0 quality={quality} passes={string.Join(",", _schedule.Passes.Select(p => p.Id))} warmup_s={_schedule.WarmupS} duration_s={_schedule.DurationS} figures={rows.Count} revealed_permille={(revealed is { } seen ? seen.ToString(CultureInfo.InvariantCulture) : "none")} size={Size()} csv={_csv} screen=on questions={(data.Crowd.OpenQuestions == true ? "on" : "off")} rows={rows.Count} marks={rows.Count(r => r.PuzzlingQuestions > 0)}"));
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"BENCH_START seed={world.Host.World.Seed} scenario=start sound=game placed=0 quality={quality} passes={string.Join(",", _schedule.Passes.Select(p => p.Id))} warmup_s={_schedule.WarmupS} duration_s={_schedule.DurationS} figures={rows.Count} revealed_permille={(revealed is { } seen ? seen.ToString(CultureInfo.InvariantCulture) : "none")} size={Size()} csv={_csv} screen={(screenOn ? "on" : "off")} questions={(data.Crowd.OpenQuestions == true ? "on" : "off")} rows={rows.Count} marks={rows.Count(r => r.PuzzlingQuestions > 0)}"));
         _driver = string.Join(' ', OS.GetVideoAdapterDriverInfo());
         var beside = Path.Combine(Path.GetDirectoryName(OS.GetExecutablePath()) ?? string.Empty, "build.txt");
         _build = OS.HasFeature("editor") || !File.Exists(beside) ? "dev" : File.ReadAllText(beside);
@@ -182,14 +200,17 @@ public partial class GameBenchmark : Node
             if (frameMs > 0)
             {
                 _recorder.Add(pass.Id, moment.MeasureS, frameMs);
+                _profile?.Add(pass.Id, moment.MeasureS, frameMs, _distanceM, GetViewport().GetViewportRid());
             }
         }
         else
         {
             _warmupFrames++;
+            _profile?.Skip();
         }
 
         var pose = BenchmarkCameraPath.At([.. _data.Camera], moment.MeasureS, _schedule.DurationS / _data.DurationS, Target);
+        _distanceM = pose.DistanceM;
         _world.LookFrom(pose.X, pose.Z, pose.YawDeg, pose.DistanceM, pose.PitchDeg);
     }
 
@@ -224,6 +245,18 @@ public partial class GameBenchmark : Node
             _recorder.WriteCsv(writer);
         }
 
+        if (_profile is not null)
+        {
+            var profileCsv = Path.ChangeExtension(_csv, ".profile.csv");
+            using (var writer = new StreamWriter(profileCsv))
+            {
+                _profile.Write(writer);
+            }
+
+            FrameProbe.On = false;
+            GD.Print(string.Create(CultureInfo.InvariantCulture, $"BENCH_PROFILE rows={_profile.Count} csv={profileCsv}"));
+        }
+
         var ok = _schedule.Passes.All(p => _recorder.Summary(p.Id).Meets(_data.TargetMeanFps, _data.TargetP95FrameMs));
         GD.Print($"BENCH_DONE passes={_schedule.Passes.Count} rows={_recorder.Count} ok={(ok ? "yes" : "no")} csv={_csv}");
         _schedule = null!;
@@ -234,5 +267,83 @@ public partial class GameBenchmark : Node
     {
         var size = DisplayServer.WindowGetSize();
         return string.Create(CultureInfo.InvariantCulture, $"{size.X}x{size.Y}");
+    }
+
+    /// <summary>
+    /// A3144: one row per measured frame - Godot's own times and counts of the frame before (scripts, physics, render
+    /// time on CPU and GPU, draw calls, objects, primitives), the garbage collections and bytes allocated on the main
+    /// thread, the core ticks and the <see cref="FrameProbe"/> sections. Kept in memory; written once at the end.
+    /// </summary>
+    private sealed class ProfileTable
+    {
+        private readonly List<string> _rows = [];
+        private readonly double[] _sections = new double[FrameProbe.Names.Count];
+        private readonly int[] _collections = new int[3];
+        private long _allocated = GC.GetAllocatedBytesForCurrentThread();
+
+        public int Count => _rows.Count;
+
+        /// <summary>A warm-up frame: the sums and counters start again, nothing is kept.</summary>
+        public void Skip()
+        {
+            FrameProbe.Take(_sections);
+            Collections();
+            _allocated = GC.GetAllocatedBytesForCurrentThread();
+        }
+
+        public void Add(string pass, double timeS, double frameMs, double distanceM, Rid viewport)
+        {
+            var ticks = FrameProbe.Take(_sections);
+            var gc = Collections();
+            var allocated = GC.GetAllocatedBytesForCurrentThread();
+            var row = new List<string>
+            {
+                pass,
+                F(timeS),
+                F(frameMs),
+                F(distanceM),
+                F(Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000),
+                F(Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000),
+                F(RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport) + RenderingServer.GetFrameSetupTimeCpu()),
+                F(RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport)),
+                F(Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)),
+                F(Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame)),
+                F(Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame)),
+                gc,
+                (allocated - _allocated).ToString(CultureInfo.InvariantCulture),
+                ticks.ToString(CultureInfo.InvariantCulture),
+            };
+            _allocated = allocated;
+            row.AddRange(_sections.Select(F));
+            _rows.Add(string.Join(',', row));
+        }
+
+        public void Write(TextWriter writer)
+        {
+            writer.WriteLine("pass,time_s,frame_ms,distance_m,process_ms,physics_ms,render_cpu_ms,render_gpu_ms,draw_calls,objects,primitives,gc,alloc_bytes,ticks," + string.Join(',', FrameProbe.Names.Select(n => n + "_ms")));
+            foreach (var row in _rows)
+            {
+                writer.WriteLine(row);
+            }
+        }
+
+        private static string F(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+
+        /// <summary>The collections since the last call, as generations collected (e.g. "0", "01", "" for none).</summary>
+        private string Collections()
+        {
+            var seen = string.Empty;
+            for (var generation = 0; generation < _collections.Length; generation++)
+            {
+                var count = GC.CollectionCount(generation);
+                if (count != _collections[generation])
+                {
+                    seen += generation.ToString(CultureInfo.InvariantCulture);
+                    _collections[generation] = count;
+                }
+            }
+
+            return seen;
+        }
     }
 }

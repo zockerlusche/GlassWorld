@@ -1,5 +1,6 @@
 using System.Reflection;
 using GlassWorld.Contracts;
+using GlassWorld.Game.World;
 using GlassWorld.Presentation.Ui;
 using GlassWorld.Presentation.World;
 using GlassWorld.Simulation;
@@ -70,6 +71,14 @@ public partial class FeelingSymbols : Node3D
 
     /// <inheritdoc/>
     public override void _Process(double delta)
+    {
+        var begun = FrameProbe.Begin();
+        FrameWork(delta);
+        FrameProbe.End(FrameProbe.Section.Symbols, begun);
+    }
+
+    /// <summary>A3144: one frame's work, timed as a whole in the benchmark's profile (<see cref="FrameProbe"/>).</summary>
+    private void FrameWork(double delta)
     {
         if (_planner is null || _feed is null || _host is null)
         {

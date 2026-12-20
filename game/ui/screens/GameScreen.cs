@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using GlassWorld.Contracts;
 using GlassWorld.Game.Ui.Components;
+using GlassWorld.Game.World;
 using GlassWorld.Presentation.Ui;
 using GlassWorld.Presentation.World;
 using GlassWorld.Simulation.Decisions;
@@ -665,6 +666,14 @@ public partial class GameScreen : CanvasLayer
 
     public override void _Process(double delta)
     {
+        var begun = FrameProbe.Begin();
+        FrameWork(delta);
+        FrameProbe.End(FrameProbe.Section.Screen, begun);
+    }
+
+    /// <summary>A3144: one frame's work, timed as a whole in the benchmark's profile (<see cref="FrameProbe"/>).</summary>
+    private void FrameWork(double delta)
+    {
         if (_relayoutFrames > 0 && --_relayoutFrames == 0)
         {
             Layout();
@@ -746,7 +755,9 @@ public partial class GameScreen : CanvasLayer
         if (_sinceRefreshMs >= _style.Tokens.Window.ListRefreshMs)
         {
             _sinceRefreshMs = 0;
+            var refreshed = FrameProbe.Begin();
             Refresh();
+            FrameProbe.End(FrameProbe.Section.ScreenRefresh, refreshed);
         }
     }
 

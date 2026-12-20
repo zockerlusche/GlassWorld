@@ -472,6 +472,14 @@ public partial class FigureView : Node3D
     /// <inheritdoc/>
     public override void _Process(double delta)
     {
+        var begun = FrameProbe.Begin();
+        FrameWork(delta);
+        FrameProbe.End(FrameProbe.Section.Figures, begun);
+    }
+
+    /// <summary>A3144: one frame's work, timed as a whole in the benchmark's profile (<see cref="FrameProbe"/>).</summary>
+    private void FrameWork(double delta)
+    {
         // A3098: frozen, the figure settles once - one pass with no time (its clip, lying down or sitting as it is now)
         // and one evaluation of the animation tree, which stands still with the body - then it holds. Without it a
         // figure frozen before its first frame (a save loaded into a pause) stood in the rig's rest pose, arms out.

@@ -1,4 +1,5 @@
 using GlassWorld.AiClient;
+using GlassWorld.Game.World;
 using GlassWorld.Presentation.World;
 using GlassWorld.Simulation;
 using GlassWorld.Simulation.Content;
@@ -486,18 +487,31 @@ public partial class WorldPresenter : Node3D
         var ticks = Math.Min((long)_accumulator, calendar.Settings.MaxTicksPerFrame);
         _accumulator -= ticks;
         _accumulator = Math.Min(_accumulator, calendar.Settings.MaxTicksPerFrame);
+        var begun = FrameProbe.Begin();
         RunGuarded(ticks);
+        FrameProbe.End(FrameProbe.Section.Core, begun);
+        FrameProbe.Count(ticks);
 
         if (Mode == WorldLookMode.Island)
         {
+            begun = FrameProbe.Begin();
             ProcessIsland(ticks);
+            FrameProbe.End(FrameProbe.Section.Island, begun);
+            begun = FrameProbe.Begin();
             FollowNature(delta);
+            FrameProbe.End(FrameProbe.Section.Nature, begun);
+            begun = FrameProbe.Begin();
             FollowTheClock();
+            FrameProbe.End(FrameProbe.Section.Clock, begun);
+            begun = FrameProbe.Begin();
             FollowNature(delta);
+            FrameProbe.End(FrameProbe.Section.Nature, begun);
+            begun = FrameProbe.Begin();
             _clock += delta;
             ShowThoughts();
             ObserverCamera();
             KeepFiguresVisible();
+            FrameProbe.End(FrameProbe.Section.Presenter, begun);
             return;
         }
 
