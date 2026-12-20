@@ -1,3 +1,4 @@
+using GlassWorld.Contracts;
 using GlassWorld.Contracts.Validation;
 using GlassWorld.Simulation.Data;
 using GlassWorld.Simulation.Decisions;
@@ -18,8 +19,13 @@ public sealed class CrossingTests : IDisposable
     private const string Craft = "test_raft";
     private static readonly string ContentDirectory = Path.Combine(TestData.Root, "content");
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "gw-crossing-" + Guid.NewGuid().ToString("N"));
+    private readonly ITestOutputHelper _output;
 
-    public CrossingTests() => Directory.CreateDirectory(_directory);
+    public CrossingTests(ITestOutputHelper output)
+    {
+        _output = output;
+        Directory.CreateDirectory(_directory);
+    }
 
     public void Dispose()
     {
@@ -176,10 +182,179 @@ public sealed class CrossingTests : IDisposable
 
                 h.World.Step();
             }
+
+            var differ = Simulation.World.DifferentParts(host.World.StateHashes(), loaded.World.StateHashes());
+            Assert.True(differ.Count == 0, $"tick {host.World.Tick}: {string.Join(", ", differ)} (aboard {crossing.Aboard(who.Id)}, legs {string.Join("/", crossing.Voyages.Select(v => v.Leg))} vs {string.Join("/", loaded.Crossing.Voyages.Select(v => v.Leg))})");
         }
 
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
         Assert.False(crossing.Aboard(who.Id));
+    }
+
+    [Fact]
+    public void WhoChoseTheSameCraftComesAlongAndTheyCrossTogether()
+    {
+        // A1393 PR2c (GWTL #52367): coming along is one's own choice of the crossing on the same craft, while it waits at the shore.
+        var host = World(7);
+        var crossing = host.Crossing!;
+        var events = Record(host);
+        var shore = Shores(host, -1).First(s => crossing.Heading(s) >= 0);
+        var (driver, raft) = AtShore(host, shore);
+        var other = host.Inhabitants.All.Skip(1).First();
+        Join(host, other, raft, shore, finishesIn: 3);
+
+        Run(host, until: () => events.Count(e => e.Kind == CrossingSystem.Landed) == 2);
+        Assert.Contains(events, e => e.Kind == CrossingSystem.SetOut && e.InhabitantId == other.Id && e.Detail == driver.Id);
+        Assert.Contains(events, e => e.Kind == CrossingSystem.SetOut && e.InhabitantId == driver.Id && e.Detail is null);
+        Assert.Equal(driver.Position, other.Position);
+        Assert.Empty(crossing.Voyages);
+    }
+
+    [Fact]
+    public void AChildCrossesOnlyWithFamilyASmallChildIsTakenAlongAndAFullCraftTakesNoMore()
+    {
+        var host = World(7);
+        var crossing = host.Crossing!;
+        var events = Record(host);
+        var data = host.Content.Crossing!;
+        var shore = Shores(host, -1).First(s => crossing.Heading(s) >= 0);
+        var people = host.Inhabitants.All.ToList();
+        var (parent, child, toddler, stranger) = (people[0], people[1], people[2], people[3]);
+        child.LifeStage = "child";
+        toddler.LifeStage = "toddler";
+        crossing.FamilyOf = Family(parent, child, toddler);
+        var raft = host.Objects.Spawn(Craft, shore);
+        Strong(child, data);
+        Assert.Equal(CrossingSystem.LifeStageRefused, crossing.Refusal(child, data.Action, raft, shore));
+
+        // The parent sets out with the toddler beside it: the toddler is taken along (a seat), the child may now come along.
+        toddler.Position = new Position(shore.X + 1, shore.Z);
+        Start(host, parent, raft, shore);
+        host.World.Run(2);
+        var boarding = Assert.Single(crossing.Voyages);
+        Assert.Equal(VoyageLeg.Boarding, boarding.Leg);
+        Assert.Contains(toddler.Id, boarding.Passengers!);
+        Assert.True(crossing.Aboard(toddler.Id));
+        Assert.Null(crossing.Refusal(child, data.Action, raft, shore));
+        Join(host, child, raft, shore, finishesIn: 1);
+        host.World.Run(2);
+        Assert.Contains(child.Id, Assert.Single(crossing.Voyages).Passengers!);
+
+        // Three seats: no room for one more.
+        Strong(stranger, data);
+        Assert.Equal(CrossingSystem.NoRoom, crossing.Refusal(stranger, data.Action, raft, shore));
+
+        Run(host, until: () => events.Count(e => e.Kind == CrossingSystem.Landed) == 3);
+        Assert.All(new[] { parent, child, toddler }, who => Assert.Equal(parent.Position, who.Position));
+    }
+
+    [Fact]
+    public void AParentDoesNotSetOutLeavingASmallChildAloneOrWithoutRoom()
+    {
+        // GWTL #52367: never a small child left alone at the shore because a parent goes away.
+        var host = World(7);
+        var crossing = host.Crossing!;
+        var data = host.Content.Crossing!;
+        var shore = Shores(host, -1).First(s => crossing.Heading(s) >= 0);
+        var people = host.Inhabitants.All.ToList();
+        var (parent, toddler) = (people[0], people[1]);
+        toddler.LifeStage = "toddler";
+        crossing.FamilyOf = Family(parent, null, toddler);
+        var raft = host.Objects.Spawn(Craft, shore);
+        parent.Position = shore;
+        Strong(parent, data);
+        host.WeatherSystem!.Force(data.Weather.First(), host.World.Tick);
+
+        // Far from everyone: unattended.
+        var far = new Position(shore.X + (data.MinderReachM * 4), shore.Z + (data.MinderReachM * 4));
+        toddler.Position = far;
+        foreach (var other in people.Skip(2))
+        {
+            other.Position = shore;
+        }
+
+        Assert.Equal(CrossingSystem.ChildUnattended, crossing.Refusal(parent, data.Action, raft, shore));
+
+        // Someone who may set out is near the toddler: it is looked after, the parent may go.
+        people[2].Position = new Position(far.X + 1, far.Z);
+        Assert.Null(crossing.Refusal(parent, data.Action, raft, shore));
+
+        // The toddler beside the parent, but one seat left for the two of them: no room.
+        toddler.Position = shore;
+        foreach (var other in people.Skip(2).Take(data.Seats - 1))
+        {
+            Strong(other, data);
+            other.Position = shore;
+        }
+
+        Start(host, people[2], raft, shore);
+        host.World.Run(2);
+        foreach (var other in people.Skip(3).Take(data.Seats - 2))
+        {
+            Join(host, other, raft, shore, finishesIn: 1);
+        }
+
+        host.World.Run(2);
+        Assert.Equal(data.Seats - 1, Assert.Single(crossing.Voyages).Passengers!.Count + 1);
+        Assert.Equal(CrossingSystem.NoRoom, crossing.Refusal(parent, data.Action, raft, shore));
+    }
+
+    [Fact]
+    public void HowOftenTheRoutineCrossesAndComesAlong()
+    {
+        // GWTL #52367: count how often coming along happens at all - eight who know a raft at the shore, the routine alone, two
+        // days. A measurement for the TL (written out), not a target: zero would call for an offer 'come along' later.
+        var host = World(7);
+        var crossing = host.Crossing!;
+        var events = Record(host);
+        var shore = Shores(host, -1).First(s => crossing.Heading(s) >= 0);
+        var raft = host.Objects.Spawn(Craft, shore);
+        foreach (var who in host.Inhabitants.All)
+        {
+            foreach (var property in host.Content.Crossing!.CraftProperties)
+            {
+                who.Beliefs.Set(Craft, property, true, 1.0);
+            }
+
+            who.Position = new Position(shore.X + 2, shore.Z);
+            who.Activity = null;
+            who.Planned = null;
+        }
+
+        host.World.Run(host.World.Calendar.TicksPerDay * 2);
+        var setOut = events.Count(e => e.Kind == CrossingSystem.SetOut);
+        var along = events.Count(e => e.Kind == CrossingSystem.SetOut && e.Detail is not null);
+        _output.WriteLine($"crossings set out: {setOut - along} voyages, {along} came along; landed {events.Count(e => e.Kind == CrossingSystem.Landed)}, no land {events.Count(e => e.Kind == CrossingSystem.NoLandFound)}, turned back {events.Count(e => e.Kind == CrossingSystem.TurnedBack)}, refused at the doing {events.Count(e => e.Kind == InhabitantsSystem.ActionCancelled && e.Action == host.Content.Crossing!.Action)}");
+        Assert.True(raft.Id.Length > 0);
+    }
+
+    // A family for the tests: the parent's child (stage child) and small child (a carried stage); null leaves one out.
+    private static Func<string, IReadOnlyList<FamilyTie>> Family(Inhabitant parent, Inhabitant? child, Inhabitant toddler)
+    {
+        var kids = new[] { child, toddler }.OfType<Inhabitant>().ToList();
+        return id =>
+        {
+            if (id == parent.Id)
+            {
+                return [.. kids.Select(k => new FamilyTie { Other = k.Id, Relation = Simulation.Family.FamilyTreeView.Child, Deceased = false })];
+            }
+
+            if (kids.Exists(k => k.Id == id))
+            {
+                return [new FamilyTie { Other = parent.Id, Relation = Simulation.Family.FamilyTreeView.Parent, Deceased = false }];
+            }
+
+            return [];
+        };
+    }
+
+    // Another one who chose the crossing on the same craft and finishes choosing in a few ticks, beside it.
+    private static void Join(SimulationHost host, Inhabitant who, WorldObject raft, Position shore, int finishesIn)
+    {
+        who.Position = new Position(shore.X + 1, shore.Z + 1);
+        who.Planned = null;
+        Strong(who, host.Content.Crossing!);
+        who.Activity = new Activity(host.Content.Crossing!.Action, raft.Id, who.Position, finishesIn);
     }
 
     // Eight inhabitants: a population grown beyond its start island's land reaches new land (review GWTL #52275).

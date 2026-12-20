@@ -20,7 +20,13 @@
     "cells_per_hour",
     "max_hours",
     "search_hours",
-    "empty_forget_hours"
+    "empty_forget_hours",
+    "seats",
+    "board_reach_m",
+    "board_wait_minutes",
+    "only_with_family",
+    "carried_stages",
+    "minder_reach_m"
   ],
   "properties": {
     "contract_version": {
@@ -109,6 +115,44 @@
       "type": "number",
       "exclusiveMinimum": 0,
       "maximum": 48
+    },
+    "seats": {
+      "description": "A1393 PR2c (GWTL #52367): how many a craft carries, the one setting out included (a data value now; from the invention's size later).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
+    },
+    "board_reach_m": {
+      "description": "A1393 PR2c: who chose the crossing on the same craft and stands this near it when the waiting is over comes along; one's own small children this near are taken along.",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 50
+    },
+    "board_wait_minutes": {
+      "description": "A1393 PR2c (GWTL #52367): how long the craft waits at the shore after the first one chose to set out, so others near can come along (game minutes; 0 = at once).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 240
+    },
+    "only_with_family": {
+      "description": "A1393 PR2c (GWTL #52318/#52367): life stages (vocabulary) that cross only with a member of their family aboard (a parent or a sibling of a stage that may set out), never alone.",
+      "type": "array",
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": { "$ref": "common.schema.json#/$defs/VocabId" }
+    },
+    "carried_stages": {
+      "description": "A1393 PR2c: life stages (vocabulary, within only_with_family) that a parent setting out takes along when they are within board_reach_m - and for whom it does not set out when there is no room, or when they are out of reach with nobody near to look after them.",
+      "type": "array",
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": { "$ref": "common.schema.json#/$defs/VocabId" }
+    },
+    "minder_reach_m": {
+      "description": "A1393 PR2c (GWTL #52367): a small child out of reach is looked after when someone of a stage that may set out (not on the water) is this near it.",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 500
     },
     "empty_forget_hours": {
       "description": "GWTL #52318: after no land was found, the inhabitant remembers that direction (as a fruitless target, weighed by behaviour/utility.json repetition.fruitless.weight) for this many game hours.",

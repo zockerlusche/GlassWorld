@@ -101,6 +101,42 @@ namespace GlassWorld.Contracts
         public double SearchHours { get; set; } = default!;
 
         /// <summary>
+        /// A1393 PR2c (GWTL #52367): how many a craft carries, the one setting out included (a data value now; from the invention's size later).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("seats")]
+        public int Seats { get; set; } = default!;
+
+        /// <summary>
+        /// A1393 PR2c: who chose the crossing on the same craft and stands this near it when the waiting is over comes along; one's own small children this near are taken along.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("board_reach_m")]
+        public double BoardReachM { get; set; } = default!;
+
+        /// <summary>
+        /// A1393 PR2c (GWTL #52367): how long the craft waits at the shore after the first one chose to set out, so others near can come along (game minutes; 0 = at once).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("board_wait_minutes")]
+        public int BoardWaitMinutes { get; set; } = default!;
+
+        /// <summary>
+        /// A1393 PR2c (GWTL #52318/#52367): life stages (vocabulary) that cross only with a member of their family aboard (a parent or a sibling of a stage that may set out), never alone.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("only_with_family")]
+        public System.Collections.Generic.ICollection<string> OnlyWithFamily { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        /// <summary>
+        /// A1393 PR2c: life stages (vocabulary, within only_with_family) that a parent setting out takes along when they are within board_reach_m - and for whom it does not set out when there is no room, or when they are out of reach with nobody near to look after them.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("carried_stages")]
+        public System.Collections.Generic.ICollection<string> CarriedStages { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        /// <summary>
+        /// A1393 PR2c (GWTL #52367): a small child out of reach is looked after when someone of a stage that may set out (not on the water) is this near it.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("minder_reach_m")]
+        public double MinderReachM { get; set; } = default!;
+
+        /// <summary>
         /// GWTL #52318: after no land was found, the inhabitant remembers that direction (as a fruitless target, weighed by behaviour/utility.json repetition.fruitless.weight) for this many game hours.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("empty_forget_hours")]
