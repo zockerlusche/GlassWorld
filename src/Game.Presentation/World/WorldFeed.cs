@@ -165,6 +165,8 @@ public sealed class WorldFeed
     private long _eventCursor;
     private long _snapshotTick = -1;
     private WorldSnapshot? _snapshot;
+    private WorldSnapshot? _rowsOf;
+    private IReadOnlyList<InhabitantRow> _rows = [];
 
     /// <summary>Creates a feed for a running simulation.</summary>
     /// <param name="host">The simulation the feed reads.</param>
@@ -223,8 +225,21 @@ public sealed class WorldFeed
         return [.. events.Select(e => e.Event)];
     }
 
-    /// <summary>Rows of the inhabitant list in id order.</summary>
-    public IReadOnlyList<InhabitantRow> Inhabitants() => [.. Snapshot.Inhabitants.Select(Row)];
+    /// <summary>
+    /// Rows of the inhabitant list in id order - built once per snapshot (A3144, B6 R18: the game screen and the hints
+    /// ask several times a frame; favourites change through commands the core applies in a tick, so with the snapshot).
+    /// </summary>
+    public IReadOnlyList<InhabitantRow> Inhabitants()
+    {
+        var snapshot = Snapshot;
+        if (!ReferenceEquals(snapshot, _rowsOf))
+        {
+            _rows = [.. snapshot.Inhabitants.Select(Row)];
+            _rowsOf = snapshot;
+        }
+
+        return _rows;
+    }
 
     /// <summary>A1343 8c: the core's daily census for the statistics tab, oldest first (none without its data).</summary>
     public IReadOnlyList<Simulation.Inhabitants.CensusDay> Census() => _host.Census?.Days ?? [];

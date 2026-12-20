@@ -2567,6 +2567,10 @@
       "text": "Gelobt"
     },
     {
+      "key": "vocab.event.noticed",
+      "text": "Etwas bemerkt"
+    },
+    {
       "key": "vocab.event.player_helped",
       "text": "Vom Spieler geholfen"
     },

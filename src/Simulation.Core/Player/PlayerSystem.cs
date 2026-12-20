@@ -19,8 +19,10 @@ public sealed record HelpCall(string InhabitantId, string Need, long Tick);
 /// <param name="Open">Open calls for help.</param>
 /// <param name="Given">B3057: gifts and things the hand moved that have not helped anyone yet (id, type), or null.</param>
 /// <param name="Helps">B3057: the player's helps within the window, oldest first, or null.</param>
+/// <param name="Noticeable"></param>
 public sealed record PlayerState(double Favor, IReadOnlyList<KeyValuePair<string, int>> Attempts, IReadOnlyList<HelpCall> Open,
-    IReadOnlyList<KeyValuePair<string, string>>? Given = null, IReadOnlyList<PlayerHelp>? Helps = null);
+    IReadOnlyList<KeyValuePair<string, string>>? Given = null, IReadOnlyList<PlayerHelp>? Helps = null,
+    IReadOnlyList<KeyValuePair<string, IReadOnlyList<string>>>? Noticeable = null);
 
 /// <summary>A help of the player that reached an inhabitant (B3057): a gift or a moved thing used for a need.</summary>
 /// <param name="InhabitantId">Who was helped.</param>
@@ -57,6 +59,12 @@ public sealed class PlayerSystem : IWorldSystem
 
     /// <summary>Event: the player placed a gift (TargetId = the new object, Detail = its type).</summary>
     public const string GiftPlaced = "gift_placed";
+
+    /// <summary>
+    /// Event (A3133, B6 R8, GWTL #52548): a thing the player placed or moved came into an inhabitant's sight for the first time -
+    /// once per inhabitant and thing (target = the thing, detail = its type). A perception only: nothing reacts to it.
+    /// </summary>
+    public const string Noticed = "noticed";
 
     /// <summary>Command kind: place a gift (TypeId, X, Z).</summary>
     public const string PlaceGift = "place_gift";
@@ -121,6 +129,9 @@ public sealed class PlayerSystem : IWorldSystem
     private readonly List<HelpCall> _open = [];
     private readonly SortedDictionary<string, string> _given = new(StringComparer.Ordinal);
     private readonly List<PlayerHelp> _helps = [];
+
+    // A3133: the things the player placed or moved while they last, each with who has noticed it (id order).
+    private readonly SortedDictionary<string, SortedSet<string>> _noticeable = new(StringComparer.Ordinal);
     private bool _started;
 
     /// <summary>Creates the system; favour starts at the middle start option until the world sets it.</summary>
@@ -327,6 +338,7 @@ public sealed class PlayerSystem : IWorldSystem
         if (moved is not null)
         {
             Give(id, moved.TypeId);
+            _noticeable.TryAdd(id, new SortedSet<string>(StringComparer.Ordinal));
         }
 
         _inhabitants.Report(new WorldEvent(ObjectMoved, world.Tick, string.Empty, null, id) { Detail = moved?.TypeId });
@@ -346,6 +358,7 @@ public sealed class PlayerSystem : IWorldSystem
         Favor -= CostOf(GiftIntervention);
         var gift = _objects.Spawn(command.TypeId!, new Position(command.X!.Value, command.Z!.Value));
         Give(gift.Id, gift.TypeId);
+        _noticeable.TryAdd(gift.Id, new SortedSet<string>(StringComparer.Ordinal));
         _inhabitants.Report(new WorldEvent(GiftPlaced, world.Tick, string.Empty, null, gift.Id) { Detail = gift.TypeId });
     }
 
@@ -357,6 +370,7 @@ public sealed class PlayerSystem : IWorldSystem
         Favor = Math.Min(_favor.Maximum, Favor + (_favor.RegrowPerHour / _ticksPerHour));
         var expiry = (long)(_rules.SuggestionExpiryHours * _ticksPerHour);
         _open.RemoveAll(c => world.Tick - c.Tick >= expiry);
+        Notice(world);
         Helped(world);
 
         // Only searching counts as effort (search_actions of the data), not sleeping or resting.
@@ -438,10 +452,25 @@ public sealed class PlayerSystem : IWorldSystem
                 hasher.Write(h.InhabitantId).Write(h.Need).Write(h.Tick);
             }
         }
+
+        // A3133: only while a thing of the player lasts, so worlds without keep their hashes.
+        if (_noticeable.Count > 0)
+        {
+            hasher.Write("noticed").Write(_noticeable.Count);
+            foreach (var (id, by) in _noticeable)
+            {
+                hasher.Write(id).Write(by.Count);
+                foreach (var who in by)
+                {
+                    hasher.Write(who);
+                }
+            }
+        }
     }
 
     /// <summary>The state to save.</summary>
-    public PlayerState Capture() => new(Favor, [.. _attempts], [.. _open], _given.Count == 0 ? null : [.. _given], _helps.Count == 0 ? null : [.. _helps]);
+    public PlayerState Capture() => new(Favor, [.. _attempts], [.. _open], _given.Count == 0 ? null : [.. _given], _helps.Count == 0 ? null : [.. _helps],
+        _noticeable.Count == 0 ? null : [.. _noticeable.Select(n => new KeyValuePair<string, IReadOnlyList<string>>(n.Key, [.. n.Value]))]);
 
     /// <summary>Restores a saved state (null = a save game from before the player system: defaults).</summary>
     public void Restore(PlayerState? state)
@@ -469,6 +498,44 @@ public sealed class PlayerSystem : IWorldSystem
 
         _helps.Clear();
         _helps.AddRange(state.Helps ?? []);
+        _noticeable.Clear();
+        foreach (var (id, by) in state.Noticeable ?? [])
+        {
+            _noticeable[id] = new SortedSet<string>(by, StringComparer.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// A3133: who of the awake inhabitants sees a thing of the player for the first time now (within its sight from where it
+    /// stands) - reported once per inhabitant and thing; a thing that is gone is forgotten here.
+    /// </summary>
+    private void Notice(World world)
+    {
+        if (_noticeable.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var (id, by) in _noticeable.ToList())
+        {
+            if (!_objects.TryGet(id, out var thing))
+            {
+                _noticeable.Remove(id);
+                continue;
+            }
+
+            foreach (var inhabitant in _inhabitants.All)
+            {
+                var sight = _inhabitants.SightRadiusMAt(inhabitant.Position);
+                if (by.Contains(inhabitant.Id) || _inhabitants.IsAsleep(inhabitant) || DistanceSquared(inhabitant.Position, thing.Position) > sight * sight)
+                {
+                    continue;
+                }
+
+                by.Add(inhabitant.Id);
+                _inhabitants.Report(new WorldEvent(Noticed, world.Tick, inhabitant.Id, null, id) { Detail = thing.TypeId, TargetType = thing.TypeId });
+            }
+        }
     }
 
     /// <summary>B3057: remembers a thing the player put there, until it helped someone (only with help data).</summary>
