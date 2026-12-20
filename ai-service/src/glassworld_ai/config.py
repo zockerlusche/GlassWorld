@@ -118,8 +118,6 @@ class Settings(BaseSettings):
     text_guard_prompt_version: int = Field(default=1, ge=1)
     process_prompt: str = Field(pattern=r"^[a-z][a-z0-9_]*/[a-z][a-z0-9_-]*$")
     process_prompt_version: int = Field(ge=1)
-    dream_prompt: str = Field(pattern=r"^[a-z][a-z0-9_]*/[a-z][a-z0-9_-]*$")
-    dream_prompt_version: int = Field(ge=1)
     milestone_prompt: str = Field(pattern=r"^[a-z][a-z0-9_]*/[a-z][a-z0-9_-]*$")
     milestone_prompt_version: int = Field(ge=1)
     chronicle_prompt: str = Field(pattern=r"^[a-z][a-z0-9_]*/[a-z][a-z0-9_-]*$")

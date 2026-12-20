@@ -7,6 +7,10 @@ Each release gets its own section (version and date); until then changes collect
 
 ## [Unreleased]
 
+### Removed
+
+- The AI service's own dream job (A3142, A3139 finding #52382): since A1584 dreams come from the night's look back (review/night) and nothing sends a dream job any more - dream.py, its handlers, the prompt dream/tell, its config and call log are gone; a dream job is answered 'not supported by this service version'. The contract keeps the kind for saves for now.
+
 ### Added
 
 - Thoughts and talks pass the world check more often where they name nothing (A3140, D4544): decide v24 and talk v6 accept directions and abstract words (shared data, a test keeps out every thing of this world), a verb used as a noun after 'zum'/'beim' ('nicht zum Trinken'), and know a compound only by its first or last part (a known 'Lachen' no longer makes 'Flachs' known). Released versions read as measured.
