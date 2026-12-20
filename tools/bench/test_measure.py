@@ -49,8 +49,11 @@ def _pass(
     last_sample_s: int = 200,
     figures: str = "104",
     revealed: str = "1000",
+    screen: str = "screen=on questions=on rows=104 marks=100",
+    drawn: str | None = "figures=100 marks=100",
 ) -> None:
-    """A complete, good pass: CSV, log with the game's own lines, memory samples."""
+    """A complete, good pass: CSV, log with the game's own lines, memory samples (A3134: the
+    game screen with every crowd figure marked, as the data ask)."""
     rows = ["pass,time_s,frame_ms"] + [f"{name},{i * 0.01:.2f},{ms}" for i, ms in enumerate(frames)]
     (out / f"bench_{RES}_{name}.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
     mean = 1000.0 * len(frames) / sum(frames)
@@ -58,8 +61,9 @@ def _pass(
     (out / f"bench_{RES}_{name}.log").write_text(
         f"BENCH_START seed=7 quality={quality} passes={name} warmup_s={warmup} "
         f"duration_s={duration} "
-        f"figures={figures} revealed_permille={revealed} size=640x480 csv=x\n{env}"
-        f"BENCH_PASS pass={name} frames={len(frames)} mean_fps={mean:.2f} p95_ms={p95:.3f} "
+        f"figures={figures} revealed_permille={revealed} size=640x480 csv=x {screen}\n{env}"
+        + (f"BENCH_DRAWN {drawn}\n" if drawn else "")
+        + f"BENCH_PASS pass={name} frames={len(frames)} mean_fps={mean:.2f} p95_ms={p95:.3f} "
         f"max_ms={max(frames)} ok=yes size={size} warmup_frames=600\n",
         encoding="utf-8",
     )
@@ -492,18 +496,10 @@ SCREEN = BM.Marks(
 )
 
 
-def _screen_log(out: Path, start: str, drawn: str | None) -> None:
-    """A3134: the good pass's log with the screen's words in BENCH_START, optionally BENCH_DRAWN."""
-    log = out / f"bench_{RES}_day.log"
-    text = log.read_text(encoding="utf-8").replace("csv=x\n", f"csv=x {start}\n", 1)
-    log.write_text(text + (f"BENCH_DRAWN {drawn}\n" if drawn else ""), encoding="utf-8")
-
-
 def test_the_game_screen_with_a_mark_over_every_figure_is_the_acceptance_run(
     tmp_path: Path,
 ) -> None:
     _pass(tmp_path, "day", GOOD)
-    _screen_log(tmp_path, "screen=on questions=on rows=104 marks=100", "figures=100 marks=100")
     r = BM.judge(tmp_path, RES, "window", "day", SCREEN, 0)
     assert r.verdict == "erfüllt", r.invalid
     assert (r.screen, r.drawn) == ("on", "100/100")
@@ -525,8 +521,7 @@ def test_the_game_screen_with_a_mark_over_every_figure_is_the_acceptance_run(
 def test_without_the_screen_or_the_marks_the_data_asks_for_the_pass_is_invalid(
     tmp_path: Path, start: str, drawn: str | None, reason: str
 ) -> None:
-    _pass(tmp_path, "day", GOOD)
-    _screen_log(tmp_path, start, drawn)
+    _pass(tmp_path, "day", GOOD, screen=start, drawn=drawn)
     r = BM.judge(tmp_path, RES, "window", "day", SCREEN, 0)
     assert reason in r.invalid and r.verdict == "ungültig"
 
