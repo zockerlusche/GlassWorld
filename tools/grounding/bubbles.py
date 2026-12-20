@@ -1,6 +1,7 @@
 """A3136 (B6 acceptance 16): do the bubbles of a run name only what the speaker may name?
 
-Reads the AI service's call logs of one run (decider, dialogue; rolled parts too) and
+Reads the AI service's call logs of one run (decider, dialogue, review for the dream; rolled
+parts too) and
 counts,
 per kind of bubble, what was generated, what was shown and what the service left out and why. The
 service leaves out a sentence that names something outside vocabulary and knowledge (B2644, F5296=B:
@@ -31,6 +32,7 @@ from glassworld_ai.grounding import (
     request_words,
     thing_aliases,
     unknown_nouns,
+    variant_roots,
     word_rules,
 )
 from glassworld_ai.prompts import PromptError, load_prompt
@@ -124,7 +126,12 @@ class Recheck:
         general = general_words(settings, locale, self._texts)
         general += list(self._texts.shared_words.get(locale, ()))
         words = request_words(
-            request, self._texts, locale, general, thing_aliases(settings, self._texts, locale)
+            request,
+            self._texts,
+            locale,
+            general,
+            thing_aliases(settings, self._texts, locale),
+            variant_roots(settings),
         )
         return unknown_nouns(
             text,
@@ -208,6 +215,31 @@ def tally_dialogue(rows: Iterable[dict[str, Any]], recheck: Recheck) -> Tally:
     return tally
 
 
+_DREAM_NOTE = re.compile(r"dream left out \((.*)\): ")
+
+
+def tally_review_dream(rows: Iterable[dict[str, Any]], recheck: Recheck) -> Tally:
+    """A3139: the dream of each night's look back (review/night) - left out by the review's checks
+    (the note 'dream left out (...)' in the call log, A3109) or shown and checked again."""
+    tally = Tally()
+    for record in rows:
+        data = _raw(record)
+        if record.get("outcome") != "ok" or data is None:
+            continue
+        dream = data.get("dream")
+        if not isinstance(dream, dict) or not cast(dict[str, Any], dream).get("text"):
+            continue
+        text = " ".join(str(cast(dict[str, Any], dream)["text"]).split())
+        tally.generated += 1
+        notes = [n for n in str(record.get("detail") or "").split("; ") if _DREAM_NOTE.match(n)]
+        if notes:
+            _left_out(tally, notes[0], text)
+            continue
+        request = record.get("request") if isinstance(record.get("request"), dict) else None
+        _shown(tally, recheck, text, request, str(record.get("prompt_version") or ""))
+    return tally
+
+
 def _pct(value: float | None) -> str:
     return "-" if value is None else f"{value * 100:.1f} %"
 
@@ -261,6 +293,7 @@ def main(argv: list[str] | None = None) -> int:
     tallies = {
         "decider": tally_decider(records(args.logs, "decider"), recheck),
         "dialogue": tally_dialogue(records(args.logs, "dialogue"), recheck),
+        "dream (review)": tally_review_dream(records(args.logs, "review"), recheck),
     }
     if not any(t.generated for t in tallies.values()):
         print(f"BUBBLES_NONE no bubbles in {args.logs}")

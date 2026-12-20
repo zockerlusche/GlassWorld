@@ -30,7 +30,8 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from string import Template
 from typing import Any, cast
 
 from jsonschema import Draft202012Validator
@@ -41,10 +42,12 @@ from glassworld_ai.grounding import (
     checks_nouns,
     general_words,
     judged_things,
+    memory_words,
     noun_list,
     request_words,
     thing_aliases,
     unknown_nouns,
+    variant_roots,
     word_rules,
 )
 from glassworld_ai.jobs import JobOutcome
@@ -535,7 +538,8 @@ class Shown:
                 self._locale,
                 general_words(settings, self._locale, texts),
                 thing_aliases(settings, texts, self._locale),
-            )
+                variant_roots(settings),
+            ) | memory_words(settings, getattr(review_payload(job), "memory", None))
             self._world = judged_things(settings, texts, self._locale)
             self._nouns = noun_list(texts, self._locale)
             self._rules = word_rules(settings, texts, self._locale)
@@ -705,6 +709,24 @@ def _feedback(settings: dict[str, Any]) -> str | None:
     return value if isinstance(value, str) else None
 
 
+def _dream_feedback(settings: dict[str, Any]) -> str | None:
+    """v12 (A3139, GWTL #52448 C): the sentence for a dream the checks left out, or None (before
+    v12: no second try, the night stays without a dream)."""
+    retry: object = settings.get("retry")
+    if not isinstance(retry, dict):
+        return None
+    value: object = cast(dict[str, object], retry).get("dream_feedback")
+    return value if isinstance(value, str) else None
+
+
+def dream_left_out(notes: list[str]) -> str | None:
+    """The reason the checks left the dream out ('unknown: Regal'), None if it was shown."""
+    for note in notes:
+        if note.startswith("dream left out ("):
+            return note[len("dream left out (") :].split("): ", 1)[0]
+    return None
+
+
 class OllamaReviews:
     """The nightly look back with the language model (night kind, background priority)."""
 
@@ -744,14 +766,43 @@ class OllamaReviews:
             # stays readable in the call log.
             detail_of=lambda value: "; ".join(value[1]) or None,
         )
-        result, _ = answer.value
+        result, notes = answer.value
+        attempts, latency_ms = answer.attempts, answer.latency_ms
+        again = _dream_feedback(settings)
+        problem = dream_left_out(notes)
+        if again is not None and problem is not None:
+            # A3139 C: one more answer with the reason; only its dream is taken, and only if it
+            # passes the same checks - else the night stays without a dream (nothing in its place).
+            retry = await ask_model(
+                role=ROLE,
+                job=job,
+                rendered=replace(
+                    rendered,
+                    user=rendered.user + "\n\n" + Template(again).safe_substitute(problem=problem),
+                ),
+                schema=output_schema(job, self._moods, self._texts, settings),
+                parse=lambda raw: parse_review(
+                    raw, job, self._guard, self._moods, self._texts, settings
+                ),
+                client=self._client,
+                queue=self._queue,
+                settings=self._settings,
+                log=self._log,
+                feedback=_feedback(settings),
+                detail_of=lambda value: "; ".join(["dream again", *value[1]]),
+            )
+            attempts += retry.attempts
+            latency_ms += retry.latency_ms
+            second, second_notes = retry.value
+            if dream_left_out(second_notes) is None and second.get("dream") is not None:
+                result = {**result, "dream": second["dream"]}
         return JobOutcome(
             result={"review": result},
             source="ollama",
             model=self._client.model[:128],
             prompt_version=rendered.version,
-            latency_ms=answer.latency_ms,
-            attempts=answer.attempts,
+            latency_ms=latency_ms,
+            attempts=attempts,
         )
 
 
