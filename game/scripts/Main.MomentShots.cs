@@ -334,7 +334,8 @@ public partial class Main
         {
             const double Gap = 1.4;
             var total = Gap * (stages.Count - 1);
-            var (west, z, _) = OpenRow(host, who.Position.X, who.Position.Z, total);
+            // D4593: a tree crown near the camera (12 m off) faded over the row - no trees up to where the camera stands.
+            var (west, z, _) = OpenRow(host, who.Position.X, who.Position.Z, total, frontM: 15);
             var row = stages.Select((stage, n) => (
                 who.Appearance!.AtStageOf(looks, stage, host.World.Seed, who.Id, who.Sex),
                 who.Sex,
@@ -370,7 +371,7 @@ public partial class Main
     /// the +z side, and with the fewest trees, bushes and rough cells around it - searched in rings of 4 m out to 200 m. The third value is that count (0: free);
     /// null when no place qualified and the row stands beside (x, z).
     /// </summary>
-    private static (double X, double Z, double? ClearM) OpenRow(SimulationHost host, double x, double z, double length)
+    private static (double X, double Z, double? ClearM) OpenRow(SimulationHost host, double x, double z, double length, double frontM = 8)
     {
         if (host.Map is not { } map)
         {
@@ -461,7 +462,7 @@ public partial class Main
                 }
 
                 // a rough cell (steep, rocky, thick) counts half a bush - the animals stand on it, but crooked
-                var count = (rough / 2) + tall.Count(o => o.X >= west - 1.5 && o.X <= west + length + 1.5 && o.Z >= cz - 3 && o.Z <= cz + 8);
+                var count = (rough / 2) + tall.Count(o => o.X >= west - 1.5 && o.X <= west + length + 1.5 && o.Z >= cz - 3 && o.Z <= cz + frontM);
                 if (count < bestCount)
                 {
                     (best, bestCount) = ((west, cz, count), count);
