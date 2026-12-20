@@ -6,6 +6,7 @@ using GlassWorld.Simulation.Decisions;
 using GlassWorld.Simulation.Inhabitants;
 using GlassWorld.Simulation.Objects;
 using GlassWorld.Simulation.State;
+using GlassWorld.Simulation.View;
 
 namespace GlassWorld.Simulation.Tests;
 
@@ -34,11 +35,13 @@ public sealed class RemainsTests : IDisposable
         host.Inhabitants.Reported += e => faded.AddRange(e.Kind == LifeEndSystem.Faded ? [e] : []);
         var remains = Assert.Single(host.LifeEnd!.Remains);
         Assert.Equal((body.Id, "inh-000001", false), (remains.Thing, remains.Who, remains.Covered));
+        Assert.Equal(new RemainsSnapshot(body.Id, "inh-000001", remains.Name, false, 0), Assert.Single(host.Snapshot().Remains)); // A3160
 
         host.World.Run((host.Content.Death!.BodyFadesAfterDays * host.World.Calendar.TicksPerDay) + host.World.Calendar.Settings.TicksPerHour);
         Assert.False(host.Objects.TryGet(body.Id, out _));
         Assert.Equal(body.Id, Assert.Single(faded).TargetId);
         Assert.Empty(host.LifeEnd.Remains);
+        Assert.Empty(host.Snapshot().Remains);
     }
 
     [Fact]
@@ -109,6 +112,12 @@ public sealed class RemainsTests : IDisposable
         Do(host, b, "visit_grave", grave);
         Assert.Equal(1, Assert.Single(host.LifeEnd.Remains).Stones);
 
+        // A3160 (B9 R28): the view reads the grave with its stones - a second stone, two stones at the grave.
+        Do(host, b, "set_stone", grave);
+        var shown = Assert.Single(host.Snapshot().Remains);
+        Assert.Equal((grave.Id, "inh-000001", 2), (shown.Thing, shown.Who, shown.Stones));
+        Assert.Contains(host.Snapshot().Objects, o => o.Id == shown.Thing);
+
         host.World.Run((host.Content.Death.BodyFadesAfterDays + 1) * host.World.Calendar.TicksPerDay);
         Assert.True(host.Objects.TryGet(grave.Id, out _), "a grave stays");
 
@@ -118,7 +127,7 @@ public sealed class RemainsTests : IDisposable
         var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(Content.Value, "decider", "settings.json")));
         var loaded = StateCodec.Restore(new SimulationHostFactory(host.Content, settings, new MockDecisionPort(), "de"), SaveGameStore.Load(path));
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
-        Assert.Equal(1, Assert.Single(loaded.LifeEnd!.Remains).Stones);
+        Assert.Equal(2, Assert.Single(loaded.LifeEnd!.Remains).Stones);
     }
 
     [Fact]

@@ -5071,10 +5071,6 @@
       "text": "Named"
     },
     {
-      "key": "vocab.event.burial",
-      "text": "Buried"
-    },
-    {
       "key": "vocab.event.custom_created",
       "text": "A custom came about"
     },
