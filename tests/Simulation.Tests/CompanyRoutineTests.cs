@@ -48,7 +48,7 @@ public sealed class CompanyRoutineTests
         var (a, b, c) = (inhabitants.Get("inh-000001"), inhabitants.Get("inh-000002"), inhabitants.Get("inh-000003"));
         Settle(a, 0.1);
 
-        var options = Content.Brain.Score(a, [], Nothing, null, [b, c]);
+        var options = Plain.Value.Score(a, [], Nothing, null, [b, c]);
         var talk = Assert.Single(options, o => o.TargetId is not null);
         Assert.Equal((Company.Action, b.Id), (talk.Action, talk.TargetId));
         Assert.Equal(Urgency(0.1, a) * DistanceFactor(10), talk.Score, 9);
@@ -56,14 +56,14 @@ public sealed class CompanyRoutineTests
 
         // Nearer scores higher, and the more it lacks company the more it wants it.
         b.Position = new Position(3, 0);
-        var near = Content.Brain.Score(a, [], Nothing, null, [b]).Single(o => o.TargetId == b.Id);
+        var near = Plain.Value.Score(a, [], Nothing, null, [b]).Single(o => o.TargetId == b.Id);
         Assert.True(near.Score > talk.Score);
         a.Needs[Need] = 0.0;
-        Assert.True(Content.Brain.Score(a, [], Nothing, null, [b]).Single(o => o.TargetId == b.Id).Score > near.Score);
+        Assert.True(Plain.Value.Score(a, [], Nothing, null, [b]).Single(o => o.TargetId == b.Id).Score > near.Score);
 
         // Content with its company: nobody is addressed for nothing.
         a.Needs[Need] = 1.0;
-        Assert.DoesNotContain(Content.Brain.Score(a, [], Nothing, null, [b]), o => o.TargetId is not null || o.SearchFor is not null);
+        Assert.DoesNotContain(Plain.Value.Score(a, [], Nothing, null, [b]), o => o.TargetId is not null || o.SearchFor is not null);
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class CompanyRoutineTests
         foreach (var inSight in new IReadOnlyList<Inhabitant>?[] { null, [], [c] })
         {
             var searching = new HashSet<string>(StringComparer.Ordinal);
-            var options = Content.Brain.Score(a, [], Nothing, searching, inSight);
+            var options = Plain.Value.Score(a, [], Nothing, searching, inSight);
             Assert.DoesNotContain(options, o => o.TargetId is not null);
             var search = Assert.Single(options, o => o.SearchFor is not null);
             Assert.Equal((Company.SearchAction, key), (search.Action, search.SearchFor));
@@ -87,13 +87,13 @@ public sealed class CompanyRoutineTests
 
         // A search that was given up is not offered, but still counts as called for.
         var still = new HashSet<string>(StringComparer.Ordinal);
-        Assert.DoesNotContain(Content.Brain.Score(a, [], new HashSet<string>(StringComparer.Ordinal) { key }, still, []), o => o.SearchFor is not null);
+        Assert.DoesNotContain(Plain.Value.Score(a, [], new HashSet<string>(StringComparer.Ordinal) { key }, still, []), o => o.SearchFor is not null);
         Assert.Contains(key, still);
 
         // Whoever knows nobody it is familiar with has nobody to look for.
         a.Relationships.Set(b.Id, Strangers());
         var none = new HashSet<string>(StringComparer.Ordinal);
-        Assert.DoesNotContain(Content.Brain.Score(a, [], Nothing, none, []), o => o.SearchFor is not null);
+        Assert.DoesNotContain(Plain.Value.Score(a, [], Nothing, none, []), o => o.SearchFor is not null);
         Assert.Empty(none);
     }
 
@@ -104,24 +104,24 @@ public sealed class CompanyRoutineTests
         var (a, c) = (inhabitants.Get("inh-000001"), inhabitants.Get("inh-000003"));
         Settle(a, 0.0);
         Assert.DoesNotContain(c.Id, a.Met);
-        Assert.DoesNotContain(Content.Brain.Score(a, [], Nothing, null, [c]), o => o.TargetId == c.Id);
+        Assert.DoesNotContain(Plain.Value.Score(a, [], Nothing, null, [c]), o => o.TargetId == c.Id);
 
         // Met, but below the thresholds of togetherness: still a stranger.
         a.Met.Add(c.Id);
-        Assert.DoesNotContain(Content.Brain.Score(a, [], Nothing, null, [c]), o => o.TargetId == c.Id);
+        Assert.DoesNotContain(Plain.Value.Score(a, [], Nothing, null, [c]), o => o.TargetId == c.Id);
 
         // The own relationship decides, each threshold on its own; what the other feels does not count.
         a.Relationships.Set(c.Id, new Relation(Together.MinAffection, Together.MinTrust - 0.01, 0));
-        Assert.DoesNotContain(Content.Brain.Score(a, [], Nothing, null, [c]), o => o.TargetId == c.Id);
+        Assert.DoesNotContain(Plain.Value.Score(a, [], Nothing, null, [c]), o => o.TargetId == c.Id);
         a.Relationships.Set(c.Id, new Relation(Together.MinAffection - 0.01, Together.MinTrust, 0));
-        Assert.DoesNotContain(Content.Brain.Score(a, [], Nothing, null, [c]), o => o.TargetId == c.Id);
+        Assert.DoesNotContain(Plain.Value.Score(a, [], Nothing, null, [c]), o => o.TargetId == c.Id);
         a.Relationships.Set(c.Id, new Relation(Together.MinAffection, Together.MinTrust, 0));
-        Assert.Contains(Content.Brain.Score(a, [], Nothing, null, [c]), o => o.Action == Company.Action && o.TargetId == c.Id);
+        Assert.Contains(Plain.Value.Score(a, [], Nothing, null, [c]), o => o.Action == Company.Action && o.TargetId == c.Id);
         Assert.Equal(Strangers(), c.Relationships.Get(a.Id, default));
 
         // Familiar by feeling but never met (no first meeting yet): not somebody it could go to.
         a.Met.Remove(c.Id);
-        Assert.DoesNotContain(Content.Brain.Score(a, [], Nothing, null, [c]), o => o.TargetId == c.Id);
+        Assert.DoesNotContain(Plain.Value.Score(a, [], Nothing, null, [c]), o => o.TargetId == c.Id);
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public sealed class CompanyRoutineTests
         }
 
         world.Step();
-        Assert.Equal(b.Id, Content.Brain.Score(a, [thing], Nothing, null, [b])[0].TargetId);
+        Assert.Equal(b.Id, Plain.Value.Score(a, [thing], Nothing, null, [b])[0].TargetId);
         Assert.Equal((choice.Action, choice.TargetId), (a.Activity?.Action, a.Activity?.TargetId));
         Assert.Null(a.Planned);
 
@@ -221,10 +221,10 @@ public sealed class CompanyRoutineTests
 
         // On its way to bed the partner is still awake; once the sleep has started it is left alone.
         b.Activity = new Activity(Together.SleepAction, null, b.Position, null);
-        Assert.Contains(Content.Brain.Score(a, [], Nothing, null, [b]), o => o.TargetId == b.Id);
+        Assert.Contains(Plain.Value.Score(a, [], Nothing, null, [b]), o => o.TargetId == b.Id);
         b.Activity = new Activity(Together.SleepAction, null, b.Position, 200);
         var searching = new HashSet<string>(StringComparer.Ordinal);
-        var options = Content.Brain.Score(a, [], Nothing, searching, [b]);
+        var options = Plain.Value.Score(a, [], Nothing, searching, [b]);
         Assert.DoesNotContain(options, o => o.TargetId is not null);
         Assert.DoesNotContain(options, o => o.SearchFor is not null);
         Assert.Empty(searching);
@@ -336,13 +336,13 @@ public sealed class CompanyRoutineTests
 
         // Neglected: the wish for company is silent, although the partner stands next to it and the thing is far.
         a.Needs[need] = neglect - 0.01;
-        var options = Content.Brain.Score(a, [thing], Nothing, null, [b]);
+        var options = Plain.Value.Score(a, [thing], Nothing, null, [b]);
         Assert.Equal((action, thing.Id), (options[0].Action, options[0].TargetId));
         Assert.DoesNotContain(options, o => o.TargetId == b.Id);
 
         // Low but not yet neglected: the body's need still comes first.
         a.Needs[need] = neglect + 0.05;
-        options = Content.Brain.Score(a, [thing], Nothing, null, [b]);
+        options = Plain.Value.Score(a, [thing], Nothing, null, [b]);
         Assert.Equal((action, thing.Id), (options[0].Action, options[0].TargetId));
 
         // And so it acts: first the body, then the company.
@@ -540,6 +540,19 @@ public sealed class CompanyRoutineTests
     }
 
     private static (World World, InhabitantsSystem Inhabitants, List<WorldEvent> Events) NewWorld(Position[] at) => NewWorld(at, out _);
+
+    // A1393 PR4: the shipped brain without what only the core's rule offers (joining a settlement) - scored here without a world of
+    // settlements, where the routine never offers it.
+    private static readonly Lazy<UtilityBrain> Plain = new(() =>
+    {
+        var weights = Clone(Weights);
+        foreach (var ruled in weights.Considerations.Where(c => c.CoreRule == true).ToList())
+        {
+            weights.Considerations.Remove(ruled);
+        }
+
+        return Brain(weights);
+    });
 
     /// <summary>The start inhabitants at the given spots on a world without a map and without a decider: the routine alone.</summary>
     private static (World World, InhabitantsSystem Inhabitants, List<WorldEvent> Events) NewWorld(Position[] at, out WorldObjects objects, UtilityBrain? brain = null)

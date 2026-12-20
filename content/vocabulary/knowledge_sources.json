@@ -25,6 +25,10 @@
     {
       "id": "seen",
       "description": "Looked at it closely: only what can be seen (kind, look), never the effect."
+    },
+    {
+      "id": "origin",
+      "description": "Known from home, where one came from across the water: a little of that land's things."
     }
   ]
 }

@@ -60,7 +60,8 @@
     { "id": "visit_grave", "no_invention": true, "description": "Go to a grave and stay there a while (A1392: only at a grave).", "target": "object" },
     { "id": "name_person", "no_invention": true, "spoken": true, "description": "Give one's own child a name.", "target": "inhabitant" },
     { "id": "perform_custom", "reserved": true, "description": "Do what one does the same way at the same time as before.", "target": "none" },
-    { "id": "found_settlement", "reserved": true, "description": "Stay at a new place for good with others.", "target": "none" },
+    { "id": "found_settlement", "no_invention": true, "description": "Make the place where you stand a new home for good, far from where you lived.", "target": "none" },
+    { "id": "join_settlement", "no_invention": true, "description": "Go to live for good at the new home of another inhabitant.", "target": "inhabitant" },
     { "id": "sail", "no_invention": true, "description": "Travel over the water to a far shore on a thing that floats and carries.", "target": "object" },
     { "id": "dig", "description": "Dig into the ground where you stand.", "target": "none" }
   ]

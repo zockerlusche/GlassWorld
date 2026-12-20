@@ -1,0 +1,42 @@
+{
+  "contract_version": "0.2",
+  "found_action": "found_settlement",
+  "join_action": "join_settlement",
+  "life_stages": [
+    "adult",
+    "elder"
+  ],
+  "only_with_family": [
+    "baby",
+    "toddler",
+    "child",
+    "youth"
+  ],
+  "carried_stages": [
+    "baby",
+    "toddler"
+  ],
+  "min_distance_m": 60,
+  "crowding": {
+    "radius_m": 40,
+    "per_source": 2.0,
+    "properties": [
+      "edible",
+      "drinkable"
+    ],
+    "min_confidence": 0.5
+  },
+  "adventure": [
+    {
+      "trait": "courage",
+      "at_least": 0.65
+    },
+    {
+      "trait": "curiosity",
+      "at_least": 0.65
+    }
+  ],
+  "open_days": 3,
+  "carry_reach_m": 3,
+  "minder_reach_m": 15
+}

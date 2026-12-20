@@ -50,6 +50,27 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("new_land")]
         public NewLand? NewLand { get; set; } = default!;
 
+        /// <summary>
+        /// A1393 PR3 (B9 R24, B3101): newcomers from across the water - only over a connection the inhabitants made with a craft of their own (a neighbour island reached by crossing), never before, and only while the population with them stays within the cap. Drawn once a day at the hour from the stream world/arrival. Omitted = nobody arrives.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("arrival")]
+        public Arrival? Arrival { get; set; } = default!;
+
+        /// <summary>
+        /// A1393 PR3 (B9 R24, B3101): newcomers and the group living on a reached neighbour island know a little of the biome they come from - up to 'types' kinds of thing that grow or lie there (content/world/spawns.json), each with the listed properties as the world has them, believed with 'confidence', source origin. Omitted = they know nothing.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("origin_knowledge")]
+        public OriginKnowledge? OriginKnowledge { get; set; } = default!;
+
+        /// <summary>
+        /// A1393 PR3 (B9 R21/R24): the relationship two of a different origin start with when they first meet (low trust); the start island's own people share one origin, so nothing changes among them. Omitted = no start relationship.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("strangers")]
+        public Strangers? Strangers { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -73,6 +94,75 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("area_per_inhabitant_cells")]
         public int AreaPerInhabitantCells { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Arrival
+    {
+
+        /// <summary>
+        /// The hour of the day at which the day's draw is made.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("hour")]
+        public int Hour { get; set; } = default!;
+
+        /// <summary>
+        /// Points [population, permille] with ascending population: the chance per day that some arrive, by the number of inhabitants (linear between the points, flat beyond them). Placeholder (TL).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("chance_per_day_permille")]
+        public System.Collections.Generic.ICollection<System.Collections.Generic.ICollection<double>> ChancePerDayPermille { get; set; } = new System.Collections.ObjectModel.Collection<System.Collections.Generic.ICollection<double>>();
+
+        /// <summary>
+        /// How many arrive together (drawn in min..max).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("group_size")]
+        public GroupSize GroupSize { get; set; } = new GroupSize();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class OriginKnowledge
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("types")]
+        public int Types { get; set; } = default!;
+
+        /// <summary>
+        /// Properties (vocabulary property) they know of those kinds.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("properties")]
+        public System.Collections.Generic.ICollection<string> Properties { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("confidence")]
+        public double Confidence { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Strangers
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("affection")]
+        public double Affection { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("trust")]
+        public double Trust { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("respect")]
+        public double Respect { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class GroupSize
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("min")]
+        public int Min { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("max")]
+        public int Max { get; set; } = default!;
 
     }
 }

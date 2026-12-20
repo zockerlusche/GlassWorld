@@ -154,6 +154,9 @@ public sealed class ContentSet
     /// <summary>A1393 PR2b (B9 R23): crossing the water on a thing that floats and carries (content/world/crossing.json), or null.</summary>
     public CrossingSettings? Crossing { get; init; }
 
+    /// <summary>A1393 PR4 (B9 R21): founding and joining settlements (content/world/settlements.json), or null.</summary>
+    public SettlementSettings? Settlements { get; init; }
+
     /// <summary>Rain, drying and sun on the body (B5-11, D1084); null = only the air is felt.</summary>
     public BodySettings? Body { get; init; }
 
@@ -409,6 +412,7 @@ public sealed class ContentSet
             Death = LoadDeath(contentDirectory, vocabularies, aging),
             Pain = LoadPain(contentDirectory, vocabularies),
             Crossing = LoadCrossing(contentDirectory, vocabularies),
+            Settlements = LoadSettlements(contentDirectory, vocabularies),
             Digging = LoadDigging(contentDirectory, objects, vocabularies, worldGen.Presets.Values.SelectMany(p => p.Underground.SoilRules.Select(r => r.Soil).Append(p.Underground.FallbackSoil)).ToHashSet(StringComparer.Ordinal)),
             Durability = File.Exists(Path.Combine(contentDirectory, "durability", "settings.json"))
                 ? ContractSerializer.Deserialize<DurabilitySettings>(File.ReadAllText(Path.Combine(contentDirectory, "durability", "settings.json")))
@@ -416,9 +420,7 @@ public sealed class ContentSet
             Nature = File.Exists(Path.Combine(contentDirectory, "nature", "settings.json"))
                 ? ContractSerializer.Deserialize<NatureSettings>(File.ReadAllText(Path.Combine(contentDirectory, "nature", "settings.json")))
                 : null,
-            Population = File.Exists(Path.Combine(contentDirectory, "world", "population.json"))
-                ? ContractSerializer.Deserialize<PopulationSettings>(File.ReadAllText(Path.Combine(contentDirectory, "world", "population.json")))
-                : null,
+            Population = LoadPopulation(contentDirectory, vocabularies),
             Family = File.Exists(Path.Combine(contentDirectory, "family", "settings.json"))
                 ? ContractSerializer.Deserialize<FamilySettings>(File.ReadAllText(Path.Combine(contentDirectory, "family", "settings.json")))
                 : null,
@@ -1466,6 +1468,35 @@ public sealed class ContentSet
             : throw new InvalidDataException($"Vocabulary '{kind}' is missing.");
 
     /// <summary>A1393 PR2b: the crossing data, checked against the vocabularies; null without the file.</summary>
+    // A1393 PR3 (B9 R24): the population data; what newcomers know from home names properties of the vocabulary, and the arrival
+    // chance is a curve over the population (ascending points), a group at least one.
+    private static PopulationSettings? LoadPopulation(string contentDirectory, Dictionary<VocabularyKind, Vocabulary> vocabularies)
+    {
+        var path = Path.Combine(contentDirectory, "world", "population.json");
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var data = ContractSerializer.Deserialize<PopulationSettings>(File.ReadAllText(path));
+        if (data.OriginKnowledge is { } fromHome && fromHome.Properties.Where(p => !Ids(vocabularies, VocabularyKind.Property).Contains(p)).ToList() is { Count: > 0 } unknown)
+        {
+            throw new InvalidDataException($"Population: origin_knowledge names properties the vocabulary does not have [{string.Join(", ", unknown)}].");
+        }
+
+        if (data.Arrival is { } arrival)
+        {
+            if (arrival.GroupSize.Min > arrival.GroupSize.Max)
+            {
+                throw new InvalidDataException("Population: arrival group_size min lies above max.");
+            }
+
+            _ = new Behaviour.Curve(arrival.ChancePerDayPermille); // ascending points, at least two (throws otherwise)
+        }
+
+        return data;
+    }
+
     private static CrossingSettings? LoadCrossing(string contentDirectory, Dictionary<VocabularyKind, Vocabulary> vocabularies)
     {
         var path = Path.Combine(contentDirectory, "world", "crossing.json");
@@ -1506,6 +1537,47 @@ public sealed class ContentSet
         if (Required(vocabularies, VocabularyKind.Action).Entries.Single(e => e.Id == data.Action).Target != VocabularyEntryTarget.Object)
         {
             throw new InvalidDataException($"Crossing: the action '{data.Action}' must take an object (the craft) as its target.");
+        }
+
+        return data;
+    }
+
+    private static SettlementSettings? LoadSettlements(string contentDirectory, Dictionary<VocabularyKind, Vocabulary> vocabularies)
+    {
+        var path = Path.Combine(contentDirectory, "world", "settlements.json");
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var data = ContractSerializer.Deserialize<SettlementSettings>(File.ReadAllText(path));
+        var unknown = new List<string>();
+        void Check(VocabularyKind kind, IEnumerable<string> ids)
+        {
+            var known = Ids(vocabularies, kind);
+            unknown.AddRange(ids.Where(id => !known.Contains(id)).Select(id => $"{kind} '{id}'"));
+        }
+
+        Check(VocabularyKind.Action, [data.FoundAction, data.JoinAction]);
+        Check(VocabularyKind.Life_stage, data.LifeStages.Concat(data.OnlyWithFamily).Concat(data.CarriedStages));
+        Check(VocabularyKind.Property, data.Crowding.Properties);
+        Check(VocabularyKind.Trait, data.Adventure.Select(a => a.Trait));
+        if (unknown.Count > 0)
+        {
+            throw new InvalidDataException($"Settlements name what the vocabulary does not have [{string.Join(", ", unknown)}].");
+        }
+
+        // A small child goes along with a parent, a child or youth only with family; a stage that goes on its own is neither.
+        if (data.CarriedStages.Any(s => !data.OnlyWithFamily.Contains(s, StringComparer.Ordinal)) || data.OnlyWithFamily.Any(s => data.LifeStages.Contains(s, StringComparer.Ordinal)))
+        {
+            throw new InvalidDataException("Settlements: carried_stages must lie within only_with_family, and only_with_family outside life_stages.");
+        }
+
+        var actions = Required(vocabularies, VocabularyKind.Action).Entries;
+        if ((actions.Single(e => e.Id == data.FoundAction).Target ?? VocabularyEntryTarget.None) != VocabularyEntryTarget.None
+            || actions.Single(e => e.Id == data.JoinAction).Target != VocabularyEntryTarget.Inhabitant)
+        {
+            throw new InvalidDataException($"Settlements: '{data.FoundAction}' takes no target (where one stands), '{data.JoinAction}' an inhabitant (a member).");
         }
 
         return data;

@@ -2759,6 +2759,10 @@
       "text": "die Stimme"
     },
     {
+      "key": "vocab.knowledge_source.origin",
+      "text": "aus der Heimat"
+    },
+    {
       "key": "vocab.knowledge_source.read",
       "text": "gelesen"
     },
@@ -4959,8 +4963,16 @@
       "text": "übt einen Brauch aus"
     },
     {
+      "key": "vocab.action.join_settlement",
+      "text": "Mitgehen in die Siedlung"
+    },
+    {
       "key": "vocab.action.found_settlement",
       "text": "Siedlung gründen"
+    },
+    {
+      "key": "ui.activity.join_settlement",
+      "text": "zieht in eine neue Siedlung"
     },
     {
       "key": "ui.activity.found_settlement",

@@ -158,10 +158,18 @@ public sealed class CuriosityTests : IDisposable
 
         var timid = Clone(Content.Brain.Weights);
         timid.Considerations.Single(c => c.NoveltyCurve is not null).Weight = 0.05;
+        foreach (var ruled in timid.Considerations.Where(c => c.CoreRule == true).ToList())
+        {
+            timid.Considerations.Remove(ruled); // A1393 PR4: offered only by the core's rule of a world with settlements
+        }
         Assert.Equal(("idle", null), Best(Brain(timid), inhabitant, [flint]));
 
         var otherTrait = Clone(Content.Brain.Weights);
         otherTrait.Considerations.Single(c => c.NoveltyCurve is not null).Trait = "patience";
+        foreach (var ruled in otherTrait.Considerations.Where(c => c.CoreRule == true).ToList())
+        {
+            otherTrait.Considerations.Remove(ruled);
+        }
         inhabitant.Traits["patience"] = 0.0;
         Assert.Equal(("idle", null), Best(Brain(otherTrait), inhabitant, [flint]));
 
