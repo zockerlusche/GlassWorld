@@ -63,6 +63,12 @@ public sealed record OpenConversation(string RequestId, string InhabitantId, lon
 {
     /// <summary>The type the player pointed at and the speaker saw (A1617), or null: a naming counts only for it.</summary>
     public string? PointedAt { get; init; }
+
+    /// <summary>
+    /// The player's name as the sentence says it (A2816), or null - learned only with the answer, so a sentence the AI
+    /// check refuses teaches nothing (A3137, GW1 #52617). The sentence itself holds the word, nothing private is added.
+    /// </summary>
+    public string? PlayerName { get; init; }
 }
 
 /// <summary>Saved conversation state.</summary>
@@ -83,8 +89,9 @@ public sealed record ConversationState(IReadOnlyDictionary<string, ConversationM
 /// the core checks it (contract, request, content guard, expression vocabulary) and computes every change
 /// to understanding, fear and the relationship to the player from the data's rules, never from numbers
 /// of the answer. Not understood becomes a question to the AI with a question mark (B2511); no answer
-/// gives a calm hint and the favour back (R16). The state is optional: worlds without conversations
-/// keep their hash.
+/// gives a calm hint and the favour back (R16). The service's AI check may refuse the player's text
+/// (outcome refused, A3137/B6 R13): like the prefilter's refusal it costs no favour, the line is
+/// forgotten and nothing changes. The state is optional: worlds without conversations keep their hash.
 /// </summary>
 public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
 {
@@ -242,8 +249,11 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
         var memory = MemoryOf(inhabitant.Id);
         var request = Request(world, inhabitant, memory, text, command.TypeId);
         _memories[inhabitant.Id] = Remember(inhabitant.Id, memory, new ConversationLineState(true, world.Tick, _displayLocale, text));
-        LearnPlayerName(world, inhabitant, text, command.PlayerName);
-        _open[request.RequestId] = new OpenConversation(request.RequestId, inhabitant.Id, world.Tick) { PointedAt = request.PointedAt };
+        _open[request.RequestId] = new OpenConversation(request.RequestId, inhabitant.Id, world.Tick)
+        {
+            PointedAt = request.PointedAt,
+            PlayerName = SaidPlayerName(text, command.PlayerName),
+        };
         var json = ContractSerializer.Serialize(request, ValidateRequests);
         Append(new ConversationLogEntry(ConversationLogKind.Request, request.RequestId, world.Tick, json));
         _inhabitants.Report(new WorldEvent("conversation_started", world.Tick, inhabitant.Id, null, null) { Text = text });
@@ -309,6 +319,12 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
             {
                 // A1617, only while a pointed sentence waits: other worlds keep their hashes.
                 hasher.Write(pointed);
+            }
+
+            if (open.PlayerName is { } name)
+            {
+                // A3137, only while a sentence with the player's name waits: other worlds keep their hashes.
+                hasher.Write(name);
             }
         }
     }
@@ -534,10 +550,18 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
         }
 
         _open.Remove(open.RequestId);
+        if (response.Outcome == ConversationResponseOutcome.Refused)
+        {
+            Refuse(world, open, response);
+            return;
+        }
+
         if (Find(open.InhabitantId) is not { } inhabitant)
         {
             return; // the inhabitant is gone (B9): nobody answers any more
         }
+
+        LearnPlayerName(world, inhabitant, open.PlayerName);
 
         // The answer is a proposal: text only if the guard allows it, expressions only from the vocabulary.
         var reply = response.Reply is { } r && !string.IsNullOrWhiteSpace(r.Text) && _guard.Check(r.Text).Allowed ? r : null;
@@ -573,6 +597,57 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
                 _inhabitants.Report(new WorldEvent("not_understood", world.Tick, inhabitant.Id, null, null) { Text = reply?.Text, Detail = expression });
                 _decisions.NoticePlayer(world, inhabitant.Id); // B2511: a question with a question mark
                 break;
+        }
+    }
+
+    /// <summary>
+    /// Event: the service's AI check refused the player's text (A3137, B6 R13); Detail = the category of the content
+    /// rules, never the text.
+    /// </summary>
+    public const string TextRefused = "text_refused";
+
+    /// <summary>
+    /// A3137 (B6 R13, GWTL #52263 b): the AI check refused the player's text. As with the prefilter's refusal the player
+    /// loses no favour (always, whatever RefundOnNoAnswer says), the inhabitant forgets the line - it would go into
+    /// every later request - and nothing about understanding, fear, the relationship or the name for the player changes
+    /// (the name the sentence says is learned only with an answer, GW1 #52617).
+    /// </summary>
+    private void Refuse(World world, OpenConversation open, ConversationResponse response)
+    {
+        _player.Refund(Intervention);
+        Forget(open);
+        _inhabitants.Report(new WorldEvent(TextRefused, world.Tick, open.InhabitantId, null, null) { Detail = response.SafetyCategory });
+    }
+
+    /// <summary>
+    /// Takes the player's line of an open conversation out of the recent lines and the history again; what is left at its
+    /// start values goes too, so the world is as if the sentence had never come (GW1 #52617: state and hash).
+    /// </summary>
+    private void Forget(OpenConversation open)
+    {
+        var id = open.InhabitantId;
+        bool Said(ConversationLineState line) => line.FromPlayer && line.Tick == open.Tick;
+        if (_memories.TryGetValue(id, out var memory))
+        {
+            var kept = memory with { Lines = [.. memory.Lines.Where(l => !Said(l))] };
+            if (kept.Lines.Count == 0 && kept.LastPraiseTick is null
+                && kept.Understanding == _settings.UnderstandingStart && kept.Fear == _settings.FearStart)
+            {
+                _memories.Remove(id);
+            }
+            else
+            {
+                _memories[id] = kept;
+            }
+        }
+
+        if (_history.TryGetValue(id, out var history))
+        {
+            history.RemoveAll(Said);
+            if (history.Count == 0)
+            {
+                _history.Remove(id);
+            }
         }
     }
 
@@ -699,9 +774,8 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
     /// then calls the player by it (heard), also instead of a name of its own. A name that is no proper name in the
     /// game's form (one word, Latin letters) is not learned.
     /// </summary>
-    private void LearnPlayerName(World world, Inhabitant inhabitant, string text, string? playerName)
+    private void LearnPlayerName(World world, Inhabitant inhabitant, string? name)
     {
-        var name = SaidPlayerName(text, playerName);
         if (name is null || (inhabitant.PlayerNameHeard && inhabitant.PlayerCalled == name))
         {
             return;
@@ -796,6 +870,7 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
 
         if (Find(open.InhabitantId) is { } inhabitant)
         {
+            LearnPlayerName(world, inhabitant, open.PlayerName); // heard, even without an answer
             Change(inhabitant, OutcomeChangeOutcome.No_answer, null);
         }
 

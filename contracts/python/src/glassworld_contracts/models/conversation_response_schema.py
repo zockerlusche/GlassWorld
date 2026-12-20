@@ -16,6 +16,7 @@ class Outcome(StrEnum):
     gesture = 'gesture'
     not_understood = 'not_understood'
     decline = 'decline'
+    refused = 'refused'
 
 
 class VoiceTip(BaseModel):
@@ -118,6 +119,10 @@ class ConversationResponse(BaseModel):
         ge=0,
     )
     outcome: Outcome
+    safety_category: common_schema.VocabId | None = Field(
+        None,
+        description="A3137 (B6 R13): only with outcome refused - the category of content/safety/rules.json the AI check found in the player's text (for the log; never shown as text). Absent or null otherwise, and from an older service.",
+    )
     reply: common_schema.GeneratedText | None = Field(
         ...,
         description='Speech bubble in display_locale. Set for reply; since conversation prompt v2 (Marcel W1701) also for decline and not_understood (the inhabitant says no or asks back; a stand-in msg.converse.<outcome> when the model gives none). Null for gesture.',
