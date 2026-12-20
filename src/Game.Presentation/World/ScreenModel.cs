@@ -158,6 +158,12 @@ public static class ScreenModel
         {
             yield return new ToastMessage("msg.hint.no_answer", new Dictionary<string, string>(), "no_answer");
         }
+
+        // The AI check refused the player's text (A3137, B6 R13): the same calm hint as the prefilter's refusal.
+        if (events.Any(e => e.Kind == Simulation.Player.ConversationSystem.TextRefused))
+        {
+            yield return new ToastMessage(Simulation.Player.ConversationSystem.ReasonRefused, new Dictionary<string, string>(), "text_refused");
+        }
     }
 
     /// <summary>The figure nearest to a click within the pick radius, or null (screen positions in logical px).</summary>

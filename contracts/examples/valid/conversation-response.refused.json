@@ -1,0 +1,16 @@
+{
+  "contract_version": "0.2",
+  "request_id": "7c1d2e3f-4a5b-4c6d-8e7f-000000003137",
+  "tick": 90000,
+  "outcome": "refused",
+  "reply": null,
+  "expression": null,
+  "rationale": "AI text check refused the player's text (violence)",
+  "safety_category": "violence",
+  "meta": {
+    "source": "model",
+    "model": "qwen3.5:9b",
+    "latency_ms": 412,
+    "attempts": 1
+  }
+}

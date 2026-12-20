@@ -83,8 +83,9 @@ public sealed record ConversationState(IReadOnlyDictionary<string, ConversationM
 /// the core checks it (contract, request, content guard, expression vocabulary) and computes every change
 /// to understanding, fear and the relationship to the player from the data's rules, never from numbers
 /// of the answer. Not understood becomes a question to the AI with a question mark (B2511); no answer
-/// gives a calm hint and the favour back (R16). The state is optional: worlds without conversations
-/// keep their hash.
+/// gives a calm hint and the favour back (R16). The service's AI check may refuse the player's text
+/// (outcome refused, A3137/B6 R13): like the prefilter's refusal it costs no favour, the line is
+/// forgotten and nothing changes. The state is optional: worlds without conversations keep their hash.
 /// </summary>
 public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
 {
@@ -534,6 +535,12 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
         }
 
         _open.Remove(open.RequestId);
+        if (response.Outcome == ConversationResponseOutcome.Refused)
+        {
+            Refuse(world, open, response);
+            return;
+        }
+
         if (Find(open.InhabitantId) is not { } inhabitant)
         {
             return; // the inhabitant is gone (B9): nobody answers any more
@@ -573,6 +580,39 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
                 _inhabitants.Report(new WorldEvent("not_understood", world.Tick, inhabitant.Id, null, null) { Text = reply?.Text, Detail = expression });
                 _decisions.NoticePlayer(world, inhabitant.Id); // B2511: a question with a question mark
                 break;
+        }
+    }
+
+    /// <summary>
+    /// Event: the service's AI check refused the player's text (A3137, B6 R13); Detail = the category of the content
+    /// rules, never the text.
+    /// </summary>
+    public const string TextRefused = "text_refused";
+
+    /// <summary>
+    /// A3137 (B6 R13, GWTL #52263 b): the AI check refused the player's text. As with the prefilter's refusal the player
+    /// loses no favour (always, whatever RefundOnNoAnswer says), the inhabitant forgets the line - it would go into
+    /// every later request - and nothing about understanding, fear or the relationship changes.
+    /// </summary>
+    private void Refuse(World world, OpenConversation open, ConversationResponse response)
+    {
+        _player.Refund(Intervention);
+        Forget(open);
+        _inhabitants.Report(new WorldEvent(TextRefused, world.Tick, open.InhabitantId, null, null) { Detail = response.SafetyCategory });
+    }
+
+    /// <summary>Takes the player's line of an open conversation out of the recent lines and the history again.</summary>
+    private void Forget(OpenConversation open)
+    {
+        bool Said(ConversationLineState line) => line.FromPlayer && line.Tick == open.Tick;
+        if (_memories.TryGetValue(open.InhabitantId, out var memory))
+        {
+            _memories[open.InhabitantId] = memory with { Lines = [.. memory.Lines.Where(l => !Said(l))] };
+        }
+
+        if (_history.TryGetValue(open.InhabitantId, out var history))
+        {
+            history.RemoveAll(Said);
         }
     }
 

@@ -98,6 +98,7 @@ from glassworld_ai.safety import TextGuard
 from glassworld_ai.security import make_access_guard
 from glassworld_ai.selfcheck import learn_by_day, self_check
 from glassworld_ai.sound import MockSound, MossSound, MossWorker, load_generation_settings
+from glassworld_ai.text_judge import OllamaTextJudge, categories
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.validation import ContractValidator
 from glassworld_ai.vocabulary import Vocabulary
@@ -1465,6 +1466,22 @@ def _build_conversation(
             {p: vocabulary.describe("property", p) or p for p in vocabulary.ids("property")},
             {a: vocabulary.describe("action", a) or a for a in vocabulary.general_ids("action")},
         ),
+        judge=_text_judge(settings, ollama, queue) if settings.text_guard_conversation else None,
+        retries=settings.text_guard_reply_retries,
+    )
+
+
+def _text_judge(settings: Settings, ollama: OllamaClient, queue: ModelQueue) -> OllamaTextJudge:
+    """A3137 PR2 (B6 R13): the AI text check of the conversation (guard/text, same model)."""
+    return OllamaTextJudge(
+        client=ollama,
+        queue=queue,
+        template=load_prompt(
+            settings.prompts_dir, settings.text_guard_prompt, settings.text_guard_prompt_version
+        ),
+        ids=categories(settings.content_dir),
+        settings=_call_settings(settings),
+        log=_call_log(settings, "text_guard.jsonl"),
     )
 
 

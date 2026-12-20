@@ -287,6 +287,10 @@
       "description": "No answer came (AI service off or too slow, R16): calm hint, favour given back."
     },
     {
+      "id": "text_refused",
+      "description": "The AI check refused the player's text (A3137, B6 R13): calm hint, favour given back, the line forgotten (Detail = category, no text)."
+    },
+    {
       "id": "born",
       "description": "An inhabitant is born (B8 R9 chronicle; reported by the core once families exist, B9; target = a parent)."
     },

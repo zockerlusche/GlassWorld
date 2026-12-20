@@ -181,6 +181,8 @@ public sealed class FigurePresenceTests
         Assert.Equal(0, GreetingReaction.For(greeting, "not_understood", null, hasText: false)!.Value.TalkS);
         var silent = GreetingReaction.For(greeting, "no_answer", null, hasText: true)!.Value;
         Assert.Equal((0.0, (string?)null), (silent.TalkS, silent.Expression)); // TL #21712: no fixed sentence, no mouth
+        var refused = GreetingReaction.For(greeting, "text_refused", null, hasText: false)!.Value; // A3137
+        Assert.Equal((0.0, (string?)null), (refused.TalkS, refused.Expression));
 
         // TL #21712 (D763 Z26): an answer without words shows an expression - the model's, or the data's quiet default.
         Assert.Equal(greeting.DeclineExpression, GreetingReaction.For(greeting, "declined", null, hasText: false)!.Value.Expression);
@@ -215,6 +217,7 @@ public sealed class FigurePresenceTests
         Assert.Equal(("Feuer? Was ist das?", 9.0), TalkBubble.For("not_understood", "Feuer? Was ist das?", 9.0));
         Assert.Equal(("…", 2.0), TalkBubble.For("no_answer", "msg.converse.no_answer", 9.0)); // briefly: none is coming
         Assert.Equal(("…", 2.0), TalkBubble.For("no_answer", null, 9.0));
+        Assert.Equal(("…", 2.0), TalkBubble.For("text_refused", null, 9.0)); // A3137: the wait ends, nothing is said
         Assert.Equal("…", TalkBubble.For("declined", null, 9.0)!.Value.Text);
         Assert.True(TalkBubble.IsSpeech("not_understood", "Feuer? Was ist das?"));
         Assert.False(TalkBubble.IsSpeech("no_answer", "msg.converse.no_answer"));

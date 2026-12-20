@@ -139,6 +139,16 @@ public sealed class ScreenModelTests
     }
 
     [Fact]
+    public void ATextTheAICheckRefusedGivesTheSameCalmHintAsThePrefilter()
+    {
+        // A3137 (B6 R13): the service's AI check refused the player's text - no new sentence, the prefilter's own.
+        var rows = new[] { new InhabitantRow("inh-000001", 1, 80, false, null, 0) };
+        var events = new[] { new WorldEvent(Simulation.Player.ConversationSystem.TextRefused, 9, "inh-000001", null, null) { Detail = "violence" } };
+        var hint = Assert.Single(ScreenModel.Hints(events, rows, Unnamed));
+        Assert.Equal(Simulation.Player.ConversationSystem.ReasonRefused, hint.TextKey);
+    }
+
+    [Fact]
     public void ACallForHelpBecomesAHintNamingTheNeed()
     {
         var rows = new[] { new InhabitantRow("inh-000003", 3, 80, false, null, 0) };

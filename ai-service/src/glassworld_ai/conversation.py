@@ -16,6 +16,7 @@ import json
 import re
 import time
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, ClassVar, Protocol, cast
 
@@ -41,8 +42,15 @@ from glassworld_ai.llm.jobcall import (
 )
 from glassworld_ai.llm.ollama import OllamaClient
 from glassworld_ai.prompts import PromptTemplate, load_prompt
-from glassworld_ai.queue import ModelQueue, Priority
+from glassworld_ai.queue import (
+    DeadlineExpiredError,
+    ModelQueue,
+    Priority,
+    QueueClosedError,
+    QueueFullError,
+)
 from glassworld_ai.safety import TextGuard
+from glassworld_ai.text_judge import TextJudge, Verdict
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.words import (
     ContextError,
@@ -63,6 +71,9 @@ ROLE_PROMPT = "conversation/reply"
 ROLE = "conversation"
 REPLY_MAX = 200
 OUTCOMES = ("reply", "gesture", "not_understood", "decline")
+# A3137 PR2 (B6 R13): what the AI text check returns for a refused player's text - never a
+# choice of the model, so it stays out of the model's schema.
+REFUSED = "refused"
 # A1538 (B6 R21, D891): what the voice's text IS. Which kinds reach the core is the prompt's
 # setting voice_sent (B2678: praise now, naming once the player can point); 'other' and
 # everything that fails a check is dropped.
@@ -404,6 +415,7 @@ def _response(
             "rationale": data["rationale"][:280],
             "voice": data.get("voice"),
             "player_name": data.get("player_name"),
+            "safety_category": data.get("safety_category"),
             "meta": {
                 "source": source,
                 "model": model[:64],
@@ -584,9 +596,13 @@ class OllamaConversation:
         names: tuple[str, ...] = (),
         voice_kinds: tuple[str, ...] = (),
         tip_words: tuple[dict[str, str], dict[str, str]] | None = None,
+        judge: TextJudge | None = None,
+        retries: int = 2,
     ) -> None:
         self._client, self._queue, self._template = client, queue, template
         self._settings, self._log, self._guard = settings, log, guard
+        # A3137 PR2 (B6 R13): the AI text check after the content guard - None = off.
+        self._judge, self._retries = judge, retries
         self._expressions = expressions
         # Prompt v2 (W1701): every outcome except a gesture carries a sentence.
         self._texts = texts if template.version >= 2 else None
@@ -619,21 +635,46 @@ class OllamaConversation:
             )
         )
         locale = plain_id(request.display_locale)
+        latency_ms, attempts = 0, 0
+        if self._judge is not None:
+            # A3137 PR2: the player's text first (the queue runs one call at a time, ADR-0006) -
+            # a refused text needs no answer. A failed check raises: the core hears no answer
+            # and gives the favour back (R16).
+            verdict = await self._judge.judge(request.player_text, locale, "player", deadline)
+            latency_ms += verdict.latency_ms
+            if not verdict.allowed:
+                return _refused(request, verdict, self._client.model)
         check = grounding_check(request, self._template, self._texts, self._names)
-        answer = await ask_model(
-            role=ROLE,
-            job=request,
-            rendered=rendered,
-            schema=schema,
-            parse=lambda raw: parse(raw, schema, self._guard, self._texts is not None, check),
-            client=self._client,
-            queue=self._queue,
-            settings=self._settings,
-            log=self._log,
-            priority=Priority.PLAYER,
-            deadline=deadline,
-        )
-        data = with_words(grounded(request, answer.value), self._texts, locale)
+        ask = rendered
+        data: dict[str, Any] = {}
+        for turn in range(self._retries + 1):
+            answer = await ask_model(
+                role=ROLE,
+                job=request,
+                rendered=ask,
+                schema=schema,
+                parse=lambda raw: parse(raw, schema, self._guard, self._texts is not None, check),
+                client=self._client,
+                queue=self._queue,
+                settings=self._settings,
+                log=self._log,
+                priority=Priority.PLAYER,
+                deadline=deadline,
+            )
+            latency_ms += answer.latency_ms
+            attempts += answer.attempts
+            data = with_words(grounded(request, answer.value), self._texts, locale)
+            judged, spent = await _judged_sentence(self._judge, data, locale, deadline)
+            latency_ms += spent
+            again = _refused_feedback(self._template)
+            if judged != "refused":
+                if judged == "failed":
+                    data = without_sentence(data)  # A3137: unchecked = not shown (#52263)
+                break
+            if turn == self._retries or again is None:
+                data = without_sentence(data)  # ADR-0005: then only the expression
+                break
+            ask = replace(rendered, user=rendered.user + "\n\n" + again)
         data["voice"] = (
             checked_voice(request, data, seen, self._guard, voice_sent(self._template))
             if self._voice
@@ -642,9 +683,50 @@ class OllamaConversation:
         data["player_name"] = (
             checked_player_name(data, self._guard, self._names) if naming else None
         )
-        return _response(
-            request, data, "model", self._client.model, answer.latency_ms, answer.attempts
-        )
+        return _response(request, data, "model", self._client.model, latency_ms, attempts)
+
+
+async def _judged_sentence(
+    judge: TextJudge | None, data: dict[str, Any], locale: str, deadline: float
+) -> tuple[str, int]:
+    """A3137 PR2: the AI text check of the sentence the inhabitant would say - 'allowed' (or no
+    check, or no sentence), 'refused', or 'failed' (no verdict in time: the sentence is not
+    shown)."""
+    if judge is None or not data.get("reply"):
+        return "allowed", 0
+    try:
+        verdict = await judge.judge(str(data["reply"]), locale, "reply", deadline)
+    except (InvalidOutputError, DeadlineExpiredError, QueueFullError, QueueClosedError, OSError):
+        return "failed", 0
+    return ("allowed" if verdict.allowed else "refused"), verdict.latency_ms
+
+
+def _refused_feedback(template: PromptTemplate) -> str | None:
+    """The note a refused sentence is asked for again with (reply v13+); None = no new try."""
+    raw: object = template.settings.get("retry", {})
+    table = cast(dict[str, Any], raw) if isinstance(raw, dict) else {}
+    note = table.get("refused_feedback")
+    return str(note) if isinstance(note, str) and note else None
+
+
+def without_sentence(data: dict[str, Any]) -> dict[str, Any]:
+    """The answer without its sentence (B2644: nothing in its place): a reply becomes a gesture,
+    the expression stays."""
+    outcome = "gesture" if data["outcome"] == "reply" else data["outcome"]
+    return {**data, "outcome": outcome, "reply": None, "left_out": True}
+
+
+def _refused(request: ConversationRequest, verdict: Verdict, model: str) -> ConversationResponse:
+    """A3137 PR2: the player's text refused by the AI check - no sentence, no expression, the
+    category for the log. The core gives the favour back and forgets the line."""
+    data = {
+        "outcome": REFUSED,
+        "reply": None,
+        "expression": None,
+        "rationale": f"AI text check refused the player's text ({verdict.category})",
+        "safety_category": verdict.category,
+    }
+    return _response(request, data, "model", model, verdict.latency_ms, verdict.attempts)
 
 
 class MockConversation:
