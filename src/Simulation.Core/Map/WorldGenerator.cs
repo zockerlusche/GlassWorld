@@ -283,16 +283,17 @@ public static partial class WorldGenerator
         var objects = new List<IslandObject>();
         Caves(preset, map, objects, Stream(attemptSeed, "worldgen/caves"));
         DrinkSpots(preset, map, objects, Stream(attemptSeed, "worldgen/drink"));
-        Spawn(spawns, catalog, map, objects, Stream(attemptSeed, "worldgen/spawns"), Stream(attemptSeed, "worldgen/outcrops"), Stream(attemptSeed, "worldgen/shallows"));
+        var highWater = HighWaterLineTenths(preset); // A1503: land things only above the highest tide (rules with above_high_water)
+        Spawn(spawns, catalog, map, objects, Stream(attemptSeed, "worldgen/spawns"), Stream(attemptSeed, "worldgen/outcrops"), Stream(attemptSeed, "worldgen/shallows"), highWater);
         var supply = preset.Start.Supply;
-        var feasible = SupplyFeasible(supply, spawns, catalog, map, objects);
+        var feasible = SupplyFeasible(supply, spawns, catalog, map, objects, highWater);
 
         // Close to the springs first (TL #19722): the mandatory resources within the smaller radius.
         var near = supply.PreferRadiusCells is { } prefer
-            ? SupplyFeasible(new StartSupply { RadiusCells = prefer, Resources = [.. supply.Resources.Where(r => r.Mandatory == true)] }, spawns, catalog, map, objects)
+            ? SupplyFeasible(new StartSupply { RadiusCells = prefer, Resources = [.. supply.Resources.Where(r => r.Mandatory == true)] }, spawns, catalog, map, objects, highWater)
             : null;
         var starts = Starts(preset, map, feasible, near, content.StartSeparationCm, Stream(attemptSeed, "worldgen/start"));
-        StartSupply(preset.Start.Supply, spawns, catalog, map, objects, starts, Stream(attemptSeed, "worldgen/supply"), preset.Water.DrinkSpots);
+        StartSupply(preset.Start.Supply, spawns, catalog, map, objects, starts, Stream(attemptSeed, "worldgen/supply"), preset.Water.DrinkSpots, highWater);
         QuietStarts(preset, catalog, spawns.Spawns.Where(r => r.GrowsOn is not null).SelectMany(r => WorldGenContent.PlantsOf(r.GrowsOn!, catalog)).ToHashSet(StringComparer.Ordinal), objects, starts, Stream(attemptSeed, "worldgen/quiet"));
         var neighbours = Neighbour(preset, w, d, Stream(attemptSeed, "worldgen/neighbours"));
         var check = Check(spawns, catalog, map, objects, starts);
@@ -893,13 +894,13 @@ public static partial class WorldGenerator
     /// to, chosen by the generator stream. Where nothing fits within the radius it stays missing and the
     /// mandatory check reports it.
     /// </summary>
-    private static void StartSupply(StartSupply supply, SpawnTable spawns, ObjectCatalog catalog, WorldMap map, List<IslandObject> objects, List<StartPosition> starts, Pcg32 rng, IEnumerable<WorldPresetDrinkSpot>? drinkSpots = null)
+    private static void StartSupply(StartSupply supply, SpawnTable spawns, ObjectCatalog catalog, WorldMap map, List<IslandObject> objects, List<StartPosition> starts, Pcg32 rng, IEnumerable<WorldPresetDrinkSpot>? drinkSpots = null, int? highWater = null)
     {
         var areas = PathFinder.WalkableAreas(map);
         var w = map.WidthCells;
         var cellsOf = SpawnCells(map, out var waterOf);
-        // A1842: a rule in the shallow water places only on its biome's water cells.
-        List<(int X, int Z)>? CellsFor(SpawnRule rule) => (rule.InWater is not null ? waterOf : cellsOf).GetValueOrDefault(rule.Biome);
+        // A1842: a rule in the shallow water places only on its biome's water cells; A1503: above the highest tide if it says so.
+        List<(int X, int Z)>? CellsFor(SpawnRule rule) => AboveHighWater(rule, (rule.InWater is not null ? waterOf : cellsOf).GetValueOrDefault(rule.Biome), map, highWater);
         var rules = spawns.Spawns.ToList();
 
         // Room left in each rule: its max_total minus the objects of its type already on its cells.
@@ -1263,7 +1264,7 @@ public static partial class WorldGenerator
     /// are its dry walkable cells; a water biome (stream, lake, swamp) uses its banks, and if it has
     /// none, its shallow water (reed in the swamp, clay at the stream).
     /// </summary>
-    private static void Spawn(SpawnTable spawns, ObjectCatalog catalog, WorldMap map, List<IslandObject> objects, Pcg32 rng, Pcg32 outcrops, Pcg32 shallows)
+    private static void Spawn(SpawnTable spawns, ObjectCatalog catalog, WorldMap map, List<IslandObject> objects, Pcg32 rng, Pcg32 outcrops, Pcg32 shallows, int? highWater = null)
     {
         var byBiome = SpawnCells(map, out var waterOf);
         var taken = new HashSet<(int, int)>(objects.Select(o => (o.X, o.Z)));
@@ -1278,10 +1279,12 @@ public static partial class WorldGenerator
         foreach (var (rule, draw) in ordered)
         {
             var source = rule.InWater is not null ? waterOf : byBiome;
-            if (!source.TryGetValue(rule.Biome, out var biomeCells) || biomeCells.Count == 0)
+            if (!source.TryGetValue(rule.Biome, out var biomeCells) || AboveHighWater(rule, biomeCells, map, highWater) is not { Count: > 0 } above)
             {
                 continue;
             }
+
+            biomeCells = above;
 
             // A1578 (B2827): an outcrop rule only takes cells whose underground holds enough ore (none without an underground).
             if (rule.MinOrePermille is { } least)
@@ -1332,6 +1335,20 @@ public static partial class WorldGenerator
             }
         }
     }
+
+    /// <summary>
+    /// A1503 (F5291 = A): the high-water line in tenths of a height unit - the mean sea level plus the highest tide of the
+    /// preset, both from the data. A cell lies above it when its ground (height x 10) is higher.
+    /// </summary>
+    public static int HighWaterLineTenths(WorldPreset preset)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        return (preset.Terrain.SeaLevel * 10) + new Tides(preset.Tides).HighestLevelTenths;
+    }
+
+    /// <summary>A1503: the cells of a rule with <c>above_high_water</c> that lie above the line; other rules keep all their cells.</summary>
+    private static List<(int X, int Z)>? AboveHighWater(SpawnRule rule, List<(int X, int Z)>? cells, WorldMap map, int? highWater) =>
+        cells is null || rule.AboveHighWater != true || highWater is not { } line ? cells : [.. cells.Where(c => map.Cell(c.X, c.Z).Height * 10 > line)];
 
     /// <summary>Whether a cell of <paramref name="allowed"/> lies within <paramref name="reach"/> cells (each axis) of a plant.</summary>
     private static bool InReach(int x, int z, int reach, HashSet<(int X, int Z)> allowed)
@@ -1521,13 +1538,13 @@ public static partial class WorldGenerator
     /// one (its biome cells, within its max_total) reach the minimum, all within the radius and in the
     /// cell's walkable area - the same rules <see cref="StartSupply"/> places by. Answers are cached.
     /// </summary>
-    private static Func<(int X, int Z), bool> SupplyFeasible(StartSupply supply, SpawnTable spawns, ObjectCatalog catalog, WorldMap map, List<IslandObject> objects)
+    private static Func<(int X, int Z), bool> SupplyFeasible(StartSupply supply, SpawnTable spawns, ObjectCatalog catalog, WorldMap map, List<IslandObject> objects, int? highWater = null)
     {
         int w = map.WidthCells, d = map.DepthCells;
         var areas = PathFinder.WalkableAreas(map);
         var cellsOf = SpawnCells(map, out var waterOf);
-        // A1842: a rule in the shallow water places only on its biome's water cells.
-        List<(int X, int Z)>? CellsFor(SpawnRule rule) => (rule.InWater is not null ? waterOf : cellsOf).GetValueOrDefault(rule.Biome);
+        // A1842: a rule in the shallow water places only on its biome's water cells; A1503: above the highest tide if it says so.
+        List<(int X, int Z)>? CellsFor(SpawnRule rule) => AboveHighWater(rule, (rule.InWater is not null ? waterOf : cellsOf).GetValueOrDefault(rule.Biome), map, highWater);
         var taken = objects.Select(o => (o.X, o.Z)).ToHashSet();
         var rules = spawns.Spawns.ToList();
 

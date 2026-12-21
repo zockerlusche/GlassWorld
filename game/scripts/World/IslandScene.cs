@@ -177,7 +177,7 @@ public partial class IslandScene : Node3D
         // The core's objects and the decorative plants (TL #19722), drawn as in the main game.
         var objectLooks = Look<LookObjects>("objects.json");
         var palette = Look<LookPalette>("palette.json");
-        var decor = Decor.Plan(objectLooks.Decor, island.Island, terrain.CellM);
+        var decor = Decor.Plan(objectLooks.Decor, island.Island, terrain.CellM, Simulation.Map.WorldGenerator.HighWaterLineTenths(host.Content.WorldGen.Presets[preset]));
 
         // Living nature (B2-5 R21, R24): season colours, snow and wind as shader parameters; grass and
         // small plants in detail levels (density and distance from the quality level).
