@@ -2773,6 +2773,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 if (!ReferenceEquals(other, observer) && DistanceSquared(observer.Position, other.Position) <= squared)
                 {
                     observer.LastSeen[other.Id] = new SeenAt(other.Position, world.Tick);
+                    GiveNickname(world, observer, other); // A3176 (R11.3): a stranger gets a feature nickname at first sight
                 }
             }
         }

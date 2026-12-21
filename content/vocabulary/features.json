@@ -1,0 +1,50 @@
+{
+  "contract_version": "0.2",
+  "kind": "feature",
+  "entries": [
+    {
+      "id": "limping",
+      "description": "A3176 (B2572, R11.3): a feature to name a stranger by - walks with a limp: pain in a leg or foot that one can see."
+    },
+    {
+      "id": "tall",
+      "description": "A3176 (B2572, R11.3): a feature to name a stranger by - taller than most grown-ups."
+    },
+    {
+      "id": "child",
+      "description": "A3176 (B2572, R11.3): a feature to name a stranger by - still a child."
+    },
+    {
+      "id": "elder",
+      "description": "A3176 (B2572, R11.3): a feature to name a stranger by - old, in the last life stage."
+    },
+    {
+      "id": "top_red",
+      "description": "A3176 (B2572, R11.3): a feature to name a stranger by - wears a reddish top."
+    },
+    {
+      "id": "top_orange",
+      "description": "A3176 (B2572, R11.3): a feature to name a stranger by - wears an orange top."
+    },
+    {
+      "id": "top_brown",
+      "description": "A3176 (B2572, R11.3): a feature to name a stranger by - wears a brown top."
+    },
+    {
+      "id": "top_green",
+      "description": "A3176 (B2572, R11.3): a feature to name a stranger by - wears a green top."
+    },
+    {
+      "id": "top_blue",
+      "description": "A3176 (B2572, R11.3): a feature to name a stranger by - wears a blue top."
+    },
+    {
+      "id": "top_dark",
+      "description": "A3176 (B2572, R11.3): a feature to name a stranger by - wears a dark top."
+    },
+    {
+      "id": "top_light",
+      "description": "A3176 (B2572, R11.3): a feature to name a stranger by - wears a light top."
+    }
+  ]
+}

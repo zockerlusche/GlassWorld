@@ -45,6 +45,7 @@ class Kind(StrEnum):
     animal_state = 'animal_state'
     body_part = 'body_part'
     mark = 'mark'
+    feature = 'feature'
 
 
 class Target(StrEnum):

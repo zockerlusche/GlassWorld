@@ -5353,6 +5353,138 @@
     {
       "key": "ui.pain.ouch",
       "text": "Aua!"
+    },
+    {
+      "key": "vocab.feature.limping",
+      "text": "hinkend"
+    },
+    {
+      "key": "msg.nickname.limping.female",
+      "text": "die Hinkende"
+    },
+    {
+      "key": "msg.nickname.limping.male",
+      "text": "der Hinkende"
+    },
+    {
+      "key": "vocab.feature.tall",
+      "text": "groß"
+    },
+    {
+      "key": "msg.nickname.tall.female",
+      "text": "die Große"
+    },
+    {
+      "key": "msg.nickname.tall.male",
+      "text": "der Große"
+    },
+    {
+      "key": "vocab.feature.child",
+      "text": "ein Kind"
+    },
+    {
+      "key": "msg.nickname.child.female",
+      "text": "das Kind"
+    },
+    {
+      "key": "msg.nickname.child.male",
+      "text": "das Kind"
+    },
+    {
+      "key": "vocab.feature.elder",
+      "text": "alt"
+    },
+    {
+      "key": "msg.nickname.elder.female",
+      "text": "die Ältere"
+    },
+    {
+      "key": "msg.nickname.elder.male",
+      "text": "der Ältere"
+    },
+    {
+      "key": "vocab.feature.top_red",
+      "text": "rotes Oberteil"
+    },
+    {
+      "key": "msg.nickname.top_red.female",
+      "text": "die im roten Hemd"
+    },
+    {
+      "key": "msg.nickname.top_red.male",
+      "text": "der im roten Hemd"
+    },
+    {
+      "key": "vocab.feature.top_orange",
+      "text": "oranges Oberteil"
+    },
+    {
+      "key": "msg.nickname.top_orange.female",
+      "text": "die im orangen Hemd"
+    },
+    {
+      "key": "msg.nickname.top_orange.male",
+      "text": "der im orangen Hemd"
+    },
+    {
+      "key": "vocab.feature.top_brown",
+      "text": "braunes Oberteil"
+    },
+    {
+      "key": "msg.nickname.top_brown.female",
+      "text": "die im braunen Hemd"
+    },
+    {
+      "key": "msg.nickname.top_brown.male",
+      "text": "der im braunen Hemd"
+    },
+    {
+      "key": "vocab.feature.top_green",
+      "text": "grünes Oberteil"
+    },
+    {
+      "key": "msg.nickname.top_green.female",
+      "text": "die im grünen Hemd"
+    },
+    {
+      "key": "msg.nickname.top_green.male",
+      "text": "der im grünen Hemd"
+    },
+    {
+      "key": "vocab.feature.top_blue",
+      "text": "blaues Oberteil"
+    },
+    {
+      "key": "msg.nickname.top_blue.female",
+      "text": "die im blauen Hemd"
+    },
+    {
+      "key": "msg.nickname.top_blue.male",
+      "text": "der im blauen Hemd"
+    },
+    {
+      "key": "vocab.feature.top_dark",
+      "text": "dunkles Oberteil"
+    },
+    {
+      "key": "msg.nickname.top_dark.female",
+      "text": "die im dunklen Hemd"
+    },
+    {
+      "key": "msg.nickname.top_dark.male",
+      "text": "der im dunklen Hemd"
+    },
+    {
+      "key": "vocab.feature.top_light",
+      "text": "helles Oberteil"
+    },
+    {
+      "key": "msg.nickname.top_light.female",
+      "text": "die im hellen Hemd"
+    },
+    {
+      "key": "msg.nickname.top_light.male",
+      "text": "der im hellen Hemd"
     }
   ]
 }

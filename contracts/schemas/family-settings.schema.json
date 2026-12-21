@@ -12,6 +12,9 @@
     "contract_version": {
       "$ref": "common.schema.json#/$defs/ContractVersion"
     },
+    "nicknames": {
+      "$ref": "#/$defs/NicknameSettings"
+    },
     "romantic_actions": {
       "description": "A1390 (B9 R7 protection rule): actions of courting and partnership. Never offered to - or carried out for - an inhabitant outside the partnership stages, asker or target; an answer with one anyway is refused and logged (youth_protection).",
       "type": "array",
@@ -33,6 +36,76 @@
     }
   },
   "$defs": {
+    "NicknameSettings": {
+      "description": "A3176 (B2572, B9 R11.3): at first sight of someone whose name it does not know, an inhabitant names them by the first feature of this list that it sees - and keeps it (no change every minute). Features come from the vocabulary kind 'feature'; nothing about weight, build, skin, hair or eye colour (GWTL #53274). Without this block nobody gets a nickname.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "features"
+      ],
+      "properties": {
+        "features": {
+          "description": "The features in their order: the first that fits wins. The clothing colour rules count as one group at the place of the first: the nearest colour wins.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/NicknameRule"
+          }
+        }
+      }
+    },
+    "NicknameRule": {
+      "description": "One feature and what makes it fit (exactly one kind of condition).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "feature"
+      ],
+      "properties": {
+        "feature": {
+          "description": "Vocabulary id of kind 'feature'.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "pain_places": {
+          "description": "Fits while the other feels pain at one of these body parts (vocabulary kind body_part) at least pain_from strong - one sees it walk.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
+        },
+        "pain_from": {
+          "description": "Least pain strength (0..1) for pain_places.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "life_stages": {
+          "description": "Fits in one of these life stages (vocabulary kind life_stage).",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
+        },
+        "height_from_cm": {
+          "description": "Fits from this body height (the grown-up height of the appearance) on.",
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 250
+        },
+        "top_color": {
+          "description": "A reference colour #rrggbb of the upper clothing: of all colour rules the nearest to what the other wears fits.",
+          "type": "string",
+          "pattern": "^#[0-9a-f]{6}$"
+        }
+      }
+    },
     "FamilyCare": {
       "type": "object",
       "additionalProperties": false,

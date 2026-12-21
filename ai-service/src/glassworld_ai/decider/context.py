@@ -131,11 +131,17 @@ def build_values(
         # v4 (W1687): "someone", not "person" - the model turned "person" into "der Mensch".
         who = "someone" if template.version >= 4 else "person"
 
-        def nickname(label: str) -> str | None:
-            """v5 (R11): a feature nickname in the player's language (vocab.nickname.<id>)."""
+        def nickname(label: str, sex: str | None = None) -> str | None:
+            """v5 (R11): a feature nickname in the player's language. A3176 (R11.3): by sex
+            (msg.nickname.<id>.<sex>: the German article, 'die Hinkende' / 'der Hinkende'), else
+            vocab.nickname.<id>, else the id in words."""
             if not b9_parts(template):
                 return None
-            found = texts.get(locale, f"vocab.nickname.{label}") if texts is not None else None
+            found = None
+            if texts is not None:
+                if sex:
+                    found = texts.get(locale, f"msg.nickname.{label}.{sex}")
+                found = found or texts.get(locale, f"vocab.nickname.{label}")
             return found or _humanize(label)
 
         values.update(
@@ -393,7 +399,7 @@ def _v2_values(
     vocab: Vocabulary,
     signs: bool = False,
     who: str = "person",
-    nickname: Callable[[str], str | None] | None = None,
+    nickname: Callable[[str, str | None], str | None] | None = None,
 ) -> dict[str, str]:
     """Memory, knowledge, habits and people (prompt v2, B4a S3). Only beliefs, never truth."""
     inhabitant = request.inhabitant
@@ -443,7 +449,12 @@ def _v2_values(
         called = getattr(other, "called", None)
         name = _proper(getattr(called, "name", None)) if called is not None else None
         feature = getattr(called, "label", None) if called is not None else None
-        nick = nickname(_id(feature)) if nickname is not None and feature is not None else None
+        sex = getattr(called, "sex", None) if called is not None else None
+        nick = (
+            nickname(_id(feature), str(sex) if sex else None)
+            if nickname is not None and feature is not None
+            else None
+        )
         if name:
             label = f'{who} you call "{name}"'
         elif nick:  # Marcel W1694 (R11): strangers keep the nickname this inhabitant gave them

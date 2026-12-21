@@ -10,6 +10,44 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import common_schema
 
 
+class NicknameRule(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    feature: str = Field(
+        ...,
+        description="Vocabulary id of kind 'feature'.",
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    pain_places: list[common_schema.VocabId] | None = Field(
+        None,
+        description='Fits while the other feels pain at one of these body parts (vocabulary kind body_part) at least pain_from strong - one sees it walk.',
+        max_length=8,
+        min_length=1,
+    )
+    pain_from: float | None = Field(
+        None, description='Least pain strength (0..1) for pain_places.', ge=0.0, le=1.0
+    )
+    life_stages: list[common_schema.VocabId] | None = Field(
+        None,
+        description='Fits in one of these life stages (vocabulary kind life_stage).',
+        max_length=8,
+        min_length=1,
+    )
+    height_from_cm: int | None = Field(
+        None,
+        description='Fits from this body height (the grown-up height of the appearance) on.',
+        ge=100,
+        le=250,
+    )
+    top_color: str | None = Field(
+        None,
+        description='A reference colour #rrggbb of the upper clothing: of all colour rules the nearest to what the other wears fits.',
+        pattern='^#[0-9a-f]{6}$',
+    )
+
+
 class StartRelationship(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -151,6 +189,18 @@ class FamilyPartnership(BaseModel):
     )
 
 
+class NicknameSettings(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    features: list[NicknameRule] = Field(
+        ...,
+        description='The features in their order: the first that fits wins. The clothing colour rules count as one group at the place of the first: the nearest colour wins.',
+        max_length=32,
+        min_length=1,
+    )
+
+
 class FamilySettings(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -159,6 +209,7 @@ class FamilySettings(BaseModel):
         ...,
         description='Contract version. Incompatible changes require a new major version and an ADR.',
     )
+    nicknames: NicknameSettings | None = None
     romantic_actions: list[common_schema.VocabId] | None = Field(
         None,
         description='A1390 (B9 R7 protection rule): actions of courting and partnership. Never offered to - or carried out for - an inhabitant outside the partnership stages, asker or target; an answer with one anyway is refused and logged (youth_protection).',

@@ -255,5 +255,9 @@ namespace GlassWorld.Contracts
         Mark = 34,
 
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("feature")]
+        Feature = 35,
+
+
     }
 }

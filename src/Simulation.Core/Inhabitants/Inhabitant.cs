@@ -267,6 +267,12 @@ public sealed class Inhabitant
     public SortedDictionary<string, SeenAt> LastSeen { get; } = new(StringComparer.Ordinal);
 
     /// <summary>
+    /// A3176 (B2572, R11.3): what this inhabitant calls others whose names it did not know when it first saw them (by id) - a
+    /// feature, kept; once it learns the name the name counts and the entry stays as a memory. Saved and hashed.
+    /// </summary>
+    public SortedDictionary<string, HeldNickname> Nicknames { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// Remembers how a place felt (R32): the newest feeling replaces the old one; feelings older than
     /// <paramref name="forgetTicks"/> are forgotten, and beyond <paramref name="max"/> places the oldest (ties by place).
     /// </summary>
@@ -419,6 +425,16 @@ public sealed class Inhabitant
             foreach (var (other, seen) in LastSeen)
             {
                 hasher.Write(other).Write(seen.Position.X).Write(seen.Position.Z).Write(seen.Tick);
+            }
+        }
+
+        // A3176 (R11.3): nicknames only once there are any, so states without them keep their hashes.
+        if (Nicknames.Count > 0)
+        {
+            hasher.Write("nicknames").Write(Nicknames.Count);
+            foreach (var (other, nickname) in Nicknames)
+            {
+                hasher.Write(other).Write(nickname.Feature).Write(nickname.Heard).Write(nickname.Tick);
             }
         }
 

@@ -131,3 +131,24 @@ def test_strangers_keep_their_nickname_named_people_their_name() -> None:
     user = _render(FAMILY).split("=== user ===")[1]
     assert 'someone you call "small one" (a nickname) (a child) [inh-0007]' in user
     assert 'someone you call "Mara" [inh-0002]' in user
+
+
+@pytest.mark.parametrize(
+    ("locale", "sex", "expected"),
+    [
+        ("de", "female", "die Hinkende"),
+        ("de", "male", "der Hinkende"),
+        ("en", "female", "the one who limps"),
+        ("en", "male", "the one who limps"),
+    ],
+)
+def test_a_feature_nickname_takes_the_article_of_the_others_sex(
+    locale: str, sex: str, expected: str
+) -> None:
+    """A3176 (B2572, R11.3, GWTL #53274): German article by the stranger's sex, English neutral."""
+    data = json.loads(json.dumps(FAMILY))
+    data["display_locale"] = locale
+    stranger = next(p for p in data["perception"]["inhabitants"] if p["id"] == "inh-0007")
+    stranger["called"] = {"name": None, "label": "limping", "sex": sex}
+    user = _render(data).split("=== user ===")[1]
+    assert f'someone you call "{expected}" (a nickname) (a child) [inh-0007]' in user
