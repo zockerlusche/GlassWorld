@@ -1,0 +1,9 @@
+Microsoft Visual C++ runtime (vcruntime140.dll, vcruntime140_1.dll)
+
+These two files come with the embedded Python for Windows
+(ai-service/python) and are shipped unmodified. They are "Distributable
+Code" under the Microsoft Visual C++ Redistributable licence terms, which
+allow them to be shipped with a program that uses them.
+
+Licence terms: https://visualstudio.microsoft.com/license-terms/
+Runtime: https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist

@@ -11,6 +11,10 @@ Checks
 4. every row's license is allowed: Apache-2.0, MIT, CC0, BSD-2/3-Clause, PSF-2.0, ISC, MPL-2.0
    (with "unmodified"), Public Domain; anything else only with Marcel's approval written in the
    row ("approved F1234"). GPL/AGPL/LGPL and non-commercial licenses always need that approval.
+5. the shipped licence texts (A1426, B10 R5/S6): every LICENSES.md row of a component that ships in
+   the release package (runtime libraries, fonts, sounds, models, data; not tests, dev tools or
+   models downloaded later) is covered by an entry of docs/licenses/index.json, every file an entry
+   names exists there and is not empty, and a file marked as a copy equals its original.
 
 Standard library only. Exit code 1 and one line per problem when something is missing.
 Usage: python tools/licenses/check_licenses.py [--root DIR] [--nuget-assets]
@@ -26,6 +30,7 @@ import sys
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 # Licence ids allowed without approval (B2482), compared as WHOLE tokens (review GW1 #51:
 # a substring test let 'Proprietary (limited use)' through via 'mit' inside other words).
@@ -48,11 +53,25 @@ ASSET_SUFFIXES = {
 }  # fmt: skip
 
 
+# A1426: which rows ship in the release package, by their "Kind" column.
+SHIPPED_KIND = re.compile(
+    r"runtime|library|font|sound files|music files|3d model|word list|image \(own work",
+    re.IGNORECASE,
+)
+NOT_SHIPPED_KIND = re.compile(
+    r"test only|dev tool|build time only|tool only|not shipped|language model|image model"
+    r"|image edit model|authoring tool|build backend",
+    re.IGNORECASE,
+)
+LICENCE_INDEX = Path("docs") / "licenses" / "index.json"
+
+
 @dataclass(frozen=True)
 class Row:
     name: str
     license: str
     keys: frozenset[str]  # normalized names this row covers
+    kind: str = ""
 
 
 def normalize(name: str) -> str:
@@ -69,7 +88,7 @@ def parse_rows(text: str) -> list[Row]:
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if len(cells) < 4:
             continue
-        name, license_text = cells[0], cells[3]
+        name, kind, license_text = cells[0], cells[2], cells[3]
         keys: set[str] = set()
         base = re.sub(r"\(\+ ([^)]*)\)", "", name)  # "X (+ core, provider)" -> X, X.core, ...
         parts = [p.strip() for p in re.split(r",| / ", base) if p.strip()]
@@ -86,7 +105,7 @@ def parse_rows(text: str) -> list[Row]:
             stem = base.strip().rsplit("_", 1)[0].rsplit(".", 1)[0]
             for part in extra.group(1).split(","):
                 keys.add(normalize(f"{stem}.{part.strip()}"))
-        rows.append(Row(name, license_text, frozenset(keys)))
+        rows.append(Row(name, license_text, frozenset(keys), kind))
     return rows
 
 
@@ -188,6 +207,7 @@ def check(root: Path, *, nuget_assets: bool = False) -> list[str]:
         if entry != "own" and not any(n.startswith(entry.lower()) for n in names_lower):
             problems.append(f"assets.json: rule {rule['glob']} names '{entry}', not in LICENSES.md")
     problems += model_problems(root, rows)
+    problems += licence_text_problems(root, rows)
     by_library = library_assets(root, rules_file, names_lower, problems)
     for path in asset_files(root):
         if path in by_library:
@@ -219,6 +239,65 @@ def library_assets(
             for item in sound["files"]:
                 covered.add(f"{lib['folder']}/{item['file']}")
     return covered
+
+
+def shipped(row: Row) -> bool:
+    """Whether the row's component ships in the release package (A1426)."""
+    return bool(SHIPPED_KIND.search(row.kind)) and not NOT_SHIPPED_KIND.search(row.kind)
+
+
+def licence_text_problems(root: Path, rows: list[Row]) -> list[str]:
+    """docs/licenses/index.json (A1426, GWTL #53272): every shipped row has an entry, every named
+    file exists and is not empty, a copy equals its original; no row is invented."""
+    path = root / LICENCE_INDEX
+    where = LICENCE_INDEX.as_posix()
+    entries: list[dict[str, Any]] = []
+    if path.is_file():
+        entries = json.loads(path.read_text(encoding="utf-8"))["entries"]
+    problems: list[str] = []
+    names = {row.name for row in rows}
+    covered: set[str] = set()
+    ids: set[str] = set()
+    for entry in entries:
+        entry_id = str(entry["id"])
+        if entry_id in ids:
+            problems.append(f"{where}: id '{entry_id}' twice")
+        ids.add(entry_id)
+        for key in ("name", "version", "license", "part"):
+            if not str(entry.get(key, "")).strip():
+                problems.append(f"{where}: '{entry_id}' has no {key}")
+        for name in entry.get("rows", []):
+            if name not in names:
+                problems.append(f"{where}: '{entry_id}' names row '{name}', not in LICENSES.md")
+            covered.add(str(name))
+        files: list[dict[str, str]] = entry.get("files", [])
+        if not files:
+            problems.append(f"{where}: '{entry_id}' names no file")
+        for item in files:
+            problems += _licence_file_problems(root, path.parent, f"{where}: '{entry_id}'", item)
+    for row in rows:
+        if shipped(row) and row.name not in covered:
+            problems.append(f"LICENSES.md: shipped row '{row.name}' has no entry in {where}")
+    return problems
+
+
+def _licence_file_problems(root: Path, folder: Path, where: str, item: dict[str, str]) -> list[str]:
+    relative = item.get("path", "")
+    target = (folder / relative).resolve()
+    if not relative or ".." in Path(relative).parts or not target.is_relative_to(folder.resolve()):
+        return [f"{where}: file path '{relative}' is not inside docs/licenses"]
+    if not str(item.get("source", "")).strip():
+        return [f"{where}: file '{relative}' names no source"]
+    if not target.is_file() or target.stat().st_size == 0:
+        return [f"{where}: file '{relative}' is missing or empty"]
+    original = item.get("copy_of")
+    if original:
+        source = root / original
+        text = target.read_text(encoding="utf-8").replace("\r\n", "\n")
+        same = source.is_file() and source.read_text(encoding="utf-8").replace("\r\n", "\n") == text
+        if not same:
+            return [f"{where}: file '{relative}' is no longer the same as {original}"]
+    return []
 
 
 def model_problems(root: Path, rows: list[Row]) -> list[str]:

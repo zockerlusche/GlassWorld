@@ -93,12 +93,12 @@ cp "$ROOT/LICENSE" "$ROOT/LICENSES.md" "$ROOT/README.md" "$ROOT/CHANGELOG.md" "$
 # The install guide (A1425): the README links it as docs/install/, so it keeps that path in the package.
 mkdir -p "$STAGE/docs/install"
 cp "$ROOT/docs/install/INSTALL.de.md" "$ROOT/docs/install/INSTALL.en.md" "$STAGE/docs/install/"
-# Licence texts (review GW1 #130): the engine runtime with its bundled third-party notices and the
-# font licence; the Python packages bring theirs in ai-service/python (dist-info, LICENSE-python).
-# The complete notices with the in-game licence window are B10-S6.
-mkdir -p "$STAGE/licenses/fonts"
+# Licence texts (A1426, B10 S6): all of docs/licenses with its index.json - the game's licence window reads
+# licenses/ beside the game; check_licenses.py (above) keeps the index complete against LICENSES.md. The Python
+# packages bring theirs in ai-service/python (dist-info, LICENSE-python).
+mkdir -p "$STAGE/licenses"
 cp -r "$ROOT/docs/licenses/." "$STAGE/licenses/"
-cp "$ROOT/game/ui/fonts/OFL.txt" "$STAGE/licenses/fonts/OFL.txt"
+test -f "$STAGE/licenses/index.json" || { echo "RELEASE_FAILED no licenses/index.json" >&2; exit 1; }
 rm -f "$STAGE/.glassworld-release"
 
 echo "== pack"

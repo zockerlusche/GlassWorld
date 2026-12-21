@@ -20,6 +20,7 @@ Distributions must ship the license notices of all listed components.
 | xunit.v3 | 4.0.2 | NuGet package (test only) | Apache-2.0 | https://github.com/xunit/xunit | tests/ |
 | xunit.runner.visualstudio | 4.0.1 | NuGet package (test only) | Apache-2.0 | https://github.com/xunit/visualstudio.xunit | tests/ |
 | Microsoft.CodeAnalysis.BannedApiAnalyzers | 5.6.0 | NuGet analyzer (build time only) | MIT | https://github.com/dotnet/roslyn | src/Simulation.Core |
+| .NET runtime (self-contained, inside the game) | 10.0 (10.0.16 in the probe package) | Runtime shipped in the exported game (coreclr, base class library, hostfxr, msquic; bundled third-party code in its THIRD-PARTY-NOTICES.TXT) | MIT | https://github.com/dotnet/runtime | release package `data_GlassWorld.Game_windows_x86_64`; texts in `docs/licenses/dotnet` |
 | Microsoft.Data.Sqlite | 10.0.14 | NuGet package (runtime, save games) | MIT | https://github.com/dotnet/efcore | src/Simulation.Data |
 | SQLitePCLRaw.bundle_e_sqlite3 (+ core, provider) | via Microsoft.Data.Sqlite | NuGet package (runtime, native SQLite) | Apache-2.0 | https://github.com/ericsink/SQLitePCL.raw | src/Simulation.Data |
 | SQLite | via SQLitePCLRaw | native library | Public Domain (unmodified; approved F5267) | https://sqlite.org | src/Simulation.Data |
@@ -81,7 +82,7 @@ Distributions must ship the license notices of all listed components.
 | TimeZoneConverter | 7.0.0 | NuGet package (via Fluid) | MIT | https://github.com/mattjohnsonpint/TimeZoneConverter | tools/ContractGen |
 | Microsoft.Extensions.FileProviders.Abstractions / .Primitives | 9.0.0 | NuGet package (via Fluid) | MIT | https://github.com/dotnet/runtime | tools/ContractGen |
 | Microsoft.CodeAnalysis.CSharp / .Common | 5.6.0 | NuGet package (test only, CI text check) | MIT | https://github.com/dotnet/roslyn | tests/Localization.Tests |
-| GodotSharp, GodotSharpEditor, Godot.SourceGenerators | 4.7.2 | NuGet package (Godot .NET SDK) | MIT | https://github.com/godotengine/godot | game/ |
+| GodotSharp, GodotSharpEditor, Godot.SourceGenerators | 4.7.2 | NuGet package (Godot .NET SDK; the GodotSharp runtime library ships in the game) | MIT | https://github.com/godotengine/godot | game/ |
 | Godot Engine runtime (export templates, inside `GlassWorld.exe`) | 4.7.2-stable | Game engine runtime shipped in the exported game | MIT; bundled third-party code under Expat, BSD-2/3, Apache-2.0, Zlib, OFL-1.1, MPL-2.0, CC0, FTL, IJG, BSL-1.0, HarfBuzz, Unicode, X11, glslang, WOL, CC-BY-4.0, Unlicense, MIT-0 (approved F5271) | https://github.com/godotengine/godot/blob/4.7.2-stable/COPYRIGHT.txt | release package; texts in `docs/licenses/godot/` |
 | SQLitePCLRaw.lib.e_sqlite3, SQLitePCLRaw.provider.e_sqlite3 | 2.1.13 (via Microsoft.Data.Sqlite) | NuGet package (runtime, native SQLite) | Apache-2.0 | https://github.com/ericsink/SQLitePCL.raw | src/Simulation.Data |
 | Microsoft.Data.Sqlite.Core | 10.0.14 (via Microsoft.Data.Sqlite) | NuGet package (runtime, save games) | MIT | https://github.com/dotnet/efcore | src/Simulation.Data |

@@ -939,6 +939,70 @@
       "text": "Back"
     },
     {
+      "key": "ui.menu.licenses",
+      "text": "Licences"
+    },
+    {
+      "key": "ui.licenses.title",
+      "text": "Licences"
+    },
+    {
+      "key": "ui.licenses.intro",
+      "text": "GlassWorld is under the MIT licence. It contains programs, fonts, sounds and data made by others; here they are with their licence texts. The texts are legal texts and stay in their own language."
+    },
+    {
+      "key": "ui.licenses.column.name",
+      "text": "Name"
+    },
+    {
+      "key": "ui.licenses.column.license",
+      "text": "Licence"
+    },
+    {
+      "key": "ui.licenses.column.part",
+      "text": "Part"
+    },
+    {
+      "key": "ui.licenses.part.game",
+      "text": "Game"
+    },
+    {
+      "key": "ui.licenses.part.content",
+      "text": "Content"
+    },
+    {
+      "key": "ui.licenses.part.ai_service",
+      "text": "AI service"
+    },
+    {
+      "key": "ui.licenses.source",
+      "text": "Source: {source}"
+    },
+    {
+      "key": "ui.licenses.missing",
+      "text": "The licence texts were not found. They lie in the folder 'licenses' next to the game; the list is also in LICENSES.md."
+    },
+    {
+      "key": "ui.licenses.file_missing",
+      "text": "This file is missing: {file}. The list is also in LICENSES.md next to the game."
+    },
+    {
+      "key": "ui.licenses.models_hint",
+      "text": "The language model and Ollama are not part of the game: the setup dialog shows their licences before anything is downloaded."
+    },
+    {
+      "key": "ui.settings.licenses",
+      "text": "Licences"
+    },
+    {
+      "key": "ui.settings.licenses.desc",
+      "text": "Which programs, fonts, sounds and data made by others are in the game, with their licence texts."
+    },
+    {
+      "key": "ui.settings.licenses.open",
+      "text": "Show"
+    },
+    {
       "key": "ui.settings.log_folder",
       "text": "Log folder"
     },

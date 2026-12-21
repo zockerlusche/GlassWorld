@@ -1,0 +1,19 @@
+The AI service (folder ai-service next to the game)
+
+The AI service runs on an embedded Python (python-build-standalone, CPython
+3.12) with the Python packages it needs (FastAPI, pydantic, uvicorn, httpx and
+the packages they bring). Their licence texts ship with them, unchanged:
+
+  ai-service/python/LICENSE.txt
+      CPython (PSF-2.0). The libraries built into it - OpenSSL, libffi,
+      expat, mpdecimal, zlib and the Microsoft Visual C++ runtime - have
+      their own entries in this list.
+  ai-service/python/Lib/site-packages/<package>.dist-info/
+      the licence file of each Python package (LICENSE, LICENSE.txt or
+      licenses/...).
+
+The full list with versions and licences is LICENSES.md next to the game.
+
+The language model and Ollama are not part of this package: the game
+downloads them only after you agree, and its setup dialog shows their
+licences before that.

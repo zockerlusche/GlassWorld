@@ -248,3 +248,61 @@ def test_a_model_row_must_name_the_id_in_backticks(tmp_path: Path) -> None:
     root = make_repo(tmp_path, [("Helm charts", "MIT")])
     _with_models(root, [{"id": "lm", "licence": "MIT"}])
     assert any("'lm' has no row" in p for p in CHECK.check(root))
+
+
+def _licence_repo(tmp_path: Path, kind: str, entries: list[dict[str, object]]) -> Path:
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    make_repo(tmp_path, [])
+    row = f"| Lib | 1 | {kind} | MIT | src | here |\n"
+    (tmp_path / "LICENSES.md").write_text("# Licenses\n\n" + HEADER + row, encoding="utf-8")
+    folder = tmp_path / "docs" / "licenses"
+    (folder / "lib").mkdir(parents=True)
+    (folder / "lib" / "LICENSE").write_text("MIT text", encoding="utf-8")
+    (folder / "index.json").write_text(json.dumps({"entries": entries}), encoding="utf-8")
+    return tmp_path
+
+
+def _entry(
+    path: str = "lib/LICENSE", rows: tuple[str, ...] = ("Lib",), **extra: str
+) -> dict[str, object]:
+    item = {"path": path, "source": "NuGet lib 1"} | extra
+    return {
+        "id": "lib",
+        "name": "Lib",
+        "version": "1",
+        "license": "MIT",
+        "part": "game",
+        "files": [item],
+        "rows": list(rows),
+    }
+
+
+def test_a_shipped_row_needs_an_entry_with_its_licence_text(tmp_path: Path) -> None:
+    """A1426: a runtime row without an index entry is red; a test-only row is not shipped."""
+    assert CHECK.check(_licence_repo(tmp_path / "ok", "NuGet package (runtime)", [_entry()])) == []
+    problems = CHECK.check(_licence_repo(tmp_path / "missing", "NuGet package (runtime)", []))
+    assert any("shipped row 'Lib' has no entry" in p for p in problems), problems
+    assert CHECK.check(_licence_repo(tmp_path / "test", "NuGet package (test only)", [])) == []
+
+
+@pytest.mark.parametrize(
+    ("entry", "expected"),
+    [
+        (_entry(path="lib/GONE"), "missing or empty"),
+        (_entry(path="../../LICENSES.md"), "not inside docs/licenses"),
+        (_entry(rows=("Lib", "Other")), "names row 'Other'"),
+        (_entry(copy_of="LICENSES.md"), "no longer the same"),
+    ],
+)
+def test_a_wrong_licence_entry_is_red(
+    tmp_path: Path, entry: dict[str, object], expected: str
+) -> None:
+    problems = CHECK.check(_licence_repo(tmp_path, "NuGet package (runtime)", [entry]))
+    assert any(expected in p for p in problems), problems
+
+
+def test_the_repository_licence_index_is_complete() -> None:
+    """The real docs/licenses/index.json covers every shipped row (the game's window reads it)."""
+    rows = CHECK.parse_rows((REPO / "LICENSES.md").read_text(encoding="utf-8"))
+    assert CHECK.licence_text_problems(REPO, rows) == []
+    assert sum(CHECK.shipped(r) for r in rows) > 20
