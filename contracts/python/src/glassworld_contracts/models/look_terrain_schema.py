@@ -240,6 +240,12 @@ class TerrainDetailLevel(BaseModel):
         ge=0,
         le=1000,
     )
+    ground_patches_permille: int | None = Field(
+        None,
+        description='Optional (A1544): how strongly this level draws the ground patches (ground_patches), in permille; default 1000. Far levels draw them weaker or not at all, so their blocks can still merge.',
+        ge=0,
+        le=1000,
+    )
 
 
 class TerrainWaveLayer(BaseModel):
