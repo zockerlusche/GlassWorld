@@ -25,6 +25,7 @@
     "cradle_type": "cradle",
     "cradle_stages": ["baby"],
     "cradle_reach_m": 1.0,
+    "cradle_beside_m": 0.8,
     "retreat_hours": 16
   },
   "care": {

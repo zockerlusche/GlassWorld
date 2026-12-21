@@ -99,6 +99,12 @@ class FamilyChild(BaseModel):
         ge=0.1,
         le=10.0,
     )
+    cradle_beside_m: float | None = Field(
+        None,
+        description="A3173 (B9 R28): how far beside the parent the cradle is laid at a birth, in metres - on the first of eight fixed directions a short step of the parent may reach (the same rule as giving way); the newborn lies in it. None reachable, or omitted: on the parent's own spot.",
+        ge=0.3,
+        le=5.0,
+    )
     retreat_hours: int | None = Field(
         None,
         description='A3158 (B9 R28): the hours before a birth in which the two expecting it may retreat to a shelter (routine lines with when_expecting) and the event retreated is reported when one of them ends an action at a shelter. Omitted = none.',

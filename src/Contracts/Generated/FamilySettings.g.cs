@@ -118,6 +118,13 @@ namespace GlassWorld.Contracts
         public double? CradleReachM { get; set; } = default!;
 
         /// <summary>
+        /// A3173 (B9 R28): how far beside the parent the cradle is laid at a birth, in metres - on the first of eight fixed directions a short step of the parent may reach (the same rule as giving way); the newborn lies in it. None reachable, or omitted: on the parent's own spot.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("cradle_beside_m")]
+        public double? CradleBesideM { get; set; } = default!;
+
+        /// <summary>
         /// A3158 (B9 R28): the hours before a birth in which the two expecting it may retreat to a shelter (routine lines with when_expecting) and the event retreated is reported when one of them ends an action at a shelter. Omitted = none.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

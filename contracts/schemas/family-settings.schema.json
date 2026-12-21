@@ -72,6 +72,7 @@
         "cradle_type": { "description": "A1390 PR3b: the object type laid down beside a newborn (a cradle); omitted = none.", "$ref": "common.schema.json#/$defs/VocabId" },
         "cradle_stages": { "description": "A3157 (B9 R28): life stages (vocabulary life_stage) in which a child lies in its cradle while within cradle_reach_m of it - the view says so. Omitted = none.", "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/VocabId" } },
         "cradle_reach_m": { "description": "A3157: how near its cradle a child of a cradle stage counts as lying in it, in metres. Default 1.", "type": "number", "minimum": 0.1, "maximum": 10 },
+        "cradle_beside_m": { "description": "A3173 (B9 R28): how far beside the parent the cradle is laid at a birth, in metres - on the first of eight fixed directions a short step of the parent may reach (the same rule as giving way); the newborn lies in it. None reachable, or omitted: on the parent's own spot.", "type": "number", "minimum": 0.3, "maximum": 5 },
         "retreat_hours": { "description": "A3158 (B9 R28): the hours before a birth in which the two expecting it may retreat to a shelter (routine lines with when_expecting) and the event retreated is reported when one of them ends an action at a shelter. Omitted = none.", "type": "integer", "minimum": 1, "maximum": 72 }
       }
     },

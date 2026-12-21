@@ -2331,6 +2331,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     // A3148: a short step (keeping apart, giving way, stepping aside) never ends on a cell nobody can stand on when it starts on one
     // that can be stood on - Connected lets an obstacle cell at the edge of an area through (A2414), and a push there left the one
     // pushed on a rock (IslandWalkTests, seed 7, beside a rock niche someone else used).
+    public bool CanStep(Position from, Position to) => Walkable(from, to);
+
     private bool Walkable(Position from, Position to) =>
         Routes is null || (Routes.Connected(from, to) && Routes.KeepsOut(from, to) && (Routes.Standable(to) || !Routes.Standable(from)));
 
