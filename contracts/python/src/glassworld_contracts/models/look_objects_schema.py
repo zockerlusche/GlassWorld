@@ -480,6 +480,10 @@ class ObjectDecor(BaseModel):
         ge=1,
         le=16,
     )
+    above_high_water: bool | None = Field(
+        None,
+        description='A1503 (F5291 = A): true = plants of this kind stand only on ground above the highest tide (mean sea level plus the highest tide of the preset), never in the strip the tide covers. Absent = anywhere in the biomes.',
+    )
 
 
 class LookObjects(BaseModel):
