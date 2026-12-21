@@ -45,10 +45,13 @@ uniform float sway_m = 0.0;
 uniform float sway_height_m = 1.0;
 
 #include "res://shaders/nature.gdshaderinc"
+#include "res://shaders/clouds.gdshaderinc"
 
 varying vec3 base_color;
 varying vec3 nature_world;
 varying float nature_up;
+// A1505: the share of the sun light the drifting clouds let through here (once per pixel, read by every light).
+varying float cloud_light;
 #ifdef FADE_ALPHA
 varying float fade_alpha;
 #endif
@@ -88,6 +91,7 @@ void vertex() {
 }
 
 void fragment() {
+	cloud_light = cloud_sun((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	ALBEDO = use_nature ? snowed(base_color, nature_world, nature_up) : base_color;
 #ifdef BARE_GROUND
 	if (bare_strength > 0.0) {
@@ -108,5 +112,8 @@ void light() {
 	float brightness = mix(shade_dark, mix(shade_mid, 1.0, top), mid);
 	vec3 tint = mix(shadow_tint.rgb, vec3(1.0), mid);
 	// Flat look: the light colour only scales the albedo by the step, no specular, no gradients.
-	DIFFUSE_LIGHT += ALBEDO * brightness * tint * LIGHT_COLOR / PI;
+	// A1505 (B2594): the drifting clouds shade the sun softly - on the land, the things and the figures alike. A soft
+	// share of the light, not a step: the light steps stay where the sun puts them.
+	float clouds = LIGHT_IS_DIRECTIONAL ? cloud_light : 1.0;
+	DIFFUSE_LIGHT += ALBEDO * brightness * tint * LIGHT_COLOR * clouds / PI;
 }

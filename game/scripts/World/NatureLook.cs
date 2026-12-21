@@ -26,6 +26,22 @@ namespace GlassWorld.Game.World;
 /// </summary>
 public partial class NatureLook : Node3D
 {
+    // A1505 (R18): the tiling cloud pattern, built once per texel count (the same for every world).
+    private static (int Texels, ImageTexture Texture)? _cloudTexture;
+
+    private static ImageTexture CloudTexture(int texelsPerCell)
+    {
+        if (_cloudTexture is not { } built || built.Texels != texelsPerCell)
+        {
+            var size = CloudPattern.Size(texelsPerCell);
+            var image = Image.CreateFromData(size, size, false, Image.Format.L8, CloudPattern.Build(texelsPerCell));
+            image.GenerateMipmaps();
+            _cloudTexture = built = (texelsPerCell, ImageTexture.CreateFromImage(image));
+        }
+
+        return built.Texture;
+    }
+
     private static readonly string[] TintParameters =
         ["season_tint_0", "season_tint_1", "season_tint_2", "season_tint_3", "season_tint_4", "season_tint_5", "season_tint_6", "season_tint_7"];
 
@@ -40,6 +56,9 @@ public partial class NatureLook : Node3D
     private Vector4 _wavesShown = new(float.NaN, 0, 0, 0);
     private Vector4 _shiftShown = new(float.NaN, 0, 0, 0);
     private Vector2 _timeShown = new(float.NaN, 0);
+    private Vector4 _cloudDriftShown = new(float.NaN, 0, 0, 0);
+    private Vector4 _cloudShadowShown = new(float.NaN, 0, 0, 0);
+    private double _dayShare = 1;
     private Color _light = Colors.White;
 
     /// <summary>The nature data (content/look/nature.json).</summary>
@@ -59,6 +78,12 @@ public partial class NatureLook : Node3D
 
     /// <summary>Where the wave crests have drifted to with the wind.</summary>
     public WaveDrift Waves { get; private set; } = null!;
+
+    /// <summary>Where the clouds of sky and ground have drifted to with the wind (A1505, B2594).</summary>
+    public CloudDrift Clouds { get; private set; } = null!;
+
+    /// <summary>Whether the player asked for less motion: the clouds stand still then (A1505).</summary>
+    public Func<bool> ReduceMotion { get; set; } = () => false;
 
     /// <summary>The weather look data (content/look/weather.json).</summary>
     public LookWeather WeatherData { get; private set; } = null!;
@@ -96,6 +121,7 @@ public partial class NatureLook : Node3D
                 : new WaveDrift(0),
             WeatherData = weather,
             Weather = new WeatherBlender(weather, slots),
+            Clouds = new CloudDrift(weather.Clouds.DriftPerWind, weather.Clouds.DriftMaxMPerS, weather.Clouds.ShadowScaleM),
             _glow = new StormGlow(weather.Glow),
             _leaves = FallView.Create("Leaves", data.LeafFall),
             _rain = FallView.Create("Rain", weather.Rain),
@@ -118,6 +144,7 @@ public partial class NatureLook : Node3D
         var snow = data.Snow;
         RenderingServer.GlobalShaderParameterSet("nature_snow_shape", new Vector4((float)snow.PatchM, (float)snow.Edge, (float)snow.MinUp, 0));
         RenderingServer.GlobalShaderParameterSet("nature_wind_shape", new Vector4((float)look.Wind.WaveNumber, (float)look.Wind.LeanShare, 0, 0));
+        RenderingServer.GlobalShaderParameterSet("cloud_pattern", CloudTexture(weather.Clouds.PatternTexelsPerCell));
         look.Apply(look.Weather.Shown.Over(look.Epoch.Shown.Over(look.Season.Shown)));
         look.ApplyWind();
         return look;
@@ -145,6 +172,7 @@ public partial class NatureLook : Node3D
         }
 
         Wind.Update(weather?.Wind, realSeconds);
+        Clouds.Update(Wind.DirectionX, Wind.DirectionZ, Wind.Strength, ReduceMotion() ? 0 : realSeconds);
         Water.Update(realSeconds);
         Waves.Update(Wind.DirectionX, Wind.DirectionZ, realSeconds);
         ApplyWind();
@@ -178,6 +206,17 @@ public partial class NatureLook : Node3D
         return (mix.Shade(day, minAmbient, _glow.Value, glow.AmbientBoost), mix.Sky(day, PaletteColor(WeatherData.Clouds.Color), _glow.Value, glow.SkyBoost));
     }
 
+    /// <summary>
+    /// The moment of the day the cloud shadows fall in (A1505): they fade with the stars - none at night, when the
+    /// one directional light is the moon's.
+    /// </summary>
+    public void Day(DaylightMix day)
+    {
+        ArgumentNullException.ThrowIfNull(day);
+        _dayShare = 1 - Math.Clamp(day.Stars, 0, 1);
+        ApplyClouds();
+    }
+
     /// <summary>The day light that tints the unlit particles (the water light of the shaded day).</summary>
     public void Light(Rgb light)
     {
@@ -202,6 +241,8 @@ public partial class NatureLook : Node3D
         RenderingServer.GlobalShaderParameterSet("water_waves", new Vector4(0, 0, 1, 0));
         RenderingServer.GlobalShaderParameterSet("water_wave_shift", Vector4.Zero);
         RenderingServer.GlobalShaderParameterSet("water_time", new Vector2(0, (float)WaterClock.DefaultPeriodSeconds));
+        RenderingServer.GlobalShaderParameterSet("cloud_drift", Vector4.Zero);
+        RenderingServer.GlobalShaderParameterSet("cloud_shadow", new Vector4(0, 0, 0.3f, 1 / 60f));
     }
 
     private Rgb PaletteColor(string id) =>
@@ -269,6 +310,32 @@ public partial class NatureLook : Node3D
         {
             _timeShown = time;
             RenderingServer.GlobalShaderParameterSet("water_time", time);
+        }
+
+        ApplyClouds();
+    }
+
+    /// <summary>
+    /// The drifting clouds (A1505, B2594): how far the pattern of sky and ground has moved, and how strong its shadows
+    /// are under the shown weather's cover (they blend with the weather) and the day.
+    /// </summary>
+    private void ApplyClouds()
+    {
+        var drift = new Vector4((float)Clouds.X, (float)Clouds.Z, 0, 0);
+        if (drift != _cloudDriftShown)
+        {
+            _cloudDriftShown = drift;
+            RenderingServer.GlobalShaderParameterSet("cloud_drift", drift);
+        }
+
+        var data = WeatherData.Clouds;
+        var cover = Math.Clamp(Weather.Shown.Overcast, 0, 1);
+        var strength = CloudDrift.ShadowStrength(data.ShadowStrength, cover, _dayShare);
+        var shadow = new Vector4((float)strength, (float)cover, (float)data.Softness, (float)(1 / Clouds.CellM));
+        if (shadow != _cloudShadowShown)
+        {
+            _cloudShadowShown = shadow;
+            RenderingServer.GlobalShaderParameterSet("cloud_shadow", shadow);
         }
     }
 

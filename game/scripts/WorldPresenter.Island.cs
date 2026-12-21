@@ -657,6 +657,7 @@ public partial class WorldPresenter
         var objectLooks = Read<LookObjects>(content, "look", "objects.json");
         var palette = Read<LookPalette>(content, "look", "palette.json");
         _nature = NatureLook.Create(content, palette);
+        _nature.ReduceMotion = () => ReduceMotion();
         _writingView?.QueueFree();
         WritingLookData = Read<LookWriting>(content, "look", "writing.json");
         _writingView = GlassWorld.Game.World.WritingView.Create(WritingLookData, palette, _ground);
@@ -958,6 +959,7 @@ public partial class WorldPresenter
             (_daylightShown, _skyShown) = (mix, sky);
             DaylightLook.Apply(d.Data, mix, d.Sun, d.Environment, sky, _nature?.WeatherData.Clouds);
             _nature?.Light(mix.WaterLight);
+            _nature?.Day(mix);
         }
     }
 

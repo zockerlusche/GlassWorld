@@ -30,6 +30,36 @@ class WeatherClouds(BaseModel):
         ge=0.01,
         le=1.0,
     )
+    drift_per_wind: float = Field(
+        ...,
+        description="Metres per second the clouds drift per tenth of the shown wind strength (wind 0..1 = 0..10 tenths); 0 = still clouds. Real time: fast forward does not speed them up, a pause and 'reduce motion' hold them.",
+        ge=0.0,
+        le=5.0,
+    )
+    drift_max_m_per_s: float = Field(
+        ...,
+        description='The fastest the clouds drift, whatever the wind (calm world, B2472).',
+        ge=0.0,
+        le=10.0,
+    )
+    shadow_strength: float = Field(
+        ...,
+        description='How much a cloud shadow darkens the sun light on the ground and the things on it (0 = no shadows, 1 = no sun light). It grows with the cloud cover, fades out at full cover (all is grey then) and at night.',
+        ge=0.0,
+        le=1.0,
+    )
+    shadow_scale_m: float = Field(
+        ...,
+        description="Size of one cell of the cloud pattern on the ground in metres; the sky's pattern drifts by the same cells.",
+        ge=5.0,
+        le=1000.0,
+    )
+    pattern_texels_per_cell: int = Field(
+        ...,
+        description='Texels per cell of the tiling cloud picture (16 cells wide, with mip maps; sky and shadows read it once per pixel, R18). Larger = finer edges, more graphics memory.',
+        ge=4,
+        le=64,
+    )
 
 
 class GlowInterval(BaseModel):

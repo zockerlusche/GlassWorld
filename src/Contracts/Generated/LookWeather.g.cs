@@ -13,7 +13,7 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     /// <summary>
-    /// The cloud layer of the sky shader: calm, fixed shapes; only the cover changes.
+    /// The cloud layer of the sky shader: calm shapes that drift slowly with the wind (B2594), and the same pattern as soft shadows on the ground and the things on it.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class WeatherClouds
@@ -36,6 +36,36 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("softness")]
         public double Softness { get; set; } = default!;
+
+        /// <summary>
+        /// Metres per second the clouds drift per tenth of the shown wind strength (wind 0..1 = 0..10 tenths); 0 = still clouds. Real time: fast forward does not speed them up, a pause and 'reduce motion' hold them.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("drift_per_wind")]
+        public double DriftPerWind { get; set; } = default!;
+
+        /// <summary>
+        /// The fastest the clouds drift, whatever the wind (calm world, B2472).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("drift_max_m_per_s")]
+        public double DriftMaxMPerS { get; set; } = default!;
+
+        /// <summary>
+        /// How much a cloud shadow darkens the sun light on the ground and the things on it (0 = no shadows, 1 = no sun light). It grows with the cloud cover, fades out at full cover (all is grey then) and at night.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("shadow_strength")]
+        public double ShadowStrength { get; set; } = default!;
+
+        /// <summary>
+        /// Size of one cell of the cloud pattern on the ground in metres; the sky's pattern drifts by the same cells.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("shadow_scale_m")]
+        public double ShadowScaleM { get; set; } = default!;
+
+        /// <summary>
+        /// Texels per cell of the tiling cloud picture (16 cells wide, with mip maps; sky and shadows read it once per pixel, R18). Larger = finer edges, more graphics memory.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("pattern_texels_per_cell")]
+        public int PatternTexelsPerCell { get; set; } = default!;
 
     }
 
