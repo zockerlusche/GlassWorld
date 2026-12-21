@@ -77,6 +77,7 @@ public partial class Main
                     MomentShotSubject.Cradle => await CradleMomentAsync(host, moment),
                     MomentShotSubject.Birth => await BirthMomentAsync(host, moment, fast, Late),
                     MomentShotSubject.Dying => await DyingMomentAsync(host, moment, fast, Late),
+                    MomentShotSubject.Grave => await GraveMomentAsync(host, moment),
                     _ => await LyingMomentAsync(host, moment, fast, Late),
                 };
                 if (taken == 0)

@@ -13,6 +13,36 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class LookGraveStones
+    {
+
+        /// <summary>
+        /// The object visual whose shape and colours a stone has (one of 'visuals').
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("visual")]
+        public string Visual { get; set; } = default!;
+
+        /// <summary>
+        /// Size of one stone (scale of the visual's shape).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("size_m")]
+        public double SizeM { get; set; } = default!;
+
+        /// <summary>
+        /// Distance of the stones from the grave's middle.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("ring_m")]
+        public double RingM { get; set; } = default!;
+
+        /// <summary>
+        /// Places in the ring; more stones than that are not drawn (the core may count on).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("most")]
+        public int Most { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class LookGiftFall
     {
 
@@ -645,6 +675,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("focus")]
         public LookFocus? Focus { get; set; } = default!;
+
+        /// <summary>
+        /// A1394 part 6a (B9 R28, A3160): the stones inhabitants set at a grave - the core only counts them (WorldSnapshot.Remains Stones, no stone thing); they are drawn in a ring around the grave in the look of a stone visual. Omitted: none drawn.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("grave_stones")]
+        public LookGraveStones? GraveStones { get; set; } = default!;
 
         /// <summary>
         /// A3114 (B2502, TH145): a gift the player lays in the world sinks gently from the sky to its place - the core has it there at once, only the picture comes down. Calm (B2472): slowing to rest, no bounce, no dust, no sound. With 'reduce motion' on, or omitted, the gift simply appears.
