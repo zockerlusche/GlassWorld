@@ -27,7 +27,7 @@ namespace GlassWorld.Simulation.Headless;
 internal static class FixtureCommand
 {
     /// <summary>The seed of the fixture's island.</summary>
-    public const ulong DefaultSeed = 11;
+    public const ulong DefaultSeed = 14; // A1503: on the dry-beach world seed 11 finds no second settlement in 12 days (L11441: of 11-17 only 14 reaches all)
 
     /// <summary>The base function that makes a made thing a boat (content/invention/base_functions.json).</summary>
     public const string BoatFunction = "carry_on_water";
