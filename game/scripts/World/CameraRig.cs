@@ -288,12 +288,14 @@ public partial class CameraRig : Node3D
     public void Apply()
     {
         var eye = Model.Eye;
-        var (tx, tz) = Model.Target;
+        var forward = Model.Forward;
         _camera.Projection = Model.Orthographic ? Camera3D.ProjectionType.Orthogonal : Camera3D.ProjectionType.Perspective;
         _camera.Fov = (float)Model.FovDeg;
         _camera.Size = (float)Model.OrthoSize;
-        // The model orbits a point on the ground; its eased height lifts eye and target alike.
-        _camera.LookAtFromPosition(new Vector3((float)eye.X, (float)eye.Y, (float)eye.Z), new Vector3((float)tx, (float)Model.TargetHeight, (float)tz), Vector3.Up);
+        // The model orbits a point on the ground; its eased height lifts eye and target alike. A1499: the camera looks along the
+        // model's view direction, which is the target on the orbit and, lying low at a flat pitch, the sky.
+        var at = new Vector3((float)eye.X, (float)eye.Y, (float)eye.Z);
+        _camera.LookAtFromPosition(at, at + new Vector3((float)forward.X, (float)forward.Y, (float)forward.Z), Vector3.Up);
     }
 
     /// <summary>Whether a focused control uses the pan and turn keys itself (typing, sliding, list navigation).</summary>

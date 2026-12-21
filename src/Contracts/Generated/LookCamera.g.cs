@@ -44,7 +44,7 @@ namespace GlassWorld.Contracts
     {
 
         /// <summary>
-        /// Flattest pitch.
+        /// Flattest pitch; below 0 the view looks upwards (A1499, B2604: the sky).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("min")]
         public double Min { get; set; } = default!;
@@ -182,6 +182,20 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("click_max_ms")]
         public double ClickMaxMs { get; set; } = default!;
+
+        /// <summary>
+        /// A1499 (B2604): below this pitch the eye no longer orbits the target at its distance but comes down towards eye height over the ground (eye_clearance_m), reaching it at the flattest pitch - one lies down and looks up at the sky. Without it (or eye_clearance_m) the eye orbits as before.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("flat_below_deg")]
+        public double? FlatBelowDeg { get; set; } = default!;
+
+        /// <summary>
+        /// A1499 (B2604): the eye stays at least this high over the ground under it (the ground height given to the camera, which is never below the water level) - never in the ground, never under water.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("eye_clearance_m")]
+        public double? EyeClearanceM { get; set; } = default!;
 
         /// <summary>
         /// Near clipping distance of the camera.

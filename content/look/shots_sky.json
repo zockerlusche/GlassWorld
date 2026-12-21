@@ -1,0 +1,18 @@
+{
+  "contract_version": "0.2",
+  "points": [
+    { "id": "sky_up", "target_x_permille": 500, "target_z_permille": 500, "yaw_deg": 30, "distance_m": 20, "pitch_deg": -20, "revealed_permille": 1000 },
+    { "id": "sky_flat", "target_x_permille": 500, "target_z_permille": 500, "yaw_deg": 30, "distance_m": 20, "pitch_deg": 0, "revealed_permille": 1000 },
+    { "id": "sky_threshold", "target_x_permille": 500, "target_z_permille": 500, "yaw_deg": 30, "distance_m": 20, "pitch_deg": 10, "revealed_permille": 1000 },
+    { "id": "sky_forest", "target_x_permille": 300, "target_z_permille": 300, "yaw_deg": 300, "distance_m": 12, "pitch_deg": -15, "revealed_permille": 1000 },
+    { "id": "sky_forest_flat", "target_x_permille": 300, "target_z_permille": 300, "yaw_deg": 300, "distance_m": 12, "pitch_deg": -2, "revealed_permille": 1000 }
+  ],
+  "projections": [
+    "perspective"
+  ],
+  "phases": [
+    "day",
+    "night"
+  ],
+  "settle_frames": 12
+}
