@@ -96,21 +96,22 @@ public sealed class GroundDetailTests
         Assert.Equal(0f, levels[^1].Look.PatchShare);
         Assert.Equal(levels[1].Look.PatchShare, levels[1].Recolored(look).Look.PatchShare);
 
-        var meadow = island.Map.BiomeIds.ToList().IndexOf("meadow");
-        var basis = look.BiomeColors[meadow];
+        // The beach has one kind of patch: half the share leans half as far.
+        var beach = island.Map.BiomeIds.ToList().IndexOf("beach_sea");
+        var basis = look.BiomeColors[beach];
         var none = look with { PatchShare = 0f };
         var half = look with { PatchShare = 0.5f };
         var leaned = 0;
         for (var x = 0; x < 400; x++)
         {
-            var full = look.Patched(basis, meadow, x * 0.37, 5.3);
-            Assert.Equal(basis, none.Patched(basis, meadow, x * 0.37, 5.3));
-            var mid = half.Patched(basis, meadow, x * 0.37, 5.3);
-            Assert.InRange(Math.Abs(mid.R - basis.R), 0f, Math.Abs(full.R - basis.R) + 1e-6f);
+            var full = look.Patched(basis, beach, x * 0.37, 5.3);
+            Assert.Equal(basis, none.Patched(basis, beach, x * 0.37, 5.3));
+            var mid = half.Patched(basis, beach, x * 0.37, 5.3);
+            Assert.InRange((2 * (mid.R - basis.R)) - (full.R - basis.R), -1e-4f, 1e-4f);
             leaned += full == basis ? 0 : 1;
         }
 
-        Assert.True(leaned > 0, "the meadow has patches at all");
+        Assert.True(leaned > 0, "the beach has patches at all");
     }
 
     [Fact]

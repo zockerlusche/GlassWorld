@@ -397,6 +397,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("max_color_delta_permille")]
         public int? MaxColorDeltaPermille { get; set; } = default!;
 
+        /// <summary>
+        /// Optional (A1544): how strongly this level draws the ground patches (ground_patches), in permille; default 1000. Far levels draw them weaker or not at all, so their blocks can still merge.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("ground_patches_permille")]
+        public int? GroundPatchesPermille { get; set; } = default!;
+
     }
 
     /// <summary>
