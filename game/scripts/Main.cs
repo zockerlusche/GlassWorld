@@ -252,6 +252,12 @@ public partial class Main : Node3D
                 _shotsFolder = arg[UiShots.Argument.Length..];
             }
 
+            // A1394 part 8 (Spec 34 A13): the family fixture the core made (Simulation.Headless fixture) for the smoke check.
+            if (arg.StartsWith(FixtureArgument, StringComparison.Ordinal))
+            {
+                _fixturePath = arg[FixtureArgument.Length..];
+            }
+
             // The compute night in pictures (B7-S8/S10): one picture per stage of the night scene.
             if (arg.StartsWith(NightShotsArgument, StringComparison.Ordinal))
             {
