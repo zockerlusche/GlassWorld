@@ -21,6 +21,9 @@ public sealed class TastingTests
     private static readonly DeciderSettings Settings = ContractSerializer.Deserialize<DeciderSettings>(
         File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
 
+    // The routine lists every eat it weighed, a zero score among them (the hunger line on a sated inhabitant): an option counts
+    // as tried only with a score above zero.
+
     /// <summary>The tasting line of the data: eat by curiosity (a novelty curve on a target property).</summary>
     private static readonly Consideration Tasting = Content.Brain.Weights.Considerations.Single(c => c.NoveltyCurve is not null && c.TargetProperty is not null);
 
@@ -40,10 +43,10 @@ public sealed class TastingTests
         }
 
         // Not hungry enough to eat what it knows - but the guessed berry is new: the curious one may try it, the other one not.
-        Assert.Contains(Content.Brain.Score(curious, [blue, red]), o => o.Action == Tasting.Action && o.TargetId == red.Id);
-        Assert.DoesNotContain(Content.Brain.Score(curious, [blue, red]), o => o.Action == Tasting.Action && o.TargetId == blue.Id);
-        Assert.DoesNotContain(Before.Score(curious, [blue, red]), o => o.Action == Tasting.Action);
-        Assert.DoesNotContain(Content.Brain.Score(incurious, [blue, red]), o => o.Action == Tasting.Action);
+        Assert.Contains(Content.Brain.Score(curious, [blue, red]), o => o.Score > 0 && o.Action == Tasting.Action && o.TargetId == red.Id);
+        Assert.DoesNotContain(Content.Brain.Score(curious, [blue, red]), o => o.Score > 0 && o.Action == Tasting.Action && o.TargetId == blue.Id);
+        Assert.DoesNotContain(Before.Score(curious, [blue, red]), o => o.Score > 0 && o.Action == Tasting.Action);
+        Assert.DoesNotContain(Content.Brain.Score(incurious, [blue, red]), o => o.Score > 0 && o.Action == Tasting.Action);
 
         // The decider is offered eating the red berry only while the curious one is curious about it.
         Assert.True(Content.Brain.NeedSuggests(curious, Tasting.Action, "red_berry"));
@@ -57,17 +60,17 @@ public sealed class TastingTests
         var w = NewWorld();
         var curious = Knows(Calm(w.Inhabitants.Get("inh-000001"), 0.9));
         var (blue, red) = Berries(w);
-        Assert.Contains(Content.Brain.Score(curious, [blue, red]), o => o.Action == Tasting.Action && o.TargetId == red.Id);
+        Assert.Contains(Content.Brain.Score(curious, [blue, red]), o => o.Score > 0 && o.Action == Tasting.Action && o.TargetId == red.Id);
 
         // A need below its neglect threshold: nothing is tried.
         var pressing = Content.InhabitantModel.Needs.First(n => n.NeglectBelow > 0 && n.Id != Tasting.Need);
         curious.Needs[pressing.Id] = pressing.NeglectBelow / 2;
-        Assert.DoesNotContain(Content.Brain.Score(curious, [blue, red]), o => o.Action == Tasting.Action && o.TargetId == red.Id);
+        Assert.DoesNotContain(Content.Brain.Score(curious, [blue, red]), o => o.Score > 0 && o.Action == Tasting.Action && o.TargetId == red.Id);
 
         // Sated: nothing is tried either.
         curious.Needs[pressing.Id] = 1.0;
         curious.Needs[Tasting.Need!] = 1.0;
-        Assert.DoesNotContain(Content.Brain.Score(curious, [blue, red]), o => o.Action == Tasting.Action && o.TargetId == red.Id);
+        Assert.DoesNotContain(Content.Brain.Score(curious, [blue, red]), o => o.Score > 0 && o.Action == Tasting.Action && o.TargetId == red.Id);
     }
 
     [Fact]
@@ -78,15 +81,15 @@ public sealed class TastingTests
         var w = NewWorld();
         var curious = Knows(Calm(w.Inhabitants.Get("inh-000001"), 0.9));
         var (blue, red) = Berries(w);
-        Assert.Contains(Content.Brain.Score(curious, [blue, red]), o => o.Action == Tasting.Action && o.TargetId == red.Id);
+        Assert.Contains(Content.Brain.Score(curious, [blue, red]), o => o.Score > 0 && o.Action == Tasting.Action && o.TargetId == red.Id);
 
         // Who believes it poisonous (told so, not tried) leaves it - by its own belief.
         curious.Beliefs.Set("red_berry", "poisonous", true, 1.0, KnowledgeSources.Heard, "inh-000002", 3);
-        Assert.DoesNotContain(Content.Brain.Score(curious, [blue, red]), o => o.Action == Tasting.Action && o.TargetId == red.Id);
+        Assert.DoesNotContain(Content.Brain.Score(curious, [blue, red]), o => o.Score > 0 && o.Action == Tasting.Action && o.TargetId == red.Id);
 
         // Something it has not seen to look like fruit is never tried by curiosity (a stone is no berry).
         var flint = w.Objects.Spawn("flint", new Position(1, 1));
-        Assert.DoesNotContain(Content.Brain.Score(curious, [flint]), o => o.Action == Tasting.Action && o.TargetId == flint.Id);
+        Assert.DoesNotContain(Content.Brain.Score(curious, [flint]), o => o.Score > 0 && o.Action == Tasting.Action && o.TargetId == flint.Id);
     }
 
     [Fact]
@@ -112,8 +115,8 @@ public sealed class TastingTests
         curious.Needs[Tasting.Need!] = 0.82;
         var other = w.Objects.Spawn("red_berry", new Position(1, -1));
         Assert.Equal(
-            Before.Score(curious, [other]).Where(o => o.Action == Tasting.Action).Select(o => (o.TargetId, o.Score)),
-            Content.Brain.Score(curious, [other]).Where(o => o.Action == Tasting.Action).Select(o => (o.TargetId, o.Score)));
+            Before.Score(curious, [other]).Where(o => o.Score > 0 && o.Action == Tasting.Action).Select(o => (o.TargetId, o.Score)),
+            Content.Brain.Score(curious, [other]).Where(o => o.Score > 0 && o.Action == Tasting.Action).Select(o => (o.TargetId, o.Score)));
     }
 
     [Fact]
@@ -125,7 +128,7 @@ public sealed class TastingTests
 
         var timid = Clone(Content.Brain.Weights);
         timid.Considerations.Single(c => c.NoveltyCurve is not null && c.TargetProperty is not null).Weight = 0.0;
-        Assert.DoesNotContain(Brain(timid).Score(curious, [blue, red]), o => o.Action == Tasting.Action);
+        Assert.DoesNotContain(Brain(timid).Score(curious, [blue, red]), o => o.Score > 0 && o.Action == Tasting.Action);
 
         var searching = Clone(Content.Brain.Weights);
         searching.Considerations.Single(c => c.NoveltyCurve is not null && c.TargetProperty is not null).SearchAction = "wander";
