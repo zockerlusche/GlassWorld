@@ -462,7 +462,7 @@
           "type": "boolean"
         },
         "novelty_curve": {
-          "description": "Exploring (TL #19921): the action is offered on every perceived object, scaled by this curve over the novelty of the object's type (1 - the inhabitant's surest belief about it; 1 = knows nothing). It yields to pressing needs: scaled by 1 - the highest urgency of the needs that can be neglected, and 0 while one is below its neglect threshold. Needs target_property and search_action null. Absent or null = no exploring.",
+          "description": "Exploring (TL #19921): the action is offered on every perceived object, scaled by this curve over the novelty of the object's type (1 - the inhabitant's surest belief about it; 1 = knows nothing). It yields to pressing needs: scaled by 1 - the highest urgency of the needs that can be neglected, and 0 while one is below its neglect threshold. With a target_property (A1506, trying the unknown) the novelty is that of the property (1 - the inhabitant's own confidence in it) and the score also carries its belief in the property and the avoided properties, as any consideration with a target; once tried, the thing is no longer new. Needs search_action null. Absent or null = no exploring.",
           "anyOf": [
             {
               "type": "array",

@@ -157,7 +157,7 @@ public sealed class CuriosityTests : IDisposable
         Assert.Equal((Looking.Action, flint.Id), Best(Content.Brain, inhabitant, [flint]));
 
         var timid = Clone(Content.Brain.Weights);
-        timid.Considerations.Single(c => c.NoveltyCurve is not null).Weight = 0.05;
+        timid.Considerations.Single(c => c.NoveltyCurve is not null && c.TargetProperty is null).Weight = 0.05;
         foreach (var ruled in timid.Considerations.Where(c => c.CoreRule == true).ToList())
         {
             timid.Considerations.Remove(ruled); // A1393 PR4: offered only by the core's rule of a world with settlements
@@ -165,7 +165,7 @@ public sealed class CuriosityTests : IDisposable
         Assert.Equal(("idle", null), Best(Brain(timid), inhabitant, [flint]));
 
         var otherTrait = Clone(Content.Brain.Weights);
-        otherTrait.Considerations.Single(c => c.NoveltyCurve is not null).Trait = "patience";
+        otherTrait.Considerations.Single(c => c.NoveltyCurve is not null && c.TargetProperty is null).Trait = "patience";
         foreach (var ruled in otherTrait.Considerations.Where(c => c.CoreRule == true).ToList())
         {
             otherTrait.Considerations.Remove(ruled);
@@ -174,7 +174,7 @@ public sealed class CuriosityTests : IDisposable
         Assert.Equal(("idle", null), Best(Brain(otherTrait), inhabitant, [flint]));
 
         var broken = Clone(Content.Brain.Weights);
-        broken.Considerations.Single(c => c.NoveltyCurve is not null).TargetProperty = "edible";
+        broken.Considerations.Single(c => c.NoveltyCurve is not null && c.TargetProperty is null).SearchAction = "wander"; // A1506: a target property is allowed now (trying the unknown), a search is not
         Assert.Throws<InvalidDataException>(() => Brain(broken));
     }
 
