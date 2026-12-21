@@ -211,6 +211,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("consumes_target")]
         public bool ConsumesTarget { get; set; } = default!;
 
+        /// <summary>
+        /// A3161 (B9 R28): the mark (mark vocabulary, e.g. carved - not a property of the type) the finished action leaves on its target thing - a small state beside the thing's type, the event marked; omitted = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("marks")]
+        public string? Marks { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("effects")]
         public System.Collections.Generic.ICollection<Effect> Effects { get; set; } = new System.Collections.ObjectModel.Collection<Effect>();
 

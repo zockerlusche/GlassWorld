@@ -1187,6 +1187,16 @@ public sealed class SimulationHost
             world.Add(durability);
         }
 
+        // A3161: marks on things (carve - carved ...), only when an effect rule names one; out of the hash while there is none.
+        var markOf = content.Actions.Actions.SelectMany(a => content.Actions.Rules(a)).Where(r => r.Marks is not null)
+            .GroupBy(r => r.Action, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Marks!, StringComparer.Ordinal);
+        var thingMarks = markOf.Count > 0 ? new ThingMarksSystem(markOf, objects, inhabitants) : null;
+        if (thingMarks is not null)
+        {
+            inhabitants.Reported += thingMarks.Observe;
+            world.Add(thingMarks);
+        }
+
         // Out of the hash while no milestone is reached.
         world.Add(milestones);
 
@@ -1265,6 +1275,7 @@ public sealed class SimulationHost
             FamilyView = familyView,
             Forgetting = forgetting,
             Durability = durability,
+            ThingMarks = thingMarks,
             Body = body,
             Stores = stores,
             Conditions = conditions,
@@ -1588,12 +1599,20 @@ public sealed class SimulationHost
             .OrderBy(r => r.Tick)];
 
     /// <summary>Read-only snapshot for the UI.</summary>
-    public WorldSnapshot Snapshot() => WithBabies(WithPains(WorldView.Snapshot(World, Inhabitants, Objects, Decisions, Body) with { Weather = WeatherSystem?.Read(World), LookEpoch = LookEpoch.Current, Tide = Map?.TideAt(World.Tick), ExploredVersion = Exploration?.Version, ExploredRegionVersions = ExploredRegionVersions(), ComputeNight = Inventions.IsComputeNight, Creatures = CreatureSnapshots(), Remains = RemainsSnapshots() }));
+    public WorldSnapshot Snapshot() => WithBabies(WithPains(WorldView.Snapshot(World, Inhabitants, Objects, Decisions, Body) with { Weather = WeatherSystem?.Read(World), LookEpoch = LookEpoch.Current, Tide = Map?.TideAt(World.Tick), ExploredVersion = Exploration?.Version, ExploredRegionVersions = ExploredRegionVersions(), ComputeNight = Inventions.IsComputeNight, Creatures = CreatureSnapshots(), Remains = RemainsSnapshots(), Marks = MarkSnapshots() }));
 
     /// <summary>A3160: copies of the bodies and graves for the presentation (empty without any).</summary>
     private IReadOnlyList<RemainsSnapshot> RemainsSnapshots() => LifeEnd is not { Remains.Count: > 0 } lifeEnd
         ? []
         : [.. lifeEnd.Remains.Select(r => new RemainsSnapshot(r.Thing, r.Who, r.Name, r.Covered, r.Stones))];
+
+    /// <summary>A3161: copies of the marks on things for the presentation (empty without any).</summary>
+    private IReadOnlyList<MarkSnapshot> MarkSnapshots() => ThingMarks is not { Marks.Count: > 0 } marks
+        ? []
+        : [.. marks.Marks.Select(m => new MarkSnapshot(m.Thing, m.Mark, m.By))];
+
+    /// <summary>A3161 (B9 R28): the marks actions leave on things (effect rules with marks); null when no rule names one.</summary>
+    public ThingMarksSystem? ThingMarks { get; private init; }
 
     // A3157 (B9 R28): where a small child is for the presentation - carried on a craft, else in its cradle; neither: where it is.
     private WorldSnapshot WithBabies(WorldSnapshot snapshot)

@@ -127,6 +127,12 @@ public sealed record CreatureSnapshot(string Id, string Species, Position Positi
 /// <param name="Stones">How many stones mark it (set_stone) - the presentation draws them at the grave.</param>
 public sealed record RemainsSnapshot(string Thing, string Who, string? Name, bool Covered, int Stones);
 
+/// <summary>A3161 (B9 R28): a mark on a thing as the presentation reads it - a copy of the core's marks.</summary>
+/// <param name="Thing">The id of the marked thing (in <see cref="WorldSnapshot.Objects"/>).</param>
+/// <param name="Mark">The mark (mark vocabulary, e.g. carved, painted).</param>
+/// <param name="By">The inhabitant who made it.</param>
+public sealed record MarkSnapshot(string Thing, string Mark, string By);
+
 /// <summary>Read-only picture of the world at one tick.</summary>
 /// <param name="Time">World time.</param>
 /// <param name="Inhabitants">Inhabitants in id order.</param>
@@ -139,6 +145,9 @@ public sealed record WorldSnapshot(WorldTime Time, IReadOnlyList<InhabitantSnaps
 
     /// <summary>A3160 (B9 R28): the bodies and graves with their stones (empty without any), for the presentation to draw.</summary>
     public IReadOnlyList<RemainsSnapshot> Remains { get; init; } = [];
+
+    /// <summary>A3161 (B9 R28): the marks on things (carved, painted ...; empty without any), for the presentation to draw.</summary>
+    public IReadOnlyList<MarkSnapshot> Marks { get; init; } = [];
 
     /// <summary>The weather now (B2 R13), or null without a weather system.</summary>
     public Weather.WeatherReading? Weather { get; init; }

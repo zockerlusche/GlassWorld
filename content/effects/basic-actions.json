@@ -157,11 +157,11 @@
       { "kind": "need", "id": "fun", "delta": 0.2 },
       { "kind": "mood", "id": "joy", "delta": 0.03 }
     ] },
-    { "action": "carve", "requires_property": "scratchable", "consumes_target": false, "effects": [
+    { "action": "carve", "requires_property": "scratchable", "consumes_target": false, "marks": "carved", "effects": [
       { "kind": "need", "id": "fun", "delta": 0.2 },
       { "kind": "mood", "id": "joy", "delta": 0.03 }
     ] },
-    { "action": "paint", "requires_property": "scratchable", "consumes_target": false, "effects": [
+    { "action": "paint", "requires_property": "scratchable", "consumes_target": false, "marks": "painted", "effects": [
       { "kind": "need", "id": "fun", "delta": 0.2 },
       { "kind": "mood", "id": "joy", "delta": 0.03 }
     ] },

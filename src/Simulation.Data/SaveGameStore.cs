@@ -748,6 +748,12 @@ public static class SaveGameStore
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("used", JsonSerializer.Serialize(s.Used, Json)));
         }
 
+        if (s.Marks is not null)
+        {
+            // A3161: the marks on things; no entry = none.
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("marks", JsonSerializer.Serialize(s.Marks, Json)));
+        }
+
         if (s.Wet is not null)
         {
             // How wet the inhabitants are (B5-11); no entry = nobody.
@@ -1165,6 +1171,7 @@ public static class SaveGameStore
             Voyages = meta.TryGetValue("voyages", out var voyages) ? JsonSerializer.Deserialize<List<Simulation.Map.Voyage>>(voyages, Json) : null,
             Settlements = meta.TryGetValue("settlements", out var settlements) ? JsonSerializer.Deserialize<List<Simulation.Map.Settlement>>(settlements, Json) : null,
             Used = meta.TryGetValue("used", out var used) ? JsonSerializer.Deserialize<List<Simulation.Objects.UsedThing>>(used, Json) : null,
+            Marks = meta.TryGetValue("marks", out var marks) ? JsonSerializer.Deserialize<List<Simulation.Objects.SavedMark>>(marks, Json) : null,
             Wet = meta.TryGetValue("wet", out var wet) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.WetInhabitant>>(wet, Json) : null,
             Stores = meta.TryGetValue("stores", out var stores) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.StoredBody>>(stores, Json) : null,
             Conditions = meta.TryGetValue("conditions", out var conditions) ? JsonSerializer.Deserialize<List<Simulation.Inhabitants.HeldCondition>>(conditions, Json) : null,

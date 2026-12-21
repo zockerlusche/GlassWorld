@@ -85,6 +85,7 @@ REFERENCES = [
     ("inhabitants/model.json", "skills[].id", "skill"),
     ("skills/practice.json", "practice[].skill", "skill"),
     ("skills/practice.json", "practice[].action", "action"),
+    ("effects/basic-actions.json", "rules[].marks", "mark"),
 ]
 
 # Tables that define one entry per vocabulary id of their kind.
