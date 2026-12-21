@@ -25,6 +25,7 @@ public sealed class CameraModel
     private double _moveRight, _moveForward, _turn;
     private readonly Func<double, double, double> _ground;
     private double _height;
+    private double _lift;
     private Func<(double X, double Z)>? _follow;
 
     /// <summary>
@@ -79,8 +80,8 @@ public sealed class CameraModel
     /// <summary>Current ground target.</summary>
     public (double X, double Z) Target => (_targetX, _targetZ);
 
-    /// <summary>Current (eased) height of the target in metres; it follows the ground under the target.</summary>
-    public double TargetHeight => _height;
+    /// <summary>Current (eased) height of the target in metres; it follows the ground under the target (plus a close shot's lift, A1524).</summary>
+    public double TargetHeight => _height + _lift;
 
     /// <summary>
     /// How far out the camera is zoomed, 0 (closest) .. 1 (farthest) over the distance range of the data:
@@ -128,7 +129,7 @@ public sealed class CameraModel
             var flat = _distance * Math.Cos(pitch);
             var x = _targetX + (flat * Math.Sin(yaw));
             var z = _targetZ + (flat * Math.Cos(yaw));
-            var y = _height + (_distance * Math.Sin(pitch));
+            var y = _height + _lift + (_distance * Math.Sin(pitch));
             if (_data.EyeClearanceM is not { } clearance)
             {
                 return new Point3(x, y, z);
@@ -269,6 +270,7 @@ public sealed class CameraModel
     public void Reset()
     {
         _follow = null;
+        _lift = 0;
         _moveRight = _moveForward = _turn = 0;
         var turn = (_data.StartYawDeg - _yaw) % 360;
         turn = turn > 180 ? turn - 360 : turn < -180 ? turn + 360 : turn;
@@ -292,9 +294,23 @@ public sealed class CameraModel
         _yaw = _wantYaw = yawDeg;
         _pitch = _wantPitch = pitchDeg ?? ClampPitch(_data.PitchDeg);
         _distance = _wantDistance = Math.Clamp(distance, _data.DistanceM.Min, _data.DistanceM.Max);
+        _lift = 0;
         Clamp();
         (_targetX, _targetZ) = (_wantX, _wantZ);
         _height = _ground(_targetX, _targetZ);
+    }
+
+    /// <summary>
+    /// A1524 (D704, GWTL #53397): a close view for the picture check of small things - like <see cref="Set"/>, but closer than the
+    /// player's minimum distance (down to the near plane, <c>near_m</c>) and aimed <paramref name="liftM"/> above the ground (half the
+    /// thing's size), so a stone or a shell fills the picture. Only the shot tools call it; the player's controls keep the minimum
+    /// distance. The eye stays above the ground and water as in every view (<c>eye_clearance_m</c>).
+    /// </summary>
+    public void SetClose(double targetX, double targetZ, double yawDeg, double distance, double? pitchDeg, double liftM)
+    {
+        Set(targetX, targetZ, yawDeg, distance, pitchDeg);
+        _distance = _wantDistance = Math.Clamp(distance, _data.NearM, _data.DistanceM.Max);
+        _lift = Math.Max(0, liftM);
     }
 
     /// <summary>Eases towards the goals; <paramref name="seconds"/> is the real frame time.</summary>

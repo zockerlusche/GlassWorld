@@ -294,6 +294,9 @@ public partial class IslandView : Node3D
     /// </summary>
     public static float GroundHeight(WorldMap map, TerrainLook look, double x, double z) => TerrainMesher.GroundHeight(map, look, x, z);
 
+    /// <summary>The ground or the water surface above it, whichever is higher (for the camera, A1524).</summary>
+    public static float TopHeight(WorldMap map, TerrainLook look, double x, double z) => TerrainMesher.TopHeight(map, look, x, z);
+
     /// <summary>
     /// Shows a chunk mesh only within its level's distances (Godot measures from the camera to the
     /// chunk's centre), without fade but with the switch hysteresis (see <see cref="TerrainLevel"/>): the

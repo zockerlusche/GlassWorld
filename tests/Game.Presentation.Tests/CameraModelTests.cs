@@ -6,6 +6,8 @@ namespace GlassWorld.Presentation.Tests;
 
 public sealed class CameraModelTests
 {
+    private static readonly string[] SourceFolders = ["game", "src"];
+
     private static readonly int[] FrameRates = [30, 60, 144];
 
     private static LookCamera Data() =>
@@ -557,5 +559,57 @@ public sealed class CameraModelTests
         Settle(camera);
         Assert.Equal(data.PitchRangeDeg.Min, camera.Pitch, 3);
         Assert.True(camera.Forward.Y > 0);
+    }
+
+    [Fact]
+    public void ACloseShotComesCloserThanThePlayersMinimumAndAimsAtTheThing()
+    {
+        // A1524 (D704, GWTL #53397): a close shot of a small thing - 2 m away, aimed half its size above the ground.
+        var data = Data();
+        var camera = new CameraModel(data, 0, 0, 192, 192);
+        const double Close = 2.0, Lift = 0.25, Pitch = 60;
+        Assert.True(Close < data.DistanceM.Min);
+        camera.SetClose(96, 96, 30, Close, Pitch, Lift);
+        Assert.Equal(Close, camera.Distance, 9);
+        Assert.Equal(Lift, camera.TargetHeight, 9);
+
+        // The view goes through the lifted target, and the eye stays above the ground.
+        var (eye, forward) = (camera.Eye, camera.Forward);
+        Assert.True(eye.Y >= data.EyeClearanceM!.Value, $"eye at {eye.Y:0.00} m");
+        Assert.Equal(96, eye.X + (forward.X * Close), 6);
+        Assert.Equal(Lift, eye.Y + (forward.Y * Close), 6);
+        Assert.Equal(96, eye.Z + (forward.Z * Close), 6);
+
+        // It holds while the frames run; the next ordinary view keeps the player's minimum and aims at the ground again.
+        for (var i = 0; i < 120; i++)
+        {
+            camera.Update(1 / 60d);
+        }
+
+        Assert.Equal(Close, camera.Distance, 9);
+        camera.Set(96, 96, 30, Close, Pitch);
+        Assert.Equal(data.DistanceM.Min, camera.Distance, 9);
+        Assert.Equal(0, camera.TargetHeight, 9);
+    }
+
+    [Fact]
+    public void OnlyTheShotToolComesCloserThanThePlayersMinimum()
+    {
+        // GWTL #53397: SetClose is reached only from the shot tool (IslandScene.SetView, a shot point with close_m); the player's
+        // controls (CameraRig: drag, keys, wheel, grab) and every other view call Set and keep the minimum distance.
+        static bool Built(string path) => path.Contains("/obj/", StringComparison.Ordinal) || path.Contains("/bin/", StringComparison.Ordinal) || path.Contains("/.godot/", StringComparison.Ordinal);
+        var callers = SourceFolders
+            .SelectMany(dir => Directory.EnumerateFiles(Path.Combine(TestPaths.Root, dir), "*.cs", SearchOption.AllDirectories))
+            .Select(f => (Path: Path.GetRelativePath(TestPaths.Root, f).Replace('\\', '/'), Text: File.ReadAllText(f)))
+            .Where(f => !Built("/" + f.Path) && f.Text.Contains(".SetClose(", StringComparison.Ordinal))
+            .ToList();
+        var scene = Assert.Single(callers);
+        Assert.Equal("game/scripts/World/IslandScene.cs", scene.Path);
+        var start = scene.Text.IndexOf("private void SetView(ShotPoint point", StringComparison.Ordinal);
+        Assert.True(start >= 0, "IslandScene.SetView(ShotPoint ...) sets a shot point's view");
+        var end = scene.Text.IndexOf("\n    }\n", start, StringComparison.Ordinal);
+        var call = scene.Text.IndexOf(".SetClose(", StringComparison.Ordinal);
+        Assert.True(call > start && call < end, "SetClose is called only inside SetView");
+        Assert.Equal(call, scene.Text.LastIndexOf(".SetClose(", StringComparison.Ordinal));
     }
 }

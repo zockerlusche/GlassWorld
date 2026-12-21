@@ -114,6 +114,18 @@
           "exclusiveMinimum": 0,
           "maximum": 2000
         },
+        "close_m": {
+          "description": "Optional (A1524): shoot from this distance in metres, closer than the player's minimum distance (camera.json distance_m.min) - only for the picture check of small things; the player's controls never come this close. Down to camera.json near_m; the eye stays above the ground and water (eye_clearance_m), so pick a pitch that keeps it on its orbit.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 8
+        },
+        "target_lift_m": {
+          "description": "Optional (A1524): aim this many metres above the ground at the target (about half the height of the thing shot), with close_m.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3
+        },
         "inhabitant": {
           "description": "Optional: look at the inhabitant with this index (ordered by id) instead of the map target.",
           "type": "integer",

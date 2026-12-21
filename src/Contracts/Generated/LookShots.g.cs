@@ -38,6 +38,20 @@ namespace GlassWorld.Contracts
         public double DistanceM { get; set; } = default!;
 
         /// <summary>
+        /// Optional (A1524): shoot from this distance in metres, closer than the player's minimum distance (camera.json distance_m.min) - only for the picture check of small things; the player's controls never come this close. Down to camera.json near_m; the eye stays above the ground and water (eye_clearance_m), so pick a pitch that keeps it on its orbit.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("close_m")]
+        public double? CloseM { get; set; } = default!;
+
+        /// <summary>
+        /// Optional (A1524): aim this many metres above the ground at the target (about half the height of the thing shot), with close_m.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("target_lift_m")]
+        public double? TargetLiftM { get; set; } = default!;
+
+        /// <summary>
         /// Optional: look at the inhabitant with this index (ordered by id) instead of the map target.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

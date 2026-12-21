@@ -1,0 +1,22 @@
+{
+  "contract_version": "0.2",
+  "projections": ["perspective"],
+  "phases": ["day"],
+  "settle_frames": 12,
+  "points": [
+    {"id": "close_apple", "target_x_permille": 674, "target_z_permille": 440, "yaw_deg": 30, "distance_m": 8.0, "close_m": 2.0, "target_lift_m": 0.5, "pitch_deg": 60, "phase": "day", "revealed_permille": 1000},
+    {"id": "close_blue_berry", "target_x_permille": 122, "target_z_permille": 435, "yaw_deg": 30, "distance_m": 8.0, "close_m": 2.0, "target_lift_m": 0.35, "pitch_deg": 60, "phase": "day", "revealed_permille": 1000},
+    {"id": "close_red_berry", "target_x_permille": 799, "target_z_permille": 492, "yaw_deg": 30, "distance_m": 8.0, "close_m": 2.0, "target_lift_m": 0.35, "pitch_deg": 60, "phase": "day", "revealed_permille": 1000},
+    {"id": "close_hazelnut", "target_x_permille": 60, "target_z_permille": 383, "yaw_deg": 30, "distance_m": 8.0, "close_m": 2.0, "target_lift_m": 0.3, "pitch_deg": 60, "phase": "day", "revealed_permille": 1000},
+    {"id": "close_resin", "target_x_permille": 648, "target_z_permille": 440, "yaw_deg": 30, "distance_m": 8.0, "close_m": 2.0, "target_lift_m": 0.25, "pitch_deg": 60, "phase": "day", "revealed_permille": 1000},
+    {"id": "close_shell", "target_x_permille": 143, "target_z_permille": 169, "yaw_deg": 30, "distance_m": 8.0, "close_m": 2.0, "target_lift_m": 0.5, "pitch_deg": 60, "phase": "day", "revealed_permille": 1000},
+    {"id": "close_clay", "target_x_permille": 398, "target_z_permille": 440, "yaw_deg": 30, "distance_m": 8.0, "close_m": 2.0, "target_lift_m": 0.35, "pitch_deg": 60, "phase": "day", "revealed_permille": 1000},
+    {"id": "close_peat", "target_x_permille": 122, "target_z_permille": 539, "yaw_deg": 30, "distance_m": 8.0, "close_m": 2.0, "target_lift_m": 0.4, "pitch_deg": 60, "phase": "day", "revealed_permille": 1000},
+    {"id": "close_flint", "target_x_permille": 706, "target_z_permille": 633, "yaw_deg": 30, "distance_m": 8.0, "close_m": 2.0, "target_lift_m": 0.275, "pitch_deg": 60, "phase": "day", "revealed_permille": 1000},
+    {"id": "close_pyrite", "target_x_permille": 643, "target_z_permille": 633, "yaw_deg": 30, "distance_m": 8.0, "close_m": 2.0, "target_lift_m": 0.25, "pitch_deg": 60, "phase": "day", "revealed_permille": 1000},
+    {"id": "close_fieldstone", "target_x_permille": 909, "target_z_permille": 539, "yaw_deg": 30, "distance_m": 8.0, "close_m": 2.0, "target_lift_m": 0.5, "pitch_deg": 60, "phase": "day", "revealed_permille": 1000},
+    {"id": "close_slate", "target_x_permille": 716, "target_z_permille": 602, "yaw_deg": 30, "distance_m": 8.0, "close_m": 2.0, "target_lift_m": 0.45, "pitch_deg": 60, "phase": "day", "revealed_permille": 1000},
+    {"id": "close_sandstone", "target_x_permille": 701, "target_z_permille": 617, "yaw_deg": 30, "distance_m": 8.0, "close_m": 2.0, "target_lift_m": 0.5, "pitch_deg": 60, "phase": "day", "revealed_permille": 1000},
+    {"id": "close_driftwood", "target_x_permille": 148, "target_z_permille": 159, "yaw_deg": 30, "distance_m": 8.0, "close_m": 2.0, "target_lift_m": 0.6, "pitch_deg": 60, "phase": "day", "revealed_permille": 1000}
+  ]
+}

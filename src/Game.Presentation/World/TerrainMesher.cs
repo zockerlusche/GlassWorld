@@ -960,6 +960,20 @@ public static partial class TerrainMesher
     }
 
     /// <summary>
+    /// A1524 (GWTL #53417): the height in metres the camera stays above at (x, z) - the drawn ground, or the surface of the water in
+    /// that cell (lake, swamp, stream, sea) where it lies higher. A lake above the sea has its surface above the sea level, so the sea
+    /// level alone let the eye sink under a deep lake. Positions outside the map are clamped to its edge.
+    /// </summary>
+    public static float TopHeight(WorldMap map, TerrainLook look, double x, double z)
+    {
+        var ground = GroundHeight(map, look, x, z);
+        var cx = Math.Clamp((int)Math.Floor(x / look.CellM), 0, map.WidthCells - 1);
+        var cz = Math.Clamp((int)Math.Floor(z / look.CellM), 0, map.DepthCells - 1);
+        var cell = map.Cell(cx, cz);
+        return cell.Water == WaterKind.None ? ground : MathF.Max(ground, (cell.Height + cell.WaterDepth) * look.UnitM);
+    }
+
+    /// <summary>
     /// Height in metres of the ground mesh at (x, z) in metres: the cell's top triangles interpolated
     /// exactly as <see cref="Ground(WorldMap, int, int, TerrainLook)"/> splits them (same corner heights, same diagonal). Positions outside
     /// the map are clamped to its edge. For placing figures and objects and for the camera target.

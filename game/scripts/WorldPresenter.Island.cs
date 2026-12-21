@@ -780,7 +780,7 @@ public partial class WorldPresenter
         _thingFocusM = camera.ThingFocusDistanceM ?? camera.FollowDistanceM;
         AttachRig(
             camera,
-            CameraRig.Create(camera, width, depth, () => _islandNodes.Select(f => (f.Key, f.Value.Position)), (x, z) => Math.Max(seaLevel, IslandView.GroundHeight(ground, terrain, x, z))),
+            CameraRig.Create(camera, width, depth, () => _islandNodes.Select(f => (f.Key, f.Value.Position)), (x, z) => Math.Max(seaLevel, IslandView.TopHeight(ground, terrain, x, z))),
             id => _islandNodes.TryGetValue(id, out var node) ? node.Position : (Vector3?)null,
             _look.Observer);
 

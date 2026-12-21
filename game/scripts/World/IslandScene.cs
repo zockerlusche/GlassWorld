@@ -199,9 +199,9 @@ public partial class IslandScene : Node3D
         ApplyPhase("day");
         _island = island.Island;
 
-        // The camera target follows the ground, but never sinks below the sea surface.
+        // The camera target follows the ground, but never sinks below the sea surface or a lake's (A1524).
         var seaLevel = host.Content.WorldGen.Presets[preset].Terrain.SeaLevel * terrain.UnitM;
-        _heightAt = (x, z) => Math.Max(seaLevel, IslandView.GroundHeight(ground, terrain, x, z));
+        _heightAt = (x, z) => Math.Max(seaLevel, IslandView.TopHeight(ground, terrain, x, z));
 
         // Cloud cover over what the player has not seen yet (B2-6 R25); what is seen by now is clear at once.
         if (host.Exploration is { } exploration)
@@ -223,7 +223,7 @@ public partial class IslandScene : Node3D
                 _cover.ShowShare(measured);
             }
         }
-        _rig = CameraRig.Create(Look<LookCamera>("camera.json"), _width, _depth, () => _figures.Values.Select(f => (f.InhabitantId, f.Position)), (x, z) => Math.Max(seaLevel, IslandView.GroundHeight(ground, terrain, x, z)));
+        _rig = CameraRig.Create(Look<LookCamera>("camera.json"), _width, _depth, () => _figures.Values.Select(f => (f.InhabitantId, f.Position)), (x, z) => Math.Max(seaLevel, IslandView.TopHeight(ground, terrain, x, z)));
         _rig.FindFigure = id => _figures.TryGetValue(id, out var f) ? f.Position : null;
         AddChild(_rig);
         if (Arg("--follow") is { } follow && _shotDirectory is null)
@@ -245,7 +245,7 @@ public partial class IslandScene : Node3D
             }
             else if (point.Inhabitant is null)
             {
-                _rig.Model.Set(_width * point.TargetXPermille / 1000.0, _depth * point.TargetZPermille / 1000.0, point.YawDeg, point.DistanceM, point.PitchDeg);
+                SetView(point, _width * point.TargetXPermille / 1000.0, _depth * point.TargetZPermille / 1000.0, point.YawDeg);
                 _rig.Apply();
             }
             else
@@ -380,7 +380,7 @@ public partial class IslandScene : Node3D
                 }
             }
 
-            _rig.Model.Set(tx, tz, yawDeg, next.Point.DistanceM, next.Point.PitchDeg);
+            SetView(next.Point, tx, tz, yawDeg);
             _rig.Model.FovOverride = next.Point.FovDeg;
             if (figure is not null)
             {
@@ -446,6 +446,19 @@ public partial class IslandScene : Node3D
     }
 
     /// <summary>The camera target on the ground (never below the sea), where leaves fall.</summary>
+    /// <summary>Sets the camera to a shot point's view; a point with close_m is shot close up (A1524, only here - never from the player's controls).</summary>
+    private void SetView(ShotPoint point, double x, double z, double yawDeg)
+    {
+        if (point.CloseM is { } close)
+        {
+            _rig.Model.SetClose(x, z, yawDeg, close, point.PitchDeg, point.TargetLiftM ?? 0);
+        }
+        else
+        {
+            _rig.Model.Set(x, z, yawDeg, point.DistanceM, point.PitchDeg);
+        }
+    }
+
     private Vector3 Focus(double x, double z) => new((float)x, (float)_heightAt(x, z), (float)z);
 
     private void ApplySnapshot(int ticks, bool place = false)

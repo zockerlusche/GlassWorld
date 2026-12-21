@@ -67,6 +67,18 @@ class ShotPoint(BaseModel):
     )
     yaw_deg: float = Field(..., ge=-360.0, le=360.0)
     distance_m: float = Field(..., gt=0.0, le=2000.0)
+    close_m: float | None = Field(
+        None,
+        description="Optional (A1524): shoot from this distance in metres, closer than the player's minimum distance (camera.json distance_m.min) - only for the picture check of small things; the player's controls never come this close. Down to camera.json near_m; the eye stays above the ground and water (eye_clearance_m), so pick a pitch that keeps it on its orbit.",
+        gt=0.0,
+        le=8.0,
+    )
+    target_lift_m: float | None = Field(
+        None,
+        description='Optional (A1524): aim this many metres above the ground at the target (about half the height of the thing shot), with close_m.',
+        ge=0.0,
+        le=3.0,
+    )
     inhabitant: int | None = Field(
         None,
         description='Optional: look at the inhabitant with this index (ordered by id) instead of the map target.',

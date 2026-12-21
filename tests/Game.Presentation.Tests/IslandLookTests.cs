@@ -578,4 +578,52 @@ public sealed class IslandLookTests
         shared.UseSpeed(0);
         Assert.True(double.IsPositiveInfinity(shared.RealSecondsPerTick));
     }
+
+    [Theory]
+    [InlineData(7UL)]
+    [InlineData(42UL)]
+    [InlineData(2026UL)]
+    public void TheCameraStaysAboveTheSurfaceOfALakeAsAboveTheSea(ulong seed)
+    {
+        // A1524 (GWTL #53417): the camera is given the ground or the water above it - a lake lies above the sea level, so the sea
+        // level alone let the eye sink under a deep lake.
+        var host = SimulationHost.CreateGeneratedWorld(Content, seed, new MockDecisionPort(), "de", "start_island");
+        var map = host.Map!;
+        var terrain = TerrainLook.From(Read<LookTerrain>("look", "terrain.json"), Read<LookPalette>("look", "palette.json"), map.Map, host.Content.WorldGen.Presets[map.Island.PresetId]);
+        var sea = host.Content.WorldGen.Presets[map.Island.PresetId].Terrain.SeaLevel * terrain.UnitM;
+        double Top(double x, double z) => Math.Max(sea, TerrainMesher.TopHeight(map.Map, terrain, x, z));
+        var lakes = 0;
+        for (var cz = 0; cz < map.Map.DepthCells; cz++)
+        {
+            for (var cx = 0; cx < map.Map.WidthCells; cx++)
+            {
+                var cell = map.Map.Cell(cx, cz);
+                if (cell.Water != Simulation.Map.WaterKind.Fresh || cell.WaterDepth <= 0)
+                {
+                    continue;
+                }
+
+                var (x, z) = ((cx + 0.5) * terrain.CellM, (cz + 0.5) * terrain.CellM);
+                var surface = (cell.Height + cell.WaterDepth) * terrain.UnitM;
+                Assert.True(Top(x, z) >= surface - 1e-4, $"cell {cx},{cz}: camera ground {Top(x, z):0.00} under the water surface {surface:0.00}");
+                Assert.True(Top(x, z) >= TerrainMesher.GroundHeight(map.Map, terrain, x, z));
+                lakes += surface > sea ? 1 : 0;
+            }
+        }
+
+        Assert.True(lakes > 0, "the island has fresh water above the sea level");
+
+        // The eye over it keeps its clearance at every pitch, the flattest too.
+        var data = ContractSerializer.Deserialize<LookCamera>(File.ReadAllText(Path.Combine(Content, "look", "camera.json")));
+        var camera = new CameraModel(data, 0, 0, map.Map.WidthCells * terrain.CellM, map.Map.DepthCells * terrain.CellM, Top);
+        for (var cz = 0; cz < map.Map.DepthCells; cz += 7)
+        {
+            for (var cx = 0; cx < map.Map.WidthCells; cx += 7)
+            {
+                camera.Set((cx + 0.5) * terrain.CellM, (cz + 0.5) * terrain.CellM, 35, data.DistanceM.Min, data.PitchRangeDeg.Min);
+                var eye = camera.Eye;
+                Assert.True(eye.Y >= Top(eye.X, eye.Z) + data.EyeClearanceM!.Value - 1e-9);
+            }
+        }
+    }
 }
