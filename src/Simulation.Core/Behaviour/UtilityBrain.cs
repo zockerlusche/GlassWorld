@@ -70,9 +70,10 @@ public sealed class UtilityBrain
         AimsAtInhabitants = _considerations.Any(c => c.Data.TargetInhabitant is not null);
         foreach (var (c, _, novelty) in _considerations)
         {
-            if (novelty is not null && (c.TargetProperty is not null || c.SearchAction is not null))
+            if (novelty is not null && c.SearchAction is not null)
             {
-                throw new InvalidDataException($"Utility consideration for '{c.Action}': novelty_curve needs target_property and search_action null.");
+                // A1506: trying the unknown is done on what is in sight - never a search for something new far away.
+                throw new InvalidDataException($"Utility consideration for '{c.Action}': novelty_curve needs search_action null.");
             }
 
             if (c.Trait is { } trait && traits is not null && !traits.Contains(trait))
@@ -771,6 +772,17 @@ public sealed class UtilityBrain
     }
 
     /// <summary>
+    /// A1506: how new <paramref name="property"/> of things of <paramref name="typeId"/> is to the inhabitant - 1 - its own confidence
+    /// in that belief (1 = it has none). Looking teaches what can be seen (kind, look), never whether a thing is edible, so a looked-at
+    /// berry stays new to eat; once tried (experienced), it is no longer new.
+    /// </summary>
+    public static double Novelty(Inhabitant inhabitant, string typeId, string property)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        return inhabitant.Beliefs.TryGet(typeId, property, out var belief) ? 1.0 - belief.Confidence : 1.0;
+    }
+
+    /// <summary>
     /// How calm the inhabitant's needs are for exploring: 0 while a need is below its neglect threshold,
     /// else 1 - the highest urgency (weight x curve) of a consideration for a need that can be neglected.
     /// </summary>
@@ -778,7 +790,7 @@ public sealed class UtilityBrain
     {
         ArgumentNullException.ThrowIfNull(inhabitant);
         var pressing = 0.0;
-        foreach (var (c, curve, _) in _considerations)
+        foreach (var (c, curve, novelty) in _considerations)
         {
             if (c.Need is not { } need || !_neglectBelow.TryGetValue(need, out var below))
             {
@@ -791,16 +803,41 @@ public sealed class UtilityBrain
                 return 0.0;
             }
 
+            if (novelty is not null)
+            {
+                // A1506: trying the unknown is no pressing need - only its threshold counts, not its curve.
+                continue;
+            }
+
             pressing = Math.Max(pressing, c.Weight * curve.At(value));
         }
 
         return Math.Clamp(1.0 - pressing, 0.0, 1.0);
     }
 
-    /// <summary>Score of an exploring consideration on a type (without distance).</summary>
-    private double Exploring(Inhabitant inhabitant, Consideration c, Curve curve, Curve novelty, string typeId) =>
-        c.Weight * curve.At(c.Need is null ? 1.0 : inhabitant.Needs.GetValueOrDefault(c.Need, 1.0)) * TraitFactor(inhabitant, c)
-            * novelty.At(Novelty(inhabitant, typeId)) * Calm(inhabitant);
+    /// <summary>
+    /// The score of an exploring consideration on things of <paramref name="typeId"/>: weight x need curve x trait x the novelty
+    /// curve x how calm the needs are. With a target property (A1506, trying the unknown: eat by curiosity) also the inhabitant's
+    /// own belief in the property and its avoided properties (as any consideration with a target), and the novelty is that of the
+    /// property (<see cref="Novelty(Inhabitant, string, string)"/>) - all from what the inhabitant itself believes, never the truth.
+    /// </summary>
+    private double Exploring(Inhabitant inhabitant, Consideration c, Curve curve, Curve novelty, string typeId)
+    {
+        var score = c.Weight * curve.At(c.Need is null ? 1.0 : inhabitant.Needs.GetValueOrDefault(c.Need, 1.0)) * TraitFactor(inhabitant, c) * Calm(inhabitant);
+        if (c.TargetProperty is not { } property)
+        {
+            return score * novelty.At(Novelty(inhabitant, typeId));
+        }
+
+        if (score <= 0 || !MadeAsBelieved(inhabitant, c, typeId))
+        {
+            return 0.0;
+        }
+
+        return score * novelty.At(Novelty(inhabitant, typeId, property))
+            * (c.KnownOnly == true ? BelievedFactor(inhabitant, typeId, property) : BeliefFactor(inhabitant, typeId, property))
+            * AvoidFactor(inhabitant, typeId, c.AvoidProperties) * AlsoFactor(inhabitant, typeId, c.RequiresAlso) * SeenFactor(inhabitant, typeId, c);
+    }
 
     /// <summary>A2396: the straight distance between two places in metres.</summary>
     private static double Distance(Position a, Position b)
