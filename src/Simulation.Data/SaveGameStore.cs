@@ -240,6 +240,29 @@ public static class SaveGameStore
     }
 
     /// <summary>
+    /// A1427 (B10 R7): what a save game says about itself without loading it - its schema version and its world seed; read
+    /// only, never changes the file. Throws <see cref="InvalidDataException"/> when the file is no save game.
+    /// </summary>
+    public static (int SchemaVersion, ulong Seed) Inspect(string path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        try
+        {
+            using var connection = Open(path, readOnly: true);
+            var version = UserVersion(connection);
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT value FROM meta WHERE key = 'seed';";
+            return command.ExecuteScalar() is string seed && ulong.TryParse(seed, NumberStyles.None, CultureInfo.InvariantCulture, out var value)
+                ? (version, value)
+                : throw new InvalidDataException("The save game names no seed.");
+        }
+        catch (SqliteException e)
+        {
+            throw new InvalidDataException("The file is no save game.", e);
+        }
+    }
+
+    /// <summary>
     /// Loads a state. The file itself is never changed by loading: it is first checked read-only (an
     /// empty or foreign file, or a newer version, is refused with <see cref="InvalidDataException"/>);
     /// an older version is migrated in a temporary copy, and the migrated form reaches the disk only
