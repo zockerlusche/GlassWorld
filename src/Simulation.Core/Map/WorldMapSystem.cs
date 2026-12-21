@@ -277,7 +277,43 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
     public IReadOnlyDictionary<string, (IReadOnlySet<string> Plants, int WithinCells)> GrowsOn { get; init; } =
         new Dictionary<string, (IReadOnlySet<string>, int)>(StringComparer.Ordinal);
 
+    /// <summary>
+    /// A3184 (follow-up to A1503): every plant a thing grows on, by type - all its grows_on rules of the spawn data (a
+    /// feather under conifers and under broad-leaved trees), each with its reach in cells (each axis). A growing thing
+    /// none of whose plants stands in reach any more (picked up, felled, used up) falls from its place and lies loose;
+    /// its place grows again only once a plant stands there. Empty = no thing is bound to a plant.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<(IReadOnlySet<string> Plants, int WithinCells)>> PlantRules { get; init; } =
+        new Dictionary<string, IReadOnlyList<(IReadOnlySet<string>, int)>>(StringComparer.Ordinal);
+
     private readonly List<WorldObject> _plants = [];
+
+    /// <summary>
+    /// A3184: whether a plant of the thing's kind stands - there and held by nobody - within its reach of the cell, by
+    /// the cells as the island was made; true for a thing bound to no plant.
+    /// </summary>
+    public bool HasPlant(string typeId, int x, int z)
+    {
+        ArgumentNullException.ThrowIfNull(typeId);
+        if (_objects is null || !PlantRules.TryGetValue(typeId, out var rules))
+        {
+            return true;
+        }
+
+        foreach (var (plants, within) in rules)
+        {
+            _objects.Within(CentreOf(x, z), (within + 1) * CellSizeCm / 100.0 * 1.5, _plants);
+            var found = _plants.Any(p => plants.Contains(p.TypeId) && _objects.HeldBy(p.Id) is null
+                && CellOf(p.Position) is { } cell && Math.Abs(cell.X - x) <= within && Math.Abs(cell.Z - z) <= within);
+            _plants.Clear();
+            if (found)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>D1105 H3b: the nearest plant of the kind a hanging thing grows on, within its spawn distance; null = none.</summary>
     public WorldObject? PlantOf(WorldObject thing)
@@ -1471,6 +1507,17 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
                     LeftPlace?.Invoke(place.ObjectId, world.Tick);
                 }
 
+                // A3184 (GWTL #53674): once an hour, like recovering and sowing - a thing whose plant is gone (the reed
+                // picked up, the tree felled, the bush used up) falls from its place like a fruit from the crown: it lies
+                // loose, ages and can be found; nothing vanishes. No draw: the check reads only the objects.
+                if (world.Tick % world.Calendar.Settings.TicksPerHour == 0 && _growing.Contains(place.ObjectId)
+                    && PlantRules.ContainsKey(place.TypeId) && !HasPlant(place.TypeId, place.X, place.Z))
+                {
+                    _occurrences[i] = _occurrences[i] with { GoneSinceTick = world.Tick };
+                    _growing.Remove(place.ObjectId);
+                    LeftPlace?.Invoke(place.ObjectId, world.Tick);
+                }
+
                 continue;
             }
 
@@ -1492,6 +1539,13 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
                 // A1836 (TL #28434 A): it waits while something solid lies on its place (a felled trunk), and grows
                 // in the first tick after that is gone.
                 if (Blocked(place))
+                {
+                    continue;
+                }
+
+                // A3184: a fruit grows only at its plant - without one in reach its place waits, and grows in the first
+                // tick a plant stands there again (the bush grown back).
+                if (!HasPlant(place.TypeId, place.X, place.Z))
                 {
                     continue;
                 }
