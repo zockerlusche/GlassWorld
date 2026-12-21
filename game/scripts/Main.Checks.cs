@@ -1162,6 +1162,13 @@ public partial class Main
             }
 
             layer.QueueFree();
+
+            // A1394 part 8 (Spec 34 A13): last, a family fixture loaded and run for 600 frames in a second presenter.
+            var fixture = await CheckFixtureAsync(_contentDirectory);
+            if (fixture.Length > 0)
+            {
+                GD.PushError($"FIXTURE_FAIL {fixture}");
+            }
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
