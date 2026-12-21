@@ -182,10 +182,13 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
     public Func<string, Position, WorldObject>? LayDown { get; set; }
 
     /// <summary>
-    /// A3173: whether a short step from the first spot to the second is allowed (the inhabitants' rule for giving way: walkable
-    /// ground, out of trunks and rocks, onto a cell one can stand on); null = every step (worlds without a map).
+    /// A3173/A3185: whether the cradle may lie at the second spot for a parent at the first (the inhabitants' rule: a cell one can
+    /// stand on, reachable, out of every rock's and trunk's clearance); null = everywhere (worlds without a map).
     /// </summary>
-    public Func<Position, Position, bool>? CanStep { get; set; }
+    public Func<Position, Position, bool>? FreeToLie { get; set; }
+
+    /// <summary>A3185 (GWTL #53705): whether a spot is sheltered (the body's rule); a sheltered parent's cradle keeps it. Null = no shelter.</summary>
+    public Func<Position, bool>? Sheltered { get; set; }
 
     /// <summary>
     /// A3157 (B9 R28, GWTL #52962): the cradle a child lies in - its own cradle from its birth, while the child is of a cradle stage
@@ -531,26 +534,41 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
     private static readonly (double X, double Z)[] Around = [(1, 0), (0, 1), (-1, 0), (0, -1), (Diagonal, Diagonal), (-Diagonal, Diagonal), (-Diagonal, -Diagonal), (Diagonal, -Diagonal)];
 
     /// <summary>
-    /// A3173 (B9 R28, GWTL #53175): where the cradle is laid - <paramref name="besideM"/> from the parent on the first of eight fixed
-    /// directions a short step of the parent may reach; none (a narrow niche, a raft) or no distance in the data: the parent's spot.
+    /// A3173 (B9 R28, GWTL #53175), A3185 (GWTL #53705): where the cradle is laid - in rings of <paramref name="besideM"/> around the
+    /// parent up to <paramref name="searchM"/>, each on the eight fixed directions (axes first, no draw), the first spot free to lie
+    /// on that keeps the shelter the parent has (in front of a rock niche, not in it); without a sheltered one the first free one;
+    /// none (a raft) or no distance in the data: the parent's spot.
     /// </summary>
-    private Position CradleSpot(Position parent, double? besideM)
+    internal Position CradleSpot(Position parent, double? besideM, double? searchM)
     {
         if (besideM is not { } m)
         {
             return parent;
         }
 
-        foreach (var (dx, dz) in Around)
+        var sheltered = Sheltered?.Invoke(parent) == true;
+        Position? free = null;
+        var rings = Math.Max(1, (int)Math.Floor(((searchM ?? m) / m) + 1e-9));
+        for (var ring = 1; ring <= rings; ring++)
         {
-            var spot = new Position(parent.X + (dx * m), parent.Z + (dz * m));
-            if (CanStep?.Invoke(parent, spot) != false)
+            foreach (var (dx, dz) in Around)
             {
-                return spot;
+                var spot = new Position(parent.X + (dx * m * ring), parent.Z + (dz * m * ring));
+                if (FreeToLie?.Invoke(parent, spot) == false)
+                {
+                    continue;
+                }
+
+                if (!sheltered || Sheltered!.Invoke(spot))
+                {
+                    return spot;
+                }
+
+                free ??= spot;
             }
         }
 
-        return parent;
+        return free ?? parent;
     }
 
     private void BirthsDue(World world)
@@ -574,7 +592,7 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             var sexDrawn = world.Random.Get("family/birth").NextInt(0, 2);
             var sex = sexDrawn == 0 ? "female" : "male";
             // A3173: the cradle lies beside the parent (not on its spot), the newborn in it; without a cradle beside the parent.
-            var bed = rule.CradleType is not null ? CradleSpot(beside.Position, rule.CradleBesideM) : beside.Position;
+            var bed = rule.CradleType is not null ? CradleSpot(beside.Position, rule.CradleBesideM, rule.CradleSearchM) : beside.Position;
             var child = _inhabitants.AddChild(world, id, sex, beside.Group, bed);
             // A3157 (B9 R28): the cradle beside the newborn is its own - the birth and the event born name it.
             var cradle = rule.CradleType is { } cradleType ? LayDown?.Invoke(cradleType, bed)?.Id : null;

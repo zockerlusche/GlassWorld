@@ -139,9 +139,15 @@ class FamilyChild(BaseModel):
     )
     cradle_beside_m: float | None = Field(
         None,
-        description="A3173 (B9 R28): how far beside the parent the cradle is laid at a birth, in metres - on the first of eight fixed directions a short step of the parent may reach (the same rule as giving way); the newborn lies in it. None reachable, or omitted: on the parent's own spot.",
+        description="A3173 (B9 R28): how far beside the parent the cradle is laid at a birth, in metres - on the first of eight fixed directions free to lie on (A3185: see cradle_search_m); the newborn lies in it. None free, or omitted: on the parent's own spot.",
         ge=0.3,
         le=5.0,
+    )
+    cradle_search_m: float | None = Field(
+        None,
+        description="A3185 (GWTL #53705, B2649 placeholder): how far from the parent the cradle is looked for at a birth, in metres - in rings of cradle_beside_m, each on the eight fixed directions, the first spot free to lie on (standable, reachable, out of every rock's and trunk's clearance) that keeps the shelter the parent has; none within it: the parent's own spot. Omitted = only the first ring.",
+        ge=0.3,
+        le=10.0,
     )
     retreat_hours: int | None = Field(
         None,

@@ -105,7 +105,7 @@ public sealed class BirthTests : IDisposable
         // A3173 (GWTL #53175, GW3 picture D4606): the cradle lay on the parent's spot - in the picture it stood in it.
         var beside = ContentSet.Load(ContentDirectory).Family!.Child!.CradleBesideM!.Value;
         var (host, a, b) = Partners();
-        Assert.NotNull(host.Family!.CanStep); // the host gives the inhabitants' step rule
+        Assert.NotNull(host.Family!.FreeToLie); // the host gives the inhabitants' rule for a free spot
         var (cradle, parent, child) = Birth(host, a, b);
         Assert.Equal(beside, Distance(cradle, parent), 9);
         Assert.Equal(new Position(parent.X + beside, parent.Z), cradle); // the first direction: east
@@ -120,16 +120,97 @@ public sealed class BirthTests : IDisposable
     {
         var beside = ContentSet.Load(ContentDirectory).Family!.Child!.CradleBesideM!.Value;
         var (host, a, b) = Partners();
-        host.Family!.CanStep = (from, to) => to.X <= from.X; // east blocked (a rock, say): the next direction, north
+        host.Family!.FreeToLie = (from, to) => to.X <= from.X; // east blocked (a rock, say): the next direction, north
         var (cradle, parent, child) = Birth(host, a, b);
         Assert.Equal(new Position(parent.X, parent.Z + beside), cradle);
         Assert.Equal(cradle, child);
 
         var (host2, a2, b2) = Partners();
-        host2.Family!.CanStep = (_, _) => false; // a narrow niche: nowhere beside
+        host2.Family!.FreeToLie = (_, _) => false; // a raft: nowhere beside
         var (cradle2, parent2, child2) = Birth(host2, a2, b2);
         Assert.Equal(parent2, cradle2);
         Assert.Equal(parent2, child2);
+    }
+
+    [Fact]
+    public void TheCradleIsLookedForInRingsUpToTheSearchDistanceAndKeepsTheParentsShelter()
+    {
+        // A3185 (GWTL #53705): rings of cradle_beside_m up to cradle_search_m, the eight fixed directions each - no draw.
+        var child = ContentSet.Load(ContentDirectory).Family!.Child!;
+        var (m, search) = (child.CradleBesideM!.Value, child.CradleSearchM!.Value);
+        Assert.True(search >= 2 * m, "the data search further than the first ring");
+        var (host, _, _) = Partners();
+        var family = host.Family!;
+        var parent = new Position(5, 5);
+
+        // The first ring is taken (rock all round): the second ring, east.
+        family.FreeToLie = (from, to) => Distance(from, to) > m + 1e-6;
+        Assert.Equal(new Position(5 + (2 * m), 5), family.CradleSpot(parent, m, search));
+
+        // A sheltered parent: the first free spot that is sheltered too (north), not the first free one (east).
+        family.FreeToLie = (_, _) => true;
+        family.Sheltered = p => p.X <= 5 + 1e-9;
+        Assert.Equal(new Position(5, 5 + m), family.CradleSpot(parent, m, search));
+
+        // Free spots, none of them sheltered: the first free one; nothing free within the search: the parent's spot.
+        family.Sheltered = p => p == parent;
+        Assert.Equal(new Position(5 + m, 5), family.CradleSpot(parent, m, search));
+        family.FreeToLie = (from, to) => Distance(from, to) > search + 1e-6;
+        Assert.Equal(parent, family.CradleSpot(parent, m, search));
+
+        // Without a search distance only the first ring (as A3173).
+        family.FreeToLie = (from, to) => Distance(from, to) > m + 1e-6;
+        Assert.Equal(parent, family.CradleSpot(parent, m, null));
+    }
+
+    [Fact]
+    public void AtARockNicheTheCradleLiesInFrontOfItOutOfTheRockAndStillSheltered()
+    {
+        // A3185 (GW3 #53656): a parent in a narrow rock niche (within its clearance) - the cradle lay in the rock. Every niche of
+        // the island, the parent on each standable spot within its clearance: the cradle lies free, reachable and sheltered.
+        var child = ContentSet.Load(ContentDirectory).Family!.Child!;
+        var (m, search) = (child.CradleBesideM!.Value, child.CradleSearchM!.Value);
+        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 7, new SilentPort(), "de", "start_island");
+        var map = host.Map!;
+        var body = host.Body!;
+        var family = host.Family!;
+        var niches = host.Objects.All.Where(o => o.TypeId == "rock_niche").ToList();
+        Assert.NotEmpty(niches);
+
+        var cases = 0;
+        var oldInRock = 0;
+        foreach (var niche in niches)
+        {
+            for (var dx = -1.5; dx <= 1.5; dx += 0.25)
+            {
+                for (var dz = -1.5; dz <= 1.5; dz += 0.25)
+                {
+                    var parent = new Position(niche.Position.X + dx, niche.Position.Z + dz);
+                    if (map.Clear(parent) || !map.Standable(parent) || !body.Sheltered(parent))
+                    {
+                        continue; // only a parent within a clearance, on ground one can stand on, under the shelter
+                    }
+
+                    cases++;
+                    var spot = family.CradleSpot(parent, m, search);
+                    Assert.True(spot != parent && map.Clear(spot) && map.Standable(spot) && map.Connected(parent, spot), $"niche {niche.Id}, parent {parent}: cradle {spot}");
+                    Assert.True(body.Sheltered(spot), $"niche {niche.Id}, parent {parent}: cradle {spot} not sheltered");
+
+                    // The rule before (A3173): the first of eight a step may reach, else the parent's spot - in the rock.
+                    var before = Around(m).Select(d => new Position(parent.X + d.X, parent.Z + d.Z)).FirstOrDefault(s => host.Inhabitants.CanStep(parent, s), parent);
+                    oldInRock += map.Clear(before) ? 0 : 1;
+                }
+            }
+        }
+
+        Assert.True(cases > 0, "a parent within a niche's clearance");
+        Assert.True(oldInRock > 0, "the rule before laid the cradle in the rock somewhere");
+    }
+
+    private static IEnumerable<(double X, double Z)> Around(double m)
+    {
+        var d = Math.Sqrt(0.5) * m;
+        return [(m, 0), (0, m), (-m, 0), (0, -m), (d, d), (-d, d), (-d, -d), (d, -d)];
     }
 
     // A birth: where the cradle, the parent beside it (at the birth) and the newborn lie.
