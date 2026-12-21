@@ -22,6 +22,15 @@ fi
 echo "== dotnet build (game) =="
 dotnet build "$GAME/GlassWorld.Game.csproj" -nologo -v q
 
+# A1394 part 8 (Spec 34 A13): the family fixture, made by the core (A3175) - never checked in, it would fall behind the
+# save format.
+echo "== core fixture =="
+FIXTURE="$(mktemp -d)/fixture.sqlite"
+FIXTURE_START=$SECONDS
+dotnet run --project src/Simulation.Headless -c Release -- fixture --out "$FIXTURE" | grep -E '^FIXTURE_(SAVE|INCOMPLETE)' || true
+[[ -f "$FIXTURE" ]] || { echo "SMOKE_FAIL: the core did not make the fixture (A3175)" >&2; exit 1; }
+echo "fixture made in $((SECONDS - FIXTURE_START)) s"
+
 echo "== godot import =="
 # The first import creates .godot/; errors here are reported by the run below as well. A crash is tried once more and
 # reported (A1525, tools/ci/godot-import.sh); a second crash fails the smoke.
@@ -37,7 +46,7 @@ set +e
 # Godot still stops after the frame budget instead of running into the timeout. The margin covers
 # the game's own checks (24 layout cases with menu windows, screen, save, menus: about 300 frames) and the family
 # fixture's 600 frames after them (A1394 part 8, Spec 34 A13).
-timeout "$TIMEOUT_S" "$GODOT" --headless --path "$GAME" --quit-after "$((FRAMES + 2600))" -- "--smoke-frames=$FRAMES" >"$LOG" 2>&1
+timeout "$TIMEOUT_S" "$GODOT" --headless --path "$GAME" --quit-after "$((FRAMES + 2600))" -- "--smoke-frames=$FRAMES" "--smoke-fixture=$FIXTURE" >"$LOG" 2>&1
 CODE=$?
 set -e
 cat "$LOG"
@@ -78,9 +87,9 @@ if ! grep -Eq '^SAVE_OK hash=[0-9a-f]{12} tick=[1-9][0-9]* questions=[1-9][0-9]*
   echo "SMOKE_FAIL: save and load in the game failed (marker 'SAVE_OK' missing)" >&2
   exit 1
 fi
-# A1394 part 8 (Spec 34 A13): the family fixture loaded and ran 600 frames, whole (counts: see the line; the core's
-# fixture builder replaces the stand-in, then the counts are pinned here).
-if ! grep -Eq '^FIXTURE_OK source=[a-z_]+ frames=600 generations=[0-9]+ graves=[0-9]+ babies=[0-9]+ boats=[0-9]+ settlements=[0-9]+ faulted=False$' "$LOG"; then
+# A1394 part 8 (Spec 34 A13): the core's family fixture loaded and ran 600 frames, whole, with what A13 asks for: three
+# generations, a grave, a baby, a boat and at least two settlements.
+if ! grep -Eq '^FIXTURE_OK source=core frames=600 generations=([3-9]|[1-9][0-9]+) graves=[1-9][0-9]* babies=[1-9][0-9]* boats=[1-9][0-9]* settlements=([2-9]|[1-9][0-9]+) faulted=False$' "$LOG"; then
   echo "SMOKE_FAIL: the family fixture did not load or run whole (marker 'FIXTURE_OK' missing, A13)" >&2
   exit 1
 fi
@@ -120,7 +129,7 @@ fi
 echo "== godot run, island mode ($FRAMES frames) =="
 MAIN_ISLAND_LOG="$(mktemp)"
 set +e
-GLASSWORLD_WORLD=island timeout "$TIMEOUT_S" "$GODOT" --headless --path "$GAME" --quit-after "$((FRAMES + 2600))" -- "--smoke-frames=$FRAMES" >"$MAIN_ISLAND_LOG" 2>&1
+GLASSWORLD_WORLD=island timeout "$TIMEOUT_S" "$GODOT" --headless --path "$GAME" --quit-after "$((FRAMES + 2600))" -- "--smoke-frames=$FRAMES" "--smoke-fixture=$FIXTURE" >"$MAIN_ISLAND_LOG" 2>&1
 CODE=$?
 set -e
 island_fail() {
