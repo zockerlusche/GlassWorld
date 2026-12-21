@@ -63,7 +63,10 @@ if [ -e "$OUT/content" ] && [ ! -f "$OUT/GlassWorld.exe" ]; then
   echo "EXPORT_FAIL: '$OUT/content' exists but is not from an earlier export (no GlassWorld.exe next to it)" >&2
   exit 1
 fi
-"$GODOT" --headless --path "$GAME" --import >/dev/null 2>&1 || true
+# The import, once more if it crashes (A1525); a second crash stops the export.
+# shellcheck source=ci/godot-import.sh
+source "$ROOT/tools/ci/godot-import.sh"
+godot_import "$GODOT" "$GAME" || { echo "EXPORT_FAIL: the Godot import crashed twice" >&2; exit 1; }
 EXPORT_LOG="$(mktemp)"
 if ! "$GODOT" --headless --path "$GAME" --export-release "Windows Desktop" "$OUT/GlassWorld.exe" >"$EXPORT_LOG" 2>&1; then
   tail -20 "$EXPORT_LOG" >&2

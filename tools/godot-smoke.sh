@@ -23,8 +23,11 @@ echo "== dotnet build (game) =="
 dotnet build "$GAME/GlassWorld.Game.csproj" -nologo -v q
 
 echo "== godot import =="
-# The first import creates .godot/; errors here are reported by the run below as well.
-timeout "$TIMEOUT_S" "$GODOT" --headless --path "$GAME" --import >/dev/null 2>&1 || true
+# The first import creates .godot/; errors here are reported by the run below as well. A crash is tried once more and
+# reported (A1525, tools/ci/godot-import.sh); a second crash fails the smoke.
+# shellcheck source=ci/godot-import.sh
+source tools/ci/godot-import.sh
+godot_import "$GODOT" "$GAME" || { echo "SMOKE_FAIL: the Godot import crashed twice" >&2; exit 1; }
 
 echo "== godot run ($FRAMES frames) =="
 LOG="$(mktemp)"
