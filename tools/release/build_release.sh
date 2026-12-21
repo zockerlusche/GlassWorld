@@ -90,6 +90,9 @@ uv run --project "$ROOT" python "$ROOT/tools/package_ai_service.py" "$PYTHON_DIR
 
 echo "== licences and docs"
 cp "$ROOT/LICENSE" "$ROOT/LICENSES.md" "$ROOT/README.md" "$ROOT/CHANGELOG.md" "$STAGE/"
+# The install guide (A1425): the README links it as docs/install/, so it keeps that path in the package.
+mkdir -p "$STAGE/docs/install"
+cp "$ROOT/docs/install/INSTALL.de.md" "$ROOT/docs/install/INSTALL.en.md" "$STAGE/docs/install/"
 # Licence texts (review GW1 #130): the engine runtime with its bundled third-party notices and the
 # font licence; the Python packages bring theirs in ai-service/python (dist-info, LICENSE-python).
 # The complete notices with the in-game licence window are B10-S6.
