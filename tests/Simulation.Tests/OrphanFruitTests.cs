@@ -43,6 +43,26 @@ public sealed class OrphanFruitTests
     }
 
     [Fact]
+    public void OnAReachedNeighbourIslandEveryGrowingFruitHasItsPlantAndStaysAtItsPlace()
+    {
+        // A3184 (CI, L11457): the places of a reached region lie beyond the start island's cells, in the one grid all islands share -
+        // the plants there count too, so its fruits stay (the first version let every one of them fall and never grow again).
+        // Eight inhabitants, as RegionLifeTests: the population reaches new land only when it outgrows the start island (new_land).
+        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 7, new SilentPort(), "de", "start_island", inhabitants: 8);
+        host.World.Run(1);
+        var map = host.Map!;
+        var before = map.Occurrences.Select(o => o.ObjectId).ToHashSet(StringComparer.Ordinal);
+        Assert.True(host.ReachRegion(host.Inhabitants.All.First().Id, 0));
+        var region = map.Occurrences.Where(o => !before.Contains(o.ObjectId) && o.GoneSinceTick is null && map.PlantRules.ContainsKey(o.TypeId)).ToList();
+        Assert.NotEmpty(region);
+        Assert.All(region, o => Assert.True(map.HasPlant(o.TypeId, o.X, o.Z), $"{o.TypeId} {o.ObjectId} at {o.X},{o.Z}"));
+
+        RunToNextHour(host);
+        Assert.All(region.Where(o => host.Objects.TryGet(o.ObjectId, out _) && host.Objects.HeldBy(o.ObjectId) is null && !map.Hangs.ContainsKey(o.TypeId)),
+            o => Assert.True(map.GrowsInPlace(o.ObjectId), $"{o.TypeId} {o.ObjectId} fell"));
+    }
+
+    [Fact]
     public void AnEggWhoseReedIsPickedUpFallsWithinTheHourLiesLooseAndItsPlaceWaitsForAPlant()
     {
         var host = Island(7);

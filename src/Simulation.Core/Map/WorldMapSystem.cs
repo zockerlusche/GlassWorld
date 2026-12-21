@@ -64,6 +64,13 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         {
             objects.Spawned += ObstacleTouched;
             objects.Removed += ObstacleTouched;
+            objects.Spawned += PlantTouched; // A3184: the plants' cells follow the objects
+            objects.Removed += PlantTouched;
+            objects.TypeChanged += (before, after) =>
+            {
+                PlantTouched(before);
+                PlantTouched(after);
+            };
 
             // Review GW1 #515: a change between two obstacle types with other radii keeps the count.
             objects.TypeChanged += (before, after) =>
@@ -300,19 +307,87 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
             return true;
         }
 
+        var cells = PlantCells();
         foreach (var (plants, within) in rules)
         {
-            _objects.Within(CentreOf(x, z), (within + 1) * CellSizeCm / 100.0 * 1.5, _plants);
-            var found = _plants.Any(p => plants.Contains(p.TypeId) && _objects.HeldBy(p.Id) is null
-                && CellOf(p.Position) is { } cell && Math.Abs(cell.X - x) <= within && Math.Abs(cell.Z - z) <= within);
-            _plants.Clear();
-            if (found)
+            for (var cz = z - within; cz <= z + within; cz++)
             {
-                return true;
+                for (var cx = x - within; cx <= x + within; cx++)
+                {
+                    var key = CellKey(cx, cz);
+                    foreach (var plant in plants)
+                    {
+                        if (cells.TryGetValue(plant, out var at) && at.Contains(key))
+                        {
+                            return true;
+                        }
+                    }
+                }
             }
         }
 
         return false;
+    }
+
+    // A3184 (CI speed): the cells the plants stand on, by plant type (held ones not), built at most once per tick when asked and
+    // at once after a plant came or went - derived, never state; a loaded world builds them at its first question as one that ran on.
+    // The cells of the one grid all islands share (a reached neighbour island's places lie beyond the start island's cells, A1393).
+    private readonly Dictionary<string, HashSet<long>> _plantCells = new(StringComparer.Ordinal);
+
+    private static long CellKey(int x, int z) => ((long)x << 32) | (uint)z;
+    private HashSet<string>? _plantTypes;
+    private long? _plantCellsTick;
+    private bool _plantCellsDirty = true;
+
+    private HashSet<string> PlantTypes() =>
+        _plantTypes ??= PlantRules.Values.SelectMany(rules => rules).SelectMany(rule => rule.Plants).ToHashSet(StringComparer.Ordinal);
+
+    private void PlantTouched(WorldObject thing)
+    {
+        if (PlantTypes().Contains(thing.TypeId))
+        {
+            _plantCellsDirty = true;
+        }
+    }
+
+    private Dictionary<string, HashSet<long>> PlantCells()
+    {
+        var tick = Clock?.Invoke();
+        if (!_plantCellsDirty && tick is not null && tick == _plantCellsTick)
+        {
+            return _plantCells;
+        }
+
+        _plantCellsTick = tick;
+        _plantCellsDirty = false;
+        foreach (var set in _plantCells.Values)
+        {
+            set.Clear();
+        }
+
+        var types = PlantTypes();
+        foreach (var ofType in _objects!.ByType)
+        {
+            if (!types.Contains(ofType.TypeId))
+            {
+                continue;
+            }
+
+            if (!_plantCells.TryGetValue(ofType.TypeId, out var at))
+            {
+                _plantCells[ofType.TypeId] = at = [];
+            }
+
+            foreach (var plant in ofType.Objects)
+            {
+                if (_objects.HeldBy(plant.Id) is null)
+                {
+                    at.Add(CellKey((int)Math.Floor(plant.Position.X * 100 / CellSizeCm), (int)Math.Floor(plant.Position.Z * 100 / CellSizeCm)));
+                }
+            }
+        }
+
+        return _plantCells;
     }
 
     /// <summary>D1105 H3b: the nearest plant of the kind a hanging thing grows on, within its spawn distance; null = none.</summary>
