@@ -1384,6 +1384,20 @@ public static partial class WorldGenerator
         return (preset.Terrain.SeaLevel * 10) + new Tides(preset.Tides).HighestLevelTenths;
     }
 
+    /// <summary>
+    /// A1503 (GW3 #53780): the high-water line this island's beach things were placed by, for whoever draws on it (the
+    /// presentation's decor) - sea level plus the highest level of the running tides (<paramref name="tides"/>, the world's
+    /// options applied, as the generator read them) - or null for an island made before <see cref="DryBeachVersion"/>,
+    /// which knows no such line (an old save, the smoke fixture).
+    /// </summary>
+    public static int? DryBeachLineTenths(GeneratedIsland island, WorldPreset preset, Tides tides)
+    {
+        ArgumentNullException.ThrowIfNull(island);
+        ArgumentNullException.ThrowIfNull(preset);
+        ArgumentNullException.ThrowIfNull(tides);
+        return island.GeneratorVersion >= DryBeachVersion ? (preset.Terrain.SeaLevel * 10) + tides.HighestLevelTenths : null;
+    }
+
     /// <summary>A1503: the cells of a rule with <c>above_high_water</c> that lie above the line; other rules keep all their cells.</summary>
     private static List<(int X, int Z)>? AboveHighWater(SpawnRule rule, List<(int X, int Z)>? cells, WorldMap map, int? highWater) =>
         cells is null || rule.AboveHighWater != true || highWater is not { } line ? cells : [.. cells.Where(c => map.Cell(c.X, c.Z).Height * 10 > line)];

@@ -93,4 +93,24 @@ public sealed class DryBeachTests
         Assert.NotEqual(old.Hash(), now.Hash());
         Assert.Equal(old.Hash(), WorldGenerator.Generate(content.WorldGen, content.Objects, Preset, 11, generatorVersion: 5).Hash());
     }
+
+    /// <summary>
+    /// GW3 #53780: the decor reads the line the generator placed by - none on an island before version 6, and with the
+    /// world's running tides (a tide option moves it), not the preset's as written.
+    /// </summary>
+    [Fact]
+    public void TheDrawnLineIsTheGeneratorsLineOfThatIsland()
+    {
+        var content = Content.Value;
+        var preset = content.WorldGen.Presets[Preset];
+        var tides = new Tides(preset.Tides);
+        var old = WorldGenerator.Generate(content.WorldGen, content.Objects, Preset, 11, generatorVersion: 5);
+        var now = WorldGenerator.Generate(content.WorldGen, content.Objects, Preset, 11);
+        Assert.Null(WorldGenerator.DryBeachLineTenths(old, preset, tides));
+        Assert.Equal(WorldGenerator.HighWaterLineTenths(preset), WorldGenerator.DryBeachLineTenths(now, preset, tides));
+
+        var strong = System.Text.Json.JsonSerializer.Deserialize<GlassWorld.Contracts.WorldPresetTides>(System.Text.Json.JsonSerializer.Serialize(preset.Tides))!;
+        strong.Amplitude *= 2;
+        Assert.True(WorldGenerator.DryBeachLineTenths(now, preset, new Tides(strong)) > WorldGenerator.DryBeachLineTenths(now, preset, tides));
+    }
 }

@@ -667,7 +667,7 @@ public partial class WorldPresenter
             _bareColor = Color.FromHtml(bareColor.Color);
         }
 
-        var (grass, otherDecor) = GrassPlan.Split(Decor.Plan(objectLooks.Decor, map.Island, terrain.CellM, Simulation.Map.WorldGenerator.HighWaterLineTenths(preset)), _nature.Data.Grass);
+        var (grass, otherDecor) = GrassPlan.Split(Decor.Plan(objectLooks.Decor, map.Island, terrain.CellM, Simulation.Map.WorldGenerator.DryBeachLineTenths(map.Island, preset, map.Tides ?? new Simulation.Map.Tides(preset.Tides))), _nature.Data.Grass);
 
         // The default quality level (B2-7 R30; which level a hardware tier uses is decided in B7).
         var quality = _quality = ReadQuality(content);
