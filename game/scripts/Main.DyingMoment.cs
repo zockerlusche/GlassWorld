@@ -67,6 +67,8 @@ public partial class Main
         lifeEnd.Restore(saved with { FadingSince = new SortedDictionary<string, long>(saved.FadingSince.ToDictionary(p => p.Key, p => p.Value), StringComparer.Ordinal) { [who.Id] = since } });
 
         _world.Speed = 1;
+        _world.CoverForShots(false); // the calm place may lie under the cloud cover over unexplored land (D4608 v2)
+        _world.ShowCoverForShots(1000); // L11255: unexplored land drew neither ground nor things - all of it as seen
         _world.LookFrom(old.Position.X, old.Position.Z, moment.YawDeg ?? 0, moment.DistanceM, moment.PitchDeg ?? 35);
         await WaitRealAsync(moment.WaitS ?? 3);
         string Look() => System.FormattableString.Invariant(
@@ -90,13 +92,15 @@ public partial class Main
         taken += await MomentPictureAsync(moment, "died", Look(), 2);
         await WaitRealAsync((_world.RestLightFadeS ?? 8) + 1.5);
         taken += await MomentPictureAsync(moment, "after", Look(), 3);
+        _world.CoverForShots(true);
         return taken;
     }
 
     /// <summary>
     /// GWTL #53160: a level, dry place near (x, z) for the last sleep - no water within 5 m, the ground within 2 m varying
     /// least (the third value, metres; null: none found, then (x, z)), no tree or bush within 3 m, and the ground towards the
-    /// camera (+z, 8 m) below a line rising at 20 degrees. Searched in rings of 3 m out to 120 m; the levellest wins.
+    /// camera (+z, 8 m) below a line rising at 20 degrees. Searched in rings of 3 m out to 120 m; the levellest of the
+    /// first ring with one within 0.25 m wins (near the inhabitants, not on a snowy height).
     /// </summary>
     private static (double X, double Z, double? Level) CalmPlace(SimulationHost host, double x, double z)
     {
@@ -116,7 +120,8 @@ public partial class Main
             .ToList();
         var rise = Math.Tan(20 * Math.PI / 180);
         (double X, double Z, double Level)? best = null;
-        for (var ring = 0.0; ring <= 120 && best is not { Level: < 0.05 }; ring += 3)
+        // L11255: the levellest place far off lay on a snowy height - the first ring with a level enough place wins.
+        for (var ring = 0.0; ring <= 120 && best is not { Level: <= 0.25 }; ring += 3)
         {
             var steps = ring == 0 ? 1 : (int)Math.Ceiling(2 * Math.PI * ring / 3);
             for (var n = 0; n < steps; n++)

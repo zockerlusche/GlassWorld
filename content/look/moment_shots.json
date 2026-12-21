@@ -126,6 +126,15 @@
       "wait_s": 3,
       "hour": 23,
       "within_s": 400
+    },
+    {
+      "id": "grave",
+      "subject": "grave",
+      "distance_m": 4.5,
+      "pitch_deg": 40,
+      "yaw_deg": 0,
+      "wait_s": 3,
+      "hour": 1
     }
   ]
 }

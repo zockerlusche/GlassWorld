@@ -11,6 +11,36 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import common_schema
 
 
+class LookGraveStones(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    visual: str = Field(
+        ...,
+        description="The object visual whose shape and colours a stone has (one of 'visuals').",
+        max_length=64,
+        min_length=1,
+    )
+    size_m: float = Field(
+        ...,
+        description="Size of one stone (scale of the visual's shape).",
+        gt=0.0,
+        le=2.0,
+    )
+    ring_m: float = Field(
+        ...,
+        description="Distance of the stones from the grave's middle.",
+        gt=0.0,
+        le=5.0,
+    )
+    most: int = Field(
+        ...,
+        description='Places in the ring; more stones than that are not drawn (the core may count on).',
+        ge=1,
+        le=64,
+    )
+
+
 class LookGiftFall(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -446,6 +476,10 @@ class LookObjects(BaseModel):
     focus: LookFocus | None = Field(
         None,
         description='A1684/D1114: when the player is taken to a thing (log line, hint), a calm ring on the ground marks it and fades. Omitted = no ring.',
+    )
+    grave_stones: LookGraveStones | None = Field(
+        None,
+        description='A1394 part 6a (B9 R28, A3160): the stones inhabitants set at a grave - the core only counts them (WorldSnapshot.Remains Stones, no stone thing); they are drawn in a ring around the grave in the look of a stone visual. Omitted: none drawn.',
     )
     gift_fall: LookGiftFall | None = Field(
         None,
