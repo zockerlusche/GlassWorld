@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/image-choice.schema.json",
+  "title": "ImageChoice",
+  "description": "A3102: the player's choice of the image AI. auto = the service uses the player's own ComfyUI when it finds one ready (only on 127.0.0.1, B2459) and otherwise makes a plain stand-in picture; off = always the plain picture, nothing is searched. The game sends it (POST /setup/image) and reads it back (GET), with whether a ComfyUI was found.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "choice"
+  ],
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/ContractVersion"
+    },
+    "choice": {
+      "description": "auto = the player's ComfyUI when ready, off = plain pictures only.",
+      "type": "string",
+      "enum": [
+        "auto",
+        "off"
+      ]
+    },
+    "comfyui_found": {
+      "description": "Only in the service's answer: whether a ComfyUI answered on one of the ports of content/ai/comfyui-discovery.json (or the configured address).",
+      "type": "boolean"
+    }
+  }
+}

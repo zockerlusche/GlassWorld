@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using GlassWorld.Contracts;
 using GlassWorld.Contracts.Validation;
 using GlassWorld.Simulation.Decisions;
@@ -25,10 +26,21 @@ public sealed record BuildRules(BuildSettings Settings, BuildKit Kit, FrozenSet<
 /// <param name="TypeId">Runtime type the picture belongs to.</param>
 /// <param name="RequestId">The image job.</param>
 /// <param name="ResultJson">ImageResult once the picture exists, else null.</param>
-/// <param name="Failed">True when the invention finally keeps no picture of its own (the kit's colours).</param>
+/// <param name="Failed">True when no further job goes out: the invention keeps the kit's colours, or its stand-in picture.</param>
 /// <param name="Attempts">Image jobs sent so far.</param>
-/// <param name="RetryAtNight">True while a retryable failure waits for the next compute night.</param>
-public sealed record ImageTask(string TypeId, string RequestId, string? ResultJson, bool Failed, int Attempts = 1, bool RetryAtNight = false);
+/// <param name="RetryAtNight">True while a retryable failure or a stand-in picture waits for the next compute night.</param>
+/// <param name="Placeholder">
+/// A3102: the picture in <paramref name="ResultJson"/> is a stand-in (the image model was not ready); it shows until a
+/// real one comes, and stays when the attempts run out. Not written when false, so older saves and hashes stay alike.
+/// </param>
+public sealed record ImageTask(
+    string TypeId,
+    string RequestId,
+    string? ResultJson,
+    bool Failed,
+    int Attempts = 1,
+    bool RetryAtNight = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Placeholder = false);
 
 /// <summary>The sound job of a built invention (D471 D7) and its result.</summary>
 /// <param name="TypeId">Runtime type the sound belongs to.</param>
@@ -1119,7 +1131,7 @@ public sealed partial class InventionSystem
     /// A1564 (B7 R7): asks the image model for an icon of a new invention - what it is and what it is made of, in
     /// the data's style and size; the job runs in the compute night like every image job. Without the data nothing.
     /// </summary>
-    private void SubmitImage(World world, string typeId, int attempt = 1)
+    private void SubmitImage(World world, string typeId, int attempt = 1, ImageTask? before = null)
     {
         if (Build.Image is not { InventionIcons: { } icons } image || !_inventions.TryGetValue(typeId, out var record))
         {
@@ -1156,7 +1168,10 @@ public sealed partial class InventionSystem
         var json = ContractSerializer.Serialize(job, ValidateRequests);
         Log.Add(new DecisionLogEntry(DecisionLogKind.JobRequest, requestId, tick, json, null));
         _port!.Submit(requestId, json);
-        _images[typeId] = new ImageTask(typeId, requestId, null, false, attempt);
+        // A3102: a stand-in picture keeps showing while the next job is out.
+        _images[typeId] = before is { Placeholder: true }
+            ? new ImageTask(typeId, requestId, before.ResultJson, false, attempt, Placeholder: true)
+            : new ImageTask(typeId, requestId, null, false, attempt);
     }
 
     /// <summary>
@@ -1177,14 +1192,14 @@ public sealed partial class InventionSystem
     {
         foreach (var waiting in _images.Values.Where(i => i.RetryAtNight).ToList())
         {
-            SubmitImage(world, waiting.TypeId, waiting.Attempts + 1);
+            SubmitImage(world, waiting.TypeId, waiting.Attempts + 1, waiting);
         }
     }
 
     /// <summary>Routes a job outcome to an image job; false if it belongs to none (A1564).</summary>
     private bool ApplyImage(World world, PortMessage message)
     {
-        var image = _images.Values.FirstOrDefault(i => i.RequestId == message.RequestId && i.ResultJson is null && !i.Failed && !i.RetryAtNight);
+        var image = _images.Values.FirstOrDefault(i => i.RequestId == message.RequestId && (i.ResultJson is null || i.Placeholder) && !i.Failed && !i.RetryAtNight);
         if (image is null)
         {
             return false;
@@ -1204,10 +1219,24 @@ public sealed partial class InventionSystem
             }
         }
 
+        var maxAttempts = Build.Image?.InventionIcons?.MaxAttempts ?? 1;
         if (status is { State: JobState.Done, Kind: JobKind.Image, Result.Image: { } result } && status.JobId == image.RequestId)
         {
             Log.Add(new DecisionLogEntry(DecisionLogKind.JobResult, message.RequestId, world.Tick, message.Json, null));
-            _images[image.TypeId] = image with { ResultJson = JsonSerializer.Serialize(result, RecordJson) };
+            if (result.Placeholder == true)
+            {
+                // A3102: a stand-in picture shows at once (the first one stays, so the thing does not change colour each
+                // night); the real one is asked for again in a later compute night, up to the data's limit.
+                _images[image.TypeId] = image with
+                {
+                    ResultJson = image.Placeholder ? image.ResultJson : JsonSerializer.Serialize(result, RecordJson),
+                    Placeholder = true,
+                    RetryAtNight = image.Attempts < maxAttempts,
+                };
+                return true;
+            }
+
+            _images[image.TypeId] = image with { ResultJson = JsonSerializer.Serialize(result, RecordJson), Placeholder = false };
             return true;
         }
 
@@ -1219,8 +1248,8 @@ public sealed partial class InventionSystem
         Log.Add(new DecisionLogEntry(message.IsError ? DecisionLogKind.JobError : DecisionLogKind.JobDiscarded, message.RequestId, world.Tick, message.Json, message.IsError ? ReplayNotes.OfError(message.Json) : "image_failed"));
 
         // A retryable failure is tried again in the next compute night (up to the data limit); anything else is
-        // final: the thing keeps the colours of the construction kit.
-        _images[image.TypeId] = retryable && image.Attempts < (Build.Image?.InventionIcons?.MaxAttempts ?? 1)
+        // final: the thing keeps the colours of the construction kit, or its stand-in picture (A3102).
+        _images[image.TypeId] = retryable && image.Attempts < maxAttempts
             ? image with { RetryAtNight = true }
             : image with { Failed = true };
         return true;
@@ -1419,6 +1448,10 @@ public sealed partial class InventionSystem
             foreach (var i in _images.Values)
             {
                 hasher.Write(i.TypeId).Write(i.RequestId).Write(i.ResultJson ?? string.Empty).Write(i.Failed).Write(i.Attempts).Write(i.RetryAtNight);
+                if (i.Placeholder)
+                {
+                    hasher.Write("placeholder"); // A3102: only then, so worlds without stand-ins hash as before
+                }
             }
         }
     }

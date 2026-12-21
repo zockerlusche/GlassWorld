@@ -59,6 +59,11 @@ def _language(
     return _check("language", "ok", "ready")
 
 
+def image_ready(models: dict[str, Any]) -> bool:
+    """A3102: the image line says ready - the player's ComfyUI can make the tier's picture."""
+    return _image(models)["state"] == "ok"
+
+
 def _image(models: dict[str, Any]) -> dict[str, Any]:
     comfyui: dict[str, Any] | None = models.get("comfyui")
     images = [m for m in models.get("models", []) if m.get("role") in {"image", "image_edit"}]

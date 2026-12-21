@@ -16,9 +16,9 @@ import struct
 import time
 import zlib
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import httpx
 
@@ -236,9 +236,11 @@ class ComfyImages(ImageJobs):
         poll_s: float,
         timeout_s: float,
         guard: TextGuard | None = None,
+        release_model: Callable[[str], None] | None = None,
     ) -> None:
         super().__init__(settings, prompts_dir, output_dir, tier, guard)
         self._base = base_url.rstrip("/")
+        self._release_model = release_model
         self._client = client
         self._workflows_dir = workflows_dir
         self._content_dir = content_dir
@@ -257,6 +259,26 @@ class ComfyImages(ImageJobs):
         # The planner made the kind's model resident; a tier with another model (comfort) makes
         # its own resident here, so the residency's bookkeeping stays right (B7 S2).
         await self._ensure_model(plan.model)
+        try:
+            return await self._make(job, image, plan, template, text, seed, started)
+        finally:
+            if self._release_model is not None:
+                self._release_model(plan.model)  # A3102: pinned by ensure_model (switch)
+
+    def use_url(self, base_url: str) -> None:
+        """A3102: the player's ComfyUI was found at another address."""
+        self._base = base_url.rstrip("/")
+
+    async def _make(
+        self,
+        job: GenerationJob,
+        image: Any,
+        plan: TierPlan,
+        template: PromptTemplate,
+        text: str,
+        seed: int,
+        started: float,
+    ) -> JobOutcome:
         try:
             async with asyncio.timeout(self._timeout_s):
                 values: dict[str, object] = {
@@ -392,6 +414,46 @@ class MockImages(ImageJobs):
         data = solid_png(int(image.width), int(image.height), colour)
         name = self.store(job, data, int(image.width), int(image.height))
         return JobOutcome(self.result(name, image, seed, plan.workflow), "mock", "mock", None, 0, 1)
+
+
+ImageChoice = Literal["auto", "off"]
+
+
+class ImageSwitch:
+    """A3102: which picture a job gets, decided per job.
+
+    off = the plain picture, final (the player turned the image AI off). auto = the player's own
+    ComfyUI when it is ready now; otherwise - or when ComfyUI fails - the plain picture, marked
+    as a placeholder: nothing stays empty, and the core asks again in a later compute night.
+    The plain picture keeps every check (subject, tier plan), so a refused subject or a tier
+    without image AI fails exactly as before.
+    """
+
+    def __init__(self, mock: MockImages, choice: ImageChoice) -> None:
+        self._mock = mock
+        self.choice: ImageChoice = choice
+        self._comfy: ComfyImages | None = None
+        self._ready: Callable[[], Awaitable[bool]] | None = None
+
+    def attach(self, comfy: ComfyImages, ready: Callable[[], Awaitable[bool]]) -> None:
+        """The ComfyUI handler, once the HTTP client exists (lifespan)."""
+        self._comfy, self._ready = comfy, ready
+
+    async def __call__(self, job: GenerationJob) -> JobOutcome:
+        if self.choice == "off":
+            return await self._mock(job)
+        if self._comfy is not None and self._ready is not None and await self._ready():
+            try:
+                return await self._comfy(job)
+            except JobFailedError:
+                pass  # ComfyUI went away or failed: the stand-in below, asked again later
+        return placeholder(await self._mock(job))
+
+
+def placeholder(outcome: JobOutcome) -> JobOutcome:
+    """The outcome's picture marked as a stand-in (ImageResult.placeholder, A3102)."""
+    image = cast(dict[str, object], outcome.result["image"])
+    return replace(outcome, result={**outcome.result, "image": {**image, "placeholder": True}})
 
 
 def solid_png(width: int, height: int, rgb: bytes) -> bytes:

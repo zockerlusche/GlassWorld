@@ -102,4 +102,83 @@ public sealed partial class BuildingTests
         Assert.Equal(limit, port.Submitted.Count(j => j.Kind == JobKind.Image));
         Assert.Null(host.Inventions.ImageOf(typeId));
     }
+
+    private static JobStatus ImageStatus(GenerationJob job, string example, string file)
+    {
+        var status = ContractSerializer.Deserialize<JobStatus>(File.ReadAllText(Path.Combine(TestData.Root, "contracts", "examples", "valid", example)));
+        status.JobId = job.RequestId;
+        status.Tick = job.Tick;
+        status.Result!.Image!.File = file;
+        return status;
+    }
+
+    [Fact]
+    public void AStandInPictureShowsAtOnceAndTheRealOneIsFetchedInALaterComputeNight()
+    {
+        // A3102 (GWTL #53865): the player's ComfyUI was off - the service sends a stand-in. The invention shows it at
+        // once, and the core asks again in a later compute night; the real picture then replaces it.
+        var (host, port, typeId) = Invented(34);
+        var night = Content.Value.Inventions.Build.NightPhases;
+        var first = port.Submitted.Single(j => j.Kind == JobKind.Image);
+        port.Answer(first, ImageStatus(first, "job-status.image-placeholder.json", "img-stand-in-1.png"));
+        host.World.Step();
+        Assert.Equal("img-stand-in-1.png", host.Inventions.ImageOf(typeId)?.File);
+        var task = host.Inventions.Images.Single();
+        Assert.True(task.Placeholder && task.RetryAtNight && !task.Failed);
+
+        // Saved and loaded while it waits: the stand-in and the waiting stay, the world hashes the same.
+        var path = Path.Combine(_directory, "stand-in.db");
+        SaveGameStore.Save(path, StateCodec.Capture(host));
+        var loaded = Restore(path, host);
+        Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+        Assert.Equal(task, loaded.Inventions.Images.Single());
+
+        RunUntil(host, () => port.Submitted.Count(j => j.Kind == JobKind.Image) == 2, (int)host.World.Calendar.TicksPerDay * 2);
+        var second = port.Submitted.Last(j => j.Kind == JobKind.Image);
+        var phase = host.World.Calendar.At(second.Tick).Phase.ToString().ToLowerInvariant();
+        Assert.Contains(night, n => n == phase);
+        Assert.Equal("img-stand-in-1.png", host.Inventions.ImageOf(typeId)?.File); // shows while the job is out
+
+        // A second stand-in changes nothing that shows (the thing keeps its colour) and waits again.
+        port.Answer(second, ImageStatus(second, "job-status.image-placeholder.json", "img-stand-in-2.png"));
+        host.World.Step();
+        Assert.Equal("img-stand-in-1.png", host.Inventions.ImageOf(typeId)?.File);
+        Assert.True(host.Inventions.Images.Single().RetryAtNight);
+
+        RunUntil(host, () => port.Submitted.Count(j => j.Kind == JobKind.Image) == 3, (int)host.World.Calendar.TicksPerDay * 2);
+        var third = port.Submitted.Last(j => j.Kind == JobKind.Image);
+        port.Answer(third, ImageStatus(third, "job-status.image-vessel.json", "img-real.png"));
+        host.World.Step();
+        Assert.Equal("img-real.png", host.Inventions.ImageOf(typeId)?.File);
+        var real = host.Inventions.Images.Single();
+        Assert.False(real.Placeholder || real.RetryAtNight || real.Failed);
+        host.World.Run(host.World.Calendar.TicksPerDay * 2);
+        Assert.Equal(3, port.Submitted.Count(j => j.Kind == JobKind.Image));
+    }
+
+    [Fact]
+    public void AStandInPictureStaysWhenTheAttemptsRunOut()
+    {
+        // A3102: never a real picture within the data's attempts - the stand-in stays, no further job goes out.
+        var (host, port, typeId) = Invented(35);
+        var limit = ImageData.InventionIcons!.MaxAttempts;
+        for (var attempt = 1; attempt <= limit; attempt++)
+        {
+            var job = port.Submitted.Last(j => j.Kind == JobKind.Image);
+            port.Answer(job, ImageStatus(job, "job-status.image-placeholder.json", $"img-stand-in-{attempt}.png"));
+            host.World.Step();
+            if (attempt < limit)
+            {
+                RunUntil(host, () => port.Submitted.Count(j => j.Kind == JobKind.Image) == attempt + 1, (int)host.World.Calendar.TicksPerDay * 2);
+            }
+        }
+
+        var final = host.Inventions.Images.Single();
+        Assert.True(final.Placeholder);
+        Assert.False(final.RetryAtNight);
+        Assert.Equal(limit, final.Attempts);
+        host.World.Run(host.World.Calendar.TicksPerDay * 2);
+        Assert.Equal(limit, port.Submitted.Count(j => j.Kind == JobKind.Image));
+        Assert.Equal("img-stand-in-1.png", host.Inventions.ImageOf(typeId)?.File);
+    }
 }

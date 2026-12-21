@@ -28,6 +28,7 @@ from glassworld_ai.builder.plan import (
 )
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.chronicle import MockChronicles, OllamaChronicles, ReplayChronicles
+from glassworld_ai.comfyui_discovery import ComfyFinder, Found, load_discovery
 from glassworld_ai.config import Settings
 from glassworld_ai.conversation import (
     Conversationalist,
@@ -51,7 +52,12 @@ from glassworld_ai.grounding import load_names
 from glassworld_ai.hardware import HardwareInfo, detect_hardware, load_tiers, select_tier
 from glassworld_ai.health import health_status
 from glassworld_ai.help import HelpSuggester, MockHelp, OllamaHelp, ReplayHelp
-from glassworld_ai.image import ComfyImages, MockImages, load_image_settings
+from glassworld_ai.image import (
+    ComfyImages,
+    ImageSwitch,
+    MockImages,
+    load_image_settings,
+)
 from glassworld_ai.invention.flow import (
     MockInventions,
     OllamaInventions,
@@ -96,7 +102,7 @@ from glassworld_ai.residency import (
 from glassworld_ai.review import MockReviews, OllamaReviews, ReplayReviews
 from glassworld_ai.safety import TextGuard
 from glassworld_ai.security import make_access_guard
-from glassworld_ai.selfcheck import learn_by_day, self_check
+from glassworld_ai.selfcheck import image_ready, learn_by_day, self_check
 from glassworld_ai.sound import MockSound, MossSound, MossWorker, load_generation_settings
 from glassworld_ai.text_judge import OllamaTextJudge, TextJudge, categories
 from glassworld_ai.texts import TextCatalog
@@ -184,7 +190,9 @@ def create_app(
             residency.register_driver(
                 "ollama", OllamaDriver(str(settings.ollama_url), client, settings.keep_alive)
             )
-            residency.register_driver("comfyui", ComfyUIDriver(str(settings.comfyui_url), client))
+            comfy_driver = ComfyUIDriver(str(settings.comfyui_url), client)
+            app.state.comfyui_driver = comfy_driver
+            residency.register_driver("comfyui", comfy_driver)
             worker: MossWorker | None = app.state.moss_worker
             if worker is not None:
                 # Starting the worker = loading MOSS, ending it = unloading (B8, GW3 #79); only
@@ -208,6 +216,12 @@ def create_app(
                 app.state.text_judge = _text_judge(settings, ollama, app.state.queue)
             if job_handlers is None and settings.image_backend == "comfyui":
                 app.state.jobs.register("image", _comfy_images(settings, client, app))
+            switch: ImageSwitch | None = app.state.image_switch
+            if switch is not None:
+                # A3102: the player's ComfyUI, used per job when it is found ready.
+                comfy = _comfy_images(settings, client, app, pin=True)
+                app.state.image_comfy = comfy
+                switch.attach(comfy, lambda: _image_ready(app))
             if job_handlers is None and settings.decider_backend == "ollama":
                 app.state.jobs.register("question", _ollama_questions(settings, ollama, app))
                 app.state.jobs.register("memory", _ollama_memory(settings, ollama, app))
@@ -340,10 +354,18 @@ def create_app(
         on_result=planner.set_job_seconds,
         restore=_nothing,
     )
-    if job_handlers is None and settings.image_backend == "mock":
+    app.state.image_switch = None
+    app.state.comfyui_finder = ComfyFinder(
+        load_discovery(settings.comfyui_discovery_file),
+        str(settings.comfyui_url),
+        transport=transport,
+    )
+    if job_handlers is None and settings.image_backend in ("mock", "auto"):
+        # A3102: the switch makes the plain picture (off) or, in auto, uses the player's
+        # ComfyUI per job; it makes that model resident itself, so the planner never loads it
+        # for a plain picture (and a mock picture never unloads the language model).
         planner.release("image")
-        app.state.jobs.register(
-            "image",
+        switch = ImageSwitch(
             MockImages(
                 load_image_settings(settings.content_dir),
                 settings.prompts_dir,
@@ -351,7 +373,10 @@ def create_app(
                 _image_tier(app),
                 _text_guard(settings),
             ),
+            "auto" if settings.image_backend == "auto" else "off",
         )
+        app.state.image_switch = switch
+        app.state.jobs.register("image", switch)
 
     def _set_hardware(target: FastAPI, info: HardwareInfo) -> None:
         target.state.hardware = info
@@ -597,6 +622,7 @@ def create_app(
     @app.get("/setup/check")
     async def setup_check() -> Response:
         """W1703 rule 2: per AI a state with text and fix hint (keys); answers at once."""
+        await _locate_comfyui(app)
         ollama = (await app.state.ollama_setup.status()).model_dump(mode="json")
         models = (await app.state.model_setup.status()).model_dump(mode="json")
         return JSONResponse(
@@ -621,9 +647,38 @@ def create_app(
         )
         return JSONResponse(result)
 
+    @app.get("/setup/image")
+    async def image_choice_status() -> Response:
+        """A3102: the player's choice of the image AI and whether a ComfyUI was found."""
+        return JSONResponse(_image_choice(app))
+
+    @app.post("/setup/image")
+    async def image_choice_set(request: Request) -> Response:
+        """A3102: the player chose auto (their own ComfyUI when ready) or off (plain pictures)."""
+        switch: ImageSwitch | None = app.state.image_switch
+        if switch is None:
+            return error_response(
+                "bad_request", "The image backend is fixed by the configuration.", retryable=False
+            )
+        body = await _read_body(request)
+        try:
+            data: object = json.loads(body or b"null")
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            data = None
+        choice = cast(dict[str, object], data).get("choice") if isinstance(data, dict) else None
+        if choice not in ("auto", "off"):
+            return error_response(
+                "bad_request", 'Choose the image AI: {"choice": "auto" | "off"}.', retryable=False
+            )
+        switch.choice = choice
+        if switch.choice == "auto":
+            await _locate_comfyui(app, force=True)
+        return JSONResponse(_image_choice(app))
+
     @app.get("/setup/models")
     async def model_setup_status() -> Response:
         """B10 R4: the detected tier's models, what is there and what the dialog offers."""
+        await _locate_comfyui(app)
         models: ModelSetup = app.state.model_setup
         return JSONResponse((await models.status()).model_dump(mode="json"))
 
@@ -1221,11 +1276,22 @@ def _image_tier(app: FastAPI) -> Callable[[], str | None]:
     return lambda: getattr(app.state, "tier", None)
 
 
-def _comfy_images(settings: Settings, client: httpx.AsyncClient, app: FastAPI) -> ComfyImages:
+def _comfy_images(
+    settings: Settings, client: httpx.AsyncClient, app: FastAPI, *, pin: bool = False
+) -> ComfyImages:
     async def ensure(model_id: str) -> None:
         residency: Residency | None = getattr(app.state, "residency", None)
         if residency is not None and residency.knows(model_id):
             await residency.ensure(model_id)
+            if pin:
+                # A3102: the switch's ComfyUI job pins its model itself (the planner does not,
+                # see planner.release): never unloaded mid-job.
+                residency.pin(model_id)
+
+    def release(model_id: str) -> None:
+        residency: Residency | None = getattr(app.state, "residency", None)
+        if residency is not None and residency.pinned(model_id):
+            residency.unpin(model_id)
 
     return ComfyImages(
         base_url=str(settings.comfyui_url),
@@ -1240,7 +1306,44 @@ def _comfy_images(settings: Settings, client: httpx.AsyncClient, app: FastAPI) -
         poll_s=settings.image_poll_s,
         timeout_s=settings.image_timeout_s,
         guard=_text_guard(settings),
+        release_model=release if pin else None,
     )
+
+
+async def _locate_comfyui(app: FastAPI, *, force: bool = False) -> Found | None:
+    """A3102: in auto, look for the player's ComfyUI (not too often) and tell its address and
+    folder to the model setup, the image handler and the residency. Off: nothing is searched."""
+    finder: ComfyFinder = app.state.comfyui_finder
+    switch: ImageSwitch | None = app.state.image_switch
+    if switch is None or switch.choice != "auto":
+        return finder.found
+    found = await finder.find(force=force)
+    if found is not None:
+        cast(ModelSetup, app.state.model_setup).locate_comfyui(found.url, found.models_dir)
+        comfy: ComfyImages | None = getattr(app.state, "image_comfy", None)
+        if comfy is not None:
+            comfy.use_url(found.url)
+        driver: ComfyUIDriver | None = getattr(app.state, "comfyui_driver", None)
+        if driver is not None:
+            driver.use_url(found.url)
+    return found
+
+
+async def _image_ready(app: FastAPI) -> bool:
+    """A3102: may this job use the player's ComfyUI? Its self-check line says ready."""
+    await _locate_comfyui(app)
+    models = (await cast(ModelSetup, app.state.model_setup).status()).model_dump(mode="json")
+    return image_ready(models)
+
+
+def _image_choice(app: FastAPI) -> dict[str, object]:
+    switch: ImageSwitch | None = app.state.image_switch
+    finder: ComfyFinder = app.state.comfyui_finder
+    return {
+        "contract_version": CONTRACT_VERSION,
+        "choice": switch.choice if switch is not None else "auto",
+        "comfyui_found": finder.found is not None,
+    }
 
 
 def _offline_handlers(settings: Settings) -> dict[str, Handler]:
