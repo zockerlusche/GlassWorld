@@ -1779,6 +1779,14 @@
       "text": "Salty"
     },
     {
+      "key": "vocab.mark.carved",
+      "text": "Carved"
+    },
+    {
+      "key": "vocab.mark.painted",
+      "text": "Painted"
+    },
+    {
       "key": "vocab.property.scratchable",
       "text": "Scratchable"
     },
@@ -5065,6 +5073,10 @@
     {
       "key": "vocab.event.child_expected",
       "text": "A child is expected"
+    },
+    {
+      "key": "vocab.event.marked",
+      "text": "Marked"
     },
     {
       "key": "vocab.event.named",

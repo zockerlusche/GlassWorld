@@ -251,5 +251,9 @@ namespace GlassWorld.Contracts
         Body_part = 33,
 
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("mark")]
+        Mark = 34,
+
+
     }
 }

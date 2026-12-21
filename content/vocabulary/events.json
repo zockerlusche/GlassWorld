@@ -447,6 +447,10 @@
       "description": "A child is expected (B9 R29, private - not in the chronicle): inhabitant = a parent, target = the other."
     },
     {
+      "id": "marked",
+      "description": "A3161 (B9 R28): an action left a mark on a thing (inhabitant = who, target = the thing, detail = the mark, e.g. carved)."
+    },
+    {
       "id": "named",
       "description": "An inhabitant was given a name (B9 R29): inhabitant = who named, target = who was named, detail = the name."
     },

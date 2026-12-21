@@ -245,7 +245,8 @@ public sealed class ContentSet
             moods,
             calendar.Settings.TicksPerHour,
             Ids(vocabularies, VocabularyKind.Event),
-            model.Start.Traits.Select(t => t.Id).ToHashSet(StringComparer.Ordinal));
+            model.Start.Traits.Select(t => t.Id).ToHashSet(StringComparer.Ordinal),
+            vocabularies.TryGetValue(VocabularyKind.Mark, out var markWords) ? markWords.Entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal) : null); // A3161
         // A1384 (R18): an action's table by level names a skill the inhabitants have.
         var skillIds = model.Skills.Select(k => k.Id).ToHashSet(StringComparer.Ordinal);
         if (actions.Actions.Select(a => (Action: a, Skilled: actions.Skilled(a))).FirstOrDefault(a => a.Skilled is { } k && !skillIds.Contains(k.Skill)) is { Skilled: { } unknownSkill } wrong)
