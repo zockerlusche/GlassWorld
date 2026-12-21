@@ -75,6 +75,9 @@ public partial class Main
                     MomentShotSubject.Voyage => await VoyageMomentAsync(host, moment),
                     MomentShotSubject.Growing => await GrowingMomentAsync(host, moment),
                     MomentShotSubject.Cradle => await CradleMomentAsync(host, moment),
+                    MomentShotSubject.Birth => await BirthMomentAsync(host, moment, fast, Late),
+                    MomentShotSubject.Dying => await DyingMomentAsync(host, moment, fast, Late),
+                    MomentShotSubject.Grave => await GraveMomentAsync(host, moment),
                     _ => await LyingMomentAsync(host, moment, fast, Late),
                 };
                 if (taken == 0)
@@ -357,6 +360,11 @@ public partial class Main
             taken += await MomentPictureAsync(moment, who.Sex, $"who={who.Id} sex={who.Sex} stages={shown}", taken + 1);
         }
 
+        if (moment.Skins == true && host.Inhabitants.All.OrderBy(i => i.Id, StringComparer.Ordinal).FirstOrDefault() is { } near)
+        {
+            taken += await SkinsRowAsync(host, moment, looks, near, taken);
+        }
+
         _world?.FigureLineup(null);
         _world?.CoverForShots(true);
         if (_world is not null)
@@ -365,6 +373,45 @@ public partial class Main
         }
 
         return taken;
+    }
+
+    /// <summary>
+    /// A3174 (check runs only): an adult of each skin tone of the data side by side, each drawn as the core draws a newcomer
+    /// (Appearance.Draw on a stream of its own; the first draw with that skin) - one sees that no garment reads as bare skin.
+    /// </summary>
+    private async Task<int> SkinsRowAsync(SimulationHost host, MomentShot moment, LookAppearance looks, Inhabitant near, int index)
+    {
+        const double Gap = 1.4;
+        var skins = looks.SkinTones.ToList();
+        var total = Gap * (skins.Count - 1);
+        var (west, z, _) = OpenRow(host, near.Position.X, near.Position.Z, total, frontM: 15);
+        var row = new List<(Appearance, string, double, double)>();
+        for (var n = 0; n < skins.Count; n++)
+        {
+            var sex = n % 2 == 0 ? "female" : "male";
+            for (var i = 0; i < 2000; i++)
+            {
+                var drawn = Appearance.Draw(looks, new Simulation.Random.RandomStreams(host.World.Seed).Get($"moment/skins/{i}"), looks.StartAgeDays, sex, ClothingContext.Unknown);
+                if (drawn.SkinTone == skins[n])
+                {
+                    row.Add((drawn, sex, west + (n * Gap), z));
+                    break;
+                }
+            }
+        }
+
+        _world!.Speed = 0;
+        if (!_world.FigureLineup(row))
+        {
+            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_skin_figures");
+            return 0;
+        }
+
+        _world.CoverForShots(false);
+        _world.LookFrom(west + (total / 2), z, moment.YawDeg ?? 0, Math.Max(moment.DistanceM, total * 2.4), moment.PitchDeg ?? 25);
+        await WaitRealAsync(moment.WaitS ?? 2);
+        var shown = string.Join(",", row.Select(r => System.FormattableString.Invariant($"{r.Item1.SkinTone}:{r.Item1.TopColor}/{r.Item1.BottomColor}:{Appearance.ColorDistance(r.Item1.TopColor, r.Item1.SkinTone):0}")));
+        return await MomentPictureAsync(moment, "skins", $"skins={shown}", index + 1);
     }
 
     /// <summary>

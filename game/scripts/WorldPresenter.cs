@@ -539,6 +539,8 @@ public partial class WorldPresenter : Node3D
             FollowNature(delta);
             FrameProbe.End(FrameProbe.Section.Nature, begun);
             begun = FrameProbe.Begin();
+            _birthNight?.Update(Speed > 0 ? delta : 0); // A1394 part 5: a pause holds the light of a birth
+            FadeRestLights(); // A1394 part 4: the light of one who died fades out
             FollowTheClock();
             FrameProbe.End(FrameProbe.Section.Clock, begun);
             begun = FrameProbe.Begin();

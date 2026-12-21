@@ -199,6 +199,33 @@ public sealed class AppearanceTests : IDisposable
         Assert.Contains(message, error.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void NoGarmentIsDrawnInAColourThatReadsAsBareSkin()
+    {
+        // A3174 (B2466, D4606): a brown shirt nearly the skin's colour read as a bare chest.
+        var least = Assert.IsType<double>(Data.ClothingSkinMinDistance);
+        var drawn = Many(ClothingContext.Unknown, 600).Concat(Many(ClothingContext.Unknown, 600, "male"));
+        Assert.All(drawn, a =>
+        {
+            Assert.True(Appearance.ColorDistance(a.TopColor, a.SkinTone) >= least, $"top {a.TopColor} on skin {a.SkinTone}");
+            Assert.True(Appearance.ColorDistance(a.BottomColor, a.SkinTone) >= least, $"bottom {a.BottomColor} on skin {a.SkinTone}");
+        });
+        Assert.True(Appearance.ColorDistance("#9a5a4a", "#7a4f35") < least, "the shirt of D4606 counts as too near the skin");
+    }
+
+    [Fact]
+    public void EverySkinKeepsAChoiceOfGarmentColoursAndAGarmentIsOneDraw()
+    {
+        var least = Data.ClothingSkinMinDistance!.Value;
+        Assert.All(Data.SkinTones, skin => Assert.True(Data.ClothingColors.Count(c => Appearance.ColorDistance(c, skin) >= least) >= 3, $"skin {skin} has fewer than three garment colours"));
+
+        // The random stream stays in step: a garment takes exactly one draw, as before (same draws for everything after it).
+        var (a, b) = (Stream(5), Stream(5));
+        Appearance.Garment(Data, a, Data.SkinTones.First());
+        b.NextInt(0, Data.ClothingColors.Count);
+        Assert.Equal(b.NextInt(0, 1_000_000), a.NextInt(0, 1_000_000));
+    }
+
     private static Pcg32 Stream(int i) => new RandomStreams(99).Get($"inhabitant/{i}/appearance");
 
     private static List<Appearance> Many(ClothingContext place, int count = 400, string sex = "female", int? ageDays = null) =>

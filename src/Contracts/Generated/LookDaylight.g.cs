@@ -171,6 +171,36 @@ namespace GlassWorld.Contracts
 
     }
 
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class LookBirthNight
+    {
+
+        /// <summary>
+        /// Real seconds the light takes to turn towards the night.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("fade_in_s")]
+        public double FadeInS { get; set; } = default!;
+
+        /// <summary>
+        /// Real seconds it stays there.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("hold_s")]
+        public double HoldS { get; set; } = default!;
+
+        /// <summary>
+        /// Real seconds it takes to come back.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("fade_out_s")]
+        public double FadeOutS { get; set; } = default!;
+
+        /// <summary>
+        /// How far towards the night phase's light, 0..1 (1 = the night's light).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("weight")]
+        public double Weight { get; set; } = default!;
+
+    }
+
     /// <summary>
     /// Data file content/look/daylight.json: sun, moon, light and sky per time of day (B2 R22). The presentation blends between the phases (WorldTime/DayPhase, day length per season from time.json). Night stays recognisable: brightness never drops below the minimum.
     /// </summary>
@@ -229,6 +259,13 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("moon")]
         public LookDaylightMoon Moon { get; set; } = new LookDaylightMoon();
+
+        /// <summary>
+        /// A1394 part 5 (B9 R28, GWTL #52962, B2466): at a birth (event born) the light fades softly towards the night phase, stays a moment and comes back - calm and suggestive. Presentation only. Omitted = no fade.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("birth_night")]
+        public LookBirthNight? BirthNight { get; set; } = default!;
 
     }
 

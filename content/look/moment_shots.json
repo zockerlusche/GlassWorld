@@ -107,6 +107,34 @@
       "yaw_deg": 20,
       "wait_s": 3,
       "hour": 11
+    },
+    {
+      "id": "birth",
+      "subject": "birth",
+      "distance_m": 7,
+      "pitch_deg": 25,
+      "yaw_deg": 25,
+      "wait_s": 3,
+      "hour": 6
+    },
+    {
+      "id": "dying",
+      "subject": "dying",
+      "distance_m": 5,
+      "pitch_deg": 35,
+      "yaw_deg": 0,
+      "wait_s": 3,
+      "hour": 23,
+      "within_s": 400
+    },
+    {
+      "id": "grave",
+      "subject": "grave",
+      "distance_m": 4.5,
+      "pitch_deg": 40,
+      "yaw_deg": 0,
+      "wait_s": 3,
+      "hour": 1
     }
   ]
 }

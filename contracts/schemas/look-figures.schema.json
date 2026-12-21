@@ -164,12 +164,35 @@
       "description": "A1394 (B9 R28, GWTL #52878): how a figure takes the shape of a new appearance (another life stage) - calmly, never with a flash. Omitted = at once.",
       "$ref": "#/$defs/FigureStageChange"
     },
+    "inside_shelter_m": {
+      "description": "A1394 part 5 (A3158, B2466 12+, GWTL #53117): one who retreated before a birth (event retreated) and is this near a shelter is inside it - not drawn; the camera stays outside. Omitted = always drawn.",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 20
+    },
+    "rest_light": {
+      "description": "A1394 part 4 (B9 R28, A3159, B2466): a soft warm light on the ground under one who is fading and lies asleep; it grows weaker as the will to live sinks, and after the death it fades out while the figure stays lying. Omitted = none.",
+      "$ref": "#/$defs/FigureRestLight"
+    },
     "cradle_rest": {
       "description": "A1394 part 5 (B9 R28, A3157): how a child of a cradle stage (family/settings.json cradle_stages) is shown - lying in its cradle (the core's InhabitantSnapshot.Cradle), on the lap of whoever carries it (CarriedBy), else lying where it is. Omitted = like everyone else.",
       "$ref": "#/$defs/FigureCradleRest"
     }
   },
   "$defs": {
+    "FigureRestLight": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["radius_m", "color", "strength", "min_share", "fade_out_s", "centre_bones"],
+      "properties": {
+        "radius_m": { "description": "Radius of the light on the ground (metres).", "type": "number", "exclusiveMinimum": 0, "maximum": 5 },
+        "color": { "description": "Colour of the light as #rrggbb.", "type": "string", "pattern": "^#[0-9a-f]{6}$" },
+        "strength": { "description": "How strong (opaque) it is at its fullest, 0..1.", "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "min_share": { "description": "The least share of its strength while the one lives (the will to live near 0).", "type": "number", "minimum": 0, "maximum": 1 },
+        "fade_out_s": { "description": "Real seconds it takes to fade out after the death.", "type": "number", "exclusiveMinimum": 0, "maximum": 60 },
+        "centre_bones": { "description": "Bones of the figure whose middle the light lies under (a lying body reaches away from its place).", "type": "array", "minItems": 1, "maxItems": 4, "items": { "type": "string", "minLength": 1, "maxLength": 64 } }
+      }
+    },
     "FigureCradleRest": {
       "type": "object",
       "additionalProperties": false,

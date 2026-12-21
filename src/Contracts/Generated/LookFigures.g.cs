@@ -13,6 +13,48 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class FigureRestLight
+    {
+
+        /// <summary>
+        /// Radius of the light on the ground (metres).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("radius_m")]
+        public double RadiusM { get; set; } = default!;
+
+        /// <summary>
+        /// Colour of the light as #rrggbb.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("color")]
+        public string Color { get; set; } = default!;
+
+        /// <summary>
+        /// How strong (opaque) it is at its fullest, 0..1.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("strength")]
+        public double Strength { get; set; } = default!;
+
+        /// <summary>
+        /// The least share of its strength while the one lives (the will to live near 0).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("min_share")]
+        public double MinShare { get; set; } = default!;
+
+        /// <summary>
+        /// Real seconds it takes to fade out after the death.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("fade_out_s")]
+        public double FadeOutS { get; set; } = default!;
+
+        /// <summary>
+        /// Bones of the figure whose middle the light lies under (a lying body reaches away from its place).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("centre_bones")]
+        public System.Collections.Generic.ICollection<string> CentreBones { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class FigureCradleRest
     {
 
@@ -1004,6 +1046,20 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("stage_change")]
         public FigureStageChange? StageChange { get; set; } = default!;
+
+        /// <summary>
+        /// A1394 part 5 (A3158, B2466 12+, GWTL #53117): one who retreated before a birth (event retreated) and is this near a shelter is inside it - not drawn; the camera stays outside. Omitted = always drawn.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("inside_shelter_m")]
+        public double? InsideShelterM { get; set; } = default!;
+
+        /// <summary>
+        /// A1394 part 4 (B9 R28, A3159, B2466): a soft warm light on the ground under one who is fading and lies asleep; it grows weaker as the will to live sinks, and after the death it fades out while the figure stays lying. Omitted = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("rest_light")]
+        public FigureRestLight? RestLight { get; set; } = default!;
 
         /// <summary>
         /// A1394 part 5 (B9 R28, A3157): how a child of a cradle stage (family/settings.json cradle_stages) is shown - lying in its cradle (the core's InhabitantSnapshot.Cradle), on the lap of whoever carries it (CarriedBy), else lying where it is. Omitted = like everyone else.

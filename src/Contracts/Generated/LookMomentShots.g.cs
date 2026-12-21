@@ -23,7 +23,7 @@ namespace GlassWorld.Contracts
         public string Id { get; set; } = default!;
 
         /// <summary>
-        /// What is photographed: gift (the player's hand lays one beside the first inhabitant), creature (the single animal nearest to an inhabitant), kept_creature (an animal of a tameable species fed by the nearest inhabitant until it is kept by it), lying (an inhabitant lying asleep), hurt (the first inhabitant awake feels the pain of the data's event - A3120: stars, ouch, limp). A3125: lineup (check runs only) - every animal species standing in a row beside the first inhabitant, the world still; a picture per species and one of the row. A3141: voyage (check runs only) - the inhabitant nearest to a shore sets out on a thing that floats and carries (the core's crossing), pictures while it is on the water. A1394: growing (check runs only) - the first inhabitant of each sex drawn at every age stage side by side (the core's Appearance.AtStage), the world still; a picture per sex. A1394 part 5: cradle (check runs only) - a newborn beside the first inhabitant awake, its birth naming a cradle laid there (the core's view says it lies in it), a picture; then the cradle taken away (it lies where it is), a second.
+        /// What is photographed: gift (the player's hand lays one beside the first inhabitant), creature (the single animal nearest to an inhabitant), kept_creature (an animal of a tameable species fed by the nearest inhabitant until it is kept by it), lying (an inhabitant lying asleep), hurt (the first inhabitant awake feels the pain of the data's event - A3120: stars, ouch, limp). A3125: lineup (check runs only) - every animal species standing in a row beside the first inhabitant, the world still; a picture per species and one of the row. A3141: voyage (check runs only) - the inhabitant nearest to a shore sets out on a thing that floats and carries (the core's crossing), pictures while it is on the water. A1394: growing (check runs only) - the first inhabitant of each sex drawn at every age stage side by side (the core's Appearance.AtStage), the world still; a picture per sex. A1394 part 5: cradle (check runs only) - a newborn beside the first inhabitant awake, its birth naming a cradle laid there (the core's view says it lies in it), a picture; then the cradle taken away (it lies where it is), a second. A1394 part 5: birth (check runs only) - two newcomers before the shelter nearest to the first inhabitant expect a child and have retreated there (the core's expectation), a picture of the shelter with both inside (not drawn, the camera outside); the world runs to the birth hour, a picture while the light of the birth is dark and one after. A1394 part 4: dying (check runs only) - one asleep is made old and fading in a save game of the running world and loaded; the core's own rule ends its life asleep: a picture of the soft light, one just after the death and one after the light is gone. A1394 part 6a: grave (check runs only) - a grave on a calm level place, the core's stone count one, four, nine: a picture of each.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("subject")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MomentShotSubject>))]
@@ -111,6 +111,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("look_as")]
         public string? LookAs { get; set; } = default!;
+
+        /// <summary>
+        /// growing (A3174, GWTL #53145): after the age rows one more row - an adult of each skin tone of the data, drawn as the core draws (Appearance.Draw), so one sees that no garment reads as bare skin.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("skins")]
+        public bool? Skins { get; set; } = default!;
 
         /// <summary>
         /// voyage (A1394 part 5, GWTL #53057): a newborn of the rider beside the craft comes along on the crossing as the core's rule takes small children (carried by its parent).
@@ -250,6 +257,18 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("cradle")]
         Cradle = 8,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("birth")]
+        Birth = 9,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("dying")]
+        Dying = 10,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("grave")]
+        Grave = 11,
 
 
     }
