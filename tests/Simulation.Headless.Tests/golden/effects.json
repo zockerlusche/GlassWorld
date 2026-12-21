@@ -57,10 +57,10 @@
     },
     {
       "system": "thing_marks",
-      "state": "marks on things (carved, painted - A3161): saved, hashed, the event marked and a copy in the snapshot, but no inhabitant perceives a mark yet and the presentation draws none",
+      "state": "marks on things (carved, painted - A3161): saved, hashed, the event marked and a copy in the snapshot, and drawn on the thing (A1394 part 6b), but no inhabitant perceives a mark yet",
       "task": "A3103",
       "symbols": ["\\bThingMarks\\b", "\\bMarkSnapshot\\b", "[Ss]napshot(\\(\\))?\\.Marks\\b"],
-      "allowed": ["src/Simulation.Core/Objects/ThingMarksSystem.cs", "src/Simulation.Core/SimulationHost.cs", "src/Simulation.Core/State/SaveState.cs", "src/Simulation.Core/View/WorldView.cs"]
+      "allowed": ["src/Simulation.Core/Objects/ThingMarksSystem.cs", "src/Simulation.Core/SimulationHost.cs", "src/Simulation.Core/State/SaveState.cs", "src/Simulation.Core/View/WorldView.cs", "src/Contracts/Generated/LookObjects.g.cs", "game/scripts/Main.MarksMoment.cs", "game/scripts/WorldPresenter.Island.cs"]
     }
   ]
 }

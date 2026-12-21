@@ -1,0 +1,55 @@
+using GlassWorld.Contracts;
+using GlassWorld.Simulation;
+using GlassWorld.Simulation.Objects;
+using Godot;
+
+namespace GlassWorld.Game;
+
+/// <summary>A1394 part 6b (B9 R28, A3161): photo mode - carved and painted things (check runs only).</summary>
+public partial class Main
+{
+    /// <summary>
+    /// Things the core's marks can lie on (one per mark the look data name, plus one without) are laid in a row on a calm,
+    /// level place near the inhabitant on the lowest ground; the core's marks are given to them; a picture of the row, then
+    /// one close to each marked thing.
+    /// </summary>
+    private async Task<int> MarksMomentAsync(SimulationHost host, MomentShot moment)
+    {
+        host = _world!.Host ?? host; // an earlier moment (dying) may have started the world anew
+        var marked = host.Content.Actions.Actions.SelectMany(a => host.Content.Actions.Rules(a))
+            .Where(r => r.Marks is not null && r.RequiresProperty is not null)
+            .DistinctBy(r => r.Marks, StringComparer.Ordinal)
+            .OrderBy(r => r.Marks, StringComparer.Ordinal)
+            .ToList();
+        if (host.ThingMarks is not { } marks || marked.Count == 0)
+        {
+            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_marks");
+            return 0;
+        }
+
+        var near = host.Inhabitants.All.OrderBy(i => _world.GroundHeight(i.Position.X, i.Position.Z)).ThenBy(i => i.Id, StringComparer.Ordinal).First();
+        var (x, z, level) = CalmPlace(host, near.Position.X, near.Position.Z);
+        var surface = host.Content.Objects.TypeIds.First(t => host.Content.Objects.HasProperty(t, marked[0].RequiresProperty!));
+        var plain = host.Objects.Spawn(surface, new Position(x - 0.9, z));
+        var things = marked.Select((a, n) => (Mark: a.Marks!, Thing: host.Objects.Spawn(surface, new Position(x + (n * 0.9), z)))).ToList();
+        marks.Restore([.. marks.Capture(), .. things.Select(t => new SavedMark(t.Thing.Id, t.Mark, near.Id, host.World.Tick))]);
+        _world.Speed = 1;
+        _world.CoverForShots(false);
+        _world.ShowCoverForShots(1000);
+        _world.LookFrom(x, z, moment.YawDeg ?? 0, moment.DistanceM, moment.PitchDeg ?? 45);
+        await WaitRealAsync(moment.WaitS ?? 3);
+        string Look() => System.FormattableString.Invariant(
+            $"surface={surface} plain={plain.Id} level={level?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) ?? "none"} {string.Join(' ', things.Select(t => $"{t.Mark}={t.Thing.Id}:{_world.MarksShown(t.Thing.Id)}"))}");
+        var taken = await MomentPictureAsync(moment, "row", Look(), 1);
+        var shot = 1;
+        foreach (var (mark, thing) in things)
+        {
+            _world.LookFrom(thing.Position.X, thing.Position.Z, moment.YawDeg ?? 0, 1.2, 55);
+            await WaitRealAsync(2);
+            taken += await MomentPictureAsync(moment, mark, Look(), ++shot);
+        }
+
+        _world.CoverForShots(true);
+        return taken;
+    }
+}

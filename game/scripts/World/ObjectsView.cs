@@ -278,6 +278,10 @@ public partial class ObjectsView : Node3D
     /// A1394 part 5: where a rock niche is drawn (its placement, local +x in the wall) and its measures - null for any other
     /// thing or one not drawn.
     /// </summary>
+    /// <summary>A1394 part 6b: where a thing is drawn now and with which mesh (null: not drawn by this view).</summary>
+    public (Transform3D Placed, Mesh Mesh)? PlacedOf(string objectId) =>
+        _placedAt.TryGetValue(objectId, out var at) && at.Multi.Mesh is { } mesh ? (at.Home, mesh) : null;
+
     public (Transform3D Placed, GlassWorld.Presentation.World.RockNicheShape Niche)? NicheOf(string objectId) =>
         _nicheAt.TryGetValue(objectId, out var at) ? at : null;
 

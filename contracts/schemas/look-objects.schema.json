@@ -52,6 +52,12 @@
       "description": "A1684/D1114: when the player is taken to a thing (log line, hint), a calm ring on the ground marks it and fades. Omitted = no ring.",
       "$ref": "#/$defs/LookFocus"
     },
+    "marks": {
+      "description": "A1394 part 6b (B9 R28, A3161): how a mark the core keeps on a thing (WorldSnapshot.Marks, e.g. carved, painted) is drawn - a pattern over the thing's own shape in a palette colour. A mark without an entry is not drawn.",
+      "type": "array",
+      "maxItems": 32,
+      "items": { "$ref": "#/$defs/LookThingMark" }
+    },
     "grave_stones": {
       "description": "A1394 part 6a (B9 R28, A3160): the stones inhabitants set at a grave - the core only counts them (WorldSnapshot.Remains Stones, no stone thing); they are drawn in a ring around the grave in the look of a stone visual. Omitted: none drawn.",
       "$ref": "#/$defs/LookGraveStones"
@@ -102,6 +108,27 @@
     }
   },
   "$defs": {
+    "ObjectMarkPattern": {
+      "description": "A1394 part 6b: how a mark is drawn - notches: short parallel grooves across the top; lines: two wavy lines drawn over the top.",
+      "type": "string",
+      "enum": [
+        "notches",
+        "lines"
+      ]
+    },
+    "LookThingMark": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mark", "pattern", "color", "density", "width", "strength"],
+      "properties": {
+        "mark": { "description": "The mark id (vocabulary kind mark).", "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 64 },
+        "pattern": { "$ref": "#/$defs/ObjectMarkPattern" },
+        "color": { "description": "Palette colour id of the pattern.", "type": "string", "minLength": 1, "maxLength": 64 },
+        "density": { "description": "Repeats per unit of the thing's shape (grooves, or waves of a line).", "type": "number", "exclusiveMinimum": 0, "maximum": 100 },
+        "width": { "description": "Width of a groove (share of one repeat) or of a line (shape units).", "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "strength": { "description": "How opaque the pattern is (0..1).", "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+      }
+    },
     "LookGraveStones": {
       "type": "object",
       "additionalProperties": false,
