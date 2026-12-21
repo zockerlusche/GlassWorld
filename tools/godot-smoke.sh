@@ -32,8 +32,9 @@ trap 'rm -f "$LOG" "${MAIN_ISLAND_LOG:-}"' EXIT
 set +e
 # --quit-after is a watchdog: if the scene never reaches its marker (e.g. after an exception),
 # Godot still stops after the frame budget instead of running into the timeout. The margin covers
-# the game's own checks (24 layout cases with menu windows, screen, save, menus: about 300 frames).
-timeout "$TIMEOUT_S" "$GODOT" --headless --path "$GAME" --quit-after "$((FRAMES + 2000))" -- "--smoke-frames=$FRAMES" >"$LOG" 2>&1
+# the game's own checks (24 layout cases with menu windows, screen, save, menus: about 300 frames) and the family
+# fixture's 600 frames after them (A1394 part 8, Spec 34 A13).
+timeout "$TIMEOUT_S" "$GODOT" --headless --path "$GAME" --quit-after "$((FRAMES + 2600))" -- "--smoke-frames=$FRAMES" >"$LOG" 2>&1
 CODE=$?
 set -e
 cat "$LOG"
@@ -74,6 +75,12 @@ if ! grep -Eq '^SAVE_OK hash=[0-9a-f]{12} tick=[1-9][0-9]* questions=[1-9][0-9]*
   echo "SMOKE_FAIL: save and load in the game failed (marker 'SAVE_OK' missing)" >&2
   exit 1
 fi
+# A1394 part 8 (Spec 34 A13): the family fixture loaded and ran 600 frames, whole (counts: see the line; the core's
+# fixture builder replaces the stand-in, then the counts are pinned here).
+if ! grep -Eq '^FIXTURE_OK source=[a-z_]+ frames=600 generations=[0-9]+ graves=[0-9]+ babies=[0-9]+ boats=[0-9]+ settlements=[0-9]+ faulted=False$' "$LOG"; then
+  echo "SMOKE_FAIL: the family fixture did not load or run whole (marker 'FIXTURE_OK' missing, A13)" >&2
+  exit 1
+fi
 if ! grep -q '^FAULT_OK$' "$LOG"; then
   echo "SMOKE_FAIL: a failed world step did not stop the world safely (marker 'FAULT_OK' missing, B2712)" >&2
   exit 1
@@ -110,7 +117,7 @@ fi
 echo "== godot run, island mode ($FRAMES frames) =="
 MAIN_ISLAND_LOG="$(mktemp)"
 set +e
-GLASSWORLD_WORLD=island timeout "$TIMEOUT_S" "$GODOT" --headless --path "$GAME" --quit-after "$((FRAMES + 2000))" -- "--smoke-frames=$FRAMES" >"$MAIN_ISLAND_LOG" 2>&1
+GLASSWORLD_WORLD=island timeout "$TIMEOUT_S" "$GODOT" --headless --path "$GAME" --quit-after "$((FRAMES + 2600))" -- "--smoke-frames=$FRAMES" >"$MAIN_ISLAND_LOG" 2>&1
 CODE=$?
 set -e
 island_fail() {
