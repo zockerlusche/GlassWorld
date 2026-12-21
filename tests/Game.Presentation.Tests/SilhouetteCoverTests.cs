@@ -25,7 +25,8 @@ public sealed class SilhouetteCoverTests
         // Review GW3 #299: a new shader for things that forgets its stencil line could never be cover - it must be
         // listed here, as one that marks its pixels or as one that writes nothing on purpose.
         string[] marking = ["figure_silhouette", "figure_comic", "warm_comic_ground", "sea", "stream", "island_water", "warm_comic"];
-        string[] silent = ["outline_hull", "warm_comic_fade", "niche_inside", "cloud_cover", "island_sky"];
+        // thing_mark (A1394 part 6b): a see-through pattern over a thing that marks its pixels itself - writes nothing.
+        string[] silent = ["outline_hull", "warm_comic_fade", "niche_inside", "cloud_cover", "island_sky", "thing_mark"];
         var scripts = Directory.GetFiles(Path.Combine(TestPaths.Root, "game", "scripts"), "*.cs", SearchOption.AllDirectories);
         var loaded = scripts
             .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), @"res://shaders/(?<name>[a-z_]+)\.gdshader").Select(m => m.Groups["name"].Value))

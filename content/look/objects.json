@@ -8,6 +8,10 @@
   "turn_tries": 8,
   "focus": { "seconds": 3.0, "radius_m": 0.6, "margin_m": 0.2, "width_m": 0.08, "color": "cave_inside", "mark_events": ["built"], "mark_seconds": 30.0 },
   "gift_fall": { "height_m": 6.0, "seconds": 2.5 },
+  "marks": [
+    { "mark": "carved", "pattern": "notches", "color": "cave_inside", "density": 12, "width": 0.22, "strength": 0.85 },
+    { "mark": "painted", "pattern": "lines", "color": "ore_rust", "density": 22, "width": 0.03, "strength": 0.95 }
+  ],
   "grave_stones": { "visual": "fieldstone", "size_m": 0.5, "ring_m": 0.8, "most": 12 },
   "invention_min_shown_m": 0.4,
   "min_footprint_m": 0.05,

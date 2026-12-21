@@ -12,6 +12,63 @@ namespace GlassWorld.Contracts
 {
     #pragma warning disable // Disable all warnings
 
+    /// <summary>
+    /// A1394 part 6b: how a mark is drawn - notches: short parallel grooves across the top; lines: two wavy lines drawn over the top.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public enum ObjectMarkPattern
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("notches")]
+        Notches = 0,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("lines")]
+        Lines = 1,
+
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class LookThingMark
+    {
+
+        /// <summary>
+        /// The mark id (vocabulary kind mark).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("mark")]
+        public string Mark { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("pattern")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ObjectMarkPattern>))]
+        public ObjectMarkPattern Pattern { get; set; } = default!;
+
+        /// <summary>
+        /// Palette colour id of the pattern.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("color")]
+        public string Color { get; set; } = default!;
+
+        /// <summary>
+        /// Repeats per unit of the thing's shape (grooves, or waves of a line).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("density")]
+        public double Density { get; set; } = default!;
+
+        /// <summary>
+        /// Width of a groove (share of one repeat) or of a line (shape units).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("width")]
+        public double Width { get; set; } = default!;
+
+        /// <summary>
+        /// How opaque the pattern is (0..1).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("strength")]
+        public double Strength { get; set; } = default!;
+
+    }
+
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class LookGraveStones
     {
@@ -675,6 +732,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("focus")]
         public LookFocus? Focus { get; set; } = default!;
+
+        /// <summary>
+        /// A1394 part 6b (B9 R28, A3161): how a mark the core keeps on a thing (WorldSnapshot.Marks, e.g. carved, painted) is drawn - a pattern over the thing's own shape in a palette colour. A mark without an entry is not drawn.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("marks")]
+        public System.Collections.Generic.ICollection<LookThingMark>? Marks { get; set; } = default!;
 
         /// <summary>
         /// A1394 part 6a (B9 R28, A3160): the stones inhabitants set at a grave - the core only counts them (WorldSnapshot.Remains Stones, no stone thing); they are drawn in a ring around the grave in the look of a stone visual. Omitted: none drawn.

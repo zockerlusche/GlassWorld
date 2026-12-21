@@ -35,6 +35,10 @@ public partial class WorldPresenter
     private IslandView? _islandView;
     private ObjectsView? _objectsView;
     private LookGraveStones? _graveLook; // A1394 part 6a
+    private ICollection<LookThingMark>? _markLooks; // A1394 part 6b
+    private Dictionary<string, Color>? _markColors;
+    private static readonly Shader MarkShader = GD.Load<Shader>("res://shaders/thing_mark.gdshader");
+    private readonly Dictionary<string, (MeshInstance3D Node, Transform3D Home)> _thingMarks = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (Node3D Node, int Shown)> _graveStones = new(StringComparer.Ordinal);
 
     // The inventions drawn from their building plans (A1375): built things and building sites.
@@ -667,6 +671,8 @@ public partial class WorldPresenter
         // The default quality level (B2-7 R30; which level a hardware tier uses is decided in B7).
         var quality = _quality = ReadQuality(content);
         _graveLook = objectLooks.GraveStones;
+        _markLooks = objectLooks.Marks;
+        _markColors = palette.Colors.ToDictionary(c => c.Id, c => new Color(c.Color), StringComparer.Ordinal);
         _objectsView = ObjectsView.Create(objectLooks, palette, _ground, otherDecor, _nature.Season.Slots, TerrainMesher.StreamSources(ground, terrain), quality.HullOutline);
         _objectsView.Looks.RootOf = typeId => _host?.Processes?.RootOf(typeId);
         _objectsView.Looks.Floats = Floats;
@@ -846,6 +852,7 @@ public partial class WorldPresenter
         _departed.Clear();
         _restLights.Clear();
         _graveStones.Clear();
+        _thingMarks.Clear();
         _focusRing = null;
         _grassView = null;
         _faunaView = null;
@@ -1158,6 +1165,10 @@ public partial class WorldPresenter
         LetDepartedGo();
         ShowRestLights(snapshot);
         ShowGraveStones(snapshot);
+        if (redrawn || _thingMarks.Count > 0 || snapshot.Marks.Count > 0)
+        {
+            ShowMarks(snapshot);
+        }
         foreach (var inhabitant in snapshot.Inhabitants)
         {
             if (_islandFigures.TryGetValue(inhabitant.Id, out var figure))
@@ -1367,6 +1378,60 @@ public partial class WorldPresenter
             _graveStones[thing] = (node, Math.Min(remains.Stones, look.Most));
         }
     }
+
+    /// <summary>
+    /// A1394 part 6b (B9 R28, A3161): a mark the core keeps on a thing (carved, painted) drawn over the thing's own shape -
+    /// a copy of its mesh a little larger, in the data's pattern and colour, where the object view draws the thing. Not drawn
+    /// while the thing is not (carried, gone); moved with it.
+    /// </summary>
+    private void ShowMarks(Simulation.View.WorldSnapshot snapshot)
+    {
+        if (_objectsView is null || _markColors is null)
+        {
+            return;
+        }
+
+        var wanted = new Dictionary<string, (Transform3D Home, Mesh Mesh, LookThingMark Look)>(StringComparer.Ordinal);
+        foreach (var (key, thing, look) in ThingMarkLooks.Drawn(snapshot.Marks.Select(m => (m.Thing, m.Mark)), _markLooks))
+        {
+            if (_objectsView.PlacedOf(thing) is { } placed)
+            {
+                wanted[key] = (placed.Placed, placed.Mesh, look);
+            }
+        }
+
+        foreach (var (key, shown) in _thingMarks.Where(m => !wanted.TryGetValue(m.Key, out var w) || w.Home != m.Value.Home).ToList())
+        {
+            _thingMarks.Remove(key);
+            if (IsInstanceValid(shown.Node))
+            {
+                shown.Node.QueueFree();
+            }
+        }
+
+        foreach (var (key, (home, mesh, look)) in wanted.Where(w => !_thingMarks.ContainsKey(w.Key)))
+        {
+            var material = new ShaderMaterial { Shader = MarkShader };
+            material.SetShaderParameter("mark_color", _markColors.TryGetValue(look.Color, out var c) ? c : Colors.Black);
+            material.SetShaderParameter("pattern", look.Pattern == ObjectMarkPattern.Notches ? 0 : 1);
+            material.SetShaderParameter("density", (float)look.Density);
+            material.SetShaderParameter("width", (float)look.Width);
+            material.SetShaderParameter("strength", (float)look.Strength);
+            var node = new MeshInstance3D
+            {
+                Name = $"Mark_{key.Replace('|', '_')}",
+                Mesh = mesh,
+                MaterialOverride = material,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Transform = new Transform3D(home.Basis.Scaled(Vector3.One * 1.03f), home.Origin),
+            };
+            AddChild(node);
+            _thingMarks[key] = (node, home);
+        }
+    }
+
+    /// <summary>A1394 part 6b check runs: the marks drawn on a thing.</summary>
+    internal int MarksShown(string thing) => _thingMarks.Keys.Count(k => k.StartsWith(thing + "|", StringComparison.Ordinal));
 
     /// <summary>A1394 part 6a check runs: how many stones are drawn at a grave.</summary>
     internal int GraveStonesShown(string thing) => _graveStones.TryGetValue(thing, out var g) ? g.Shown : 0;

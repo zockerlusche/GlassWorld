@@ -11,6 +11,45 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import common_schema
 
 
+class ObjectMarkPattern(StrEnum):
+    notches = 'notches'
+    lines = 'lines'
+
+
+class LookThingMark(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    mark: str = Field(
+        ...,
+        description='The mark id (vocabulary kind mark).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*$',
+    )
+    pattern: ObjectMarkPattern
+    color: str = Field(
+        ...,
+        description='Palette colour id of the pattern.',
+        max_length=64,
+        min_length=1,
+    )
+    density: float = Field(
+        ...,
+        description="Repeats per unit of the thing's shape (grooves, or waves of a line).",
+        gt=0.0,
+        le=100.0,
+    )
+    width: float = Field(
+        ...,
+        description='Width of a groove (share of one repeat) or of a line (shape units).',
+        gt=0.0,
+        le=1.0,
+    )
+    strength: float = Field(
+        ..., description='How opaque the pattern is (0..1).', gt=0.0, le=1.0
+    )
+
+
 class LookGraveStones(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -476,6 +515,11 @@ class LookObjects(BaseModel):
     focus: LookFocus | None = Field(
         None,
         description='A1684/D1114: when the player is taken to a thing (log line, hint), a calm ring on the ground marks it and fades. Omitted = no ring.',
+    )
+    marks: list[LookThingMark] | None = Field(
+        None,
+        description="A1394 part 6b (B9 R28, A3161): how a mark the core keeps on a thing (WorldSnapshot.Marks, e.g. carved, painted) is drawn - a pattern over the thing's own shape in a palette colour. A mark without an entry is not drawn.",
+        max_length=32,
     )
     grave_stones: LookGraveStones | None = Field(
         None,
