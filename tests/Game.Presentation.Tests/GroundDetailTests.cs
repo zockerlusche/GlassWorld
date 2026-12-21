@@ -1,0 +1,138 @@
+using GlassWorld.Contracts;
+using GlassWorld.Contracts.Validation;
+using GlassWorld.Presentation.World;
+using GlassWorld.Simulation.Content;
+using GlassWorld.Simulation.Map;
+
+namespace GlassWorld.Presentation.Tests;
+
+/// <summary>
+/// A1544 (B2640 point 1, GWTL #53433): ground detail per biome - patches of other colours on the ground (moss, dry grass, bare earth,
+/// wet sand), pebbles, fallen leaves in the forest, flowers in islands; no land of one flat colour. Presentation only.
+/// </summary>
+public sealed class GroundDetailTests
+{
+    private static readonly Lazy<ContentSet> Content = new(() => ContentSet.Load(Path.Combine(TestPaths.Root, "content")));
+
+    private static T Read<T>(params string[] path)
+        where T : class => ContractSerializer.Deserialize<T>(File.ReadAllText(Path.Combine([TestPaths.Root, "content", .. path])));
+
+    private static (GeneratedIsland Island, TerrainLook Look) Island(ulong seed)
+    {
+        var island = WorldGenerator.Generate(Content.Value.WorldGen, Content.Value.Objects, "start_island", seed);
+        var look = TerrainLook.From(Read<LookTerrain>("look", "terrain.json"), Read<LookPalette>("look", "palette.json"), island.Map, Content.Value.WorldGen.Presets["start_island"]);
+        return (island, look);
+    }
+
+    [Fact]
+    public void EveryLandBiomeHasGroundPatchesOfKnownColours()
+    {
+        var terrain = Read<LookTerrain>("look", "terrain.json");
+        var colors = Read<LookPalette>("look", "palette.json").Colors.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        var patched = terrain.GroundPatches!.ToDictionary(g => g.Biome, StringComparer.Ordinal);
+        foreach (var biome in terrain.BiomeColors.Select(b => b.Biome))
+        {
+            Assert.True(patched.TryGetValue(biome, out var entry), $"biome {biome} has no ground patches");
+            Assert.All(entry!.Patches, p => Assert.Contains(p.Color, colors));
+            Assert.All(entry.Patches, p => Assert.NotEqual(terrain.BiomeColors.Single(b => b.Biome == biome).Color, p.Color));
+        }
+    }
+
+    [Theory]
+    [InlineData(7UL)]
+    [InlineData(42UL)]
+    public void NoLandOfABiomeIsOneFlatColour(ulong seed)
+    {
+        // The measure of B2640 (1): within every biome with enough land, a good part of the corners leans to a patch colour, and the
+        // patches are patches - most of the land keeps the biome's own colour.
+        var (island, look) = Island(seed);
+        var map = island.Map;
+        var counts = new Dictionary<int, (int All, int Patched)>();
+        for (var z = 0; z < map.DepthCells; z++)
+        {
+            for (var x = 0; x < map.WidthCells; x++)
+            {
+                var cell = map.Cell(x, z);
+                if (cell.Water != WaterKind.None)
+                {
+                    continue;
+                }
+
+                var basis = look.BiomeColors[cell.Biome];
+                var shown = look.Patched(basis, cell.Biome, x, z);
+                var differs = Math.Abs(shown.R - basis.R) + Math.Abs(shown.G - basis.G) + Math.Abs(shown.B - basis.B) > 0.02f;
+                var (all, patched) = counts.GetValueOrDefault(cell.Biome);
+                counts[cell.Biome] = (all + 1, patched + (differs ? 1 : 0));
+            }
+        }
+
+        foreach (var (biome, (all, patched)) in counts.Where(c => c.Value.All >= 400))
+        {
+            var share = patched / (double)all;
+            Assert.True(share is >= 0.08 and <= 0.7, $"seed {seed}, {map.BiomeIds[biome]}: {share:P0} of {all} land cells show a patch");
+        }
+    }
+
+    [Fact]
+    public void APatchFadesAtItsEdgeAndNeverLeansFurtherThanItsStrength()
+    {
+        var patch = new GroundPatch(new Rgb(1, 0, 0), 0.3f, 5, 0.5f, 7);
+        var weights = Enumerable.Range(0, 4000).Select(i => patch.Weight(i % 80 * 0.37, i / 80 * 0.41)).ToList();
+        Assert.All(weights, w => Assert.InRange(w, 0f, 0.5f));
+        Assert.Contains(weights, w => w is > 0.05f and < 0.45f); // soft edges, no hard line
+        Assert.Contains(weights, w => w == 0);
+        Assert.Equal(0f, new GroundPatch(new Rgb(1, 0, 0), 0, 5, 0.5f, 7).Weight(3, 4));
+        Assert.Equal(patch.Weight(12.5, 7.25), patch.Weight(12.5, 7.25)); // deterministic
+    }
+
+    [Fact]
+    public void APatchColourWithASeasonChangesWithTheSeason()
+    {
+        // The forest's dark patches lean to foliage_dark, its bare ones to ground; a patch keeps the seasonal shares of its colours.
+        var (island, look) = Island(7);
+        var forest = island.Map.BiomeIds.ToList().IndexOf("forest");
+        var basis = look.BiomeColors[forest];
+        Assert.True(basis.Tint.Sum > 0, "the forest floor changes with the season");
+        for (var x = 0; x < 200; x++)
+        {
+            var shown = look.Patched(basis, forest, x * 0.7, 3.1);
+            Assert.InRange(shown.Tint.Sum, 0f, 1.0001f);
+        }
+    }
+
+    [Theory]
+    [InlineData(1UL)]
+    [InlineData(7UL)]
+    public void PebblesLieOnBeachRockAndFieldLeavesOnlyInTheForestAndFlowersGrowInIslands(ulong seed)
+    {
+        var data = Read<LookObjects>("look", "objects.json");
+        var island = WorldGenerator.Generate(Content.Value.WorldGen, Content.Value.Objects, "start_island", seed);
+        var objects = island.Objects.Select((o, i) => new Simulation.Objects.WorldObject($"o{i}", o.TypeId, new Simulation.Objects.Position(o.X + 0.5, o.Z + 0.5))).ToList();
+        var decor = Decor.Plan(data.Decor, island.Map, seed, objects, 1.0);
+        string BiomeOf(Simulation.Objects.WorldObject d) => island.Map.BiomeIds[island.Map.Cell((int)Math.Floor(d.Position.X), (int)Math.Floor(d.Position.Z)).Biome];
+
+        var leaves = decor.Where(d => d.TypeId == "decor_leaves").ToList();
+        var pebbles = decor.Where(d => d.TypeId == "decor_pebbles").ToList();
+        Assert.NotEmpty(leaves);
+        Assert.NotEmpty(pebbles);
+        Assert.All(leaves, d => Assert.Equal("forest", BiomeOf(d)));
+        Assert.All(pebbles, d => Assert.True(BiomeOf(d) is "beach_sea" or "rocks_hills" or "field", BiomeOf(d)));
+
+        // Islands: a flower has, on average, more flowers of its kind within 1.5 m than the meadow's mean density would give.
+        var flowers = decor.Where(d => d.TypeId == "decor_flower").ToList();
+        Assert.True(flowers.Count > 50, $"only {flowers.Count} flowers");
+        var near = flowers.Average(f => flowers.Count(o => o != f && Math.Abs(o.Position.X - f.Position.X) < 1.5 && Math.Abs(o.Position.Z - f.Position.Z) < 1.5));
+        Assert.True(near >= 3, $"seed {seed}: a flower has {near:0.0} others near it - scattered, not in islands");
+    }
+
+    [Fact]
+    public void PebblesAndLeavesAreDrawnLikeGrassWithTheQualityLevel()
+    {
+        // In the grass plan (instanced, thinned with the distance and the quality level), not as single objects.
+        var nature = Read<LookNature>("look", "nature.json");
+        Assert.Contains("decor_pebbles", nature.Grass.Types);
+        Assert.Contains("decor_leaves", nature.Grass.Types);
+        var leaves = Read<LookObjects>("look", "objects.json").Visuals.Single(v => v.Id == "decor_leaves");
+        Assert.Equal(ObjectLookShape.Litter, leaves.Shape);
+    }
+}
