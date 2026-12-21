@@ -775,6 +775,14 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         return here < obstacle.Clear && Distance(target, obstacle.Centre) >= here - ClearToleranceM;
     }
 
+    /// <inheritdoc/>
+    public bool Clear(Position at)
+    {
+        // The circles follow the objects (built at most once per tick, at once after a change) - asked alone, they must be current.
+        Obstacles();
+        return ObstacleAt(at) is not { } obstacle || Distance(at, obstacle.Centre) >= obstacle.Clear - ClearToleranceM;
+    }
+
     // A1502: how far within a clearance a step may still end - the rounding of a walk that ends exactly on its edge.
     private const double ClearToleranceM = 1e-6;
 

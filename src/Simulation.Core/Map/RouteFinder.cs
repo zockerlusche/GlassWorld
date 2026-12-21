@@ -37,4 +37,11 @@ public interface IRouteFinder
     /// of a niche). Without a map always true.
     /// </summary>
     bool Standable(Position at) => true;
+
+    /// <summary>
+    /// A3185: whether <paramref name="at"/> lies out of every clearance of the things nobody walks through - strictly, without
+    /// the leave to step out that one already within has (a thing laid down there lies beside the rock, not in it). Without such
+    /// things always true.
+    /// </summary>
+    bool Clear(Position at) => true;
 }
