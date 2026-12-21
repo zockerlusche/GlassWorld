@@ -309,6 +309,10 @@ class ComfyUIDriver:
         self._base = base_url.rstrip("/")
         self._client = client
 
+    def use_url(self, base_url: str) -> None:
+        """A3102: the player's ComfyUI was found at another address."""
+        self._base = base_url.rstrip("/")
+
     async def load(self, model_id: str) -> None:
         return None  # loaded by the image job's workflow (B7 S5)
 

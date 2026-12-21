@@ -55,6 +55,8 @@ RESPONSES: dict[str, str | None] = {
     "POST /setup/models/download": "model-setup-status",
     "POST /setup/models/cancel": "model-setup-status",
     "POST /setup/ollama/cancel": "ollama-setup-status",
+    "GET /setup/image": "image-choice",
+    "POST /setup/image": "image-choice",
     "GET /benchmark": "benchmark-status",
     "POST /benchmark": "benchmark-status",
     "GET /jobs/{job_id}": "job-status",
@@ -67,7 +69,7 @@ RESPONSES: dict[str, str | None] = {
 }
 
 # Contracts with an optional field that must be absent, never null (checked by the scan below).
-ABSENT_NOT_NULL = {"night-items", "job-status", "self-check"}
+ABSENT_NOT_NULL = {"night-items", "job-status", "self-check", "image-choice"}
 
 Scenario = Callable[[httpx.AsyncClient], Awaitable[None]]
 
@@ -289,6 +291,7 @@ def test_the_other_endpoints_answer_by_their_contracts(settings: Settings) -> No
             ("/setup/ollama", "ollama-setup-status"),
             ("/setup/check", "self-check"),
             ("/setup/models", "model-setup-status"),
+            ("/setup/image", "image-choice"),
             ("/benchmark", "benchmark-status"),
             ("/jobs", "job-list"),
         ):

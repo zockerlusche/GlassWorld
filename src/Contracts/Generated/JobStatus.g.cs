@@ -409,6 +409,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("style")]
         public string Style { get; set; } = default!;
 
+        /// <summary>
+        /// A3102: true = a stand-in picture, made because the image model was not ready (the player's ComfyUI off or not found); the core keeps it and asks again in a later compute night (generation.json invention_icons.max_attempts). Absent = the picture is final.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("placeholder")]
+        public bool? Placeholder { get; set; } = default!;
+
     }
 
     /// <summary>

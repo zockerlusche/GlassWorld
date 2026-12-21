@@ -379,6 +379,10 @@
       "schema": "model-downloads"
     },
     {
+      "pattern": "ai/comfyui-discovery.json",
+      "schema": "comfyui-discovery"
+    },
+    {
       "pattern": "ai/mock-weights.json",
       "schema": "mock-weights"
     },

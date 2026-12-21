@@ -1,0 +1,9 @@
+{
+  "contract_version": "0.2",
+  "ports": [
+    8188,
+    8000
+  ],
+  "timeout_s": 2,
+  "search_again_s": 60
+}

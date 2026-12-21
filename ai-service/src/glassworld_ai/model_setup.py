@@ -142,6 +142,7 @@ class ModelSetup:
         # The player's own ComfyUI (B2514): its models folder, set by the game after the player
         # named it; None = not known yet (image models wait for it).
         self._comfyui_models = comfyui_models_dir
+        self._named_models = comfyui_models_dir is not None
         self._comfyui = comfyui_url.rstrip("/") if comfyui_url else None
         self._ollama_models_dir = ollama_models_dir or _default_ollama_models(store_dir)
         self._free_bytes = free_bytes or _free_bytes
@@ -158,6 +159,12 @@ class ModelSetup:
 
     def _client(self) -> httpx.AsyncClient:
         return httpx.AsyncClient(transport=self._transport)
+
+    def locate_comfyui(self, url: str, models_dir: Path | None) -> None:
+        """A3102: the service found the player's ComfyUI; a folder the player named stays."""
+        self._comfyui = url.rstrip("/")
+        if not self._named_models and models_dir is not None:
+            self._comfyui_models = models_dir
 
     def offered(self) -> tuple[Model, ...]:
         tier = self._tier()

@@ -84,8 +84,15 @@ class Settings(BaseSettings):
     )
 
     # Image jobs (B7 S5)
-    image_backend: Literal["mock", "comfyui"] = Field(
-        default="mock", description="comfyui = the local image model, mock = a plain picture."
+    image_backend: Literal["mock", "auto", "comfyui"] = Field(
+        default="mock",
+        description="A3102: auto = the player's own ComfyUI when it is found ready, else a plain "
+        "stand-in picture (the core asks again later); mock = always the plain picture (the "
+        "player turned the image AI off); comfyui = always ComfyUI at comfyui_url (development).",
+    )
+    comfyui_discovery_file: Path = Field(
+        description="Where the service looks for the player's ComfyUI (A3102, "
+        "content/ai/comfyui-discovery.json)."
     )
     image_output_dir: Path = Field(description="Made pictures; the game copies them.")
     image_workflows_dir: Path = Field(description="ComfyUI workflow templates (API format).")
@@ -232,6 +239,7 @@ def load_settings(config_file: Path | None = None) -> Settings:
         "ollama_install_dir",
         "model_downloads_file",
         "model_store_dir",
+        "comfyui_discovery_file",
     ):
         value: Path = getattr(settings, name)
         if not value.is_absolute():
