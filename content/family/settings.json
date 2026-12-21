@@ -1,5 +1,20 @@
 {
   "contract_version": "0.2",
+  "nicknames": {
+    "features": [
+      { "feature": "limping", "pain_places": ["leg", "foot"], "pain_from": 0.3 },
+      { "feature": "child", "life_stages": ["baby", "toddler", "child"] },
+      { "feature": "elder", "life_stages": ["elder"] },
+      { "feature": "tall", "height_from_cm": 183 },
+      { "feature": "top_red", "top_color": "#9a4a3e" },
+      { "feature": "top_orange", "top_color": "#f27a24" },
+      { "feature": "top_brown", "top_color": "#814611" },
+      { "feature": "top_green", "top_color": "#39656b" },
+      { "feature": "top_blue", "top_color": "#517a88" },
+      { "feature": "top_dark", "top_color": "#4a4552" },
+      { "feature": "top_light", "top_color": "#c9b38a" }
+    ]
+  },
   "romantic_actions": ["court", "propose_partnership", "end_partnership", "wish_child", "accept_partnership", "accept_child"],
   "partnership": {
     "stages": ["adult", "elder"],

@@ -12,6 +12,71 @@ namespace GlassWorld.Contracts
 {
     #pragma warning disable // Disable all warnings
 
+    /// <summary>
+    /// A3176 (B2572, B9 R11.3): at first sight of someone whose name it does not know, an inhabitant names them by the first feature of this list that it sees - and keeps it (no change every minute). Features come from the vocabulary kind 'feature'; nothing about weight, build, skin, hair or eye colour (GWTL #53274). Without this block nobody gets a nickname.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class NicknameSettings
+    {
+
+        /// <summary>
+        /// The features in their order: the first that fits wins. The clothing colour rules count as one group at the place of the first: the nearest colour wins.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("features")]
+        public System.Collections.Generic.ICollection<NicknameRule> Features { get; set; } = new System.Collections.ObjectModel.Collection<NicknameRule>();
+
+    }
+
+    /// <summary>
+    /// One feature and what makes it fit (exactly one kind of condition).
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class NicknameRule
+    {
+
+        /// <summary>
+        /// Vocabulary id of kind 'feature'.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("feature")]
+        public string Feature { get; set; } = default!;
+
+        /// <summary>
+        /// Fits while the other feels pain at one of these body parts (vocabulary kind body_part) at least pain_from strong - one sees it walk.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("pain_places")]
+        public System.Collections.Generic.ICollection<string>? PainPlaces { get; set; } = default!;
+
+        /// <summary>
+        /// Least pain strength (0..1) for pain_places.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("pain_from")]
+        public double? PainFrom { get; set; } = default!;
+
+        /// <summary>
+        /// Fits in one of these life stages (vocabulary kind life_stage).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("life_stages")]
+        public System.Collections.Generic.ICollection<string>? LifeStages { get; set; } = default!;
+
+        /// <summary>
+        /// Fits from this body height (the grown-up height of the appearance) on.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("height_from_cm")]
+        public int? HeightFromCm { get; set; } = default!;
+
+        /// <summary>
+        /// A reference colour #rrggbb of the upper clothing: of all colour rules the nearest to what the other wears fits.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("top_color")]
+        public string? TopColor { get; set; } = default!;
+
+    }
+
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class FamilyCare
     {
@@ -190,6 +255,10 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("contract_version")]
         public string ContractVersion { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("nicknames")]
+        public NicknameSettings? Nicknames { get; set; } = default!;
 
         /// <summary>
         /// A1390 (B9 R7 protection rule): actions of courting and partnership. Never offered to - or carried out for - an inhabitant outside the partnership stages, asker or target; an answer with one anyway is refused and logged (youth_protection).

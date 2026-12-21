@@ -2093,7 +2093,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                     {
                         Id = i.Id,
                         DistanceM = Distance(inhabitant.Position, i.Position),
-                        Called = i.Name is { } name && inhabitant.KnownNames.Contains(i.Id) ? new CalledAs { Name = name, Label = null } : null,
+                        Called = CalledOf(inhabitant, i),
                         LifeStage = i.LifeStage,
                     })],
 
@@ -2732,6 +2732,15 @@ public sealed partial class DecisionsSystem : IWorldSystem
         inSight.Clear();
         return others;
     }
+
+    /// <summary>
+    /// W1698: how the asker calls the other - its own name once the asker knows it; A3176 (B2572, R11.3): else the feature
+    /// nickname it gave (or heard), with the sex for the words' grammatical form; else nothing.
+    /// </summary>
+    private static CalledAs? CalledOf(Inhabitant asker, Inhabitant other) =>
+        other.Name is { } name && asker.KnownNames.Contains(other.Id) ? new CalledAs { Name = name, Label = null }
+        : asker.Nicknames.TryGetValue(other.Id, out var nickname) ? new CalledAs { Name = null, Label = nickname.Feature, Sex = other.Sex }
+        : null;
 
     private static double Distance(Position a, Position b)
     {

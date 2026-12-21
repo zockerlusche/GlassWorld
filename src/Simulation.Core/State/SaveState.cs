@@ -68,7 +68,11 @@ public sealed record SavedInhabitant(
     bool? PlayerNameHeard = null,
     IReadOnlyList<FruitlessTarget>? Fruitless = null,
     string? Origin = null,
-    IReadOnlyList<string>? Carried = null);
+    IReadOnlyList<string>? Carried = null,
+    IReadOnlyList<SavedNickname>? Nicknames = null);
+
+/// <summary>A3176 (B2572, R11.3): what an inhabitant calls another by a feature, as saved.</summary>
+public sealed record SavedNickname(string Other, string Feature, bool Heard, long Tick);
 
 /// <summary>A1691 (B5 R35): where an inhabitant last saw another, as saved.</summary>
 public sealed record SavedSeen(string Other, Position Position, long Tick);
@@ -325,7 +329,8 @@ public static class StateCodec
                 i.PlayerCalled is null ? null : i.PlayerNameHeard,
                 i.Fruitless.Count > 0 ? [.. i.Fruitless] : null,
                 i.Origin,
-                i.Carried.Count > 0 ? [.. i.Carried] : null))],
+                i.Carried.Count > 0 ? [.. i.Carried] : null,
+                i.Nicknames.Count > 0 ? [.. i.Nicknames.Select(n => new SavedNickname(n.Key, n.Value.Feature, n.Value.Heard, n.Value.Tick))] : null))],
             counter,
             [.. questions.Select(q => new SavedQuestion(q.Id, q.InhabitantId, q.Kind, q.Subject, q.RequestId, q.AskedTick, [.. q.Options.Select(o => new SavedOption(o.OptionId, o.Action, o.TargetId, q.PartnersOf(o.OptionId) is { Count: > 0 } p ? p : null))], q.RetryAtTick, q.Json))],
             lastAsked,
@@ -495,6 +500,11 @@ public static class StateCodec
             {
                 inhabitant.Carried.Add(thing);
                 host.Objects.SetHeld(thing, inhabitant.Id);
+            }
+
+            foreach (var nickname in saved.Nicknames ?? [])
+            {
+                inhabitant.Nicknames[nickname.Other] = new HeldNickname(nickname.Feature, nickname.Heard, nickname.Tick);
             }
 
             inhabitant.Worn = saved.Worn;

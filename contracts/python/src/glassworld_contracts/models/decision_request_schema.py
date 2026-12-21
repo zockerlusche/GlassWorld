@@ -161,6 +161,11 @@ class CalledAs(BaseModel):
     )
     name: common_schema.ProperName | None
     label: common_schema.VocabId | None
+    sex: str | None = Field(
+        None,
+        description="A3176 (B2572, R11.3): the grammatical form of the label's words - the article of a German nickname ('die Hinkende' / 'der Hinkende'). Only with a label; what one sees, never more. Optional.",
+        pattern='^(female|male)$',
+    )
 
 
 class MorningIntention(BaseModel):

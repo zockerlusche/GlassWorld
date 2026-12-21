@@ -1033,6 +1033,7 @@ public sealed class SimulationHost
 
         // A1390 (B9 R7, R25): the family frame - romantic actions only between those who may court and are not close kin,
         // a wish for a child not offered at the population cap.
+        inhabitants.NicknameRules = content.Family?.Nicknames; // A3176 (B2572, R11.3): feature nicknames for strangers
         if (content.Family is { } familyData)
         {
             var tree = new Family.FamilyTreeView(inhabitants, world.Calendar.TicksPerDay, () => familySystem?.Births ?? []);
@@ -1157,6 +1158,7 @@ public sealed class SimulationHost
             world.Add(pain);
             var hurts = pain;
             inhabitants.CarefulFactor = hurts.CarefulFactor;
+            inhabitants.PainsOf = hurts.Of; // A3176 (R11.3): a limp one can see names a stranger
             var felt = decisions.FeltOf;
             decisions.FeltOf = felt is null ? hurts.Felt : id => [.. felt(id), .. hurts.Felt(id)];
 

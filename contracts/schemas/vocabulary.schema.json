@@ -51,7 +51,8 @@
         "life_stage",
         "animal_state",
         "body_part",
-        "mark"
+        "mark",
+        "feature"
       ]
     },
     "entries": {

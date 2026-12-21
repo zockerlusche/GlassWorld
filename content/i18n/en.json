@@ -5353,6 +5353,138 @@
     {
       "key": "ui.pain.ouch",
       "text": "Ouch!"
+    },
+    {
+      "key": "vocab.feature.limping",
+      "text": "limping"
+    },
+    {
+      "key": "msg.nickname.limping.female",
+      "text": "the one who limps"
+    },
+    {
+      "key": "msg.nickname.limping.male",
+      "text": "the one who limps"
+    },
+    {
+      "key": "vocab.feature.tall",
+      "text": "tall"
+    },
+    {
+      "key": "msg.nickname.tall.female",
+      "text": "the tall one"
+    },
+    {
+      "key": "msg.nickname.tall.male",
+      "text": "the tall one"
+    },
+    {
+      "key": "vocab.feature.child",
+      "text": "a child"
+    },
+    {
+      "key": "msg.nickname.child.female",
+      "text": "the child"
+    },
+    {
+      "key": "msg.nickname.child.male",
+      "text": "the child"
+    },
+    {
+      "key": "vocab.feature.elder",
+      "text": "old"
+    },
+    {
+      "key": "msg.nickname.elder.female",
+      "text": "the elder"
+    },
+    {
+      "key": "msg.nickname.elder.male",
+      "text": "the elder"
+    },
+    {
+      "key": "vocab.feature.top_red",
+      "text": "red top"
+    },
+    {
+      "key": "msg.nickname.top_red.female",
+      "text": "the one in the red shirt"
+    },
+    {
+      "key": "msg.nickname.top_red.male",
+      "text": "the one in the red shirt"
+    },
+    {
+      "key": "vocab.feature.top_orange",
+      "text": "orange top"
+    },
+    {
+      "key": "msg.nickname.top_orange.female",
+      "text": "the one in the orange shirt"
+    },
+    {
+      "key": "msg.nickname.top_orange.male",
+      "text": "the one in the orange shirt"
+    },
+    {
+      "key": "vocab.feature.top_brown",
+      "text": "brown top"
+    },
+    {
+      "key": "msg.nickname.top_brown.female",
+      "text": "the one in the brown shirt"
+    },
+    {
+      "key": "msg.nickname.top_brown.male",
+      "text": "the one in the brown shirt"
+    },
+    {
+      "key": "vocab.feature.top_green",
+      "text": "green top"
+    },
+    {
+      "key": "msg.nickname.top_green.female",
+      "text": "the one in the green shirt"
+    },
+    {
+      "key": "msg.nickname.top_green.male",
+      "text": "the one in the green shirt"
+    },
+    {
+      "key": "vocab.feature.top_blue",
+      "text": "blue top"
+    },
+    {
+      "key": "msg.nickname.top_blue.female",
+      "text": "the one in the blue shirt"
+    },
+    {
+      "key": "msg.nickname.top_blue.male",
+      "text": "the one in the blue shirt"
+    },
+    {
+      "key": "vocab.feature.top_dark",
+      "text": "dark top"
+    },
+    {
+      "key": "msg.nickname.top_dark.female",
+      "text": "the one in the dark shirt"
+    },
+    {
+      "key": "msg.nickname.top_dark.male",
+      "text": "the one in the dark shirt"
+    },
+    {
+      "key": "vocab.feature.top_light",
+      "text": "light top"
+    },
+    {
+      "key": "msg.nickname.top_light.female",
+      "text": "the one in the light shirt"
+    },
+    {
+      "key": "msg.nickname.top_light.male",
+      "text": "the one in the light shirt"
     }
   ]
 }
