@@ -1043,6 +1043,7 @@ public sealed class SimulationHost
             familySystem = new Family.FamilySystem(family, inhabitants, decisions, world.Calendar.Settings.TicksPerHour, world.Calendar.TicksPerDay)
             {
                 LayDown = (type, at) => objects.Spawn(type, at), // A1390 PR3b: the cradle beside a newborn
+                CanStep = inhabitants.CanStep, // A3173: the cradle on a spot a step of the parent may reach
             };
             world.Add(familySystem);
             if (familyData.Child?.RetreatHours is not null)

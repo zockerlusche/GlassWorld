@@ -100,6 +100,51 @@ public sealed class BirthTests : IDisposable
     }
 
     [Fact]
+    public void TheCradleLiesBesideTheParentNotOnItsSpotAndTheNewbornInIt()
+    {
+        // A3173 (GWTL #53175, GW3 picture D4606): the cradle lay on the parent's spot - in the picture it stood in it.
+        var beside = ContentSet.Load(ContentDirectory).Family!.Child!.CradleBesideM!.Value;
+        var (host, a, b) = Partners();
+        Assert.NotNull(host.Family!.CanStep); // the host gives the inhabitants' step rule
+        var (cradle, parent, child) = Birth(host, a, b);
+        Assert.Equal(beside, Distance(cradle, parent), 9);
+        Assert.Equal(new Position(parent.X + beside, parent.Z), cradle); // the first direction: east
+        Assert.Equal(cradle, child); // the newborn lies in its cradle
+        host.World.Step(); // the aging gives the newborn its stage (baby), so the view says it lies in the cradle
+        var born = host.Family.Births[^1];
+        Assert.Equal(born.Cradle, host.Snapshot().Inhabitants.Single(i => i.Id == born.Child).Cradle);
+    }
+
+    [Fact]
+    public void ADirectionAStepMayNotReachIsPassedOverAndWithoutAnyTheCradleLiesOnTheParentsSpot()
+    {
+        var beside = ContentSet.Load(ContentDirectory).Family!.Child!.CradleBesideM!.Value;
+        var (host, a, b) = Partners();
+        host.Family!.CanStep = (from, to) => to.X <= from.X; // east blocked (a rock, say): the next direction, north
+        var (cradle, parent, child) = Birth(host, a, b);
+        Assert.Equal(new Position(parent.X, parent.Z + beside), cradle);
+        Assert.Equal(cradle, child);
+
+        var (host2, a2, b2) = Partners();
+        host2.Family!.CanStep = (_, _) => false; // a narrow niche: nowhere beside
+        var (cradle2, parent2, child2) = Birth(host2, a2, b2);
+        Assert.Equal(parent2, cradle2);
+        Assert.Equal(parent2, child2);
+    }
+
+    // A birth: where the cradle, the parent beside it (at the birth) and the newborn lie.
+    private static (Position Cradle, Position Parent, Position Child) Birth(SimulationHost host, Inhabitant a, Inhabitant b)
+    {
+        Position? parent = null;
+        host.Inhabitants.Reported += e => parent ??= e.Kind == FamilySystem.Born ? host.Inhabitants.Get(e.TargetId!).Position : null;
+        Expect(host, a, b, dueInTicks: host.World.Calendar.Settings.TicksPerHour);
+        var child = BornWithin(host, days: 2);
+        var births = host.Family!.Births;
+        var cradle = host.Objects.All.Single(o => o.Id == births[^1].Cradle);
+        return (cradle.Position, parent!.Value, child.Position);
+    }
+
+    [Fact]
     public void AfterABirthNoNewWishBeforeTheDaysBetweenBirthsAndTheChildIsCloseKin()
     {
         var (host, a, b) = Partners();
