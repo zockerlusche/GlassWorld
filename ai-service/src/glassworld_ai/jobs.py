@@ -100,7 +100,8 @@ class Gate(Protocol):
     async def prepare(self, kind: str) -> None: ...
     def affinity(self, kind: str) -> int: ...
     def done(self, kind: str) -> None: ...
-    def finished(self) -> None: ...
+    def begin(self) -> int | None: ...
+    def finished(self, started: int | None) -> None: ...
 
 
 class JobRunner:
@@ -307,13 +308,14 @@ class JobRunner:
                     )
                     record.state = "failed"
                     continue
+            started = self._gate.begin() if self._gate is not None else None
             task = asyncio.ensure_future(self._handlers[record.kind](record.job))
             self._current = (record.job_id, task)
             try:
                 record.outcome = await task
                 record.state = "done"
                 if self._gate is not None:
-                    self._gate.finished()
+                    self._gate.finished(started)
             except asyncio.CancelledError:
                 if self._records.get(record.job_id) is not record:
                     continue  # cancelled through DELETE: the record is gone, go on with the next
