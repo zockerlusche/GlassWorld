@@ -9,7 +9,8 @@
         "autosave",
         "pause_on_knock",
         "data_folder",
-        "log_folder"
+        "log_folder",
+        "licenses"
       ]
     },
     {

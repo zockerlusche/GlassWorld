@@ -363,6 +363,13 @@ public partial class SettingsWindow : GwWindow
                     v => _settings with { Quality = v == limits.QualityDefault ? null : v }), "ui.settings.quality.desc");
                 break;
 
+            case "licenses":
+                // A1426 (B10 S6): the licence texts that ship with the game, in their own window.
+                var licenses = new Button { Text = "ui.settings.licenses.open", SizeFlagsHorizontal = SizeFlags.ShrinkEnd };
+                licenses.Pressed += () => LicensesRequested?.Invoke();
+                Row("ui.settings.licenses", licenses, "ui.settings.licenses.desc");
+                break;
+
             case "log_folder":
                 // A1787 part 2 (Marcel W2246, #525): the logs lie in their own folder (log\ next to the game) - for a bug report.
                 var logs = new Button { Text = "ui.settings.log_folder.open", SizeFlagsHorizontal = SizeFlags.ShrinkEnd, TooltipText = GameData.Logs, TooltipAutoTranslateMode = AutoTranslateModeEnum.Disabled };
@@ -817,6 +824,9 @@ public partial class SettingsWindow : GwWindow
 
     /// <summary>The text keys of the tabs, in their order (layout check: every tab is looked at).</summary>
     public IReadOnlyList<string> TabKeys => [.. _pages.Keys];
+
+    /// <summary>A1426: raised when the player asks for the licence window (Settings &gt; Game); the opener shows it.</summary>
+    public event Action? LicensesRequested;
 
     /// <summary>Shows the tab of a section (its text key); the window fits itself again.</summary>
     public void ShowTab(string key)

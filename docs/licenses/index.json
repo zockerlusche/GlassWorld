@@ -1,0 +1,374 @@
+{
+  "description": "Licence texts shipped with the game (A1426, B10 R5/S6): one entry per shipped component, its files under this folder, each with its source; rows = the LICENSES.md rows it covers. tools/licenses/check_licenses.py checks that every shipped LICENSES.md row is covered and every file exists; the game's licence window reads this file.",
+  "entries": [
+    {
+      "id": "glassworld",
+      "name": "GlassWorld",
+      "version": "this release",
+      "license": "MIT",
+      "part": "game",
+      "files": [
+        {
+          "path": "glassworld/LICENSE.txt",
+          "source": "LICENSE of this repository",
+          "copy_of": "LICENSE"
+        }
+      ],
+      "rows": [
+        "Base sounds generated with MOSS-SoundEffect v2.0 (85 files)",
+        "Music pieces generated with ACE-Step 1.5 (6 files, A1517)",
+        "GlassWorld figure bodies (adult_female, adult_male, child; 6 hair meshes, 7 clothing parts, sex proportion blend shapes)",
+        "Style reference warm comic (D355)"
+      ]
+    },
+    {
+      "id": "godot",
+      "name": "Godot Engine, GodotSharp",
+      "version": "4.7.2",
+      "license": "MIT",
+      "part": "game",
+      "files": [
+        {
+          "path": "godot/LICENSE.txt",
+          "source": "https://github.com/godotengine/godot/blob/4.7.2-stable/LICENSE.txt"
+        },
+        {
+          "path": "godot/COPYRIGHT.txt",
+          "source": "https://github.com/godotengine/godot/blob/4.7.2-stable/COPYRIGHT.txt"
+        }
+      ],
+      "rows": [
+        "Godot Engine runtime (export templates, inside `GlassWorld.exe`)",
+        "GodotSharp, GodotSharpEditor, Godot.SourceGenerators"
+      ]
+    },
+    {
+      "id": "dotnet",
+      "name": ".NET runtime",
+      "version": "10.0.16",
+      "license": "MIT",
+      "part": "game",
+      "files": [
+        {
+          "path": "dotnet/LICENSE.TXT",
+          "source": "NuGet package microsoft.netcore.app.runtime.win-x64 10.0.16 (LICENSE.TXT)"
+        },
+        {
+          "path": "dotnet/THIRD-PARTY-NOTICES.TXT",
+          "source": "NuGet package microsoft.netcore.app.runtime.win-x64 10.0.16 (THIRD-PARTY-NOTICES.TXT)"
+        }
+      ],
+      "rows": [
+        ".NET runtime (self-contained, inside the game)"
+      ]
+    },
+    {
+      "id": "microsoft-data-sqlite",
+      "name": "Microsoft.Data.Sqlite",
+      "version": "10.0.14",
+      "license": "MIT",
+      "part": "game",
+      "files": [
+        {
+          "path": "efcore/LICENSE.txt",
+          "source": "https://github.com/dotnet/efcore/blob/v10.0.14/LICENSE.txt"
+        }
+      ],
+      "rows": [
+        "Microsoft.Data.Sqlite",
+        "Microsoft.Data.Sqlite.Core"
+      ]
+    },
+    {
+      "id": "sqlitepclraw",
+      "name": "SQLitePCLRaw",
+      "version": "2.1.13",
+      "license": "Apache-2.0",
+      "part": "game",
+      "files": [
+        {
+          "path": "sqlitepclraw/LICENSE.TXT",
+          "source": "https://github.com/ericsink/SQLitePCL.raw/blob/v2.1.12/LICENSE.TXT (2.1.13 has no tag; the text is the same on main)"
+        }
+      ],
+      "rows": [
+        "SQLitePCLRaw.bundle_e_sqlite3 (+ core, provider)",
+        "SQLitePCLRaw.lib.e_sqlite3, SQLitePCLRaw.provider.e_sqlite3"
+      ]
+    },
+    {
+      "id": "sqlite",
+      "name": "SQLite",
+      "version": "via SQLitePCLRaw",
+      "license": "Public Domain",
+      "part": "game",
+      "files": [
+        {
+          "path": "sqlite/NOTE.txt",
+          "source": "https://sqlite.org/copyright.html (note instead of a licence text)"
+        }
+      ],
+      "rows": [
+        "SQLite"
+      ]
+    },
+    {
+      "id": "njsonschema",
+      "name": "NJsonSchema",
+      "version": "11.6.1",
+      "license": "MIT",
+      "part": "game",
+      "files": [
+        {
+          "path": "njsonschema/LICENSE.md",
+          "source": "https://github.com/RicoSuter/NJsonSchema/blob/v11.6.1/LICENSE.md"
+        }
+      ],
+      "rows": [
+        "NJsonSchema",
+        "NJsonSchema.Annotations"
+      ]
+    },
+    {
+      "id": "newtonsoft-json",
+      "name": "Newtonsoft.Json",
+      "version": "13.0.3",
+      "license": "MIT",
+      "part": "game",
+      "files": [
+        {
+          "path": "newtonsoft-json/LICENSE.md",
+          "source": "NuGet package newtonsoft.json 13.0.3 (LICENSE.md)"
+        }
+      ],
+      "rows": [
+        "Newtonsoft.Json"
+      ]
+    },
+    {
+      "id": "namotion-reflection",
+      "name": "Namotion.Reflection",
+      "version": "3.5.0",
+      "license": "MIT",
+      "part": "game",
+      "files": [
+        {
+          "path": "namotion-reflection/LICENSE.md",
+          "source": "https://github.com/RicoSuter/Namotion.Reflection/blob/master/LICENSE.md (unchanged since 2019-08-02; 3.5.0 has no tag)"
+        }
+      ],
+      "rows": [
+        "Namotion.Reflection"
+      ]
+    },
+    {
+      "id": "atkinson-hyperlegible",
+      "name": "Atkinson Hyperlegible",
+      "version": "google/fonts 95f4904",
+      "license": "OFL-1.1",
+      "part": "game",
+      "files": [
+        {
+          "path": "fonts/OFL.txt",
+          "source": "game/ui/fonts/OFL.txt (from google/fonts)",
+          "copy_of": "game/ui/fonts/OFL.txt"
+        }
+      ],
+      "rows": [
+        "Atkinson Hyperlegible (Regular, Bold)"
+      ]
+    },
+    {
+      "id": "quaternius",
+      "name": "Quaternius Universal Animation Library",
+      "version": "Standard 2.0",
+      "license": "CC0-1.0",
+      "part": "content",
+      "files": [
+        {
+          "path": "quaternius/License.txt",
+          "source": "License.txt in the archive from OpenGameArt",
+          "copy_of": "game/assets/characters/quaternius-ual1/License.txt"
+        },
+        {
+          "path": "cc0/legalcode.txt",
+          "source": "https://creativecommons.org/publicdomain/zero/1.0/legalcode.txt"
+        }
+      ],
+      "rows": [
+        "Quaternius Universal Animation Library (Standard) – mannequin and 46 clips"
+      ]
+    },
+    {
+      "id": "cc0-sounds",
+      "name": "Kenney, BigSoundBank, OpenGameArt (sounds)",
+      "version": "single files",
+      "license": "CC0-1.0",
+      "part": "content",
+      "files": [
+        {
+          "path": "cc0/legalcode.txt",
+          "source": "https://creativecommons.org/publicdomain/zero/1.0/legalcode.txt"
+        }
+      ],
+      "rows": [
+        "Kenney Impact Sounds – footsteps (grass, wood, concrete, snow), impactMining, impactWood_light, impactSoft_medium",
+        "Kenney RPG Audio – chop, creak1-3",
+        "BigSoundBank (author: Joseph Sardin) – single recordings: https://bigsoundbank.com/annoyed-hen-s0453.html, https://bigsoundbank.com/apple-crunched-2-s1114.html, https://bigsoundbank.com/bleating-goat-1-s0279.html, https://bigsoundbank.com/one-frog-s0819.html, https://bigsoundbank.com/singing-insect-1-s3089.html, https://bigsoundbank.com/solitary-bees-or-flies-s0101.html, https://bigsoundbank.com/splash-small-6-s1534.html, https://bigsoundbank.com/steps-in-the-mud-s0495.html, https://bigsoundbank.com/tawny-owl-3-s3459.html",
+        "OpenGameArt.org (author: qubodup) – single recordings: https://opengameart.org/content/liquid-bottle-drink-set"
+      ]
+    },
+    {
+      "id": "moby",
+      "name": "Moby Part-of-Speech II (nouns)",
+      "version": "2nd edition",
+      "license": "Public Domain",
+      "part": "content",
+      "files": [
+        {
+          "path": "moby/NOTE.txt",
+          "source": "https://www.gutenberg.org/ebooks/3203 (note instead of a licence text)"
+        }
+      ],
+      "rows": [
+        "Moby Part-of-Speech II (Grady Ward), noun subset"
+      ]
+    },
+    {
+      "id": "python",
+      "name": "Python and its packages (AI service)",
+      "version": "3.12.13",
+      "license": "PSF-2.0 and others",
+      "part": "ai_service",
+      "files": [
+        {
+          "path": "ai-service/NOTE.txt",
+          "source": "note: the texts ship in ai-service/python (LICENSE.txt, *.dist-info)"
+        }
+      ],
+      "rows": [
+        "CPython (embedded, python-build-standalone)",
+        "pydantic",
+        "jsonschema",
+        "referencing",
+        "typing-extensions",
+        "fastapi",
+        "pydantic-settings",
+        "anyio",
+        "h11",
+        "starlette",
+        "uvicorn",
+        "httpx",
+        "httpcore",
+        "idna",
+        "click",
+        "python-dotenv",
+        "certifi",
+        "attrs",
+        "rpds-py",
+        "jsonschema-specifications",
+        "pydantic-core",
+        "annotated-types",
+        "typing-inspection",
+        "annotated-doc",
+        "opentelemetry-api"
+      ]
+    },
+    {
+      "id": "openssl",
+      "name": "OpenSSL",
+      "version": "3.5.6",
+      "license": "Apache-2.0",
+      "part": "ai_service",
+      "files": [
+        {
+          "path": "openssl/LICENSE.txt",
+          "source": "https://github.com/openssl/openssl/blob/openssl-3.5.6/LICENSE.txt"
+        }
+      ],
+      "rows": [
+        "OpenSSL (in the embedded Python)"
+      ]
+    },
+    {
+      "id": "libffi",
+      "name": "libffi",
+      "version": "3.4.4",
+      "license": "MIT",
+      "part": "ai_service",
+      "files": [
+        {
+          "path": "libffi/LICENSE",
+          "source": "https://github.com/python/cpython-source-deps/blob/libffi-3.4.4/LICENSE"
+        }
+      ],
+      "rows": [
+        "libffi (in the embedded Python)"
+      ]
+    },
+    {
+      "id": "expat",
+      "name": "expat",
+      "version": "2.7.4",
+      "license": "MIT",
+      "part": "ai_service",
+      "files": [
+        {
+          "path": "expat/COPYING",
+          "source": "https://github.com/libexpat/libexpat/blob/R_2_7_4/expat/COPYING"
+        }
+      ],
+      "rows": [
+        "expat (in the embedded Python)"
+      ]
+    },
+    {
+      "id": "mpdecimal",
+      "name": "mpdecimal",
+      "version": "2.5.1",
+      "license": "BSD-2-Clause",
+      "part": "ai_service",
+      "files": [
+        {
+          "path": "mpdecimal/LICENSE.txt",
+          "source": "https://github.com/python/cpython-source-deps/blob/mpdecimal-2.5.1/LICENSE.txt"
+        }
+      ],
+      "rows": [
+        "mpdecimal (in the embedded Python)"
+      ]
+    },
+    {
+      "id": "zlib",
+      "name": "zlib",
+      "version": "1.3.1",
+      "license": "Zlib",
+      "part": "ai_service",
+      "files": [
+        {
+          "path": "zlib/LICENSE",
+          "source": "https://github.com/madler/zlib/blob/v1.3.1/LICENSE"
+        }
+      ],
+      "rows": [
+        "zlib (in the embedded Python)"
+      ]
+    },
+    {
+      "id": "vcruntime",
+      "name": "Microsoft Visual C++ runtime",
+      "version": "14.x",
+      "license": "Microsoft VC++ Redistributable",
+      "part": "ai_service",
+      "files": [
+        {
+          "path": "vcruntime/NOTE.txt",
+          "source": "https://visualstudio.microsoft.com/license-terms/ (note instead of a licence text)"
+        }
+      ],
+      "rows": [
+        "Microsoft Visual C++ runtime (in the embedded Python)"
+      ]
+    }
+  ]
+}

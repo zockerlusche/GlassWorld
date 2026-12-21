@@ -209,6 +209,7 @@ public partial class Main
                 ("new world", menu.OpenNewWorld),
                 ("worlds", menu.OpenWorlds),
                 ("settings", () => OpenSettings(menu.ShowWindow)),
+                ("licenses", menu.OpenLicenses), // A1426
                 ("pause", () => menu.ShowWindow(PauseMenu.Create(_style, new PauseActions(() => { }, () => { }, () => { }, () => { }, () => { }) { Help = () => { } }))),
             };
             foreach (var (name, open) in screens)
@@ -686,6 +687,8 @@ public partial class Main
                 await Take("02_neue_welt");
                 menu.OpenWorlds();
                 await Take("03_welten_laden");
+                menu.OpenLicenses(); // A1426 (B10 S6): the licence window
+                await Take("05_lizenzen");
                 menu.ShowLoading("Meine Welt");
                 await Take("04_lade_hinweis");
                 menu.QueueFree();

@@ -1,0 +1,8 @@
+Moby Part-of-Speech II (Grady Ward), noun subset
+
+GlassWorld uses the nouns of the Moby Part-of-Speech list (2nd edition) to
+check English nouns (content/language/nouns.en.json). The Moby lists were
+placed in the public domain by their author, Grady Ward, in January 2001.
+There is no licence text to ship.
+
+Source: Project Gutenberg eBook 3203, https://www.gutenberg.org/ebooks/3203

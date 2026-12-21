@@ -912,6 +912,14 @@ public partial class Main : Node3D
             }).CallDeferred();
         };
         window.Closed += SaveSettings;
+        window.LicensesRequested += () =>
+        {
+            // A1426 (B10 S6): the licence window, from Settings > Game.
+            if (_style is { } style)
+            {
+                show(LicensesWindow.Build(LicenseIndex.Folder(ContentLocator.RealContentDirectory()), style));
+            }
+        };
 
         // A3145: the player's name through the AI text check - only with a running world's service; the window shows
         // 'wird geprüft …' or 'later' and hears every verdict, also one of the check at the start.

@@ -115,6 +115,7 @@ public partial class MainMenu : CanvasLayer
             Add("ui.menu.open_shared", OpenShared);
         }
         Add("ui.menu.settings", () => SettingsRequested?.Invoke());
+        Add("ui.menu.licenses", OpenLicenses); // A1426 (B10 S6)
         Add("ui.menu.quit", () => QuitRequested?.Invoke());
         _buttons.GetChild<Button>(1).CallDeferred(Control.MethodName.GrabFocus);
     }
@@ -254,6 +255,15 @@ public partial class MainMenu : CanvasLayer
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         });
         ShowWindow(message);
+    }
+
+    /// <summary>A1426 (B10 S6): opens the licence window over the menu (the texts that ship beside the game).</summary>
+    public void OpenLicenses()
+    {
+        if (_style is not null)
+        {
+            ShowWindow(LicensesWindow.Build(LicenseIndex.Folder(ContentLocator.RealContentDirectory()), _style));
+        }
     }
 
     /// <summary>Opens the list of saved worlds.</summary>
