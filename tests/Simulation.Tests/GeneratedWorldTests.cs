@@ -83,7 +83,11 @@ public sealed class GeneratedWorldTests : IDisposable
         var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 7, new MockDecisionPort(), "de", Preset);
         var map = host.Map!;
         Assert.NotEmpty(map.Occurrences);
-        var place = map.Occurrences[0];
+        // A type the nature keeps growth sums for (fruit, what animals leave behind: content/nature/settings.json types) grows
+        // by its season and its animals, not by the clock (A1380, A2968): the first place of a type that grows by the clock.
+        var bySeason = host.Content.Nature?.Types.Select(t => t.Type).ToHashSet(StringComparer.Ordinal) ?? [];
+        var index = Enumerable.Range(0, map.Occurrences.Count).First(i => !bySeason.Contains(map.Occurrences[i].TypeId));
+        var place = map.Occurrences[index];
         // Regrowth comes from the spawn rules or, for drinking water, from the preset's drink spots.
         var hours = host.Content.WorldGen.Spawns.Spawns.Where(r => r.ObjectType == place.TypeId).Select(r => r.RegrowHours)
             .Concat(host.Content.WorldGen.Presets[Preset].Water.DrinkSpots.Where(d => d.ObjectType == place.TypeId).Select(d => d.RegrowHours))
@@ -92,17 +96,17 @@ public sealed class GeneratedWorldTests : IDisposable
         Assert.True(host.Objects.Remove(place.ObjectId));
 
         host.World.Step();
-        var gone = map.Occurrences[0];
+        var gone = map.Occurrences[index];
         Assert.NotNull(gone.GoneSinceTick);
 
         while (host.World.Tick - gone.GoneSinceTick!.Value < regrowTicks)
         {
-            Assert.Null(map.Occurrences[0].GoneSinceTick is null ? "grew back too early" : null);
+            Assert.Null(map.Occurrences[index].GoneSinceTick is null ? "grew back too early" : null);
             host.World.Step();
         }
 
         host.World.Step();
-        var grown = map.Occurrences[0];
+        var grown = map.Occurrences[index];
         Assert.Null(grown.GoneSinceTick);
         Assert.NotEqual(place.ObjectId, grown.ObjectId);
         Assert.True(host.Objects.TryGet(grown.ObjectId, out var obj));

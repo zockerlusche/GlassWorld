@@ -14,6 +14,19 @@ public sealed class TextGuardTests
 
     public static TheoryData<string, string, string, string?> PrefilterCases => Cases("prefilter");
 
+    /// <summary>
+    /// A1503 (GWTL #53652): a changed thing's id carries a 12-digit hash (ProcessSystem.VariantFor) that read as a phone number;
+    /// the guard reads ids without that mark - and still refuses a harmful word in the id itself.
+    /// </summary>
+    [Fact]
+    public void AVariantIdIsReadWithoutItsHash()
+    {
+        Assert.False(Guard.Check("reed v19335574c49d").Allowed);
+        Assert.True(Guard.CheckId("reed_v19335574c49d").Allowed);
+        Assert.True(Guard.CheckId("dry_grass").Allowed);
+        Assert.False(Guard.CheckId("corpse_v19335574c49d").Allowed);
+    }
+
     public static TheoryData<string, string, string, string?> ModelCases => Cases("model");
 
     [Theory]

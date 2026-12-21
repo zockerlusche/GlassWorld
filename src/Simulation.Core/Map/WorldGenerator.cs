@@ -115,7 +115,7 @@ public static partial class WorldGenerator
         tweaks ??= WorldTweaks.None;
         preset = tweaks.Apply(Shaped(Paired(Sized(preset, gridCells), startPairs), terrainFactor));
         var spawns = Grouped(Rich(content.Spawns, resourceFactor), clusterFactor);
-        var biomes = tweaks.Apply(content.Biomes);
+        var biomes = DryBeach(preset, tweaks.Apply(content.Biomes));
 
         GeneratedIsland? last = null;
         for (var attempt = 1; attempt <= preset.Start.MaxAttempts; attempt++)
@@ -283,7 +283,8 @@ public static partial class WorldGenerator
         var objects = new List<IslandObject>();
         Caves(preset, map, objects, Stream(attemptSeed, "worldgen/caves"));
         DrinkSpots(preset, map, objects, Stream(attemptSeed, "worldgen/drink"));
-        var highWater = HighWaterLineTenths(preset); // A1503: land things only above the highest tide (rules with above_high_water)
+        // A1503: land things only above the highest tide (rules with above_high_water) - from version 6 on, older versions ignore it.
+        int? highWater = preset.GeneratorVersion >= DryBeachVersion ? HighWaterLineTenths(preset) : null;
         Spawn(spawns, catalog, map, objects, Stream(attemptSeed, "worldgen/spawns"), Stream(attemptSeed, "worldgen/outcrops"), Stream(attemptSeed, "worldgen/shallows"), highWater);
         var supply = preset.Start.Supply;
         var feasible = SupplyFeasible(supply, spawns, catalog, map, objects, highWater);
@@ -1334,6 +1335,29 @@ public static partial class WorldGenerator
                 }
             }
         }
+    }
+
+    /// <summary>A1503 (GWTL #53652): the first generator version with the dry beach; older world codes give their old island.</summary>
+    public const int DryBeachVersion = 6;
+
+    /// <summary>
+    /// A1503: from <see cref="DryBeachVersion"/> on, the beach's land rule reaches up to the preset's <c>terrain.dry_beach</c>
+    /// height (a copy of the table); before, or without the data, the table itself.
+    /// </summary>
+    private static BiomeTable DryBeach(WorldPreset preset, BiomeTable biomes)
+    {
+        if (preset.GeneratorVersion < DryBeachVersion || preset.Terrain.DryBeach is not { } dry)
+        {
+            return biomes;
+        }
+
+        var copy = System.Text.Json.JsonSerializer.Deserialize<BiomeTable>(System.Text.Json.JsonSerializer.Serialize(biomes))!;
+        foreach (var rule in copy.Rules.Where(r => r.Water == BiomeRuleWater.None && string.Equals(r.Biome, dry.Biome, StringComparison.Ordinal)))
+        {
+            rule.MaxHeight = Math.Max(rule.MaxHeight, dry.MaxHeight);
+        }
+
+        return copy;
     }
 
     /// <summary>

@@ -49,6 +49,24 @@ class WorldPresetGrid(BaseModel):
     )
 
 
+class WorldPresetDryBeach(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    biome: str = Field(
+        ...,
+        description='The beach biome (content/world/biomes.json).',
+        max_length=64,
+        min_length=1,
+    )
+    max_height: int = Field(
+        ...,
+        description="Highest ground of the beach's land rule, in height units above the sea (as the biome rules' max_height).",
+        ge=0,
+        le=100,
+    )
+
+
 class WorldPresetCoastCliffs(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -766,6 +784,7 @@ class WorldPresetTerrain(BaseModel):
     coast_cliffs: WorldPresetCoastCliffs | None = None
     rock_slopes: WorldPresetRockSlopes | None = None
     rock_faces: WorldPresetRockFaces | None = None
+    dry_beach: WorldPresetDryBeach | None = None
     coast_wobble: WorldPresetCoastWobble
     terraces: WorldPresetTerraces
     rock_bumps: WorldPresetRockBumps

@@ -86,7 +86,7 @@
       "water": "none",
       "max_water_depth": 0,
       "min_height": -100000,
-      "max_height": 5,
+      "max_height": 2,
       "min_moisture_permille": 0,
       "max_moisture_permille": 1000,
       "min_temperature_tenth_c": -500,

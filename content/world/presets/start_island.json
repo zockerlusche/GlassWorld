@@ -62,6 +62,10 @@
       "share_permille": 250,
       "rounds": 48
     },
+    "dry_beach": {
+      "biome": "beach_sea",
+      "max_height": 5
+    },
     "rock_faces": {
       "ledge_max_cells": 3,
       "max_steps": 4,
