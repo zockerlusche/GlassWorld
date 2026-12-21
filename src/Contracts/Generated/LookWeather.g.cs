@@ -61,6 +61,12 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("shadow_scale_m")]
         public double ShadowScaleM { get; set; } = default!;
 
+        /// <summary>
+        /// Texels per cell of the tiling cloud picture (16 cells wide, with mip maps; sky and shadows read it once per pixel, R18). Larger = finer edges, more graphics memory.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("pattern_texels_per_cell")]
+        public int PatternTexelsPerCell { get; set; } = default!;
+
     }
 
     /// <summary>

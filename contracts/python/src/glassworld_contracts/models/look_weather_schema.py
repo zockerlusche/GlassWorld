@@ -54,6 +54,12 @@ class WeatherClouds(BaseModel):
         ge=5.0,
         le=1000.0,
     )
+    pattern_texels_per_cell: int = Field(
+        ...,
+        description='Texels per cell of the tiling cloud picture (16 cells wide, with mip maps; sky and shadows read it once per pixel, R18). Larger = finer edges, more graphics memory.',
+        ge=4,
+        le=64,
+    )
 
 
 class GlowInterval(BaseModel):

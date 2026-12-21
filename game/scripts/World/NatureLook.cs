@@ -26,6 +26,22 @@ namespace GlassWorld.Game.World;
 /// </summary>
 public partial class NatureLook : Node3D
 {
+    // A1505 (R18): the tiling cloud pattern, built once per texel count (the same for every world).
+    private static (int Texels, ImageTexture Texture)? _cloudTexture;
+
+    private static ImageTexture CloudTexture(int texelsPerCell)
+    {
+        if (_cloudTexture is not { } built || built.Texels != texelsPerCell)
+        {
+            var size = CloudPattern.Size(texelsPerCell);
+            var image = Image.CreateFromData(size, size, false, Image.Format.L8, CloudPattern.Build(texelsPerCell));
+            image.GenerateMipmaps();
+            _cloudTexture = built = (texelsPerCell, ImageTexture.CreateFromImage(image));
+        }
+
+        return built.Texture;
+    }
+
     private static readonly string[] TintParameters =
         ["season_tint_0", "season_tint_1", "season_tint_2", "season_tint_3", "season_tint_4", "season_tint_5", "season_tint_6", "season_tint_7"];
 
@@ -128,6 +144,7 @@ public partial class NatureLook : Node3D
         var snow = data.Snow;
         RenderingServer.GlobalShaderParameterSet("nature_snow_shape", new Vector4((float)snow.PatchM, (float)snow.Edge, (float)snow.MinUp, 0));
         RenderingServer.GlobalShaderParameterSet("nature_wind_shape", new Vector4((float)look.Wind.WaveNumber, (float)look.Wind.LeanShare, 0, 0));
+        RenderingServer.GlobalShaderParameterSet("cloud_pattern", CloudTexture(weather.Clouds.PatternTexelsPerCell));
         look.Apply(look.Weather.Shown.Over(look.Epoch.Shown.Over(look.Season.Shown)));
         look.ApplyWind();
         return look;

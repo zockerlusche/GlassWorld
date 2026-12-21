@@ -58,7 +58,8 @@
         "drift_per_wind",
         "drift_max_m_per_s",
         "shadow_strength",
-        "shadow_scale_m"
+        "shadow_scale_m",
+        "pattern_texels_per_cell"
       ],
       "properties": {
         "color": {
@@ -100,6 +101,12 @@
           "type": "number",
           "minimum": 5,
           "maximum": 1000
+        },
+        "pattern_texels_per_cell": {
+          "description": "Texels per cell of the tiling cloud picture (16 cells wide, with mip maps; sky and shadows read it once per pixel, R18). Larger = finer edges, more graphics memory.",
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 64
         }
       }
     },

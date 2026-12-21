@@ -53,7 +53,29 @@ public sealed class CloudDriftTests
 
         Assert.InRange(drift.X, 0, CloudDrift.PeriodCells);
         Assert.InRange(drift.Z, 0, CloudDrift.PeriodCells);
-        Assert.Contains($"const float CLOUD_PERIOD = {CloudDrift.PeriodCells}.0;", Shader("clouds.gdshaderinc"), StringComparison.Ordinal);
+        Assert.Contains($"const float CLOUD_CELLS = {CloudDrift.PeriodCells}.0;", Shader("clouds.gdshaderinc"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ThePatternIsOneTilingPictureWithoutASeam()
+    {
+        var picture = CloudPattern.Build(16);
+        Assert.Equal(256 * 256, picture.Length);
+        Assert.Equal(CloudPattern.Build(16), picture);
+        Assert.Equal(16 * 8, CloudPattern.Size(8));
+        var p = CloudDrift.PeriodCells;
+        foreach (var (u, v) in new[] { (0.3, 0.7), (5.5, 11.25), (15.9, 0.1) })
+        {
+            Assert.Equal(CloudPattern.At(u, v), CloudPattern.At(u + p, v), 9);
+            Assert.Equal(CloudPattern.At(u, v), CloudPattern.At(u, v - p), 9);
+        }
+
+        // Neighbouring texels across the wrap differ no more than neighbours inside: no seam.
+        var size = CloudPattern.Size(16);
+        var across = Enumerable.Range(0, size).Max(y => Math.Abs(picture[(y * size) + size - 1] - picture[y * size]));
+        var inside = Enumerable.Range(0, size).Max(y => Math.Abs(picture[(y * size) + 1] - picture[y * size]));
+        Assert.InRange(across, 0, Math.Max(inside, 1) * 2);
+        Assert.InRange(picture.Average(b => (double)b), 90, 165);
     }
 
     [Fact]

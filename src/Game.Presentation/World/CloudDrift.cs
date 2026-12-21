@@ -10,8 +10,8 @@ namespace GlassWorld.Presentation.World;
 /// </summary>
 public sealed class CloudDrift
 {
-    /// <summary>Cells after which the cloud pattern repeats (<c>CLOUD_PERIOD</c> in <c>clouds.gdshaderinc</c>).</summary>
-    public const int PeriodCells = 256;
+    /// <summary>Cells after which the cloud pattern repeats (the tiling picture of <see cref="CloudPattern"/>).</summary>
+    public const int PeriodCells = 16;
 
     /// <summary>Above this cover the shadows fade out: under a full cover all is grey, there is no edge to cast.</summary>
     public const double FullCoverFadeFrom = 0.75;

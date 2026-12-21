@@ -39,6 +39,10 @@ timers/tooltip_delay_sec=1.0
 
 [shader_globals]
 
+cloud_pattern={
+"type": "sampler2D",
+"value": ""
+}
 cloud_drift={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
