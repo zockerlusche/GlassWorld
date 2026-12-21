@@ -7,7 +7,7 @@
     "softness": 0.3,
     "drift_per_wind": 0.3,
     "drift_max_m_per_s": 2.0,
-    "shadow_strength": 0.25,
+    "shadow_strength": 0.45,
     "shadow_scale_m": 60
   },
   "rain": {
