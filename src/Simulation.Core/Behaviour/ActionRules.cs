@@ -74,7 +74,8 @@ public sealed class ActionRules
     /// <param name="ticksPerHour">Ticks per game hour.</param>
     /// <param name="events">Event kinds for <c>event_effects</c>; null = the kinds are not checked (rules built without the event vocabulary).</param>
     /// <param name="traits">Trait ids an inhabitant has (effects of kind trait, D1086); null = not checked.</param>
-    public static ActionRules Create(IEnumerable<ActionEffects> files, ObjectCatalog catalog, Vocabulary actions, IReadOnlySet<string> needs, IReadOnlySet<string> moods, int ticksPerHour, IReadOnlySet<string>? events = null, IReadOnlySet<string>? traits = null)
+    /// <param name="marks">A3161: mark ids (vocabulary mark) a rule's <c>marks</c> may name; null = the marks are not checked (rules built without the mark vocabulary, like events).</param>
+    public static ActionRules Create(IEnumerable<ActionEffects> files, ObjectCatalog catalog, Vocabulary actions, IReadOnlySet<string> needs, IReadOnlySet<string> moods, int ticksPerHour, IReadOnlySet<string>? events = null, IReadOnlySet<string>? traits = null, IReadOnlySet<string>? marks = null)
     {
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(catalog);
@@ -115,6 +116,9 @@ public sealed class ActionRules
             Require(actions.Entries.First(e => e.Id == rule.Action).Target != VocabularyEntryTarget.Creature, $"effect rule for action '{rule.Action}', which takes an animal as its target");
             Require(rule.RequiresProperty is null || catalog.PropertyVocabulary.Contains(rule.RequiresProperty), $"effect rule uses unknown property '{rule.RequiresProperty}'");
             Require(rule.RequiresAlso is null || (rule.RequiresProperty is not null && catalog.PropertyVocabulary.Contains(rule.RequiresAlso)), $"effect rule for '{rule.Action}': requires_also '{rule.RequiresAlso}' needs a requires_property and a known property");
+            // A3161: a mark is of the mark vocabulary (never a property of the type), left on a thing - so the action takes an object.
+            Require(rule.Marks is null || (marks?.Contains(rule.Marks) != false && actions.Entries.First(e => e.Id == rule.Action).Target == VocabularyEntryTarget.Object),
+                $"effect rule for '{rule.Action}': marks '{rule.Marks}' needs a known mark (vocabulary mark) and an action with an object target");
             foreach (var effect in rule.Effects)
             {
                 Require(Known(effect), $"effect on unknown {effect.Kind} '{effect.Id}'");

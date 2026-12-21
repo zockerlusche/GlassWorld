@@ -1,0 +1,14 @@
+{
+  "contract_version": "0.2",
+  "kind": "mark",
+  "entries": [
+    {
+      "id": "carved",
+      "description": "A3161 (B9 R28): something was carved into this one thing - a mark beside the thing's type, never a property of the type."
+    },
+    {
+      "id": "painted",
+      "description": "A3161 (B9 R28): something was painted on this one thing - a mark beside the thing's type, never a property of the type."
+    }
+  ]
+}

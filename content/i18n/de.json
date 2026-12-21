@@ -1779,6 +1779,14 @@
       "text": "Salzig"
     },
     {
+      "key": "vocab.mark.carved",
+      "text": "Geschnitzt"
+    },
+    {
+      "key": "vocab.mark.painted",
+      "text": "Bemalt"
+    },
+    {
       "key": "vocab.property.scratchable",
       "text": "Ritzbar"
     },
@@ -5065,6 +5073,10 @@
     {
       "key": "vocab.event.child_expected",
       "text": "Ein Kind wird erwartet"
+    },
+    {
+      "key": "vocab.event.marked",
+      "text": "Gezeichnet"
     },
     {
       "key": "vocab.event.named",

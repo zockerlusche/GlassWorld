@@ -222,6 +222,9 @@ public sealed record SaveState(
     /// <summary>A1576: things worn by use (null = none, older saves).</summary>
     public IReadOnlyList<Objects.UsedThing>? Used { get; init; }
 
+    /// <summary>A3161: the marks on things (null = none, older saves).</summary>
+    public IReadOnlyList<Objects.SavedMark>? Marks { get; init; }
+
     /// <summary>A1816: the body stores that are not full (stamina, health); null = all full or the switch off.</summary>
     public IReadOnlyList<Inhabitants.StoredBody>? Stores { get; init; }
 
@@ -366,6 +369,7 @@ public static class StateCodec
             Voyages = host.Crossing is { HasState: true } crossing ? crossing.Capture() : null,
             Settlements = host.Settlements is { HasState: true } settled ? settled.Capture() : null,
             Used = host.Durability?.CaptureUses() is { Count: > 0 } used ? used : null,
+            Marks = host.ThingMarks is { HasState: true } marks ? marks.Capture() : null,
             Wet = host.Body is { HasState: true } body ? body.Capture() : null,
             Activities = host.Activities is { HasState: true } activities ? activities.Capture() : null,
             Census = host.Census is { Days.Count: > 0 } census ? census.Capture() : null,
@@ -596,6 +600,7 @@ public static class StateCodec
         host.Animals?.Restore(state.Animals);
         host.Creatures?.Restore(state.Creatures);
         host.Durability?.Restore(state.Placed, state.Tick, state.Used);
+        host.ThingMarks?.Restore(state.Marks); // A3161
         host.Digging?.Restore(state.Dug);
         host.Crossing?.Restore(state.Voyages);
         host.Settlements?.Restore(state.Settlements);

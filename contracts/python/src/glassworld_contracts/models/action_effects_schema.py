@@ -232,6 +232,12 @@ class EffectRule(BaseModel):
         description='B2668: a second true property the target must have as well (e.g. crafted: only made things); omitted or null = none.',
     )
     consumes_target: bool
+    marks: str | None = Field(
+        None,
+        description="A3161 (B9 R28): the mark (mark vocabulary, e.g. carved - not a property of the type) the finished action leaves on its target thing - a small state beside the thing's type, the event marked; omitted = none.",
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
     effects: list[Effect] = Field(..., max_length=16)
 
 

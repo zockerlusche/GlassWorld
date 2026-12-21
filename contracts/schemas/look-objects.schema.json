@@ -52,6 +52,10 @@
       "description": "A1684/D1114: when the player is taken to a thing (log line, hint), a calm ring on the ground marks it and fades. Omitted = no ring.",
       "$ref": "#/$defs/LookFocus"
     },
+    "grave_stones": {
+      "description": "A1394 part 6a (B9 R28, A3160): the stones inhabitants set at a grave - the core only counts them (WorldSnapshot.Remains Stones, no stone thing); they are drawn in a ring around the grave in the look of a stone visual. Omitted: none drawn.",
+      "$ref": "#/$defs/LookGraveStones"
+    },
     "gift_fall": {
       "description": "A3114 (B2502, TH145): a gift the player lays in the world sinks gently from the sky to its place - the core has it there at once, only the picture comes down. Calm (B2472): slowing to rest, no bounce, no dust, no sound. With 'reduce motion' on, or omitted, the gift simply appears.",
       "$ref": "#/$defs/LookGiftFall"
@@ -98,6 +102,17 @@
     }
   },
   "$defs": {
+    "LookGraveStones": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["visual", "size_m", "ring_m", "most"],
+      "properties": {
+        "visual": { "description": "The object visual whose shape and colours a stone has (one of 'visuals').", "type": "string", "minLength": 1, "maxLength": 64 },
+        "size_m": { "description": "Size of one stone (scale of the visual's shape).", "type": "number", "exclusiveMinimum": 0, "maximum": 2 },
+        "ring_m": { "description": "Distance of the stones from the grave's middle.", "type": "number", "exclusiveMinimum": 0, "maximum": 5 },
+        "most": { "description": "Places in the ring; more stones than that are not drawn (the core may count on).", "type": "integer", "minimum": 1, "maximum": 64 }
+      }
+    },
     "LookGiftFall": {
       "type": "object",
       "additionalProperties": false,

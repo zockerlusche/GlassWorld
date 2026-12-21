@@ -34,6 +34,8 @@ public partial class WorldPresenter
     private LookWorld? _look;
     private IslandView? _islandView;
     private ObjectsView? _objectsView;
+    private LookGraveStones? _graveLook; // A1394 part 6a
+    private readonly Dictionary<string, (Node3D Node, int Shown)> _graveStones = new(StringComparer.Ordinal);
 
     // The inventions drawn from their building plans (A1375): built things and building sites.
     private Build.InventionsView? _inventionsView;
@@ -664,6 +666,7 @@ public partial class WorldPresenter
 
         // The default quality level (B2-7 R30; which level a hardware tier uses is decided in B7).
         var quality = _quality = ReadQuality(content);
+        _graveLook = objectLooks.GraveStones;
         _objectsView = ObjectsView.Create(objectLooks, palette, _ground, otherDecor, _nature.Season.Slots, TerrainMesher.StreamSources(ground, terrain), quality.HullOutline);
         _objectsView.Looks.RootOf = typeId => _host?.Processes?.RootOf(typeId);
         _objectsView.Looks.Floats = Floats;
@@ -842,6 +845,7 @@ public partial class WorldPresenter
         _birthsSeen = -1;
         _departed.Clear();
         _restLights.Clear();
+        _graveStones.Clear();
         _focusRing = null;
         _grassView = null;
         _faunaView = null;
@@ -1153,6 +1157,7 @@ public partial class WorldPresenter
         SeeShelterStays(snapshot);
         LetDepartedGo();
         ShowRestLights(snapshot);
+        ShowGraveStones(snapshot);
         foreach (var inhabitant in snapshot.Inhabitants)
         {
             if (_islandFigures.TryGetValue(inhabitant.Id, out var figure))
@@ -1318,6 +1323,53 @@ public partial class WorldPresenter
             Tint(light.Material, look.Color, share * look.Strength);
         }
     }
+
+    /// <summary>
+    /// A1394 part 6a (B9 R28, A3160): the stones set at a grave, drawn from the core's count (no stone thing) in a ring
+    /// around the grave in the look of the data's stone visual; rebuilt only when the count changes, gone with the grave.
+    /// </summary>
+    private void ShowGraveStones(Simulation.View.WorldSnapshot snapshot)
+    {
+        if (_graveLook is not { } look || _objectsView?.LayerOf(look.Visual) is not { } layer)
+        {
+            return;
+        }
+
+        var marked = snapshot.Remains.Where(r => r.Stones > 0).ToDictionary(r => r.Thing, StringComparer.Ordinal);
+        foreach (var (thing, shown) in _graveStones.Where(g => !marked.TryGetValue(g.Key, out var r) || Math.Min(r.Stones, look.Most) != g.Value.Shown).ToList())
+        {
+            _graveStones.Remove(thing);
+            if (IsInstanceValid(shown.Node))
+            {
+                shown.Node.QueueFree();
+            }
+        }
+
+        foreach (var (thing, remains) in marked)
+        {
+            if (_graveStones.ContainsKey(thing) || snapshot.Objects.FirstOrDefault(o => o.Id == thing) is not { } grave)
+            {
+                continue;
+            }
+
+            var node = new Node3D { Name = $"GraveStones_{thing}" };
+            foreach (var stone in GraveStones.Places(remains.Stones, look.Most, look.RingM, grave.Position.X, grave.Position.Z))
+            {
+                node.AddChild(new MeshInstance3D
+                {
+                    Mesh = layer.Mesh,
+                    MaterialOverride = layer.Material,
+                    Transform = new Transform3D(Basis.FromEuler(new Vector3(0, (float)stone.Yaw, 0)).Scaled(Vector3.One * (float)look.SizeM), new Vector3((float)stone.X, GroundHeight(stone.X, stone.Z), (float)stone.Z)),
+                });
+            }
+
+            AddChild(node);
+            _graveStones[thing] = (node, Math.Min(remains.Stones, look.Most));
+        }
+    }
+
+    /// <summary>A1394 part 6a check runs: how many stones are drawn at a grave.</summary>
+    internal int GraveStonesShown(string thing) => _graveStones.TryGetValue(thing, out var g) ? g.Shown : 0;
 
     /// <summary>A1394 part 4: each frame, the light of one who died fades out over the data's seconds, then it goes.</summary>
     private void FadeRestLights()

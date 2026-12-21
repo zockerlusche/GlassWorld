@@ -50,7 +50,8 @@
         "felt",
         "life_stage",
         "animal_state",
-        "body_part"
+        "body_part",
+        "mark"
       ]
     },
     "entries": {
