@@ -134,19 +134,26 @@ public sealed record TerrainLook(
     public IReadOnlyList<IReadOnlyList<GroundPatch>> Patches { get; init; } = [];
 
     /// <summary>
+    /// A1544: how strongly this detail level draws the ground patches (0..1, 1 = as the data says). A far level draws them
+    /// weaker or not at all: a patch of a few cells is no detail a merged block of four cells can carry, and its colour would
+    /// keep the block from merging (<see cref="TerrainLevel"/>).
+    /// </summary>
+    public float PatchShare { get; init; } = 1f;
+
+    /// <summary>
     /// The ground colour of a land cell of <paramref name="biome"/> at the grid corner (gx, gz) with its patches (A1544): each patch
     /// leans the colour towards its own where its noise lies above the threshold. Deterministic, the same at every detail level.
     /// </summary>
     public Rgb Patched(Rgb color, int biome, double gx, double gz)
     {
-        if (biome < 0 || biome >= Patches.Count)
+        if (biome < 0 || biome >= Patches.Count || PatchShare <= 0)
         {
             return color;
         }
 
         foreach (var patch in Patches[biome])
         {
-            if (patch.Weight(gx, gz) is var w and > 0)
+            if (patch.Weight(gx, gz) * PatchShare is var w and > 0)
             {
                 color = color.Lerp(patch.Color, w);
             }

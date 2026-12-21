@@ -372,6 +372,13 @@ public sealed class TerrainLevelTests
                 if (map.Contains(x, z))
                 {
                     var c = look.BiomeColors[map.Cell(x, z).Biome];
+
+                    // Ground patches (A1544), as this level draws them.
+                    if (map.Cell(x, z).Water == WaterKind.None)
+                    {
+                        c = look.Patched(c, map.Cell(x, z).Biome, gx, gz);
+                    }
+
                     if (look.Rock is { } rock && look.CliffBiomes![map.Cell(x, z).Biome])
                     {
                         // Rock brightness patches (TL #19984), as the mesher draws them.
