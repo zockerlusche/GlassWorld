@@ -260,6 +260,17 @@ public sealed class SimulationHost
                     .GroupBy(r => r.ObjectType, StringComparer.Ordinal)
                     .ToDictionary(g => g.Key, g => (WorldGenContent.PlantsOf(g.First().GrowsOn!, content.Objects), g.First().GrowsOn!.WithinCells), StringComparer.Ordinal),
 
+                // A3184: every plant a thing grows on (all its rules, by reach), so a thing whose plant is gone leaves its place.
+                PlantRules = content.WorldGen.Spawns.Spawns
+                    .Where(r => r.GrowsOn is not null)
+                    .GroupBy(r => r.ObjectType, StringComparer.Ordinal)
+                    .ToDictionary(
+                        g => g.Key,
+                        g => (IReadOnlyList<(IReadOnlySet<string>, int)>)[.. g.GroupBy(r => r.GrowsOn!.WithinCells)
+                            .OrderBy(w => w.Key)
+                            .Select(w => ((IReadOnlySet<string>)w.SelectMany(r => WorldGenContent.PlantsOf(r.GrowsOn!, content.Objects)).ToHashSet(StringComparer.Ordinal), w.Key))],
+                        StringComparer.Ordinal),
+
                 // D1105 H2: what hangs in a crown, from the spawn data and the plant's height.
                 // A1380 N2: overuse of field cells (nature data).
                 Overuse = content.Nature?.Overuse,
