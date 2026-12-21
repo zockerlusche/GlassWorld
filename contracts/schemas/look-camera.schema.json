@@ -149,6 +149,18 @@
       "minimum": 50,
       "maximum": 5000
     },
+    "flat_below_deg": {
+      "description": "A1499 (B2604): below this pitch the eye no longer orbits the target at its distance but comes down towards eye height over the ground (eye_clearance_m), reaching it at the flattest pitch - one lies down and looks up at the sky. Without it (or eye_clearance_m) the eye orbits as before.",
+      "type": "number",
+      "minimum": -30,
+      "maximum": 89
+    },
+    "eye_clearance_m": {
+      "description": "A1499 (B2604): the eye stays at least this high over the ground under it (the ground height given to the camera, which is never below the water level) - never in the ground, never under water.",
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 10
+    },
     "near_m": {
       "description": "Near clipping distance of the camera.",
       "type": "number",
@@ -202,9 +214,9 @@
       ],
       "properties": {
         "min": {
-          "description": "Flattest pitch.",
+          "description": "Flattest pitch; below 0 the view looks upwards (A1499, B2604: the sky).",
           "type": "number",
-          "minimum": 5,
+          "minimum": -30,
           "maximum": 89
         },
         "max": {

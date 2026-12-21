@@ -113,7 +113,12 @@ public sealed class CameraModel
     /// <summary>Whether a key move or turn is still running (speeding up, at speed or gliding out).</summary>
     public bool KeyMoving => _moveRight != 0 || _moveForward != 0 || _turn != 0;
 
-    /// <summary>Eye position for the current state.</summary>
+    /// <summary>
+    /// Eye position for the current state: on the orbit around the target; A1499 (B2604): below <c>flat_below_deg</c> it comes
+    /// down smoothly towards eye height over the ground under it (<c>eye_clearance_m</c>), reached at the flattest pitch, and it
+    /// is never lower than that (never in the ground, never under water: the ground height given is never below the water).
+    /// Continuous over the whole pitch range - no jump at the threshold.
+    /// </summary>
     public Point3 Eye
     {
         get
@@ -121,7 +126,36 @@ public sealed class CameraModel
             var pitch = _pitch * Math.PI / 180;
             var yaw = _yaw * Math.PI / 180;
             var flat = _distance * Math.Cos(pitch);
-            return new Point3(_targetX + (flat * Math.Sin(yaw)), _height + (_distance * Math.Sin(pitch)), _targetZ + (flat * Math.Cos(yaw)));
+            var x = _targetX + (flat * Math.Sin(yaw));
+            var z = _targetZ + (flat * Math.Cos(yaw));
+            var y = _height + (_distance * Math.Sin(pitch));
+            if (_data.EyeClearanceM is not { } clearance)
+            {
+                return new Point3(x, y, z);
+            }
+
+            var floor = _ground(x, z) + clearance;
+            if (_data.FlatBelowDeg is { } below && _pitch < below && below > _data.PitchRangeDeg.Min)
+            {
+                var s = Math.Clamp((below - _pitch) / (below - _data.PitchRangeDeg.Min), 0, 1);
+                y += (floor - y) * s * s * (3 - (2 * s));
+            }
+
+            return new Point3(x, Math.Max(y, floor), z);
+        }
+    }
+
+    /// <summary>
+    /// The view direction (length 1) for the current yaw and pitch: towards the target on the orbit; A1499: when the eye has come
+    /// down to eye height it keeps looking along the pitch - upwards at a negative pitch, at the sky.
+    /// </summary>
+    public Point3 Forward
+    {
+        get
+        {
+            var pitch = _pitch * Math.PI / 180;
+            var yaw = _yaw * Math.PI / 180;
+            return new Point3(-Math.Cos(pitch) * Math.Sin(yaw), -Math.Sin(pitch), -Math.Cos(pitch) * Math.Cos(yaw));
         }
     }
 
@@ -292,7 +326,7 @@ public sealed class CameraModel
     public (Point3 Origin, Point3 Direction) Ray(double ndcX, double ndcY, double aspect)
     {
         var eye = Eye;
-        var forward = Normal(_targetX - eye.X, _height - eye.Y, _targetZ - eye.Z);
+        var forward = Forward;
 
         // Right = forward x up, up' = right x forward (as a look-at with the world up).
         var right = Normal(-forward.Z, 0, forward.X);

@@ -209,7 +209,9 @@ public sealed class CameraModelTests
         camera.Drag(0, -100000);
         Settle(camera);
         Assert.Equal(data.PitchRangeDeg.Min, camera.Pitch, 3);
-        Assert.Equal(camera.TargetHeight + (camera.Distance * Math.Sin(data.PitchRangeDeg.Min * Math.PI / 180)), camera.Eye.Y, 6);
+
+        // A1499: at the flattest pitch the eye lies at eye height over the ground (flat at 0 here).
+        Assert.Equal(data.EyeClearanceM!.Value, camera.Eye.Y, 6);
 
         // The range goes from flat to (nearly) top-down; the start view lies inside it.
         Assert.InRange(data.PitchDeg, data.PitchRangeDeg.Min, data.PitchRangeDeg.Max);
@@ -486,5 +488,74 @@ public sealed class CameraModelTests
         Assert.Equal(near * 4, far, 6);
         Assert.Equal(20 * Math.Tan(camera.FovDeg * Math.PI / 360) * 16 / 9, near, 6);
         Assert.Equal(camera.SeenRadiusM(1), camera.SeenRadiusM(0.5), 6);
+    }
+
+    [Fact]
+    public void TheCameraTiltsUpToTheSkyAndTheEyeStaysAboveGroundAndWater()
+    {
+        // A1499 (B2604, GWTL #53291): flat enough to see the sky - at the flattest pitch the middle of the picture looks upwards.
+        var data = Data();
+        Assert.True(data.PitchRangeDeg.Min < 0, "the flattest pitch looks upwards");
+        Assert.NotNull(data.FlatBelowDeg);
+        Assert.NotNull(data.EyeClearanceM);
+
+        // A hilly ground with a sea at 2 m: the camera is given max(ground, water), as the island gives it.
+        const double Sea = 2.0;
+        double Ground(double x, double z) => Math.Max(Sea, 6 * Math.Sin(x / 9) * Math.Cos(z / 13));
+        foreach (var distance in new[] { data.DistanceM.Min, data.DistanceM.Start, data.DistanceM.Max })
+        {
+            var camera = new CameraModel(data, 0, 0, 192, 192, Ground);
+            camera.Set(70, 110, 35, distance, data.PitchRangeDeg.Max);
+            Point3? last = null;
+            for (var pitch = data.PitchRangeDeg.Max; pitch >= data.PitchRangeDeg.Min; pitch -= 0.05)
+            {
+                camera.Set(70, 110, 35, distance, pitch);
+                var eye = camera.Eye;
+                Assert.True(eye.Y >= Ground(eye.X, eye.Z) + data.EyeClearanceM!.Value - 1e-9, $"eye in the ground or under water at pitch {pitch:0.00}, distance {distance}");
+
+                // Continuous over the whole range: a twentieth of a degree moves the eye a little, never a jump (no step at the threshold).
+                if (last is { } before)
+                {
+                    var step = Math.Sqrt(Math.Pow(eye.X - before.X, 2) + Math.Pow(eye.Y - before.Y, 2) + Math.Pow(eye.Z - before.Z, 2));
+                    Assert.True(step < (distance * 0.05 * Math.PI / 180) + 0.5, $"the eye jumps by {step:0.000} m at pitch {pitch:0.00}, distance {distance}");
+                }
+
+                last = eye;
+            }
+
+            camera.Set(70, 110, 35, distance, data.PitchRangeDeg.Min);
+            Assert.True(camera.Forward.Y > 0, "at the flattest pitch the view goes up");
+            Assert.True(camera.Ray(0, 0, 16 / 9d).Direction.Y > 0, "the middle of the picture shows the sky");
+            Assert.Null(camera.GroundAt(0, 0, 16 / 9d));
+            Assert.Equal(Ground(camera.Eye.X, camera.Eye.Z) + data.EyeClearanceM!.Value, camera.Eye.Y, 6);
+        }
+    }
+
+    [Fact]
+    public void AboveTheThresholdTheEyeOrbitsAsBeforeAndTheViewGoesToTheTarget()
+    {
+        var data = Data();
+        var camera = new CameraModel(data, 0, 0, 192, 192);
+        camera.Set(96, 96, 0, data.DistanceM.Start, data.PitchDeg);
+        var eye = camera.Eye;
+        Assert.Equal(camera.TargetHeight + (camera.Distance * Math.Sin(data.PitchDeg * Math.PI / 180)), eye.Y, 6);
+        var (x, z) = camera.Target;
+        var length = Math.Sqrt(Math.Pow(x - eye.X, 2) + Math.Pow(camera.TargetHeight - eye.Y, 2) + Math.Pow(z - eye.Z, 2));
+        Assert.Equal((x - eye.X) / length, camera.Forward.X, 6);
+        Assert.Equal((camera.TargetHeight - eye.Y) / length, camera.Forward.Y, 6);
+        Assert.Equal((z - eye.Z) / length, camera.Forward.Z, 6);
+    }
+
+    [Fact]
+    public void TurnedRoundTiltingAlsoReachesTheSky()
+    {
+        // The tilt setting (A1749) turns the drag round before the camera sees it: dragging the other way reaches the sky.
+        var data = Data();
+        var camera = new CameraModel(data, 0, 0, 192, 192);
+        var (dx, dy) = new GlassWorld.Presentation.Ui.MouseAxes(TurnY: true).Turn(0, 100000);
+        camera.Drag(dx, dy);
+        Settle(camera);
+        Assert.Equal(data.PitchRangeDeg.Min, camera.Pitch, 3);
+        Assert.True(camera.Forward.Y > 0);
     }
 }

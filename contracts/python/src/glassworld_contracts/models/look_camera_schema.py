@@ -27,7 +27,12 @@ class PitchRange(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    min: float = Field(..., description='Flattest pitch.', ge=5.0, le=89.0)
+    min: float = Field(
+        ...,
+        description='Flattest pitch; below 0 the view looks upwards (A1499, B2604: the sky).',
+        ge=-30.0,
+        le=89.0,
+    )
     max: float = Field(
         ..., description='Steepest pitch (89 is top-down).', ge=5.0, le=89.0
     )
@@ -131,6 +136,18 @@ class LookCamera(BaseModel):
         description='A press that moved (within click_max_px) and is held longer than this (milliseconds) is no click; a press that never moved is always a click.',
         ge=50.0,
         le=5000.0,
+    )
+    flat_below_deg: float | None = Field(
+        None,
+        description='A1499 (B2604): below this pitch the eye no longer orbits the target at its distance but comes down towards eye height over the ground (eye_clearance_m), reaching it at the flattest pitch - one lies down and looks up at the sky. Without it (or eye_clearance_m) the eye orbits as before.',
+        ge=-30.0,
+        le=89.0,
+    )
+    eye_clearance_m: float | None = Field(
+        None,
+        description='A1499 (B2604): the eye stays at least this high over the ground under it (the ground height given to the camera, which is never below the water level) - never in the ground, never under water.',
+        ge=0.1,
+        le=10.0,
     )
     near_m: float = Field(
         ..., description='Near clipping distance of the camera.', ge=0.01, le=10.0
