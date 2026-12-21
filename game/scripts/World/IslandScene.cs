@@ -380,6 +380,20 @@ public partial class IslandScene : Node3D
                 }
             }
 
+            if (figure is null && next.Point.ObjectType is { } type)
+            {
+                // A1524: a close view of a thing - the one of its type nearest the target, wherever the world put it.
+                var cellM = _width / _island!.Map.WidthCells;
+                if (ShotTarget.Nearest(_host.Objects.All, type, tx / cellM, tz / cellM) is not { } thing)
+                {
+                    GD.Print($"ISLAND_SHOT_SKIP point={next.Point.Id} no {type} in this world");
+                    _current = null;
+                    return;
+                }
+
+                (tx, tz) = (thing.X * cellM, thing.Z * cellM);
+            }
+
             SetView(next.Point, tx, tz, yawDeg);
             _rig.Model.FovOverride = next.Point.FovDeg;
             if (figure is not null)
