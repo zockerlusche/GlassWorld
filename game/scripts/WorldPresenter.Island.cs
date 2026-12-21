@@ -463,7 +463,7 @@ public partial class WorldPresenter
 
         _observer.PlayerTookCamera(_clock);
         _rig.Model.StopFollowing();
-        _rig.Model.Set(x, z, yawDeg, distanceM, pitchDeg);
+        _rig.Model.SetClose(x, z, yawDeg, distanceM, pitchDeg); // A19: a close picture may come nearer than the player
         _rig.Apply();
         return true;
     }
@@ -1472,6 +1472,15 @@ public partial class WorldPresenter
 
     /// <summary>A1394 part 4 check runs: how long the light of one who died takes to fade out (null: no light in the data).</summary>
     internal double? RestLightFadeS => _figuresLook?.RestLight?.FadeOutS;
+
+    /// <summary>Check runs only (A1394 A19): the light a picture was taken in - sun and ambient energy, the cloud shadow's strength.</summary>
+    internal string LightForShots()
+    {
+        var shadow = RenderingServer.GlobalShaderParameterGet("cloud_shadow").AsVector4();
+        return _daylight is { } d
+            ? System.FormattableString.Invariant($"sun={d.Sun.LightEnergy:0.00} ambient={d.Environment.AmbientLightEnergy:0.00} cloud_shadow={shadow.X:0.00}")
+            : System.FormattableString.Invariant($"sun=none cloud_shadow={shadow.X:0.00}");
+    }
 
     /// <summary>A1394 part 4 check runs: the light under one (its share now, 0: none) and whether one who died is still drawn lying.</summary>
     internal (double Light, bool Departed) RestLook(string id) =>

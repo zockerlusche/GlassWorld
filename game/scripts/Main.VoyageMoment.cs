@@ -17,6 +17,18 @@ public partial class Main
     /// set up as the crossing tests do, the core decides the rest (where to, turning back). Pictures while it is on the water,
     /// the camera following it; the log shows the voyage's lines.
     /// </summary>
+    /// <summary>
+    /// The craft of the crossing picture is a type of this check run only: registered here, and again after a moment starts
+    /// the world anew from a save game that holds it (L11467: the loaded world did not know it, a step failed, the world stood).
+    /// </summary>
+    private static void RegisterMomentCraft(SimulationHost host)
+    {
+        if (host.Content.Crossing is { } data && !host.Types.Contains(VoyageCraft))
+        {
+            host.Types.Register(VoyageCraft, [.. data.CraftProperties, "crafted", "portable"]);
+        }
+    }
+
     private async Task<int> VoyageMomentAsync(SimulationHost host, MomentShot moment)
     {
         if (host.Crossing is not { } crossing || host.Content.Crossing is not { } data || host.Map is not { } map || host.WeatherSystem is not { } weather)
@@ -33,10 +45,7 @@ public partial class Main
         }
 
         var (who, at) = place;
-        if (!host.Types.Contains(VoyageCraft))
-        {
-            host.Types.Register(VoyageCraft, [.. data.CraftProperties, "crafted", "portable"]);
-        }
+        RegisterMomentCraft(host);
 
         if (moment.LookAs is { } look)
         {

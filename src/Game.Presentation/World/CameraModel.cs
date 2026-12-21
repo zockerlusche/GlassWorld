@@ -297,6 +297,19 @@ public sealed class CameraModel
         _height = _ground(_targetX, _targetZ);
     }
 
+    /// <summary>The closest a check run's picture may come (<see cref="SetClose"/>): a hand's breadth above a small thing.</summary>
+    public const double CloseMinM = 1.0;
+
+    /// <summary>
+    /// Check runs only (A1394 A19, GWTL #53633): as <see cref="Set"/>, but the distance may go below the player's nearest
+    /// (down to <see cref="CloseMinM"/>) - a close picture of a small thing, a grave's stones, a carved mark.
+    /// </summary>
+    public void SetClose(double targetX, double targetZ, double yawDeg, double distance, double pitchDeg)
+    {
+        Set(targetX, targetZ, yawDeg, distance, pitchDeg);
+        _distance = _wantDistance = Math.Clamp(distance, CloseMinM, _data.DistanceM.Max);
+    }
+
     /// <summary>Eases towards the goals; <paramref name="seconds"/> is the real frame time.</summary>
     public void Update(double seconds)
     {

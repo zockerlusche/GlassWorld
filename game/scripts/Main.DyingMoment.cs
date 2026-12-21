@@ -47,9 +47,17 @@ public partial class Main
         Simulation.Data.SaveGameStore.Save(path, state with { Inhabitants = inhabitants });
         // L11243: a presenter shows one world - the world is closed and started anew from that save game, as the menu does.
         CloseWorld();
+        // A19 (lime night, GWTL #53633): the old world leaves the tree at the end of the frame and puts the scene's light back
+        // then - started in the same frame, the new world's night would be lit by the menu's sun and sky. One frame first.
+        await Frames(1);
         StartWorld(presenter => presenter.Load(_contentDirectory, path, new Simulation.Decisions.MockDecisionPort()), null);
         _screen!.Visible = false;
         host = _world!.Host!;
+        if (host.Objects.All.Any(o => o.TypeId == VoyageCraft))
+        {
+            RegisterMomentCraft(host);
+        }
+
         await Frames(30);
 
         // Its fading is dated so that the days the core counts end within the hour (asleep - the age way, A3159).

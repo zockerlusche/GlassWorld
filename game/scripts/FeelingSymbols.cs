@@ -107,6 +107,10 @@ public partial class FeelingSymbols : Node3D
     /// <summary>Whether the inhabitant's figure lies asleep now.</summary>
     private bool Lying(string inhabitantId) => _figures?.GetNodeOrNull(inhabitantId) is GlassWorld.Game.World.FigureView { Lying: true };
 
+    /// <summary>Check runs only (A1394 A19): the symbols drawn now as symbol@inhabitant, sorted - for a picture's log line.</summary>
+    public string ShownForShots() =>
+        _sprites.Count == 0 ? "none" : string.Join(',', _sprites.Keys.Select(v => $"{v.Symbol}@{v.InhabitantId}").Order(StringComparer.Ordinal));
+
     /// <summary>Screenshot run only: every symbol of the data above the inhabitants in turn, still in place.</summary>
     public void ShowAllForShots()
     {

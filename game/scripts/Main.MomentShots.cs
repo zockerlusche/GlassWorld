@@ -56,6 +56,8 @@ public partial class Main
             GD.Print($"MOMENT_SHOTS_START moments={data.Moments.Count} world={_world.Mode}");
             foreach (var moment in data.Moments)
             {
+                // An earlier moment (dying) may have started the world anew: the hour is waited for on the running world.
+                host = _world.Host ?? host;
                 var started = Time.GetTicksMsec();
                 bool Late() => (Time.GetTicksMsec() - started) / 1000.0 > (moment.WithinS ?? 300);
                 while (moment.Hour is { } hour && host.World.Calendar.At(host.World.Tick).Hour != hour && !Late())
@@ -79,6 +81,8 @@ public partial class Main
                     MomentShotSubject.Dying => await DyingMomentAsync(host, moment, fast, Late),
                     MomentShotSubject.Grave => await GraveMomentAsync(host, moment),
                     MomentShotSubject.Marks => await MarksMomentAsync(host, moment),
+                    MomentShotSubject.Courtship => await CourtshipMomentAsync(host, moment, Late),
+                    MomentShotSubject.Mourning => await MourningMomentAsync(host, moment, fast, Late),
                     _ => await LyingMomentAsync(host, moment, fast, Late),
                 };
                 if (taken == 0)
@@ -108,7 +112,7 @@ public partial class Main
         var size = GetWindow().Size;
         var file = $"{size.X}x{size.Y}_{moment.Id}{(index > 0 ? $"_{index:00}" : string.Empty)}_{what}.png";
         var taken = Shot(file);
-        GD.Print($"MOMENT_SHOT {moment.Id} {log} hour={_world!.Host!.World.Calendar.At(_world.Host.World.Tick).Hour} file={file} ok={taken}");
+        GD.Print($"MOMENT_SHOT {moment.Id} {log} hour={_world!.Host!.World.Calendar.At(_world.Host.World.Tick).Hour} {_world.LightForShots()} file={file} ok={taken}");
         return taken ? 1 : 0;
     }
 
@@ -438,6 +442,14 @@ public partial class Main
         family.Restore(state with { Births = [.. state.Births ?? [], new Simulation.Family.SavedBirth(child.Id, parent.Id, parent.Id, host.World.Tick, cradle.Id)] });
         _world!.Speed = 1;
         await WaitRealAsync(moment.WaitS ?? 3);
+        // The birth entry above is a birth to the presentation too: its soft night (A1394 part 5) dimmed the first picture
+        // (GWTL #53633, sun 0.14 at 11 o'clock) - the picture waits until the light is back (at most a minute).
+        var since = Time.GetTicksMsec();
+        while (_world.BirthLook.Night > 0 && Time.GetTicksMsec() - since < 60_000)
+        {
+            await Frames(1);
+        }
+
         Aim(at.X, at.Z, moment);
         await WaitRealAsync(1);
         string Where() => host.Snapshot().Inhabitants.FirstOrDefault(i => i.Id == child.Id) is { } c

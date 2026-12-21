@@ -109,6 +109,15 @@
       "hour": 11
     },
     {
+      "id": "courtship",
+      "subject": "courtship",
+      "distance_m": 11,
+      "pitch_deg": 30,
+      "yaw_deg": 0,
+      "wait_s": 3,
+      "hour": 10
+    },
+    {
       "id": "birth",
       "subject": "birth",
       "distance_m": 7,
@@ -130,20 +139,29 @@
     {
       "id": "grave",
       "subject": "grave",
-      "distance_m": 4.5,
-      "pitch_deg": 40,
+      "distance_m": 2.4,
+      "pitch_deg": 50,
       "yaw_deg": 0,
       "wait_s": 3,
-      "hour": 1
+      "hour": 11
+    },
+    {
+      "id": "mourning",
+      "subject": "mourning",
+      "distance_m": 5,
+      "pitch_deg": 30,
+      "yaw_deg": 0,
+      "wait_s": 3,
+      "hour": 16
     },
     {
       "id": "marks",
       "subject": "marks",
-      "distance_m": 3.5,
+      "distance_m": 6,
       "pitch_deg": 45,
       "yaw_deg": 0,
       "wait_s": 3,
-      "hour": 2
+      "hour": 12
     }
   ]
 }
