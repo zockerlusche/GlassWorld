@@ -19,7 +19,8 @@ namespace GlassWorld.Game.World;
 /// cloud cover over unseen land, R25);
 /// <c>--follow=POINT</c> follows the inhabitant of a shot point with its yaw and distance while the world runs
 /// (with Godot's <c>--write-movie</c> and <c>--fixed-fps</c> a repeatable clip); <c>--speed=F</c> is the time
-/// factor, <c>--warm-ticks=N</c> runs the world N ticks before the first picture;
+/// factor, <c>--warm-ticks=N</c> runs the world N ticks before the first picture; <c>--weather=ID</c> forces the
+/// core's weather at the start (A1505);
 /// <c>--check</c> prints <c>ISLAND_OK …</c> for the smoke run and quits; <c>--quality=ID</c> picks a quality
 /// level of <c>content/look/quality.json</c> (grass, shadows, outline; see <see cref="QualityPlan"/>); <c>--benchmark=CSV</c> runs the FPS benchmark (B2-7, see
 /// <c>IslandScene.Benchmark.cs</c>). Presentation only.
@@ -155,6 +156,14 @@ public partial class IslandScene : Node3D
 
         // Shot points name inhabitants by their index in id order.
         _figureOrder.AddRange(_figures.Values.OrderBy(f => f.InhabitantId, StringComparer.Ordinal));
+
+        // --weather=ID: the core's weather forced before the first picture (the look takes it at once), as the player's
+        // weather gift does (A1505: a video of the drifting clouds and their shadows under a chosen sky). An unknown id
+        // is refused by the core.
+        if (Arg("--weather") is { } forced)
+        {
+            (host.WeatherSystem ?? throw new InvalidDataException("--weather needs a world with weather.")).Force(forced, host.World.Tick);
+        }
 
         // Warm-up: let the world run a while before pictures (figures walk, sit, eat).
         for (var i = 0; i < _warmTicks; i++)
@@ -530,6 +539,7 @@ public partial class IslandScene : Node3D
             _lightShown = (day, sky);
             DaylightLook.Apply(_daylight, day, _sun, _environment.Environment, sky, _nature?.WeatherData.Clouds);
             _nature?.Light(day.WaterLight);
+            _nature?.Day(day);
         }
     }
 }

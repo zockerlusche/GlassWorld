@@ -48,13 +48,17 @@
   },
   "$defs": {
     "WeatherClouds": {
-      "description": "The cloud layer of the sky shader: calm, fixed shapes; only the cover changes.",
+      "description": "The cloud layer of the sky shader: calm shapes that drift slowly with the wind (B2594), and the same pattern as soft shadows on the ground and the things on it.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "color",
         "scale",
-        "softness"
+        "softness",
+        "drift_per_wind",
+        "drift_max_m_per_s",
+        "shadow_strength",
+        "shadow_scale_m"
       ],
       "properties": {
         "color": {
@@ -72,6 +76,30 @@
           "type": "number",
           "minimum": 0.01,
           "maximum": 1
+        },
+        "drift_per_wind": {
+          "description": "Metres per second the clouds drift per tenth of the shown wind strength (wind 0..1 = 0..10 tenths); 0 = still clouds. Real time: fast forward does not speed them up, a pause and 'reduce motion' hold them.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "drift_max_m_per_s": {
+          "description": "The fastest the clouds drift, whatever the wind (calm world, B2472).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "shadow_strength": {
+          "description": "How much a cloud shadow darkens the sun light on the ground and the things on it (0 = no shadows, 1 = no sun light). It grows with the cloud cover, fades out at full cover (all is grey then) and at night.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "shadow_scale_m": {
+          "description": "Size of one cell of the cloud pattern on the ground in metres; the sky's pattern drifts by the same cells.",
+          "type": "number",
+          "minimum": 5,
+          "maximum": 1000
         }
       }
     },

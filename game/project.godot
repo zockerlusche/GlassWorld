@@ -39,6 +39,14 @@ timers/tooltip_delay_sec=1.0
 
 [shader_globals]
 
+cloud_drift={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+cloud_shadow={
+"type": "vec4",
+"value": Vector4(0, 0, 0.3, 0.0166667)
+}
 water_light={
 "type": "color",
 "value": Color(1, 1, 1, 1)

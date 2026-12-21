@@ -1,0 +1,47 @@
+{
+  "contract_version": "0.2",
+  "points": [
+    {
+      "id": "cloud_shadows_clear",
+      "target_x_permille": 500,
+      "target_z_permille": 500,
+      "yaw_deg": 215,
+      "distance_m": 90,
+      "pitch_deg": 40,
+      "fov_deg": 45,
+      "season": "summer",
+      "weather": "clear",
+      "revealed_permille": 1000
+    },
+    {
+      "id": "cloud_shadows_cloudy",
+      "target_x_permille": 500,
+      "target_z_permille": 500,
+      "yaw_deg": 215,
+      "distance_m": 90,
+      "pitch_deg": 40,
+      "fov_deg": 45,
+      "season": "summer",
+      "weather": "cloudy",
+      "revealed_permille": 1000
+    },
+    {
+      "id": "cloud_drift_video",
+      "target_x_permille": 500,
+      "target_z_permille": 500,
+      "yaw_deg": 215,
+      "distance_m": 70,
+      "pitch_deg": 35,
+      "fov_deg": 45,
+      "revealed_permille": 1000
+    }
+  ],
+  "projections": [
+    "perspective"
+  ],
+  "phases": [
+    "day",
+    "night"
+  ],
+  "settle_frames": 12
+}

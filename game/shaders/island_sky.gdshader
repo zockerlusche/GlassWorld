@@ -1,8 +1,10 @@
 // Island sky (B2-5, A1367): gradient from the horizon colour to the top colour, a darker band below
 // the horizon so the sea line stays readable, procedural stars and a soft moon disc. All values come
 // from content/look/daylight.json (DaylightLook); no time-based change, so the radiance stays cached.
-// Weather (B2-5 R23, content/look/weather.json): a cloud cover of calm, fixed shapes in the given colour;
-// only the cover changes, blended softly by WeatherBlender.
+// Weather (B2-5 R23, content/look/weather.json): a cloud cover of calm shapes in the given colour; the cover
+// blends softly (WeatherBlender) and the shapes drift slowly with the wind (A1505, B2594: the global
+// cloud_drift of clouds.gdshaderinc - the background is drawn every frame, the cached radiance keeps the
+// drift of its last update, which nobody sees: the ambient light is a colour).
 shader_type sky;
 
 uniform vec3 top_color : source_color = vec3(0.48, 0.72, 0.91);
@@ -29,16 +31,7 @@ float hash(vec3 p) {
 	return fract((p.x + p.y) * p.z);
 }
 
-float cloud_noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	float a = hash(vec3(i.x, i.y, 7.0));
-	float b = hash(vec3(i.x + 1.0, i.y, 7.0));
-	float c = hash(vec3(i.x, i.y + 1.0, 7.0));
-	float d = hash(vec3(i.x + 1.0, i.y + 1.0, 7.0));
-	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
+#include "res://shaders/clouds.gdshaderinc"
 
 void sky() {
 	vec3 dir = normalize(EYEDIR);
@@ -73,14 +66,9 @@ void sky() {
 
 	if (clouds > 0.0 && up > 0.0) {
 		// A flat cloud layer above the eye, so the shapes get smaller and denser towards the horizon.
+		// A1505 (B2594): the pattern drifts with the wind by the same cells as the shadows on the ground.
 		vec2 p = dir.xz / (up + 0.25) * cloud_scale;
-		float n = 0.6 * cloud_noise(p) + 0.3 * cloud_noise(p * 2.1 + vec2(13.0, 7.0)) + 0.1 * cloud_noise(p * 4.3 + vec2(3.0, 29.0));
-		// No cover shows no cloud at all, a full cover hides the whole sky.
-		// The edges of the step must differ (review GW3 #183), whatever softness is set.
-		float soft = max(cloud_softness, 0.01);
-		float limit = 1.0 - clouds * (1.0 + soft);
-		float cover = smoothstep(limit, limit + soft, n);
-		color = mix(color, cloud_color, cover);
+		color = mix(color, cloud_color, cloud_cover_at(p, clouds, cloud_softness));
 	}
 
 	COLOR = color;
