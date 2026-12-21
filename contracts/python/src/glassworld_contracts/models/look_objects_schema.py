@@ -156,6 +156,7 @@ class ObjectLookShape(StrEnum):
     log = 'log'
     fruit = 'fruit'
     shell = 'shell'
+    litter = 'litter'
     reeds = 'reeds'
     flame = 'flame'
     cradle = 'cradle'

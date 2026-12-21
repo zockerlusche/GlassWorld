@@ -1,5 +1,12 @@
 {
   "contract_version": "0.2",
+  "projections": [
+    "perspective"
+  ],
+  "phases": [
+    "day"
+  ],
+  "settle_frames": 12,
   "points": [
     {
       "id": "ground_meadow_summer",

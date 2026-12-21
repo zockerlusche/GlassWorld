@@ -58,6 +58,57 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
+    /// The ground patches of one biome.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class TerrainGroundPatches
+    {
+
+        /// <summary>
+        /// Biome id (content/world/biomes.json).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("biome")]
+        public string Biome { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("patches")]
+        public System.Collections.Generic.ICollection<TerrainGroundPatch> Patches { get; set; } = new System.Collections.ObjectModel.Collection<TerrainGroundPatch>();
+
+    }
+
+    /// <summary>
+    /// One kind of patch: its colour, roughly how much of the biome it covers, how large it is and how strongly it shows.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class TerrainGroundPatch
+    {
+
+        /// <summary>
+        /// Palette colour id (content/look/palette.json).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("color")]
+        public string Color { get; set; } = default!;
+
+        /// <summary>
+        /// Threshold of the patch noise (permille): the higher, the more ground the patches cover; they show clearly on about half this share of the biome, with soft edges beyond.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("cover_permille")]
+        public int CoverPermille { get; set; } = default!;
+
+        /// <summary>
+        /// Size of the patches (noise wavelength in cells).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("cells")]
+        public int Cells { get; set; } = default!;
+
+        /// <summary>
+        /// How far the ground leans towards the patch colour in the middle of a patch (permille); the edges fade.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("strength_permille")]
+        public int StrengthPermille { get; set; } = default!;
+
+    }
+
+    /// <summary>
     /// Where the ground is drawn as a vertical rock wall instead of a slope (D576, TL #19553): only between two neighbouring cells whose heights differ by at least min_drop_mm and whose higher cell belongs to one of these biomes. Everywhere else the corner heights blend across the drop, so hills and terraces are smooth slopes. Placeholder values.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -488,6 +539,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("rock")]
         public TerrainRock? Rock { get; set; } = default!;
+
+        /// <summary>
+        /// Optional (A1544, B2640 point 1): patches of other palette colours on the ground of a biome, so no land reads as one flat colour - moss and dry grass on a meadow, bare earth and dark litter in a forest, wet sand on a beach. Drawn into the corner colours from a smooth noise over the grid (no extra triangles); a colour with a seasonal or epoch override changes with it. Absent = one colour per biome.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("ground_patches")]
+        public System.Collections.Generic.ICollection<TerrainGroundPatches>? GroundPatches { get; set; } = default!;
 
         /// <summary>
         /// Size of the open sea plane around the map, as a multiple of the map's width and depth.
