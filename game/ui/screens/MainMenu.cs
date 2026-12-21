@@ -209,7 +209,9 @@ public partial class MainMenu : CanvasLayer
                 var options = new WorldShareOptions(
                     _data.Options.Sizes.Select(o => o.Id).ToHashSet(StringComparer.Ordinal),
                     _data.Options.Climates.Select(o => o.Id).ToHashSet(StringComparer.Ordinal),
-                    _data.Favor.StartOptions.ToHashSet());
+                    _data.Favor.StartOptions.ToHashSet(),
+                    GlassWorld.Simulation.Data.SaveGameStore.Inspect, // A1427: schema version and seed of the save are checked before import
+                    GlassWorld.Simulation.Data.SaveGameStore.SchemaVersion);
                 var world = WorldShare.Import(_data.Worlds, path, sharing, options, DateTimeOffset.UtcNow);
                 key = "msg.share.opened";
                 args["name"] = world.Name;

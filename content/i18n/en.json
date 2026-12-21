@@ -3179,6 +3179,14 @@
       "text": "unknown world size, climate or start favour"
     },
     {
+      "key": "msg.share.reason.newer",
+      "text": "from a newer version of GlassWorld"
+    },
+    {
+      "key": "msg.share.reason.seed",
+      "text": "details do not match the save game"
+    },
+    {
       "key": "msg.share.reason.not_zip",
       "text": "not a world file"
     },

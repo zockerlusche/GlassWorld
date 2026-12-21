@@ -3179,6 +3179,14 @@
       "text": "unbekannte Weltgröße, Klima oder Startgunst"
     },
     {
+      "key": "msg.share.reason.newer",
+      "text": "aus einer neueren Fassung von GlassWorld"
+    },
+    {
+      "key": "msg.share.reason.seed",
+      "text": "Angaben passen nicht zum Spielstand"
+    },
+    {
       "key": "msg.share.reason.not_zip",
       "text": "keine Weltdatei"
     },

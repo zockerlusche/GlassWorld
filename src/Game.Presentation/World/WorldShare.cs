@@ -13,11 +13,17 @@ public sealed class WorldShareRefusedException(string reasonKey, Exception? inne
     public string ReasonKey { get; } = reasonKey;
 }
 
-/// <summary>The choices a shared world must use (the same as for a new world).</summary>
+/// <summary>The choices a shared world must use (the same as for a new world), and how its save game is looked into.</summary>
 /// <param name="Sizes">Size option ids.</param>
 /// <param name="Climates">Climate option ids.</param>
 /// <param name="StartFavors">Start favour options.</param>
-public sealed record WorldShareOptions(IReadOnlySet<string> Sizes, IReadOnlySet<string> Climates, IReadOnlySet<int> StartFavors);
+/// <param name="Inspect">
+/// A1427 (B10 R7): reads a save game file's schema version and world seed without loading it (the game gives
+/// <c>SaveGameStore.Inspect</c>); throws <see cref="InvalidDataException"/> for no save game. Null = not looked into.
+/// </param>
+/// <param name="NewestSchema">The newest save game schema this build opens (<c>SaveGameStore.SchemaVersion</c>).</param>
+public sealed record WorldShareOptions(IReadOnlySet<string> Sizes, IReadOnlySet<string> Climates, IReadOnlySet<int> StartFavors,
+    Func<string, (int SchemaVersion, ulong Seed)>? Inspect = null, int NewestSchema = int.MaxValue);
 
 /// <summary>What a shared world file says about itself (manifest.json).</summary>
 /// <param name="Format">Format version (content/player/sharing.json).</param>
@@ -157,6 +163,7 @@ public static class WorldShare
                 throw new WorldShareRefusedException("msg.share.reason.not_save");
             }
 
+            CheckSave(save, manifest, options);
             var meta = library.Create(new NewWorldChoice(manifest.Name, manifest.Seed, manifest.Size, manifest.Climate, manifest.StartFavor), now);
             try
             {
@@ -172,6 +179,42 @@ public static class WorldShare
                 library.Discard(meta.Id);
                 throw;
             }
+        }
+    }
+
+    // A1427 (B10 R7, GWTL #53270): a save from a newer build is refused before it becomes a world (it could not be opened),
+    // and the manifest's seed must be the world seed the save keeps - the island itself may have grown since, that counts not.
+    private static void CheckSave(byte[] save, WorldShareManifest manifest, WorldShareOptions options)
+    {
+        if (options.Inspect is not { } inspect)
+        {
+            return;
+        }
+
+        var temp = Path.Combine(Path.GetTempPath(), "gw-share-" + Guid.NewGuid().ToString("N") + ".sqlite");
+        (int SchemaVersion, ulong Seed) info;
+        try
+        {
+            File.WriteAllBytes(temp, save);
+            info = inspect(temp);
+        }
+        catch (InvalidDataException e)
+        {
+            throw new WorldShareRefusedException("msg.share.reason.not_save", e);
+        }
+        finally
+        {
+            File.Delete(temp);
+        }
+
+        if (info.SchemaVersion > options.NewestSchema)
+        {
+            throw new WorldShareRefusedException("msg.share.reason.newer");
+        }
+
+        if (info.Seed != manifest.Seed)
+        {
+            throw new WorldShareRefusedException("msg.share.reason.seed");
         }
     }
 
