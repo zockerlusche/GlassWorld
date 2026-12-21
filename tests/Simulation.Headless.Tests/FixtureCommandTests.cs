@@ -56,9 +56,14 @@ public sealed class FixtureCommandTests : IDisposable
         Assert.True(grave.Stones >= 2, $"stones {grave.Stones}"); // the fixture asks for two; mourners may set more (A1506: 4)
         Assert.Contains(host.LifeEnd!.Dead, d => d.Id == grave.Who);
 
-        var boat = Assert.Single(host.Inventions.Builds, b => b.BuiltObjectId is not null && host.Objects.TryGet(b.BuiltObjectId, out var t) && host.Crossing!.IsCraft(t.TypeId));
-        Assert.Equal(FixtureCommand.BoatFunction, host.Inventions.Invention(host.Objects.All.Single(o => o.Id == boat.BuiltObjectId).TypeId)!.BaseFunction);
-        Assert.False(string.IsNullOrEmpty(boat.PlanJson));
+        // At least one boat (the smoke asks boats >= 1); A1506: on this world a second one is built in the ten days.
+        var boats = host.Inventions.Builds.Where(b => b.BuiltObjectId is not null && host.Objects.TryGet(b.BuiltObjectId, out var t) && host.Crossing!.IsCraft(t.TypeId)).ToList();
+        Assert.NotEmpty(boats);
+        Assert.All(boats, boat =>
+        {
+            Assert.Equal(FixtureCommand.BoatFunction, host.Inventions.Invention(host.Objects.All.Single(o => o.Id == boat.BuiltObjectId).TypeId)!.BaseFunction);
+            Assert.False(string.IsNullOrEmpty(boat.PlanJson));
+        });
 
         // At least two settlements, each founded by another (seed 7 gives three: the founders' adventure is their own trait).
         Assert.True(host.Settlements!.Settlements.Count >= 2);
