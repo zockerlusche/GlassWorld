@@ -25,7 +25,9 @@ dotnet build "$GAME/GlassWorld.Game.csproj" -nologo -v q
 # A1394 part 8 (Spec 34 A13): the family fixture, made by the core (A3175) - never checked in, it would fall behind the
 # save format.
 echo "== core fixture =="
-FIXTURE="$(mktemp -d)/fixture.sqlite"
+FIXTURE_DIR="$(mktemp -d)"
+trap 'rm -rf "${FIXTURE_DIR:?}"' EXIT
+FIXTURE="$FIXTURE_DIR/fixture.sqlite"
 FIXTURE_START=$SECONDS
 dotnet run --project src/Simulation.Headless -c Release -- fixture --out "$FIXTURE" | grep -E '^FIXTURE_(SAVE|INCOMPLETE)' || true
 [[ -f "$FIXTURE" ]] || { echo "SMOKE_FAIL: the core did not make the fixture (A3175)" >&2; exit 1; }
@@ -40,7 +42,7 @@ godot_import "$GODOT" "$GAME" || { echo "SMOKE_FAIL: the Godot import crashed tw
 
 echo "== godot run ($FRAMES frames) =="
 LOG="$(mktemp)"
-trap 'rm -f "$LOG" "${MAIN_ISLAND_LOG:-}"' EXIT
+trap 'rm -f "$LOG" "${MAIN_ISLAND_LOG:-}"; rm -rf "${FIXTURE_DIR:?}"' EXIT
 set +e
 # --quit-after is a watchdog: if the scene never reaches its marker (e.g. after an exception),
 # Godot still stops after the frame budget instead of running into the timeout. The margin covers
