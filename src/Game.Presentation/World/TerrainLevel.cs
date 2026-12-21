@@ -103,7 +103,7 @@ public sealed record TerrainLevel(
             result.Add(new TerrainLevel(
                 level.CellStep,
                 map,
-                look,
+                look with { PatchShare = (level.GroundPatchesPermille ?? 1000) / 1000f },
                 previousEnd,
                 end,
                 (level.MaxErrorMm ?? 0) / 1000f,
@@ -119,6 +119,6 @@ public sealed record TerrainLevel(
     public TerrainLevel Recolored(TerrainLook look)
     {
         ArgumentNullException.ThrowIfNull(look);
-        return this with { Look = look };
+        return this with { Look = look with { PatchShare = Look.PatchShare } };
     }
 }

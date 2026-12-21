@@ -86,6 +86,34 @@ public sealed class GroundDetailTests
     }
 
     [Fact]
+    public void FarDetailLevelsDrawThePatchesWeakerOrNotAtAll()
+    {
+        // A patch of a few cells is no detail a merged block can carry: each level draws them with its own share (data), so far
+        // blocks still merge; a palette change keeps the share.
+        var (island, look) = Island(7);
+        var levels = TerrainLevel.From(Read<LookTerrain>("look", "terrain.json").Detail, island.Map, look);
+        Assert.Equal(1f, levels[0].Look.PatchShare);
+        Assert.Equal(0f, levels[^1].Look.PatchShare);
+        Assert.Equal(levels[1].Look.PatchShare, levels[1].Recolored(look).Look.PatchShare);
+
+        var meadow = island.Map.BiomeIds.ToList().IndexOf("meadow");
+        var basis = look.BiomeColors[meadow];
+        var none = look with { PatchShare = 0f };
+        var half = look with { PatchShare = 0.5f };
+        var leaned = 0;
+        for (var x = 0; x < 400; x++)
+        {
+            var full = look.Patched(basis, meadow, x * 0.37, 5.3);
+            Assert.Equal(basis, none.Patched(basis, meadow, x * 0.37, 5.3));
+            var mid = half.Patched(basis, meadow, x * 0.37, 5.3);
+            Assert.InRange(Math.Abs(mid.R - basis.R), 0f, Math.Abs(full.R - basis.R) + 1e-6f);
+            leaned += full == basis ? 0 : 1;
+        }
+
+        Assert.True(leaned > 0, "the meadow has patches at all");
+    }
+
+    [Fact]
     public void APatchColourWithASeasonChangesWithTheSeason()
     {
         // The forest's dark patches lean to foliage_dark, its bare ones to ground; a patch keeps the seasonal shares of its colours.

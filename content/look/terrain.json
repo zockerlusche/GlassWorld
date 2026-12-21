@@ -174,12 +174,14 @@
         "cell_step": 2,
         "until_m": 400.0,
         "max_error_mm": 200,
-        "max_color_delta_permille": 30
+        "max_color_delta_permille": 30,
+        "ground_patches_permille": 400
       },
       {
         "cell_step": 4,
         "max_error_mm": 400,
-        "max_color_delta_permille": 80
+        "max_color_delta_permille": 80,
+        "ground_patches_permille": 0
       }
     ],
     "sea_floor_margin_mm": 500,
