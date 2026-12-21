@@ -84,6 +84,7 @@
       "target_lift_m": 0.5,
       "pitch_deg": 60,
       "phase": "day",
+      "tide_permille": -1000,
       "revealed_permille": 1000
     },
     {
@@ -188,6 +189,7 @@
       "target_lift_m": 0.6,
       "pitch_deg": 60,
       "phase": "day",
+      "tide_permille": -1000,
       "revealed_permille": 1000
     }
   ]

@@ -67,6 +67,12 @@ class ShotPoint(BaseModel):
     )
     yaw_deg: float = Field(..., ge=-360.0, le=360.0)
     distance_m: float = Field(..., gt=0.0, le=2000.0)
+    object_type: str | None = Field(
+        None,
+        description="Optional (A1524): aim at the thing of this object type nearest the target point (the world's objects at the time of the picture) instead of the point itself, so a close view finds its thing on every world; none of that type = no picture of this point.",
+        max_length=64,
+        min_length=1,
+    )
     close_m: float | None = Field(
         None,
         description="Optional (A1524): shoot from this distance in metres, closer than the player's minimum distance (camera.json distance_m.min) - only for the picture check of small things; the player's controls never come this close. Down to camera.json near_m; the eye stays above the ground and water (eye_clearance_m), so pick a pitch that keeps it on its orbit.",

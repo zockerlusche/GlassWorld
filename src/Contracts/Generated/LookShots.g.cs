@@ -38,6 +38,13 @@ namespace GlassWorld.Contracts
         public double DistanceM { get; set; } = default!;
 
         /// <summary>
+        /// Optional (A1524): aim at the thing of this object type nearest the target point (the world's objects at the time of the picture) instead of the point itself, so a close view finds its thing on every world; none of that type = no picture of this point.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("object_type")]
+        public string? ObjectType { get; set; } = default!;
+
+        /// <summary>
         /// Optional (A1524): shoot from this distance in metres, closer than the player's minimum distance (camera.json distance_m.min) - only for the picture check of small things; the player's controls never come this close. Down to camera.json near_m; the eye stays above the ground and water (eye_clearance_m), so pick a pitch that keeps it on its orbit.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
