@@ -94,8 +94,9 @@ jobs:
           echo "$GODOT_WIN_ZIP_SHA512  $RUNNER_TEMP/$GODOT_WIN_ZIP" | sha512sum -c -
           echo "$GODOT_TEMPLATES_SHA512  $RUNNER_TEMP/$GODOT_TEMPLATES" | sha512sum -c -
           mkdir -p ~/godot "$APPDATA/Godot/export_templates"
-          unzip -q "$RUNNER_TEMP/$GODOT_WIN_ZIP" -d ~/godot
-          unzip -q "$RUNNER_TEMP/$GODOT_TEMPLATES" -d "$RUNNER_TEMP/templates"
+          # The Windows runner image no longer ships unzip in Git Bash (run 50708413240, exit 127); 7-Zip is part of the image.
+          7z x -y -bso0 -bsp0 "$RUNNER_TEMP/$GODOT_WIN_ZIP" -o"$HOME/godot"
+          7z x -y -bso0 -bsp0 "$RUNNER_TEMP/$GODOT_TEMPLATES" -o"$RUNNER_TEMP/templates"
           mv "$RUNNER_TEMP/templates/templates" "$APPDATA/Godot/export_templates/${GODOT_VERSION}.stable.mono"
       - name: Build the release archive
         id: build
@@ -156,5 +157,15 @@ jobs:
           else
             tag="v$GW_RELEASE_VERSION"; title="GlassWorld $GW_RELEASE_VERSION"; extra=""
           fi
+          # GitHub takes at most 125000 characters as a release body (run 50708675902, HTTP 422): longer notes are cut at
+          # a line end and attached whole (bytes >= characters, so the byte count is safe).
+          body=release/release-notes.md
+          files=("release/$NAME.zip" release/SHA256SUMS.txt)
+          if [ "$(wc -c < "$body")" -gt 120000 ]; then
+            { head -c 110000 release/release-notes.md | sed '$d'
+              printf '\n\n... (gekuerzt / shortened - die ganzen Hinweise / the full notes: release-notes.md)\n'; } > release/body.md
+            body=release/body.md
+            files+=(release/release-notes.md)
+          fi
           gh release create "$tag" --draft $extra --target "$GITHUB_SHA" --title "$title" \
-            --notes-file release/release-notes.md "release/$NAME.zip" release/SHA256SUMS.txt
+            --notes-file "$body" "${files[@]}"
