@@ -130,6 +130,31 @@ public sealed record TerrainLook(
     StreamMouthLook? Mouth = null,
     int BankFloodUnits = 0)
 {
+    /// <summary>A1544 (B2640): the ground patches per biome index of the map (empty = one colour).</summary>
+    public IReadOnlyList<IReadOnlyList<GroundPatch>> Patches { get; init; } = [];
+
+    /// <summary>
+    /// The ground colour of a land cell of <paramref name="biome"/> at the grid corner (gx, gz) with its patches (A1544): each patch
+    /// leans the colour towards its own where its noise lies above the threshold. Deterministic, the same at every detail level.
+    /// </summary>
+    public Rgb Patched(Rgb color, int biome, double gx, double gz)
+    {
+        if (biome < 0 || biome >= Patches.Count)
+        {
+            return color;
+        }
+
+        foreach (var patch in Patches[biome])
+        {
+            if (patch.Weight(gx, gz) is var w and > 0)
+            {
+                color = color.Lerp(patch.Color, w);
+            }
+        }
+
+        return color;
+    }
+
     /// <summary>Resolves the look data against the palette, the map's biome order and the preset.</summary>
     /// <param name="terrain">The terrain look data.</param>
     /// <param name="palette">The palette the meshes are built with.</param>
@@ -198,7 +223,28 @@ public sealed record TerrainLook(
             terrain.Water.StreamMouth is { } mouth
                 ? new StreamMouthLook((float)mouth.FadeM, mouth.ReachCells, mouth.UnderMm / 1000f, (float)mouth.WidenShare, preset.Terrain.SeaLevel, preset.Tides.Amplitude)
                 : null,
-            (terrain.Water.BankFloodMaxMm ?? 0) / unitMm);
+            (terrain.Water.BankFloodMaxMm ?? 0) / unitMm)
+        {
+            Patches = PatchesOf(terrain, map, Color),
+        };
+    }
+
+    // A1544: the patches of each biome of the map, in its biome order; a biome the data does not name has none.
+    private static List<IReadOnlyList<GroundPatch>> PatchesOf(LookTerrain terrain, WorldMap map, Func<string, Rgb> color)
+    {
+        var byBiome = new Dictionary<string, IReadOnlyList<GroundPatch>>(StringComparer.Ordinal);
+        foreach (var entry in terrain.GroundPatches ?? [])
+        {
+            if (!map.BiomeIds.Contains(entry.Biome, StringComparer.Ordinal))
+            {
+                throw new InvalidDataException($"Terrain look ground_patches names unknown biome '{entry.Biome}'.");
+            }
+
+            var salt = (uint)byBiome.Count * 16u;
+            byBiome[entry.Biome] = [.. entry.Patches.Select((p, i) => new GroundPatch(color(p.Color), p.CoverPermille / 1000f, p.Cells, p.StrengthPermille / 1000f, 0xA154u + salt + (uint)i))];
+        }
+
+        return [.. map.BiomeIds.Select(id => byBiome.TryGetValue(id, out var patches) ? patches : [])];
     }
 
     /// <summary>Whether a cell holds swamp water that is drawn as wet ground (<see cref="SwampAsGround"/>): still fresh water no deeper than the swamp depth.</summary>
@@ -224,26 +270,40 @@ public sealed record StreamMouthLook(float FadeM, int ReachCells, float UnderM, 
         (SeaLevelUnits + (TideAmplitudeUnits * Math.Clamp(tidePermille, -1000, 1000) / 1000f)) * unitM;
 }
 
-/// <summary>Natural rock colours (TL #19984), resolved from the look data.</summary>
-/// <param name="Variation">Largest brightness change of rock ground and walls (share, both ways).</param>
-/// <param name="VariationCells">Size of the colour patches in cells.</param>
-/// <param name="WallFootShade">How much darker a wall is at its foot than at its top (share).</param>
-/// <param name="Scree">How far the ground at the foot of a wall leans towards the rock colour (share).</param>
-public sealed record RockLook(float Variation, int VariationCells, float WallFootShade, float Scree)
+/// <summary>
+/// One kind of ground patch (A1544, B2640): its colour, roughly how much of the biome it covers, its size in cells, how strongly it
+/// shows, and the salt of its noise (each patch kind its own pattern).
+/// </summary>
+/// <param name="Color">The patch colour (with its seasonal shares).</param>
+/// <param name="Cover">Threshold of the patch noise (0..1): the higher, the more ground the patches cover.</param>
+/// <param name="Cells">Noise wavelength in cells.</param>
+/// <param name="Strength">How far the ground leans towards the patch colour in the middle of a patch (0..1).</param>
+/// <param name="Salt">Noise salt.</param>
+public sealed record GroundPatch(Rgb Color, float Cover, int Cells, float Strength, uint Salt)
 {
-    /// <summary>
-    /// Brightness factor at a grid point: a smooth value noise over the grid (patches of the given size)
-    /// plus a quarter of it as fine grain, between 1 - variation and 1 + variation. Deterministic.
-    /// </summary>
-    public float Brightness(double x, double z)
-    {
-        var coarse = Noise(x / VariationCells, z / VariationCells, 0x5EED);
-        var fine = Noise(x / 2.0, z / 2.0, 0xF1E);
-        return 1f + (Variation * (float)((coarse * 0.8) + (fine * 0.2)));
-    }
+    // The soft edge of a patch, in noise units (0..1 scale).
+    private const double Edge = 0.08;
 
-    // Value noise in [-1, 1]: smooth interpolation of hashed lattice values.
-    private static double Noise(double x, double z, uint salt)
+    /// <summary>How far the ground at grid point (x, z) leans towards the patch colour: 0 outside, up to <see cref="Strength"/> inside.</summary>
+    public float Weight(double x, double z)
+    {
+        if (Cover <= 0 || Strength <= 0)
+        {
+            return 0;
+        }
+
+        var n = (GridNoise.Value(x / Cells, z / Cells, Salt) + 1) / 2;
+        var threshold = 1 - Cover;
+        var s = Math.Clamp((n - (threshold - Edge)) / (2 * Edge), 0, 1);
+        return Strength * (float)(s * s * (3 - (2 * s)));
+    }
+}
+
+/// <summary>Smooth value noise over the grid, in [-1, 1], deterministic (hashed lattice values, smooth interpolation).</summary>
+public static class GridNoise
+{
+    /// <summary>The noise at (x, z) for a salt.</summary>
+    public static double Value(double x, double z, uint salt)
     {
         int ix = (int)Math.Floor(x), iz = (int)Math.Floor(z);
         double fx = x - ix, fz = z - iz;
@@ -263,6 +323,27 @@ public sealed record RockLook(float Variation, int VariationCells, float WallFoo
         h ^= h >> 15;
         return ((h & 0xFFFF) / 32767.5) - 1;
     }
+}
+
+/// <summary>Natural rock colours (TL #19984), resolved from the look data.</summary>
+/// <param name="Variation">Largest brightness change of rock ground and walls (share, both ways).</param>
+/// <param name="VariationCells">Size of the colour patches in cells.</param>
+/// <param name="WallFootShade">How much darker a wall is at its foot than at its top (share).</param>
+/// <param name="Scree">How far the ground at the foot of a wall leans towards the rock colour (share).</param>
+public sealed record RockLook(float Variation, int VariationCells, float WallFootShade, float Scree)
+{
+    /// <summary>
+    /// Brightness factor at a grid point: a smooth value noise over the grid (patches of the given size)
+    /// plus a quarter of it as fine grain, between 1 - variation and 1 + variation. Deterministic.
+    /// </summary>
+    public float Brightness(double x, double z)
+    {
+        var coarse = Noise(x / VariationCells, z / VariationCells, 0x5EED);
+        var fine = Noise(x / 2.0, z / 2.0, 0xF1E);
+        return 1f + (Variation * (float)((coarse * 0.8) + (fine * 0.2)));
+    }
+
+    private static double Noise(double x, double z, uint salt) => GridNoise.Value(x, z, salt);
 }
 
 /// <summary>Triangle lists for one chunk (flat shaded: every triangle has its own three vertices).</summary>
@@ -1334,6 +1415,12 @@ public static partial class TerrainMesher
             {
                 var cell = map.Cell(gx - 1 + (s & 1), gz - 1 + (s >> 1));
                 var c = GroundColor(cell, look);
+                if (cell.Water == WaterKind.None)
+                {
+                    // A1544 (B2640): no land of one flat colour - its patches, from the same noise at every detail level.
+                    c = look.Patched(c, cell.Biome, gx, gz);
+                }
+
                 if (look.Rock is { } rock && cell.Water == WaterKind.None && (look.CliffBiomes?[cell.Biome] ?? true))
                 {
                     // Rock is no flat grey (TL #19984): brightness patches over the grid.

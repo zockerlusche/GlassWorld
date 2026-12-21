@@ -149,6 +149,17 @@ public static class ObjectShapes
             case ObjectLookShape.Shell:
                 parts.Add(new SphereMesh { Radius = 0.11f, Height = 0.11f, IsHemisphere = true, RadialSegments = 8, Rings = 3 }, At(0, 0, 0, 1, 0.45f, 1.2f), color(0));
                 break;
+            case ObjectLookShape.Litter:
+                // A1544 (B2640): a few fallen leaves lying flat, turned this way and that, in two colours.
+                for (var i = 0; i < 5; i++)
+                {
+                    var a = i * 2.4f;
+                    var r = 0.05f + (0.05f * (i % 3));
+                    var leaf = new Transform3D(new Basis(Vector3.Up, a).Scaled(new Vector3(1, 0.12f, 1.7f)), new Vector3(Mathf.Cos(a) * r, 0.005f, Mathf.Sin(a) * r));
+                    parts.Add(new SphereMesh { Radius = 0.05f, Height = 0.05f, IsHemisphere = true, RadialSegments = 5, Rings = 1 }, leaf, color(i % 2));
+                }
+
+                break;
             case ObjectLookShape.Reeds:
                 for (var i = 0; i < 6; i++)
                 {

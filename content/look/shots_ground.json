@@ -1,0 +1,147 @@
+{
+  "contract_version": "0.2",
+  "points": [
+    {
+      "id": "ground_meadow_summer",
+      "target_x_permille": 133,
+      "target_z_permille": 534,
+      "yaw_deg": 30,
+      "distance_m": 16,
+      "pitch_deg": 34,
+      "phase": "day",
+      "season": "summer",
+      "revealed_permille": 1000
+    },
+    {
+      "id": "ground_meadow_autumn",
+      "target_x_permille": 133,
+      "target_z_permille": 534,
+      "yaw_deg": 30,
+      "distance_m": 16,
+      "pitch_deg": 34,
+      "phase": "day",
+      "season": "autumn",
+      "revealed_permille": 1000
+    },
+    {
+      "id": "ground_forest_summer",
+      "target_x_permille": 633,
+      "target_z_permille": 586,
+      "yaw_deg": 30,
+      "distance_m": 16,
+      "pitch_deg": 34,
+      "phase": "day",
+      "season": "summer",
+      "revealed_permille": 1000
+    },
+    {
+      "id": "ground_forest_autumn",
+      "target_x_permille": 633,
+      "target_z_permille": 586,
+      "yaw_deg": 30,
+      "distance_m": 16,
+      "pitch_deg": 34,
+      "phase": "day",
+      "season": "autumn",
+      "revealed_permille": 1000
+    },
+    {
+      "id": "ground_field_summer",
+      "target_x_permille": 169,
+      "target_z_permille": 299,
+      "yaw_deg": 30,
+      "distance_m": 16,
+      "pitch_deg": 34,
+      "phase": "day",
+      "season": "summer",
+      "revealed_permille": 1000
+    },
+    {
+      "id": "ground_field_autumn",
+      "target_x_permille": 169,
+      "target_z_permille": 299,
+      "yaw_deg": 30,
+      "distance_m": 16,
+      "pitch_deg": 34,
+      "phase": "day",
+      "season": "autumn",
+      "revealed_permille": 1000
+    },
+    {
+      "id": "ground_beach_summer",
+      "target_x_permille": 143,
+      "target_z_permille": 169,
+      "yaw_deg": 30,
+      "distance_m": 16,
+      "pitch_deg": 34,
+      "phase": "day",
+      "season": "summer",
+      "revealed_permille": 1000
+    },
+    {
+      "id": "ground_beach_autumn",
+      "target_x_permille": 143,
+      "target_z_permille": 169,
+      "yaw_deg": 30,
+      "distance_m": 16,
+      "pitch_deg": 34,
+      "phase": "day",
+      "season": "autumn",
+      "revealed_permille": 1000
+    },
+    {
+      "id": "ground_rocks_summer",
+      "target_x_permille": 706,
+      "target_z_permille": 633,
+      "yaw_deg": 30,
+      "distance_m": 16,
+      "pitch_deg": 34,
+      "phase": "day",
+      "season": "summer",
+      "revealed_permille": 1000
+    },
+    {
+      "id": "ground_rocks_autumn",
+      "target_x_permille": 706,
+      "target_z_permille": 633,
+      "yaw_deg": 30,
+      "distance_m": 16,
+      "pitch_deg": 34,
+      "phase": "day",
+      "season": "autumn",
+      "revealed_permille": 1000
+    },
+    {
+      "id": "ground_meadow_spring",
+      "target_x_permille": 133,
+      "target_z_permille": 534,
+      "yaw_deg": 30,
+      "distance_m": 16,
+      "pitch_deg": 34,
+      "phase": "day",
+      "season": "spring",
+      "revealed_permille": 1000
+    },
+    {
+      "id": "ground_forest_winter",
+      "target_x_permille": 633,
+      "target_z_permille": 586,
+      "yaw_deg": 30,
+      "distance_m": 16,
+      "pitch_deg": 34,
+      "phase": "day",
+      "season": "winter",
+      "revealed_permille": 1000
+    },
+    {
+      "id": "ground_overview",
+      "target_x_permille": 500,
+      "target_z_permille": 500,
+      "yaw_deg": 215,
+      "distance_m": 60,
+      "pitch_deg": 30,
+      "phase": "day",
+      "revealed_permille": 1000
+    }
+  ]
+}
