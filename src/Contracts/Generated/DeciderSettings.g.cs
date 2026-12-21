@@ -38,6 +38,20 @@ namespace GlassWorld.Contracts
         public int MinPerHour { get; set; } = default!;
 
         /// <summary>
+        /// A3183 (GWTL #53654, B2649 placeholder): seconds between two questions of the game to the AI service for its measured time of one AI job (GET /benchmark, sent to the core as set_ai_rate) while no measurement is there yet - the service measures at its first start. Omitted = asked once at the world's start.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("benchmark_poll_s")]
+        public int? BenchmarkPollS { get; set; } = default!;
+
+        /// <summary>
+        /// A3183: the most such questions after the first; then the core keeps fallback_job_ms until the next world start. Omitted = 0.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("benchmark_poll_max")]
+        public int? BenchmarkPollMax { get; set; } = default!;
+
+        /// <summary>
         /// Game minutes a decision may take (R28): the request's deadline_ms is the real time of these minutes at the current speed, at most deadline_ms; the service does not begin what cannot finish in time.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("answer_within_minutes")]

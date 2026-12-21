@@ -29,6 +29,34 @@ public sealed class HttpSetupPortTests
     }
 
     [Fact]
+    public async Task TheMeasurementIsReadFromGetBenchmark()
+    {
+        // A3183: the measured job time the game hands to the core.
+        var paths = new List<string>();
+        using var port = NewPort(request =>
+        {
+            paths.Add(request.Method + " " + request.RequestUri!.AbsolutePath);
+            return Json(HttpStatusCode.OK, Example("benchmark-status.standard.json"));
+        });
+
+        var answer = await port.BenchmarkAsync(TestContext.Current.CancellationToken);
+
+        Assert.Null(answer.Problem);
+        Assert.Equal(["GET /benchmark"], paths);
+        Assert.Equal(BenchmarkStatusState.Done, answer.Status!.State);
+        Assert.Equal(2.9, answer.Status.Result!.Language!.SecondsPerJob);
+    }
+
+    [Fact]
+    public async Task ABrokenMeasurementAnswerIsNoAnswer()
+    {
+        using var port = NewPort(_ => Json(HttpStatusCode.OK, "{\"state\": \"done\"}"));
+        var answer = await port.BenchmarkAsync(TestContext.Current.CancellationToken);
+        Assert.Null(answer.Status);
+        Assert.NotNull(answer.Problem);
+    }
+
+    [Fact]
     public async Task TheReportIsReadFromPostDiagnostics()
     {
         var paths = new List<string>();

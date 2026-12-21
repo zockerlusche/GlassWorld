@@ -59,6 +59,18 @@ class ThroughputSettings(BaseModel):
         ge=0,
         le=1000,
     )
+    benchmark_poll_s: int | None = Field(
+        None,
+        description="A3183 (GWTL #53654, B2649 placeholder): seconds between two questions of the game to the AI service for its measured time of one AI job (GET /benchmark, sent to the core as set_ai_rate) while no measurement is there yet - the service measures at its first start. Omitted = asked once at the world's start.",
+        ge=1,
+        le=3600,
+    )
+    benchmark_poll_max: int | None = Field(
+        None,
+        description='A3183: the most such questions after the first; then the core keeps fallback_job_ms until the next world start. Omitted = 0.',
+        ge=0,
+        le=1000,
+    )
     answer_within_minutes: int = Field(
         ...,
         description="Game minutes a decision may take (R28): the request's deadline_ms is the real time of these minutes at the current speed, at most deadline_ms; the service does not begin what cannot finish in time.",

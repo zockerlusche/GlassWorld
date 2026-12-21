@@ -64,6 +64,23 @@ public partial class WorldPresenter : Node3D
     /// <summary>The content folder of the running world.</summary>
     public string ContentDirectory => _contentDirectory;
 
+    /// <summary>
+    /// A3183: hands the AI service's measured job time to the core as the logged command set_ai_rate - only when it
+    /// differs from the time the core counts with (a loaded world already has its last). Main thread, like the speed.
+    /// </summary>
+    public void SendAiRate(int jobMs)
+    {
+        if (_host is null || IsFaulted)
+        {
+            return;
+        }
+
+        if (AiRate.CommandFor(jobMs, _host.Pace.JobMs) is { } command)
+        {
+            _host.Decisions.Submit(command);
+        }
+    }
+
     /// <summary>Self-check and diagnostics of the AI service (W1703); null without the live service.</summary>
     public HttpSetupPort? SetupPort => _setupPort;
 
