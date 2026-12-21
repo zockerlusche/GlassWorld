@@ -9,19 +9,42 @@ public partial class Main
     /// <summary>Frames the fixture world runs in the smoke check (Spec 34 A13).</summary>
     private const int FixtureFrames = 600;
 
+    /// <summary>The save the core's fixture command wrote (tools/godot-smoke.sh makes it, it is never checked in).</summary>
+    private const string FixtureArgument = "--smoke-fixture=";
+
+    private string? _fixturePath;
+
     /// <summary>
-    /// Smoke run only, last of the screen checks: the fixture (three generations, a grave, a baby, a boat, two settlements -
-    /// built by the core, GWTL #53221) is saved, loaded into a second presenter in the tree and run for 600 frames; the marker
-    /// line counts what it holds and whether it stayed whole. Until the core's fixture is there the running world stands in
-    /// (source=stand_in). The main world's camera is current again afterwards.
+    /// Smoke run only, last of the screen checks: the core's fixture (three generations, a cradle with the baby, a grave with
+    /// stones, an invented boat, settlements - <c>Simulation.Headless fixture</c>, A3175, passed as <c>--smoke-fixture=</c>) is
+    /// copied, loaded into a second presenter in the tree and run for 600 frames; the marker line counts what it holds and
+    /// whether it stayed whole (source=core). Without the argument the check fails. The main world's camera is current again
+    /// afterwards.
     /// </summary>
     private async Task<string> CheckFixtureAsync(string content)
     {
+        if (_fixturePath is null || !System.IO.File.Exists(_fixturePath))
+        {
+            return $"no fixture save ({FixtureArgument}{_fixturePath}): tools/godot-smoke.sh makes it with Simulation.Headless fixture";
+        }
+
+        // A copy: the presenter saves into the file it loaded, the core's file stays as it was made. The save's side files
+        // (checksum, last good state) go along and stale ones from an earlier run go away - a checksum left from another
+        // save would call the copy damaged (B2712).
         var folder = ProjectSettings.GlobalizePath("user://smoke");
         System.IO.Directory.CreateDirectory(folder);
         var path = System.IO.Path.Combine(folder, "fixture.sqlite");
-        var (state, source) = FixtureState();
-        Simulation.Data.SaveGameStore.Save(path, state);
+        foreach (var stale in System.IO.Directory.GetFiles(folder, "fixture.sqlite*"))
+        {
+            System.IO.File.Delete(stale);
+        }
+
+        var made = System.IO.Path.GetFileName(_fixturePath);
+        foreach (var file in System.IO.Directory.GetFiles(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(_fixturePath))!, made + "*"))
+        {
+            System.IO.File.Copy(file, path + System.IO.Path.GetFileName(file)[made.Length..]);
+        }
+        const string source = "core";
         var camera = GetViewport().GetCamera3D();
         var presenter = new WorldPresenter { Name = "FixtureCheck", QuietFaults = true, Visible = false };
         var faulted = false;
@@ -62,11 +85,4 @@ public partial class Main
             camera?.MakeCurrent();
         }
     }
-
-    /// <summary>
-    /// The fixture's state and where it came from. Stand-in until the core's fixture builder is there (GW1, GWTL #53221):
-    /// the running world as it is (fewer generations, no grave or boat) - the marker line says source=stand_in.
-    /// </summary>
-    private (Simulation.State.SaveState State, string Source) FixtureState() =>
-        (Simulation.State.StateCodec.Capture(_world!.Host!), "stand_in");
 }
