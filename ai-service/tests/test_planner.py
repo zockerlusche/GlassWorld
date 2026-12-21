@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -87,8 +88,26 @@ def test_prepare_makes_the_model_resident() -> None:
     assert log == ["load llm", "unload llm", "load img"]
 
 
+class _CountingPlanner(Planner):
+    """Counts the runner's finished() calls: a test waits for them, not for a time (A3178)."""
+
+    calls = 0
+
+    def finished(self, started: int | None) -> None:
+        super().finished(started)
+        self.calls += 1
+
+
+async def _until(check: Callable[[], bool]) -> None:
+    for _ in range(500):  # only against hanging: the state decides (A3178)
+        if check():
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("state not reached")
+
+
 def test_runner_defers_by_day_and_runs_at_night() -> None:
-    planner = Planner(
+    planner = _CountingPlanner(
         100,
         {"question": KindPlan("any", None), "memory": KindPlan("night", None)},
         lambda: None,
@@ -116,15 +135,37 @@ def test_runner_defers_by_day_and_runs_at_night() -> None:
     async def scenario() -> None:
         assert runner.submit(fake("memory", "m1"))[0] == "deferred"
         assert runner.submit(fake("question", "q1"))[0] == "queued"
-        await asyncio.sleep(0.02)
+        await _until(lambda: planner.calls == 1)
         assert ran == ["question"]
         planner.start_night()
         runner.reschedule()
-        await asyncio.sleep(0.02)
+        await _until(lambda: planner.calls == 2)
         assert ran == ["question", "memory"]
         assert planner.done_tonight == 1
 
     asyncio.run(scenario())
+
+
+def test_only_a_job_begun_tonight_counts_for_tonight() -> None:
+    planner = Planner(100, {}, lambda: None, lambda: "standard")
+    by_day = planner.begin()
+    assert by_day is None
+    planner.start_night()
+    planner.finished(by_day)  # a day job that reports back after night fell (A3178)
+    assert planner.done_tonight == 0
+    first = planner.begin()
+    planner.finished(first)
+    assert planner.done_tonight == 1
+    late = planner.begin()
+    planner.start_day()
+    planner.start_night()
+    planner.finished(late)  # begun the night before
+    assert planner.done_tonight == 0
+    planner.finished(planner.begin())
+    assert planner.done_tonight == 1
+    planner.start_day()
+    planner.finished(planner.begin())  # nothing counts by day
+    assert planner.done_tonight == 1
 
 
 def test_phase_endpoints(settings: Settings) -> None:

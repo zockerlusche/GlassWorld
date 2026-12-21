@@ -58,6 +58,7 @@ class Planner:
         self.phase = "day"
         self._night_started: float | None = None
         self.done_tonight = 0
+        self._night = 0  # number of the current (or last) night; jobs remember it (A3178)
         self._last_tick = -1
         self._job_seconds: dict[str, float] = {}  # by model, from the measurement run (B7 S7)
         self.measuring = False  # the measurement run holds the card (B7 S7)
@@ -91,6 +92,7 @@ class Planner:
         self.phase = "night"
         self._night_started = self._clock()
         self.done_tonight = 0
+        self._night += 1
 
     def start_day(self) -> None:
         self.phase = "day"
@@ -168,8 +170,14 @@ class Planner:
         if residency.pinned(plan.model):
             residency.unpin(plan.model)
 
-    def finished(self) -> None:
-        if self.phase == "night":
+    def begin(self) -> int | None:
+        """A job starts now: the number of the current night, or None by day (A3178)."""
+        return self._night if self.phase == "night" else None
+
+    def finished(self, started: int | None) -> None:
+        """A job ended done. It counts for tonight only if it started in this night (A3178):
+        a day job that reports back after night fell, or one begun the night before, does not."""
+        if self.phase == "night" and started is not None and started == self._night:
             self.done_tonight += 1
 
     def model_of(self, kind: str) -> str | None:
