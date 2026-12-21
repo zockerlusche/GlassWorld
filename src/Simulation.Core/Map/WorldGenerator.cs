@@ -103,7 +103,8 @@ public static partial class WorldGenerator
     /// <param name="terrainFactor">A1833 (B2805 'Erweitert'): factor on the height noise (flat below 1, mountainous above).</param>
     /// <param name="clusterFactor">A1833 (B2805 'Erweitert'): factor on every spawn rule's group size (scattered below 1, clustered above).</param>
     /// <param name="tweaks">A1773 (B2805 'Erweitert'): springs, lakes and swamp, forest and meadow, tides, neighbours; null = none.</param>
-    public static GeneratedIsland Generate(WorldGenContent content, ObjectCatalog catalog, string presetId, ulong seed, int? gridCells = null, double resourceFactor = 1.0, int? startPairs = null, double terrainFactor = 1.0, double clusterFactor = 1.0, WorldTweaks? tweaks = null)
+    /// <param name="generatorVersion">A1503: the generator version to make the island by instead of the preset's (an older one gives its old island); null = the preset's.</param>
+    public static GeneratedIsland Generate(WorldGenContent content, ObjectCatalog catalog, string presetId, ulong seed, int? gridCells = null, double resourceFactor = 1.0, int? startPairs = null, double terrainFactor = 1.0, double clusterFactor = 1.0, WorldTweaks? tweaks = null, int? generatorVersion = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(catalog);
@@ -113,7 +114,7 @@ public static partial class WorldGenerator
         }
 
         tweaks ??= WorldTweaks.None;
-        preset = tweaks.Apply(Shaped(Paired(Sized(preset, gridCells), startPairs), terrainFactor));
+        preset = Versioned(tweaks.Apply(Shaped(Paired(Sized(preset, gridCells), startPairs), terrainFactor)), generatorVersion);
         var spawns = Grouped(Rich(content.Spawns, resourceFactor), clusterFactor);
         var biomes = DryBeach(preset, tweaks.Apply(content.Biomes));
 
@@ -1335,6 +1336,19 @@ public static partial class WorldGenerator
                 }
             }
         }
+    }
+
+    /// <summary>A1503: the preset with another generator version (a copy), or the preset itself.</summary>
+    private static WorldPreset Versioned(WorldPreset preset, int? version)
+    {
+        if (version is not { } v || v == preset.GeneratorVersion)
+        {
+            return preset;
+        }
+
+        var copy = System.Text.Json.JsonSerializer.Deserialize<WorldPreset>(System.Text.Json.JsonSerializer.Serialize(preset))!;
+        copy.GeneratorVersion = v;
+        return copy;
     }
 
     /// <summary>A1503 (GWTL #53652): the first generator version with the dry beach; older world codes give their old island.</summary>

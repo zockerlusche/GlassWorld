@@ -58,4 +58,39 @@ public sealed class DryBeachTests
         // The starts stay on dry ground above the highest tide (version 5 rule, unchanged).
         Assert.All(island.Starts, s => Assert.True(WorldGenerator.OnDryStartGround(preset, map, s.X, s.Z), $"start at {s.X},{s.Z} is not on dry ground"));
     }
+
+    /// <summary>
+    /// GWTL #53652/#53720: the dry beach acts from generator version 6 on - an island made by version 5 (an old world code, the
+    /// smoke fixture) has no beach above the high-water line and its palms stand where version 5 put them.
+    /// </summary>
+    [Fact]
+    public void AnIslandOfVersionFiveHasTheOldBeach()
+    {
+        var content = Content.Value;
+        var preset = content.WorldGen.Presets[Preset];
+        Assert.True(preset.GeneratorVersion >= WorldGenerator.DryBeachVersion);
+        var line = WorldGenerator.HighWaterLineTenths(preset);
+        int DryBeach(GeneratedIsland island)
+        {
+            var beach = island.Map.BiomeIds.ToList().IndexOf("beach_sea");
+            var count = 0;
+            for (var z = 0; z < island.Map.DepthCells; z++)
+            {
+                for (var x = 0; x < island.Map.WidthCells; x++)
+                {
+                    count += island.Map.Cell(x, z) is { Water: WaterKind.None } c && c.Biome == beach && c.Height * 10 > line ? 1 : 0;
+                }
+            }
+
+            return count;
+        }
+
+        var old = WorldGenerator.Generate(content.WorldGen, content.Objects, Preset, 11, generatorVersion: 5);
+        var now = WorldGenerator.Generate(content.WorldGen, content.Objects, Preset, 11);
+        Assert.Equal(5, old.GeneratorVersion);
+        Assert.Equal(0, DryBeach(old));
+        Assert.True(DryBeach(now) > 0);
+        Assert.NotEqual(old.Hash(), now.Hash());
+        Assert.Equal(old.Hash(), WorldGenerator.Generate(content.WorldGen, content.Objects, Preset, 11, generatorVersion: 5).Hash());
+    }
 }
