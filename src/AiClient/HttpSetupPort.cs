@@ -9,6 +9,11 @@ namespace GlassWorld.AiClient;
 /// <param name="Problem">Why there is none (for the log, never shown as such); null when there is one.</param>
 public sealed record SelfCheckAnswer(SelfCheck? Check, string? Problem);
 
+/// <summary>An answer of <c>GET /benchmark</c>: the service's measurement run (B7 S7), or why there is no answer.</summary>
+/// <param name="Status">Valid status; null on any problem.</param>
+/// <param name="Problem">Short reason (log only) when <paramref name="Status"/> is null.</param>
+public sealed record BenchmarkAnswer(BenchmarkStatus? Status, string? Problem);
+
 /// <summary>An answer of <c>GET /phase</c>: how far the compute night is, or why there is no answer.</summary>
 /// <param name="Status">Valid status; null on any problem.</param>
 /// <param name="Problem">Why there is none (for the log); null when there is one.</param>
@@ -79,6 +84,21 @@ public sealed class HttpSetupPort : IDisposable
         return problems.Count > 0
             ? new SelfCheckAnswer(null, "invalid self-check: " + string.Join("; ", problems.Take(3)))
             : new SelfCheckAnswer(ContractSerializer.Deserialize<SelfCheck>(body), null);
+    }
+
+    /// <summary>A3183: asks for the service's measurement run - the measured time of one AI job (B7 S7); never throws.</summary>
+    public async Task<BenchmarkAnswer> BenchmarkAsync(CancellationToken cancellation = default)
+    {
+        var (body, problem) = await SendAsync(HttpMethod.Get, "benchmark", cancellation).ConfigureAwait(false);
+        if (body is null)
+        {
+            return new BenchmarkAnswer(null, problem);
+        }
+
+        var problems = ContractValidator.Validate("benchmark-status", body);
+        return problems.Count > 0
+            ? new BenchmarkAnswer(null, "invalid benchmark status: " + string.Join("; ", problems.Take(3)))
+            : new BenchmarkAnswer(ContractSerializer.Deserialize<BenchmarkStatus>(body), null);
     }
 
     /// <summary>Asks how far the compute night is (B7, D637 R14: the morning fades in when nothing is left); never throws.</summary>
