@@ -4,6 +4,7 @@ using GlassWorld.Simulation.Headless;
 //        [--trace ID] [--trace-days N] [--ai live|mock] [--tick-ms N] [--speed N] [--until KIND[:COUNT]] [--events KIND,...|all] [--log-json FILE]
 //        dotnet run --project src/Simulation.Headless -- replay --save FILE [--content DIR] [--force]
 //        dotnet run --project src/Simulation.Headless -- worldgen ...
+//        dotnet run --project src/Simulation.Headless -- fixture --out FILE [--seed N] [--max-days N]   (A3175: smoke fixture for the Godot check)
 //        dotnet run --project src/Simulation.Headless -c Release -- perf [--inhabitants N] [--days N] [--ai mock|silent] [--json] ...
 // Runs the placeholder start world, or with --preset the island generated from seed and preset (B2-2),
 // with the mock decider (or the live AI service with --ai live) and prints one
@@ -29,6 +30,11 @@ try
     if (args.Length > 0 && args[0] == "perf")
     {
         return PerfCommand.Run(args[1..], Console.Out);
+    }
+
+    if (args.Length > 0 && args[0] == "fixture")
+    {
+        return FixtureCommand.Run(args[1..], Console.Out);
     }
 
     var options = HeadlessOptions.Parse(args);

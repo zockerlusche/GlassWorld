@@ -465,7 +465,7 @@ public sealed partial class InventionSystem
                 continue;
             }
 
-            if (inhabitant.Planned is not null)
+            if (inhabitant.Planned is not null || _inhabitants.PhaseAllows?.Invoke(inhabitant, Build.Settings.StepAction) == false)
             {
                 continue;
             }
@@ -540,8 +540,10 @@ public sealed partial class InventionSystem
         {
             // Help ends after the data's hours (review GW3 #312): the helper goes back to its own day.
             if ((helpTicks is { } limit && task.HelpSinceTick is { } since && world.Tick - since >= limit && task.HelperPendingObjectId is null)
-                || !_inhabitants.TryGet(task.Helper!, out var helper) || _inhabitants.IsAsleep(helper))
+                || !_inhabitants.TryGet(task.Helper!, out var helper) || _inhabitants.IsAsleep(helper)
+                || _inhabitants.PhaseAllows?.Invoke(helper, Build.Settings.StepAction) == false)
             {
+                // A3175 (fixture trial 4): a helper keeps to its life phase like the routine - a baby asked for help builds nothing.
                 continue;
             }
 
