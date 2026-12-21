@@ -62,6 +62,27 @@ public sealed class InventionTests : IDisposable
     }
 
     [Fact]
+    public void OneWhoseLifePhaseDoesNotBuildHasNoWish()
+    {
+        // A3175 (fixture trial 5): a newborn with a lasting lack became an inventor and worked its own cradle into a boat - a wish
+        // leads to building, so a life phase that does not build (content/life/aging.json) has none.
+        var port = new ScriptedJobPort(Keep);
+        var host = World(port, 11);
+        var inhabitant = host.Inhabitants.All.Single();
+        var phase = Content.Value.Aging!.Phases.First(p => !p.Actions.Contains("*") && !p.Actions.Contains(Content.Value.Inventions.Build.Settings.StepAction));
+        inhabitant.BornTick = host.World.Tick;
+        var limit = (Content.Value.Inventions.Settings.Trigger.HoursBelow + 2) * host.World.Calendar.Settings.TicksPerHour;
+        for (var i = 0; i < limit; i++)
+        {
+            inhabitant.LifeStage = phase.Id;
+            host.World.Step();
+        }
+
+        Assert.DoesNotContain(port.Submitted, j => j.Kind == JobKind.Invention);
+        Assert.Empty(host.Inventions.Wants);
+    }
+
+    [Fact]
     public void AComfortLowForLongBecomesAWishLikeAnyOtherLack()
     {
         // A3083 (B5 R48 rest, GWTL #50848): resting badly for long is a lack like any other - the trigger looks at every

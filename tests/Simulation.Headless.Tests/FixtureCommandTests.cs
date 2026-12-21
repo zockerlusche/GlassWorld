@@ -1,0 +1,74 @@
+using GlassWorld.Contracts;
+using GlassWorld.Contracts.Validation;
+using GlassWorld.Simulation.Data;
+using GlassWorld.Simulation.State;
+
+namespace GlassWorld.Simulation.Headless.Tests;
+
+/// <summary>
+/// A3175 (A1394 part 8, A13; GWTL #53271): the smoke fixture - made in the test (never checked in), every part reached the core's
+/// own way, the save passes the load check with the same hash, and its golden hash makes a change of the core visible.
+/// </summary>
+public sealed class FixtureCommandTests : IDisposable
+{
+    // The fixture's state hash: a change of the core that changes the fixture shows here (then GW3's smoke numbers too).
+    private const string Golden = "3fcc361157c7057f7a00cefb62045dbff48461f47b71c2483e488aaff1f641be";
+
+    private static readonly string Content = ContentFolder.Find();
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "gw-fixture-" + Guid.NewGuid().ToString("N"));
+
+    public FixtureCommandTests() => Directory.CreateDirectory(_folder);
+
+    public void Dispose()
+    {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        try
+        {
+            Directory.Delete(_folder, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    [Fact]
+    public void TheFixtureShowsThreeGenerationsAGraveABabyABoatAndTwoSettlements()
+    {
+        var path = Path.Combine(_folder, "fixture.sqlite");
+        var output = new StringWriter();
+        var code = FixtureCommand.Run(["--out", path], output);
+        var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Assert.True(code == ExitCodes.Ok, string.Join('\n', lines.TakeLast(12)));
+        var saved = Assert.Single(lines, l => l.StartsWith("FIXTURE_SAVE ", StringComparison.Ordinal));
+        Assert.Contains(Golden, saved, StringComparison.Ordinal);
+
+        // The save is a world like any other: the load check takes it, and it holds what the smoke draws.
+        var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(Content, "decider", "settings.json")));
+        var host = StateCodec.Restore(new SimulationHostFactory(GlassWorld.Simulation.Content.ContentSet.Load(Content), settings, new GlassWorld.Simulation.Decisions.MockDecisionPort(), "de"), SaveGameStore.Load(path));
+        var snapshot = host.Snapshot();
+        var baby = Assert.Single(snapshot.Inhabitants, i => i.Cradle is not null);
+        var parents = host.FamilyView.Tree(baby.Id, 3).Single(n => n.Id == baby.Id).Parents;
+        Assert.Equal(2, parents.Count);
+        Assert.Contains(host.Family!.Births, b => b.Tick < 0); // the second generation, born before the world (the load path)
+        Assert.Contains(host.Family.Births, b => b.Tick >= 0 && b.Child == baby.Id); // the third, born in it
+
+        var grave = Assert.Single(snapshot.Remains);
+        Assert.Equal(2, grave.Stones);
+        Assert.Contains(host.LifeEnd!.Dead, d => d.Id == grave.Who);
+
+        var boat = Assert.Single(host.Inventions.Builds, b => b.BuiltObjectId is not null && host.Objects.TryGet(b.BuiltObjectId, out var t) && host.Crossing!.IsCraft(t.TypeId));
+        Assert.Equal(FixtureCommand.BoatFunction, host.Inventions.Invention(host.Objects.All.Single(o => o.Id == boat.BuiltObjectId).TypeId)!.BaseFunction);
+        Assert.False(string.IsNullOrEmpty(boat.PlanJson));
+
+        // At least two settlements, each founded by another (seed 7 gives three: the founders' adventure is their own trait).
+        Assert.True(host.Settlements!.Settlements.Count >= 2);
+        Assert.Equal(host.Settlements.Settlements.Count, host.Settlements.Settlements.Select(s => s.Founder).Distinct(StringComparer.Ordinal).Count());
+    }
+
+    [Fact]
+    public void WithoutAnOutputFileTheCommandSaysWhatItNeeds()
+    {
+        Assert.Throws<ArgumentException>(() => FixtureCommand.Run([], new StringWriter()));
+        Assert.Throws<ArgumentException>(() => FixtureCommand.Run(["--out"], new StringWriter()));
+    }
+}

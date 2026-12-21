@@ -363,6 +363,12 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         var ticksPerHour = world.Calendar.Settings.TicksPerHour;
         foreach (var inhabitant in _inhabitants.All.OrderBy(i => i.Id, StringComparer.Ordinal))
         {
+            // A3175 (fixture trial 5): a wish leads to building, so one whose life phase does not build (a baby) has none.
+            if (_inhabitants.PhaseAllows?.Invoke(inhabitant, Build.Settings.StepAction) == false)
+            {
+                continue;
+            }
+
             (string Need, double Value)? lack = null;
             foreach (var (need, value) in inhabitant.Needs)
             {

@@ -79,6 +79,34 @@ public sealed partial class BuildingTests
     }
 
     [Fact]
+    public void AHelperWhoseLifePhaseDoesNotBuildBuildsNothing()
+    {
+        // A3175 (fixture trial 4): a baby was asked for help and worked a cradle into a boat - a helper keeps to its life phase.
+        var decider = new EscalationPort(r => r.Options.FirstOrDefault(o => o.Action == Escalation.HelpAction)?.OptionId ?? "o99");
+        var (host, _, _) = Stuck(decider);
+        var builder = host.Inhabitants.All.Single();
+        var helper = Helper(host, builder, new Position(builder.Position.X + 2, builder.Position.Z));
+        var events = Record(host);
+        Awake(host, helper, () => host.Inventions.Builds.Single().Helper is not null, (int)(120 * host.World.Calendar.Settings.TicksPerHour));
+
+        var phase = Content.Value.Aging!.Phases.First(p => !p.Actions.Contains("*") && !p.Actions.Contains(Build.StepAction));
+        helper.BornTick = host.World.Tick;
+        helper.LifeStage = phase.Id;
+        (helper.Planned, helper.Activity) = (null, null); // what it had started as a grown-up is not the point here
+        var from = events.Count;
+        helper.Position = new Position(builder.Position.X + (host.Inhabitants.SightRadiusM * 2), builder.Position.Z);
+        host.Objects.Spawn(NearbyTypes[^1], new Position(helper.Position.X + 1, helper.Position.Z));
+        for (var i = 0; i < 12 * host.World.Calendar.Settings.TicksPerHour; i++)
+        {
+            helper.Needs["sleep"] = 1.0;
+            helper.LifeStage = phase.Id;
+            host.World.Step();
+        }
+
+        Assert.DoesNotContain(events.Skip(from), e => e.InhabitantId == helper.Id && e.Action == Build.StepAction);
+    }
+
+    [Fact]
     public void HelpEndsAfterTheDataHours()
     {
         // Review GW3 #312: after help_hours the helper no longer fetches material for the building.
