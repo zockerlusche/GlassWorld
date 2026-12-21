@@ -5,6 +5,14 @@ namespace GlassWorld.Presentation.Tests;
 
 public class AddressKeysTests
 {
+    /// <summary>
+    /// A3176 (B2572 R11.3, GWTL #53465/#53534): a stranger's feature nickname has a form per sex for the German article ("die
+    /// Hinkende" / "der Hinkende"). The core keeps only the feature id; the decider builds the words from these keys. They are
+    /// no address of the game (no plain key, no pronoun), so they are listed here, each with both forms.
+    /// </summary>
+    private static readonly string[] NicknameKeys =
+        [.. new[] { "limping", "tall", "child", "elder", "top_red", "top_orange", "top_brown", "top_green", "top_blue", "top_dark", "top_light" }.Select(f => "msg.nickname." + f)];
+
     [Theory]
     [InlineData("female", "ui.card.musing.female")]
     [InlineData("male", "ui.card.musing.male")]
@@ -51,11 +59,20 @@ public class AddressKeysTests
     public void NoOtherTextOfTheCatalogueHasASexedFormWithoutBeingListed()
     {
         // A form added to the catalogue without its entry in the list would never be shown.
-        var listed = AddressKeys.Sexed.SelectMany(k => new[] { k + ".female", k + ".male" }).ToHashSet(StringComparer.Ordinal);
+        var listed = AddressKeys.Sexed.Concat(NicknameKeys).SelectMany(k => new[] { k + ".female", k + ".male" }).ToHashSet(StringComparer.Ordinal);
         foreach (var key in Texts("de").Keys.Where(k => k.EndsWith(".female", StringComparison.Ordinal) || k.EndsWith(".male", StringComparison.Ordinal)))
         {
             Assert.Contains(key, listed);
         }
+    }
+
+    [Theory]
+    [InlineData("de")]
+    [InlineData("en")]
+    public void EveryListedNicknameHasBothForms(string language)
+    {
+        var texts = Texts(language);
+        Assert.All(NicknameKeys, key => Assert.True(texts.ContainsKey(key + ".female") && texts.ContainsKey(key + ".male"), key));
     }
 
     private static Dictionary<string, string> Texts(string language)
