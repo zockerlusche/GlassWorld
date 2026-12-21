@@ -199,6 +199,7 @@ public sealed class SettlementTests(ITestOutputHelper output) : IDisposable
         SaveGameStore.Save(path, StateCodec.Capture(host));
         var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
         var loaded = StateCodec.Restore(new SimulationHostFactory(host.Content, settings, new MockDecisionPort(), "de"), SaveGameStore.Load(path));
+        loaded.ResendPendingAfterLoad(); // every loader does (GWTL #50680): a question out at the save goes out again (A1503: one is now)
 
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
         Assert.Equal(host.Settlements!.Settlements[0], loaded.Settlements!.Settlements[0] with { Members = host.Settlements.Settlements[0].Members });

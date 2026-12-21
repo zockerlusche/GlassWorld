@@ -200,7 +200,8 @@ public sealed partial class NoKillingYearTests
         foreach (var type in host.Objects.All.Select(o => o.TypeId).Distinct(StringComparer.Ordinal))
         {
             Assert.False(Harm().IsMatch(type), $"thing type '{type}' speaks of dead animals");
-            var verdict = guard.Check(type.Replace('_', ' '));
+            // A changed thing's type ends in its variant mark (A1503): the guard reads it as an id.
+            var verdict = guard.CheckId(type);
             Assert.True(verdict.Allowed || verdict.Reason == "too_long", $"thing type '{type}' ({verdict.Category})");
         }
 

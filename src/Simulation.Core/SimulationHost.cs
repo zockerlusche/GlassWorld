@@ -45,6 +45,12 @@ public sealed record SimulationHostOptions(bool DebugCommands = false)
     /// <summary>A1770 (B2805): pairs of start inhabitants (each pair its start place); null = the preset's pairs.</summary>
     public int? StartPairs { get; init; }
 
+    /// <summary>
+    /// A1503 (GWTL #53720): the island is made by this generator version instead of the preset's - a world that must not
+    /// change with the next generator change (the smoke fixture keeps version 5); null = the preset's version.
+    /// </summary>
+    public int? GeneratorVersion { get; init; }
+
     /// <summary>A1833 (B2805): factor on the height noise (terrain flat/hilly/mountainous); null = the preset as written.</summary>
     public double? TerrainFactor { get; init; }
 
@@ -229,7 +235,7 @@ public sealed class SimulationHost
 
             // A saved island is used as it is, so later changes of generator or data keep existing worlds.
             var shown = options.Island is { } preview && preview.Fits(world.Seed, worldPreset, options.GridCells, options.ResourceFactor ?? 1.0, options.StartPairs, options.TerrainFactor ?? 1.0, options.ClusterFactor ?? 1.0, tweaks) ? preview.Island : null;
-            var island = savedIsland?.Island ?? shown ?? WorldGenerator.Generate(content.WorldGen, content.Objects, worldPreset, world.Seed, options.GridCells, options.ResourceFactor ?? 1.0, options.StartPairs, options.TerrainFactor ?? 1.0, options.ClusterFactor ?? 1.0, tweaks);
+            var island = savedIsland?.Island ?? shown ?? WorldGenerator.Generate(content.WorldGen, content.Objects, worldPreset, world.Seed, options.GridCells, options.ResourceFactor ?? 1.0, options.StartPairs, options.TerrainFactor ?? 1.0, options.ClusterFactor ?? 1.0, tweaks, options.GeneratorVersion);
             if (!island.Passed)
             {
                 throw new InvalidDataException($"World preset '{worldPreset}' with seed {world.Seed} gives no island that passes the check after {island.Attempts} attempts.");

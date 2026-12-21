@@ -25,14 +25,18 @@ public static class Decor
     /// from the island's generated objects (at their cell centres), so a new game and the same world
     /// reloaded show the same plants (review GW3 #134).
     /// </summary>
-    public static IReadOnlyList<WorldObject> Plan(IEnumerable<ObjectDecor>? decor, GeneratedIsland island, double cellM)
+    public static IReadOnlyList<WorldObject> Plan(IEnumerable<ObjectDecor>? decor, GeneratedIsland island, double cellM, int? highWaterTenths = null)
     {
         ArgumentNullException.ThrowIfNull(island);
-        return Plan(decor, island.Map, island.Seed, island.Objects.Select(o => new WorldObject(string.Empty, o.TypeId, new Position((o.X + 0.5) * cellM, (o.Z + 0.5) * cellM))), cellM);
+        return Plan(decor, island.Map, island.Seed, island.Objects.Select(o => new WorldObject(string.Empty, o.TypeId, new Position((o.X + 0.5) * cellM, (o.Z + 0.5) * cellM))), cellM, highWaterTenths);
     }
 
-    /// <summary>The decorative plants of a map as pseudo objects (id, decor type, position in metres), apart from the given objects.</summary>
-    public static IReadOnlyList<WorldObject> Plan(IEnumerable<ObjectDecor>? decor, WorldMap map, ulong seed, IEnumerable<WorldObject> objects, double cellM)
+    /// <summary>
+    /// The decorative plants of a map as pseudo objects (id, decor type, position in metres), apart from the given objects. A1503:
+    /// a kind with <c>above_high_water</c> only on ground above <paramref name="highWaterTenths"/> (the preset's high-water line in
+    /// tenths of a height unit, <c>WorldGenerator.HighWaterLineTenths</c>; null = no line).
+    /// </summary>
+    public static IReadOnlyList<WorldObject> Plan(IEnumerable<ObjectDecor>? decor, WorldMap map, ulong seed, IEnumerable<WorldObject> objects, double cellM, int? highWaterTenths = null)
     {
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(objects);
@@ -121,8 +125,10 @@ public static class Decor
         {
             kind++;
             var biomes = d.Biomes.Select(b => map.BiomeIds.ToList().IndexOf(b)).Where(i => i >= 0).ToHashSet();
+            var dryOnly = d.AboveHighWater == true && highWaterTenths is not null;
             bool Fits(int x, int z) =>
-                map.Contains(x, z) && map.Cell(x, z) is { Water: WaterKind.None } c && c.WalkCost != MapCell.Blocked && biomes.Contains(c.Biome);
+                map.Contains(x, z) && map.Cell(x, z) is { Water: WaterKind.None } c && c.WalkCost != MapCell.Blocked && biomes.Contains(c.Biome)
+                && (!dryOnly || c.Height * 10 > highWaterTenths);
             var bank = d.FreshWaterWithinCells is { } reach ? NearFresh(reach) : null;
             for (var z = 0; z < map.DepthCells; z++)
             {

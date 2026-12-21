@@ -2,7 +2,7 @@
   "contract_version": "0.2",
   "id": "start_island",
   "description": "Placeholder start island: beach, meadow, forest, hills with rock outcrops, streams and ponds from the terrain's own drainage, a swamp.",
-  "generator_version": 5,
+  "generator_version": 6,
   "generation_budget_ms": 10000,
   "grid": {
     "cell_size_cm": 100,
@@ -61,6 +61,10 @@
       "talus": 10,
       "share_permille": 250,
       "rounds": 48
+    },
+    "dry_beach": {
+      "biome": "beach_sea",
+      "max_height": 5
     },
     "rock_faces": {
       "ledge_max_cells": 3,

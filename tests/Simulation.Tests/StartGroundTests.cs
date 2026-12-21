@@ -21,10 +21,10 @@ public sealed class StartGroundTests
         WorldGenerator.Generate(Content.Value.WorldGen, Content.Value.Objects, Preset, seed);
 
     [Fact]
-    public void TheStartIslandAsksForDryStartGroundInVersionFive()
+    public void TheStartIslandAsksForDryStartGroundFromVersionFive()
     {
         var preset = Content.Value.WorldGen.Presets[Preset];
-        Assert.Equal(5, preset.GeneratorVersion);
+        Assert.True(preset.GeneratorVersion >= 5, $"version {preset.GeneratorVersion}");
         Assert.NotNull(preset.Start.DryGround);
         Assert.True(preset.Tides.Amplitude > 0, "the start island has tides, so the rule has something to keep dry");
     }
@@ -245,6 +245,7 @@ public sealed class StartGroundTests
         var preset = old.WorldGen.Presets[Preset];
         var dry = preset.Start.DryGround;
         preset.Start.DryGround = null;
+        preset.GeneratorVersion = 4; // A1503: and the beach of that version (no dry strip, version 6)
         var island = WorldGenerator.Generate(old.WorldGen, old.Objects, Preset, 7);
         Assert.True(island.Passed);
         Assert.DoesNotContain(island.Check, c => c.Id == WorldGenerator.StartDryGroundCheck);

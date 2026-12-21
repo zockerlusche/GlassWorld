@@ -496,6 +496,10 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 16
+        },
+        "above_high_water": {
+          "description": "A1503 (F5291 = A): true = plants of this kind stand only on ground above the highest tide (mean sea level plus the highest tide of the preset), never in the strip the tide covers. Absent = anywhere in the biomes.",
+          "type": "boolean"
         }
       }
     },

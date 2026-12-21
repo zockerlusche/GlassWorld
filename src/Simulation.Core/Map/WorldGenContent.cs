@@ -152,6 +152,12 @@ public sealed class WorldGenContent
                     problems.Add($"{p}: {what} biome '{biome}' not in the biome list");
                 }
             }
+
+            // A1503: the dry beach widens the land rule of a biome of the table.
+            if (preset.Terrain.DryBeach is { } dry && !biomes.Rules.Any(r => r.Water == BiomeRuleWater.None && string.Equals(r.Biome, dry.Biome, StringComparison.Ordinal)))
+            {
+                problems.Add($"{p}: dry beach biome '{dry.Biome}' has no land rule in the biome table");
+            }
         }
 
         Duplicates(presets.Select(p => p.Id), "preset", problems);
