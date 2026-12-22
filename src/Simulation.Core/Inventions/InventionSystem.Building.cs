@@ -656,7 +656,7 @@ public sealed partial class InventionSystem
         {
             task = task with { NeedsHelp = true };
             var properties = missing.SelectMany(m => _types.Contains(m) ? _types.TrueProperties(m) : []).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
-            var elsewhere = _objects.All.Any(o => missing.Contains(o.TypeId));
+            var elsewhere = _objects.All.Any(o => missing.Contains(o.TypeId) && MayBeMaterial(o));
             _inhabitants.Report(new WorldEvent(NeedsHelpEvent, world.Tick, task.InhabitantId, null, task.TypeId)
             {
                 Detail = string.Join(',', properties),
