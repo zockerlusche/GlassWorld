@@ -153,7 +153,7 @@ public partial class Main : Node3D
 
             // Check runs use the defaults, so a player's settings file never changes a smoke result.
             _settingsPath = SettingsStore.DefaultPath;
-            _settings = _smokeFrames > 0 || _shotsFolder is not null || _gameBenchmark ? PlayerSettings.Parse(null, _limits) : SettingsStore.Load(_settingsPath, _limits);
+            _settings = CheckRun ? PlayerSettings.Parse(null, _limits) : SettingsStore.Load(_settingsPath, _limits);
 
             // A1789 (B2826): a moved window is kept in the settings (written with them when the game quits or settings close).
             GwWindow.PlaceChosen += (key, place) =>
@@ -1060,10 +1060,11 @@ public partial class Main : Node3D
 
         var world = _world;
         var answer = await setup.CheckAsync();
-        if (OllamaStart.ShouldAsk(answer.Check, _settings.OllamaStart) && _smokeFrames <= 0 && IsInstanceValid(this) && _world == world)
+        if (OllamaStart.ShouldAsk(answer.Check, _settings.OllamaStart) && !CheckRun && IsInstanceValid(this) && _world == world)
         {
             // A3108 (GWTL #53868): Ollama is installed but not running and the player never chose - ask once instead of
-            // the general hint. Never in a smoke run (a question would wait for a click).
+            // the general hint. Never in a check run (smoke, pictures, benchmark: a modal window would wait for a click and
+            // lie over every picture, review GWTL #54132).
             AskOllamaStart(setup);
         }
         else if (answer.Check is { } check && SelfCheckView.NeedsPlayer(check) && IsInstanceValid(this) && _world == world)
@@ -1091,29 +1092,43 @@ public partial class Main : Node3D
             return;
         }
 
+        _screen.ShowWindow(OllamaStartWindow(_style, key => AnswerOllamaStart(setup, OllamaStart.Answer(key, _settings.OllamaStart))), modal: true);
+    }
+
+    /// <summary>A3108: the question's window (also for the UI tour and the layout check); an answer closes it first.</summary>
+    private static GwWindow OllamaStartWindow(UiStyle style, Action<string> answered)
+    {
         var ask = new GwWindow { Name = "OllamaStart" };
-        ask.Setup("ui.ollama_start.title", _style);
+        ask.Setup("ui.ollama_start.title", style);
         ask.Content.AddChild(new Label { Text = "ui.ollama_start.text", AutowrapMode = TextServer.AutowrapMode.WordSmart });
         foreach (var key in new[] { OllamaStart.AnswerNo, OllamaStart.AnswerNow, OllamaStart.AnswerAlways })
         {
             ask.AddAction(key).Pressed += () =>
             {
                 ask.Close();
-                AnswerOllamaStart(setup, OllamaStart.Answer(key, _settings.OllamaStart));
+                answered(key);
             };
         }
 
-        _screen.ShowWindow(ask, modal: true);
+        return ask;
     }
 
     /// <summary>A3108: saves the choice and, if asked to, lets the service start Ollama; a failed start is said calmly.</summary>
     private async void AnswerOllamaStart(GlassWorld.AiClient.HttpSetupPort setup, OllamaStartChoice answer)
     {
-        if (!string.Equals(_settings.OllamaStart, answer.Setting, StringComparison.Ordinal) && _limits is not null)
+        if (!string.Equals(_settings.OllamaStart, answer.Setting, StringComparison.Ordinal))
         {
-            _settings = (_settings with { OllamaStart = answer.Setting }).Clamp(_limits);
-            _settingsDirty = true;
-            SaveSettings();
+            if (_limits is null)
+            {
+                // Review GW3 #54135 (b): never lost without a word.
+                GD.Print($"OLLAMA_START_NOT_SAVED {answer.Setting} (settings limits missing)");
+            }
+            else
+            {
+                _settings = (_settings with { OllamaStart = answer.Setting }).Clamp(_limits);
+                _settingsDirty = true;
+                SaveSettings();
+            }
         }
 
         if (answer.StartNow)
@@ -1122,10 +1137,19 @@ public partial class Main : Node3D
         }
     }
 
-    /// <summary>A3108: POST /setup/ollama/start with the player's consent; a refusal or failure is one calm hint.</summary>
+    /// <summary>
+    /// Check runs (smoke, every picture run - each sets the shots folder -, the game benchmark): the defaults instead of the
+    /// player's settings, and no question that waits for a click (A3108, review GWTL #54132).
+    /// </summary>
+    private bool CheckRun => _smokeFrames > 0 || _shotsFolder is not null || _gameBenchmark;
+
+    /// <summary>
+    /// A3108: POST /setup/ollama/start with the player's consent, then the state until it is no longer 'starting' (review GWTL
+    /// #54132: a start that fails after some seconds is not silent); a refusal or failure is one calm hint.
+    /// </summary>
     private async Task StartOllama(GlassWorld.AiClient.HttpSetupPort setup)
     {
-        var started = await setup.StartOllamaAsync();
+        var started = await setup.StartOllamaAndWaitAsync(GlassWorld.AiClient.HttpSetupPort.OllamaStartPoll, GlassWorld.AiClient.HttpSetupPort.OllamaStartLimit);
         GD.Print($"OLLAMA_START {started.Status?.State.ToString() ?? started.Problem}");
         if ((started.Status is null || started.Status.State == OllamaSetupStatusState.Failed) && IsInstanceValid(this))
         {

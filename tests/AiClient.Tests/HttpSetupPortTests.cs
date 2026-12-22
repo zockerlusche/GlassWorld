@@ -130,6 +130,56 @@ public sealed class HttpSetupPortTests
         Assert.StartsWith("invalid status", answer.Problem, StringComparison.Ordinal);
     }
 
+    private static string OllamaStatus(string state, string? error = null) =>
+        Example("ollama-setup-status.running-external.json")
+            .Replace("\"state\": \"running\"", $"\"state\": \"{state}\"", StringComparison.Ordinal)
+            .Replace("\"error\": null", error is null ? "\"error\": null" : $"\"error\": \"{error}\"", StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("failed", OllamaSetupStatusState.Failed)]
+    [InlineData("running", OllamaSetupStatusState.Running)]
+    public async Task TheGameWaitsWhileOllamaStartsAndSeesHowItEnded(string end, OllamaSetupStatusState expected)
+    {
+        // A3108 (review GWTL #54132): the start answers 'starting' at once; a failure comes only after some seconds.
+        var seen = new List<string>();
+        var gets = 0;
+        using var port = NewPort(request =>
+        {
+            seen.Add(request.Method + " " + request.RequestUri!.AbsolutePath);
+            if (request.Method == HttpMethod.Post)
+            {
+                return Json(HttpStatusCode.Accepted, OllamaStatus("starting"));
+            }
+
+            gets++;
+            return Json(HttpStatusCode.OK, gets < 3 ? OllamaStatus("starting") : OllamaStatus(end, end == "failed" ? "start_failed" : null));
+        });
+        var waits = new List<TimeSpan>();
+
+        var answer = await port.StartOllamaAndWaitAsync(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(75), (d, _) => { waits.Add(d); return Task.CompletedTask; }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, answer.Status!.State);
+        Assert.Equal(["POST /setup/ollama/start", "GET /setup/ollama", "GET /setup/ollama", "GET /setup/ollama"], seen);
+        Assert.Equal(3, waits.Count);
+    }
+
+    [Fact]
+    public async Task TheGameStopsWaitingAfterItsLimit()
+    {
+        var gets = 0;
+        using var port = NewPort(request =>
+        {
+            gets += request.Method == HttpMethod.Get ? 1 : 0;
+            return Json(HttpStatusCode.OK, OllamaStatus("starting"));
+        });
+
+        var answer = await port.StartOllamaAndWaitAsync(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), (_, _) => Task.CompletedTask, TestContext.Current.CancellationToken);
+
+        Assert.Equal(OllamaSetupStatusState.Starting, answer.Status!.State);
+        Assert.Equal(5, gets);
+        Assert.True(HttpSetupPort.OllamaStartLimit > TimeSpan.FromSeconds(60)); // longer than the service's own start timeout
+    }
+
     [Fact]
     public void OnlyTheLocalServiceIsAsked() =>
         Assert.Throws<ArgumentException>(() => new HttpSetupPort(new Uri("http://example.org/"), "token", TimeSpan.FromSeconds(1)));

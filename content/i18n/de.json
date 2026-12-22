@@ -4044,7 +4044,7 @@
     },
     {
       "key": "ui.settings.ollama_start.desc",
-      "text": "Ob GlassWorld dein installiertes Ollama startet, wenn es nicht läuft. Es läuft nur auf diesem Rechner und wird beim Beenden des Spiels wieder geschlossen."
+      "text": "Ob GlassWorld dein installiertes Ollama startet, wenn es nicht läuft. Es läuft nur auf diesem Rechner und wird beim Beenden des Spiels wieder geschlossen. Die Wahl gilt ab dem nächsten Spielstart; sofort startet es der Knopf „Ollama jetzt starten“, solange es nicht läuft."
     },
     {
       "key": "ui.settings.ollama_start.ask",
