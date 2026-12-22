@@ -32,6 +32,7 @@ from glassworld_ai.grounding import (
     thing_aliases,
     unknown_nouns,
     variant_roots,
+    word_kinds,
     word_rules,
 )
 from glassworld_ai.llm.ollama import (
@@ -53,6 +54,7 @@ from glassworld_ai.queue import (
 )
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.vocabulary import Vocabulary
+from glassworld_ai.wordkind import LaterKinds, WordInText
 from glassworld_contracts import CONTRACT_VERSION, DecisionRequest, DecisionResponse
 
 ROLE = "decider"
@@ -133,8 +135,10 @@ class OllamaDecider:
         settings: ModelSettings,
         log: CallLog,
         texts: TextCatalog | None = None,
+        kinds: LaterKinds | None = None,
     ) -> None:
         self._client = client
+        self._kinds = kinds  # A3205 (v28): word kinds behind the word check
         self._queue = queue
         self._template = template
         self._vocab = vocab
@@ -190,6 +194,16 @@ class OllamaDecider:
                 nouns=noun_list(self._texts, locale),
                 rules=word_rules(settings, self._texts, locale),
             )
+            if unknown and self._kinds is not None and word_kinds(settings):
+                # A3205 (v28): a word the check does not know passes when its remembered kind
+                # passes (own_life: Mutter, Fest, Brauch); one not judged yet is judged in the
+                # background, and this thought is left out as before.
+                passing = self._kinds.passing(locale, unknown)
+                waiting = [u for u in unknown if u not in passing]
+                self._kinds.judge_later(locale, [WordInText(u, choice.thought) for u in waiting])
+                if passing and not waiting:
+                    note = f"thought kept by word kinds ({', '.join(sorted(passing))})"
+                unknown = waiting
             if unknown:
                 return replace(choice, thought=None), (
                     f"thought left out (unknown: {', '.join(unknown[:3])}): {choice.thought}"

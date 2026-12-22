@@ -15,6 +15,8 @@ request. The core never sees any of this: the check is on the proposal side only
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import json
 import os
 import time
@@ -25,6 +27,13 @@ from typing import Any, cast
 
 from glassworld_ai.llm.ollama import ChatMessage, OllamaClient
 from glassworld_ai.prompts import PromptTemplate
+from glassworld_ai.queue import (
+    DeadlineExpiredError,
+    ModelQueue,
+    Priority,
+    QueueClosedError,
+    QueueFullError,
+)
 
 KINDS = ("thing", "elsewhere", "own_life")
 
@@ -193,6 +202,12 @@ def _inner_against_touch(
 
 
 OPEN_KEY = "_open"  # top-level key of the open words' question counts (no binding has no '|')
+SEEN_KEY = "_seen"  # top-level key of the sentences an open word was asked in (GWTL #54423)
+
+
+def sentence_mark(sentence: str) -> str:
+    """A short mark of a sentence (the memory keeps no text of the world)."""
+    return hashlib.sha256(" ".join(sentence.lower().split()).encode("utf-8")).hexdigest()[:12]
 
 
 def is_open(word: str, answers: Sequence[Mapping[str, Mapping[str, bool]]]) -> bool:
@@ -220,13 +235,14 @@ class KindMemory:
         self._path = path
         self._data: dict[str, dict[str, dict[str, str]]] = {}
         self._open: dict[str, dict[str, dict[str, int]]] = {}
+        self._seen: dict[str, dict[str, dict[str, list[str]]]] = {}
         if path is not None and path.is_file():
             try:
                 loaded: object = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 loaded = {}
             for binding, by_locale in _items(loaded):
-                if binding == OPEN_KEY:
+                if binding in (OPEN_KEY, SEEN_KEY):
                     continue
                 self._data[binding] = {
                     locale: {w: k for w, k in _items(words) if isinstance(k, str) and k in KINDS}
@@ -241,6 +257,15 @@ class KindMemory:
                     }
                     for locale, words in _items(by_locale)
                 }
+            for binding, by_locale in _items(dict(_items(loaded)).get(SEEN_KEY)):
+                self._seen[binding] = {
+                    locale: {
+                        w: [str(m) for m in cast(list[object], marks) if isinstance(m, str)]
+                        for w, marks in _items(words)
+                        if isinstance(marks, list)
+                    }
+                    for locale, words in _items(by_locale)
+                }
 
     def get(self, binding: str, locale: str, word: str) -> str | None:
         return self._data.get(binding, {}).get(locale, {}).get(key(word))
@@ -249,19 +274,36 @@ class KindMemory:
         """How often an open word was asked (0 for any other)."""
         return self._open.get(binding, {}).get(locale, {}).get(key(word), 0)
 
+    def asked_in(self, binding: str, locale: str, word: str, sentence: str) -> bool:
+        """Whether an open word was already asked in this sentence (GWTL #54423)."""
+        marks = self._seen.get(binding, {}).get(locale, {}).get(key(word), [])
+        return sentence_mark(sentence) in marks
+
     def put(
-        self, binding: str, locale: str, kinds: dict[str, str], opened: dict[str, int] | None = None
+        self,
+        binding: str,
+        locale: str,
+        kinds: dict[str, str],
+        opened: dict[str, int] | None = None,
+        sentences: dict[str, str] | None = None,
     ) -> None:
-        """Remember agreed kinds (an open count of such a word ends) and the open words' counts."""
+        """Remember agreed kinds (an open count of such a word ends) and the open words' counts
+        with the sentence each was asked in (``sentences``: word -> sentence)."""
         opened = opened or {}
         if not kinds and not opened:
             return
         if kinds:
             self._data.setdefault(binding, {}).setdefault(locale, {}).update(kinds)
         counts = self._open.setdefault(binding, {}).setdefault(locale, {})
+        seen = self._seen.setdefault(binding, {}).setdefault(locale, {})
         for w in kinds:
             counts.pop(w, None)
+            seen.pop(w, None)
         counts.update(opened)
+        for w in opened:
+            sentence = (sentences or {}).get(w)
+            if sentence is not None:
+                seen.setdefault(w, []).append(sentence_mark(sentence))
         if self._path is None:
             return
         self._path.parent.mkdir(parents=True, exist_ok=True)
@@ -270,6 +312,11 @@ class KindMemory:
         out[OPEN_KEY] = {
             b: {loc: dict(ws) for loc, ws in by.items() if ws}
             for b, by in self._open.items()
+            if any(by.values())
+        }
+        out[SEEN_KEY] = {
+            b: {loc: {w: list(m) for w, m in ws.items()} for loc, ws in by.items() if ws}
+            for b, by in self._seen.items()
             if any(by.values())
         }
         with open(part, "w", encoding="utf-8", newline="\n") as f:
@@ -316,7 +363,12 @@ class WordKinds:
         seen: set[str] = set()
         for w in words:
             k = key(w.word)
-            if k and k not in seen and self._memory.get(self.binding, locale, w.word) is None:
+            if (
+                k
+                and k not in seen
+                and self._memory.get(self.binding, locale, w.word) is None
+                and not self._memory.asked_in(self.binding, locale, w.word, w.sentence)
+            ):
                 seen.add(k)
                 new.append(w)
         new = new[: int(settings.get("max_words", 12))]
@@ -346,7 +398,8 @@ class WordKinds:
             if n < most:
                 opened[w] = n
                 del kinds[w]  # not remembered: unknown, so banned for this text
-        self._memory.put(self.binding, locale, kinds, opened)
+        sentences = {key(w.word): w.sentence for w in new}
+        self._memory.put(self.binding, locale, kinds, opened, sentences)
         return Asked(
             kinds, latency, "; ".join(problems) or None, tuple(given), tuple(sorted(opened))
         )
@@ -373,3 +426,71 @@ class WordKinds:
             return Asked({}, int((self._clock() - started) * 1000), type(error).__name__)
         kinds, problem = parse(result.content, words)
         return Asked(kinds, result.duration_ms, problem, (raw_answers(result.content, words),))
+
+
+class LaterKinds:
+    """A3205 PR 2 (decide v28): the word kinds behind a prompt's word check. A word the check does
+    not know passes if its remembered kind passes; a word not judged yet is judged in the
+    background - in the model queue behind every decision and conversation (Priority.BACKGROUND),
+    never while the night keeps the language model unloaded - so the text that brought it is
+    left out as before and a later text with the same word may pass."""
+
+    def __init__(
+        self,
+        kinds: WordKinds,
+        queue: ModelQueue,
+        may_run: Callable[[], bool] = lambda: True,
+        timeout_s: float = 120.0,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._kinds = kinds
+        self._queue = queue
+        self._may_run = may_run
+        self._timeout_s = timeout_s
+        self._clock = clock
+        self._pending: set[tuple[str, str]] = set()
+        self._tasks: set[asyncio.Task[None]] = set()
+        self.requests = 0  # background word questions started (load, GWTL #54437)
+        self.failures = 0  # of them ended without an answer (nothing remembered)
+
+    def passing(self, locale: str, words: Sequence[str]) -> set[str]:
+        """The words whose remembered kind passes."""
+        return {w for w, k in self._kinds.known(locale, words).items() if self._kinds.passes(k)}
+
+    def judge_later(self, locale: str, words: Sequence[WordInText]) -> None:
+        """Judge the words not remembered and not already waiting, in one background request."""
+        known = self._kinds.known(locale, [w.word for w in words])
+        new = [
+            w
+            for w in words
+            if known.get(w.word) is None and (locale, key(w.word)) not in self._pending
+        ]
+        if not new or not self._may_run():
+            return
+        self._pending.update((locale, key(w.word)) for w in new)
+        task = asyncio.get_running_loop().create_task(self._judge(locale, new))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _judge(self, locale: str, words: list[WordInText]) -> None:
+        try:
+            if self._may_run():
+                self.requests += 1
+                asked = await self._queue.run(
+                    Priority.BACKGROUND,
+                    self._clock() + self._timeout_s,
+                    lambda: self._kinds.ask(locale, words, self._timeout_s),
+                )
+                if asked.problem:
+                    self.failures += 1
+        except (QueueFullError, QueueClosedError, DeadlineExpiredError):
+            self.failures += 1  # not judged: asked again when the word comes back
+        except Exception:  # a background question never reaches the game
+            self.failures += 1  # (e.g. the memory file not writable): banned, asked again
+        finally:
+            self._pending.difference_update((locale, key(w.word)) for w in words)
+
+    async def settled(self) -> None:
+        """Wait for the background requests started so far (tests, shutdown)."""
+        while self._tasks:
+            await asyncio.gather(*list(self._tasks), return_exceptions=True)

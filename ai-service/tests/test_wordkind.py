@@ -302,16 +302,20 @@ def test_an_open_word_is_asked_again_and_after_the_fifth_time_banned(tmp_path: P
     assert TEMPLATE.settings["max_asks"] == 5
     path = tmp_path / "kinds.json"
     client = Rounds([FEST_INNER, BLANK])
+
+    def said(n: int) -> list[WordInText]:  # another sentence each time (GWTL #54423)
+        return [WordInText("Hochzeit", f"Wir feiern die Hochzeit zum {n}. Mal.")]
+
     for n in range(1, 5):
-        asked = asyncio.run(_kinds(client, KindMemory(path)).ask("de", HOCHZEIT, timeout=5))
+        asked = asyncio.run(_kinds(client, KindMemory(path)).ask("de", said(n), timeout=5))
         assert asked.open == ("hochzeit",) and asked.kinds == {}  # banned, not remembered
         assert (
             KindMemory(path).asked(_kinds(client, KindMemory(path)).binding, "de", "Hochzeit") == n
         )
-    asked = asyncio.run(_kinds(client, KindMemory(path)).ask("de", HOCHZEIT, timeout=5))
+    asked = asyncio.run(_kinds(client, KindMemory(path)).ask("de", said(5), timeout=5))
     assert asked.open == () and asked.kinds == {"hochzeit": "elsewhere"}  # the fifth: final
     calls = len(client.calls)
-    asked = asyncio.run(_kinds(client, KindMemory(path)).ask("de", HOCHZEIT, timeout=5))
+    asked = asyncio.run(_kinds(client, KindMemory(path)).ask("de", said(6), timeout=5))
     assert len(client.calls) == calls and asked.kinds == {}  # remembered: not asked again
     memory = KindMemory(path)
     assert memory.get(_kinds(client, memory).binding, "de", "Hochzeit") == "elsewhere"

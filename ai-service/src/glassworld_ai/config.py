@@ -183,6 +183,13 @@ class Settings(BaseSettings):
         description="Added to every model seed (R27: N runs of one world with other sampling).",
     )
     lock_dir: Path
+    wordkind_file: Path | None = Field(
+        default=None,
+        description="A3205: the remembered word kinds, one file per computer - the game sets "
+        "GW_AI_WORDKIND_FILE in the player's data folder; without it they are kept in memory only "
+        "(GWTL #54437). Only words and kinds, no sentences. Deleting it is safe: the words are "
+        "asked again.",
+    )
     sound_output_dir: Path = Field(description="Made sounds; the game copies them into the world.")
     model3d_image_dir: Path = Field(description="Pictures of image jobs (input of 3D jobs).")
     model3d_output_dir: Path = Field(description="Made 3D models; the game copies them.")
@@ -250,4 +257,6 @@ def load_settings(config_file: Path | None = None) -> Settings:
         value: Path = getattr(settings, name)
         if not value.is_absolute():
             resolved[name] = (path.parent / value).resolve()
+    if settings.wordkind_file is not None and not settings.wordkind_file.is_absolute():
+        resolved["wordkind_file"] = (path.parent / settings.wordkind_file).resolve()
     return settings.model_copy(update=resolved) if resolved else settings
