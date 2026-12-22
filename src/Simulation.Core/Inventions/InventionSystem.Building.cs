@@ -402,6 +402,7 @@ public sealed partial class InventionSystem
             SiteOptions = sites.Count > 1 ? sites : null,
         };
         _inhabitants.Report(new WorldEvent(BuildPlanned, world.Tick, task.InhabitantId, null, task.TypeId));
+        Measure(world, task.TypeId, task.InhabitantId, plan);
         if (sites.Count > 1 && AskSite?.Invoke(world, task.InhabitantId, task.TypeId) != true)
         {
             // Nobody to ask now (no decider, or over the step's limit): the nearest place stays.

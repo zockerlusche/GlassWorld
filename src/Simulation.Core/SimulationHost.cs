@@ -577,6 +577,7 @@ public sealed class SimulationHost
         var milestones = new MilestoneSystem(content.Milestones, content.Inventions.TechLevels, content.Inventions.Settings.TechLevel, types, objects, inhabitants, content.Processes is null ? null : rule => content.Processes.ProcessOf(rule));
         milestonesRef = milestones;
         inventions.Milestones = milestones;
+        inventions.RootOf = typeId => processes?.RootOf(typeId);
         if (processes is not null)
         {
             processes.Milestones = milestones;

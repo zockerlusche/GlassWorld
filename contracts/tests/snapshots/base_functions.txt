@@ -25,7 +25,7 @@ closure | Closure
 worn | Worn on the body.
 worn | Am Körper getragen
 worn | Worn on the body
-dig | A pointed, sharp or flat end on a handle that loosens and lifts ground.
+dig | A pointed, sharp or flat end that loosens and lifts ground.
 dig | Graben
 dig | Dig
 enclose_fire | A hollow with firm walls that keeps heat inside.

@@ -20,6 +20,10 @@
       "items": {
         "$ref": "#/$defs/BaseFunction"
       }
+    },
+    "derive": {
+      "description": "A3206 (D4694 Nr. 2): how the core measures an accepted building plan to find what the thing can do (from laws version 1 on). Without it no function is derived.",
+      "$ref": "#/$defs/DeriveSettings"
     }
   },
   "$defs": {
@@ -44,6 +48,197 @@
         },
         "grants_properties": {
           "description": "Properties (vocabulary property) every thing with this function has. Empty while the vocabulary has no fitting property: the function is then only recorded.",
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
+        },
+        "derive": {
+          "description": "A3206: when the core gives this function's properties - each entry names what it gives and the measures of the plan that must all hold (geometry, mass and materials, never a shape name). None: the function is only recorded.",
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/FunctionDerive"
+          }
+        }
+      }
+    },
+    "DeriveSettings": {
+      "description": "The raster a building plan is measured in (A3206): integer millimetres, the cell grows so the longest edge has at most max_cells_per_edge cells.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cell_mm",
+        "max_cells_per_edge",
+        "open_wall_mm",
+        "water_density_permille",
+        "room_sitting_mm",
+        "room_lying_mm",
+        "entrance_mm"
+      ],
+      "properties": {
+        "cell_mm": {
+          "description": "Smallest cell edge in millimetres.",
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 200
+        },
+        "max_cells_per_edge": {
+          "description": "Most cells along the longest edge of a plan (bounds the work per plan).",
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 160
+        },
+        "open_wall_mm": {
+          "description": "Wall thickness of an open shell (hemisphere_open), in millimetres; at least two cells.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "water_density_permille": {
+          "description": "Density of water in permille of 1 g/cm3 (floating: mass below the displaced water).",
+          "type": "integer",
+          "minimum": 500,
+          "maximum": 1500
+        },
+        "room_sitting_mm": {
+          "description": "Free box a sitting inhabitant needs, x y z in millimetres (x and z may swap).",
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 3000
+          }
+        },
+        "room_lying_mm": {
+          "description": "Free box a lying inhabitant needs, x y z in millimetres (x and z may swap).",
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 3000
+          }
+        },
+        "entrance_mm": {
+          "description": "Smallest opening an inhabitant passes through crawling: width and height in millimetres.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 3000
+          }
+        }
+      }
+    },
+    "FunctionDerive": {
+      "description": "One way the core gives properties of a base function (A3206): every measure given must hold.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "grants"
+      ],
+      "properties": {
+        "grants": {
+          "description": "Properties given when all measures hold (each among the function's grants_properties).",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
+        },
+        "buoyant_extra_kg": {
+          "description": "Floats with this much load on it: mass plus the load below the water the thing displaces (its own volume, plus a held hollow only with waterproof walls). Without a density of every material: no statement.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "min_hold_l": {
+          "description": "Holds at least this many litres: empty space water could not run out of sideways or downwards.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "room": {
+          "description": "Has covered free room for a sitting or lying inhabitant that one reaches from outside through an opening of entrance_mm.",
+          "type": "boolean"
+        },
+        "min_enclosed_l": {
+          "description": "Has a space enclosed at the sides (in each layer) of at least this many litres.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "min_enclosed_height_m": {
+          "description": "That enclosed space reaches at least this high.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "enclosed_open_top": {
+          "description": "That enclosed space is open at the top.",
+          "type": "boolean"
+        },
+        "enclosed_open_bottom": {
+          "description": "That enclosed space is open at the bottom (an opening below it, not the ground).",
+          "type": "boolean"
+        },
+        "walls_none": {
+          "description": "No part around that enclosed space is of a material with one of these properties.",
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
+        },
+        "tip_max_mm2": {
+          "description": "One end along the longest axis has at most this cross-section in square millimetres.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "tip_properties_all": {
+          "description": "Every part at that end is of a material with all of these properties.",
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
+        },
+        "tip_properties_none": {
+          "description": "No part at that end is of a material with one of these properties.",
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
+        },
+        "min_length_m": {
+          "description": "The longest edge is at least this long.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "max_edge_m": {
+          "description": "The longest edge is at most this long.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "materials_any": {
+          "description": "Every part is of a material with at least one of these properties.",
           "type": "array",
           "maxItems": 8,
           "uniqueItems": true,

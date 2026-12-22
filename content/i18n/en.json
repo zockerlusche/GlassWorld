@@ -2755,6 +2755,10 @@
       "text": "Building plan ready"
     },
     {
+      "key": "vocab.event.functions_derived",
+      "text": "Building plan measured"
+    },
+    {
       "key": "vocab.event.build_plan_rejected",
       "text": "Building plan refused"
     },
