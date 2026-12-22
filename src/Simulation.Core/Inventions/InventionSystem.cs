@@ -89,6 +89,12 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
     /// <summary>The world's milestones and reached tech level (A1625); null = the start level of the data.</summary>
     public MilestoneSystem? Milestones { get; set; }
 
+    /// <summary>
+    /// Whether a step's rule applies only from the invention's tech level on (worlds from before A3206, laws version 0);
+    /// the host sets it from the world's laws version.
+    /// </summary>
+    public bool TechGated { get; set; } = true;
+
     /// <summary>Event: an invention entered the world (target = runtime type id, action = purpose).</summary>
     public const string Invented = "invented";
 
@@ -313,7 +319,7 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         // In the order they were made (D1096 #1): a material that is itself an invention is known before what is made of it.
         foreach (var record in state.Inventions.OrderBy(r => r.Tick).ThenBy(r => r.TypeId, StringComparer.Ordinal))
         {
-            _types.Register(record.TypeId, _rules.PropertiesOf(Parse(record), TruthOf));
+            _types.Register(record.TypeId, _rules.PropertiesOf(Parse(record), TruthOf, TechGated));
             _inventions[record.TypeId] = record;
         }
 
@@ -596,7 +602,7 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         }
 
         var invention = result.Invention!;
-        _types.Register(typeId, _rules.PropertiesOf(invention, TruthOf));
+        _types.Register(typeId, _rules.PropertiesOf(invention, TruthOf, TechGated));
         _inventions[typeId] = new InventionRecord(
             typeId,
             want.RequestId,
