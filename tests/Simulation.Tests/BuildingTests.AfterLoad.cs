@@ -34,11 +34,10 @@ public sealed partial class BuildingTests
         // out as it was, so the plan is asked anew with a new id - never left waiting for an answer that cannot come.
         var (host, port, _) = Invented(25);
         var lost = Assert.Single(port.Submitted, j => j.Kind == JobKind.Build_plan);
-        var state = host.Inventions.Capture();
-        host.Inventions.Restore(state with
-        {
-            Log = [.. state.Log.Select(e => e.RequestId == lost.RequestId ? e with { Json = DecisionLog.Compacted(e.Json) } : e)],
-        });
+        // The log's own window: with no whole ticks kept, the next entry leaves every older request as its fingerprint.
+        host.Inventions.Log.FullRequestTicks = 0;
+        host.Inventions.Log.Add(new DecisionLogEntry(DecisionLogKind.JobDiscarded, "window", host.World.Tick + 1, "{}", null));
+        Assert.DoesNotContain(lost.RequestId, host.Inventions.Log.WholeRequests().Keys);
 
         host.ResendPendingAfterLoad();
         Assert.Equal(1, port.SubmittedIds.Count(id => id == lost.RequestId));
