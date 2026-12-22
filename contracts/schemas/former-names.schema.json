@@ -20,7 +20,7 @@
       "description": "kind id (vocabulary object) -> its earlier English names, lower case.",
       "type": "object",
       "propertyNames": {
-        "pattern": "^[a-z][a-z0-9_]*$"
+        "$ref": "common.schema.json#/$defs/VocabId"
       },
       "additionalProperties": {
         "type": "array",

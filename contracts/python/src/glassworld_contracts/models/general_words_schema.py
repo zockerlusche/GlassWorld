@@ -57,10 +57,10 @@ type De1Item = Annotated[str, Field(..., max_length=40, min_length=1)]
 type De1 = Annotated[list[De1Item], Field(..., min_length=1)]
 
 
-type En1Item = Annotated[str, Field(..., max_length=40, min_length=1)]
+type En2Item = Annotated[str, Field(..., max_length=40, min_length=1)]
 
 
-type En1 = Annotated[list[En1Item], Field(..., min_length=1)]
+type En2 = Annotated[list[En2Item], Field(..., min_length=1)]
 
 
 class Aliases(BaseModel):
@@ -68,7 +68,7 @@ class Aliases(BaseModel):
         extra='forbid',
     )
     de: dict[str, De1] | None = None
-    en: dict[str, En1] | None = None
+    en: dict[str, En2] | None = None
 
 
 class GeneralWords(BaseModel):
