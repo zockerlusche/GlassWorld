@@ -610,6 +610,13 @@ public static class SaveGameStore
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("nicknames", JsonSerializer.Serialize(nicknames, Json)));
         }
 
+        // A3218 (GWTL #54626): when each was last near the children it looks after, by inhabitant id; older saves have no entry.
+        var lastNear = s.Inhabitants.Where(i => i.LastNear is { Count: > 0 }).ToDictionary(i => i.Id, i => i.LastNear!, StringComparer.Ordinal);
+        if (lastNear.Count > 0)
+        {
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("last_near", JsonSerializer.Serialize(lastNear, Json)));
+        }
+
         var origins = s.Inhabitants.Where(i => i.Origin is not null).ToDictionary(i => i.Id, i => i.Origin!, StringComparer.Ordinal);
         if (origins.Count > 0)
         {
@@ -1125,6 +1132,9 @@ public static class SaveGameStore
         var nicknamesOf = meta.TryGetValue("nicknames", out var nicknamesJson)
             ? JsonSerializer.Deserialize<Dictionary<string, List<SavedNickname>>>(nicknamesJson, Json) ?? []
             : [];
+        var lastNearOf = meta.TryGetValue("last_near", out var lastNearJson)
+            ? JsonSerializer.Deserialize<Dictionary<string, List<SavedNear>>>(lastNearJson, Json) ?? []
+            : [];
         var origins = meta.TryGetValue("origins", out var originJson)
             ? JsonSerializer.Deserialize<Dictionary<string, string>>(originJson, Json) ?? []
             : [];
@@ -1174,7 +1184,8 @@ public static class SaveGameStore
                     repeats.GetValueOrDefault(r.GetString(0))?.Fruitless,
                     origins.GetValueOrDefault(r.GetString(0)),
                     carriedThings.GetValueOrDefault(r.GetString(0)),
-                    nicknamesOf.GetValueOrDefault(r.GetString(0)))),
+                    nicknamesOf.GetValueOrDefault(r.GetString(0)),
+                    lastNearOf.GetValueOrDefault(r.GetString(0)))),
             long.Parse(meta["question_counter"], CultureInfo.InvariantCulture),
             Query(c, "SELECT data FROM questions ORDER BY id", r => JsonSerializer.Deserialize<SavedQuestion>(r.GetString(0))!),
             Query(c, "SELECT key, tick FROM last_asked ORDER BY key", r => new KeyValuePair<string, long>(r.GetString(0), r.GetInt64(1))),

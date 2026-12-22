@@ -156,6 +156,12 @@ class ActionTiming(BaseModel):
         ge=0,
         le=1440,
     )
+    asleep_below: float | None = Field(
+        None,
+        description='A3218 (GWTL #54382): an action on another inhabitant may go to and be done on one who sleeps while one of the needs this action raises in it (need effects for the listener) is below this value - care for a sleeping child in great need; it does not wake it. Omitted = never to a sleeper (B2466).',
+        ge=0.0,
+        le=1.0,
+    )
     partners: ActionPartners | None = Field(
         None,
         description='Only for actions on an object that use further things together with it (combine, B2687): how the core offers them. Omitted = the action uses its target alone.',

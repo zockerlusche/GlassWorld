@@ -1130,6 +1130,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         var together = Together();
         Meet(world);
         SeeEachOther(world);
+        NoteNear(world);
         Bond();
         probe?.Leave(PartMeeting);
         foreach (var inhabitant in _ordered)
@@ -1920,7 +1921,11 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             inhabitant.Activity = activity;
         }
 
-        if (listener is not null && activity.RemainingTicks is null && IsAsleep(listener))
+        // A3218 (GWTL #54382): an action that may go to a sleeper in great need (care, asleep_below) is given up only once the
+        // actor sees that the other sleeps and needs nothing so badly - out of sight it cannot know.
+        if (listener is not null && activity.RemainingTicks is null && IsAsleep(listener)
+            && !_actions.ToSleeper(activity.Action, listener.Needs)
+            && (_actions.Timing(activity.Action).AsleepBelow is null || Sees(inhabitant, listener)))
         {
             // B2466 (calm world): nobody addresses a sleeper. Whoever is on the way to one gives it up. The
             // decider is not offered sleepers; this is the net for someone who falls asleep in between.
@@ -2547,6 +2552,68 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// </summary>
     internal Action<Inhabitant, IReadOnlyList<Candidate>, int>? ChoiceSeen { get; set; }
 
+    /// <summary>A3218: the family ties of an inhabitant (the family view: partners, parents, siblings, children, who has died); null = none known.</summary>
+    public Func<string, IReadOnlyList<FamilyTie>>? FamilyOf { get; set; }
+
+    /// <summary>A3218: the children the inhabitant would go back to now by the action, out of sight (for the decider's options).</summary>
+    public IReadOnlyList<string> MissedFor(Inhabitant inhabitant, string action, long tick)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        ScratchForMissed(tick);
+        return [.. _brain.MissedOptions(inhabitant, action, InSight(inhabitant), _scoring).Select(o => o.TargetId!)];
+    }
+
+    private void ScratchForMissed(long tick)
+    {
+        _scoring.KinToLookAfter = FamilyOf is null ? null : KinToLookAfter;
+        _scoring.InhabitantById ??= id => TryGet(id, out var who) ? who : null;
+        _scoring.Walkable = Routes is { } walk ? walk.Connected : null;
+        _scoring.Clock = (tick, _ticksPerHour);
+    }
+
+    /// <summary>
+    /// A3218 (GWTL #54360/#54382 point 4): the children an inhabitant looks after - its own living children, and, while neither
+    /// parent of a child lives, its living grandchildren and younger siblings (Own false; the data's kin_stages decide whether it
+    /// may). Facts of the family, nothing of where they are or how they fare.
+    /// </summary>
+    internal IReadOnlyList<(string Id, bool Own)> KinToLookAfter(Inhabitant inhabitant)
+    {
+        if (FamilyOf is not { } familyOf)
+        {
+            return [];
+        }
+
+        var ties = familyOf(inhabitant.Id);
+        var kin = new List<(string Id, bool Own)>();
+        bool Orphan(string child) => familyOf(child).Where(t => t.Relation == Family.FamilyTreeView.Parent).All(t => t.Deceased);
+        foreach (var tie in ties)
+        {
+            if (tie.Deceased)
+            {
+                continue;
+            }
+
+            if (tie.Relation == Family.FamilyTreeView.Child)
+            {
+                kin.Add((tie.Other, true));
+            }
+            else if (tie.Relation == Family.FamilyTreeView.Sibling && Orphan(tie.Other))
+            {
+                kin.Add((tie.Other, false));
+            }
+        }
+
+        foreach (var child in ties.Where(t => t.Relation == Family.FamilyTreeView.Child))
+        {
+            foreach (var grandchild in familyOf(child.Other).Where(t => t.Relation == Family.FamilyTreeView.Child && !t.Deceased && Orphan(t.Other)))
+            {
+                kin.Add((grandchild.Other, false));
+            }
+        }
+
+        return kin;
+    }
+
     private Activity? Choose(World world, Inhabitant inhabitant)
     {
         // B2680: at bedtime an awake inhabitant lies down, unless a pressing need keeps it awake (B2681).
@@ -2589,6 +2656,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         _scoring.SearchFactor = SearchFactor;
         _scoring.HasToPass ??= (teller, listener, action) => Knowledge is { } known && PassableBelief(known, teller, listener, action) is not null; // A1391 PR5
         _scoring.TypeOfThing ??= id => _objects.TryGet(id, out var thing) ? thing.TypeId : null; // A3156
+        ScratchForMissed(world.Tick); // A3218
         if (IsRemains is { } isRemains)
         {
             perceived.RemoveAll(o => isRemains(o)); // A1392 PR2: the routine never takes a body or a grave as target
@@ -2710,6 +2778,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             return new Activity(best.Action, best.TargetId, inhabitant.OwnPlace.Value, null);
         }
 
+        if (best.Destination is { } remembered)
+        {
+            // A3218: towards where it saw the other last (its own memory); once it sees it again the walk follows it (Act).
+            return new Activity(best.Action, best.TargetId, remembered, null);
+        }
+
         if (best.TargetId is not null && ResolveTarget(best.TargetId) is { } target)
         {
             // A thing, or another inhabitant where it is seen now (W1744); the walk follows them (Act). A3156: with the thing to hand over.
@@ -2764,6 +2838,37 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// A1691 (B5 R35): every inhabitant notes where it sees each other one now (place and tick) - its own last-seen
     /// memory, saved and hashed. The sight is the observer's where it stands (light, weather), taken once per observer.
     /// </summary>
+    private void NoteNear(World world)
+    {
+        // A3218 (GWTL #54626): for a line that counts from near (missed_since), each inhabitant notes when it is within the line's
+        // arrived_m of each child it looks after; a child it has no time for yet (newly born to it, an older save) counts from now.
+        if (_brain.NearM is not { } nearM || FamilyOf is null)
+        {
+            return;
+        }
+
+        var squared = nearM * nearM;
+        foreach (var inhabitant in _ordered)
+        {
+            var kin = KinToLookAfter(inhabitant);
+            foreach (var (id, _) in kin)
+            {
+                if (TryGet(id, out var child) && (DistanceSquared(inhabitant.Position, child.Position) <= squared || !inhabitant.LastNear.ContainsKey(id)))
+                {
+                    inhabitant.LastNear[id] = world.Tick;
+                }
+            }
+
+            if (inhabitant.LastNear.Count > kin.Count || inhabitant.LastNear.Keys.Any(k => !kin.Any(c => c.Id == k)))
+            {
+                foreach (var gone in inhabitant.LastNear.Keys.Where(k => !kin.Any(c => c.Id == k)).ToList())
+                {
+                    inhabitant.LastNear.Remove(gone); // grown out of being looked after, or no longer living
+                }
+            }
+        }
+    }
+
     private void SeeEachOther(World world)
     {
         if (_ordered.Count < 2)

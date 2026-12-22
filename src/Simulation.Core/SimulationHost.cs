@@ -1251,6 +1251,8 @@ public sealed class SimulationHost
             ? new Family.FamilyTreeView(inhabitants, world.Calendar.TicksPerDay, () => births.Births, id => lifeEnd?.IsDead(id) == true, settlements is null ? null : settlements.SettlementOf)
             : new Family.FirstGenerationView(inhabitants, world.Calendar.TicksPerDay, settlements is null ? null : settlements.SettlementOf);
         decisions.FamilyOf = familyView.FamilyOf;
+        inhabitants.FamilyOf = familyView.FamilyOf; // A3218: whom an inhabitant looks after (own children, orphaned kin)
+        decisions.Missed = inhabitants.MissedFor;
         if (crossing is not null)
         {
             crossing.FamilyOf = familyView.FamilyOf; // A1393 PR2c: small children come along, family aboard for a child

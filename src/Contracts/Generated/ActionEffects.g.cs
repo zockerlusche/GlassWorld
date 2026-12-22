@@ -145,6 +145,13 @@ namespace GlassWorld.Contracts
         public int? WakeAfterMinutes { get; set; } = default!;
 
         /// <summary>
+        /// A3218 (GWTL #54382): an action on another inhabitant may go to and be done on one who sleeps while one of the needs this action raises in it (need effects for the listener) is below this value - care for a sleeping child in great need; it does not wake it. Omitted = never to a sleeper (B2466).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("asleep_below")]
+        public double? AsleepBelow { get; set; } = default!;
+
+        /// <summary>
         /// Only for actions on an object that use further things together with it (combine, B2687): how the core offers them. Omitted = the action uses its target alone.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

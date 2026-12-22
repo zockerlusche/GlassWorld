@@ -22,7 +22,8 @@ namespace GlassWorld.Simulation.Behaviour;
 /// <param name="Unwears">When it ends, the inhabitant takes off what it wears (K4).</param>
 /// <param name="HeldProperty">A2806: offered and done only while the inhabitant holds a thing with this TRUE property, used up at the end; null = none.</param>
 /// <param name="GiveStages"></param>
-public readonly record struct ActionTimingInfo(long DurationTicks, double ReachM, bool RandomNearby, bool Offered = true, bool Frontier = false, bool Gradual = false, long WakeAfterTicks = 0, double PartnerReachM = 0, int PartnerOptions = 0, bool Feeds = false, bool KnownOnly = false, bool Holds = false, bool Releases = false, bool Wears = false, bool Unwears = false, string? HeldProperty = null, IReadOnlyList<string>? GiveStages = null)
+/// <param name="AsleepBelow">A3218: the action may go to a sleeping inhabitant while one of the needs it raises in it is below this; null = never.</param>
+public readonly record struct ActionTimingInfo(long DurationTicks, double ReachM, bool RandomNearby, bool Offered = true, bool Frontier = false, bool Gradual = false, long WakeAfterTicks = 0, double PartnerReachM = 0, int PartnerOptions = 0, bool Feeds = false, bool KnownOnly = false, bool Holds = false, bool Releases = false, bool Wears = false, bool Unwears = false, string? HeldProperty = null, IReadOnlyList<string>? GiveStages = null, double? AsleepBelow = null)
 {
     /// <summary>A3148: whether the action hands the thing its option names to the inhabitant it aims at (timing gives).</summary>
     public bool Gives => GiveStages is not null;
@@ -106,7 +107,7 @@ public sealed class ActionRules
             Require(t.Gives is null || actions.Entries.First(e => e.Id == t.Action).Target == VocabularyEntryTarget.Inhabitant,
                 $"action '{t.Action}' gives, so its target is an inhabitant (the receiver)");
             Require(t.HeldProperty is null || catalog.PropertyVocabulary.Contains(t.HeldProperty), $"action '{t.Action}': held_property '{t.HeldProperty}' is no property of the catalog");
-            Require(timing.TryAdd(t.Action, new ActionTimingInfo(Math.Max(1, (long)t.DurationMinutes * ticksPerHour / 60), t.ReachM, t.Destination == ActionTimingDestination.Random_nearby, t.DeciderOption ?? true, t.Destination == ActionTimingDestination.Frontier, t.Gradual ?? false, (long)(t.WakeAfterMinutes ?? 0) * ticksPerHour / 60, t.Partners?.ReachM ?? 0, t.Partners?.MaxOptions ?? 0, t.Partners?.Feeds ?? false, t.Partners?.KnownOnly ?? false, t.Holds ?? false, t.Releases ?? false, t.Wears ?? false, t.Unwears ?? false, t.HeldProperty, t.Gives is { } gives ? [.. gives.ReceiveStages] : null)), $"timing for '{t.Action}' defined twice");
+            Require(timing.TryAdd(t.Action, new ActionTimingInfo(Math.Max(1, (long)t.DurationMinutes * ticksPerHour / 60), t.ReachM, t.Destination == ActionTimingDestination.Random_nearby, t.DeciderOption ?? true, t.Destination == ActionTimingDestination.Frontier, t.Gradual ?? false, (long)(t.WakeAfterMinutes ?? 0) * ticksPerHour / 60, t.Partners?.ReachM ?? 0, t.Partners?.MaxOptions ?? 0, t.Partners?.Feeds ?? false, t.Partners?.KnownOnly ?? false, t.Holds ?? false, t.Releases ?? false, t.Wears ?? false, t.Unwears ?? false, t.HeldProperty, t.Gives is { } gives ? [.. gives.ReceiveStages] : null, t.AsleepBelow)), $"timing for '{t.Action}' defined twice");
         }
 
         foreach (var rule in all.SelectMany(f => f.Rules))
@@ -168,6 +169,19 @@ public sealed class ActionRules
 
     /// <summary>True if the action has timing data (it can be done).</summary>
     public bool HasTiming(string action) => _timing.ContainsKey(action);
+
+    /// <summary>
+    /// A3218 (GWTL #54382): whether the action may go to (and be done on) a listener with these needs (<paramref name="listenerNeeds"/>) while it sleeps - one of
+    /// the needs the action raises in a listener (need effects with listener_only or a listener_share) is below the action's
+    /// asleep_below. Without asleep_below never (B2466: nobody addresses a sleeper).
+    /// </summary>
+    public bool ToSleeper(string action, IReadOnlyDictionary<string, double> listenerNeeds)
+    {
+        ArgumentNullException.ThrowIfNull(listenerNeeds);
+        return Timing(action).AsleepBelow is { } below
+            && Rules(action).SelectMany(r => r.Effects).Any(e => e.Kind == EffectKind.Need && (e.ListenerOnly == true || e.ListenerShare is > 0)
+                && listenerNeeds.TryGetValue(e.Id, out var value) && value < below);
+    }
 
     /// <summary>True if the action has rules that need a target.</summary>
     public bool NeedsTarget(string action) => Rules(action).Any(r => r.RequiresProperty is not null);

@@ -24,7 +24,8 @@ public sealed record ScoredOption(string Action, string? TargetId, double Score)
 /// <param name="Score">Utility score (higher is better).</param>
 /// <param name="SearchFor">For a search: the search key it serves; null otherwise.</param>
 /// <param name="Partner">A3156: the thing the action hands over (a giving action), or null.</param>
-public readonly record struct Candidate(string Action, string? TargetId, double Score, string? SearchFor = null, string? Partner = null);
+/// <param name="Destination">A3218: where to walk instead of the target's place - where the inhabitant last saw an own child it does not see now; null = the target's place.</param>
+public readonly record struct Candidate(string Action, string? TargetId, double Score, string? SearchFor = null, string? Partner = null, Position? Destination = null);
 
 /// <summary>
 /// The routine layer (utility AI): scores the options the core allows with weights and curves from data
@@ -67,6 +68,8 @@ public sealed class UtilityBrain
 
         _neglectBelow = neglectBelow ?? needs.ToDictionary(n => n, _ => 0.0, StringComparer.Ordinal);
         _considerations = [.. weights.Considerations.Select(c => (c, new Curve(c.Curve), c.NoveltyCurve is { } novelty ? new Curve(novelty) : null))];
+        NearM = weights.Considerations.Where(c => c.TargetInhabitant is { MissedSince: InhabitantTargetMissedSince.Near, ArrivedM: not null })
+            .Select(c => (double?)c.TargetInhabitant!.ArrivedM!.Value).Max();
         AimsAtInhabitants = _considerations.Any(c => c.Data.TargetInhabitant is not null);
         foreach (var (c, _, novelty) in _considerations)
         {
@@ -106,6 +109,15 @@ public sealed class UtilityBrain
                 }
             }
 
+            if (c.TargetInhabitant is { } target
+                && ((target.Relation == InhabitantTargetRelation.Own_child) != (target.OutOfSight == true)
+                    || (target.OutOfSight == true && (target.MissedFullHours is null || target.ArrivedM is null || target.NeedOfTarget is not null || target.PassesOn == true))
+                    || ((target.KinStages is { Count: > 0 } || target.MissedSince is not null) && target.Relation != InhabitantTargetRelation.Own_child)))
+            {
+                // A3218: the own child out of sight is one shape - the hours since it was seen are the input, nothing of the child itself.
+                throw new InvalidDataException($"Utility consideration for '{c.Action}': relation own_child goes with out_of_sight, missed_full_hours and arrived_m (no need_of_target, no passes_on); kin_stages and missed_since only with own_child.");
+            }
+
             if (c.ByRelation is { Count: > 0 } && c.TargetInhabitant is null)
             {
                 throw new InvalidDataException($"Utility consideration for '{c.Action}': by_relation needs target_inhabitant.");
@@ -137,6 +149,9 @@ public sealed class UtilityBrain
 
     /// <summary>The data in use.</summary>
     public UtilityWeights Weights { get; }
+
+    /// <summary>A3218 (GWTL #54626): the largest arrived_m of the lines that count from near (missed_since); null = none does.</summary>
+    public double? NearM { get; }
 
     /// <summary>
     /// What a thing is by being made (the invention data's implied properties, D9): unknown counts as not, never as
@@ -302,6 +317,21 @@ public sealed class UtilityBrain
         /// <summary>A3156: the type of a thing by its id (what the inhabitant holds), or null; without it holds_property offers nothing.</summary>
         public Func<string, string?>? TypeOfThing { get; set; }
 
+        /// <summary>
+        /// A3218: the children an inhabitant looks after (relation own_child) - its own (Own true) and, while neither parent of a
+        /// child lives, a grandchild or younger sibling (Own false); facts it knows. Null = nobody, so such considerations offer nothing.
+        /// </summary>
+        public Func<Inhabitant, IReadOnlyList<(string Id, bool Own)>>? KinToLookAfter { get; set; }
+
+        /// <summary>A3218: an inhabitant by id (alive), or null.</summary>
+        public Func<string, Inhabitant?>? InhabitantById { get; set; }
+
+        /// <summary>A3218: whether a place can be walked to from another (route map); null = everything can.</summary>
+        public Func<Position, Position, bool>? Walkable { get; set; }
+
+        /// <summary>A3218: the world's tick now and its ticks per hour - for the hours since an inhabitant last saw another.</summary>
+        public (long Tick, long PerHour) Clock { get; set; }
+
         internal List<Candidate> Options { get; } = [];
 
         internal Dictionary<string, int> Types { get; } = new(StringComparer.Ordinal);
@@ -420,6 +450,7 @@ public sealed class UtilityBrain
         }
 
         var perType = scratch.PerType;
+        var nearInSight = new List<int>();
         foreach (var (c, curve, novelty) in _considerations)
         {
             // K4 (review GW1 #436): only while the inhabitant feels the data's sensation (put on only when too cold).
@@ -459,6 +490,13 @@ public sealed class UtilityBrain
             {
                 // B2-6 R14: gives way to pressing needs, like exploring by novelty.
                 urgency *= Calm(inhabitant);
+            }
+
+            if (c.TargetInhabitant is { OutOfSight: true } missed)
+            {
+                // A3218 (GWTL #54360/#54382): an own child not in sight - from the inhabitant's own memory of it, never its truth.
+                Missed(inhabitant, c, missed, curve, inSight ?? [], givenUp, searching, scratch, options, nearInSight);
+                continue;
             }
 
             if (c.TargetInhabitant is { NeedOfTarget: { } ofTarget } aimed)
@@ -536,6 +574,32 @@ public sealed class UtilityBrain
             }
         }
 
+        // A3218 (GWTL #54626): a child in sight missed since the inhabitant was last near it - where the same action on it is also
+        // offered through a need of the child, the stronger one counts.
+        if (nearInSight.Count > 0)
+        {
+            var drop = new SortedSet<int>();
+            foreach (var at in nearInSight)
+            {
+                var missed = options[at];
+                var same = Enumerable.Range(0, options.Count).Where(i => i != at && options[i].Action == missed.Action && options[i].TargetId == missed.TargetId
+                    && options[i].Destination is null && options[i].SearchFor is null).ToList();
+                if (same.Count > 0 && same.Max(i => options[i].Score) >= missed.Score)
+                {
+                    drop.Add(at);
+                }
+                else
+                {
+                    drop.UnionWith(same);
+                }
+            }
+
+            foreach (var at in drop.Reverse())
+            {
+                options.RemoveAt(at);
+            }
+        }
+
         return options;
     }
 
@@ -607,7 +671,8 @@ public sealed class UtilityBrain
 
         foreach (var other in inSight)
         {
-            if (ReferenceEquals(other, inhabitant) || familiarity.Asleep(other) || !familiarity.Familiar(inhabitant, other.Id)
+            // A3218 (GWTL #54382): a sleeping child counts only in great need (the action's asleep_below); care does not wake it.
+            if (ReferenceEquals(other, inhabitant) || (familiarity.Asleep(other) && !_actions.ToSleeper(c.Action, other.Needs)) || !familiarity.Familiar(inhabitant, other.Id)
                 || (aimed.Stages is { Count: > 0 } stages && (other.LifeStage is not { } stage || !stages.Contains(stage))))
             {
                 continue;
@@ -619,6 +684,100 @@ public sealed class UtilityBrain
                 options.Add(new Candidate(c.Action, other.Id, score, Partner: partner));
             }
         }
+    }
+
+    // A3218 (GWTL #54360/#54382): the action on every child the inhabitant looks after (scratch.KinToLookAfter) in the stages that
+    // it does not see now - scored by the hours since it last saw it (its own memory, LastSeen) over missed_full_hours, aimed at
+    // where it saw it (Candidate.Destination), never at where it is or what it needs. A place that cannot be walked to is no
+    // option. Arrived there (arrived_m) without seeing it - or still looking round - it searches (search_action) instead.
+    // With missed_since near (GWTL #54626) the hours count from the last time it was near the child (Inhabitant.LastNear), also
+    // while the child is in sight - then aimed at the child itself (its index listed in nearInSight), not within arrived_m of it, and a
+    // sleeping one only as the action lets (asleep_below).
+    private void Missed(Inhabitant inhabitant, Consideration c, InhabitantTarget aimed, Curve curve, IReadOnlyList<Inhabitant> inSight, IReadOnlySet<string> givenUp, ISet<string>? searching, Scratch scratch, List<Candidate> options, List<int>? nearInSight = null)
+    {
+        if (scratch.KinToLookAfter is not { } kinOf || scratch.InhabitantById is not { } byId || scratch.Clock.PerHour <= 0)
+        {
+            return;
+        }
+
+        foreach (var (id, own) in kinOf(inhabitant))
+        {
+            if ((!own && (aimed.KinStages is not { Count: > 0 } kin || inhabitant.LifeStage is not { } mine || !kin.Contains(mine)))
+                || byId(id) is not { } child
+                || (aimed.Stages is { Count: > 0 } stages && (child.LifeStage is not { } stage || !stages.Contains(stage))))
+            {
+                continue;
+            }
+
+            var near = aimed.MissedSince == InhabitantTargetMissedSince.Near;
+            if (inSight.Any(o => ReferenceEquals(o, child)))
+            {
+                if (near && inhabitant.LastNear.TryGetValue(id, out var wasNear) && Distance(inhabitant.Position, child.Position) > aimed.ArrivedM!.Value
+                    && (_familiarity is not { } familiar || !familiar.Asleep(child) || _actions.ToSleeper(c.Action, child.Needs)))
+                {
+                    var missing = c.Weight * curve.At(Math.Min(1.0, Math.Max(0, scratch.Clock.Tick - wasNear) / (double)scratch.Clock.PerHour / aimed.MissedFullHours!.Value)) * TraitFactor(inhabitant, c);
+                    if (missing > 0)
+                    {
+                        nearInSight?.Add(options.Count);
+                        options.Add(new Candidate(c.Action, id, missing * DistanceFactor(inhabitant.Position, child.Position)));
+                    }
+                }
+
+                continue;
+            }
+
+            if (!inhabitant.LastSeen.TryGetValue(id, out var seen)
+                || (scratch.Walkable is { } walkable && !walkable(inhabitant.Position, seen.Position)))
+            {
+                continue;
+            }
+
+            var since = near && inhabitant.LastNear.TryGetValue(id, out var lastNear) ? lastNear : seen.Tick;
+            var hours = Math.Max(0, scratch.Clock.Tick - since) / (double)scratch.Clock.PerHour;
+            var score = c.Weight * curve.At(Math.Min(1.0, hours / aimed.MissedFullHours!.Value)) * TraitFactor(inhabitant, c);
+            if (score <= 0)
+            {
+                continue;
+            }
+
+            var key = SearchKey(c) + ":" + id;
+            if (inhabitant.SearchSince.ContainsKey(key) || Distance(inhabitant.Position, seen.Position) <= aimed.ArrivedM!.Value)
+            {
+                // Looked where it was and did not see it: look round (as company does), not back to the same spot again.
+                if (c.SearchAction is { } search)
+                {
+                    searching?.Add(key);
+                    if (!givenUp.Contains(key))
+                    {
+                        options.Add(new Candidate(search, null, score * Weights.SearchWeight, key));
+                    }
+                }
+
+                continue;
+            }
+
+            options.Add(new Candidate(c.Action, id, score * DistanceFactor(inhabitant.Position, seen.Position), Destination: seen.Position));
+        }
+    }
+
+    /// <summary>
+    /// A3218: the children the inhabitant would go back to now by this action, out of sight (relation own_child, out_of_sight) -
+    /// the same options as the routine's (Candidate.Destination = where it saw them last), never a search; for the decider's options.
+    /// </summary>
+    public List<Candidate> MissedOptions(Inhabitant inhabitant, string action, IReadOnlyList<Inhabitant> inSight, Scratch scratch)
+    {
+        ArgumentNullException.ThrowIfNull(scratch);
+        var found = new List<Candidate>();
+        foreach (var (c, curve, _) in _considerations)
+        {
+            if (string.Equals(c.Action, action, StringComparison.Ordinal) && c.TargetInhabitant is { OutOfSight: true } missed)
+            {
+                Missed(inhabitant, c, missed, curve, inSight, FrozenSet<string>.Empty, null, scratch, found);
+            }
+        }
+
+        found.RemoveAll(o => o.Destination is null);
+        return found;
     }
 
     // A1391 PR5: the action on every familiar, waking other in the stages it has something to pass on to - nearer and dearer
