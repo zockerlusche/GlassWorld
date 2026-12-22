@@ -1,4 +1,4 @@
-"""Builds ai-service/testsets/decider/a3204.v1.json (12 decider situations for decide v27, A3204).
+"""Builds ai-service/testsets/decider/a3204.v1.json (13 decider situations for decide v27, A3204).
 
 D4694 no. 3 and 12: a parent may name its own child (option name_person) and the inhabitant is no
 longer always an adult who woke up here. The cases check that the answer is valid - a chosen
@@ -160,6 +160,24 @@ CASES = [
         needs={"hunger": 0.6},
         me=_child("youth", 14),
         partner_m=None,
+    ),
+    _case(
+        "n09-big-family",
+        "A parent with a big family (11 ties) beside its newest, unnamed baby: the prompt shows at most 8.",
+        needs={"hunger": 0.7},
+        me={
+            "family": [
+                {"other": PARTNER, "relation": "partner", "deceased": False},
+                {"other": "inh-0003", "relation": "parent", "deceased": True},
+                {"other": "inh-0004", "relation": "parent", "deceased": False},
+                *[
+                    {"other": f"inh-00{n}", "relation": "child", "deceased": False}
+                    for n in (10, 11, 12, 13, 14, 15)
+                ],
+                {"other": BABY, "relation": "child", "deceased": False},
+                {"other": "inh-0020", "relation": "sibling", "deceased": False},
+            ]
+        },
     ),
     _case(
         "a01-first-inhabitant",

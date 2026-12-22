@@ -130,6 +130,9 @@ b9_parts = false   # v6 builds on v4: no customs, nicknames or gossip (those are
 life_part = true   # v27 (A3204): the block "Your life" - life stage, age, born here or not, family
 life_own_name = false  # v27 (A3204): the own name stays under "Your name", not again in "Your life"
 unnamed_child = "has no name yet"   # v27 (A3204): only for a child the core offers to name
+people_kin = true   # v27 (A3204, GWTL #54209): family in "People you see" with its tie, never "a stranger"
+max_family = 8      # v27 (A3204, GWTL #54209): at most 8 ties in "Your life" (partner, parents, a child to name always)
+more_family = "and $count more of your family"
 life_extras = false  # v27 (A3204): no reputation (it comes with gossip) and no grief line in "Your life"
 name_field = true  # v27 (A3204): the answer field name_text, only when name_person is offered
 # v27 (A3204): the rule for the name field, shown only when an option name_person is offered.

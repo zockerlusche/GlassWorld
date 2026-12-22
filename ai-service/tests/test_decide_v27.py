@@ -148,3 +148,40 @@ def test_a_child_offered_for_naming_has_no_name_yet_said_only_then() -> None:
     plain = _life(_render(_request())[1])
     assert "- your child: [inh-0007] - has no name yet" in naming
     assert "- your child: [inh-0007]" in plain and not any("no name" in line for line in plain)
+
+
+def _people(user: str) -> list[str]:
+    return user.split("## People you see\n", 1)[1].split("\n\n", 1)[0].splitlines()
+
+
+def test_family_in_sight_shows_with_its_tie_and_is_never_a_stranger() -> None:
+    people = _people(_render(_request(naming=True))[1])
+    assert any(line.startswith("- your child [inh-0007]") for line in people)
+    assert any(line.startswith('- your partner "Mara" [inh-0002]') for line in people)
+    assert not any(
+        "stranger" in line or "(a child)" in line for line in people if "inh-0007" in line
+    )
+
+
+def test_v26_still_shows_the_child_as_before() -> None:
+    rendered = V26.render(build_values(_request(naming=True), V26, VOCAB, 6000, TEXTS))
+    assert not any(line.startswith("- your child") for line in _people(rendered.user))
+
+
+def test_a_big_family_is_cut_to_eight_but_keeps_partner_parents_and_the_child_to_name() -> None:
+    family = [
+        {"other": "inh-0002", "relation": "partner", "deceased": False},
+        {"other": "inh-0003", "relation": "parent", "deceased": True},
+        {"other": "inh-0004", "relation": "parent", "deceased": False},
+        *[{"other": f"inh-00{n}", "relation": "child", "deceased": False} for n in range(10, 16)],
+        {"other": "inh-0007", "relation": "child", "deceased": False},
+        {"other": "inh-0020", "relation": "sibling", "deceased": False},
+    ]
+    life = _life(_render(_request(naming=True, family=family))[1])
+    ties = [line for line in life if line.startswith("- your ")]
+    assert len(ties) == 8
+    assert any("inh-0007" in line and "no name yet" in line for line in ties)
+    assert sum("your parent" in line for line in ties) == 2 and any(
+        "your partner" in line for line in ties
+    )
+    assert "- and 3 more of your family" in life

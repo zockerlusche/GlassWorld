@@ -149,7 +149,14 @@ def build_values(
 
         values.update(
             _v2_values(
-                request, settings, vocab, signs=template.version >= 3, who=who, nickname=nickname
+                request,
+                settings,
+                vocab,
+                signs=template.version >= 3,
+                who=who,
+                nickname=nickname,
+                # v27 (A3204, GWTL #54209): kin show with their tie, never as "a stranger".
+                kin=_kin(request, settings) if settings.get("people_kin") else None,
             )
         )
     if template.version >= 3:
@@ -410,8 +417,10 @@ def _v2_values(
     signs: bool = False,
     who: str = "person",
     nickname: Callable[[str, str | None], str | None] | None = None,
+    kin: dict[str, str] | None = None,
 ) -> dict[str, str]:
-    """Memory, knowledge, habits and people (prompt v2, B4a S3). Only beliefs, never truth."""
+    """Memory, knowledge, habits and people (prompt v2, B4a S3). Only beliefs, never truth.
+    `kin` (v27, A3204): id -> the tie in words ("your child") for living family members."""
     inhabitant = request.inhabitant
     relation_words = _bands(settings, "relation_words")
     habit_words = _bands(settings, "habit_words")
@@ -445,7 +454,10 @@ def _v2_values(
     for other in sorted(request.perception.inhabitants, key=lambda p: (p.distance_m, _id(p.id))):
         other_id = _id(other.id)
         relation = relations.get(other_id)
-        if relation is None:
+        tie = kin.get(other_id) if kin is not None else None
+        if relation is None and tie is not None:
+            feeling = ""  # v27 (A3204): family is never "a stranger to you"
+        elif relation is None:
             feeling = "a stranger to you"
         else:
             feeling = (
@@ -465,18 +477,24 @@ def _v2_values(
             if nickname is not None and feature is not None
             else None
         )
-        if name:
+        if tie is not None:  # v27 (A3204): "your child", "your partner \"Mara\""
+            label = f'{tie} "{name}"' if name else tie
+        elif name:
             label = f'{who} you call "{name}"'
         elif nick:  # Marcel W1694 (R11): strangers keep the nickname this inhabitant gave them
             label = f'{who} you call "{nick}" (a nickname)'
         else:
             label = who
-        if _id(getattr(other, "life_stage", None) or "") in {"baby", "toddler", "child"}:
+        young = _id(getattr(other, "life_stage", None) or "") in {"baby", "toddler", "child"}
+        if young and not (tie is not None and "child" in tie):
             label += " (a child)"
         if getattr(other, "lying_still", None):
             looks += "; lies still and does not answer"
+        where = f"{other.distance_m:.1f} m away"
         people_lines.append(
-            f"- {label} [{other_id}], {other.distance_m:.1f} m away: {feeling}{looks}"
+            f"- {label} [{other_id}], {where}: {feeling}{looks}"
+            if feeling
+            else f"- {label} [{other_id}], {where}{looks}"
         )
     habit_lines = [
         f"- {_word(habit_words, h.strength)}: {_vocab_line(vocab, 'action', _id(h.action))}"
@@ -705,6 +723,37 @@ def _proper(value: object) -> str | None:
     return str(root) if root else None
 
 
+def _kin(request: DecisionRequest, settings: dict[str, Any]) -> dict[str, str]:
+    """v27 (A3204, GWTL #54209): id -> the tie in words for each living family member."""
+    words = _table_of(settings, "kin_words")
+    return {
+        _id(t.other): words.get(_id(t.relation), _humanize(_id(t.relation)))
+        for t in request.inhabitant.family or []
+        if not t.deceased
+    }
+
+
+def _bounded_family(request: DecisionRequest, settings: dict[str, Any]) -> tuple[list[Any], int]:
+    """v27 (A3204, GWTL #54209): at most ``max_family`` ties - partner, parents and a child offered
+    for naming always, then the others in the core's order; returns the shown ties and how many
+    are left out. Without the setting: all ties (v5 as before)."""
+    ties = list(request.inhabitant.family or [])
+    limit = settings.get("max_family")
+    if not isinstance(limit, int) or len(ties) <= limit:
+        return ties, 0
+    to_name = {_id(o.target) for o in request.options if _id(o.action) == NAME_PERSON and o.target}
+
+    def always(tie: Any) -> bool:
+        return _id(tie.relation) in ("partner", "parent") or _id(tie.other) in to_name
+
+    first = [t for t in ties if always(t)]
+    rest = [t for t in ties if not always(t)]
+    shown = first + rest[: max(0, limit - len(first))]
+    order = {id(t): i for i, t in enumerate(ties)}
+    shown.sort(key=lambda t: order[id(t)])
+    return shown, len(ties) - len(shown)
+
+
 def _names_seen(request: DecisionRequest) -> dict[str, str]:
     """id -> the proper name this inhabitant knows for people in sight (B9 R11)."""
     names: dict[str, str] = {}
@@ -742,13 +791,17 @@ def _life(request: DecisionRequest, settings: dict[str, Any], own_name: bool = T
     # v27 (A3204): a child the core offers to name has no name yet - said as a fact, only then.
     unnamed = str(settings.get("unnamed_child", ""))
     to_name = {_id(o.target) for o in request.options if _id(o.action) == NAME_PERSON and o.target}
-    for tie in inhabitant.family or []:
+    ties, left_out = _bounded_family(request, settings)
+    for tie in ties:
         other, relation = _id(tie.other), _id(tie.relation)
         name = f'"{names[other]}"' if other in names else f"[{other}]"
         gone = " - has died" if tie.deceased else ""
         if unnamed and other in to_name and other not in names and not tie.deceased:
             gone = f" - {unnamed}"
         lines.append(f"- {kin.get(relation, _humanize(relation))}: {name}{gone}")
+    more = str(settings.get("more_family", ""))
+    if left_out and more:
+        lines.append("- " + more.replace("$count", str(left_out)))
     if not bool(settings.get("life_extras", True)):
         # v27 (A3204): only life stage, origin and family - reputation comes with gossip (v5).
         return "\n".join(lines) or "- (nothing particular)"
