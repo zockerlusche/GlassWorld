@@ -102,6 +102,15 @@ public sealed class DecisionLog
             : string.Create(CultureInfo.InvariantCulture, $"{CompactedStart}sha256:{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(json)))}\",\"length\":{json.Length}}}");
     }
 
+    /// <summary>
+    /// The whole JSON of each request this log still holds, by request id (A3222): what a loaded world sends again
+    /// with the same id; a request kept only as its fingerprint is missing here and has to be asked anew.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> WholeRequests() =>
+        _entries.Where(e => e.Kind == DecisionLogKind.JobRequest && !IsCompacted(e.Json))
+            .GroupBy(e => e.RequestId, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Last().Json, StringComparer.Ordinal);
+
     /// <summary>Whether this JSON text is a fingerprint (<see cref="Compacted"/>).</summary>
     public static bool IsCompacted(string json)
     {

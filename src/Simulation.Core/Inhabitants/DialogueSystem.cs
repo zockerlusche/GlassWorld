@@ -178,6 +178,28 @@ public sealed class DialogueSystem : IWorldSystem, IOptionalWorldState
     /// <summary>Takes the complete state.</summary>
     public DialogueState Capture() => new(_counter, [.. _jobs.Values], new SortedDictionary<string, long>(_lastTalk, StringComparer.Ordinal));
 
+    /// <summary>
+    /// After loading a save game (A3222): a talk whose words were out goes out again with the same id and request; one
+    /// the log keeps only as its fingerprint waits for its answer time and is dropped as usual (the two go on without
+    /// words).
+    /// </summary>
+    public void ResendPendingAfterLoad()
+    {
+        if (_port is null)
+        {
+            return;
+        }
+
+        var whole = Log.WholeRequests();
+        foreach (var job in _jobs.Values.OrderBy(j => j.Tick).ThenBy(j => j.RequestId, StringComparer.Ordinal).ToList())
+        {
+            if (whole.TryGetValue(job.RequestId, out var json))
+            {
+                _port.Submit(job.RequestId, json);
+            }
+        }
+    }
+
     /// <summary>Restores a captured state (null = a save game from before: no talk had words yet).</summary>
     public void Restore(DialogueState? state)
     {

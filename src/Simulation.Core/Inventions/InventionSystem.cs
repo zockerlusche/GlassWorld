@@ -324,6 +324,68 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
     public InventionState Capture() =>
         new(_counter, [.. _below], [.. _cooldowns], [.. _wants.Values], [.. _inventions.Values], [.. Log.Entries], [.. _builds.Values], [.. _firstUsed], [.. _sounds.Values], _images.Count == 0 ? null : [.. _images.Values]);
 
+    /// <summary>
+    /// After loading a save game (A3222, like A3066 for decisions): every job that was out when the game was saved -
+    /// an invention, a building plan, a picture, a sound - goes out again with the same id and the same request, so
+    /// the world goes on as if it had never been saved; nothing is logged twice. A request the log keeps only as its
+    /// fingerprint (or a save from before) is asked anew by the job's own retry: a want and a plan at once, a picture
+    /// and a sound at the next compute night. Nothing is sent while no AI is attached.
+    /// </summary>
+    /// <param name="world">The loaded world (its tick is when a job asked anew is due).</param>
+    public void ResendPendingAfterLoad(World world)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        if (_port is null)
+        {
+            return;
+        }
+
+        var whole = Log.WholeRequests();
+        bool Again(string requestId)
+        {
+            if (!whole.TryGetValue(requestId, out var json))
+            {
+                return false;
+            }
+
+            _port.Submit(requestId, json);
+            return true;
+        }
+
+        foreach (var want in _wants.Values.Where(w => w.RetryAtTick is null && w.RequestId.Length > 0)
+            .OrderBy(w => w.SinceTick).ThenBy(w => w.InhabitantId, StringComparer.Ordinal).ToList())
+        {
+            if (!Again(want.RequestId))
+            {
+                _wants[want.InhabitantId] = want with { RetryAtTick = world.Tick };
+            }
+        }
+
+        foreach (var build in _builds.Values.Where(b => b.RequestId is not null && b.RetryAtTick is null).ToList())
+        {
+            if (!Again(build.RequestId!))
+            {
+                _builds[build.TypeId] = build with { RequestId = null, RetryAtTick = world.Tick };
+            }
+        }
+
+        foreach (var image in _images.Values.Where(i => (i.ResultJson is null || i.Placeholder) && !i.Failed && !i.RetryAtNight).ToList())
+        {
+            if (!Again(image.RequestId))
+            {
+                _images[image.TypeId] = image with { RetryAtNight = true };
+            }
+        }
+
+        foreach (var sound in _sounds.Values.Where(s => s.ResultJson is null && !s.Failed && !s.RetryAtNight).ToList())
+        {
+            if (!Again(sound.RequestId))
+            {
+                _sounds[sound.TypeId] = sound with { RetryAtNight = true };
+            }
+        }
+    }
+
     /// <summary>Restores a captured state; registers the runtime types of the inventions.</summary>
     public void Restore(InventionState state)
     {
