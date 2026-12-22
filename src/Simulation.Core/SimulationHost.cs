@@ -1063,6 +1063,11 @@ public sealed class SimulationHost
                 FreeToLie = inhabitants.FreeToLie, // A3173/A3185: the newborn on a free spot, never in a rock
                 Sheltered = body is null ? null : body.Sheltered, // A3185: a sheltered parent's newborn keeps the shelter
                 BiomeAt = at => map?.GridAt(at) is { } cell ? cell.Grid.BiomeAt(cell.X, cell.Z) : null, // A3213: soft ground preferred
+
+                // A3213 (GWTL #54822): never in water - above the high-water line (sea level plus the highest tide, as world
+                // generation's dry beach) and no fresh water. Without a map (placeholder world) everywhere is dry.
+                Dry = map is { } dryMap ? at => dryMap.GridAt(at) is { } dry && dry.Grid.Cell(dry.X, dry.Z) is { Water: WaterKind.None } ground
+                    && ground.Height * 10 > (seaLevel * 10) + (dryMap.Tides is { Active: true } high ? high.HighestLevelTenths : 0) : null,
             };
             world.Add(familySystem);
             if (familyData.Child?.RetreatHours is not null)

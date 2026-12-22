@@ -187,6 +187,12 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
     /// <summary>A3185 (GWTL #53705): whether a spot is sheltered (the body's rule); a sheltered parent's newborn keeps it. Null = no shelter.</summary>
     public Func<Position, bool>? Sheltered { get; set; }
 
+    /// <summary>
+    /// A3213 (GWTL #54822): whether a spot stays out of the water also at the highest tide (the beach line of world
+    /// generation: mean sea level plus the highest tide; no fresh water) - a newborn is laid only there. Null = everywhere.
+    /// </summary>
+    public Func<Position, bool>? Dry { get; set; }
+
     /// <summary>A3213: the biome at a spot (world/biomes.json id), for the newborn's preferred ground; null = unknown (no map).</summary>
     public Func<Position, string?>? BiomeAt { get; set; }
 
@@ -539,8 +545,11 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
     /// first, no draw), among the spots free to lie on: the first that keeps the shelter the parent has (in front of a rock niche,
     /// not in it) and lies on a preferred biome (<paramref name="prefer"/>, soft ground); else the first keeping the shelter, else
     /// the first on a preferred biome, else the first free one; none (a raft) or no distance in the data: the parent's spot.
+    /// A3213 (GWTL #54822): never a spot in water, also not at high tide (<see cref="Dry"/>); when none dry is within
+    /// <paramref name="searchM"/> (the parent stands in the water), the rings go on up to <paramref name="drySearchM"/> for the
+    /// first dry one free to lie on.
     /// </summary>
-    internal Position NewbornSpot(Position parent, double? besideM, double? searchM, ICollection<string>? prefer = null)
+    internal Position NewbornSpot(Position parent, double? besideM, double? searchM, ICollection<string>? prefer = null, double? drySearchM = null)
     {
         if (besideM is not { } m)
         {
@@ -556,7 +565,7 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             foreach (var (dx, dz) in Around)
             {
                 var spot = new Position(parent.X + (dx * m * ring), parent.Z + (dz * m * ring));
-                if (FreeToLie?.Invoke(parent, spot) == false)
+                if (FreeToLie?.Invoke(parent, spot) == false || Dry?.Invoke(spot) == false)
                 {
                     continue;
                 }
@@ -572,6 +581,22 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
                 if (best is null || rank < best.Value.Rank)
                 {
                     best = (spot, rank);
+                }
+            }
+        }
+
+        if (best is null && Dry?.Invoke(parent) == false)
+        {
+            var farRings = Math.Max(rings, (int)Math.Floor(((drySearchM ?? searchM ?? m) / m) + 1e-9));
+            for (var ring = rings + 1; ring <= farRings; ring++)
+            {
+                foreach (var (dx, dz) in Around)
+                {
+                    var spot = new Position(parent.X + (dx * m * ring), parent.Z + (dz * m * ring));
+                    if (FreeToLie?.Invoke(parent, spot) != false && Dry!.Invoke(spot))
+                    {
+                        return spot;
+                    }
                 }
             }
         }
@@ -601,7 +626,7 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             var sex = sexDrawn == 0 ? "female" : "male";
             // A3173/A3213 (F5829 = A): the newborn lies on the ground beside the parent (not on its spot) - nothing is made for
             // it; a cradle comes only when someone invents one (B2741).
-            var bed = NewbornSpot(beside.Position, rule.NewbornBesideM, rule.NewbornSearchM, rule.NewbornPreferBiomes);
+            var bed = NewbornSpot(beside.Position, rule.NewbornBesideM, rule.NewbornSearchM, rule.NewbornPreferBiomes, rule.NewbornDrySearchM);
             var child = _inhabitants.AddChild(world, id, sex, beside.Group, bed);
             _births.Add(new SavedBirth(child.Id, due.A, due.B, world.Tick));
             _caredAt[child.Id] = world.Tick;

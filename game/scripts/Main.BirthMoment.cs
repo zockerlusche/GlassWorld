@@ -2,7 +2,6 @@ using GlassWorld.Contracts;
 using GlassWorld.Simulation;
 using GlassWorld.Simulation.Family;
 using GlassWorld.Simulation.Objects;
-using Godot;
 
 namespace GlassWorld.Game;
 
@@ -20,7 +19,7 @@ public partial class Main
         if (host.Family is not { } family || host.Inhabitants.ShelterProperty is not { } shelter
             || host.Inhabitants.All.OrderBy(i => i.Id, StringComparer.Ordinal).FirstOrDefault() is not { } first)
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_family_or_shelter");
+            Missed($"MOMENT_MISSED {moment.Id} reason=no_family_or_shelter");
             return 0;
         }
 
@@ -29,7 +28,7 @@ public partial class Main
             ?? shelters.OrderBy(o => Apart(o.Position, first.Position)).ThenBy(o => o.Id, StringComparer.Ordinal).FirstOrDefault();
         if (place is null)
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_shelter");
+            Missed($"MOMENT_MISSED {moment.Id} reason=no_shelter");
             return 0;
         }
 
@@ -48,7 +47,7 @@ public partial class Main
         string Look() => System.FormattableString.Invariant($"shelter={place.Id} type={place.TypeId} niche={_world.OpeningOf(place.Id) is not null} night={_world.BirthLook.Night:0.00} shelters={_world.BirthLook.Shelters} inside={_world.BirthLook.Inside} expecting={family.Expecting.Count} births={family.Births.Count} symbols={_symbols?.ShownForShots() ?? "-"}");
 
         // A19 (GWTL #53633/#53660): first the two before the opening, so it is seen who goes in; then they have retreated.
-        var taken = await MomentPictureAsync(moment, "before", Look(), 1);
+        var taken = await MomentPictureAsync(moment, "before", Look(), 1, a.Id);
         var state = family.Capture();
         family.Restore(state with { Expecting = [.. state.Expecting ?? [], new SavedExpecting(a.Id, b.Id, host.World.Tick, host.World.Tick, [a.Id, b.Id])] });
         await WaitRealAsync(3);
@@ -65,15 +64,27 @@ public partial class Main
         _world.Speed = 1;
         if (family.Births.Count == births)
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_birth {Look()}");
+            Missed($"MOMENT_MISSED {moment.Id} reason=no_birth {Look()}");
             return taken;
         }
 
         var child = family.Births[^1].Child;
+        // GWTL #54759 (3): the two may have left the shelter before the birth hour, and the core lays the child beside a parent -
+        // the camera goes where the child lies (L11765: aimed at the niche, the baby was 24 m away).
+        Position ChildAt() => host.Inhabitants.TryGet(child, out var c) ? c.Position : place.Position;
+        void AimAtChild()
+        {
+            var view = ClearYaw(host, ChildAt(), yaw, moment.DistanceM, moment.PitchDeg ?? 30) ?? yaw;
+            _world.LookFrom(ChildAt().X, ChildAt().Z, view, moment.DistanceM, moment.PitchDeg ?? 30);
+        }
+
+        AimAtChild();
         await WaitRealAsync(3);
-        taken += await MomentPictureAsync(moment, "birth_night", $"child={child} {Look()}", 3);
-        await WaitRealAsync(7);
-        taken += await MomentPictureAsync(moment, "after", $"child={child} {Look()} child_at={_world.FigureAt(child)}", 4);
+        taken += await MomentPictureAsync(moment, "birth_night", System.FormattableString.Invariant($"child={child} child_from_shelter_m={Apart(ChildAt(), place.Position):0.0} {Look()}"), 3, child);
+        await WaitRealAsync(6);
+        AimAtChild();
+        await WaitRealAsync(1);
+        taken += await MomentPictureAsync(moment, "after", $"child={child} {Look()} child_at={_world.FigureAt(child)}", 4, child);
         return taken;
     }
 }

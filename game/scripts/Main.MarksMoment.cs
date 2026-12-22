@@ -1,7 +1,6 @@
 using GlassWorld.Contracts;
 using GlassWorld.Simulation;
 using GlassWorld.Simulation.Objects;
-using Godot;
 
 namespace GlassWorld.Game;
 
@@ -26,7 +25,7 @@ public partial class Main
             .ToList();
         if (host.ThingMarks is not { } marks || marked.Count == 0)
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_marks");
+            Missed($"MOMENT_MISSED {moment.Id} reason=no_marks");
             return 0;
         }
 

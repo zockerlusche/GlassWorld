@@ -23,6 +23,9 @@ public partial class Main
 
     private bool _momentShots;
 
+    // GWTL #54759 (4): moments and pictures missed in this run (a main person out of the picture counts too) - any makes rc 1.
+    private int _momentsMissed;
+
     /// <summary>Reads the moment picture argument; true when the argument was it.</summary>
     private bool ReadMomentShotsArgument(string arg)
     {
@@ -93,7 +96,7 @@ public partial class Main
                 count += taken;
             }
 
-            ok = count > 0;
+            ok = count > 0 && missed == 0 && _momentsMissed == 0;
         }
         catch (Exception e)
         {
@@ -101,19 +104,47 @@ public partial class Main
         }
         finally
         {
-            GD.Print(ok ? $"MOMENT_SHOTS_OK {count} missed={missed}" : $"MOMENT_SHOTS_FAIL pictures={count} missed={missed}");
+            GD.Print(ok ? $"MOMENT_SHOTS_OK {count} missed={missed}" : $"MOMENT_SHOTS_FAIL pictures={count} missed={missed} missed_lines={_momentsMissed}");
             GetTree().Quit(ok ? 0 : 1);
         }
     }
 
-    private async Task<int> MomentPictureAsync(MomentShot moment, string what, string log, int index = 0)
+    /// <summary>
+    /// One picture of a moment. With <paramref name="main"/> it counts only when that inhabitant's figure is in the picture
+    /// (GWTL #54759 (4): L11765 ended green without the baby and the tear); else it is missed. Without a screen (the headless
+    /// check of place and camera, GWTL #54759 (2)) nothing is saved and the picture is not counted, the log line still says
+    /// where the camera looked.
+    /// </summary>
+    private async Task<int> MomentPictureAsync(MomentShot moment, string what, string log, int index = 0, string? main = null)
     {
-        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        var headless = DisplayServer.GetName() == "headless";
+        if (headless)
+        {
+            await Frames(1);
+        }
+        else
+        {
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        }
+
         var size = GetWindow().Size;
         var file = $"{size.X}x{size.Y}_{moment.Id}{(index > 0 ? $"_{index:00}" : string.Empty)}_{what}.png";
-        var taken = Shot(file);
-        GD.Print($"MOMENT_SHOT {moment.Id} {log} hour={_world!.Host!.World.Calendar.At(_world.Host.World.Tick).Hour} {_world.LightForShots()} file={file} ok={taken}");
-        return taken ? 1 : 0;
+        var seen = main is null || _world!.FigureOnScreen(main);
+        var taken = !headless && Shot(file);
+        GD.Print($"MOMENT_SHOT {moment.Id} {log} hour={_world!.Host!.World.Calendar.At(_world.Host.World.Tick).Hour} {_world.LightForShots()} file={file} ok={taken && seen}{(main is null ? string.Empty : $" main={main} main_on_screen={seen}")}{(headless ? " headless=True" : string.Empty)}");
+        if (!seen)
+        {
+            Missed($"MOMENT_MISSED {moment.Id} reason=main_off_screen main={main} file={file}");
+        }
+
+        return taken && seen ? 1 : 0;
+    }
+
+    /// <summary>Logs a missed moment or picture (<c>MOMENT_MISSED …</c>) and counts it - the run then ends with rc 1.</summary>
+    private void Missed(string line)
+    {
+        _momentsMissed++;
+        GD.Print(line);
     }
 
     /// <summary>Points the camera at (x, z) for a moment: from the side at the data's pitch when it has one, else as the player's camera.</summary>
@@ -151,7 +182,7 @@ public partial class Main
         await WaitRealAsync(moment.SettleS ?? 2);
         if (!_screen!.PlaceGift(type, x, z))
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=core_refused_gift type={type}");
+            Missed($"MOMENT_MISSED {moment.Id} reason=core_refused_gift type={type}");
             return 0;
         }
 
@@ -196,7 +227,7 @@ public partial class Main
             .FirstOrDefault();
         if (host.Pain is not { } pain || hurt is null || who is null)
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_pain_system_event_or_inhabitant event={moment.Event}");
+            Missed($"MOMENT_MISSED {moment.Id} reason=no_pain_system_event_or_inhabitant event={moment.Event}");
             return 0;
         }
 
@@ -298,7 +329,7 @@ public partial class Main
         _world!.Speed = 0;
         if (!_world.CreatureLineup(lineup))
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_creature_view");
+            Missed($"MOMENT_MISSED {moment.Id} reason=no_creature_view");
             return 0;
         }
 
@@ -333,7 +364,7 @@ public partial class Main
     {
         if (host.Content.Appearance is not { } looks)
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_looks");
+            Missed($"MOMENT_MISSED {moment.Id} reason=no_looks");
             return 0;
         }
 
@@ -353,7 +384,7 @@ public partial class Main
             _world!.Speed = 0;
             if (!_world.FigureLineup(row))
             {
-                GD.Print($"MOMENT_MISSED {moment.Id} reason=no_figures");
+                Missed($"MOMENT_MISSED {moment.Id} reason=no_figures");
                 return taken;
             }
 
@@ -408,7 +439,7 @@ public partial class Main
         _world!.Speed = 0;
         if (!_world.FigureLineup(row))
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_skin_figures");
+            Missed($"MOMENT_MISSED {moment.Id} reason=no_skin_figures");
             return 0;
         }
 
@@ -563,7 +594,7 @@ public partial class Main
 
         if (NearestAnimal(host, moment) is not { } found || host.Creatures is not { } creatures)
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_animal");
+            Missed($"MOMENT_MISSED {moment.Id} reason=no_animal");
             return 0;
         }
 
@@ -592,7 +623,7 @@ public partial class Main
 
         if (NearestAnimal(host, moment, tameable.Contains) is not { } found || host.Creatures is not { } creatures)
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_tameable_animal");
+            Missed($"MOMENT_MISSED {moment.Id} reason=no_tameable_animal");
             return 0;
         }
 
@@ -616,7 +647,7 @@ public partial class Main
         GD.Print(System.FormattableString.Invariant($"MOMENT_FED {moment.Id} via=creature_system animal={found.Animal.Id} species={found.Animal.Species} by={who.Id} feedings={finished} trust={creatures.TrustOf(who.Id, found.Animal.Species)} kept_by={kept?.KeptBy ?? "-"}"));
         if (kept is null)
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=animal_gone");
+            Missed($"MOMENT_MISSED {moment.Id} reason=animal_gone");
             return 0;
         }
 
@@ -665,7 +696,7 @@ public partial class Main
 
         if (Lying() is not { } sleeper)
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=nobody_lying");
+            Missed($"MOMENT_MISSED {moment.Id} reason=nobody_lying");
             return 0;
         }
 

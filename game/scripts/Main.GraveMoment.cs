@@ -1,7 +1,6 @@
 using GlassWorld.Contracts;
 using GlassWorld.Simulation;
 using GlassWorld.Simulation.Inhabitants;
-using Godot;
 
 namespace GlassWorld.Game;
 
@@ -17,7 +16,7 @@ public partial class Main
         host = _world!.Host ?? host; // L11254: an earlier moment (dying) may have started the world anew
         if (host.LifeEnd is not { } lifeEnd || host.Content.Death?.GraveType is not { } graveType)
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_life_end_or_grave");
+            Missed($"MOMENT_MISSED {moment.Id} reason=no_life_end_or_grave");
             return 0;
         }
 

@@ -17,7 +17,7 @@ public partial class Main
     {
         if (host.LifeEnd is null || host.Content.Death?.Age is not { } age || host.Aging is not { } aging)
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_life_end_or_age");
+            Missed($"MOMENT_MISSED {moment.Id} reason=no_life_end_or_age");
             return 0;
         }
 
@@ -64,7 +64,7 @@ public partial class Main
         var lifeEnd = host.LifeEnd!;
         if (!host.Inhabitants.TryGet(who.Id, out var old))
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=not_loaded who={who.Id}");
+            Missed($"MOMENT_MISSED {moment.Id} reason=not_loaded who={who.Id}");
             return 0;
         }
 
@@ -92,7 +92,7 @@ public partial class Main
         _world.Speed = 1;
         if (!lifeEnd.IsDead(who.Id))
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_death {Look()}");
+            Missed($"MOMENT_MISSED {moment.Id} reason=no_death {Look()}");
             return taken;
         }
 

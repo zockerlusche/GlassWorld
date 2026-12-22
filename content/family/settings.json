@@ -41,6 +41,7 @@
     "cradle_reach_m": 1.0,
     "newborn_beside_m": 0.8,
     "newborn_search_m": 3.0,
+    "newborn_dry_search_m": 20.0,
     "newborn_prefer_biomes": ["meadow", "field"],
     "retreat_hours": 16
   },

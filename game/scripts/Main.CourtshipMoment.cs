@@ -30,7 +30,7 @@ public partial class Main
         host = _world!.Host ?? host; // an earlier moment (dying) may have started the world anew
         if (host.Family is not { } family || host.Content.Family?.Partnership is not { } rule)
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_family_or_partnership");
+            Missed($"MOMENT_MISSED {moment.Id} reason=no_family_or_partnership");
             return 0;
         }
 
@@ -111,7 +111,7 @@ public partial class Main
         GD.Print($"MOMENT_COURTSHIP {why}");
         if (partnered is not { } pair)
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_yes {Look()}");
+            Missed($"MOMENT_MISSED {moment.Id} reason=no_yes {Look()}");
             _world.CoverForShots(true);
             return taken;
         }

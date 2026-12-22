@@ -12,6 +12,9 @@ public partial class Main
     /// <summary>Up to how far from the grave (metres) the tear's picture shows the mourner with the grave; farther, near the mourner.</summary>
     private const double MournerNearM = 8;
 
+    /// <summary>The feeling symbol of the tear (content/look/feeling_symbols.json) the tear's picture waits for.</summary>
+    private const string MourningTear = "tear";
+
     /// <summary>
     /// A grave on a calm, level place near the inhabitant on the lowest ground holds one who died in this world (the core's
     /// dead), with three stones; a grown-up newcomer stands beside it, close to the dead as the data's closest relation is -
@@ -23,14 +26,14 @@ public partial class Main
         host = _world!.Host ?? host; // an earlier moment (dying) may have started the world anew
         if (host.LifeEnd is not { } lifeEnd || host.Content.Death is not { GraveType: { } graveType, Grief: { } grief })
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_life_end_or_grief");
+            Missed($"MOMENT_MISSED {moment.Id} reason=no_life_end_or_grief");
             return 0;
         }
 
         var saved = lifeEnd.Capture();
         if (saved.Dead.OrderBy(d => d.Id, StringComparer.Ordinal).FirstOrDefault() is not { } dead)
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_dead");
+            Missed($"MOMENT_MISSED {moment.Id} reason=no_dead");
             return 0;
         }
 
@@ -66,7 +69,7 @@ public partial class Main
             .OrderBy(i => i.Id, StringComparer.Ordinal)
             .Select(i => $"{i.Id}:{i.Activity?.Action ?? "-"}:{lifeEnd.GriefOf(i.Id, dead.Id):0.00}"));
         // L11470: aimed at the grave, the mourner stood at the picture's edge or out of it - grave and mourner together.
-        async Task FrameBothAsync(bool tear = false)
+        async Task FrameBothAsync(bool tear = false, bool settle = true)
         {
             var apart = Math.Sqrt(Math.Pow(mourner.Position.X - grave.Position.X, 2) + Math.Pow(mourner.Position.Z - grave.Position.Z, 2));
             // A little behind the two and from higher up (L11480: aimed at the ground, the mourner's head and its tear were cut).
@@ -76,11 +79,14 @@ public partial class Main
             var alone = tear && apart > MournerNearM;
             var (cx, cz) = alone ? (mourner.Position.X, mourner.Position.Z) : ((mourner.Position.X + grave.Position.X) / 2, (mourner.Position.Z + grave.Position.Z) / 2);
             _world.LookFrom(cx - (HeartAboveM * Math.Sin(behind)), cz - (HeartAboveM * Math.Cos(behind)), moment.YawDeg ?? 0, alone ? moment.DistanceM + 3 : Math.Max(moment.DistanceM + 3, (apart * 2) + 5), 40);
-            await WaitRealAsync(0.5);
+            if (settle)
+            {
+                await WaitRealAsync(0.5);
+            }
         }
 
         await FrameBothAsync();
-        var taken = await MomentPictureAsync(moment, "arrives", Look(), 1);
+        var taken = await MomentPictureAsync(moment, "arrives", Look(), 1, mourner.Id);
 
         while (lifeEnd.GriefOf(mourner.Id, dead.Id) <= 0 && !late())
         {
@@ -91,7 +97,7 @@ public partial class Main
         _world.Speed = 1;
         if (lifeEnd.GriefOf(mourner.Id, dead.Id) <= 0)
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_grief {Look()}");
+            Missed($"MOMENT_MISSED {moment.Id} reason=no_grief {Look()}");
             _world.CoverForShots(true);
             return taken;
         }
@@ -101,24 +107,32 @@ public partial class Main
         // mourner and the grave (GWTL #53809: 01 and 02 were alike, 03 lost the grave).
         // Fast only until shortly before the beat, then normal speed with the picture already aimed: risen at speed x16 the tear
         // had faded before the picture (L11482) - it rises in real time where the picture looks.
+        // GWTL #54759 (3): the camera follows the mourner (L11765: aimed once, it had walked 30 m on and the tear was out of the
+        // picture) and the picture is taken as soon as its tear shows.
         var perHour = host.World.Calendar.Settings.TicksPerHour;
-        var aimed = false;
+        bool TearShows() => (_symbols?.ShownForShots() ?? string.Empty).Split(',').Any(t => t.StartsWith($"{MourningTear}@{mourner.Id}", StringComparison.Ordinal));
         while (mourner.Moods.GetValueOrDefault(grief.Mood) < (lifeEnd.GriefOf(mourner.Id, dead.Id) * grief.SadnessFloor) - 0.01 && !late())
         {
             var beatNear = perHour - (host.World.Tick % perHour) <= perHour / 20;
             _world.Speed = beatNear ? 1 : fast;
-            if (beatNear && !aimed)
+            if (beatNear)
             {
-                await FrameBothAsync(tear: true);
-                aimed = true;
+                await FrameBothAsync(tear: true, settle: false);
             }
 
             await Frames(1);
         }
 
         _world.Speed = 1;
-        await WaitRealAsync(0.6);
-        taken += await MomentPictureAsync(moment, "mourns", Look(), 2);
+        var risen = Time.GetTicksMsec();
+        while (!TearShows() && Time.GetTicksMsec() - risen < 5000)
+        {
+            await FrameBothAsync(tear: true, settle: false);
+            await Frames(1);
+        }
+
+        await FrameBothAsync(tear: true);
+        taken += await MomentPictureAsync(moment, "mourns", $"{Look()} tear_shows={TearShows()}", 2, mourner.Id);
         await WaitRealAsync(4);
         // GWTL #54091/#54111: one who sleeps lies where it is, also on a grave (a finding for the core, its own package) - the later
         // picture waits until nobody sleeps at the grave, so nothing there reads like more dead.
@@ -130,7 +144,7 @@ public partial class Main
 
         _world.Speed = 1;
         await FrameBothAsync();
-        taken += await MomentPictureAsync(moment, "later", Look(), 3);
+        taken += await MomentPictureAsync(moment, "later", Look(), 3, mourner.Id);
         _world.CoverForShots(true);
         return taken;
     }

@@ -176,6 +176,34 @@ public sealed class BirthTests : IDisposable
     }
 
     [Fact]
+    public void TheNewbornNeverLiesInWaterAndAParentInTheWaterLooksFurtherForADrySpot()
+    {
+        // A3213 (GWTL #54822): in L11831 a newborn lay in the shallow sea - free to lie on is not dry.
+        var data = ContentSet.Load(ContentDirectory).Family!.Child!;
+        var (m, search, far) = (data.NewbornBesideM!.Value, data.NewbornSearchM!.Value, data.NewbornDrySearchM!.Value);
+        Assert.True(far > search, "the data look further for a dry spot than for a spot beside the parent");
+        var (host, _, _) = Partners();
+        var family = host.Family!;
+        var parent = new Position(5, 5);
+        family.FreeToLie = (_, _) => true;
+
+        // Water to the east of x = 5.5: the first dry direction (north), not the first free one (east).
+        family.Dry = p => p.X <= 5.5;
+        Assert.Equal(new Position(5, 5 + m), family.NewbornSpot(parent, m, search, null, far));
+
+        // The parent stands in the sea, the beach begins 10 m to the west: past the search, the first dry ring there.
+        family.Dry = p => p.X <= -5 + 1e-9;
+        var spot = family.NewbornSpot(parent, m, search, null, far);
+        Assert.True(family.Dry(spot), $"dry: {spot}");
+        Assert.True(Distance(spot, parent) > search, "found beyond the search");
+        Assert.Equal(new Position(5 - (Math.Ceiling(10 / m - 1e-9) * m), 5), spot);
+
+        // No dry ground within the dry search (a raft out at sea): the parent's spot, as before.
+        family.Dry = p => p.X < -100;
+        Assert.Equal(parent, family.NewbornSpot(parent, m, search, null, far));
+    }
+
+    [Fact]
     public void TheNewbornLiesOnSoftGroundWhenThereIsSomeButTheShelterComesFirst()
     {
         // A3213 (F5829 = A): no cradle - the newborn lies on the ground; grass is preferred (data newborn_prefer_biomes).

@@ -190,6 +190,13 @@ namespace GlassWorld.Contracts
         public double? NewbornSearchM { get; set; } = default!;
 
         /// <summary>
+        /// A3213 (GWTL #54822): a newborn never lies in water - not on a spot the high water covers (mean sea level plus the highest tide, the beach line of world generation) and not in fresh water. When no such dry spot lies within newborn_search_m (the parent stands in the water), the search goes on in rings of newborn_beside_m up to this distance, the first dry spot free to lie on; none: the parent's own spot. Omitted = newborn_search_m.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("newborn_dry_search_m")]
+        public double? NewbornDrySearchM { get; set; } = default!;
+
+        /// <summary>
         /// A3213 (F5829 = A, B2649 placeholder): biomes (ids of world/biomes.json) a newborn's spot is preferred on - soft ground such as grass; the shelter the parent has comes first. Omitted = no preference.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

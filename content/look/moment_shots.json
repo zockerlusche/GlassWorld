@@ -107,7 +107,7 @@
       "pitch_deg": 35,
       "yaw_deg": 20,
       "wait_s": 3,
-      "hour": 4,
+      "hour": 6,
       "night_hour": 22,
       "within_s": 900
     },
@@ -119,7 +119,7 @@
       "pitch_deg": 35,
       "yaw_deg": 20,
       "wait_s": 3,
-      "hour": 4,
+      "hour": 6,
       "night_hour": 22,
       "within_s": 900
     },

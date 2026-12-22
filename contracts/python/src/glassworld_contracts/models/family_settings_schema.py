@@ -143,6 +143,12 @@ class FamilyChild(BaseModel):
         ge=0.3,
         le=10.0,
     )
+    newborn_dry_search_m: float | None = Field(
+        None,
+        description="A3213 (GWTL #54822): a newborn never lies in water - not on a spot the high water covers (mean sea level plus the highest tide, the beach line of world generation) and not in fresh water. When no such dry spot lies within newborn_search_m (the parent stands in the water), the search goes on in rings of newborn_beside_m up to this distance, the first dry spot free to lie on; none: the parent's own spot. Omitted = newborn_search_m.",
+        ge=0.3,
+        le=50.0,
+    )
     newborn_prefer_biomes: list[common_schema.VocabId] | None = Field(
         None,
         description="A3213 (F5829 = A, B2649 placeholder): biomes (ids of world/biomes.json) a newborn's spot is preferred on - soft ground such as grass; the shelter the parent has comes first. Omitted = no preference.",

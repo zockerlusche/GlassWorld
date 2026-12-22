@@ -33,14 +33,14 @@ public partial class Main
     {
         if (host.Crossing is not { } crossing || host.Content.Crossing is not { } data || host.Map is not { } map || host.WeatherSystem is not { } weather)
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_crossing_map_or_weather");
+            Missed($"MOMENT_MISSED {moment.Id} reason=no_crossing_map_or_weather");
             return 0;
         }
 
         var shore = Shore(host, crossing, map);
         if (shore is not { } place)
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=no_shore_near_an_inhabitant");
+            Missed($"MOMENT_MISSED {moment.Id} reason=no_shore_near_an_inhabitant");
             return 0;
         }
 
@@ -86,7 +86,7 @@ public partial class Main
         GD.Print(System.FormattableString.Invariant($"MOMENT_VOYAGE {moment.Id} who={who.Id} shore=({at.X:0.0},{at.Z:0.0}) craft={craft.Id} refused={refused ?? "none"}"));
         if (refused is not null)
         {
-            GD.Print($"MOMENT_MISSED {moment.Id} reason=core_refused_{refused}");
+            Missed($"MOMENT_MISSED {moment.Id} reason=core_refused_{refused}");
             return 0;
         }
 
