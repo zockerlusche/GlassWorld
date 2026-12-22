@@ -111,3 +111,33 @@ def test_naming_ends_with_the_prompt_and_leaves_other_ids_alone() -> None:
     with naming_things({}, TEXTS):
         assert humanize("healing_herb") == "healing herb"
     assert thing_names(None) == {}
+
+
+CATALOG_IDS = [
+    t["id"]
+    for t in json.loads((REPO / "content/objects/start-catalog.json").read_text("utf-8"))["types"]
+]
+
+
+@pytest.mark.parametrize(
+    "example",
+    sorted((REPO / "contracts/examples/valid").glob("decision-request.*.json")),
+    ids=lambda p: p.stem,
+)
+def test_no_decision_example_shows_a_telling_id_to_v29(example: Path) -> None:
+    """GWTL #54270: the criterion is the rendered prompt AND the answer schema - none of the
+    telling ids, neither as an id nor read as words, in whatever field the core sends a kind."""
+    from glassworld_ai.decider.output import output_schema
+
+    raw = example.read_text("utf-8")
+    for n, type_id in enumerate(sorted(CATALOG_IDS, key=len, reverse=True)):
+        telling = TELLING[n % len(TELLING)]  # every kind of the example becomes a telling one
+        raw = re.sub(rf'"{type_id}(_v[0-9a-f]{{12}})?"', rf'"{telling}\1"', raw)
+    request = DecisionRequest.model_validate_json(raw)
+    template = load_prompt(PROMPTS, "decider/decide", 29)
+    rendered = template.render(build_values(request, template, VOCAB, 6000, TEXTS))
+    ids = [str(getattr(o.option_id, "root", o.option_id)) for o in request.options]
+    schema = json.dumps(output_schema(ids, VOCAB.ids("expression"), b9=True, name=True))
+    for type_id in TELLING:
+        for text in (rendered.system, rendered.user, schema):
+            assert type_id not in text and humanize(type_id) not in text.lower(), type_id

@@ -144,9 +144,10 @@ def test_a_verb_used_as_a_noun_after_zum_names_no_thing(text: str) -> None:
 
 
 def test_a_thing_of_this_world_after_zum_is_still_judged() -> None:
-    # 'Brunnen' ends like a verb but names a thing of this world the speaker never met.
-    assert stem("Brunnen") in world_things(TEXTS, "de")
-    assert _unknown("Ich gehe jetzt zum Brunnen.", V24, "de") == ["Brunnen"]
+    # A thing of this world the speaker never met. A3215: 'Brunnen' became 'Wasserloch', which
+    # is made of known words ('Wasser') and passes as 'Feuerstein' does with 'Stein'.
+    assert stem("Duftkraut") in world_things(TEXTS, "de")
+    assert _unknown("Ich gehe jetzt zum Duftkraut.", V24, "de") == ["Duftkraut"]
     # Without 'zum'/'beim' a verb used as a noun is judged as before.
     assert _unknown("Das Schnitzen macht mir Freude.", V24, "de") == ["Schnitzen"]
 

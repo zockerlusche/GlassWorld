@@ -87,7 +87,7 @@ public sealed class LearningLogTests : IDisposable
         host.World.Run(host.World.Calendar.TicksPerDay - host.World.Tick);
         var text = File.ReadAllText(Assert.Single(LearningLogWriter.WriteFinishedDays(host, _folder, ContentDirectory)));
         // D1112 #9: one sentence - what it is, then what it is not; the verb once while the phrases before use it.
-        Assert.Contains($"hört von {joro.Name}: Pyrit ist Stein, aber nicht essbar und schlägt keine Funken", text, StringComparison.Ordinal);
+        Assert.Contains($"hört von {joro.Name}: Goldglanzstein ist Stein, aber nicht essbar und schlägt keine Funken", text, StringComparison.Ordinal);
     }
 
     [Fact]
