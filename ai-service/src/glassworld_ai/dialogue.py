@@ -167,7 +167,9 @@ def _speaker_block(
     thought = getattr(speaker, "last_thought", None)
     if thought is not None and getattr(thought, "text", None):
         lines.append(f"- just thought: {quote(str(thought.text))}")
-    memory = str(getattr(who, "memory", "") or "").strip()
+    # GWTL #54502: the memory is an object (summary + recent events); str() of it gave the model
+    # a Python repr with ids and ticks in every talk. Only its summary; none, no line.
+    memory = str(getattr(getattr(who, "memory", None), "summary", None) or "").strip()
     if memory:
         lines.append(f"- remembers: {quote(memory[:400])}")
     beliefs: dict[str, list[str]] = {}
