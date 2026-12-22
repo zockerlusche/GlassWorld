@@ -3908,7 +3908,7 @@
     },
     {
       "key": "msg.selfcheck.image.folder_unknown.fix",
-      "text": "Nenne im Einrichtungsfenster den Ordner deiner ComfyUI-Installation. Ohne sie zeigt die Welt einfache Bilder."
+      "text": "Starte deine ComfyUI auf diesem Rechner, dann findet das Spiel sie selbst. Ohne sie zeigt die Welt einfache Bilder; abschalten kannst du die Bild-KI in Einstellungen › KI."
     },
     {
       "key": "msg.selfcheck.image.models_failed",
@@ -4061,6 +4061,22 @@
     {
       "key": "ui.settings.ollama_start_now",
       "text": "Ollama jetzt starten"
+    },
+    {
+      "key": "ui.settings.image_ai",
+      "text": "Bild-KI"
+    },
+    {
+      "key": "ui.settings.image_ai.desc",
+      "text": "Automatisch: Läuft deine eigene ComfyUI auf diesem Rechner, malt sie die Bilder neuer Dinge. Sonst zeigt die Welt ein einfaches Bild und versucht es in einer späteren Nacht noch einmal. Aus: immer einfache Bilder, es wird nichts gesucht."
+    },
+    {
+      "key": "ui.settings.image_ai.auto",
+      "text": "Automatisch"
+    },
+    {
+      "key": "ui.settings.image_ai.off",
+      "text": "Aus"
     },
     {
       "key": "msg.selfcheck.language.runtime_stopped",

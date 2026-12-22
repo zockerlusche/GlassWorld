@@ -3908,7 +3908,7 @@
     },
     {
       "key": "msg.selfcheck.image.folder_unknown.fix",
-      "text": "Name the folder of your ComfyUI installation in the setup window. Without it the world shows simple pictures."
+      "text": "Start your ComfyUI on this computer and the game finds it by itself. Without it the world shows simple pictures; you can switch the image AI off in Settings › AI."
     },
     {
       "key": "msg.selfcheck.image.models_failed",
@@ -4061,6 +4061,22 @@
     {
       "key": "ui.settings.ollama_start_now",
       "text": "Start Ollama now"
+    },
+    {
+      "key": "ui.settings.image_ai",
+      "text": "Image AI"
+    },
+    {
+      "key": "ui.settings.image_ai.desc",
+      "text": "Automatic: when your own ComfyUI runs on this computer, it paints the pictures of new things. Otherwise the world shows a simple picture and tries again in a later night. Off: always simple pictures, nothing is searched."
+    },
+    {
+      "key": "ui.settings.image_ai.auto",
+      "text": "Automatic"
+    },
+    {
+      "key": "ui.settings.image_ai.off",
+      "text": "Off"
     },
     {
       "key": "msg.selfcheck.language.runtime_stopped",
