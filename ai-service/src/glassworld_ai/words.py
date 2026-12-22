@@ -96,6 +96,58 @@ def naming_things(settings: Mapping[str, Any], texts: TextCatalog | None) -> Gen
         _THING_NAMES.reset(token)
 
 
+def former_words(texts: TextCatalog | None) -> dict[str, tuple[str, ...]]:
+    """A3215 (GWTL #54589): kind id -> the words a text written before the rename may use for
+    it: the words of the id and its earlier display names (content/language/former_names.json).
+    Only renamed kinds."""
+    if texts is None:
+        return {}
+    return {
+        kind: tuple(dict.fromkeys((kind.replace("_", " "), *words)))
+        for kind, words in texts.former_names.items()
+    }
+
+
+def _plural(name: str) -> str:
+    if name.endswith("leaf"):
+        return name[:-4] + "leaves"
+    return name + ("es" if name.endswith(("s", "sh", "ch", "x")) else "s")
+
+
+def without_former_names(text: str, texts: TextCatalog | None) -> str:
+    """A3215 (GWTL #54589): `text` with every earlier name of a renamed kind read as its display
+    name ('Found a flint' -> 'Found a grey nodule stone') - whole words, plural too, a capital
+    first letter kept; never inside [ ] or as part of an id. The saved text is not changed."""
+    names = thing_names(texts)
+    for kind, words in former_words(texts).items():
+        new = names.get(kind)
+        if not new:
+            continue
+        for old in sorted(words, key=len, reverse=True):
+            body = r"\s+".join(re.escape(part) for part in old.split())
+            pattern = re.compile(rf"(?<![\w\[\-])({body})(e?s)?(?![\w\]\-])", re.IGNORECASE)
+
+            def replace(match: re.Match[str], new: str = new) -> str:
+                shown = _plural(new) if match.group(2) else new
+                return shown[:1].upper() + shown[1:] if match.group(1)[:1].isupper() else shown
+
+            text = pattern.sub(replace, text)
+    return text
+
+
+def named_values(
+    settings: Mapping[str, Any], texts: TextCatalog | None, build: Callable[[], dict[str, str]]
+) -> dict[str, str]:
+    """A prompt's values, built inside naming_things. With thing_words = "names" (A3215) every
+    value also reads earlier names of renamed kinds as their display names (GWTL #54589) - one
+    place for every prompt, whatever the source of the text (a life story, a thought)."""
+    with naming_things(settings, texts):
+        values = build()
+    if not names_things(settings):
+        return values
+    return {key: without_former_names(value, texts) for key, value in values.items()}
+
+
 def vocab_line(vocab: Vocabulary, kind: str, entry_id: str) -> str:
     description = vocab.describe(kind, entry_id)
     return f"{humanize(entry_id)} ({description})" if description else humanize(entry_id)

@@ -533,3 +533,119 @@ def test_question_set_2_puts_telling_kinds_into_the_prompt() -> None:
     assert [tool.job_data(c, 0)["seed"] for c in tool.CASES] == [
         14030 + n for n in range(len(tool.CASES))
     ]
+
+
+# GWTL #54589: a life story written before the rename (a saved game) - every earlier name.
+OLD_STORY = (
+    "Found a flint by the rocks. Ate some healing herbs and Wild grain. "
+    "Saw pyrite, nettles and an ore lump."
+)
+
+
+def former_hits(text: str) -> list[str]:
+    """GWTL #54589 (4): an earlier name of a renamed kind as a word, from whatever source."""
+    from glassworld_ai.words import former_words
+
+    found: list[str] = []
+    for words in former_words(TEXTS).values():
+        for old in words:
+            body = r"\s+".join(re.escape(part) for part in old.split())
+            pattern = rf"(?<![\w\[\-]){body}(?:e?s)?(?![\w\]\-])"
+            found += [m.group(0) for m in re.finditer(pattern, text, re.IGNORECASE)]
+    return found
+
+
+def test_earlier_names_are_read_as_display_names() -> None:
+    from glassworld_ai.words import without_former_names
+
+    assert former_hits(OLD_STORY)
+    shown = without_former_names(OLD_STORY, TEXTS)
+    assert former_hits(shown) == []
+    assert "Found a grey nodule stone" in shown and "scentleaves" in shown
+    assert "Seed grass" in shown and "jaggedleaves" in shown and "glinting stone" in shown
+    kept = "an id [flint], flint_axe and obj-flint stay as they are"
+    assert without_former_names(kept, TEXTS) == kept
+
+
+def _old_story(raw: str) -> str:
+    raw = re.sub(r'"summary": "[^"]*"', f'"summary": "{OLD_STORY}"', raw)
+    return re.sub(r'"memory": "[^"]*"', f'"memory": "{OLD_STORY}"', raw)
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        _talk,
+        _night,
+        lambda: _question("generation-job.question-berries.json"),
+        lambda: _reply("conversation-request.greeting.json"),
+        lambda: _judge("generation-job.process-char-wood.json"),
+    ],
+    ids=["talk", "night", "question", "reply", "judge"],
+)
+def test_an_old_life_story_shows_no_earlier_name_in_a_new_prompt(
+    build: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """GWTL #54589 (3): the summary of a saved game still says 'flint' - no new prompt does."""
+    import sys
+
+    module = sys.modules[__name__]
+    telling = _telling
+
+    def with_old_story(name: str) -> str:
+        return _old_story(telling(name))
+
+    monkeypatch.setattr(module, "_telling", with_old_story)
+    rendered, _ = build()
+    text = rendered.system + "\n" + rendered.user
+    assert former_hits(text) == []
+
+
+def test_decide_v29_reads_an_old_life_story_with_the_new_names() -> None:
+    def old(d: Any) -> None:
+        d["inhabitant"]["memory"]["summary"] = OLD_STORY
+
+    lines = _decide_lines(old, "> ")
+    assert lines and former_hits("\n".join(lines)) == []
+    assert any("grey nodule stone" in line for line in lines)
+
+
+@pytest.mark.parametrize(
+    "path",
+    sorted((REPO / "contracts/examples/valid").glob("decision-request.*.json")),
+    ids=lambda p: p.stem,
+)
+def test_decide_v29_shows_no_earlier_name(path: Path) -> None:
+    rendered, _ = _decide_v29(path)
+    assert former_hits(rendered.system + "\n" + rendered.user) == []
+
+
+def test_night_v13_has_an_effect_old_stories_keep_their_words_in_v12() -> None:
+    """GWTL #54593 (2)(3): night04 of the night test set holds 'wild grain' in its old story -
+    v12 passes it on, v13 says the display name. So v13 renders differently from v12."""
+    from glassworld_ai.review import build_values as night_values
+    from glassworld_contracts import GenerationJob
+
+    cases = json.loads((REPO / "ai-service/testsets/review/cases.v1.json").read_text("utf-8"))
+    case = next(c for c in cases["cases"] if c["id"].startswith("night04"))
+    job = GenerationJob.model_validate(case["job"])
+    shown: dict[int, str] = {}
+    for version in (12, 13):
+        template = load_prompt(PROMPTS, "review/night", version)
+        rendered = template.render(night_values(job, template, TEXTS))
+        shown[version] = rendered.system + "\n" + rendered.user
+    assert "wild grain" in shown[12].lower() and "wild grain" not in shown[13].lower()
+    assert "seed grass" in shown[13].lower()
+
+
+def test_the_word_check_reads_an_old_story_as_the_new_prompts_do() -> None:
+    """GWTL #54589 (6): an old life story's 'flint' is no known word for a new version - the
+    prompt never showed it; the display name is. Old versions read the story as measured."""
+    from glassworld_ai.grounding import request_words, stem
+
+    data = {"memory": {"summary": OLD_STORY}}
+    old = request_words(data, TEXTS, "en", [])
+    new = request_words(data, TEXTS, "en", [], renamed=True)
+    assert stem("flint") in old and stem("flint") not in new
+    assert stem("nodule") in new
+    assert stem("scentleaves") in new or stem("scentleaf") in new

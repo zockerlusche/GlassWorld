@@ -20,7 +20,7 @@ from glassworld_ai.words import humanize as _humanize
 from glassworld_ai.words import (
     knowledge_line,
     knows_people,
-    naming_things,
+    named_values,
     own_names,
     person_words,
     quote,
@@ -49,8 +49,11 @@ def build_values(
 ) -> dict[str, str]:
     """Values for every placeholder of the decider prompt; from v29 (A3215) kinds of things by
     their display names, never by their ids (words.naming_things)."""
-    with naming_things(template.settings, texts):
-        return _build_values(request, template, vocab, char_budget, texts)
+    return named_values(
+        template.settings,
+        texts,
+        lambda: _build_values(request, template, vocab, char_budget, texts),
+    )
 
 
 def _build_values(

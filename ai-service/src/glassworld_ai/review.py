@@ -45,6 +45,7 @@ from glassworld_ai.grounding import (
     judged_things,
     memory_words,
     noun_list,
+    renamed_texts,
     request_words,
     thing_aliases,
     unknown_nouns,
@@ -69,7 +70,7 @@ from glassworld_ai.words import (
     UNSURE,
     ContextError,
     humanize,
-    naming_things,
+    named_values,
     plain_id,
     quote,
     subject_name,
@@ -287,8 +288,11 @@ def build_values(
 ) -> dict[str, str]:
     """A3215 (GWTL #54270): with thing_words = "names" (new versions only) kinds of things
     by their display names, never by their ids (words.naming_things)."""
-    with naming_things(template.settings, texts):
-        return _build_values(job=job, template=template, texts=texts, quiet=quiet)
+    return named_values(
+        template.settings,
+        texts,
+        lambda: _build_values(job=job, template=template, texts=texts, quiet=quiet),
+    )
 
 
 def _build_values(
@@ -558,7 +562,8 @@ class Shown:
                 general_words(settings, self._locale, texts),
                 thing_aliases(settings, texts, self._locale),
                 variant_roots(settings),
-            ) | memory_words(settings, getattr(review_payload(job), "memory", None))
+                renamed_texts(settings),
+            ) | memory_words(settings, getattr(review_payload(job), "memory", None), texts)
             self._world = judged_things(settings, texts, self._locale)
             self._nouns = noun_list(texts, self._locale)
             self._rules = word_rules(settings, texts, self._locale)

@@ -1,0 +1,12 @@
+{
+  "contract_version": "0.2",
+  "description": "A3215 (GWTL #54589/#54619): the earlier English names of the kinds of things that were renamed because the name gave away what the thing can do. Texts written before the rename (a life story in a saved game, a thought) may still hold them. A prompt version that names things by their display names (thing_words = \"names\") reads every such word as the kind's display name - in one place for all prompts (words.named_values); the saved game itself is never changed. The words of the id are always included; listed here are only the earlier display names. Only renamed kinds belong here.",
+  "en": {
+    "flint": ["flint"],
+    "pyrite": ["pyrite"],
+    "nettle": ["nettle"],
+    "healing_herb": ["healing herb"],
+    "wild_grain": ["wild grain"],
+    "ore_chunk": ["ore lump"]
+  }
+}

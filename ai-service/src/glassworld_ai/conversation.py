@@ -58,7 +58,7 @@ from glassworld_ai.words import (
     humanize,
     knowledge_line,
     knows_people,
-    naming_things,
+    named_values,
     own_names,
     plain_id,
     quote,
@@ -244,8 +244,11 @@ def values(
 ) -> dict[str, str]:
     """A3215 (GWTL #54270): with thing_words = "names" (new versions only) kinds of things
     by their display names, never by their ids (words.naming_things)."""
-    with naming_things(template.settings, texts):
-        return _values(request, template, expressions, texts, tip_words, quiet)
+    return named_values(
+        template.settings,
+        texts,
+        lambda: _values(request, template, expressions, texts, tip_words, quiet),
+    )
 
 
 def _values(

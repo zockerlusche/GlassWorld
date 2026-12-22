@@ -15,6 +15,10 @@
       "schema": "general-words"
     },
     {
+      "pattern": "language/former_names.json",
+      "schema": "former-names"
+    },
+    {
       "pattern": "look/carried.json",
       "schema": "look-carried"
     },

@@ -44,8 +44,8 @@ from glassworld_ai.words import (
     ThingKeys,
     bands,
     humanize,
+    named_values,
     names_things,
-    naming_things,
     own_names,
     plain_id,
     source_words,
@@ -390,8 +390,11 @@ def inventor_values(
 ) -> dict[str, str]:
     """A3215: with thing_words = "names" kinds of things by their display names, materials by
     neutral keys (material_keys)."""
-    with naming_things(template.settings, texts):
-        return _inventor_values(job, template, vocab, feedback, material_keys(job, template))
+    return named_values(
+        template.settings,
+        texts,
+        lambda: _inventor_values(job, template, vocab, feedback, material_keys(job, template)),
+    )
 
 
 def _inventor_values(
@@ -486,8 +489,11 @@ def guard_values(
 ) -> dict[str, str]:
     """A3215: with keys the invention and the materials are shown by the same neutral keys the
     inventor answered with, kinds of things by their display names."""
-    with naming_things(settings or {}, texts):
-        return _guard_values(job, invention, round_no, vocab, safety, settings, keys)
+    return named_values(
+        settings or {},
+        texts,
+        lambda: _guard_values(job, invention, round_no, vocab, safety, settings, keys),
+    )
 
 
 def _guard_values(

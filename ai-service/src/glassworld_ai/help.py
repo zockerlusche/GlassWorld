@@ -34,8 +34,8 @@ from glassworld_ai.words import (
     ContextError,
     ThingKeys,
     humanize,
+    named_values,
     names_things,
-    naming_things,
     plain_id,
 )
 from glassworld_contracts import CONTRACT_VERSION
@@ -174,8 +174,9 @@ def values(
     request: HelpSuggestionsRequest, template: PromptTemplate, texts: TextCatalog | None = None
 ) -> dict[str, str]:
     """A3215: with thing_words = "names" the gifts by neutral keys with their display names."""
-    with naming_things(template.settings, texts):
-        return _values(request, template, gift_keys(request, template))
+    return named_values(
+        template.settings, texts, lambda: _values(request, template, gift_keys(request, template))
+    )
 
 
 def _values(

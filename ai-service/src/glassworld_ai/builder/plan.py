@@ -34,8 +34,8 @@ from glassworld_ai.words import (
     ContextError,
     ThingKeys,
     humanize,
+    named_values,
     names_things,
-    naming_things,
     plain_id,
 )
 from glassworld_contracts import GenerationJob
@@ -187,8 +187,9 @@ def plan_values(
     job: GenerationJob, template: PromptTemplate, texts: TextCatalog | None = None
 ) -> dict[str, str]:
     """A3215: with thing_words = "names" the materials by neutral keys with their display names."""
-    with naming_things(template.settings, texts):
-        return _plan_values(job, material_keys(job, template))
+    return named_values(
+        template.settings, texts, lambda: _plan_values(job, material_keys(job, template))
+    )
 
 
 def _plan_values(job: GenerationJob, keys: ThingKeys | None) -> dict[str, str]:

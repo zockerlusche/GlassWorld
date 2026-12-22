@@ -35,7 +35,7 @@ from glassworld_ai.prompts import PromptTemplate
 from glassworld_ai.queue import ModelQueue
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.vocabulary import Vocabulary
-from glassworld_ai.words import humanize, naming_things, plain_id
+from glassworld_ai.words import humanize, named_values, plain_id
 from glassworld_contracts import GenerationJob
 from glassworld_contracts.signature import world_rule_id
 
@@ -299,8 +299,7 @@ def output_schema(job: GenerationJob, ctx: JudgeContext) -> dict[str, Any]:
 def build_values(job: GenerationJob, ctx: JudgeContext) -> dict[str, str]:
     """A3215 (GWTL #54270): with thing_words = "names" (new versions only) kinds of things
     by their display names, never by their ids (words.naming_things)."""
-    with naming_things(ctx.settings, ctx.texts):
-        return _build_values(job=job, ctx=ctx)
+    return named_values(ctx.settings, ctx.texts, lambda: _build_values(job=job, ctx=ctx))
 
 
 def _build_values(job: GenerationJob, ctx: JudgeContext) -> dict[str, str]:
