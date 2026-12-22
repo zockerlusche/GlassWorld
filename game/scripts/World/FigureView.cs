@@ -750,6 +750,15 @@ public partial class FigureView : Node3D
             var turn = new Basis(tilt) * new Basis(Vector3.Back, (float)LyingPose.RollRad(lying, roll));
             var lifted = hips + new Vector3((float)LyingPose.Slide(lying, _scale, roll), (float)((fit.HipY - (y + hips.Y)) * roll), 0);
             laid = new Transform3D(turn * body, lifted + (turn * (_bodyPosition - hips)));
+            if (CentredLying)
+            {
+                WatchedPoints(lying, new Transform3D(yaw * laid.Basis, yaw * laid.Origin));
+                if (_bodyPoints.Count > 0)
+                {
+                    var middle = new Vector3((float)_bodyPoints.Average(b => b.X), 0, (float)_bodyPoints.Average(b => b.Z));
+                    laid.Origin -= yaw.Inverse() * middle;
+                }
+            }
         }
 
         // Where the watched bones are with this turn, about the figure's spot: none may be below the ground.
@@ -821,6 +830,12 @@ public partial class FigureView : Node3D
 
     /// <summary>A1394 part 5 (A3157): whether it is carried on someone's lap now - it lies there and never walks.</summary>
     public bool Borne { get; set; }
+
+    /// <summary>
+    /// A1394 A19 (GWTL #54091): it lies in a cradle or on its blanket - the middle of its body lies on its spot. Rolled onto its
+    /// side about the hips, a child lay at the cradle's upper rim, not in it.
+    /// </summary>
+    public bool CentredLying { get; set; }
 
     /// <summary>The type it carries now (checks), or null.</summary>
     public string? CarriedType => _carriedType;

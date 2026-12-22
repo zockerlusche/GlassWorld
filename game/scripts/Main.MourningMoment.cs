@@ -9,6 +9,9 @@ namespace GlassWorld.Game;
 /// <summary>A1394 A19 (B9 R28, GWTL #53633): photo mode - one mourning at a grave (check runs only).</summary>
 public partial class Main
 {
+    /// <summary>Up to how far from the grave (metres) the tear's picture shows the mourner with the grave; farther, near the mourner.</summary>
+    private const double MournerNearM = 8;
+
     /// <summary>
     /// A grave on a calm, level place near the inhabitant on the lowest ground holds one who died in this world (the core's
     /// dead), with three stones; a grown-up newcomer stands beside it, close to the dead as the data's closest relation is -
@@ -55,14 +58,24 @@ public partial class Main
         _world.LookFrom(x + 0.6, z + 0.25, moment.YawDeg ?? 0, moment.DistanceM, moment.PitchDeg ?? 30);
         await WaitRealAsync(moment.WaitS ?? 3);
         string Look() => System.FormattableString.Invariant(
-            $"grave={grave.Id} dead={dead.Id} mourner={mourner.Id} grief={lifeEnd.GriefOf(mourner.Id, dead.Id):0.00} {grief.Mood}={mourner.Moods.GetValueOrDefault(grief.Mood):0.00} at=({mourner.Position.X:0.0},{mourner.Position.Z:0.0}) action={mourner.Activity?.Action ?? "-"} symbols={_symbols?.ShownForShots() ?? "-"}");
+            $"grave={grave.Id} dead={dead.Id} mourner={mourner.Id} grief={lifeEnd.GriefOf(mourner.Id, dead.Id):0.00} {grief.Mood}={mourner.Moods.GetValueOrDefault(grief.Mood):0.00} at=({mourner.Position.X:0.0},{mourner.Position.Z:0.0}) action={mourner.Activity?.Action ?? "-"} symbols={_symbols?.ShownForShots() ?? "-"} near={Near()} apart={Math.Sqrt(Math.Pow(mourner.Position.X - grave.Position.X, 2) + Math.Pow(mourner.Position.Z - grave.Position.Z, 2)):0.0}");
+        // GWTL #54091: who else is at the grave and what they do (in L11480 two lay on it) - the picture run puts only the mourner there.
+        bool AtGrave(Inhabitant i) => Math.Abs(i.Position.X - grave.Position.X) < 3 && Math.Abs(i.Position.Z - grave.Position.Z) < 3;
+        string Near() => string.Join(',', host.Inhabitants.All
+            .Where(i => i.Id != mourner.Id && AtGrave(i))
+            .OrderBy(i => i.Id, StringComparer.Ordinal)
+            .Select(i => $"{i.Id}:{i.Activity?.Action ?? "-"}:{lifeEnd.GriefOf(i.Id, dead.Id):0.00}"));
         // L11470: aimed at the grave, the mourner stood at the picture's edge or out of it - grave and mourner together.
-        async Task FrameBothAsync()
+        async Task FrameBothAsync(bool tear = false)
         {
             var apart = Math.Sqrt(Math.Pow(mourner.Position.X - grave.Position.X, 2) + Math.Pow(mourner.Position.Z - grave.Position.Z, 2));
             // A little behind the two and from higher up (L11480: aimed at the ground, the mourner's head and its tear were cut).
             var behind = (moment.YawDeg ?? 0) * Math.PI / 180;
-            _world.LookFrom(((mourner.Position.X + grave.Position.X) / 2) - (HeartAboveM * Math.Sin(behind)), ((mourner.Position.Z + grave.Position.Z) / 2) - (HeartAboveM * Math.Cos(behind)), moment.YawDeg ?? 0, Math.Max(moment.DistanceM + 3, (apart * 2) + 5), 40);
+            // L11629: the mourner had walked 16 m away - framed with the grave, the tear was a dot. For the tear's picture the
+            // camera then stays near the mourner (the log says how far the grave is: apart=).
+            var alone = tear && apart > MournerNearM;
+            var (cx, cz) = alone ? (mourner.Position.X, mourner.Position.Z) : ((mourner.Position.X + grave.Position.X) / 2, (mourner.Position.Z + grave.Position.Z) / 2);
+            _world.LookFrom(cx - (HeartAboveM * Math.Sin(behind)), cz - (HeartAboveM * Math.Cos(behind)), moment.YawDeg ?? 0, alone ? moment.DistanceM + 3 : Math.Max(moment.DistanceM + 3, (apart * 2) + 5), 40);
             await WaitRealAsync(0.5);
         }
 
@@ -96,7 +109,7 @@ public partial class Main
             _world.Speed = beatNear ? 1 : fast;
             if (beatNear && !aimed)
             {
-                await FrameBothAsync();
+                await FrameBothAsync(tear: true);
                 aimed = true;
             }
 
@@ -107,6 +120,15 @@ public partial class Main
         await WaitRealAsync(0.6);
         taken += await MomentPictureAsync(moment, "mourns", Look(), 2);
         await WaitRealAsync(4);
+        // GWTL #54091/#54111: one who sleeps lies where it is, also on a grave (a finding for the core, its own package) - the later
+        // picture waits until nobody sleeps at the grave, so nothing there reads like more dead.
+        while (host.Inhabitants.All.Any(i => AtGrave(i) && _world.LiesNow(i.Id)) && !late())
+        {
+            _world.Speed = fast;
+            await Frames(1);
+        }
+
+        _world.Speed = 1;
         await FrameBothAsync();
         taken += await MomentPictureAsync(moment, "later", Look(), 3);
         _world.CoverForShots(true);

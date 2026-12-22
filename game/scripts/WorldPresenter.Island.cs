@@ -1178,6 +1178,7 @@ public partial class WorldPresenter
                 figure.Visible = !_inside.Contains(inhabitant.Id); // A1394 part 5: inside a shelter before a birth
                 var resting = _rests.TryGetValue(inhabitant.Id, out var rest);
                 figure.Borne = resting && rest.Kind == BabyRestKind.Carried;
+                figure.CentredLying = resting && rest.Kind is BabyRestKind.Cradle or BabyRestKind.Here;
                 figure.Ride(figure.Borne ? null : RiddenType(inhabitant.Id), _seaLevelM);
                 var shown = resting
                     ? inhabitant with { Position = new Simulation.Objects.Position(rest.X, rest.Z), Action = _figuresLook!.CradleRest!.Action, TargetId = null }

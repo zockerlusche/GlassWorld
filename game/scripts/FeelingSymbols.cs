@@ -108,8 +108,16 @@ public partial class FeelingSymbols : Node3D
     private bool Lying(string inhabitantId) => _figures?.GetNodeOrNull(inhabitantId) is GlassWorld.Game.World.FigureView { Lying: true };
 
     /// <summary>Check runs only (A1394 A19): the symbols drawn now as symbol@inhabitant, sorted - for a picture's log line.</summary>
+    /// <remarks>A symbol outside the picture is marked "(out)" (GWTL #54091: logged for both, one heart was above the picture).</remarks>
     public string ShownForShots() =>
-        _sprites.Count == 0 ? "none" : string.Join(',', _sprites.Keys.Select(v => $"{v.Symbol}@{v.InhabitantId}").Order(StringComparer.Ordinal));
+        _sprites.Count == 0 ? "none" : string.Join(',', _sprites.Select(s => $"{s.Key.Symbol}@{s.Key.InhabitantId}{(InView(s.Value) ? string.Empty : "(out)")}").Order(StringComparer.Ordinal));
+
+    /// <summary>Check runs only (A1394 A19): how many symbols of this kind above these inhabitants lie outside the picture now.</summary>
+    public int OutOfViewForShots(string symbol, IReadOnlyCollection<string> over) =>
+        _sprites.Count(s => s.Key.Symbol == symbol && over.Contains(s.Key.InhabitantId) && !InView(s.Value));
+
+    private bool InView(List<Sprite3D> sprites) =>
+        GetViewport()?.GetCamera3D() is not { } camera || sprites.Any(p => IsInstanceValid(p) && camera.IsPositionInFrustum(p.GlobalPosition));
 
     /// <summary>Screenshot run only: every symbol of the data above the inhabitants in turn, still in place.</summary>
     public void ShowAllForShots()
