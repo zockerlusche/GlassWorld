@@ -13,7 +13,7 @@ from typing import ClassVar, Protocol
 import httpx
 
 from glassworld_ai.calllog import CallLog, CallRecord
-from glassworld_ai.decider.context import b9_parts, build_values
+from glassworld_ai.decider.context import b9_parts, build_values, name_field, offers_naming
 from glassworld_ai.decider.mock import MockWeights, pick
 from glassworld_ai.decider.output import (
     InvalidModelOutputError,
@@ -246,7 +246,11 @@ class OllamaDecider:
         )
         option_ids = [_plain(o.option_id) for o in request.options]
         schema = output_schema(
-            option_ids, self._vocab.ids("expression"), b9=b9_parts(self._template)
+            option_ids,
+            self._vocab.ids("expression"),
+            b9=b9_parts(self._template),
+            # v27 (A3204): the name field only when naming one's child is offered.
+            name=name_field(self._template) and offers_naming(request),
         )
         messages = [ChatMessage("system", rendered.system), ChatMessage("user", rendered.user)]
         attempts = 1 + self._settings.max_retries

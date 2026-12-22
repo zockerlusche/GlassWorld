@@ -33,6 +33,9 @@ from glassworld_contracts import DecisionRequest
 NOTHING = "- (nothing)"
 
 
+NAME_PERSON = "name_person"  # B9 R11: give one's own child a name
+
+
 def build_values(
     request: DecisionRequest,
     template: PromptTemplate,
@@ -163,9 +166,16 @@ def build_values(
     if template.version >= 4:  # W1698: the own name, so it can introduce itself
         own = _proper(request.inhabitant.name)
         values["own_name"] = f'"{own}"' if own else "(none yet)"
+    if life_part(template):
+        # v27 (A3204): the own name stays under "Your name" (setting life_own_name = false).
+        values["life"] = _life(
+            request, settings, own_name=bool(settings.get("life_own_name", True))
+        )
     if b9_parts(template):
-        values["life"] = _life(request, settings)
         values["culture"] = _culture(request, settings, locale)
+    if name_field(template) and not b9_parts(template):
+        # v27 (A3204): the name rule only when naming is offered - never a nudge to name anyone.
+        values["name_rule"] = str(settings.get("name_rule", "")) if offers_naming(request) else ""
     # Fit the objects into what is left of the character budget; option targets always stay.
     used = sum(len(v) for k, v in values.items() if k != "objects")
     lines: list[str] = []
@@ -532,6 +542,23 @@ def _body(request: DecisionRequest, settings: dict[str, Any]) -> str:
     return "\n".join(lines) or "- (nothing particular to notice)"
 
 
+def life_part(template: PromptTemplate) -> bool:
+    """v27 (A3204): whether the prompt has the block "Your life" - the setting ``life_part``, else
+    with the B9 parts (v5)."""
+    return bool(template.settings.get("life_part", b9_parts(template)))
+
+
+def name_field(template: PromptTemplate) -> bool:
+    """v27 (A3204): whether the answer may carry a name for name_person - the setting
+    ``name_field``, else with the B9 parts (v5)."""
+    return bool(template.settings.get("name_field", b9_parts(template)))
+
+
+def offers_naming(request: DecisionRequest) -> bool:
+    """Whether one of the options is name_person (giving one's own child a name, B9 R11)."""
+    return any(_id(o.action) == NAME_PERSON for o in request.options)
+
+
 def b9_parts(template: PromptTemplate) -> bool:
     """Whether the prompt has the B9 parts (life, family, customs, names, gossip): the prompt's
     setting ``b9_parts``, else from v5 on. v6 builds on v4 and switches them off."""
@@ -688,26 +715,43 @@ def _names_seen(request: DecisionRequest) -> dict[str, str]:
     return names
 
 
-def _life(request: DecisionRequest, settings: dict[str, Any]) -> str:
-    """Prompt v5 (B9 R1/R4/R6/R17): life stage and age, family, reputation, grief. All optional."""
+def _life(request: DecisionRequest, settings: dict[str, Any], own_name: bool = True) -> str:
+    """Prompt v5 (B9 R1/R4/R6/R17): life stage and age, family, reputation, grief. All optional.
+    v27 (A3204): whether it was born here (a parent among its ties) when the prompt has
+    ``origin_lines``; the own name unless the prompt shows it elsewhere (``own_name``);
+    reputation and grief unless ``life_extras`` is false."""
     inhabitant = request.inhabitant
     stages = _table_of(settings, "life_stage_words")
     kin = _table_of(settings, "kin_words")
+    origin = _table_of(settings, "origin_lines")
     names = _names_seen(request)
     lines: list[str] = []
     own = _proper(inhabitant.name)
-    if own:  # W1698: so the inhabitant can introduce itself
+    if own and own_name:  # W1698: so the inhabitant can introduce itself
         lines.append(f'- Your name is "{own}".')
     stage = _id(inhabitant.life_stage) if inhabitant.life_stage is not None else None
     if stage is not None or inhabitant.age_years is not None:
         who = stages.get(stage, _humanize(stage)) if stage is not None else "someone"
         years = f", {inhabitant.age_years} years old" if inhabitant.age_years is not None else ""
         lines.append(f"- You are {who}{years}.")
+    if origin:
+        born = any(_id(tie.relation) == "parent" for tie in inhabitant.family or [])
+        line = origin.get("born_here" if born else "woke_up")
+        if line:
+            lines.append(f"- {line}")
+    # v27 (A3204): a child the core offers to name has no name yet - said as a fact, only then.
+    unnamed = str(settings.get("unnamed_child", ""))
+    to_name = {_id(o.target) for o in request.options if _id(o.action) == NAME_PERSON and o.target}
     for tie in inhabitant.family or []:
         other, relation = _id(tie.other), _id(tie.relation)
         name = f'"{names[other]}"' if other in names else f"[{other}]"
         gone = " - has died" if tie.deceased else ""
+        if unnamed and other in to_name and other not in names and not tie.deceased:
+            gone = f" - {unnamed}"
         lines.append(f"- {kin.get(relation, _humanize(relation))}: {name}{gone}")
+    if not bool(settings.get("life_extras", True)):
+        # v27 (A3204): only life stage, origin and family - reputation comes with gossip (v5).
+        return "\n".join(lines) or "- (nothing particular)"
     if inhabitant.reputation is not None:
         how = _word(_bands(settings, "relation_words"), float(inhabitant.reputation))
         lines.append(f"- Others think {how} well of you.")
