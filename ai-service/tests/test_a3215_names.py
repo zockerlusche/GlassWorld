@@ -494,3 +494,42 @@ def test_ask_v6_never_names_the_thing_asked_about_in_the_story(summary: str) -> 
         text = (rendered.system + rendered.user).lower()
         assert "flint" not in text and "nodule" not in text, version
         assert "found this thing by the rocks" in text, version
+
+
+def _questions_tool() -> Any:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "measure_questions", REPO / "tools/testsets/measure_questions.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _ask_text(job: Any, version: int) -> str:
+    from glassworld_ai.questions.context import build_values as question_values
+
+    template = load_prompt(PROMPTS, "question/ask", version)
+    rendered = template.render(question_values(job, template, VOCAB, True, TEXTS))
+    return rendered.system + "\n" + rendered.user
+
+
+def test_question_set_2_puts_telling_kinds_into_the_prompt() -> None:
+    """GWTL #54575 (2): a case set measures a new version only if old and new render
+    differently. Set 1 renders the same in ask v5 and v6 (no telling kind in it); set 2 adds
+    beliefs about telling kinds - all but the control case differ. Set 1 keeps its seeds."""
+    from glassworld_contracts import GenerationJob
+
+    tool = _questions_tool()
+
+    def differs(case: Any) -> bool:
+        job = GenerationJob.model_validate(tool.job_data(case, 0))
+        return _ask_text(job, 5) != _ask_text(job, 6)
+
+    assert not any(differs(case) for case in tool.CASES)
+    assert {case[0] for case in tool.CASES_2 if not differs(case)} == {"knows_spring_asks_water"}
+    assert [tool.job_data(c, 0)["seed"] for c in tool.CASES] == [
+        14030 + n for n in range(len(tool.CASES))
+    ]
