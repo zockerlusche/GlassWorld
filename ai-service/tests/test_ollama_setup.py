@@ -114,6 +114,7 @@ def _setup(
     platform: str = "windows-x86_64",
     url: str = OLLAMA,
     version_of: Any = None,
+    start_consent: bool = False,
 ) -> OllamaSetup:
     return OllamaSetup(
         runtime or _runtime(world.archive),
@@ -126,6 +127,7 @@ def _setup(
         candidates=lambda: list(candidates or []),
         version_of=version_of or (lambda _p: None),
         launcher=world.launcher,
+        start_consent=start_consent,
     )
 
 
@@ -206,6 +208,59 @@ def test_the_players_own_installed_ollama_starts_only_on_request(tmp_path: Path)
     assert "OLLAMA_MODELS" not in world.launched[0][1] or world.launched[0][1][
         "OLLAMA_MODELS"
     ] != str(tmp_path / "models")
+
+
+def test_with_the_saved_consent_the_players_installed_ollama_starts_by_itself(
+    tmp_path: Path,
+) -> None:
+    """A3108: the player agreed once (setting 'start at game start') - at service start their
+    installed Ollama starts without a further request, with its own model folder; at the end
+    only that process is stopped."""
+    exe = tmp_path / "Programs/Ollama/ollama.exe"
+    exe.parent.mkdir(parents=True)
+    exe.write_bytes(b"MZ")
+    world = World()
+
+    async def body(client: httpx.AsyncBaseTransport) -> Any:
+        setup = _setup(
+            tmp_path, world, client, candidates=[exe], version_of=_newer, start_consent=True
+        )
+        started = await setup.ensure_running()
+        status = await setup.status()
+        await setup.close()
+        return started, status
+
+    started, status = _run(world, body)
+    assert started and world.launched[0][0] == exe
+    assert world.launched[0][1].get("OLLAMA_MODELS") != str(tmp_path / "models")
+    assert status.state == "running"  # the source reads "managed": a process this service runs
+    assert world.processes[0].stopped  # it was started here, so it ends with the service
+
+
+def test_the_saved_consent_never_touches_an_ollama_that_already_runs(tmp_path: Path) -> None:
+    """A3108: an Ollama the player runs themselves is used as it is and never stopped."""
+    exe = tmp_path / "Programs/Ollama/ollama.exe"
+    exe.parent.mkdir(parents=True)
+    exe.write_bytes(b"MZ")
+    world = World(running="0.41.0")
+
+    async def body(client: httpx.AsyncBaseTransport) -> Any:
+        setup = _setup(
+            tmp_path, world, client, candidates=[exe], version_of=_newer, start_consent=True
+        )
+        started = await setup.ensure_running()
+        await setup.close()
+        return started
+
+    assert _run(world, body) is True
+    assert world.launched == [] and world.processes == []
+
+
+def test_the_consent_comes_from_the_settings(settings: Settings, tmp_path: Path) -> None:
+    """A3108: GW_AI_OLLAMA_START_CONSENT (set by the game from the saved choice); off by default."""
+    assert settings.ollama_start_consent is False
+    app = _offline_app(settings.model_copy(update={"ollama_start_consent": True}), tmp_path)
+    assert app.state.ollama_setup._start_consent is True  # pyright: ignore[reportPrivateUsage]
 
 
 def test_download_checks_unpacks_and_starts_on_localhost(tmp_path: Path) -> None:

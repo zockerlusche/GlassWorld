@@ -180,7 +180,8 @@ def create_app(
             autostart: asyncio.Task[bool] | None = None
             if settings.ollama_autostart and settings.decider_backend == "ollama":
                 # B10 R3: our own installed copy is started (warm-up retries); the player's own
-                # only via POST /setup/ollama/start after consent (review GW1 #122).
+                # only with consent (review GW1 #122): saved (A3108, GW_AI_OLLAMA_START_CONSENT)
+                # or asked now via POST /setup/ollama/start.
                 autostart = asyncio.create_task(setup.ensure_running())
             if probes is None:
                 app.state.probes = HttpProbes(settings, client)
@@ -299,6 +300,7 @@ def create_app(
         transport=transport,
         models_dir=settings.ollama_models_dir,
         start_timeout_s=settings.ollama_start_timeout_s,
+        start_consent=settings.ollama_start_consent,
     )
     app.state.model_setup = ModelSetup(
         model_catalog,
