@@ -532,8 +532,11 @@ public sealed class PlanGeometry
     }
 
     /// <summary>One part in integer millimetres, with its turn from the table and how far it reaches at the sides.</summary>
-    private readonly record struct Part(string Shape, long X, long Y, long Z, long Hx, long Hy, long Hz, long Sin, long Cos, long ReachX, long ReachZ)
+    private readonly record struct Part(string Shape, long X, long Y, long Z, long Hx, long Hy, long Hz, long Sin, long Cos, long ReachX, long ReachZ, long? WallMm = null, char OpenTo = 'u')
     {
+        /// <summary>The open shapes (A3206): a shell with a wall, open on one side.</summary>
+        public bool Open => Shape is "hemisphere_open" or "tube_open" or "box_open";
+
         public static Part Of(BuildPart part)
         {
             static long Mm(double m) => (long)Math.Round(m * 1000, MidpointRounding.AwayFromZero);
@@ -544,7 +547,10 @@ public sealed class PlanGeometry
             var r = Math.Max(hx, hz);
             long reachX = round ? r : ((Math.Abs(cos) * hx) + (Math.Abs(sin) * hz) + Micro - 1) / Micro;
             long reachZ = round ? r : ((Math.Abs(sin) * hx) + (Math.Abs(cos) * hz) + Micro - 1) / Micro;
-            return new Part(part.Shape, Mm(part.PositionM.X), Mm(part.PositionM.Y), Mm(part.PositionM.Z), hx, hy, hz, sin, cos, reachX, reachZ);
+            // A3206: an open shape's own wall and open side; the generated types may be nullable or not.
+            long? wallMm = (double?)part.WallM is { } w && w > 0 ? Math.Max(1, Mm(w)) : null;
+            var openTo = part.OpenTo.ToString() is { Length: > 0 } side ? char.ToLowerInvariant(side[0]) : 'u';
+            return new Part(part.Shape, Mm(part.PositionM.X), Mm(part.PositionM.Y), Mm(part.PositionM.Z), hx, hy, hz, sin, cos, reachX, reachZ, wallMm, openTo);
         }
 
         /// <summary>
@@ -554,7 +560,10 @@ public sealed class PlanGeometry
         public long VolumeMm3(long wallMm)
         {
             const long PiN = 355, PiD = 113;
+            wallMm = WallMm ?? wallMm;
             var r = (Int128)Math.Max(Hx, Hz);
+            // The open frame (A3206): open to the side turns the part's own z into its up.
+            long ax = Hx, ay = OpenTo == 's' ? Hz : Hy, az = OpenTo == 's' ? Hy : Hz;
             Int128 v = Shape switch
             {
                 "cylinder" => PiN * r * r * 2 * Hy / PiD,
@@ -562,7 +571,10 @@ public sealed class PlanGeometry
                 "sphere" => 4 * PiN * (Int128)Hx * Hy * Hz / (3 * PiD),
                 "wedge" => 4 * (Int128)Hx * Hy * Hz,
                 "ring" => Ring(Hx, Hy, Hz),
-                "hemisphere_open" => 2 * PiN * (((Int128)Hx * 2 * Hy * Hz) - ((Int128)Math.Max(1, Hx - wallMm) * Math.Max(1, (2 * Hy) - wallMm) * Math.Max(1, Hz - wallMm))) / (3 * PiD),
+                "hemisphere_open" => 2 * PiN * (((Int128)ax * 2 * ay * az) - ((Int128)Math.Max(1, ax - wallMm) * Math.Max(1, (2 * ay) - wallMm) * Math.Max(1, az - wallMm))) / (3 * PiD),
+                // An elliptic tube with a floor: outer minus the inner space above the floor.
+                "tube_open" => PiN * (((Int128)ax * az * 2 * ay) - ((Int128)Math.Max(0, ax - wallMm) * Math.Max(0, az - wallMm) * Math.Max(0, (2 * ay) - wallMm))) / PiD,
+                "box_open" => (8 * (Int128)ax * ay * az) - (4 * (Int128)Math.Max(0, ax - wallMm) * Math.Max(0, az - wallMm) * Math.Max(0, (2 * ay) - wallMm)),
                 _ => 8 * (Int128)Hx * Hy * Hz,
             };
             return (long)Int128.Max(1, v);
@@ -598,8 +610,20 @@ public sealed class PlanGeometry
             var lx = ((dx * Cos) - (dz * Sin)) / Micro;
             var lz = ((dx * Sin) + (dz * Cos)) / Micro;
             var ly = py - Y;
+            if (Open)
+            {
+                // A3206: the open side - down mirrors the part, side turns its own z into up (only a swap of axes).
+                (ly, lz) = OpenTo switch { 'd' => (-ly, lz), 's' => (lz, ly), _ => (ly, lz) };
+                wall = WallMm is { } own ? (int)Math.Max(own, 2L * cell) : wall;
+            }
+
             long half = cell / 2;
             long hx = Math.Max(Hx, half), hy = Math.Max(Hy, half), hz = Math.Max(Hz, half);
+            if (Open && OpenTo == 's')
+            {
+                (hy, hz) = (hz, hy);
+            }
+
             var r = Math.Max(Math.Max(Hx, Hz), half);
             switch (Shape)
             {
@@ -647,6 +671,21 @@ public sealed class PlanGeometry
                             && !InEllipsoid(lx, y, lz, Math.Max(1, hx - wall), Math.Max(1, (2 * hy) - wall), Math.Max(1, hz - wall));
                     }
 
+                case "tube_open":
+                    {
+                        // An elliptic tube fitting the part's box, a floor below, open above; the wall at least two cells.
+                        if (Math.Abs(ly) > hy || !InEllipsoid(lx, 0, lz, hx, 1, hz))
+                        {
+                            return false;
+                        }
+
+                        return ly <= -hy + wall || !InEllipsoid(lx, 0, lz, Math.Max(1, hx - wall), 1, Math.Max(1, hz - wall));
+                    }
+
+                case "box_open":
+                    // Four walls and a floor, open above.
+                    return Math.Abs(lx) <= hx && Math.Abs(ly) <= hy && Math.Abs(lz) <= hz
+                        && (ly <= -hy + wall || Math.Abs(lx) > hx - wall || Math.Abs(lz) > hz - wall);
                 default:
                     // box, plank and any shape the kit adds later: its box.
                     return Math.Abs(lx) <= hx && Math.Abs(ly) <= hy && Math.Abs(lz) <= hz;

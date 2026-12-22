@@ -479,6 +479,20 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 8
+        },
+        "wall_m": {
+          "description": "Wall thickness of an open shape in metres (A3206); without it the data's wall (invention/base_functions.json derive.open_wall_mm). Limits from build/kit.json open_wall_m (core checks).",
+          "type": "number",
+          "minimum": 0.005
+        },
+        "open_to": {
+          "description": "Which side of an open shape is open (A3206): up (also without it), down, or side (the part's own +z, turned with rotation_y_deg).",
+          "type": "string",
+          "enum": [
+            "up",
+            "down",
+            "side"
+          ]
         }
       }
     },

@@ -24,6 +24,9 @@ public static class BuildPlanCheck
     /// <summary>Steps are not numbered 1..n without gaps.</summary>
     public const string StepsNotContinuous = "steps_not_continuous";
 
+    /// <summary>A3206: an open shape's wall is thinner than the kit's least wall or thicker than its share of the part.</summary>
+    public const string WallOutOfLimits = "wall_out_of_limits";
+
     /// <summary>A part is larger than the kit allows.</summary>
     public const string PartTooLarge = "part_too_large";
 
@@ -66,6 +69,13 @@ public static class BuildPlanCheck
             if (Math.Max(part.SizeM.X, Math.Max(part.SizeM.Y, part.SizeM.Z)) > kit.MaxPartSizeM)
             {
                 reasons.Add(PartTooLarge);
+            }
+
+            // A3206: a wall only within the kit's limits; a part's own wall at most a share of its smallest edge.
+            if ((double?)part.WallM is { } wall && wall > 0
+                && (kit.OpenWallM is not { } limits || wall < limits.Min || wall > limits.MaxShare * Math.Min(part.SizeM.X, Math.Min(part.SizeM.Y, part.SizeM.Z))))
+            {
+                reasons.Add(WallOutOfLimits);
             }
         }
 

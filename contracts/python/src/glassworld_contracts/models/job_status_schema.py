@@ -127,6 +127,12 @@ class PositionM(BaseModel):
     z: float
 
 
+class OpenTo(StrEnum):
+    up = 'up'
+    down = 'down'
+    side = 'side'
+
+
 class BuildPart(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -156,6 +162,15 @@ class BuildPart(BaseModel):
     )
     step: int = Field(
         ..., description='Building step that adds the part (1-based).', ge=1, le=8
+    )
+    wall_m: float | None = Field(
+        None,
+        description="Wall thickness of an open shape in metres (A3206); without it the data's wall (invention/base_functions.json derive.open_wall_mm). Limits from build/kit.json open_wall_m (core checks).",
+        ge=0.005,
+    )
+    open_to: OpenTo | None = Field(
+        None,
+        description="Which side of an open shape is open (A3206): up (also without it), down, or side (the part's own +z, turned with rotation_y_deg).",
     )
 
 

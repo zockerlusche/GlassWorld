@@ -36,6 +36,14 @@ class Trigger(StrEnum):
     idea = 'idea'
 
 
+class OpenWallM(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    min: float = Field(..., gt=0.0)
+    max_share: float = Field(..., gt=0.0, le=0.5)
+
+
 class MemoryFact(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -330,6 +338,10 @@ class BuildPlanPayload(BaseModel):
         min_length=1,
     )
     max_parts: int = Field(..., ge=2, le=64)
+    open_wall_m: OpenWallM | None = Field(
+        None,
+        description="A3206: limits for an open shape's wall (from build/kit.json): at least min metres, at most max_share of the part's smallest edge.",
+    )
 
 
 class ProcessPayload(BaseModel):

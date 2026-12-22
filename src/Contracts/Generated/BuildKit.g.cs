@@ -61,5 +61,12 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("max_part_size_m")]
         public double MaxPartSizeM { get; set; } = default!;
 
+        /// <summary>
+        /// Limits for the wall a plan gives an open shape (A3206, part wall_m): at least min metres, at most max_share of the part's smallest edge. Without it a plan may give no wall.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("open_wall_m")]
+        public OpenWallM? OpenWallM { get; set; } = default!;
+
     }
 }

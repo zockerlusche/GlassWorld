@@ -291,6 +291,26 @@
           "type": "integer",
           "minimum": 2,
           "maximum": 64
+        },
+        "open_wall_m": {
+          "description": "A3206: limits for an open shape's wall (from build/kit.json): at least min metres, at most max_share of the part's smallest edge.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "min",
+            "max_share"
+          ],
+          "properties": {
+            "min": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "max_share": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 0.5
+            }
+          }
         }
       }
     },

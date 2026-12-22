@@ -10,6 +10,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import common_schema
 
 
+class OpenWallM(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    min: float = Field(..., gt=0.0, le=1.0)
+    max_share: float = Field(..., gt=0.0, le=0.5)
+
+
 class BuildKitColor(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -50,4 +58,8 @@ class BuildKit(BaseModel):
     )
     max_part_size_m: float = Field(
         ..., description='Longest edge of one part in metres.', gt=0.0, le=50.0
+    )
+    open_wall_m: OpenWallM | None = Field(
+        None,
+        description="Limits for the wall a plan gives an open shape (A3206, part wall_m): at least min metres, at most max_share of the part's smallest edge. Without it a plan may give no wall.",
     )

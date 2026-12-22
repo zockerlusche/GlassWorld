@@ -33,6 +33,14 @@
     {
       "id": "hemisphere_open",
       "description": "A hollow half sphere, open at the top."
+    },
+    {
+      "id": "tube_open",
+      "description": "A round wall with a floor, open at the top."
+    },
+    {
+      "id": "box_open",
+      "description": "Four straight walls with a floor, open at the top."
     }
   ]
 }
