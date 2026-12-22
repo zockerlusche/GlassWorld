@@ -285,7 +285,7 @@ def bare_ids(text: str, template: PromptTemplate | None = None) -> list[str]:
     it as a target. A line that is word for word the prompt's own instruction text ('no ids like
     "inh-0002"') is not data and not checked - only whole lines, so a data line with the same
     example id is still caught."""
-    own = (
+    own: set[str] = (
         {line.strip() for line in (template.system + "\n" + template.user).splitlines()}
         if template is not None
         else set()
