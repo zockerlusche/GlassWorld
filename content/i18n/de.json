@@ -4584,7 +4584,7 @@
     },
     {
       "key": "ui.night.progress",
-      "text": "{done} Gedanken geordnet, {open} noch offen"
+      "text": "Gedanken geordnet: {done} · offen: {open}"
     },
     {
       "key": "ui.night.progress_unknown",

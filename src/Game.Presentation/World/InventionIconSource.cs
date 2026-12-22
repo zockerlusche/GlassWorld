@@ -13,7 +13,7 @@ public sealed record InventionIcon(string? PicturePath, IReadOnlyList<string> Ki
 
 /// <summary>Finds the icon of an invention type (A1603); presentation only, no Godot.</summary>
 /// <param name="isInvention">Whether a type id is an invention of this world.</param>
-/// <param name="pictureFileOf">The file name of an invention's painted icon, or null (<see cref="InventionSystem.ImageOf"/>).</param>
+/// <param name="pictureFileOf">The file name of an invention's painted icon, or null (<see cref="InventionPictures.Shown"/>: never a stand-in).</param>
 /// <param name="planOf">An invention's building plan as the core keeps it, or null (<see cref="BuildTask.PlanJson"/>).</param>
 /// <param name="kit">The construction kit (colour ids to colours).</param>
 /// <param name="pictureFolder">Folder of the pictures the service made, or null.</param>
@@ -37,7 +37,7 @@ public sealed class InventionIconSource(
         ArgumentNullException.ThrowIfNull(inventions);
         return new InventionIconSource(
             t => inventions.Invention(t) is not null,
-            t => inventions.ImageOf(t)?.File,
+            t => InventionPictures.Shown(inventions, t)?.File, // A3102: never a plain stand-in
             t => inventions.Builds.FirstOrDefault(b => b.TypeId == t && b.PlanJson is not null)?.PlanJson,
             kit,
             pictureFolder,
