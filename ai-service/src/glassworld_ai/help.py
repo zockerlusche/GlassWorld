@@ -29,7 +29,15 @@ from glassworld_ai.llm.ollama import OllamaClient
 from glassworld_ai.prompts import PromptTemplate
 from glassworld_ai.queue import ModelQueue, Priority
 from glassworld_ai.safety import TextGuard
-from glassworld_ai.words import ContextError, humanize, plain_id
+from glassworld_ai.texts import TextCatalog
+from glassworld_ai.words import (
+    ContextError,
+    ThingKeys,
+    humanize,
+    names_things,
+    naming_things,
+    plain_id,
+)
 from glassworld_contracts import CONTRACT_VERSION
 from glassworld_contracts.models.help_suggestions_request_schema import HelpSuggestionsRequest
 from glassworld_contracts.models.help_suggestions_response_schema import HelpSuggestionsResponse
@@ -51,8 +59,28 @@ def _table(settings: dict[str, Any], key: str) -> dict[str, str]:
     return {str(k): str(v) for k, v in cast(dict[object, object], raw).items()}
 
 
-def output_schema(request: HelpSuggestionsRequest) -> dict[str, Any]:
-    gifts = [plain_id(g.type_id) for g in request.allowed_gifts]
+def gift_keys(request: HelpSuggestionsRequest, template: PromptTemplate | None) -> ThingKeys | None:
+    """A3215 (GWTL #54270): neutral keys for the allowed gifts when the prompt names things -
+    'healing_herb' as the answer value tells what the herb does."""
+    if template is None or not names_things(template.settings):
+        return None
+    return ThingKeys.of((plain_id(g.type_id) for g in request.allowed_gifts), int(request.seed))
+
+
+def with_ids(data: dict[str, Any], keys: ThingKeys | None) -> dict[str, Any]:
+    """A3215: the gifts named the keys; the game gets the ids back (the contract stays)."""
+    if keys is None:
+        return data
+    for item in data["suggestions"]:
+        if item.get("gift") is not None:
+            item["gift"] = {**item["gift"], "type_id": keys.to_id[item["gift"]["type_id"]]}
+    return data
+
+
+def output_schema(request: HelpSuggestionsRequest, keys: ThingKeys | None = None) -> dict[str, Any]:
+    gifts = (
+        keys.keys() if keys is not None else [plain_id(g.type_id) for g in request.allowed_gifts]
+    )
     gift: dict[str, Any] = (
         {
             "anyOf": [
@@ -100,7 +128,11 @@ def output_schema(request: HelpSuggestionsRequest) -> dict[str, Any]:
 
 
 def parse(
-    raw: str, schema: dict[str, Any], request: HelpSuggestionsRequest, guard: TextGuard
+    raw: str,
+    schema: dict[str, Any],
+    request: HelpSuggestionsRequest,
+    guard: TextGuard,
+    keys: ThingKeys | None = None,
 ) -> dict[str, Any]:
     try:
         data: Any = json.loads(raw)
@@ -113,7 +145,12 @@ def parse(
             f"{'/'.join(str(p) for p in first.path) or '(root)'}: {first.message}"
         )
     values = cast(dict[str, Any], data)
-    limits = {plain_id(g.type_id): int(g.max_amount) for g in request.allowed_gifts}
+    limits = {
+        keys.key(plain_id(g.type_id)) if keys is not None else plain_id(g.type_id): int(
+            g.max_amount
+        )
+        for g in request.allowed_gifts
+    }
     answers = 0
     for item in values["suggestions"]:
         if item["kind"] == "answer":
@@ -130,17 +167,36 @@ def parse(
             raise InvalidOutputError(f"text blocked by the content guard ({verdict.category})")
     if answers == 0:
         raise InvalidOutputError("at least one encouraging answer is needed (F5238)")
-    return values
+    return with_ids(values, keys)
 
 
-def values(request: HelpSuggestionsRequest, template: PromptTemplate) -> dict[str, str]:
+def values(
+    request: HelpSuggestionsRequest, template: PromptTemplate, texts: TextCatalog | None = None
+) -> dict[str, str]:
+    """A3215: with thing_words = "names" the gifts by neutral keys with their display names."""
+    with naming_things(template.settings, texts):
+        return _values(request, template, gift_keys(request, template))
+
+
+def _values(
+    request: HelpSuggestionsRequest, template: PromptTemplate, keys: ThingKeys | None
+) -> dict[str, str]:
     settings = template.settings
     language = _table(settings, "language_names").get(plain_id(request.display_locale))
     if language is None:
         raise ContextError(f"no language name for {plain_id(request.display_locale)}")
     trigger = _table(settings, "trigger_words").get(plain_id(request.trigger), "$attempts")
+    allowed = list(request.allowed_gifts)
+    if keys is not None:
+        allowed.sort(key=lambda g: int(keys.key(plain_id(g.type_id))[1:]))
     gifts = "\n".join(
-        f"- {plain_id(g.type_id)} (at most {g.max_amount})" for g in request.allowed_gifts
+        (
+            f"- {keys.key(plain_id(g.type_id))}: {humanize(plain_id(g.type_id))}"
+            if keys is not None
+            else f"- {plain_id(g.type_id)}"
+        )
+        + f" (at most {g.max_amount})"
+        for g in allowed
     )
     return {
         "trigger": trigger.replace("$attempts", str(request.failed_attempts)),
@@ -194,21 +250,24 @@ class OllamaHelp:
         settings: ModelCallSettings,
         log: CallLog,
         guard: TextGuard,
+        texts: TextCatalog | None = None,
     ) -> None:
+        self._texts = texts  # A3215: display names of kinds of things
         self._client, self._queue, self._template = client, queue, template
         self._settings, self._log, self._guard = settings, log, guard
 
     async def suggest(
         self, request: HelpSuggestionsRequest, deadline: float
     ) -> HelpSuggestionsResponse:
-        schema = output_schema(request)
-        rendered = self._template.render(values(request, self._template))
+        keys = gift_keys(request, self._template)
+        schema = output_schema(request, keys)
+        rendered = self._template.render(values(request, self._template, self._texts))
         answer = await ask_model(
             role=ROLE,
             job=request,
             rendered=rendered,
             schema=schema,
-            parse=lambda raw: parse(raw, schema, request, self._guard),
+            parse=lambda raw: parse(raw, schema, request, self._guard, keys),
             client=self._client,
             queue=self._queue,
             settings=self._settings,
@@ -257,9 +316,12 @@ class MockHelp:
 class ReplayHelp:
     """Answers from the call log: the first valid model answer recorded for the request id."""
 
-    def __init__(self, log: CallLog, guard: TextGuard) -> None:
+    def __init__(
+        self, log: CallLog, guard: TextGuard, template: PromptTemplate | None = None
+    ) -> None:
         self._log = log
         self._guard = guard
+        self._template = template  # A3215: a suggest v2 answer names keys
         self._answers: dict[str, dict[str, object]] | None = None
 
     async def suggest(
@@ -272,7 +334,10 @@ class ReplayHelp:
         if row is None:
             raise fail("model_unavailable", f"no recorded answer for request {request_id}")
         try:
-            data = parse(str(row["raw_output"]), output_schema(request), request, self._guard)
+            keys = gift_keys(request, self._template)
+            data = parse(
+                str(row["raw_output"]), output_schema(request, keys), request, self._guard, keys
+            )
         except InvalidOutputError as error:
             raise fail(
                 "model_unavailable", f"recorded answer does not fit request {request_id}"

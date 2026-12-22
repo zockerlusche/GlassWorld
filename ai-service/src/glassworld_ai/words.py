@@ -5,10 +5,12 @@ Deterministic, so rendered prompts can be snapshot-tested.
 
 from __future__ import annotations
 
+import random
 import re
 from collections.abc import Collection, Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
 from glassworld_ai.vocabulary import Vocabulary
@@ -223,3 +225,32 @@ def without_names(text: str, names: Iterable[str], instead: str) -> str:
         pattern = _ARTICLES + r"\b" + re.escape(name.strip()).replace(r"\ ", r"\s+") + r"\b"
         text = re.sub(pattern, instead, text, flags=re.IGNORECASE)
     return text
+
+
+@dataclass(frozen=True)
+class ThingKeys:
+    """A3215 (GWTL #54270): neutral keys m1, m2 ... for the kinds of things a prompt lets the model
+    answer with - an id like 'healing_herb' tells what the thing does, also as a key or in an
+    enum. Numbered in an order mixed per request (seed), so m1 is not always the first; the
+    service translates the answer back, the contract with the core stays."""
+
+    to_id: Mapping[str, str]
+
+    @classmethod
+    def of(cls, type_ids: Iterable[str], seed: int) -> ThingKeys:
+        order = list(dict.fromkeys(type_ids))
+        random.Random(seed).shuffle(order)
+        return cls({f"m{n}": type_id for n, type_id in enumerate(order, start=1)})
+
+    def key(self, type_id: str) -> str:
+        for key, known in self.to_id.items():
+            if known == type_id:
+                return key
+        raise KeyError(type_id)
+
+    def keys(self) -> list[str]:
+        return list(self.to_id)
+
+    def ids(self, keys: Iterable[str]) -> list[str]:
+        """The ids of the keys an answer named (a key the schema allowed always has one)."""
+        return [self.to_id[k] for k in keys]

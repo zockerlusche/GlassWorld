@@ -1421,9 +1421,14 @@ def _offline_handlers(settings: Settings) -> dict[str, Handler]:
                 vocab,
                 tech_levels(settings.content_dir),
                 safety_categories(settings.content_dir),
+                _texts(settings),
             ),
             "build_plan": ReplayBuilder(
-                _builder_log(settings), bounds_tolerance(settings.content_dir)
+                _builder_log(settings),
+                bounds_tolerance(settings.content_dir),
+                load_prompt(
+                    settings.prompts_dir, settings.builder_prompt, settings.builder_prompt_version
+                ),
             ),
         }
     return {}
@@ -1454,6 +1459,7 @@ def _ollama_inventions(settings: Settings, ollama: OllamaClient, app: FastAPI) -
         settings=_call_settings(settings),
         log=_invention_log(settings),
         safety=safety_categories(settings.content_dir),
+        texts=_texts(settings),
     )
 
 
@@ -1472,6 +1478,8 @@ def _judge_context(settings: Settings) -> JudgeContext:
         combine=template.settings.get("combine") is True,
         physics_from_data=template.settings.get("physics_from_data") is True,
         neutral_order=template.settings.get("neutral_order") is True,
+        prompt_settings=template.settings,
+        texts=_texts(settings),
     )
 
 
@@ -1581,6 +1589,7 @@ def _ollama_builder(settings: Settings, ollama: OllamaClient, app: FastAPI) -> O
         settings=_call_settings(settings),
         log=_builder_log(settings),
         tolerance=bounds_tolerance(settings.content_dir),
+        texts=_texts(settings),
     )
 
 
@@ -1625,6 +1634,7 @@ def _ollama_questions(settings: Settings, ollama: OllamaClient, app: FastAPI) ->
         log=_question_log(settings),
         is_night=lambda: getattr(app.state, "planner", None) is not None
         and app.state.planner.phase == "night",
+        texts=_texts(settings),
     )
 
 
@@ -1695,17 +1705,17 @@ def _build_helper(settings: Settings, ollama: OllamaClient, queue: ModelQueue) -
     log = _call_log(settings, "help.jsonl")
     if settings.decider_backend == "mock":
         return MockHelp()
+    template = load_prompt(settings.prompts_dir, settings.help_prompt, settings.help_prompt_version)
     if settings.decider_backend == "replay":
-        return ReplayHelp(log, guard)
+        return ReplayHelp(log, guard, template)
     return OllamaHelp(
         client=ollama,
         queue=queue,
-        template=load_prompt(
-            settings.prompts_dir, settings.help_prompt, settings.help_prompt_version
-        ),
+        template=template,
         settings=_call_settings(settings),
         log=log,
         guard=guard,
+        texts=_texts(settings),
     )
 
 

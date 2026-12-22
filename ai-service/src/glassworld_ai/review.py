@@ -69,6 +69,7 @@ from glassworld_ai.words import (
     UNSURE,
     ContextError,
     humanize,
+    naming_things,
     plain_id,
     quote,
     subject_name,
@@ -279,6 +280,18 @@ def calling_name_problem(name: str, guard: TextGuard) -> str | None:
 
 
 def build_values(
+    job: GenerationJob,
+    template: PromptTemplate,
+    texts: TextCatalog | None = None,
+    quiet: Collection[str] = (),
+) -> dict[str, str]:
+    """A3215 (GWTL #54270): with thing_words = "names" (new versions only) kinds of things
+    by their display names, never by their ids (words.naming_things)."""
+    with naming_things(template.settings, texts):
+        return _build_values(job=job, template=template, texts=texts, quiet=quiet)
+
+
+def _build_values(
     job: GenerationJob,
     template: PromptTemplate,
     texts: TextCatalog | None = None,

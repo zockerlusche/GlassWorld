@@ -12,12 +12,14 @@ from string import Template
 from typing import Any, cast
 
 from glassworld_ai.prompts import PromptTemplate
+from glassworld_ai.texts import TextCatalog
 from glassworld_ai.vocabulary import Vocabulary
 from glassworld_ai.words import (
     ContextError,
     bands,
     humanize,
     knowledge_line,
+    naming_things,
     own_names,
     plain_id,
     quote,
@@ -62,7 +64,24 @@ def _moment(settings: dict[str, Any], night: bool) -> dict[str, str]:
 
 
 def build_values(
-    job: GenerationJob, template: PromptTemplate, vocab: Vocabulary, night: bool = False
+    job: GenerationJob,
+    template: PromptTemplate,
+    vocab: Vocabulary,
+    night: bool = False,
+    texts: TextCatalog | None = None,
+) -> dict[str, str]:
+    """A3215 (GWTL #54270): with thing_words = "names" (new versions only) kinds of things
+    by their display names, never by their ids (words.naming_things)."""
+    with naming_things(template.settings, texts):
+        return _build_values(job=job, template=template, vocab=vocab, night=night, texts=texts)
+
+
+def _build_values(
+    job: GenerationJob,
+    template: PromptTemplate,
+    vocab: Vocabulary,
+    night: bool = False,
+    texts: TextCatalog | None = None,
 ) -> dict[str, str]:
     """Values for every placeholder of the question prompt."""
     settings = template.settings

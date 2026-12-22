@@ -57,6 +57,7 @@ from glassworld_ai.words import (
     bands,
     humanize,
     knowledge_line,
+    naming_things,
     plain_id,
     quote,
     subject_name,
@@ -231,6 +232,20 @@ def with_words(data: dict[str, Any], texts: TextCatalog | None, locale: str) -> 
 
 
 def values(
+    request: ConversationRequest,
+    template: PromptTemplate,
+    expressions: dict[str, str],
+    texts: TextCatalog | None = None,
+    tip_words: tuple[dict[str, str], dict[str, str]] | None = None,
+    quiet: Collection[str] = (),
+) -> dict[str, str]:
+    """A3215 (GWTL #54270): with thing_words = "names" (new versions only) kinds of things
+    by their display names, never by their ids (words.naming_things)."""
+    with naming_things(template.settings, texts):
+        return _values(request, template, expressions, texts, tip_words, quiet)
+
+
+def _values(
     request: ConversationRequest,
     template: PromptTemplate,
     expressions: dict[str, str],
