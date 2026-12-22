@@ -43,3 +43,17 @@ def test_every_general_key_has_texts_in_both_languages() -> None:
 def test_a_word_of_another_kind_stays_unknown() -> None:
     words = request_words({}, TEXTS, "de", [])
     assert unknown_nouns("Bald kommt der Computer zu uns.", words) == ["Computer"]
+
+
+def test_every_world_word_of_the_wordkind_test_set_is_known() -> None:
+    """Cases marked 'world' are left out of the word-kind measurement: the check must know them."""
+    import json
+
+    data = json.loads(
+        (REPO / "ai-service/testsets/wordkind/a3205.v1.json").read_text(encoding="utf-8")
+    )
+    world = [c for c in data["cases"] if c.get("world")]
+    assert world
+    for case in world:
+        assert case["world"] in TEXTS.texts[case["locale"]]
+        assert stem(case["word"]) in request_words({}, TEXTS, case["locale"], []), case["id"]

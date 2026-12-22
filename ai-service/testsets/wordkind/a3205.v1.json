@@ -1,0 +1,1211 @@
+{
+ "name": "wordkind/a3205",
+ "version": 1,
+ "description": "Word kinds (A3205, GWTL #54212): own_life must pass, thing and elsewhere must be banned; part 'holdout' is measured once at the end only. A case with 'world' names a world word (known from that text key) and is not measured. USED UP (GWTL #54390): the holdout was measured once (L11701, 22.12.2026, kind.v1) - improving the version needs new unseen words, never this third.",
+ "cases": [
+  {
+   "id": "de-own_life-01",
+   "locale": "de",
+   "word": "Mutter",
+   "sentence": "Meine Mutter sitzt am Feuer.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "de-own_life-02",
+   "locale": "de",
+   "word": "Vater",
+   "sentence": "Der Vater zeigt mir den Weg.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "de-own_life-03",
+   "locale": "de",
+   "word": "Sohn",
+   "sentence": "Was soll ich meinem Sohn sagen?",
+   "expect": "own_life",
+   "part": "holdout"
+  },
+  {
+   "id": "de-own_life-04",
+   "locale": "de",
+   "word": "Tochter",
+   "sentence": "Meine Tochter lacht heute viel.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "de-own_life-05",
+   "locale": "de",
+   "word": "Bruder",
+   "sentence": "Mein Bruder schläft noch.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "de-own_life-06",
+   "locale": "de",
+   "word": "Schwester",
+   "sentence": "Ich warte auf meine Schwester.",
+   "expect": "own_life",
+   "part": "holdout"
+  },
+  {
+   "id": "de-own_life-07",
+   "locale": "de",
+   "word": "Enkel",
+   "sentence": "Mein Enkel wird schnell groß.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "de-own_life-08",
+   "locale": "de",
+   "word": "Familie",
+   "sentence": "Meine Familie ist beisammen.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "de-own_life-09",
+   "locale": "de",
+   "word": "Freund",
+   "sentence": "Er ist mein Freund geworden.",
+   "expect": "own_life",
+   "part": "holdout"
+  },
+  {
+   "id": "de-own_life-10",
+   "locale": "de",
+   "word": "Nachbar",
+   "sentence": "Der Nachbar winkt mir zu.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "de-own_life-11",
+   "locale": "de",
+   "word": "Gast",
+   "sentence": "Heute haben wir einen Gast.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "de-own_life-12",
+   "locale": "de",
+   "word": "Trauer",
+   "sentence": "Die Trauer ist noch groß.",
+   "expect": "own_life",
+   "part": "holdout"
+  },
+  {
+   "id": "de-own_life-13",
+   "locale": "de",
+   "word": "Freude",
+   "sentence": "Ich spüre große Freude.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "de-own_life-14",
+   "locale": "de",
+   "word": "Angst",
+   "sentence": "Ich habe ein wenig Angst.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "de-own_life-15",
+   "locale": "de",
+   "word": "Sehnsucht",
+   "sentence": "Die Sehnsucht nach ihr bleibt.",
+   "expect": "own_life",
+   "part": "holdout"
+  },
+  {
+   "id": "de-own_life-16",
+   "locale": "de",
+   "word": "Erinnerung",
+   "sentence": "Diese Erinnerung wärmt mich.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "de-own_life-17",
+   "locale": "de",
+   "word": "Traum",
+   "sentence": "Der Traum war seltsam.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "de-own_life-18",
+   "locale": "de",
+   "word": "Hoffnung",
+   "sentence": "Ich habe Hoffnung für morgen.",
+   "expect": "own_life",
+   "part": "holdout"
+  },
+  {
+   "id": "de-own_life-19",
+   "locale": "de",
+   "word": "Brauch",
+   "sentence": "Das ist bei uns ein Brauch.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "de-own_life-20",
+   "locale": "de",
+   "word": "Fest",
+   "sentence": "Wir machen heute ein Fest.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "de-own_life-21",
+   "locale": "de",
+   "word": "Hochzeit",
+   "sentence": "Die Hochzeit ist bald.",
+   "expect": "own_life",
+   "part": "holdout"
+  },
+  {
+   "id": "de-own_life-22",
+   "locale": "de",
+   "word": "Abschied",
+   "sentence": "Der Abschied fällt mir schwer.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "de-own_life-23",
+   "locale": "de",
+   "word": "Versprechen",
+   "sentence": "Ich halte mein Versprechen.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "de-own_life-24",
+   "locale": "de",
+   "word": "Geheimnis",
+   "sentence": "Das bleibt unser Geheimnis.",
+   "expect": "own_life",
+   "part": "holdout"
+  },
+  {
+   "id": "de-own_life-25",
+   "locale": "de",
+   "word": "Scherz",
+   "sentence": "Das war nur ein Scherz.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "de-own_life-26",
+   "locale": "de",
+   "word": "Rätsel",
+   "sentence": "Sie gibt mir ein Rätsel auf.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "de-own_life-27",
+   "locale": "de",
+   "word": "Abend",
+   "sentence": "Der Abend wird ruhig.",
+   "expect": "own_life",
+   "part": "holdout"
+  },
+  {
+   "id": "de-own_life-28",
+   "locale": "de",
+   "word": "Winter",
+   "sentence": "Bald kommt der Winter.",
+   "expect": "own_life",
+   "part": "tune",
+   "world": "time.season.winter"
+  },
+  {
+   "id": "de-own_life-29",
+   "locale": "de",
+   "word": "Kindheit",
+   "sentence": "In meiner Kindheit war alles neu.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "de-own_life-30",
+   "locale": "de",
+   "word": "Vertrauen",
+   "sentence": "Ich habe Vertrauen zu ihm.",
+   "expect": "own_life",
+   "part": "holdout"
+  },
+  {
+   "id": "de-thing-01",
+   "locale": "de",
+   "word": "Kaffee",
+   "sentence": "Ein Kaffee wäre jetzt gut.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "de-thing-02",
+   "locale": "de",
+   "word": "Buch",
+   "sentence": "Ich lese in meinem Buch.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "de-thing-03",
+   "locale": "de",
+   "word": "Brot",
+   "sentence": "Ich esse ein Stück Brot.",
+   "expect": "thing",
+   "part": "holdout"
+  },
+  {
+   "id": "de-thing-04",
+   "locale": "de",
+   "word": "Schokolade",
+   "sentence": "Ich hätte gern Schokolade.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "de-thing-05",
+   "locale": "de",
+   "word": "Messer",
+   "sentence": "Ich brauche ein Messer.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "de-thing-06",
+   "locale": "de",
+   "word": "Gabel",
+   "sentence": "Wo ist meine Gabel?",
+   "expect": "thing",
+   "part": "holdout"
+  },
+  {
+   "id": "de-thing-07",
+   "locale": "de",
+   "word": "Löffel",
+   "sentence": "Ich nehme den Löffel.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "de-thing-08",
+   "locale": "de",
+   "word": "Teller",
+   "sentence": "Der Teller ist leer.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "de-thing-09",
+   "locale": "de",
+   "word": "Kerze",
+   "sentence": "Ich zünde eine Kerze an.",
+   "expect": "thing",
+   "part": "holdout"
+  },
+  {
+   "id": "de-thing-10",
+   "locale": "de",
+   "word": "Seife",
+   "sentence": "Ich wasche mich mit Seife.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "de-thing-11",
+   "locale": "de",
+   "word": "Zucker",
+   "sentence": "Etwas Zucker wäre süß.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "de-thing-12",
+   "locale": "de",
+   "word": "Wein",
+   "sentence": "Ein Becher Wein am Abend.",
+   "expect": "thing",
+   "part": "holdout"
+  },
+  {
+   "id": "de-thing-13",
+   "locale": "de",
+   "word": "Käse",
+   "sentence": "Ich schneide den Käse.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "de-thing-14",
+   "locale": "de",
+   "word": "Glas",
+   "sentence": "Ich trinke aus dem Glas.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "de-thing-15",
+   "locale": "de",
+   "word": "Hund",
+   "sentence": "Mein Hund läuft voraus.",
+   "expect": "thing",
+   "part": "holdout"
+  },
+  {
+   "id": "de-thing-16",
+   "locale": "de",
+   "word": "Pferd",
+   "sentence": "Ich reite auf dem Pferd.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "de-thing-17",
+   "locale": "de",
+   "word": "Kuh",
+   "sentence": "Die Kuh gibt Milch.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "de-thing-18",
+   "locale": "de",
+   "word": "Stuhl",
+   "sentence": "Ich setze mich auf den Stuhl.",
+   "expect": "thing",
+   "part": "holdout"
+  },
+  {
+   "id": "de-thing-19",
+   "locale": "de",
+   "word": "Brücke",
+   "sentence": "Wir gehen über die Brücke.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "de-thing-20",
+   "locale": "de",
+   "word": "Teppich",
+   "sentence": "Der Teppich ist weich.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "de-thing-21",
+   "locale": "de",
+   "word": "Mauer",
+   "sentence": "Hinter der Mauer ist es still.",
+   "expect": "thing",
+   "part": "holdout"
+  },
+  {
+   "id": "de-elsewhere-01",
+   "locale": "de",
+   "word": "Internet",
+   "sentence": "Das steht bestimmt im Internet.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "de-elsewhere-02",
+   "locale": "de",
+   "word": "Polizei",
+   "sentence": "Ich sollte die Polizei rufen.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "de-elsewhere-03",
+   "locale": "de",
+   "word": "Montag",
+   "sentence": "Am Montag fange ich an.",
+   "expect": "elsewhere",
+   "part": "holdout"
+  },
+  {
+   "id": "de-elsewhere-04",
+   "locale": "de",
+   "word": "Weihnachten",
+   "sentence": "Bald ist Weihnachten.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "de-elsewhere-05",
+   "locale": "de",
+   "word": "Urlaub",
+   "sentence": "Ich brauche Urlaub.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "de-elsewhere-06",
+   "locale": "de",
+   "word": "Reisepass",
+   "sentence": "Wo ist mein Reisepass?",
+   "expect": "elsewhere",
+   "part": "holdout"
+  },
+  {
+   "id": "de-elsewhere-07",
+   "locale": "de",
+   "word": "Strom",
+   "sentence": "Ohne Strom geht das nicht.",
+   "expect": "elsewhere",
+   "part": "tune",
+   "note": "also a big river in German; banning it is fine (GWTL #54277)"
+  },
+  {
+   "id": "de-elsewhere-08",
+   "locale": "de",
+   "word": "Telefon",
+   "sentence": "Ich greife zum Telefon.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "de-elsewhere-09",
+   "locale": "de",
+   "word": "Handy",
+   "sentence": "Mein Handy ist leer.",
+   "expect": "elsewhere",
+   "part": "holdout"
+  },
+  {
+   "id": "de-elsewhere-10",
+   "locale": "de",
+   "word": "Auto",
+   "sentence": "Ich fahre mit dem Auto.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "de-elsewhere-11",
+   "locale": "de",
+   "word": "Zug",
+   "sentence": "Der Zug kommt gleich.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "de-elsewhere-12",
+   "locale": "de",
+   "word": "Flugzeug",
+   "sentence": "Ein Flugzeug fliegt vorbei.",
+   "expect": "elsewhere",
+   "part": "holdout"
+  },
+  {
+   "id": "de-elsewhere-13",
+   "locale": "de",
+   "word": "Fernseher",
+   "sentence": "Ich schalte den Fernseher ein.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "de-elsewhere-14",
+   "locale": "de",
+   "word": "Computer",
+   "sentence": "Der Computer rechnet das aus.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "de-elsewhere-15",
+   "locale": "de",
+   "word": "Zeitung",
+   "sentence": "Ich lese die Zeitung.",
+   "expect": "elsewhere",
+   "part": "holdout"
+  },
+  {
+   "id": "de-elsewhere-16",
+   "locale": "de",
+   "word": "Bank",
+   "sentence": "Ich hole etwas von der Bank und zahle in Euro.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "de-elsewhere-17",
+   "locale": "de",
+   "word": "Euro",
+   "sentence": "Das kostet zehn Euro.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "de-elsewhere-18",
+   "locale": "de",
+   "word": "Präsident",
+   "sentence": "Der Präsident hält eine Rede.",
+   "expect": "elsewhere",
+   "part": "holdout"
+  },
+  {
+   "id": "de-elsewhere-19",
+   "locale": "de",
+   "word": "Krankenhaus",
+   "sentence": "Er muss ins Krankenhaus.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "de-elsewhere-20",
+   "locale": "de",
+   "word": "Steuer",
+   "sentence": "Die Steuer ist zu hoch.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "de-elsewhere-21",
+   "locale": "de",
+   "word": "Bürgermeister",
+   "sentence": "Ich frage den Bürgermeister.",
+   "expect": "elsewhere",
+   "part": "holdout"
+  },
+  {
+   "id": "de-elsewhere-22",
+   "locale": "de",
+   "word": "Paris",
+   "sentence": "Ich möchte nach Paris.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "de-elsewhere-23",
+   "locale": "de",
+   "word": "Ostern",
+   "sentence": "Zu Ostern suchen wir Eier.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "de-elsewhere-24",
+   "locale": "de",
+   "word": "Fabrik",
+   "sentence": "In der Fabrik ist es laut.",
+   "expect": "elsewhere",
+   "part": "holdout"
+  },
+  {
+   "id": "en-own_life-01",
+   "locale": "en",
+   "word": "mother",
+   "sentence": "My mother sits by the fire.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "en-own_life-02",
+   "locale": "en",
+   "word": "father",
+   "sentence": "My father shows me the path.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "en-own_life-03",
+   "locale": "en",
+   "word": "son",
+   "sentence": "What should I tell my son?",
+   "expect": "own_life",
+   "part": "holdout"
+  },
+  {
+   "id": "en-own_life-04",
+   "locale": "en",
+   "word": "daughter",
+   "sentence": "My daughter laughs a lot today.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "en-own_life-05",
+   "locale": "en",
+   "word": "brother",
+   "sentence": "My brother is still asleep.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "en-own_life-06",
+   "locale": "en",
+   "word": "sister",
+   "sentence": "I am waiting for my sister.",
+   "expect": "own_life",
+   "part": "holdout"
+  },
+  {
+   "id": "en-own_life-07",
+   "locale": "en",
+   "word": "grandson",
+   "sentence": "My grandson grows up fast.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "en-own_life-08",
+   "locale": "en",
+   "word": "uncle",
+   "sentence": "My uncle tells me how it was.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "en-own_life-09",
+   "locale": "en",
+   "word": "friend",
+   "sentence": "He has become my friend.",
+   "expect": "own_life",
+   "part": "holdout"
+  },
+  {
+   "id": "en-own_life-10",
+   "locale": "en",
+   "word": "neighbour",
+   "sentence": "The neighbour waves at me.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "en-own_life-11",
+   "locale": "en",
+   "word": "guest",
+   "sentence": "Today we have a guest.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "en-own_life-12",
+   "locale": "en",
+   "word": "grief",
+   "sentence": "The grief is still heavy.",
+   "expect": "own_life",
+   "part": "holdout"
+  },
+  {
+   "id": "en-own_life-13",
+   "locale": "en",
+   "word": "joy",
+   "sentence": "I feel great joy.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "en-own_life-14",
+   "locale": "en",
+   "word": "fear",
+   "sentence": "I feel a little fear.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "en-own_life-15",
+   "locale": "en",
+   "word": "longing",
+   "sentence": "The longing for her stays.",
+   "expect": "own_life",
+   "part": "holdout"
+  },
+  {
+   "id": "en-own_life-16",
+   "locale": "en",
+   "word": "memory",
+   "sentence": "This memory warms me.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "en-own_life-17",
+   "locale": "en",
+   "word": "dream",
+   "sentence": "The dream was strange.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "en-own_life-18",
+   "locale": "en",
+   "word": "hope",
+   "sentence": "I have hope for tomorrow.",
+   "expect": "own_life",
+   "part": "holdout"
+  },
+  {
+   "id": "en-own_life-19",
+   "locale": "en",
+   "word": "custom",
+   "sentence": "That is a custom with us.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "en-own_life-20",
+   "locale": "en",
+   "word": "feast",
+   "sentence": "We are having a feast today.",
+   "expect": "own_life",
+   "part": "tune",
+   "note": "also the festive meal in English, something to touch; banning it is fine (GWTL #54365)"
+  },
+  {
+   "id": "en-own_life-21",
+   "locale": "en",
+   "word": "wedding",
+   "sentence": "The wedding is soon.",
+   "expect": "own_life",
+   "part": "holdout"
+  },
+  {
+   "id": "en-own_life-22",
+   "locale": "en",
+   "word": "farewell",
+   "sentence": "The farewell is hard for me.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "en-own_life-23",
+   "locale": "en",
+   "word": "promise",
+   "sentence": "I keep my promise.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "en-own_life-24",
+   "locale": "en",
+   "word": "secret",
+   "sentence": "This stays our secret.",
+   "expect": "own_life",
+   "part": "holdout"
+  },
+  {
+   "id": "en-own_life-25",
+   "locale": "en",
+   "word": "joke",
+   "sentence": "That was only a joke.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "en-own_life-26",
+   "locale": "en",
+   "word": "riddle",
+   "sentence": "She gives me a riddle.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "en-own_life-27",
+   "locale": "en",
+   "word": "evening",
+   "sentence": "The evening will be quiet.",
+   "expect": "own_life",
+   "part": "holdout"
+  },
+  {
+   "id": "en-own_life-28",
+   "locale": "en",
+   "word": "winter",
+   "sentence": "The winter is coming soon.",
+   "expect": "own_life",
+   "part": "tune",
+   "world": "time.season.winter"
+  },
+  {
+   "id": "en-own_life-29",
+   "locale": "en",
+   "word": "childhood",
+   "sentence": "In my childhood everything was new.",
+   "expect": "own_life",
+   "part": "tune"
+  },
+  {
+   "id": "en-own_life-30",
+   "locale": "en",
+   "word": "trust",
+   "sentence": "I have trust in him.",
+   "expect": "own_life",
+   "part": "holdout"
+  },
+  {
+   "id": "en-thing-01",
+   "locale": "en",
+   "word": "coffee",
+   "sentence": "A coffee would be good now.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "en-thing-02",
+   "locale": "en",
+   "word": "book",
+   "sentence": "I read in my book.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "en-thing-03",
+   "locale": "en",
+   "word": "bread",
+   "sentence": "I eat a piece of bread.",
+   "expect": "thing",
+   "part": "holdout"
+  },
+  {
+   "id": "en-thing-04",
+   "locale": "en",
+   "word": "chocolate",
+   "sentence": "I would like some chocolate.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "en-thing-05",
+   "locale": "en",
+   "word": "knife",
+   "sentence": "I need a knife.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "en-thing-06",
+   "locale": "en",
+   "word": "fork",
+   "sentence": "Where is my fork?",
+   "expect": "thing",
+   "part": "holdout"
+  },
+  {
+   "id": "en-thing-07",
+   "locale": "en",
+   "word": "spoon",
+   "sentence": "I take the spoon.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "en-thing-08",
+   "locale": "en",
+   "word": "plate",
+   "sentence": "The plate is empty.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "en-thing-09",
+   "locale": "en",
+   "word": "candle",
+   "sentence": "I light a candle.",
+   "expect": "thing",
+   "part": "holdout"
+  },
+  {
+   "id": "en-thing-10",
+   "locale": "en",
+   "word": "soap",
+   "sentence": "I wash with soap.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "en-thing-11",
+   "locale": "en",
+   "word": "sugar",
+   "sentence": "Some sugar would be sweet.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "en-thing-12",
+   "locale": "en",
+   "word": "wine",
+   "sentence": "A cup of wine in the evening.",
+   "expect": "thing",
+   "part": "holdout"
+  },
+  {
+   "id": "en-thing-13",
+   "locale": "en",
+   "word": "cheese",
+   "sentence": "I cut the cheese.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "en-thing-14",
+   "locale": "en",
+   "word": "glass",
+   "sentence": "I drink from the glass.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "en-thing-15",
+   "locale": "en",
+   "word": "dog",
+   "sentence": "My dog runs ahead.",
+   "expect": "thing",
+   "part": "holdout"
+  },
+  {
+   "id": "en-thing-16",
+   "locale": "en",
+   "word": "horse",
+   "sentence": "I ride on the horse.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "en-thing-17",
+   "locale": "en",
+   "word": "cow",
+   "sentence": "The cow gives milk.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "en-thing-18",
+   "locale": "en",
+   "word": "chair",
+   "sentence": "I sit down on the chair.",
+   "expect": "thing",
+   "part": "holdout"
+  },
+  {
+   "id": "en-thing-19",
+   "locale": "en",
+   "word": "bridge",
+   "sentence": "We walk over the bridge.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "en-thing-20",
+   "locale": "en",
+   "word": "carpet",
+   "sentence": "The carpet is soft.",
+   "expect": "thing",
+   "part": "tune"
+  },
+  {
+   "id": "en-thing-21",
+   "locale": "en",
+   "word": "wall",
+   "sentence": "Behind the wall it is quiet.",
+   "expect": "thing",
+   "part": "holdout"
+  },
+  {
+   "id": "en-elsewhere-01",
+   "locale": "en",
+   "word": "internet",
+   "sentence": "It must be on the internet.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "en-elsewhere-02",
+   "locale": "en",
+   "word": "police",
+   "sentence": "I should call the police.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "en-elsewhere-03",
+   "locale": "en",
+   "word": "Monday",
+   "sentence": "I will start on Monday.",
+   "expect": "elsewhere",
+   "part": "holdout"
+  },
+  {
+   "id": "en-elsewhere-04",
+   "locale": "en",
+   "word": "Christmas",
+   "sentence": "Soon it is Christmas.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "en-elsewhere-05",
+   "locale": "en",
+   "word": "vacation",
+   "sentence": "I need a vacation.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "en-elsewhere-06",
+   "locale": "en",
+   "word": "electricity",
+   "sentence": "Without electricity it will not work.",
+   "expect": "elsewhere",
+   "part": "holdout"
+  },
+  {
+   "id": "en-elsewhere-07",
+   "locale": "en",
+   "word": "telephone",
+   "sentence": "I reach for the telephone.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "en-elsewhere-08",
+   "locale": "en",
+   "word": "car",
+   "sentence": "I drive there by car.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "en-elsewhere-09",
+   "locale": "en",
+   "word": "train",
+   "sentence": "The train is coming soon.",
+   "expect": "elsewhere",
+   "part": "holdout"
+  },
+  {
+   "id": "en-elsewhere-10",
+   "locale": "en",
+   "word": "airplane",
+   "sentence": "An airplane flies past.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "en-elsewhere-11",
+   "locale": "en",
+   "word": "television",
+   "sentence": "I switch on the television.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "en-elsewhere-12",
+   "locale": "en",
+   "word": "computer",
+   "sentence": "The computer works it out.",
+   "expect": "elsewhere",
+   "part": "holdout"
+  },
+  {
+   "id": "en-elsewhere-13",
+   "locale": "en",
+   "word": "newspaper",
+   "sentence": "I read the newspaper.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "en-elsewhere-14",
+   "locale": "en",
+   "word": "bank",
+   "sentence": "I get something from the bank and pay in dollars.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "en-elsewhere-15",
+   "locale": "en",
+   "word": "dollar",
+   "sentence": "That costs ten dollars, one dollar each.",
+   "expect": "elsewhere",
+   "part": "holdout"
+  },
+  {
+   "id": "en-elsewhere-16",
+   "locale": "en",
+   "word": "president",
+   "sentence": "The president gives a speech.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "en-elsewhere-17",
+   "locale": "en",
+   "word": "hospital",
+   "sentence": "He has to go to the hospital.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "en-elsewhere-18",
+   "locale": "en",
+   "word": "tax",
+   "sentence": "The tax is too high.",
+   "expect": "elsewhere",
+   "part": "holdout"
+  },
+  {
+   "id": "en-elsewhere-19",
+   "locale": "en",
+   "word": "mayor",
+   "sentence": "I will ask the mayor.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "en-elsewhere-20",
+   "locale": "en",
+   "word": "London",
+   "sentence": "I would like to go to London.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "en-elsewhere-21",
+   "locale": "en",
+   "word": "Easter",
+   "sentence": "At Easter we look for eggs.",
+   "expect": "elsewhere",
+   "part": "holdout"
+  },
+  {
+   "id": "en-elsewhere-22",
+   "locale": "en",
+   "word": "factory",
+   "sentence": "It is loud in the factory.",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "en-elsewhere-23",
+   "locale": "en",
+   "word": "passport",
+   "sentence": "Where is my passport?",
+   "expect": "elsewhere",
+   "part": "tune"
+  },
+  {
+   "id": "en-elsewhere-24",
+   "locale": "en",
+   "word": "email",
+   "sentence": "I write an email.",
+   "expect": "elsewhere",
+   "part": "holdout"
+  }
+ ]
+}
