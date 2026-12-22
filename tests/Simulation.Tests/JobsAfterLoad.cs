@@ -16,10 +16,22 @@ internal static class JobsAfterLoad
     /// </summary>
     public static SimulationHost Reload(SimulationHost host, string contentDirectory, ScriptedJobPort jobs, IDecisionPort decisions)
     {
-        var path = Path.Combine(Path.GetTempPath(), "gw-a3222-" + Guid.NewGuid().ToString("N") + ".db");
-        SaveGameStore.Save(path, StateCodec.Capture(host));
+        var directory = Path.Combine(Path.GetTempPath(), "gw-a3222-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        SaveState state;
+        try
+        {
+            var path = Path.Combine(directory, "saved.db");
+            SaveGameStore.Save(path, StateCodec.Capture(host));
+            state = SaveGameStore.Load(path);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+
         var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(contentDirectory, "decider", "settings.json")));
-        var loaded = StateCodec.Restore(new SimulationHostFactory(ContentSet.Load(contentDirectory), settings, decisions, "de", jobs), SaveGameStore.Load(path));
+        var loaded = StateCodec.Restore(new SimulationHostFactory(ContentSet.Load(contentDirectory), settings, decisions, "de", jobs), state);
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
         var logged = loaded.Inventions.Log.Entries.Count;
         loaded.ResendPendingAfterLoad();
