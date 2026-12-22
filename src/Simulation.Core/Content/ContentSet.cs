@@ -302,6 +302,7 @@ public sealed class ContentSet
                 jobPhases.NotBeforeMinute))
         {
             BaseFunctions = LoadBaseFunctions(contentDirectory, objects.PropertyVocabulary),
+            Derivation = LoadDerivation(contentDirectory, objects.PropertyVocabulary),
         };
         // GW2 D971: what a thing is by being made is not assumed for a found thing.
         brain.MadeProperties = inventions.Settings.ImpliedProperties.ToFrozenSet(StringComparer.Ordinal);
@@ -1039,6 +1040,12 @@ public sealed class ContentSet
     /// The base functions (D827 R31, content/invention/base_functions.json; none without the file): every id once, every
     /// granted property in the property vocabulary.
     /// </summary>
+    private static FunctionDerivation? LoadDerivation(string contentDirectory, FrozenSet<string> properties)
+    {
+        var path = Path.Combine(contentDirectory, "invention", "base_functions.json");
+        return File.Exists(path) ? FunctionDerivation.Of(ContractSerializer.Deserialize<InventionBaseFunctions>(File.ReadAllText(path)), properties) : null;
+    }
+
     private static FrozenDictionary<string, FrozenSet<string>> LoadBaseFunctions(string contentDirectory, FrozenSet<string> properties)
     {
         var path = Path.Combine(contentDirectory, "invention", "base_functions.json");

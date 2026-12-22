@@ -111,6 +111,10 @@
       "description": "A building plan was approved."
     },
     {
+      "id": "functions_derived",
+      "description": "The core measured an approved building plan: what the thing can do (A3206)."
+    },
+    {
       "id": "build_plan_rejected",
       "description": "A building plan was refused."
     },

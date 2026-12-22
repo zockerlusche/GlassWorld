@@ -3,11 +3,143 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import common_schema
+
+type RoomSittingMmItem = Annotated[int, Field(..., ge=100, le=3000)]
+
+
+type RoomLyingMmItem = Annotated[int, Field(..., ge=100, le=3000)]
+
+
+type EntranceMmItem = Annotated[int, Field(..., ge=100, le=3000)]
+
+
+class DeriveSettings(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    cell_mm: int = Field(
+        ..., description='Smallest cell edge in millimetres.', ge=5, le=200
+    )
+    max_cells_per_edge: int = Field(
+        ...,
+        description='Most cells along the longest edge of a plan (bounds the work per plan).',
+        ge=16,
+        le=160,
+    )
+    open_wall_mm: int = Field(
+        ...,
+        description='Wall thickness of an open shell (hemisphere_open), in millimetres; at least two cells.',
+        ge=1,
+        le=200,
+    )
+    water_density_permille: int = Field(
+        ...,
+        description='Density of water in permille of 1 g/cm3 (floating: mass below the displaced water).',
+        ge=500,
+        le=1500,
+    )
+    room_sitting_mm: list[RoomSittingMmItem] = Field(
+        ...,
+        description='Free box a sitting inhabitant needs, x y z in millimetres (x and z may swap).',
+        max_length=3,
+        min_length=3,
+    )
+    room_lying_mm: list[RoomLyingMmItem] = Field(
+        ...,
+        description='Free box a lying inhabitant needs, x y z in millimetres (x and z may swap).',
+        max_length=3,
+        min_length=3,
+    )
+    entrance_mm: list[EntranceMmItem] = Field(
+        ...,
+        description='Smallest opening an inhabitant passes through crawling: width and height in millimetres.',
+        max_length=2,
+        min_length=2,
+    )
+
+
+class FunctionDerive(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    grants: list[common_schema.VocabId] = Field(
+        ...,
+        description="Properties given when all measures hold (each among the function's grants_properties).",
+        max_length=8,
+        min_length=1,
+    )
+    buoyant_extra_kg: float | None = Field(
+        None,
+        description='Floats with this much load on it: mass plus the load below the water the thing displaces (its own volume, plus a held hollow only with waterproof walls). Without a density of every material: no statement.',
+        ge=0.0,
+        le=1000.0,
+    )
+    min_hold_l: float | None = Field(
+        None,
+        description='Holds at least this many litres: empty space water could not run out of sideways or downwards.',
+        ge=0.0,
+        le=10000.0,
+    )
+    room: bool | None = Field(
+        None,
+        description='Has covered free room for a sitting or lying inhabitant that one reaches from outside through an opening of entrance_mm.',
+    )
+    min_enclosed_l: float | None = Field(
+        None,
+        description='Has a space enclosed at the sides (in each layer) of at least this many litres.',
+        ge=0.0,
+        le=10000.0,
+    )
+    min_enclosed_height_m: float | None = Field(
+        None,
+        description='That enclosed space reaches at least this high.',
+        ge=0.0,
+        le=10.0,
+    )
+    enclosed_open_top: bool | None = Field(
+        None, description='That enclosed space is open at the top.'
+    )
+    enclosed_open_bottom: bool | None = Field(
+        None,
+        description='That enclosed space is open at the bottom (an opening below it, not the ground).',
+    )
+    walls_none: list[common_schema.VocabId] | None = Field(
+        None,
+        description='No part around that enclosed space is of a material with one of these properties.',
+        max_length=8,
+    )
+    tip_max_mm2: int | None = Field(
+        None,
+        description='One end along the longest axis has at most this cross-section in square millimetres.',
+        ge=1,
+        le=1000000,
+    )
+    tip_properties_all: list[common_schema.VocabId] | None = Field(
+        None,
+        description='Every part at that end is of a material with all of these properties.',
+        max_length=8,
+    )
+    tip_properties_none: list[common_schema.VocabId] | None = Field(
+        None,
+        description='No part at that end is of a material with one of these properties.',
+        max_length=8,
+    )
+    min_length_m: float | None = Field(
+        None, description='The longest edge is at least this long.', ge=0.0, le=10.0
+    )
+    max_edge_m: float | None = Field(
+        None, description='The longest edge is at most this long.', ge=0.0, le=10.0
+    )
+    materials_any: list[common_schema.VocabId] | None = Field(
+        None,
+        description='Every part is of a material with at least one of these properties.',
+        max_length=8,
+    )
 
 
 class BaseFunction(BaseModel):
@@ -31,6 +163,11 @@ class BaseFunction(BaseModel):
         description='Properties (vocabulary property) every thing with this function has. Empty while the vocabulary has no fitting property: the function is then only recorded.',
         max_length=8,
     )
+    derive: list[FunctionDerive] | None = Field(
+        None,
+        description="A3206: when the core gives this function's properties - each entry names what it gives and the measures of the plan that must all hold (geometry, mass and materials, never a shape name). None: the function is only recorded.",
+        max_length=4,
+    )
 
 
 class InventionBaseFunctions(BaseModel):
@@ -42,3 +179,7 @@ class InventionBaseFunctions(BaseModel):
         description='Contract version. Incompatible changes require a new major version and an ADR.',
     )
     functions: list[BaseFunction] = Field(..., max_length=32, min_length=1)
+    derive: DeriveSettings | None = Field(
+        None,
+        description='A3206 (D4694 Nr. 2): how the core measures an accepted building plan to find what the thing can do (from laws version 1 on). Without it no function is derived.',
+    )

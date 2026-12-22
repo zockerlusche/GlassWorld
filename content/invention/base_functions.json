@@ -6,6 +6,14 @@
       "description": "Holds or carries something inside it.",
       "grants_properties": [
         "container"
+      ],
+      "derive": [
+        {
+          "grants": [
+            "container"
+          ],
+          "min_hold_l": 0.2
+        }
       ]
     },
     {
@@ -33,6 +41,14 @@
       "description": "Protects from weather or gives a room.",
       "grants_properties": [
         "sheltering"
+      ],
+      "derive": [
+        {
+          "grants": [
+            "sheltering"
+          ],
+          "room": true
+        }
       ]
     },
     {
@@ -50,13 +66,37 @@
       "description": "Worn on the body.",
       "grants_properties": [
         "wearable"
+      ],
+      "derive": [
+        {
+          "grants": [
+            "wearable"
+          ],
+          "max_edge_m": 1.2,
+          "materials_any": [
+            "soft",
+            "fibrous"
+          ]
+        }
       ]
     },
     {
       "id": "dig",
-      "description": "A pointed, sharp or flat end on a handle that loosens and lifts ground.",
+      "description": "A pointed, sharp or flat end that loosens and lifts ground.",
       "grants_properties": [
         "digs"
+      ],
+      "derive": [
+        {
+          "grants": [
+            "digs"
+          ],
+          "tip_max_mm2": 6000,
+          "tip_properties_none": [
+            "soft"
+          ],
+          "min_length_m": 0.3
+        }
       ]
     },
     {
@@ -64,6 +104,18 @@
       "description": "A hollow with firm walls that keeps heat inside.",
       "grants_properties": [
         "encloses_fire"
+      ],
+      "derive": [
+        {
+          "grants": [
+            "encloses_fire"
+          ],
+          "min_enclosed_l": 5,
+          "enclosed_open_top": true,
+          "walls_none": [
+            "burnable"
+          ]
+        }
       ]
     },
     {
@@ -71,6 +123,20 @@
       "description": "Moves air by hand or by its shape.",
       "grants_properties": [
         "draws_air"
+      ],
+      "derive": [
+        {
+          "grants": [
+            "draws_air"
+          ],
+          "min_enclosed_l": 5,
+          "min_enclosed_height_m": 0.8,
+          "enclosed_open_top": true,
+          "enclosed_open_bottom": true,
+          "walls_none": [
+            "burnable"
+          ]
+        }
       ]
     },
     {
@@ -79,7 +145,42 @@
       "grants_properties": [
         "floats",
         "carries"
+      ],
+      "derive": [
+        {
+          "grants": [
+            "floats"
+          ],
+          "buoyant_extra_kg": 0
+        },
+        {
+          "grants": [
+            "floats",
+            "carries"
+          ],
+          "buoyant_extra_kg": 70
+        }
       ]
     }
-  ]
+  ],
+  "derive": {
+    "cell_mm": 20,
+    "max_cells_per_edge": 96,
+    "open_wall_mm": 20,
+    "water_density_permille": 1000,
+    "room_sitting_mm": [
+      600,
+      900,
+      600
+    ],
+    "room_lying_mm": [
+      1700,
+      450,
+      600
+    ],
+    "entrance_mm": [
+      500,
+      500
+    ]
+  }
 }

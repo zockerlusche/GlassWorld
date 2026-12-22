@@ -24,7 +24,7 @@ public static class SaveGameStore
     public const string ContentFingerprintKey = "content_fingerprint";
 
     /// <summary>Schema version written by this code.</summary>
-    public const int SchemaVersion = 16;
+    public const int SchemaVersion = 17;
 
     private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
 
@@ -156,6 +156,12 @@ public static class SaveGameStore
         // Files from before have none: nobody had crossed over.
         """
         CREATE TABLE IF NOT EXISTS regions(idx INTEGER PRIMARY KEY, offset_x INTEGER NOT NULL, offset_z INTEGER NOT NULL, tick INTEGER NOT NULL, data BLOB NOT NULL, format INTEGER NOT NULL);
+        """,
+
+        // 17 (A3206, D4694 Nr. 2): what the core measured of a built thing when its plan was accepted (JSON, kept as it was).
+        // Files from before have none: their things keep the properties they had.
+        """
+        ALTER TABLE inventions ADD COLUMN derived TEXT;
         """,
     ];
 
@@ -1005,7 +1011,7 @@ public static class SaveGameStore
 
         foreach (var r in state.Inventions)
         {
-            Insert(c, tx, "INSERT INTO inventions VALUES($a,$b,$c,$d,$e,$f)", (r.TypeId, r.RequestId, r.InhabitantId, r.Tick, r.InventionJson, r.SoundJson));
+            Insert(c, tx, "INSERT INTO inventions VALUES($a,$b,$c,$d,$e,$f,$g)", (r.TypeId, r.RequestId, r.InhabitantId, r.Tick, r.InventionJson, r.SoundJson, r.Derived is null ? null : JsonSerializer.Serialize(r.Derived, Json)));
         }
 
         foreach (var w in state.Wants)
@@ -1038,8 +1044,11 @@ public static class SaveGameStore
             [.. timers.Where(t => t.Kind == "below").Select(t => t.Entry)],
             [.. timers.Where(t => t.Kind == "cooldown").Select(t => t.Entry)],
             Query(c, "SELECT data FROM wants ORDER BY inhabitant", r => JsonSerializer.Deserialize<OpenWant>(r.GetString(0))!),
-            Query(c, "SELECT type_id, request_id, inhabitant, tick, invention, sound FROM inventions ORDER BY type_id",
-                r => new InventionRecord(r.GetString(0), r.GetString(1), r.GetString(2), r.GetInt64(3), r.GetString(4), r.IsDBNull(5) ? null : r.GetString(5))),
+            Query(c, "SELECT type_id, request_id, inhabitant, tick, invention, sound, derived FROM inventions ORDER BY type_id",
+                r => new InventionRecord(r.GetString(0), r.GetString(1), r.GetString(2), r.GetInt64(3), r.GetString(4), r.IsDBNull(5) ? null : r.GetString(5))
+                {
+                    Derived = r.IsDBNull(6) ? null : JsonSerializer.Deserialize<Simulation.Inventions.Derived>(r.GetString(6), Json),
+                }),
             Query(c, "SELECT kind, request_id, tick, json, note FROM job_log ORDER BY seq",
                 r => new DecisionLogEntry(Enum.Parse<DecisionLogKind>(r.GetString(0)), r.GetString(1), r.GetInt64(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4))),
             meta.TryGetValue("builds", out var builds) ? JsonSerializer.Deserialize<List<BuildTask>>(builds, Json) : null,

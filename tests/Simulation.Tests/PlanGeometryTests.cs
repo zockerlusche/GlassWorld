@@ -1,0 +1,260 @@
+using System.Collections.Frozen;
+using System.Diagnostics;
+using GlassWorld.Contracts;
+using GlassWorld.Simulation.Content;
+using GlassWorld.Simulation.Inventions;
+
+namespace GlassWorld.Simulation.Tests;
+
+/// <summary>
+/// A3206 (D4694 Nr. 2, GWTL #54200/#54204): what a built thing can do comes from its plan's geometry, mass and materials,
+/// measured by the core - never from a shape name or from what the AI says it is for. The base-function data of the
+/// repository with test materials: wood (light, burnable), stone (heavy, hard), sealed stone (heavy, hard, waterproof),
+/// grass (light, soft, fibrous) and one without a density.
+/// </summary>
+public sealed class PlanGeometryTests
+{
+    private static readonly Lazy<ContentSet> Content = new(() => ContentSet.Load(Path.Combine(TestData.Root, "content")));
+
+    private static readonly Dictionary<string, (string[] Properties, int? Density)> Materials = new(StringComparer.Ordinal)
+    {
+        ["wood"] = (["burnable", "building_material"], 600),
+        ["stone"] = (["stone", "hard"], 2600),
+        ["sealed_stone"] = (["stone", "hard", "waterproof"], 2600),
+        ["grass"] = (["soft", "fibrous", "burnable"], 300),
+        ["mystery"] = (["hard"], null),
+    };
+
+    private static FunctionDerivation Derivation => Content.Value.Inventions.Derivation!;
+
+    [Fact]
+    public void AMassiveBlockIsNoShelterAHutWithADoorIsOneAndNotWithoutItOrWithOnlyAGap()
+    {
+        Assert.DoesNotContain("sheltering", Give(new BuildPlan { Parts = [Part("box", "stone", 2, 1.5, 2, 0, 0.75, 0)] }));
+        Assert.Contains("sheltering", Give(Hut(doorM: 0.7)));
+        Assert.DoesNotContain("sheltering", Give(Hut(doorM: 0)));
+        Assert.DoesNotContain("sheltering", Give(Hut(doorM: 0.03)));
+    }
+
+    [Fact]
+    public void ARingFloatsOnlyByItsOwnDensityAHollowWoodenHullFloatsAndCarriesAMassiveStoneHullDoesNot()
+    {
+        // A ring has no bottom: its inside displaces nothing and holds nothing.
+        Assert.Contains("floats", Give(new BuildPlan { Parts = [Part("ring", "wood", 1.2, 0.2, 1.2, 0, 0.1, 0)] }));
+        Assert.DoesNotContain("floats", Give(new BuildPlan { Parts = [Part("ring", "sealed_stone", 1.2, 0.2, 1.2, 0, 0.1, 0)] }));
+        Assert.DoesNotContain("container", Give(new BuildPlan { Parts = [Part("ring", "sealed_stone", 1.2, 0.2, 1.2, 0, 0.1, 0)] }));
+
+        var raft = Give(new BuildPlan { Parts = [Part("box", "wood", 2, 0.4, 1.2, 0, 0.2, 0)] });
+        Assert.Contains("floats", raft);
+        Assert.Contains("carries", raft);
+        Assert.DoesNotContain("floats", Give(new BuildPlan { Parts = [Part("box", "stone", 2, 0.4, 1.2, 0, 0.2, 0)] }));
+
+        // A thin-walled stone hull floats when it is tight (its hollow counts), not when it lets water in.
+        Assert.Contains("floats", Give(Box("sealed_stone", 1.6, 0.6, 1.2, 0.03, top: false)));
+        Assert.DoesNotContain("floats", Give(Box("stone", 1.6, 0.6, 1.2, 0.03, top: false)));
+    }
+
+    [Fact]
+    public void TwoOverlappingWoodenPlanksFloat()
+    {
+        // GWTL #54204 point 2: mass and displacement on the same basis - a cell two parts share counts once in both.
+        var plan = new BuildPlan { Parts = [Part("plank", "wood", 1.0, 0.1, 0.4, 0, 0.05, 0), Part("plank", "wood", 1.0, 0.1, 0.4, 0.2, 0.05, 0)] };
+        Assert.Contains("floats", Give(plan));
+    }
+
+    [Fact]
+    public void ABoxOfFivePlanksAndABasketHoldSomethingABoxOpenAtTheBottomDoesNot()
+    {
+        Assert.Contains("container", Give(Box("wood", 0.5, 0.3, 0.4, 0.02, top: false)));
+        Assert.Contains("container", Give(new BuildPlan { Parts = [Part("hemisphere_open", "grass", 0.4, 0.2, 0.4, 0, 0.1, 0)] }));
+        Assert.DoesNotContain("container", Give(Box("wood", 0.5, 0.3, 0.4, 0.02, top: true, bottom: false)));
+    }
+
+    [Fact]
+    public void AHollowTowerOpenAtTheBottomAndTheTopDrawsAirAClosedOneDoesNotAStoneRingEnclosesFireAWoodenOneDoesNot()
+    {
+        Assert.Contains("draws_air", Give(Tower("stone", raised: true, cap: false)));
+        Assert.DoesNotContain("draws_air", Give(Tower("stone", raised: false, cap: false)));
+        Assert.DoesNotContain("draws_air", Give(Tower("stone", raised: true, cap: true)));
+        Assert.Contains("encloses_fire", Give(Tower("stone", raised: false, cap: false)));
+
+        Assert.Contains("encloses_fire", Give(new BuildPlan { Parts = [Part("ring", "stone", 0.8, 0.3, 0.8, 0, 0.15, 0)] }));
+        Assert.DoesNotContain("encloses_fire", Give(new BuildPlan { Parts = [Part("ring", "wood", 0.8, 0.3, 0.8, 0, 0.15, 0)] }));
+    }
+
+    [Fact]
+    public void APointedStickAndASharpPlateDigWithoutAHandlePartAThickLogAndAGrassBundleDoNot()
+    {
+        Assert.Contains("digs", Give(new BuildPlan { Parts = [Part("cone", "wood", 0.05, 1.0, 0.05, 0, 0.5, 0)] }));
+        Assert.Contains("digs", Give(new BuildPlan { Parts = [Part("plank", "stone", 0.25, 0.02, 0.35, 0, 0.01, 0)] }));
+        Assert.DoesNotContain("digs", Give(new BuildPlan { Parts = [Part("cylinder", "wood", 0.3, 1.0, 0.3, 0, 0.5, 0)] }));
+        Assert.DoesNotContain("digs", Give(new BuildPlan { Parts = [Part("cone", "grass", 0.05, 1.0, 0.05, 0, 0.5, 0)] }));
+    }
+
+    [Fact]
+    public void WithoutADensityThereIsNoStatementAboutFloatingAndTheNoteSaysWhy()
+    {
+        var derived = Derive(new BuildPlan { Parts = [Part("box", "mystery", 1, 0.3, 1, 0, 0.15, 0)] });
+        Assert.DoesNotContain("floats", derived.Granted);
+        Assert.Null(derived.DensityPermille);
+        Assert.Contains("carry_on_water:no_density", derived.Notes);
+    }
+
+    [Fact]
+    public void ATurnAboutYGivesTheSameRasterOnTheTableAndAQuarterTurnSwapsTheSides()
+    {
+        var settings = Derivation.Settings;
+        var straight = PlanGeometry.Of(new BuildPlan { Parts = [Part("plank", "wood", 1.0, 0.1, 0.3, 0, 0.05, 0)] }, settings);
+        var quarter = PlanGeometry.Of(new BuildPlan { Parts = [Part("plank", "wood", 1.0, 0.1, 0.3, 0, 0.05, 0, turn: 90)] }, settings);
+        Assert.Equal(straight.SolidCells, quarter.SolidCells);
+        Assert.Equal((straight.Nx, straight.Nz), (quarter.Nz, quarter.Nx));
+
+        // An odd angle twice gives the same cells (integers and a table, no platform rounding).
+        var odd = PlanGeometry.Of(new BuildPlan { Parts = [Part("plank", "wood", 1.0, 0.1, 0.3, 0, 0.05, 0, turn: 37)] }, settings);
+        var again = PlanGeometry.Of(new BuildPlan { Parts = [Part("plank", "wood", 1.0, 0.1, 0.3, 0, 0.05, 0, turn: 37.2)] }, settings);
+        Assert.Equal(odd.SolidCells, again.SolidCells);
+        Assert.InRange(odd.SolidCells, straight.SolidCells * 9 / 10, straight.SolidCells * 11 / 10);
+    }
+
+    [Fact]
+    public void TheLargestAllowedPlanIsMeasuredQuickly()
+    {
+        // GWTL #54204: time per plan for the largest allowed plan (max size, max parts) - every measure at once.
+        var limits = Content.Value.Inventions.Settings.Limits;
+        var size = limits.MaxSizeM;
+        var parts = Enumerable.Range(0, Math.Min(limits.MaxParts, Content.Value.Inventions.Build.Kit.MaxParts))
+            .Select(i => Part(i % 2 == 0 ? "plank" : "ring", "wood", size, 0.05, size, 0, (0.05 * i) + 0.025, 0, turn: 15 * i))
+            .ToList();
+        parts.Add(Part("box", "stone", size, size, size / 10, 0, size / 2, (size / 2) - (size / 20)));
+        var plan = new BuildPlan { Parts = parts };
+        Derive(plan);
+        var watch = Stopwatch.StartNew();
+        Derive(plan);
+        watch.Stop();
+        // Once per accepted plan, so a few seconds on a slow debug build are still far below a building's hours.
+        Assert.True(watch.ElapsedMilliseconds < 5000, $"measuring took {watch.ElapsedMilliseconds} ms");
+        if (Environment.GetEnvironmentVariable("GLASSWORLD_PLAN_REPORT") is { Length: > 0 } spec)
+        {
+            File.WriteAllText(spec.Split(';')[1] + ".largest.txt", $"largest plan: {parts.Count} parts, {size} m, {watch.ElapsedMilliseconds} ms\n");
+        }
+    }
+
+    [Fact]
+    public void AReportOfWhatGivenPlansGetIsWrittenWhenAskedFor()
+    {
+        // For the review (GWTL #54204): with GLASSWORLD_PLAN_REPORT=in.json;out.md the plans of in.json (world, type, name,
+        // purpose, plan) are measured with the repository's data and a table written; without it this test does nothing.
+        if (Environment.GetEnvironmentVariable("GLASSWORLD_PLAN_REPORT") is not { Length: > 0 } spec)
+        {
+            return;
+        }
+
+        var files = spec.Split(';');
+        var objects = Content.Value.Objects;
+        var lines = new List<string> { "| Welt | Ding (Zweck) | Teile | Formen | Stoffe | gegeben | Dichte ‰ | Hinweis | ms |", "|---|---|---|---|---|---|---|---|---|" };
+        foreach (var entry in System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(files[0]))!.AsArray())
+        {
+            var plan = System.Text.Json.JsonSerializer.Deserialize<BuildPlan>(entry!["plan"]!.ToJsonString())!;
+            var watch = Stopwatch.StartNew();
+            var derived = Derivation.Derive(
+                plan,
+                t => objects.Contains(t) ? objects.TrueProperties(t) : FrozenSet<string>.Empty,
+                t => objects.Contains(t) ? objects.Params(t).DensityPermille : null);
+            watch.Stop();
+            var shapes = string.Join(" ", plan.Parts.Select(p => p.Shape).Distinct().Order(StringComparer.Ordinal));
+            var stuff = string.Join(" ", plan.Parts.Select(p => p.Material).Distinct().Order(StringComparer.Ordinal));
+            lines.Add($"| {entry["world"]} | {entry["name"]} ({entry["purpose"]}) | {plan.Parts.Count} | {shapes} | {stuff} | {(derived.Granted.Count > 0 ? string.Join(" ", derived.Granted) : "–")} | {derived.DensityPermille?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "–"} | {string.Join(" ", derived.Notes)} | {watch.ElapsedMilliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture)} |");
+        }
+
+        File.WriteAllLines(files[1], lines);
+    }
+
+    private static Derived Derive(BuildPlan plan) =>
+        Derivation.Derive(plan, t => Materials[t].Properties.ToFrozenSet(StringComparer.Ordinal), t => Materials[t].Density);
+
+    private static IReadOnlyList<string> Give(BuildPlan plan) => Derive(plan).Granted;
+
+    private static BuildPart Part(string shape, string material, double x, double y, double z, double px, double py, double pz, double turn = 0) => new()
+    {
+        Shape = shape,
+        SizeM = new SizeM2 { X = x, Y = y, Z = z },
+        PositionM = new PositionM { X = px, Y = py, Z = pz },
+        RotationYDeg = turn,
+        Material = material,
+        Color = "wood_light",
+        Step = 1,
+    };
+
+    /// <summary>A box of planks: bottom, four walls, a lid if asked; walls of <paramref name="wall"/> metres.</summary>
+    private static BuildPlan Box(string material, double x, double y, double z, double wall, bool top, bool bottom = true)
+    {
+        var parts = new List<BuildPart>
+        {
+            Part("plank", material, wall, y, z, (-x / 2) + (wall / 2), y / 2, 0),
+            Part("plank", material, wall, y, z, (x / 2) - (wall / 2), y / 2, 0),
+            Part("plank", material, x, y, wall, 0, y / 2, (-z / 2) + (wall / 2)),
+            Part("plank", material, x, y, wall, 0, y / 2, (z / 2) - (wall / 2)),
+        };
+        if (bottom)
+        {
+            parts.Add(Part("plank", material, x, wall, z, 0, wall / 2, 0));
+        }
+
+        if (top)
+        {
+            parts.Add(Part("plank", material, x, wall, z, 0, y - (wall / 2), 0));
+        }
+
+        return new BuildPlan { Parts = parts };
+    }
+
+    /// <summary>A hut 2 x 1.4 x 2 m of wooden planks: four walls and a roof, a door of <paramref name="doorM"/> in the front.</summary>
+    private static BuildPlan Hut(double doorM)
+    {
+        const double X = 2, Y = 1.4, Z = 2, W = 0.06;
+        var front = doorM <= 0
+            ? [Part("plank", "wood", X, Y, W, 0, Y / 2, (-Z / 2) + (W / 2))]
+            : new[]
+            {
+                Part("plank", "wood", (X - doorM) / 2, Y, W, (-X / 2) + ((X - doorM) / 4), Y / 2, (-Z / 2) + (W / 2)),
+                Part("plank", "wood", (X - doorM) / 2, Y, W, (X / 2) - ((X - doorM) / 4), Y / 2, (-Z / 2) + (W / 2)),
+            };
+        return new BuildPlan
+        {
+            Parts =
+            [
+                .. front,
+                Part("plank", "wood", X, Y, W, 0, Y / 2, (Z / 2) - (W / 2)),
+                Part("plank", "wood", W, Y, Z, (-X / 2) + (W / 2), Y / 2, 0),
+                Part("plank", "wood", W, Y, Z, (X / 2) - (W / 2), Y / 2, 0),
+                Part("plank", "wood", X, W, Z, 0, Y + (W / 2), 0),
+            ],
+        };
+    }
+
+    /// <summary>A square stone tower 0.6 x 1.2 x 0.6 m, open; raised on two sills (air comes in below) or on the ground; a cap or not.</summary>
+    private static BuildPlan Tower(string material, bool raised, bool cap)
+    {
+        const double X = 0.6, H = 1.2, W = 0.08;
+        var lift = raised ? 0.2 : 0;
+        var parts = new List<BuildPart>
+        {
+            Part("plank", material, W, H, X, (-X / 2) + (W / 2), lift + (H / 2), 0),
+            Part("plank", material, W, H, X, (X / 2) - (W / 2), lift + (H / 2), 0),
+            Part("plank", material, X, H, W, 0, lift + (H / 2), (-X / 2) + (W / 2)),
+            Part("plank", material, X, H, W, 0, lift + (H / 2), (X / 2) - (W / 2)),
+        };
+        if (raised)
+        {
+            parts.Add(Part("plank", material, W, lift, X, (-X / 2) + (W / 2), lift / 2, 0));
+            parts.Add(Part("plank", material, W, lift, X, (X / 2) - (W / 2), lift / 2, 0));
+        }
+
+        if (cap)
+        {
+            parts.Add(Part("plank", material, X, W, X, 0, lift + H + (W / 2), 0));
+        }
+
+        return new BuildPlan { Parts = parts };
+    }
+}

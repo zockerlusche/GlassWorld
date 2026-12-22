@@ -521,19 +521,25 @@ public sealed class InventionTests : IDisposable
     }
 
     [Fact]
-    public void AnInventionMappedToAShelterShelters()
+    public void AFunctionTheGuardNamesSheltersOnlyInAWorldOfTheOldLaws()
     {
-        var port = new ScriptedJobPort(Keep);
-        var host = World(port, 16);
-        RunUntilJob(host, port);
-        var job = port.Submitted.Single();
-        var answer = Approved(job, []);
-        answer.Result!.Invention!.Invention!.BaseFunction = "shelter";
-        port.Answer(job, answer);
-        host.World.Run(30);
-        var type = InventionSystem.TypeIdFor(job.RequestId);
-        Assert.True(host.Types.HasProperty(type, "sheltering"));
-        Assert.Equal("shelter", host.Inventions.Invention(type)?.BaseFunction);
+        // A3206 (D4694 Nr. 2): in a world of the new laws a named function makes nothing true - the plan's measures do; a
+        // world from before (laws version 0) keeps what the function granted.
+        foreach (var laws in new[] { SimulationHost.CurrentLawsVersion, 0 })
+        {
+            var port = new ScriptedJobPort(Keep);
+            var host = World(port, 16);
+            host.UseLaws(laws);
+            RunUntilJob(host, port);
+            var job = port.Submitted.Single();
+            var answer = Approved(job, []);
+            answer.Result!.Invention!.Invention!.BaseFunction = "shelter";
+            port.Answer(job, answer);
+            host.World.Run(30);
+            var type = InventionSystem.TypeIdFor(job.RequestId);
+            Assert.Equal(laws == 0, host.Types.HasProperty(type, "sheltering"));
+            Assert.Equal("shelter", host.Inventions.Invention(type)?.BaseFunction);
+        }
     }
 
     [Fact]

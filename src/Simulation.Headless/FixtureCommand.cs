@@ -107,6 +107,9 @@ internal static class FixtureCommand
         var decisions = new FixtureDecisionPort(ContractSerializer.Deserialize<MockWeights>(File.ReadAllText(Path.Combine(content, MockDecisionPort.WeightsFile))));
         var jobs = new FixtureJobPort(MockJobPort.FromContent(content));
         var start = SimulationHost.CreateGeneratedWorld(content, seed, decisions, "de", "start_island", jobs, new SimulationHostOptions { StartPairs = 2, GeneratorVersion = GeneratorVersion });
+        var objects = start.Content.Objects;
+        jobs.Density = type => objects.Contains(type) ? objects.Params(type).DensityPermille : null;
+        jobs.Usable = type => objects.Contains(type) && objects.HasProperty(type, "portable");
         start.World.Step();
         var cast = Cast.Of(start);
         var host = StateCodec.Restore(Factory(content, start.Content, decisions, jobs), Arrange(start, cast, StateCodec.Capture(start)));
@@ -389,13 +392,35 @@ internal sealed class FixtureDecisionPort : IDecisionPort
 
 /// <summary>
 /// A3175: the mock job port of a headless run, with one fixed change - an approved invention is guarded to the base function
-/// <see cref="FixtureCommand.BoatFunction"/> (the service sets it from the guard's verdict), so the made thing floats and carries.
-/// The core checks the answer as any other (base function in its list, plan through the plan check).
+/// <see cref="FixtureCommand.BoatFunction"/> (the service sets it from the guard's verdict). A3206: in a world of the new laws
+/// that function makes nothing true; the thing floats and carries only by its plan's measures. So the answer also takes the
+/// lightest portable material the inventor perceives (its density from the object data) and a raft's size
+/// (<see cref="RaftSizeM"/>); the mock's plan fills that size with that material. The core checks the answer as any other
+/// (perceived materials, size limit, plan check) and measures the plan itself.
 /// </summary>
 internal sealed class FixtureJobPort(MockJobPort inner) : IJobPort
 {
+    /// <summary>A raft's size in metres (x, y, z): wood of this size carries an inhabitant (A3206).</summary>
+    public static readonly (double X, double Y, double Z) RaftSizeM = (2.0, 0.4, 1.2);
+
+    private readonly Dictionary<string, List<string>> _perceived = new(StringComparer.Ordinal);
+
+    /// <summary>A material's density (permille), set once the content is loaded; null = unknown.</summary>
+    public Func<string, int?> Density { get; set; } = _ => null;
+
+    /// <summary>Whether a material may become the raft: something one carries (no tree, no one who died); set with the content.</summary>
+    public Func<string, bool> Usable { get; set; } = _ => false;
+
     /// <inheritdoc/>
-    public void Submit(string requestId, string jobJson) => inner.Submit(requestId, jobJson);
+    public void Submit(string requestId, string jobJson)
+    {
+        if (JsonNode.Parse(jobJson)?["payload"]?["invention"]?["materials"] is JsonArray materials)
+        {
+            _perceived[requestId] = [.. materials.Select(m => m?["type"]?.GetValue<string>()).OfType<string>()];
+        }
+
+        inner.Submit(requestId, jobJson);
+    }
 
     /// <inheritdoc/>
     public IReadOnlyList<PortMessage> Receive(long tick) => [.. inner.Receive(tick).Select(Boat)];
@@ -403,7 +428,7 @@ internal sealed class FixtureJobPort(MockJobPort inner) : IJobPort
     /// <inheritdoc/>
     public void SetPhase(string phase, long tick, bool force = false) => inner.SetPhase(phase, tick, force);
 
-    private static PortMessage Boat(PortMessage message)
+    private PortMessage Boat(PortMessage message)
     {
         if (message.IsError || JsonNode.Parse(message.Json) is not JsonObject status || status["result"]?["invention"]?["invention"] is not JsonObject invention)
         {
@@ -411,6 +436,18 @@ internal sealed class FixtureJobPort(MockJobPort inner) : IJobPort
         }
 
         invention["base_function"] = FixtureCommand.BoatFunction;
+        if (_perceived.Remove(message.RequestId, out var perceived)
+            && perceived.Where(m => Usable(m) && Density(m) is not null).OrderBy(m => Density(m)).ThenBy(m => m, StringComparer.Ordinal).FirstOrDefault() is { } light)
+        {
+            invention["materials"] = new JsonArray(light);
+            foreach (var step in invention["steps"]?.AsArray().OfType<JsonObject>() ?? [])
+            {
+                step["materials"] = new JsonArray(light);
+            }
+
+            invention["size_m"] = new JsonObject { ["x"] = RaftSizeM.X, ["y"] = RaftSizeM.Y, ["z"] = RaftSizeM.Z };
+        }
+
         return message with { Json = status.ToJsonString() };
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -27,7 +28,14 @@ public sealed record OpenWant(string InhabitantId, string Want, string RequestId
 /// <param name="Tick">Tick it entered the world.</param>
 /// <param name="InventionJson">The approved <c>Invention</c> record as received (contract JSON).</param>
 /// <param name="SoundJson">The guard's sound decision, if any (contract JSON).</param>
-public sealed record InventionRecord(string TypeId, string RequestId, string InhabitantId, long Tick, string InventionJson, string? SoundJson);
+public sealed record InventionRecord(string TypeId, string RequestId, string InhabitantId, long Tick, string InventionJson, string? SoundJson)
+{
+    /// <summary>
+    /// A3206: what the core measured of the thing when its plan was accepted - kept, never measured again, so changed limits
+    /// do not change a loaded world; null before (or without a plan, or in a world of the old laws).
+    /// </summary>
+    public Derived? Derived { get; init; }
+}
 
 /// <summary>What the UI needs about an invention (name in both languages, category).</summary>
 /// <param name="TypeId">Runtime type id.</param>
@@ -94,6 +102,12 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
     /// the host sets it from the world's laws version.
     /// </summary>
     public bool TechGated { get; set; } = true;
+
+    /// <summary>The type a changed thing was made from (processing variants; set by the host), for its density (A3206).</summary>
+    public Func<string, string?>? RootOf { get; set; }
+
+    /// <summary>Event: the core measured an accepted plan (A3206; target = type, detail = given properties or '-', then notes).</summary>
+    public const string FunctionsDerived = "functions_derived";
 
     /// <summary>Event: an invention entered the world (target = runtime type id, action = purpose).</summary>
     public const string Invented = "invented";
@@ -283,6 +297,11 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         foreach (var r in _inventions.Values)
         {
             hasher.Write(r.TypeId).Write(r.RequestId).Write(r.InhabitantId).Write(r.Tick).Write(r.InventionJson).Write(r.SoundJson ?? string.Empty);
+            if (r.Derived is { } derived)
+            {
+                hasher.Write("derived").Write(derived.DensityPermille ?? -1);
+            }
+
             foreach (var p in _types.TrueProperties(r.TypeId).Order(StringComparer.Ordinal))
             {
                 hasher.Write(p);
@@ -320,6 +339,12 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         foreach (var record in state.Inventions.OrderBy(r => r.Tick).ThenBy(r => r.TypeId, StringComparer.Ordinal))
         {
             _types.Register(record.TypeId, _rules.PropertiesOf(Parse(record), TruthOf, TechGated));
+            if (record.Derived is { Granted.Count: > 0 } derived)
+            {
+                // A3206: what was measured when the plan was accepted, as it was (GWTL #54200 point 7).
+                _types.Grant(record.TypeId, derived.Granted);
+            }
+
             _inventions[record.TypeId] = record;
         }
 
@@ -575,6 +600,55 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
 
     /// <summary>The world's true properties of a type, or none for a type the world does not know (D1096 #1).</summary>
     private IEnumerable<string> TruthOf(string typeId) => _types.Contains(typeId) ? _types.TrueProperties(typeId) : [];
+
+    /// <summary>
+    /// A material's density (A3206): an invented thing's as measured, a changed thing's that of what it was made from, else
+    /// the object data's <c>density_permille</c>; null when none is known.
+    /// </summary>
+    private int? DensityOf(string typeId)
+    {
+        for (var i = 0; i < 8 && typeId is not null; i++)
+        {
+            if (_inventions.TryGetValue(typeId, out var record))
+            {
+                return record.Derived?.DensityPermille;
+            }
+
+            if (_types.Content.Contains(typeId))
+            {
+                return _types.Content.Params(typeId).DensityPermille;
+            }
+
+            typeId = RootOf?.Invoke(typeId)!;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// A3206: measures the accepted plan of <paramref name="typeId"/> and gives the thing what its measures show - only in a
+    /// world of the new laws and with derivation data; kept with the invention.
+    /// </summary>
+    private void Measure(World world, string typeId, string inhabitantId, BuildPlan plan)
+    {
+        if (TechGated || _rules.Derivation is not { } derivation || !_inventions.TryGetValue(typeId, out var record))
+        {
+            return;
+        }
+
+        var derived = derivation.Derive(plan, t => _types.Contains(t) ? _types.TrueProperties(t) : FrozenSet<string>.Empty, DensityOf);
+        if (derived.Granted.Count > 0)
+        {
+            _types.Grant(typeId, derived.Granted);
+        }
+
+        _inventions[typeId] = record with { Derived = derived };
+        var detail = derived.Granted.Count > 0 ? string.Join(',', derived.Granted) : "-";
+        _inhabitants.Report(new WorldEvent(FunctionsDerived, world.Tick, inhabitantId, null, typeId)
+        {
+            Detail = derived.Notes.Count > 0 ? detail + ";" + string.Join(',', derived.Notes) : detail,
+        });
+    }
 
     private void Decide(World world, OpenWant want, InventionResult result, string json)
     {
