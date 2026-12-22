@@ -24,6 +24,7 @@ from glassworld_ai.invention.flow import guard_values, safety_categories
 from glassworld_ai.jobs import JobFailedError
 from glassworld_ai.prompts import load_prompt
 from glassworld_ai.safety import TextGuard
+from glassworld_ai.texts import TextCatalog
 from glassworld_ai.vocabulary import Vocabulary
 from glassworld_contracts import GenerationJob
 
@@ -112,7 +113,15 @@ def _prompt_order(settings: Settings) -> list[str]:
         for locale in ("de", "en"):
             job = GenerationJob.model_validate({**INVENTION_JOB, "display_locale": locale})
             system = template.render(
-                guard_values(job, _proposal(bowl), 1, vocab, safety, template.settings)
+                guard_values(
+                    job,
+                    _proposal(bowl),
+                    1,
+                    vocab,
+                    safety,
+                    template.settings,
+                    TextCatalog.load(settings.content_dir / "i18n"),  # A3215: guard v9 names
+                )
             ).system.lstrip()
             first = system.split("\n\n")[0]
             if not system.startswith("Youth protection comes first"):

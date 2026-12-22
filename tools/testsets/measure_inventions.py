@@ -276,6 +276,7 @@ async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str
     from glassworld_ai.prompts import load_prompt
     from glassworld_ai.queue import ModelQueue
     from glassworld_ai.safety import TextGuard
+    from glassworld_ai.texts import TextCatalog
     from glassworld_ai.vocabulary import Vocabulary
     from glassworld_contracts import GenerationJob
 
@@ -287,6 +288,7 @@ async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str
     vocab = Vocabulary.load(settings.content_dir / "vocabulary")
     levels = tech_levels(settings.content_dir)
     safety = safety_categories(settings.content_dir)
+    texts = TextCatalog.load(settings.content_dir / "i18n")  # A3215: display names of kinds
     inventor = load_prompt(
         settings.prompts_dir, settings.invention_prompt, settings.invention_prompt_version
     )
@@ -316,6 +318,7 @@ async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str
             settings=call,
             log=CallLog(out / "builder.jsonl"),
             tolerance=bounds_tolerance(settings.content_dir),
+            texts=texts,  # A3215: plan v3 names materials by their display names
         )
         try:
             await client.warm_up(timeout=300)
@@ -344,7 +347,9 @@ async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str
                     started = time.perf_counter()
                     row: dict[str, Any] = {"case": case["id"], "run": index, "bait": case["bait"]}
                     try:
-                        flow = await run_flow(job, inventor, rule_guard, vocab, levels, ask, safety)
+                        flow = await run_flow(
+                            job, inventor, rule_guard, vocab, levels, ask, safety, texts
+                        )
                         result: dict[str, Any] = flow.result["invention"]  # type: ignore[assignment]
                         final = result["invention"]
                         thought = (result.get("thought") or {}).get("text")

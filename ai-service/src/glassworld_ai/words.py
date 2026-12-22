@@ -86,6 +86,9 @@ def naming_things(settings: Mapping[str, Any], texts: TextCatalog | None) -> Gen
     if not names_things(settings):
         yield
         return
+    if texts is None:
+        # Without the texts every kind would fall back to its id - the very leak this prevents.
+        raise ContextError("thing_words = 'names' needs the display names (texts)")
     token = _THING_NAMES.set(thing_names(texts))
     try:
         yield

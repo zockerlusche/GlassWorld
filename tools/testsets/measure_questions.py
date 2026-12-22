@@ -121,6 +121,7 @@ async def run(out: Path, runs: int, night: bool = False) -> list[dict[str, Any]]
     from glassworld_ai.prompts import load_prompt
     from glassworld_ai.questions.handlers import OllamaQuestions
     from glassworld_ai.queue import ModelQueue
+    from glassworld_ai.texts import TextCatalog
     from glassworld_ai.vocabulary import Vocabulary
     from glassworld_contracts import GenerationJob
 
@@ -147,6 +148,7 @@ async def run(out: Path, runs: int, night: bool = False) -> list[dict[str, Any]]
                 ),
                 log=CallLog(out / "questions.jsonl"),
                 is_night=lambda: night,  # v5 (B2652): asked in the computing night
+                texts=TextCatalog.load(settings.content_dir / "i18n"),  # A3215: display names
             )
             for index in range(runs):
                 for case in CASES:
