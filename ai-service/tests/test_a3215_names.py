@@ -529,7 +529,11 @@ def test_question_set_2_puts_telling_kinds_into_the_prompt() -> None:
         return _ask_text(job, 5) != _ask_text(job, 6)
 
     assert not any(differs(case) for case in tool.CASES)
-    assert {case[0] for case in tool.CASES_2 if not differs(case)} == {"knows_spring_asks_water"}
+    # two controls: spring water keeps its name; the Knollenstein is 'this thing' when asked about
+    assert {case[0] for case in tool.CASES_2 if not differs(case)} == {
+        "knows_spring_asks_water",
+        "knows_knollenstein_asks_it",
+    }
     assert [tool.job_data(c, 0)["seed"] for c in tool.CASES] == [
         14030 + n for n in range(len(tool.CASES))
     ]
