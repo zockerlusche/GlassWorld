@@ -113,10 +113,22 @@ def test_the_guard_says_when_two_runs_saw_the_same_prompts() -> None:
     def report(names: str, prompt: str, told_: list[str]) -> dict[str, Any]:
         return {
             "meta": {"prompt": "review/night.v13", "names": names, "prompts": {"a/0": prompt}},
-            "results": [{"kind": "flint", "outcome": "ok", "told": told_, "told_anywhere": []}],
+            "results": [
+                {
+                    "case_id": "a",
+                    "run": 0,
+                    "kind": "flint",
+                    "outcome": "ok",
+                    "told": told_,
+                    "told_anywhere": [],
+                    "said": "It makes sparks.",
+                }
+            ],
         }
 
     assert compare(report("old", "x", ["sparks"]), report("new", "x", [])) == [NO_DIFFERENCE]
     lines = compare(report("old", "x", ["sparks"]), report("new", "y", []))
     assert "| flint | 1/1 (0/1) | 0/1 (0/1) |" in lines
+    assert "| renamed kinds | 1/1 (0/1) | 0/1 (0/1) |" in lines  # GWTL #54677 (2)
+    assert any(line.startswith("- a run 0 [sparks]") for line in lines)  # (3)
     assert not prompts_differ({"a": "1"}, {"a": "1", "b": "2"})

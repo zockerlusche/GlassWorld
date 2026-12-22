@@ -89,6 +89,7 @@ class VoiceResult:
     told: tuple[str, ...] = ()
     told_anywhere: tuple[str, ...] = ()
     prompt: str = ""
+    said: str = ""  # v2: the reply on a telling case (GWTL #54677 (3): read by a person)
 
 
 def load_voice_set(path: Path) -> VoiceSet:
@@ -205,6 +206,7 @@ async def run_voices(
                     told=tuple(near),
                     told_anywhere=tuple(anywhere),
                     prompt=prompt,
+                    said=reply[:800] if case.kind is not None else "",
                 )
             )
     return results

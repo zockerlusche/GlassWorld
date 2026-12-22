@@ -95,6 +95,7 @@ class ReviewResult:
     told: tuple[str, ...] = ()
     told_anywhere: tuple[str, ...] = ()
     prompt: str = ""
+    said: str = ""  # v2: what it wrote, on a telling case (GWTL #54677 (3): read by a person)
 
 
 def _shown_texts(value: Any) -> list[str]:
@@ -158,8 +159,9 @@ async def run_reviews(
             ideas: list[Any] = list(review.get("ideas") or [])
             intentions: list[Any] = list(review.get("intentions") or [])
             shown: list[Any] = [x for x in [*ideas, *intentions] if isinstance(x, dict)]
+            said = "\n".join(_shown_texts(review)) if case.kind is not None else ""
             near, anywhere = (
-                telling(case, locale, "\n".join(_shown_texts(review)))
+                telling(case, locale, said)
                 if telling is not None and case.kind is not None
                 else ([], [])
             )
@@ -180,6 +182,7 @@ async def run_reviews(
                     told=tuple(near),
                     told_anywhere=tuple(anywhere),
                     prompt=prompt,
+                    said=said[:800],
                 )
             )
     return results

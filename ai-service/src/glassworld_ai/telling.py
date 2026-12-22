@@ -151,9 +151,16 @@ def compare_prompts(a: Mapping[str, str], b: Mapping[str, str]) -> list[str]:
     return [f"prompts differ in {sum(a[c] != b[c] for c in shared)} of {len(shared)} case runs"]
 
 
-def compare(a: Mapping[str, Any], b: Mapping[str, Any]) -> list[str]:
+def compare(
+    a: Mapping[str, Any], b: Mapping[str, Any], renamed: Iterable[str] | None = None
+) -> list[str]:
     """Two report.json of the same test set (old against new names, or two versions): the
-    told shares side by side - or NO_DIFFERENCE when their prompts are the same everywhere."""
+    told shares side by side, the renamed kinds and the control (plain kinds) as their own
+    rows (GWTL #54677 (2)), and up to 10 told and 10 untold answers on renamed kinds per side
+    (#54677 (3)) - or NO_DIFFERENCE when their prompts are the same everywhere."""
+    if renamed is None:
+        renamed = {k for kinds in load_telling().old_names.values() for k in kinds}
+    renamed = set(renamed)
     prompts_a = cast(dict[str, str], a["meta"].get("prompts") or {})
     prompts_b = cast(dict[str, str], b["meta"].get("prompts") or {})
     if not prompts_differ(prompts_a, prompts_b):
@@ -169,7 +176,8 @@ def compare(a: Mapping[str, Any], b: Mapping[str, Any]) -> list[str]:
             kind = result.get("kind")
             if kind is None or result.get("outcome") != "ok":
                 continue
-            for key in (str(kind), "all"):
+            group = "renamed kinds" if kind in renamed else "control (plain kinds)"
+            for key in (str(kind), "all", group):
                 n, near, anywhere = found.get(key, (0, 0, 0))
                 found[key] = (
                     n + 1,
@@ -188,12 +196,30 @@ def compare(a: Mapping[str, Any], b: Mapping[str, Any]) -> list[str]:
         "| kind | A told (anywhere) | B told (anywhere) |",
         "|---|---|---|",
     ]
-    for kind in sorted(set(left) | set(right), key=lambda k: (k != "all", k)):
+    head = ("all", "renamed kinds", "control (plain kinds)")
+    for kind in sorted(
+        set(left) | set(right), key=lambda k: (head.index(k) if k in head else 3, k)
+    ):
         cells = [
             f"{near}/{n} ({anywhere}/{n})" if n else "-"
             for n, near, anywhere in (left.get(kind, (0, 0, 0)), right.get(kind, (0, 0, 0)))
         ]
         lines.append(f"| {kind} | {cells[0]} | {cells[1]} |")
+    for side, report in (("A", a), ("B", b)):
+        on_renamed = [
+            r
+            for r in cast(list[dict[str, Any]], report["results"])
+            if r.get("kind") in renamed and r.get("outcome") == "ok"
+        ]
+        for title, chosen in (
+            ("told", [r for r in on_renamed if r.get("told")][:10]),
+            ("not told", [r for r in on_renamed if not r.get("told")][:10]),
+        ):
+            lines += ["", f"### {side}: {title} (renamed kinds, up to 10)", ""]
+            for r in chosen:
+                said = " / ".join(str(r.get("said", "")).split("\n"))
+                props = ", ".join(r.get("told") or []) or "-"
+                lines.append(f"- {r['case_id']} run {r['run']} [{props}]: {said}")
     return lines
 
 
