@@ -269,3 +269,114 @@ def test_talk_v9_says_the_latest_events_in_words_even_without_a_summary() -> Non
     recent = [line for line in text.splitlines() if line.startswith("- recently: ")]
     assert recent and not any(re.search(r"\b(?:inh|obj)-\d+|_", line) for line in recent)
     _clean(text)
+
+
+BARE_ID = re.compile(r"\b(?:inh|obj)[-_ ]\d+\b|\binv[-_ ][0-9a-f]{6,}\b")
+
+
+# Found by this guard, reported to GWTL, for decide v30 (v29 is frozen, GWTL #54524 (3)): who
+# told a belief is said as '(inh-0002)' in knowledge lines (words.knowledge_line).
+KNOWN_FOR_V30 = re.compile(r"told you \((?:inh|obj)-\d+\)")
+
+
+def bare_ids(text: str, template: PromptTemplate | None = None) -> list[str]:
+    """GWTL #54524 (2): ids read as words or quoted ('inh 0002', "person 'inh-0002'",
+    'inv 63a8...'). A real id in brackets, where the answer needs it, is allowed, and so is an
+    example id the prompt's own instruction text names ('no ids like "inh-0002"')."""
+    own = (template.system + template.user) if template is not None else ""
+    text = KNOWN_FOR_V30.sub("told you (...)", text)
+    found: list[str] = []
+    for match in BARE_ID.finditer(text):
+        start, end = match.span()
+        if text[start - 1 : start] == "[" and text[end : end + 1] == "]":
+            continue
+        if match.group(0) in own:
+            continue
+        found.append(match.group(0))
+    return found
+
+
+def test_the_bare_id_pattern() -> None:
+    assert bare_ids("- recently: met inhabitant (person 'inh-0002')") == ["inh-0002"]
+    assert bare_ids("inv 63a8f0c1 and obj 001545") == ["inv 63a8f0c1", "obj 001545"]
+    assert bare_ids("- someone [inh-0002], 3.0 m away; a thing [obj-0042]") == []
+
+
+def _decide_v29(path: Path) -> tuple[RenderedPrompt, Any]:
+    from glassworld_ai.decider.context import build_values as decide_values
+    from glassworld_contracts import DecisionRequest
+
+    template = load_prompt(PROMPTS, "decider/decide", 29)
+    request = DecisionRequest.model_validate_json(path.read_text("utf-8"))
+    return template.render(decide_values(request, template, VOCAB, 6000, TEXTS)), template
+
+
+@pytest.mark.parametrize(
+    "path",
+    sorted((REPO / "contracts/examples/valid").glob("decision-request.*.json")),
+    ids=lambda p: p.stem,
+)
+def test_decide_v29_shows_no_bare_id(path: Path) -> None:
+    rendered, template = _decide_v29(path)
+    assert bare_ids(rendered.system + rendered.user, template) == []
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        _builder,
+        _help,
+        _talk,
+        _night,
+        lambda: _judge("generation-job.process-char-wood.json"),
+        lambda: _question("generation-job.question-berries.json"),
+        lambda: _reply("conversation-request.greeting.json"),
+    ],
+    ids=["builder", "help", "talk", "night", "judge", "question", "reply"],
+)
+def test_no_new_prompt_shows_a_bare_id(build: Any) -> None:
+    rendered, _ = build()
+    name, version = rendered.version.rsplit(".v", 1)
+    template = load_prompt(PROMPTS, name, int(version))
+    assert bare_ids(rendered.system + rendered.user, template) == []
+
+
+def test_a_person_in_a_memory_is_named_only_as_this_inhabitant_knows_them() -> None:
+    """GWTL #54524 (1): the name it has for them, else the tie, else 'someone [id]' in sight,
+    else 'someone' - never a name it does not know (B2462)."""
+    from glassworld_ai.decider.context import build_values as decide_values
+    from glassworld_contracts import DecisionRequest
+
+    data = json.loads(
+        (REPO / "contracts/examples/valid/decision-request.hungry-berries.json").read_text("utf-8")
+    )
+    template = load_prompt(PROMPTS, "decider/decide", 29)
+
+    def recent(change: Any) -> list[str]:
+        copy_ = copy.deepcopy(data)
+        change(copy_)
+        request = DecisionRequest.model_validate(copy_)
+        text = "\n".join(decide_values(request, template, VOCAB, 6000, TEXTS).values())
+        return [line for line in text.splitlines() if "met inhabitant" in line]
+
+    def away(d: Any) -> None:
+        d["perception"]["inhabitants"] = []
+
+    def nameless(d: Any) -> None:
+        d["perception"]["inhabitants"] = [{"id": "inh-0002", "distance_m": 15.0}]
+
+    def named(d: Any) -> None:
+        d["perception"]["inhabitants"] = [
+            {"id": "inh-0002", "distance_m": 15.0, "called": {"name": "Mira", "label": None}}
+        ]
+
+    def partner_away(d: Any) -> None:
+        away(d)
+        d["inhabitant"]["family"] = [
+            {"other": "inh-0002", "relation": "partner", "deceased": False}
+        ]
+
+    assert recent(away) == ["- recently: met inhabitant (someone)"]
+    assert recent(partner_away) == ["- recently: met inhabitant (your partner)"]
+    assert recent(nameless) == ["- recently: met inhabitant (someone [inh-0002])"]
+    assert recent(named) == ['- recently: met inhabitant ("Mira")']

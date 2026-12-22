@@ -19,6 +19,7 @@ from glassworld_ai.words import bands as _bands
 from glassworld_ai.words import humanize as _humanize
 from glassworld_ai.words import (
     knowledge_line,
+    names_things,
     naming_things,
     own_names,
     quote,
@@ -458,9 +459,24 @@ def _v2_values(
     summary = inhabitant.memory.summary.strip()
     recent = sorted(inhabitant.memory.recent, key=lambda e: -e.tick)[:max_recent]
     memory_lines = [quote(summary)] if summary else []
+    if names_things(settings):
+        # v29 (A3215, GWTL #54524): people and things in memories and habits by what this
+        # inhabitant knows - never an id read as words ('person 'inh-0002'').
+        known = _names_seen(request)
+        family = kin if kin is not None else _kin(request, settings)
+        people_here = {_id(p.id) for p in request.perception.inhabitants}
+
+        def about(subject: Any) -> str:
+            return _known_subject(subject, settings, known, family, people_here, seen_objects)
+
+    else:
+
+        def about(subject: Any) -> str:
+            return subject_name(subject, settings)
+
     memory_lines += [
         f"- recently: {_humanize(_id(e.kind))}"
-        + (f" ({subject_name(e.about, settings)})" if e.about is not None else "")
+        + (f" ({about(e.about)})" if e.about is not None else "")
         for e in recent
     ]
     relations = {_id(r.other): r for r in inhabitant.relationships}
@@ -512,7 +528,7 @@ def _v2_values(
         )
     habit_lines = [
         f"- {_word(habit_words, h.strength)}: {_vocab_line(vocab, 'action', _id(h.action))}"
-        + (f" ({subject_name(h.about, settings)})" if h.about is not None else "")
+        + (f" ({about(h.about)})" if h.about is not None else "")
         + (f" at {_humanize(_id(h.time_of_day))}" if h.time_of_day is not None else "")
         for h in sorted(inhabitant.habits, key=lambda h: (-h.strength, _id(h.action)))
     ]
@@ -735,6 +751,31 @@ def _proper(value: object) -> str | None:
         return None
     root: object = getattr(value, "root", value)
     return str(root) if root else None
+
+
+def _known_subject(
+    subject: Any,
+    settings: dict[str, Any],
+    names: dict[str, str],
+    family: dict[str, str],
+    people_here: set[str],
+    things_here: set[str],
+) -> str:
+    """v29 (A3215, GWTL #54524): whom or what a memory or habit is about, as this inhabitant
+    knows it. A person: the name it has for them, else the tie it knows ('your child'), else -
+    in sight - 'someone [id]' as in the person block, else 'someone'. Never a name it does not
+    know (B2462). A single thing: 'a thing [id]' in sight, else 'a thing'. A kind of thing: its
+    display name (naming_things)."""
+    kind, ident = _id(subject.kind), _id(subject.id)
+    if kind == "inhabitant":
+        if ident in names:
+            return f'"{names[ident]}"'
+        if ident in family:
+            return family[ident]
+        return f"someone [{ident}]" if ident in people_here else "someone"
+    if kind == "object":
+        return f"a thing [{ident}]" if ident in things_here else "a thing"
+    return subject_name(subject, settings)
 
 
 def _kin(request: DecisionRequest, settings: dict[str, Any]) -> dict[str, str]:
