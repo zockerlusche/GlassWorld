@@ -18,12 +18,19 @@ public partial class Main
     /// Smoke run only, last of the screen checks: the core's fixture (three generations, a cradle with the baby, a grave with
     /// stones, an invented boat, settlements - <c>Simulation.Headless fixture</c>, A3175, passed as <c>--smoke-fixture=</c>) is
     /// copied, loaded into a second presenter in the tree and run for 600 frames; the marker line counts what it holds and
-    /// whether it stayed whole (source=core). Without the argument the check fails. The main world's camera is current again
-    /// afterwards.
+    /// whether it stayed whole (source=core). Without the argument the check is skipped and says so (FIXTURE_SKIPPED, A3201: the
+    /// export's start check and the release build start the game without a fixture); a named file that is missing stays an
+    /// error. tools/godot-smoke.sh always names one and asks for FIXTURE_OK. The main world's camera is current again afterwards.
     /// </summary>
     private async Task<string> CheckFixtureAsync(string content)
     {
-        if (_fixturePath is null || !System.IO.File.Exists(_fixturePath))
+        if (_fixturePath is null)
+        {
+            GD.Print($"FIXTURE_SKIPPED no {FixtureArgument}");
+            return string.Empty;
+        }
+
+        if (!System.IO.File.Exists(_fixturePath))
         {
             return $"no fixture save ({FixtureArgument}{_fixturePath}): tools/godot-smoke.sh makes it with Simulation.Headless fixture";
         }
