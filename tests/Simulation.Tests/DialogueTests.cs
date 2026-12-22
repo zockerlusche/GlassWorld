@@ -299,6 +299,20 @@ public sealed class DialogueTests : IDisposable
         Assert.False(host.Dialogue.HasState);
     }
 
+    [Fact]
+    public void ATalkOutWhenSavedGoesOutOnceAsBeforeAfterLoading()
+    {
+        // A3222 (GWTL #54551): the words of a talk out with the AI at the save go out again as they were sent.
+        var (host, port) = World();
+        Talk(host, "inh-000001", "inh-000002");
+        var job = Assert.Single(port.Submitted, j => j.Kind == JobKind.Dialogue);
+
+        var again = new ScriptedJobPort(Keep);
+        var loaded = JobsAfterLoad.Reload(host, ContentDirectory, again, new SilentDecisionPort());
+        JobsAfterLoad.SentOnceAsBefore(port, again, job.RequestId);
+        Assert.Equal(job.RequestId, Assert.Single(loaded.Dialogue.Jobs).RequestId);
+    }
+
     private static void Talk(SimulationHost host, string speaker, string listener) =>
         host.Inhabitants.Report(new WorldEvent(InhabitantsSystem.ActionStarted, host.World.Tick, speaker, "talk_to", listener));
 

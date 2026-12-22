@@ -28,6 +28,53 @@ public sealed partial class BuildingTests
     }
 
     [Fact]
+    public void AnInventionOutWhenSavedGoesOutOnceAsBeforeAndTheLoadedWorldGoesOnLikeOneNeverSaved()
+    {
+        var port = new ScriptedJobPort();
+        var host = World(port, 26);
+        var limit = (Content.Value.Inventions.Settings.Trigger.HoursBelow + 2) * host.World.Calendar.Settings.TicksPerHour;
+        for (var i = 0; i < limit && !port.Submitted.Any(j => j.Kind == JobKind.Invention); i++)
+        {
+            host.World.Step();
+        }
+
+        var job = Assert.Single(port.Submitted, j => j.Kind == JobKind.Invention);
+        var again = new ScriptedJobPort();
+        var loaded = JobsAfterLoad.Reload(host, EagerContent.Value, again, new MockDecisionPort());
+        JobsAfterLoad.SentOnceAsBefore(port, again, job.RequestId);
+        for (var t = 0; t < 120; t++)
+        {
+            host.World.Step();
+            loaded.World.Step();
+            Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+        }
+    }
+
+    [Fact]
+    public void APlanAndAPictureOutWhenSavedGoOutOnceAsBeforeAfterLoading()
+    {
+        var (host, port, _) = Invented(27);
+        var plan = Assert.Single(port.Submitted, j => j.Kind == JobKind.Build_plan);
+        var picture = Assert.Single(port.Submitted, j => j.Kind == JobKind.Image);
+        var again = new ScriptedJobPort();
+        JobsAfterLoad.Reload(host, EagerContent.Value, again, new MockDecisionPort());
+        JobsAfterLoad.SentOnceAsBefore(port, again, plan.RequestId);
+        JobsAfterLoad.SentOnceAsBefore(port, again, picture.RequestId);
+    }
+
+    [Fact]
+    public void ASoundOutWhenSavedGoesOutOnceAsBeforeAfterLoading()
+    {
+        var (host, port, _) = Invented(28);
+        AnswerPlan(port, Plan());
+        RunUntil(host, () => port.Submitted.Any(j => j.Kind == JobKind.Sound), 3000);
+        var sound = Assert.Single(port.Submitted, j => j.Kind == JobKind.Sound);
+        var again = new ScriptedJobPort();
+        JobsAfterLoad.Reload(host, EagerContent.Value, again, new MockDecisionPort());
+        JobsAfterLoad.SentOnceAsBefore(port, again, sound.RequestId);
+    }
+
+    [Fact]
     public void AnOpenPlanWhoseLineTheLogNoLongerKeepsIsAskedAnewInsteadOfHanging()
     {
         // A request older than the log's window (or a save from before) is kept only as its fingerprint: it cannot go
