@@ -16,8 +16,7 @@ public sealed class InventionPicturesTests
     [Fact]
     public void APaintedPictureShows()
     {
-        Assert.True(InventionPictures.IsShown(Picture("job-status.image-vessel.json"), standIn: false, model: "z-image-turbo"));
-        Assert.True(InventionPictures.IsShown(Picture("job-status.image-vessel.json"), standIn: false, model: null)); // the log does not say
+        Assert.True(InventionPictures.IsShown(Picture("job-status.image-vessel.json"), standIn: false));
     }
 
     [Fact]
@@ -25,12 +24,9 @@ public sealed class InventionPicturesTests
     {
         var standIn = Picture("job-status.image-placeholder.json");
         Assert.True(standIn.Placeholder);
-        Assert.False(InventionPictures.IsShown(standIn, standIn: false, model: null));
+        Assert.False(InventionPictures.IsShown(standIn, standIn: false));
 
         // The core's image task keeps the stand-in mark while a new job is out.
-        Assert.False(InventionPictures.IsShown(Picture("job-status.image-vessel.json"), standIn: true, model: null));
-
-        // An older plain picture without the mark (the image AI off before A3102): the mock made it.
-        Assert.False(InventionPictures.IsShown(Picture("job-status.image-vessel.json"), standIn: false, model: InventionPictures.MockModel));
+        Assert.False(InventionPictures.IsShown(Picture("job-status.image-vessel.json"), standIn: true));
     }
 }
