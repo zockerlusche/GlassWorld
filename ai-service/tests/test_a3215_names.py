@@ -466,3 +466,31 @@ def test_reply_v14_says_the_target_of_what_it_does_without_an_id() -> None:
     assert named.endswith('("water bowl")') or named.endswith('("Wasserschale")')
     for line in (_reply_doing({"kind": "inhabitant", "id": "inh-0002"}), _reply_doing(made)):
         assert bare_ids(line) == [] and "inv" not in line
+
+
+@pytest.mark.parametrize(
+    "summary",
+    [
+        "Found a flint by the rocks and kept looking at the flint.",
+        "Found a grey nodule stone by the rocks and kept looking at the Grey nodule stone.",
+    ],
+)
+def test_ask_v6_never_names_the_thing_asked_about_in_the_story(summary: str) -> None:
+    """GWTL #54570: ask v6 showed 'Found a flint' - the id's words stayed in the summary because
+    the readable form had become the display name. Both are 'this thing' now, as in v5."""
+    from glassworld_ai.questions.context import build_values as question_values
+    from glassworld_contracts import GenerationJob
+
+    data = json.loads(
+        (REPO / "contracts/examples/valid/generation-job.question-berries.json").read_text("utf-8")
+    )
+    payload = data["payload"]["question"]
+    payload["subject"] = {"kind": "type", "id": "flint"}
+    payload["inhabitant"]["memory"] = {"summary": summary, "recent": []}
+    job = GenerationJob.model_validate(data)
+    for version in (5, 6) if "flint" in summary else (6,):  # v5 knows no display names
+        template = load_prompt(PROMPTS, "question/ask", version)
+        rendered = template.render(question_values(job, template, VOCAB, True, TEXTS))
+        text = (rendered.system + rendered.user).lower()
+        assert "flint" not in text and "nodule" not in text, version
+        assert "found this thing by the rocks" in text, version

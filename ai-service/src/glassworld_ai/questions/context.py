@@ -45,10 +45,15 @@ def question_payload(job: GenerationJob) -> Any:
 
 def _unname(text: str, subject_id: str, instead: str) -> str:
     """`text` without the name of the thing asked about: its id and its readable form, with or
-    without an article, whatever the case ("a Flint", "sea_water", "the sea water")."""
-    readable = re.escape(humanize(subject_id)).replace(r"\ ", r"[ _-]")
-    pattern = rf"(?:\b(?:a|an|the|some)\s+)?\b{readable}(?:e?s)?\b"
-    return re.sub(pattern, instead, text, flags=re.IGNORECASE)
+    without an article, whatever the case ("a Flint", "sea_water", "the sea water"). A3215
+    (GWTL #54570): under naming_things also its display name - and still the id's own words,
+    which a summary written before the names came may hold ('Found a flint')."""
+    forms = {subject_id.replace("_", " ").replace(".", " "), humanize(subject_id)}
+    for form in sorted(forms, key=len, reverse=True):
+        readable = re.escape(form).replace(r"\ ", r"[ _-]")
+        pattern = rf"(?:\b(?:a|an|the|some)\s+)?\b{readable}(?:e?s)?\b"
+        text = re.sub(pattern, instead, text, flags=re.IGNORECASE)
+    return text
 
 
 def _moment(settings: dict[str, Any], night: bool) -> dict[str, str]:
