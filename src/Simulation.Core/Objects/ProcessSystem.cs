@@ -286,6 +286,31 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
     /// <summary>The state for a save game.</summary>
     public ProcessState Capture() => new(_counter, [.. _rules.Values], [.. _pending.Values], [.. _variants.Values], _hot.Count > 0 ? [.. _hot.Select(h => new HotThing(h.Key, h.Value))] : null);
 
+    /// <summary>
+    /// After loading a save game (A3222): a processing try that was out goes out again with the same id and request;
+    /// one the log keeps only as its fingerprint is dropped, so the same try asks anew when it is made again.
+    /// </summary>
+    public void ResendPendingAfterLoad()
+    {
+        if (_port is null)
+        {
+            return;
+        }
+
+        var whole = Log.WholeRequests();
+        foreach (var pending in _pending.Values.OrderBy(p => p.Tick).ThenBy(p => p.Id, StringComparer.Ordinal).ToList())
+        {
+            if (whole.TryGetValue(pending.RequestId, out var json))
+            {
+                _port.Submit(pending.RequestId, json);
+                continue;
+            }
+
+            _pending.Remove(pending.Id);
+            _pendingByRequest.Remove(pending.RequestId);
+        }
+    }
+
     /// <summary>Restores a saved state; the variants come back into the world's type truth.</summary>
     public void Restore(ProcessState? state)
     {

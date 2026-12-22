@@ -1717,8 +1717,9 @@ public sealed class SimulationHost
 
     /// <summary>
     /// A3066 (D3723 B10 equation b): right after a save game is loaded, before the first step - what was out with the AI
-    /// when the world was saved goes out again: the open questions of the decisions, and the night's memory, question
-    /// and chronicle jobs as they were sent (same request id and line). So a loaded world goes on like one that was never
+    /// when the world was saved goes out again: the open questions of the decisions, the night's memory, question and
+    /// chronicle jobs, and (A3222) the inventions' jobs (invention, plan, picture, sound), processing tries and talks, as
+    /// they were sent (same request id and line; through the same port, so a job held for the night is held again). So a loaded world goes on like one that was never
     /// saved. Every loader calls this one method (game, headless run, tests).
     /// </summary>
     public void ResendPendingAfterLoad()
@@ -1726,6 +1727,9 @@ public sealed class SimulationHost
         Decisions.ResendPendingAfterLoad(World);
         NightJobs.ResendPendingAfterLoad();
         ChronicleNight.ResendPendingAfterLoad();
+        Inventions.ResendPendingAfterLoad(World);
+        Processes?.ResendPendingAfterLoad();
+        Dialogue.ResendPendingAfterLoad();
     }
 
     /// <summary>Processing of things put together (B2687 K2); null without processing rules.</summary>

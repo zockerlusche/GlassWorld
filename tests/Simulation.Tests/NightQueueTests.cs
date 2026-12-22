@@ -49,6 +49,49 @@ public sealed class NightQueueTests : IDisposable
     }
 
     [Fact]
+    public void AHeldJobSentAgainAfterLoadingIsHeldOnceAndGoesOutOnceAtNight()
+    {
+        // A3222 (GWTL #54551): a job held by day is saved with the queue and also stands open in its system, which sends
+        // it again after loading through the same port. It stays held once - the same as in a world never saved - and
+        // goes out once when the night begins.
+        var (queue, _, _, router) = Queue();
+        queue.NightOnly = true;
+        Submit(router, "pic", "image", 10, "inh-000001");
+        var (loaded, port, clock, loadedRouter) = Queue();
+        loaded.NightOnly = true;
+        loaded.Restore(queue.Capture());
+
+        Submit(loadedRouter, "pic", "image", 10, "inh-000001");
+
+        Assert.Equal(queue.Held, loaded.Held);
+        Assert.Empty(port.SubmittedIds);
+        clock.Night = true;
+        clock.Begins = true;
+        loaded.Advance(clock.World);
+        Assert.Equal(["pic"], port.SubmittedIds);
+        Assert.Empty(loaded.Held);
+    }
+
+    [Fact]
+    public void LoadedInTheComputeNightAHeldRestSentAgainStaysHeldOnceAndIsNotSentAtOnce()
+    {
+        // A3222 (GWTL #54551): what the night's cap left over waits for the next night; sent again after a load in the
+        // night it neither goes out at once nor waits twice.
+        var (queue, _, _, router) = Queue();
+        queue.NightOnly = true;
+        Submit(router, "rest", "sound", 10, "inh-000001");
+        var (loaded, port, clock, loadedRouter) = Queue();
+        loaded.NightOnly = true;
+        loaded.Restore(queue.Capture());
+        clock.Night = true;
+
+        Submit(loadedRouter, "rest", "sound", 10, "inh-000001");
+
+        Assert.Empty(port.SubmittedIds);
+        Assert.Equal(queue.Held, loaded.Held);
+    }
+
+    [Fact]
     public void InTheModeAiAndAtNightNothingIsHeld()
     {
         var (queue, port, clock, router) = Queue();

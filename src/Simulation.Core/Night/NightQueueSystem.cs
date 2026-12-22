@@ -138,6 +138,13 @@ public sealed class NightQueueSystem : IWorldSystem, IOptionalWorldState
     /// <summary>Whether a job a system submits now is held (and keeps it); false = it goes out now.</summary>
     private bool Hold(string requestId, string jobJson)
     {
+        // A3222 (GWTL #54551): a job already waiting here (held when the game was saved, sent again after loading) is
+        // held once - before the day-or-night question, so loading in the compute night does not send it twice either.
+        if (_held.Exists(h => string.Equals(h.RequestId, requestId, StringComparison.Ordinal)))
+        {
+            return true;
+        }
+
         if (!HoldsNow)
         {
             return false;
