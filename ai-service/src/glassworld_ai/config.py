@@ -56,6 +56,12 @@ class Settings(BaseSettings):
     ollama_autostart: bool = Field(
         default=True, description="Start an installed Ollama when none answers at service start."
     )
+    ollama_start_consent: bool = Field(
+        default=False,
+        description="A3108: the player agreed that the game starts their own installed Ollama "
+        "(saved in the game's settings, passed as GW_AI_OLLAMA_START_CONSENT). Without it only "
+        "our own copy starts by itself; the player's only after POST /setup/ollama/start.",
+    )
     ollama_start_timeout_s: float = Field(default=60, gt=0, le=600)
 
     # AI models at first start (B10 R4)
