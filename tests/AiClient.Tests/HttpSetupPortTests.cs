@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using GlassWorld.Contracts;
+using GlassWorld.Contracts.Validation;
 
 namespace GlassWorld.AiClient.Tests;
 
@@ -178,6 +179,36 @@ public sealed class HttpSetupPortTests
         Assert.Equal(OllamaSetupStatusState.Starting, answer.Status!.State);
         Assert.Equal(5, gets);
         Assert.True(HttpSetupPort.OllamaStartLimit > TimeSpan.FromSeconds(60)); // longer than the service's own start timeout
+    }
+
+    [Fact]
+    public async Task TheImageChoiceIsSentAtOnceAndItsAnswerChecked()
+    {
+        // A3102 part 2: the player switches the image AI in a running world - POST /setup/image, no restart.
+        var seen = new List<string>();
+        using var port = NewPort(request =>
+        {
+            using var body = new StreamReader(request.Content!.ReadAsStream());
+            seen.Add(request.Method + " " + request.RequestUri!.AbsolutePath + " " + body.ReadToEnd());
+            return Json(HttpStatusCode.OK, Example("image-choice.off-found.json"));
+        });
+
+        var answer = await port.SetImageChoiceAsync("off", TestContext.Current.CancellationToken);
+
+        Assert.Null(answer.Problem);
+        Assert.Equal(ImageChoiceChoice.Off, answer.Choice!.Choice);
+        Assert.Equal(["POST /setup/image {\"contract_version\": \"" + ContractInfo.Version + "\", \"choice\": \"off\"}"], seen);
+        Assert.Empty(ContractValidator.Validate("image-choice", seen[0]["POST /setup/image ".Length..]));
+    }
+
+    [Fact]
+    public async Task ARefusedOrBrokenImageChoiceIsNoAnswerAndAnUnknownOneIsNeverSent()
+    {
+        using var refused = NewPort(_ => Json(HttpStatusCode.UnprocessableEntity, "{\"code\": \"bad_request\"}"));
+        Assert.Equal("service answered 422", (await refused.SetImageChoiceAsync("auto", TestContext.Current.CancellationToken)).Problem);
+        using var broken = NewPort(_ => Json(HttpStatusCode.OK, "{\"choice\": \"auto\"}"));
+        Assert.StartsWith("invalid choice", (await broken.SetImageChoiceAsync("auto", TestContext.Current.CancellationToken)).Problem, StringComparison.Ordinal);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => broken.SetImageChoiceAsync("mock", TestContext.Current.CancellationToken));
     }
 
     [Fact]
