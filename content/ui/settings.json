@@ -73,7 +73,8 @@
     {
       "id": "ai",
       "rows": [
-        "ai"
+        "ai",
+        "ollama_start"
       ]
     }
   ]

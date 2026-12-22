@@ -444,6 +444,7 @@ class OllamaSetup:
             process.wait(timeout=10)
 
     async def close(self) -> None:
-        """Service end: stop a download and the Ollama we started (never the player's own)."""
+        """Service end: stop a download and the Ollama this service started - never one it did
+        not start (an Ollama that already ran stays)."""
         await self.cancel()
         await asyncio.to_thread(self._stop_own)

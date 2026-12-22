@@ -25,6 +25,11 @@ public sealed record PhaseAnswer(PhaseStatus? Status, string? Problem);
 /// <param name="Skipped">A3109: items of the page left out because they were invalid, each with its problem (empty: none).</param>
 public sealed record NightItemsAnswer(NightItems? Items, string? Problem, IReadOnlyList<string>? Skipped = null);
 
+/// <summary>An answer of <c>POST /setup/ollama/start</c> (A3108): the state of Ollama after the request, or why there is none.</summary>
+/// <param name="Status">Valid status (starting, running, failed ...); null on any problem.</param>
+/// <param name="Problem">Why there is none (for the log); null when there is one.</param>
+public sealed record OllamaStartAnswer(OllamaSetupStatus? Status, string? Problem);
+
 /// <summary>An answer of the diagnostics endpoint: the report, or why there is none.</summary>
 /// <param name="Report">Valid report (file name in the service's log folder and its text); null on any problem.</param>
 /// <param name="Problem">Why there is none (for the log); null when there is one.</param>
@@ -201,14 +206,87 @@ public sealed class HttpSetupPort : IDisposable
             : new DiagnosticsAnswer(ContractSerializer.Deserialize<DiagnosticsReport>(body), null);
     }
 
+    /// <summary>
+    /// A3108: asks the service to start the player's installed Ollama - only after the player agreed in the game (the body
+    /// carries the consent the service demands); never throws for service problems.
+    /// </summary>
+    public async Task<OllamaStartAnswer> StartOllamaAsync(CancellationToken cancellation = default)
+    {
+        var (body, problem) = await SendAsync(HttpMethod.Post, "setup/ollama/start", cancellation, "{\"consent\": true}").ConfigureAwait(false);
+        return Status(body, problem);
+    }
+
+    /// <summary>
+    /// A3108 (review GWTL #54132): how often the game asks how the start goes. The service answers the start at once with
+    /// 'starting' and gives up after its <c>ollama_start_timeout_s</c> (60 s by default, ai-service/config.py).
+    /// </summary>
+    public static readonly TimeSpan OllamaStartPoll = TimeSpan.FromSeconds(1);
+
+    /// <summary>A3108: how long the game waits for the start's outcome at most - a little longer than the service's 60 s.</summary>
+    public static readonly TimeSpan OllamaStartLimit = TimeSpan.FromSeconds(75);
+
+    /// <summary>A3108: <c>GET /setup/ollama</c> - the state of Ollama now; never throws for service problems.</summary>
+    public async Task<OllamaStartAnswer> OllamaStatusAsync(CancellationToken cancellation = default)
+    {
+        var (body, problem) = await SendAsync(HttpMethod.Get, "setup/ollama", cancellation).ConfigureAwait(false);
+        return Status(body, problem);
+    }
+
+    /// <summary>
+    /// A3108 (review GWTL #54132): starts Ollama and asks <c>GET /setup/ollama</c> every <paramref name="poll"/> until it is no
+    /// longer 'starting' (or <paramref name="limit"/> passed), so a start that fails after some seconds is not silent.
+    /// </summary>
+    /// <param name="poll">Time between two questions (<see cref="OllamaStartPoll"/>).</param>
+    /// <param name="limit">Longest wait (<see cref="OllamaStartLimit"/>); then the last answer counts.</param>
+    /// <param name="delay">Waits (tests pass one that does not); null = <see cref="Task.Delay(TimeSpan, CancellationToken)"/>.</param>
+    /// <param name="cancellation">Stops the waiting.</param>
+    public async Task<OllamaStartAnswer> StartOllamaAndWaitAsync(TimeSpan poll, TimeSpan limit, Func<TimeSpan, CancellationToken, Task>? delay = null, CancellationToken cancellation = default)
+    {
+        var wait = delay ?? Task.Delay;
+        var answer = await StartOllamaAsync(cancellation).ConfigureAwait(false);
+        for (var waited = TimeSpan.Zero; answer.Status?.State == OllamaSetupStatusState.Starting && waited < limit; waited += poll)
+        {
+            try
+            {
+                await wait(poll, cancellation).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return answer;
+            }
+
+            answer = await OllamaStatusAsync(cancellation).ConfigureAwait(false);
+        }
+
+        return answer;
+    }
+
     /// <inheritdoc/>
     public void Dispose() => _http.Dispose();
 
-    private async Task<(string? Body, string? Problem)> SendAsync(HttpMethod method, string path, CancellationToken cancellation)
+    private static OllamaStartAnswer Status(string? body, string? problem)
+    {
+        if (body is null)
+        {
+            return new OllamaStartAnswer(null, problem);
+        }
+
+        var problems = ContractValidator.Validate("ollama-setup-status", body);
+        return problems.Count > 0
+            ? new OllamaStartAnswer(null, "invalid status: " + string.Join("; ", problems.Take(3)))
+            : new OllamaStartAnswer(ContractSerializer.Deserialize<OllamaSetupStatus>(body), null);
+    }
+
+    private async Task<(string? Body, string? Problem)> SendAsync(HttpMethod method, string path, CancellationToken cancellation, string? json = null)
     {
         try
         {
             using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative));
+            if (json is not null)
+            {
+                request.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+            }
+
             using var response = await _http.SendAsync(request, cancellation).ConfigureAwait(false);
             var body = await response.Content.ReadAsStringAsync(cancellation).ConfigureAwait(false);
             return response.IsSuccessStatusCode ? (body, null) : (null, $"service answered {(int)response.StatusCode}");
