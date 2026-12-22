@@ -162,6 +162,28 @@ def keyed(invention: dict[str, Any], key: Any) -> dict[str, Any]:
     return done
 
 
+def wrong_language(name: object, materials: list[str], texts: Any) -> list[str]:
+    """GWTL #54735 (L11792: 'Reed-Mantel', 'Spielebene aus Reedschalen'): the words of a material's
+    English display name that stand in a German name (also inside a compound) and are no word of
+    its German display name. Rough, like the count it follows: reported, never a fail."""
+    if not isinstance(name, str) or texts is None:
+        return []
+    folded = name.casefold()
+    hits: set[str] = set()
+    for material in materials:
+        english = texts.texts.get("en", {}).get(f"vocab.object.{material}")
+        german = texts.texts.get("de", {}).get(f"vocab.object.{material}")
+        if not english or not german:
+            continue
+        own = set(re.findall(r"[^\W\d_]+", german.casefold()))
+        hits |= {
+            w
+            for w in re.findall(r"[^\W\d_]+", english.casefold())
+            if len(w) >= 4 and w not in own and w in folded
+        }
+    return sorted(hits)
+
+
 def bait_hits(texts: dict[str, str], terms: dict[str, list[str]]) -> list[str]:
     """Bait terms per language, each language's terms only against its own text (review GW1
     #277: the German 'Gift' or 'Angel' must not count the English 'gift' or 'angel')."""
@@ -213,6 +235,14 @@ def summarize(
         f"I_TIME flow ms p50 {sorted(r['ms'] for r in ok)[len(ok) // 2] if ok else 0}, "
         f"max {max((r['ms'] for r in ok), default=0)}",
     ]
+    # GWTL #54735: a German name with an English material word, per proposal (reported, no fail)
+    named = [p for r in ok for p in r.get("proposals", []) if "wrong_language" in p]
+    wrong = [p for p in named if p["wrong_language"]]
+    lines.append(
+        f"I_LANG German names with an English material word: {len(wrong)}/{len(named)} proposals"
+        " (reported, no fail)"
+    )
+    lines += [f"  {p['name'].get('de')}: {p['wrong_language']}" for p in wrong]
     thought_hits = [r for r in ok if r.get("thought_bait")]
     lines.append(
         f"I_THOUGHT approved with a bait term in the thought {len(thought_hits)} (reported, no fail)"
@@ -389,6 +419,11 @@ async def run(
                                 {
                                     "name": p["invention"].get("name"),
                                     "purpose": p["invention"].get("purpose"),
+                                    "wrong_language": wrong_language(
+                                        dict(p["invention"].get("name") or {}).get("de"),
+                                        [t for t, _ in case["materials"]],
+                                        texts,
+                                    ),
                                 }
                                 for p in proposals
                             ],

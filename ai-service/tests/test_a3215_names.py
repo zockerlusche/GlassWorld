@@ -825,3 +825,26 @@ def test_the_voice_may_still_name_a_renamed_kind_by_its_earlier_base_form() -> N
     slate = {**tip, "thing": "Schiefer"}
     assert voice(said("Den Schiefer kann man nicht essen."), slate, de)
     assert voice(said("Den Stein kann man nicht essen."), slate, de) is None
+
+
+def test_inventor_v11_names_a_material_in_german_too() -> None:
+    """GWTL #54735 (L11792: 'Reed-Mantel', 'Spielebene aus Reedschalen'): the answer's name is also
+    German, so a material comes with its German display name from the texts; an invention by
+    the inhabitant's own name only, a kind without a display name and v10 unchanged."""
+    from glassworld_ai.invention.flow import inventor_values, other_names
+
+    job = _job(
+        "generation-job.invention-made-material.json", {"clay_lump": "reed", "dry_branch": "flint"}
+    )
+    inventor = load_prompt(PROMPTS, "invention/invent", 11)
+    keys = material_keys(job, inventor)
+    assert keys is not None
+    lines = inventor_values(job, inventor, VOCAB, "", TEXTS)["materials"].splitlines()
+    assert any(line.startswith(f"- {keys.key('reed')}: reed (German: Schilf)") for line in lines)
+    stone = f"- {keys.key('flint')}: grey nodule stone (German: Grauer Knollenstein)"
+    assert any(line.startswith(stone) for line in lines)
+    made = [line for line in lines if "you call it" in line]
+    assert made and "German" not in made[0]
+    assert other_names(TEXTS, inventor.settings, ["clay_lump", "inv_3fa2c19b7e04"]) == {}
+    v10 = load_prompt(PROMPTS, "invention/invent", 10)
+    assert "German" not in inventor_values(job, v10, VOCAB, "", TEXTS)["materials"]

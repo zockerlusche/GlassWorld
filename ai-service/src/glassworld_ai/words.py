@@ -62,6 +62,15 @@ def humanize(identifier: str) -> str:
     return identifier.replace("_", " ").replace(".", " ")
 
 
+def display_name(texts: TextCatalog | None, locale: str, identifier: str) -> str | None:
+    """A3215 (GWTL #54735): a kind of thing's display name in one language (a changed thing by
+    its base kind), None without one."""
+    if texts is None:
+        return None
+    base = _VARIANT_MARK.sub("", identifier)
+    return texts.texts.get(locale, {}).get(f"vocab.object.{base}") or None
+
+
 def thing_names(texts: TextCatalog | None) -> dict[str, str]:
     """A3215: every kind of thing's English display name ('scentleaf'), first letter small as
     the ids read before; an invention or a kind without a name is not in it."""

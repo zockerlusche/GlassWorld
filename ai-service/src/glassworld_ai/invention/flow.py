@@ -16,7 +16,7 @@ purpose/processes/properties only from the vocabulary, tech level only up to the
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable, Collection
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol, cast
@@ -43,6 +43,7 @@ from glassworld_ai.words import (
     ContextError,
     ThingKeys,
     bands,
+    display_name,
     given_names,
     humanize,
     inhabitant_text,
@@ -321,17 +322,47 @@ def _knowledge_text(
     return "\n".join(lines) or "- (nothing yet)"
 
 
-def _material_word(type_id: str, names: dict[str, str], keys: ThingKeys) -> str:
+def _material_word(
+    type_id: str, names: dict[str, str], keys: ThingKeys, also: Mapping[str, str] | None = None
+) -> str:
     """A3215: a material by its key and what it is - its display name, or for an invention the
-    inhabitant's own name ('made thing' without one); never its id."""
+    inhabitant's own name ('made thing' without one); never its id. `also`: its display names in
+    the other languages the answer is written in ('German: Schilf', GWTL #54735)."""
     if type_id in names:
         return f'{keys.key(type_id)} (you call it "{names[type_id]}")'
     said = humanize(type_id)
-    return f"{keys.key(type_id)}: {'made thing' if RUNTIME_TYPE.search(said) else said}"
+    if RUNTIME_TYPE.search(said):
+        return f"{keys.key(type_id)}: made thing"
+    other = (also or {}).get(type_id)
+    return f"{keys.key(type_id)}: {said}" + (f" ({other})" if other else "")
+
+
+def other_names(
+    texts: TextCatalog | None, settings: dict[str, Any], type_ids: Iterable[str]
+) -> dict[str, str]:
+    """A3215 (GWTL #54735, L11792 'Reed-Mantel'): the prompt names a material by its English
+    display name, but the answer's name is also written in German - without the German display
+    name the model put the English word into it. Every other language of language_names whose
+    display name differs, from the texts ('German: Schilf'); nothing for an invention."""
+    languages = {k: v for k, v in table(settings, "language_names").items() if k != "en"}
+    found: dict[str, str] = {}
+    for type_id in type_ids:
+        english = (display_name(texts, "en", type_id) or "").casefold()
+        said = [
+            f"{language}: {name}"
+            for locale, language in sorted(languages.items())
+            if (name := display_name(texts, locale, type_id)) and name.casefold() != english
+        ]
+        if said:
+            found[type_id] = ", ".join(said)
+    return found
 
 
 def _materials_text(
-    payload: Any, names: dict[str, str] | None = None, keys: ThingKeys | None = None
+    payload: Any,
+    names: dict[str, str] | None = None,
+    keys: ThingKeys | None = None,
+    also: Mapping[str, str] | None = None,
 ) -> str:
     """The materials by their ids (the answer must name them so); from v3 with the name the
     inhabitant has for a material that is itself an invention. A3215 (thing_words = "names"):
@@ -342,7 +373,7 @@ def _materials_text(
         materials.sort(key=lambda m: int(keys.key(plain_id(m.type))[1:]))
     return "\n".join(
         (
-            f"- {_material_word(plain_id(m.type), names, keys)}"
+            f"- {_material_word(plain_id(m.type), names, keys, also)}"
             if keys is not None
             else f"- {plain_id(m.type)}"
             + (f' (you call it "{names[plain_id(m.type)]}")' if plain_id(m.type) in names else "")
@@ -395,7 +426,9 @@ def inventor_values(
     return named_values(
         template.settings,
         texts,
-        lambda: _inventor_values(job, template, vocab, feedback, material_keys(job, template)),
+        lambda: _inventor_values(
+            job, template, vocab, feedback, material_keys(job, template), texts
+        ),
     )
 
 
@@ -405,6 +438,7 @@ def _inventor_values(
     vocab: Vocabulary,
     feedback: str,
     keys: ThingKeys | None,
+    texts: TextCatalog | None = None,
 ) -> dict[str, str]:
     payload = _payload(job)
     settings = template.settings
@@ -438,7 +472,15 @@ def _inventor_values(
     return {
         "why": why,
         "character": character,
-        "materials": _materials_text(payload, _material_names(job, template), keys),
+        "materials": _materials_text(
+            payload,
+            _material_names(job, template),
+            keys,
+            # A3215 (GWTL #54735): only where materials go by keys and display names (v11 on)
+            other_names(texts, settings, (plain_id(m.type) for m in payload.materials))
+            if keys is not None
+            else None,
+        ),
         "knowledge": _knowledge_text(
             payload, settings, plain_id(job.display_locale), vocab.silent_when_false
         ),
