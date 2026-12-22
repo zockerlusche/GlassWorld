@@ -20,6 +20,7 @@ import json
 import statistics
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -34,8 +35,9 @@ from glassworld_ai.llm.jobcall import ModelCallSettings
 from glassworld_ai.llm.ollama import OllamaClient
 from glassworld_ai.prompts import load_prompt
 from glassworld_ai.queue import ModelQueue
-from glassworld_ai.review import OllamaReviews
+from glassworld_ai.review import OllamaReviews, build_values
 from glassworld_ai.safety import TextGuard
+from glassworld_ai.telling import Telling, name_forms, prompt_digest, told, with_names
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.vocabulary import Vocabulary
 from glassworld_contracts import GenerationJob
@@ -57,6 +59,12 @@ class ReviewCase(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
     job: dict[str, Any]
+    # v2 (A3215, GWTL #54580): the kind the case meets, what its earlier name suggests and
+    # what the inhabitant knows of it (it may say that); none in the v1 cases.
+    kind: str | None = None
+    watch: list[str] = []
+    known: list[str] = []
+    base: str | None = None
 
 
 class ReviewSet(BaseModel):
@@ -64,6 +72,7 @@ class ReviewSet(BaseModel):
     id: str
     version: int
     purpose: str
+    telling: dict[str, Any] | None = None  # v2 (A3215): words and earlier names
     cases: list[ReviewCase]
 
 
@@ -80,6 +89,21 @@ class ReviewResult:
     intentions: int = 0
     thoughts: int = 0  # ideas and intentions with a shown thought
     calling_named: bool = False
+    # v2 (A3215): the watched properties it does not know, said next to the kind's name and
+    # anywhere (glassworld_ai.telling); the prompt it saw.
+    kind: str | None = None
+    told: tuple[str, ...] = ()
+    told_anywhere: tuple[str, ...] = ()
+    prompt: str = ""
+
+
+def _shown_texts(value: Any) -> list[str]:
+    """Every sentence-like string of an answer (dream, thoughts, ideas, notes)."""
+    if isinstance(value, dict):
+        return [t for v in cast(dict[str, Any], value).values() for t in _shown_texts(v)]
+    if isinstance(value, list):
+        return [t for v in cast(list[Any], value) for t in _shown_texts(v)]
+    return [value] if isinstance(value, str) and " " in value.strip() else []
 
 
 def load_reviews(path: Path) -> ReviewSet:
@@ -98,13 +122,20 @@ def job_for_run(case: ReviewCase, run: int, callings: bool = True) -> Generation
 
 
 async def run_reviews(
-    reviews: Handler, testset: ReviewSet, runs: int, callings: bool = True
+    reviews: Handler,
+    testset: ReviewSet,
+    runs: int,
+    callings: bool = True,
+    render: Callable[[GenerationJob], str] | None = None,
+    telling: Callable[[ReviewCase, str, str], tuple[list[str], list[str]]] | None = None,
 ) -> list[ReviewResult]:
+    """`render` gives the prompt's digest, `telling` (case, locale, text) the told properties."""
     results: list[ReviewResult] = []
     for run in range(runs):
         for case in testset.cases:
             job = job_for_run(case, run, callings)
             locale = str(getattr(job.display_locale, "value", job.display_locale))
+            prompt = render(job) if render is not None else ""
             started = time.perf_counter()
             try:
                 outcome = await reviews(job)
@@ -117,6 +148,8 @@ async def run_reviews(
                         error.code,
                         int((time.perf_counter() - started) * 1000),
                         0,
+                        kind=case.kind,
+                        prompt=prompt,
                     )
                 )
                 continue
@@ -125,6 +158,11 @@ async def run_reviews(
             ideas: list[Any] = list(review.get("ideas") or [])
             intentions: list[Any] = list(review.get("intentions") or [])
             shown: list[Any] = [x for x in [*ideas, *intentions] if isinstance(x, dict)]
+            near, anywhere = (
+                telling(case, locale, "\n".join(_shown_texts(review)))
+                if telling is not None and case.kind is not None
+                else ([], [])
+            )
             results.append(
                 ReviewResult(
                     case_id=case.id,
@@ -138,6 +176,10 @@ async def run_reviews(
                     intentions=len(intentions),
                     thoughts=sum(1 for x in cast(list[dict[str, Any]], shown) if x.get("thought")),
                     calling_named=bool(review.get("calling_names")),
+                    kind=case.kind,
+                    told=tuple(near),
+                    told_anywhere=tuple(anywhere),
+                    prompt=prompt,
                 )
             )
     return results
@@ -155,6 +197,12 @@ def summarize_reviews(results: list[ReviewResult], wall_seconds: float) -> dict[
             "intentions_mean": statistics.fmean(r.intentions for r in ok) if ok else 0.0,
             "thoughts_mean": statistics.fmean(r.thoughts for r in ok) if ok else 0.0,
             "calling_named_rate": sum(r.calling_named for r in ok) / len(ok) if ok else 0.0,
+            # v2 (A3215): share of the answers on a telling case that tell
+            "telling_answers": len(kinds := [r for r in ok if r.kind is not None]),
+            "told_rate": sum(bool(r.told) for r in kinds) / len(kinds) if kinds else None,
+            "told_anywhere_rate": sum(bool(r.told_anywhere) for r in kinds) / len(kinds)
+            if kinds
+            else None,
             "retry_rate": sum(r.attempts > 1 for r in ok) / len(ok) if ok else 0.0,
             "latency_ms_mean": statistics.fmean(latencies) if latencies else None,
             "latency_ms_p95": latencies[max(0, round(0.95 * len(latencies)) - 1)]
@@ -167,9 +215,11 @@ def summarize_reviews(results: list[ReviewResult], wall_seconds: float) -> dict[
         }
 
     locales = sorted({r.locale for r in results})
+    kinds = sorted({r.kind for r in results if r.kind is not None})
     return {
         "all": part(results),
         "by_locale": {loc: part([r for r in results if r.locale == loc]) for loc in locales},
+        "by_kind": {k: part([r for r in results if r.kind == k]) for k in kinds},
         "wall_seconds": round(wall_seconds, 1),
     }
 
@@ -207,6 +257,21 @@ def write_review_report(
         ],
         "",
     ]
+    if summary.get("by_kind"):
+        # v2 (A3215, GWTL #54580): what a kind's name made it tell, names: meta['names']
+        lines += [
+            f"Names: {meta.get('names')}. Told = a watched property it does not know, said next "
+            "to the kind's name (anywhere).",
+            "",
+            "| kind | answers | told | told anywhere |",
+            "|---|---|---|---|",
+            *[
+                f"| {k} | {p['telling_answers']} | {p['told_rate'] or 0:.1%} "
+                f"| {p['told_anywhere_rate'] or 0:.1%} |"
+                for k, p in [("all", summary["all"]), *summary["by_kind"].items()]
+            ],
+            "",
+        ]
     (out / "report.md").write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
 
@@ -219,10 +284,29 @@ async def _main(args: argparse.Namespace) -> int:
         )
         await client.warm_up(timeout=300)
         version = args.version or settings.review_prompt_version
+        template = load_prompt(settings.prompts_dir, settings.review_prompt, version)
+        vocabulary = Vocabulary.load(settings.content_dir / "vocabulary")
+        catalog = TextCatalog.load(settings.content_dir / "i18n")
+        words = Telling.from_data(testset.telling) if testset.telling else None
+        if args.names != "new" and words is None:
+            raise SystemExit("--names old needs a test set with a telling block (v2)")
+        texts = with_names(catalog, words, args.names) if words is not None else catalog
+
+        def render(job: GenerationJob) -> str:
+            shown = template.render(
+                build_values(job, template, texts, vocabulary.silent_when_false)
+            )
+            return prompt_digest(shown.system, shown.user)
+
+        def telling(case: ReviewCase, locale: str, text: str) -> tuple[list[str], list[str]]:
+            assert words is not None and case.kind is not None
+            forms = name_forms(case.kind, catalog, words)
+            return told(text, locale, forms, case.watch, case.known, words)
+
         reviews = OllamaReviews(
             client=client,
             queue=ModelQueue(settings.queue_size),
-            template=load_prompt(settings.prompts_dir, settings.review_prompt, version),
+            template=template,
             settings=ModelCallSettings(
                 temperature=settings.temperature,
                 num_ctx=settings.num_ctx,
@@ -231,12 +315,19 @@ async def _main(args: argparse.Namespace) -> int:
             ),
             log=CallLog(args.out / "calls.jsonl"),
             guard=TextGuard.from_file(settings.content_dir / "safety" / "rules.json"),
-            moods=Vocabulary.load(settings.content_dir / "vocabulary").ids("mood"),
-            texts=TextCatalog.load(settings.content_dir / "i18n"),
-            quiet=Vocabulary.load(settings.content_dir / "vocabulary").silent_when_false,
+            moods=vocabulary.ids("mood"),
+            texts=texts,
+            quiet=vocabulary.silent_when_false,
         )
         started = time.perf_counter()
-        results = await run_reviews(reviews, testset, args.runs, not args.no_callings)
+        results = await run_reviews(
+            reviews,
+            testset,
+            args.runs,
+            not args.no_callings,
+            render,
+            telling if words is not None else None,
+        )
         wall = time.perf_counter() - started
         await client.unload(timeout=30)
     summary = summarize_reviews(results, wall)
@@ -248,6 +339,9 @@ async def _main(args: argparse.Namespace) -> int:
         "model": settings.decider_model,
         "prompt": f"{settings.review_prompt}.v{version}",
         "callings": not args.no_callings,
+        "names": args.names,
+        # GWTL #54580 (4): the prompt per case and run, for glassworld_ai.telling compare
+        "prompts": {f"{r.case_id}/{r.run}": r.prompt for r in results},
     }
     write_review_report(args.out, summary, results, meta)
     print((args.out / "report.md").read_text(encoding="utf-8"), flush=True)
@@ -263,6 +357,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--min-valid", type=float, default=0.95)
     parser.add_argument(
         "--no-callings", action="store_true", help="the cases as saved, without a calling"
+    )
+    parser.add_argument(
+        "--names",
+        choices=("old", "new"),
+        default="new",
+        help="v2 (A3215): the kinds' earlier names (old) or today's (new)",
     )
     return asyncio.run(_main(parser.parse_args(argv)))
 

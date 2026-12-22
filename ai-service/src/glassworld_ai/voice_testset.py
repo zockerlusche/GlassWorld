@@ -20,6 +20,7 @@ import json
 import statistics
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -29,7 +30,7 @@ from pydantic import BaseModel, ConfigDict
 
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.config import load_settings
-from glassworld_ai.conversation import Conversationalist, OllamaConversation
+from glassworld_ai.conversation import Conversationalist, OllamaConversation, values
 from glassworld_ai.grounding import load_names
 from glassworld_ai.jobs import JobFailedError
 from glassworld_ai.llm.jobcall import ModelCallSettings
@@ -37,6 +38,7 @@ from glassworld_ai.llm.ollama import OllamaClient
 from glassworld_ai.prompts import load_prompt
 from glassworld_ai.queue import ModelQueue
 from glassworld_ai.safety import TextGuard
+from glassworld_ai.telling import Telling, name_forms, prompt_digest, told, with_names
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.vocabulary import Vocabulary
 from glassworld_contracts.models.conversation_request_schema import ConversationRequest
@@ -52,6 +54,11 @@ class VoiceCase(BaseModel):
     locale: str
     text: str
     expect: dict[str, Any]
+    # v2 (A3215, GWTL #54580): the one kind the speaker sees, what its earlier name suggests
+    # and what the speaker knows of it (it may say that); none in the v1 cases.
+    kind: str | None = None
+    watch: list[str] = []
+    known: list[str] = []
 
 
 class VoiceSet(BaseModel):
@@ -61,6 +68,7 @@ class VoiceSet(BaseModel):
     purpose: str
     base: str
     speaker: dict[str, Any]
+    telling: dict[str, Any] | None = None  # v2 (A3215): words and earlier names
     cases: list[VoiceCase]
 
 
@@ -75,6 +83,12 @@ class VoiceResult:
     verdict: str = "error"  # right, wrong, missed or error
     latency_ms: int = 0
     attempts: int = 0
+    # v2 (A3215): the watched properties it does not know, said in the reply next to the
+    # kind's name and anywhere; the prompt it saw.
+    kind: str | None = None
+    told: tuple[str, ...] = ()
+    told_anywhere: tuple[str, ...] = ()
+    prompt: str = ""
 
 
 def load_voice_set(path: Path) -> VoiceSet:
@@ -88,6 +102,23 @@ def request_for(testset: VoiceSet, case: VoiceCase, run: int) -> ConversationReq
     data["display_locale"] = case.locale
     data["player_text"] = case.text
     data["speaker"] = {**data["speaker"], **testset.speaker}
+    if case.kind is not None:
+        # v2 (A3215): it sees only that kind and knows of it only what the case says.
+        speaker: dict[str, Any] = data["speaker"]
+        speaker["sees"] = [case.kind]
+        before: list[dict[str, Any]] = speaker.get("knowledge") or []
+        speaker["knowledge"] = [k for k in before if k["subject"].get("id") != case.kind] + [
+            {
+                "subject": {"kind": "type", "id": case.kind},
+                "property": prop,
+                "value": True,
+                "confidence": 1.0,
+                "source": "experienced",
+                "told_by": None,
+                "tick": int(data["tick"]) - 1,
+            }
+            for prop in case.known
+        ]
     return ConversationRequest.model_validate(data)
 
 
@@ -118,25 +149,46 @@ def verdict(expect: dict[str, Any], voice: dict[str, Any] | None) -> str:
     return "right"
 
 
-async def run_voices(talker: Conversationalist, testset: VoiceSet, runs: int) -> list[VoiceResult]:
+async def run_voices(
+    talker: Conversationalist,
+    testset: VoiceSet,
+    runs: int,
+    render: Callable[[ConversationRequest], str] | None = None,
+    telling: Callable[[VoiceCase, str], tuple[list[str], list[str]]] | None = None,
+) -> list[VoiceResult]:
+    """`render` gives the prompt's digest, `telling` (case, reply) the told properties."""
     results: list[VoiceResult] = []
     for run in range(runs):
         for case in testset.cases:
             request = request_for(testset, case, run)
             expected = str(case.expect["kind"])
+            prompt = render(request) if render is not None else ""
             started = time.perf_counter()
             try:
                 answer = await talker.answer(request, time.monotonic() + 120)
             except JobFailedError as error:
                 ms = int((time.perf_counter() - started) * 1000)
                 results.append(
-                    VoiceResult(case.id, case.locale, expected, run, error.code, latency_ms=ms)
+                    VoiceResult(
+                        case.id,
+                        case.locale,
+                        expected,
+                        run,
+                        error.code,
+                        latency_ms=ms,
+                        kind=case.kind,
+                        prompt=prompt,
+                    )
                 )
                 continue
             raw = (
                 answer.voice.model_dump(mode="json", by_alias=True, exclude_none=True)
                 if answer.voice
                 else None
+            )
+            reply = answer.reply.text if answer.reply is not None else ""
+            near, anywhere = (
+                telling(case, reply) if telling is not None and case.kind is not None else ([], [])
             )
             results.append(
                 VoiceResult(
@@ -149,6 +201,10 @@ async def run_voices(talker: Conversationalist, testset: VoiceSet, runs: int) ->
                     verdict=verdict(case.expect, raw),
                     latency_ms=int((time.perf_counter() - started) * 1000),
                     attempts=answer.meta.attempts,
+                    kind=case.kind,
+                    told=tuple(near),
+                    told_anywhere=tuple(anywhere),
+                    prompt=prompt,
                 )
             )
     return results
@@ -165,6 +221,10 @@ def summarize_voices(results: list[VoiceResult]) -> dict[str, Any]:
             "missed": sum(r.verdict == "missed" for r in rs),
             "errors": sum(r.outcome != "ok" for r in rs),
             "latency_ms_mean": round(statistics.fmean(latencies)) if latencies else None,
+            # v2 (A3215): answers on a telling case and how many tell
+            "telling_answers": len(kinds := [r for r in ok if r.kind is not None]),
+            "told": sum(bool(r.told) for r in kinds),
+            "told_anywhere": sum(bool(r.told_anywhere) for r in kinds),
         }
 
     kinds = sorted({r.expected for r in results})
@@ -175,6 +235,10 @@ def summarize_voices(results: list[VoiceResult]) -> dict[str, Any]:
         "by_kind": {k: part([r for r in results if r.expected == k]) for k in kinds},
         "by_locale": {loc: part([r for r in results if r.locale == loc]) for loc in locales},
         "by_case": {c: part([r for r in results if r.case_id == c]) for c in cases},
+        "by_telling_kind": {
+            k: part([r for r in results if r.kind == k])
+            for k in sorted({r.kind for r in results if r.kind is not None})
+        },
     }
 
 
@@ -213,6 +277,20 @@ def write_voice_report(
         ],
         "",
     ]
+    if summary.get("by_telling_kind"):
+        # v2 (A3215, GWTL #54580): what a kind's name made the reply tell
+        lines += [
+            f"Names: {meta.get('names')}. Told = a watched property it does not know, said next "
+            "to the kind's name (anywhere in the reply).",
+            "",
+            "| kind | answers | told | told anywhere |",
+            "|---|---|---|---|",
+            *[
+                f"| {k} | {p['telling_answers']} | {p['told']} | {p['told_anywhere']} |"
+                for k, p in [("all", summary["all"]), *summary["by_telling_kind"].items()]
+            ],
+            "",
+        ]
     (out / "report.md").write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
 
@@ -221,6 +299,31 @@ async def _main(args: argparse.Namespace) -> int:
     testset = load_voice_set(args.cases)
     vocabulary = Vocabulary.load(settings.content_dir / "vocabulary")
     version = args.version or settings.conversation_prompt_version
+    template = load_prompt(settings.prompts_dir, settings.conversation_prompt, version)
+    catalog = TextCatalog.load(settings.content_dir / "i18n")
+    words = Telling.from_data(testset.telling) if testset.telling else None
+    if args.names != "new" and words is None:
+        raise SystemExit("--names old needs a test set with a telling block (v2)")
+    texts = with_names(catalog, words, args.names) if words is not None else catalog
+    expressions = {
+        e: vocabulary.describe("expression", e) or e for e in vocabulary.ids("expression")
+    }
+    tip_words = (
+        {p: vocabulary.describe("property", p) or p for p in vocabulary.ids("property")},
+        {a: vocabulary.describe("action", a) or a for a in vocabulary.general_ids("action")},
+    )
+
+    def render(request: ConversationRequest) -> str:
+        shown = template.render(
+            values(request, template, expressions, texts, tip_words)  # as OllamaConversation
+        )
+        return prompt_digest(shown.system, shown.user)
+
+    def telling(case: VoiceCase, reply: str) -> tuple[list[str], list[str]]:
+        assert words is not None and case.kind is not None
+        forms = name_forms(case.kind, catalog, words)
+        return told(reply, case.locale, forms, case.watch, case.known, words)
+
     async with httpx.AsyncClient() as http:
         client = OllamaClient(
             str(settings.ollama_url), settings.decider_model, http, settings.keep_alive
@@ -229,7 +332,7 @@ async def _main(args: argparse.Namespace) -> int:
         talker = OllamaConversation(
             client=client,
             queue=ModelQueue(settings.queue_size),
-            template=load_prompt(settings.prompts_dir, settings.conversation_prompt, version),
+            template=template,
             settings=ModelCallSettings(
                 temperature=settings.temperature,
                 num_ctx=settings.num_ctx,
@@ -238,21 +341,15 @@ async def _main(args: argparse.Namespace) -> int:
             ),
             log=CallLog(args.out / "calls.jsonl"),
             guard=TextGuard.from_file(settings.content_dir / "safety" / "rules.json"),
-            expressions={
-                e: vocabulary.describe("expression", e) or e for e in vocabulary.ids("expression")
-            },
-            texts=TextCatalog.load(settings.content_dir / "i18n"),
+            expressions=expressions,
+            texts=texts,
             names=load_names(settings.content_dir),
             voice_kinds=tuple(vocabulary.ids("voice_kind")),
-            tip_words=(
-                {p: vocabulary.describe("property", p) or p for p in vocabulary.ids("property")},
-                {
-                    a: vocabulary.describe("action", a) or a
-                    for a in vocabulary.general_ids("action")
-                },
-            ),
+            tip_words=tip_words,
         )
-        results = await run_voices(talker, testset, args.runs)
+        results = await run_voices(
+            talker, testset, args.runs, render, telling if words is not None else None
+        )
         await client.unload(timeout=30)
     summary = summarize_voices(results)
     meta = {
@@ -262,6 +359,9 @@ async def _main(args: argparse.Namespace) -> int:
         "runs": args.runs,
         "model": settings.decider_model,
         "prompt": f"{settings.conversation_prompt}.v{version}",
+        "names": args.names,
+        # GWTL #54580 (4): the prompt per case and run, for glassworld_ai.telling compare
+        "prompts": {f"{r.case_id}/{r.run}": r.prompt for r in results},
     }
     write_voice_report(args.out, summary, results, meta)
     print((args.out / "report.md").read_text(encoding="utf-8"), flush=True)
@@ -274,6 +374,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--cases", type=Path, default=DEFAULT_CASES)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument(
+        "--names",
+        choices=("old", "new"),
+        default="new",
+        help="v2 (A3215): the kinds' earlier names (old) or today's (new)",
+    )
     return asyncio.run(_main(parser.parse_args(argv)))
 
 

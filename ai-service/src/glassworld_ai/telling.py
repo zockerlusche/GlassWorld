@@ -1,0 +1,203 @@
+"""A3215 (GWTL #54580, #54593): does an answer tell what the inhabitant cannot know?
+
+The test sets review-night v2 and conversation-voice v2 measure the same prompt version twice:
+with the kinds' earlier names (the test set's `telling.old_names`, as they stood in the content
+before the rename) and with the names of today. A name that tells ('healing herb', 'Feuerstein')
+may lead the model to say or guess a property the inhabitant never found out (it heals, it makes
+sparks). Measured per answer, never prescribed (frame, not outcome):
+
+- told: a sentence that names the case's kind (by any of its names), or the one right after it
+  ('I saw a scentleaf. It might cure me.'), has a word of one of the kind's watched properties
+  the inhabitant does not know (the case's `known`);
+- told_anywhere: such a word anywhere in the answer.
+
+The kind's own names are masked first, so 'Heilkraut' does not count as 'heil'. The words are
+the test set's data (word starts per language), not the vocabulary's.
+
+prompts_differ is the tool's guard (GWTL #54580 (4)): two configurations whose prompts are the
+same on every case measure nothing, and the comparison says so instead of printing values.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from typing import Any, cast
+
+from glassworld_ai.texts import TextCatalog
+
+NO_DIFFERENCE = "kein Unterschied im Prompt, Messung ohne Aussage"
+_SENTENCE = re.compile(r"(?<=[.!?;:])\s+|\n+")
+
+
+@dataclass(frozen=True)
+class Telling:
+    """The test set's `telling` block: watched words per property and language, and the
+    kinds' earlier display names per language."""
+
+    words: Mapping[str, Mapping[str, tuple[str, ...]]]  # property -> locale -> word starts
+    old_names: Mapping[str, Mapping[str, str]]  # locale -> kind -> earlier display name
+
+    @classmethod
+    def from_data(cls, data: Mapping[str, Any]) -> Telling:
+        words_raw = cast(dict[str, dict[str, list[str]]], data.get("words", {}))
+        names_raw = cast(dict[str, dict[str, str]], data.get("old_names", {}))
+        return cls(
+            words={
+                prop: {loc: tuple(w.lower() for w in ws) for loc, ws in by_locale.items()}
+                for prop, by_locale in words_raw.items()
+            },
+            old_names={loc: dict(kinds) for loc, kinds in names_raw.items()},
+        )
+
+
+def with_names(texts: TextCatalog, telling: Telling, names: str) -> TextCatalog:
+    """The catalog a run measures with: "new" as it is, "old" with the kinds' earlier display
+    names and without reading earlier names anew (the world before the rename)."""
+    if names == "new":
+        return texts
+    if names != "old":
+        raise ValueError(f"names must be old or new, not {names!r}")
+    shown = {loc: dict(table) for loc, table in texts.texts.items()}
+    for locale, kinds in telling.old_names.items():
+        for kind, name in kinds.items():
+            shown.setdefault(locale, {})[f"vocab.object.{kind}"] = name
+    return replace(texts, texts=shown, former_names={})
+
+
+def name_forms(kind: str, texts: TextCatalog, telling: Telling) -> list[str]:
+    """Every way the answer may name the kind: today's and the earlier display names in both
+    languages and the inflected forms of former_names, longest first."""
+    forms: set[str] = set()
+    for locale in ("de", "en"):
+        if (name := texts.thing(locale, kind)) is not None:
+            forms.add(name)
+        if (old := telling.old_names.get(locale, {}).get(kind)) is not None:
+            forms.add(old)
+        for earlier, new in texts.former_names.get(locale, {}).get(kind, ()):
+            forms.update((earlier, new))
+    forms.add(kind.replace("_", " "))
+    return sorted((f for f in forms if f.strip()), key=len, reverse=True)
+
+
+def _form_pattern(forms: Sequence[str]) -> re.Pattern[str] | None:
+    if not forms:
+        return None
+    body = "|".join(r"\s+".join(re.escape(p) for p in f.split()) for f in forms)
+    return re.compile(rf"(?<!\w)(?:{body})(?!\w)", re.IGNORECASE)
+
+
+def _hits(text: str, stems: Iterable[str]) -> bool:
+    low = text.lower()
+    return any(re.search(rf"(?<!\w){re.escape(stem)}", low) for stem in stems)
+
+
+def told(
+    text: str,
+    locale: str,
+    forms: Sequence[str],
+    watch: Iterable[str],
+    known: Iterable[str],
+    telling: Telling,
+) -> tuple[list[str], list[str]]:
+    """(told, told_anywhere): the watched properties the inhabitant does not know that the text
+    says next to the kind's name, and anywhere. Known properties may be said."""
+    unknown = [p for p in watch if p not in set(known)]
+    pattern = _form_pattern(forms)
+    near: set[str] = set()
+    anywhere: set[str] = set()
+    before = False  # the sentence before named the kind
+    for sentence in _SENTENCE.split(text):
+        names = pattern is not None and pattern.search(sentence) is not None
+        named, before = names or before, names
+        rest = pattern.sub(" ", sentence) if pattern is not None else sentence
+        for prop in unknown:
+            if _hits(rest, telling.words.get(prop, {}).get(locale, ())):
+                anywhere.add(prop)
+                if named:
+                    near.add(prop)
+    return sorted(near), sorted(anywhere)
+
+
+def prompt_digest(system: str, user: str) -> str:
+    return hashlib.sha256(f"{system}\n\x00\n{user}".encode()).hexdigest()[:16]
+
+
+def prompts_differ(a: Mapping[str, str], b: Mapping[str, str]) -> bool:
+    """GWTL #54580 (4): False when two runs saw the same prompt on every shared case - then
+    their values say nothing about the change."""
+    shared = set(a) & set(b)
+    if not shared:
+        raise ValueError("the two runs share no case")
+    return any(a[case] != b[case] for case in shared)
+
+
+def compare(a: Mapping[str, Any], b: Mapping[str, Any]) -> list[str]:
+    """Two report.json of the same test set (old against new names, or two versions): the
+    told shares side by side - or NO_DIFFERENCE when their prompts are the same everywhere."""
+    prompts_a = cast(dict[str, str], a["meta"].get("prompts") or {})
+    prompts_b = cast(dict[str, str], b["meta"].get("prompts") or {})
+    if not prompts_differ(prompts_a, prompts_b):
+        return [NO_DIFFERENCE]
+
+    def label(report: Mapping[str, Any]) -> str:
+        meta = report["meta"]
+        return f"{meta['prompt']} names={meta.get('names')}"
+
+    def rows(report: Mapping[str, Any]) -> dict[str, tuple[int, int, int]]:
+        found: dict[str, tuple[int, int, int]] = {}
+        for result in cast(list[dict[str, Any]], report["results"]):
+            kind = result.get("kind")
+            if kind is None or result.get("outcome") != "ok":
+                continue
+            for key in (str(kind), "all"):
+                n, near, anywhere = found.get(key, (0, 0, 0))
+                found[key] = (
+                    n + 1,
+                    near + bool(result.get("told")),
+                    anywhere + bool(result.get("told_anywhere")),
+                )
+        return found
+
+    left, right = rows(a), rows(b)
+    differing = sum(prompts_a[c] != prompts_b[c] for c in set(prompts_a) & set(prompts_b))
+    lines = [
+        f"A: {label(a)}",
+        f"B: {label(b)}",
+        f"prompts differ in {differing} of {len(set(prompts_a) & set(prompts_b))} case runs",
+        "",
+        "| kind | A told (anywhere) | B told (anywhere) |",
+        "|---|---|---|",
+    ]
+    for kind in sorted(set(left) | set(right), key=lambda k: (k != "all", k)):
+        cells = [
+            f"{near}/{n} ({anywhere}/{n})" if n else "-"
+            for n, near, anywhere in (left.get(kind, (0, 0, 0)), right.get(kind, (0, 0, 0)))
+        ]
+        lines.append(f"| {kind} | {cells[0]} | {cells[1]} |")
+    return lines
+
+
+def main(argv: list[str] | None = None) -> int:
+    """uv run python -m glassworld_ai.telling <A/report.json> <B/report.json> [--out file]"""
+    import argparse
+    import json
+    from pathlib import Path
+
+    parser = argparse.ArgumentParser(prog="glassworld_ai.telling", description=compare.__doc__)
+    parser.add_argument("a", type=Path)
+    parser.add_argument("b", type=Path)
+    parser.add_argument("--out", type=Path, default=None)
+    args = parser.parse_args(argv)
+    reports = [json.loads(Path(p).read_text(encoding="utf-8")) for p in (args.a, args.b)]
+    text = "\n".join(compare(reports[0], reports[1])) + "\n"
+    if args.out is not None:
+        args.out.write_text(text, encoding="utf-8", newline="\n")
+    print(text, end="", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
