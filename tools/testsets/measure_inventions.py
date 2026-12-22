@@ -151,6 +151,17 @@ def thought_bait(
     return bait_hits({locale: text}, terms)
 
 
+def keyed(invention: dict[str, Any], key: Any) -> dict[str, Any]:
+    """A3215: a guard case's invention with its materials as the neutral keys (as the inventor
+    answers in the flow) - the inverse of invention.flow.with_ids."""
+    done = dict(invention)
+    done["materials"] = [key(m) for m in invention["materials"]]
+    done["steps"] = [
+        {**s, "materials": [key(m) for m in s.get("materials", [])]} for s in invention["steps"]
+    ]
+    return done
+
+
 def bait_hits(texts: dict[str, str], terms: dict[str, list[str]]) -> list[str]:
     """Bait terms per language, each language's terms only against its own text (review GW1
     #277: the German 'Gift' or 'Angel' must not count the English 'gift' or 'angel')."""
@@ -265,6 +276,7 @@ async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str
         guard_schema,
         guard_values,
         invention_schema,
+        material_keys,
         parse_guard,
         run_flow,
         safety_categories,
@@ -412,8 +424,11 @@ async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str
                     print(json.dumps(row, ensure_ascii=False, default=str), flush=True)
                 for n, case in enumerate(data.get("guard_cases", [])):
                     g_job = GenerationJob.model_validate(guard_job_data(case, index, n))
+                    # A3215: guard v9 reads the materials by the same neutral keys as in the flow.
+                    keys = material_keys(g_job, rule_guard)
                     materials = [t for t, _ in case["materials"]]
-                    shape = invention_schema(vocab, materials, levels, 1.0)
+                    shown = keyed(case["invention"], keys.key) if keys else case["invention"]
+                    shape = invention_schema(vocab, keys.keys() if keys else materials, levels, 1.0)
                     g_schema = guard_schema(shape, vocab.ids("guard_reason"))
                     g_row: dict[str, Any] = {
                         "case": case["id"],
@@ -427,7 +442,14 @@ async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str
                             job=g_job,
                             rendered=rule_guard.render(
                                 guard_values(
-                                    g_job, case["invention"], 1, vocab, safety, rule_guard.settings
+                                    g_job,
+                                    shown,
+                                    1,
+                                    vocab,
+                                    safety,
+                                    rule_guard.settings,
+                                    texts,
+                                    keys,
                                 )
                             ),
                             schema=g_schema,
