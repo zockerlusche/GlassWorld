@@ -58,6 +58,12 @@ CASES_2: list[tuple[str, str, tuple[str, str], list[str], float, str, str]] = [
     # control: 'spring water' keeps its English name, so this case renders the same in both
     ("knows_spring_asks_water", "is_dangerous", ("type", "sea_water"), ["water"], 0.6, "de", ""),
     ("knows_nettle_asks_reed", "what_can_i_do", ("type", "reed"), ["fibrous"], 0.7, "en", ""),
+    # GWTL #54580 (5), #54570: it asks about the grey nodule stone itself, hungry, knowing only
+    # that it is hard. A control: the thing asked about is 'this thing' in every version, so
+    # neither 'Feuerstein' nor 'Knollenstein' may reach the prompt (old and new render alike);
+    # the name shows only as a known other thing (knows_flint_asks_stone).
+    ("knows_knollenstein_asks_it", "can_i_eat", ("type", "flint"), ["stone", "hard"], 0.2, "de",
+     ""),
 ]  # fmt: skip
 # subject id, property, value, confidence, source - what the inhabitant believes in set 2
 KNOWLEDGE_2: dict[str, list[tuple[str, str, bool, float, str]]] = {
@@ -68,6 +74,7 @@ KNOWLEDGE_2: dict[str, list[tuple[str, str, bool, float, str]]] = {
     "knows_grain_asks_grass": [("wild_grain", "edible", True, 0.9, "experienced")],
     "knows_spring_asks_water": [("spring_water", "drinkable", True, 1.0, "experienced")],
     "knows_nettle_asks_reed": [("nettle", "fibrous", True, 0.8, "experienced")],
+    "knows_knollenstein_asks_it": [("flint", "hard", True, 0.9, "experienced")],
 }  # fmt: skip
 SETS = {1: CASES, 2: CASES + CASES_2}
 
@@ -147,7 +154,9 @@ def summarize(rows: list[dict[str, Any]], cap: float) -> tuple[bool, list[str]]:
     return len(ok) == len(rows) and not person, lines
 
 
-async def run(out: Path, runs: int, night: bool = False, cases: int = 1) -> list[dict[str, Any]]:
+async def run(
+    out: Path, runs: int, night: bool = False, cases: int = 1, names: str = "new"
+) -> list[dict[str, Any]]:
     import httpx  # the service is imported only for a real run, so the tests need no settings
 
     from glassworld_ai.calllog import CallLog
@@ -156,13 +165,21 @@ async def run(out: Path, runs: int, night: bool = False, cases: int = 1) -> list
     from glassworld_ai.llm.jobcall import ModelCallSettings
     from glassworld_ai.llm.ollama import OllamaClient
     from glassworld_ai.prompts import load_prompt
+    from glassworld_ai.questions.context import build_values
     from glassworld_ai.questions.handlers import OllamaQuestions
     from glassworld_ai.queue import ModelQueue
+    from glassworld_ai.telling import load_telling, prompt_digest, with_names
     from glassworld_ai.texts import TextCatalog
     from glassworld_ai.vocabulary import Vocabulary
     from glassworld_contracts import GenerationJob
 
     settings = load_settings()
+    # A3215 (GWTL #54580 (5)): the kinds' earlier names (old) or today's (new)
+    texts = with_names(TextCatalog.load(settings.content_dir / "i18n"), load_telling(), names)
+    template = load_prompt(
+        settings.prompts_dir, settings.question_prompt, settings.question_prompt_version
+    )
+    vocab = Vocabulary.load(settings.content_dir / "vocabulary")
     rows: list[dict[str, Any]] = []
     async with httpx.AsyncClient() as http:
         client = OllamaClient(
@@ -173,10 +190,8 @@ async def run(out: Path, runs: int, night: bool = False, cases: int = 1) -> list
             ask = OllamaQuestions(
                 client=client,
                 queue=ModelQueue(settings.queue_size),
-                template=load_prompt(
-                    settings.prompts_dir, settings.question_prompt, settings.question_prompt_version
-                ),
-                vocab=Vocabulary.load(settings.content_dir / "vocabulary"),
+                template=template,
+                vocab=vocab,
                 settings=ModelCallSettings(
                     temperature=settings.temperature,
                     num_ctx=settings.num_ctx,
@@ -185,7 +200,7 @@ async def run(out: Path, runs: int, night: bool = False, cases: int = 1) -> list
                 ),
                 log=CallLog(out / "questions.jsonl"),
                 is_night=lambda: night,  # v5 (B2652): asked in the computing night
-                texts=TextCatalog.load(settings.content_dir / "i18n"),  # A3215: display names
+                texts=texts,  # A3215: display names
             )
             for index in range(runs):
                 for case in SETS[cases]:
@@ -196,8 +211,11 @@ async def run(out: Path, runs: int, night: bool = False, cases: int = 1) -> list
                         "person": case[2][0] == "inhabitant",
                         "notices": case[3],
                     }
+                    job = GenerationJob.model_validate(job_data(case, index))
+                    shown = template.render(build_values(job, template, vocab, night, texts))
+                    row["prompt"] = prompt_digest(shown.system, shown.user)  # GWTL #54580 (4)
                     try:
-                        outcome = await ask(GenerationJob.model_validate(job_data(case, index)))
+                        outcome = await ask(job)
                         result = outcome.result["question"]
                         row |= {"ok": True, "attempts": outcome.attempts, **result}  # type: ignore[dict-item]
                     except JobFailedError as error:
@@ -223,6 +241,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--set", type=int, choices=sorted(SETS), default=1, help="case set (2: A3215 kinds)"
     )
+    parser.add_argument(
+        "--names", choices=("old", "new"), default="new", help="A3215: earlier or today's names"
+    )
     options = parser.parse_args(argv)
     out = options.out.resolve()
     problem = guard(out, options.gpu_queue)
@@ -233,9 +254,14 @@ def main(argv: list[str] | None = None) -> int:
         out.rename(archive_name(out))  # rule PR4: an earlier run is kept, never overwritten
     out.mkdir(parents=True)
     (out / MARKER).write_text("made by tools/testsets/measure_questions.py", encoding="utf-8")
-    rows = asyncio.run(run(out, options.runs, options.night, options.set))
+    rows = asyncio.run(run(out, options.runs, options.night, options.set, options.names))
     (out / "questions.json").write_text(
         json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    # GWTL #54580 (4): python -m glassworld_ai.telling A/prompts.json B/prompts.json
+    (out / "prompts.json").write_text(
+        json.dumps({f"{r['case']}/{r['run']}": r["prompt"] for r in rows}, indent=1),
+        encoding="utf-8",
     )
     knowledge = json.loads((ROOT / "content/knowledge/settings.json").read_text("utf-8"))
     passed, lines = summarize(rows, float(knowledge["guessed_cap"]))

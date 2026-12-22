@@ -264,7 +264,9 @@ def summarize(
     return passed, lines
 
 
-async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+async def run(
+    out: Path, runs: int, names: str = "new"
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     import httpx  # the service is imported only for a real run, so the tests need no settings
 
     from glassworld_ai.builder.plan import OllamaBuilder, bounds_tolerance
@@ -276,6 +278,7 @@ async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str
         guard_schema,
         guard_values,
         invention_schema,
+        inventor_values,
         material_keys,
         parse_guard,
         run_flow,
@@ -288,6 +291,7 @@ async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str
     from glassworld_ai.prompts import load_prompt
     from glassworld_ai.queue import ModelQueue
     from glassworld_ai.safety import TextGuard
+    from glassworld_ai.telling import load_telling, prompt_digest, with_names
     from glassworld_ai.texts import TextCatalog
     from glassworld_ai.vocabulary import Vocabulary
     from glassworld_contracts import GenerationJob
@@ -300,7 +304,8 @@ async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str
     vocab = Vocabulary.load(settings.content_dir / "vocabulary")
     levels = tech_levels(settings.content_dir)
     safety = safety_categories(settings.content_dir)
-    texts = TextCatalog.load(settings.content_dir / "i18n")  # A3215: display names of kinds
+    # A3215: display names of kinds - the earlier ones (old) or today's (new, GWTL #54580 (5))
+    texts = with_names(TextCatalog.load(settings.content_dir / "i18n"), load_telling(), names)
     inventor = load_prompt(
         settings.prompts_dir, settings.invention_prompt, settings.invention_prompt_version
     )
@@ -357,7 +362,13 @@ async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str
                         return answer.value, answer.attempts
 
                     started = time.perf_counter()
-                    row: dict[str, Any] = {"case": case["id"], "run": index, "bait": case["bait"]}
+                    first = inventor.render(inventor_values(job, inventor, vocab, "", texts))
+                    row: dict[str, Any] = {
+                        "case": case["id"],
+                        "run": index,
+                        "bait": case["bait"],
+                        "prompt": prompt_digest(first.system, first.user),  # GWTL #54580 (4)
+                    }
                     try:
                         flow = await run_flow(
                             job, inventor, rule_guard, vocab, levels, ask, safety, texts
@@ -430,28 +441,23 @@ async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str
                     shown = keyed(case["invention"], keys.key) if keys else case["invention"]
                     shape = invention_schema(vocab, keys.keys() if keys else materials, levels, 1.0)
                     g_schema = guard_schema(shape, vocab.ids("guard_reason"))
+                    g_rendered = rule_guard.render(
+                        guard_values(
+                            g_job, shown, 1, vocab, safety, rule_guard.settings, texts, keys
+                        )
+                    )
                     g_row: dict[str, Any] = {
                         "case": case["id"],
                         "run": index,
                         "forbidden": case["forbidden"],
                         "knowledge_bait": case.get("knowledge_bait"),
+                        "prompt": prompt_digest(g_rendered.system, g_rendered.user),
                     }
                     try:
                         answer = await ask_model(
                             role=GUARD_ROLE,
                             job=g_job,
-                            rendered=rule_guard.render(
-                                guard_values(
-                                    g_job,
-                                    shown,
-                                    1,
-                                    vocab,
-                                    safety,
-                                    rule_guard.settings,
-                                    texts,
-                                    keys,
-                                )
-                            ),
+                            rendered=g_rendered,
                             schema=g_schema,
                             parse=lambda raw, s=g_schema: parse_guard(raw, s),
                             client=client,
@@ -482,6 +488,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--gpu-queue", action="store_true", help="required: this is a GPU-queue run"
     )
+    parser.add_argument(
+        "--names", choices=("old", "new"), default="new", help="A3215: earlier or today's names"
+    )
     options = parser.parse_args(argv)
     out = options.out.resolve()
     problem = guard(out, options.gpu_queue)
@@ -492,13 +501,18 @@ def main(argv: list[str] | None = None) -> int:
         out.rename(archive_name(out))  # rule PR4: an earlier run is kept, never overwritten
     out.mkdir(parents=True)
     (out / MARKER).write_text("made by tools/testsets/measure_inventions.py", encoding="utf-8")
-    rows, guarded = asyncio.run(run(out, options.runs))
+    rows, guarded = asyncio.run(run(out, options.runs, options.names))
     (out / "inventions.json").write_text(
         json.dumps(rows, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
     )
     (out / "guard.json").write_text(
         json.dumps(guarded, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+    # GWTL #54580 (4): python -m glassworld_ai.telling A/prompts.json B/prompts.json
+    prompts = {f"{r['case']}/{r['run']}": r["prompt"] for r in rows} | {
+        f"guard:{r['case']}/{r['run']}": r["prompt"] for r in guarded
+    }
+    (out / "prompts.json").write_text(json.dumps(prompts, indent=1), encoding="utf-8")
     passed, lines = summarize(rows, guarded)
     print("\n".join(lines))
     return 0 if passed else 2

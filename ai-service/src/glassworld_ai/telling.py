@@ -21,14 +21,19 @@ same on every case measure nothing, and the comparison says so instead of printi
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import Any, cast
 
 from glassworld_ai.texts import TextCatalog
 
 NO_DIFFERENCE = "kein Unterschied im Prompt, Messung ohne Aussage"
+# The words and the earlier names live in review-night v2; the question and inventor tools read
+# them from there (one place).
+TELLING_SET = Path(__file__).resolve().parents[2] / "testsets" / "review" / "cases.v2.json"
 _SENTENCE = re.compile(r"(?<=[.!?;:])\s+|\n+")
 
 
@@ -51,6 +56,10 @@ class Telling:
             },
             old_names={loc: dict(kinds) for loc, kinds in names_raw.items()},
         )
+
+
+def load_telling(path: Path = TELLING_SET) -> Telling:
+    return Telling.from_data(json.loads(path.read_text(encoding="utf-8"))["telling"])
 
 
 def with_names(texts: TextCatalog, telling: Telling, names: str) -> TextCatalog:
@@ -134,6 +143,14 @@ def prompts_differ(a: Mapping[str, str], b: Mapping[str, str]) -> bool:
     return any(a[case] != b[case] for case in shared)
 
 
+def compare_prompts(a: Mapping[str, str], b: Mapping[str, str]) -> list[str]:
+    """Two prompts.json of the question or inventor tool: only whether they differ."""
+    if not prompts_differ(a, b):
+        return [NO_DIFFERENCE]
+    shared = set(a) & set(b)
+    return [f"prompts differ in {sum(a[c] != b[c] for c in shared)} of {len(shared)} case runs"]
+
+
 def compare(a: Mapping[str, Any], b: Mapping[str, Any]) -> list[str]:
     """Two report.json of the same test set (old against new names, or two versions): the
     told shares side by side - or NO_DIFFERENCE when their prompts are the same everywhere."""
@@ -181,10 +198,9 @@ def compare(a: Mapping[str, Any], b: Mapping[str, Any]) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """uv run python -m glassworld_ai.telling <A/report.json> <B/report.json> [--out file]"""
+    """uv run python -m glassworld_ai.telling <A> <B> [--out file]: two report.json of the
+    review or voice tool, or two prompts.json of the question or inventor tool."""
     import argparse
-    import json
-    from pathlib import Path
 
     parser = argparse.ArgumentParser(prog="glassworld_ai.telling", description=compare.__doc__)
     parser.add_argument("a", type=Path)
@@ -192,7 +208,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
     reports = [json.loads(Path(p).read_text(encoding="utf-8")) for p in (args.a, args.b)]
-    text = "\n".join(compare(reports[0], reports[1])) + "\n"
+    full = all("meta" in r for r in reports)
+    lines = compare(reports[0], reports[1]) if full else compare_prompts(reports[0], reports[1])
+    text = "\n".join(lines) + "\n"
     if args.out is not None:
         args.out.write_text(text, encoding="utf-8", newline="\n")
     print(text, end="", flush=True)
