@@ -523,11 +523,13 @@ def checked_voice(
     names: dict[str, str],
     guard: TextGuard,
     sent: tuple[str, ...] = ("praise",),
+    texts: TextCatalog | None = None,
 ) -> dict[str, Any] | None:
     """A1538 (D891 v2): the model only says what the voice's text IS; the service passes it on
     only when the inhabitant understood (reply or gesture) and, for naming, the thing is one it
     sees, the word stands in the player's text (1-3 words) and passes the content guard. The
-    core checks again and decides the effect from its data (PR2)."""
+    core checks again and decides the effect from its data (PR2). `texts`: for the earlier
+    names of renamed kinds (A3215), which the voice may still use."""
     raw: object = data.get("voice")
     if not isinstance(raw, dict) or data.get("outcome") not in VOICE_UNDERSTOOD:
         return None
@@ -538,7 +540,7 @@ def checked_voice(
     if kind == "praise":
         return {"kind": "praise", "naming": None}
     if kind in ("tip", "idea"):
-        return _tip(voice, kind, names, request)
+        return _tip(voice, kind, names, request, texts)
     word = voice.get("word")
     if not isinstance(word, str):
         return None
@@ -562,26 +564,45 @@ def checked_voice(
     return {"kind": "naming", "naming": {"type": type_id, "word": word}}
 
 
-def _spoken_of(name: str, request: ConversationRequest) -> bool:
+def _spoken_of(name: str, request: ConversationRequest, former: str = "") -> bool:
     """A1805 (L8757): the voice speaks of this thing - it points at it, or a word of its name stands
     in the voice's text (the same stem: 'Beeren' names 'Rote Beere', 'Feuer' does not name
-    'Feuerstein')."""
+    'Feuerstein'). A3215 (GWTL #54735 = A): `former` is the earlier base form of a renamed kind
+    in the player's language ('Feuerstein' for 'grauer Knollenstein'); the same rule holds for its
+    words. Only recognised: the player's words are not renamed and nothing is learned from it."""
     said = {stem(w) for w in _WORDS.findall(request.player_text)}
-    return any(stem(w) in said for w in _WORDS.findall(name))
+    return any(stem(w) in said for w in _WORDS.findall(f"{name} {former}"))
+
+
+def former_base(texts: TextCatalog | None, locale: str, type_id: str) -> str:
+    """A3215 (GWTL #54735): the earlier base form of a renamed kind in one language - only the
+    first pair's left side (the other pairs hold articles: 'an ore chunk'); '' if never renamed."""
+    if texts is None:
+        return ""
+    pairs = texts.former_names.get(locale, {}).get(type_id, ())
+    return pairs[0][0] if pairs else ""
 
 
 def _tip(
-    voice: dict[str, Any], kind: str, names: dict[str, str], request: ConversationRequest
+    voice: dict[str, Any],
+    kind: str,
+    names: dict[str, str],
+    request: ConversationRequest,
+    texts: TextCatalog | None = None,
 ) -> dict[str, Any] | None:
     """A1805 (B2830): a tip or a suggestion in the fixed form - things the speaker sees (by their
     names under 'What you see'), words of the vocabulary (the schema allowed only those). Anything
     missing drops it; the core checks again (A1797) and decides what follows."""
     pointed: Any = getattr(request, "pointed_at", None)
     shown_at = plain_id(pointed) if pointed is not None else None
+    locale = plain_id(request.display_locale)
 
     def seen(raw: object) -> str | None:
         type_id = names.get(str(raw or ""))
-        if type_id is None or (type_id != shown_at and not _spoken_of(str(raw), request)):
+        if type_id is None:
+            return None
+        former = former_base(texts, locale, type_id)
+        if type_id != shown_at and not _spoken_of(str(raw), request, former):
             return None
         return type_id
 
@@ -738,7 +759,7 @@ class OllamaConversation:
                 break
             ask = replace(rendered, user=rendered.user + "\n\n" + again)
         data["voice"] = (
-            checked_voice(request, data, seen, self._guard, voice_sent(self._template))
+            checked_voice(request, data, seen, self._guard, voice_sent(self._template), self._texts)
             if self._voice
             else None
         )
@@ -889,7 +910,9 @@ class ReplayConversation:
                 check,
             )
             data = with_words(grounded(request, data), texts, plain_id(request.display_locale))
-            data["voice"] = checked_voice(request, data, seen, self._guard, sent) if voice else None
+            data["voice"] = (
+                checked_voice(request, data, seen, self._guard, sent, texts) if voice else None
+            )
             data["player_name"] = (
                 checked_player_name(data, self._guard, self._names) if naming else None
             )

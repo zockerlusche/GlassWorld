@@ -754,3 +754,74 @@ def test_talk_v9_says_you_in_the_talks_language_and_refuses_the_own_name() -> No
     assert problem is not None and "own name" in problem
     itself = turns.problem(f"Hello! I am {own}.", 0)
     assert itself is None or "own name" not in itself
+
+
+def test_the_voice_may_still_name_a_renamed_kind_by_its_earlier_base_form() -> None:
+    """A3215 (GWTL #54735 = A, L11792): a player who says 'Feuerstein' or 'flint' means the grey
+    nodule stone - the earlier base form (first pair, left side, the player's language) counts
+    under the same rule as the display name. Only recognised: the tip stays a tip, nothing else."""
+    from glassworld_ai.conversation import checked_voice, former_base
+    from glassworld_ai.safety import TextGuard
+    from glassworld_contracts import ConversationRequest
+
+    guard = TextGuard.from_file(CONTENT / "safety/rules.json")
+    example = REPO / "contracts/examples/valid/conversation-request.what-are-you-doing.json"
+    data = json.loads(example.read_text("utf-8"))
+    on = ("praise", "naming", "tip", "idea")
+
+    def said(text: str, locale: str = "de") -> ConversationRequest:
+        return ConversationRequest.model_validate(
+            {**data, "player_text": text, "display_locale": locale, "pointed_at": None}
+        )
+
+    empty: dict[str, Any] = {
+        "word": None,
+        "property": None,
+        "value": None,
+        "action": None,
+        "target": None,
+    }
+    de = {"Grauer Knollenstein": "flint", "Goldglanzstein": "pyrite", "Schiefer": "slate"}
+    en = {"Grey nodule stone": "flint", "Golden stone": "pyrite", "Glinting stone": "ore_chunk"}
+    idea = {**empty, "kind": "idea", "action": "combine", "expected": "sparks"}
+    de_idea = {**idea, "thing": "Grauer Knollenstein", "target": "Goldglanzstein"}
+    en_idea = {**idea, "thing": "Grey nodule stone", "target": "Golden stone"}
+    want = {"action": "combine", "thing": "flint", "target": "pyrite", "expected": "sparks"}
+
+    def voice(request: ConversationRequest, v: dict[str, Any], names: dict[str, str]) -> Any:
+        return checked_voice(request, {"outcome": "reply", "voice": v}, names, guard, on, TEXTS)
+
+    assert former_base(TEXTS, "de", "flint") == "Feuerstein"
+    assert former_base(TEXTS, "en", "ore_chunk") == "ore chunk"  # not 'an ore chunk'
+    assert former_base(TEXTS, "de", "slate") == ""
+    assert former_base(None, "de", "flint") == ""
+
+    sparks_de = said("Schlag den Feuerstein auf den Pyrit, dann gibt es Funken.")
+    assert voice(sparks_de, de_idea, de) == {"kind": "idea", "tip_idea": want}
+    sparks_en = said("Try striking the flint against the pyrite - it makes sparks.", "en")
+    assert voice(sparks_en, en_idea, en) == {"kind": "idea", "tip_idea": want}
+    # inflected: stem() as before ('Feuersteine' names 'Feuerstein')
+    tip = {
+        **empty,
+        "kind": "tip",
+        "thing": "Grauer Knollenstein",
+        "property": "edible",
+        "value": False,
+    }
+    assert voice(said("Feuersteine kann man nicht essen."), tip, de)
+    # without the earlier names (no texts) exactly as before: the old word is not the name
+    plain = checked_voice(sparks_de, {"outcome": "reply", "voice": de_idea}, de, guard, on)
+    assert plain is None
+    # an article or a part of a word alone is no hit; the other language's earlier name neither
+    assert voice(said("Der da kann man nicht essen."), tip, de) is None
+    assert voice(said("Das Feuer ist heiss."), tip, de) is None
+    glint = {**tip, "thing": "Glinting stone"}
+    assert voice(said("An apple is not this.", "en"), glint, en) is None
+    assert (
+        voice(said("Feuerstein is not food.", "en"), {**tip, "thing": "Grey nodule stone"}, en)
+        is None
+    )
+    # a kind never renamed: unchanged
+    slate = {**tip, "thing": "Schiefer"}
+    assert voice(said("Den Schiefer kann man nicht essen."), slate, de)
+    assert voice(said("Den Stein kann man nicht essen."), slate, de) is None
