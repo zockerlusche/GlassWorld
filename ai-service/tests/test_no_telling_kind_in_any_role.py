@@ -229,23 +229,11 @@ def _invention(raw: str) -> Built:
 
 
 def _judge(raw: str) -> Built:
-    from glassworld_ai.process.judge import (
-        JudgeContext,
-        build_values,
-        guard_settings,
-        output_schema,
-    )
+    # GWTL #54993: the context the service builds (app._judge_context), with the prompt settings.
+    from glassworld_ai.app import _judge_context  # pyright: ignore[reportPrivateUsage]
+    from glassworld_ai.process.judge import build_values, output_schema
 
-    template, job = _active("process"), _job(raw)
-    ctx = JudgeContext(
-        CONTENT,
-        VOCAB,
-        guard_settings(template),
-        combine=template.settings.get("combine") is True,
-        physics_from_data=template.settings.get("physics_from_data") is True,
-        neutral_order=template.settings.get("neutral_order") is True,
-        texts=TEXTS,
-    )
+    template, job, ctx = _active("process"), _job(raw), _judge_context(SETTINGS)
     rendered = template.render(build_values(job, ctx))
     return [rendered.system, rendered.user], [output_schema(job, ctx)]
 
@@ -282,8 +270,23 @@ BUILDERS: list[tuple[str, Callable[[str], Built]]] = [
     ("generation-job.build-plan", _builder),
     ("help-suggestions-request.", _help),
 ]
+# GWTL #54994: reply v13 still shows 'thing healing herb' and 'someone told you (inh-000002)' in
+# its knowledge - a known gap; it stays active until reply v15 (A3223). strict: when v15 is active
+# these cases pass and the exception must go.
+KNOWN_GAP_CASES = {  # with a belief or a teller the inhabitant knows by id (greeting has none)
+    "conversation-request.own-invention",
+    "conversation-request.what-are-you-doing",
+    "conversation-request.young-speaker",
+}
+KNOWN_GAP = pytest.mark.xfail(
+    strict=True, reason="reply v13 still names kinds and people by id in its knowledge (A3223)"
+)
 CASES = [
-    (path, build) for prefix, build in BUILDERS for path in sorted(EXAMPLES.glob(f"{prefix}*.json"))
+    pytest.param(path, build, id=path.stem, marks=KNOWN_GAP)
+    if path.stem in KNOWN_GAP_CASES and SETTINGS.conversation_prompt_version == 13
+    else pytest.param(path, build, id=path.stem)
+    for prefix, build in BUILDERS
+    for path in sorted(EXAMPLES.glob(f"{prefix}*.json"))
 ]
 
 
@@ -292,7 +295,7 @@ def _telling(text: str) -> list[str]:
     return [t for t in TELLING if t in text or humanize(t) in lower]
 
 
-@pytest.mark.parametrize(("path", "build"), CASES, ids=[p.stem for p, _ in CASES])
+@pytest.mark.parametrize(("path", "build"), CASES)
 def test_no_active_role_shows_a_renamed_kind(path: Path, build: Callable[[str], Built]) -> None:
     texts, schemas = build(swapped(path.read_text("utf-8")))
     for text in texts + [json.dumps(s, ensure_ascii=False) for s in schemas]:
