@@ -1,6 +1,6 @@
 name = "review/night"
 version = 13
-description = "Night review v13 (A3215, F5830 = B, GWTL #54270): kinds of things by their English display names, never by their ids - 'healing_herb' told the model what the herb does (now 'fragrant herb'); a changed thing by its base kind's name. Otherwise as v12."
+description = "Night review v13 (A3215, F5830 = B, GWTL #54270): kinds of things by their English display names, never by their ids - 'healing_herb' told the model what the herb does (now 'scentleaf'); a changed thing by its base kind's name. Otherwise as v12."
 
 system = """
 You look back on one day of one inhabitant of a calm island world, while it sleeps. The

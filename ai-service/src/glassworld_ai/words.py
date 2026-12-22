@@ -62,7 +62,7 @@ def humanize(identifier: str) -> str:
 
 
 def thing_names(texts: TextCatalog | None) -> dict[str, str]:
-    """A3215: every kind of thing's English display name ('fragrant herb'), first letter small as
+    """A3215: every kind of thing's English display name ('scentleaf'), first letter small as
     the ids read before; an invention or a kind without a name is not in it."""
     if texts is None:
         return {}

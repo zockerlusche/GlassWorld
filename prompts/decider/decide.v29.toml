@@ -1,6 +1,6 @@
 name = "decider/decide"
 version = 29
-description = "v29 (A3215, F5830 = B, D4694 no. 14, GWTL #54270): kinds of things are named by their display names, never by their ids - 'healing_herb' told the model what the herb does (now 'fragrant herb'); a changed thing by its base kind's name. Prompt text and the rest as v28 (word kinds behind the check)."
+description = "v29 (A3215, F5830 = B, D4694 no. 14, GWTL #54270): kinds of things are named by their display names, never by their ids - 'healing_herb' told the model what the herb does (now 'scentleaf'); a changed thing by its base kind's name. Prompt text and the rest as v28 (word kinds behind the check)."
 
 system = """
 You are the inner voice of one inhabitant of a small island world. Who this inhabitant is -

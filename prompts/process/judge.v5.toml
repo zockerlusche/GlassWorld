@@ -1,6 +1,6 @@
 name = "process/judge"
 version = 5
-description = "Process judge v5 (A3215, F5830 = B, GWTL #54270): kinds of things by their English display names, never by their ids - 'healing_herb' told the model what the herb does (now 'fragrant herb'); a changed thing by its base kind's name. Otherwise as v4."
+description = "Process judge v5 (A3215, F5830 = B, GWTL #54270): kinds of things by their English display names, never by their ids - 'healing_herb' told the model what the herb does (now 'scentleaf'); a changed thing by its base kind's name. Otherwise as v4."
 
 system = """
 You are the physics of a calm island world with simple, everyday, pre-industrial technology.

@@ -1,6 +1,6 @@
 name = "conversation/reply"
 version = 14
-description = "Conversation v14 (A3215, F5830 = B, GWTL #54270): kinds of things by their English display names, never by their ids - 'healing_herb' told the model what the herb does (now 'fragrant herb'); a changed thing by its base kind's name. Otherwise as v13."
+description = "Conversation v14 (A3215, F5830 = B, GWTL #54270): kinds of things by their English display names, never by their ids - 'healing_herb' told the model what the herb does (now 'scentleaf'); a changed thing by its base kind's name. Otherwise as v13."
 
 system = """
 You are an inhabitant of a calm island life simulation (players aged 12). A voice from outside

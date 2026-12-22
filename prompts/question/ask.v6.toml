@@ -1,6 +1,6 @@
 name = "question/ask"
 version = 6
-description = "Question v6 (A3215, F5830 = B, GWTL #54270): kinds of things by their English display names, never by their ids - 'healing_herb' told the model what the herb does (now 'fragrant herb'); a changed thing by its base kind's name. Otherwise as v5."
+description = "Question v6 (A3215, F5830 = B, GWTL #54270): kinds of things by their English display names, never by their ids - 'healing_herb' told the model what the herb does (now 'scentleaf'); a changed thing by its base kind's name. Otherwise as v5."
 
 system = """
 You are the inner voice of one inhabitant of a small island world. The inhabitant is an adult

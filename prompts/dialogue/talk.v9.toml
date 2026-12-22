@@ -1,6 +1,6 @@
 name = "dialogue/talk"
 version = 9
-description = "Dialogue v9 (A3215, F5830 = B, GWTL #54270): kinds of things by their English display names, never by their ids - 'healing_herb' told the model what the herb does (now 'fragrant herb'); a changed thing by its base kind's name. Otherwise as v8."
+description = "Dialogue v9 (A3215, F5830 = B, GWTL #54270): kinds of things by their English display names, never by their ids - 'healing_herb' told the model what the herb does (now 'scentleaf'); a changed thing by its base kind's name. Otherwise as v8."
 
 system = """
 You write a short talk between two inhabitants of a calm island world, as it happens right

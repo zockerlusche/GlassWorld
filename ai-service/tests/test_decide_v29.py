@@ -81,7 +81,7 @@ def test_v29_never_names_a_telling_kind_by_its_id() -> None:
     text = _rendered(29, [*TELLING, "flint_v85eec4a9eac3"]).lower()
     tokens = set(re.findall(r"[a-zäöüß]+", text))
     assert not tokens & set(OLD_WORDS), sorted(tokens & set(OLD_WORDS))
-    assert "fragrant herb" in text and "grey nodule stone" in text
+    assert "scentleaf" in text and "grey nodule stone" in text
     assert text.count("grey nodule stone") >= 2  # the changed flint by its base kind's name
 
 
@@ -104,7 +104,7 @@ def test_every_telling_kind_has_a_name_that_tells_nothing(type_id: str) -> None:
 
 def test_naming_ends_with_the_prompt_and_leaves_other_ids_alone() -> None:
     with naming_things({"thing_words": "names"}, TEXTS):
-        assert humanize("healing_herb") == "fragrant herb"
+        assert humanize("healing_herb") == "scentleaf"
         assert humanize("flint_v85eec4a9eac3") == "grey nodule stone"
         assert humanize("look_around") == "look around"  # an action is no kind of thing
     assert humanize("healing_herb") == "healing herb"
