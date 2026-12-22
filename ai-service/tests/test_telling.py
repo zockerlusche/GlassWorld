@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TEXTS = TextCatalog.load(ROOT / "content" / "i18n")
 REVIEW_V2 = ROOT / "ai-service" / "testsets" / "review" / "cases.v2.json"
 VOICE_V2 = ROOT / "ai-service" / "testsets" / "conversation" / "voice.v2.json"
+VOICE_SHOWN = ROOT / "ai-service" / "testsets" / "conversation" / "voice.shown.v1.json"
 RENAMED = {"flint", "pyrite", "nettle", "healing_herb", "wild_grain", "ore_chunk", "waterhole"}
 
 
@@ -33,7 +34,7 @@ def _telling() -> Telling:
 
 
 def test_the_v2_sets_are_built_from_the_builder() -> None:
-    before = {p: p.read_bytes() for p in (REVIEW_V2, VOICE_V2)}
+    before = {p: p.read_bytes() for p in (REVIEW_V2, VOICE_V2, VOICE_SHOWN)}
     subprocess.run(
         [sys.executable, str(ROOT / "tools" / "testsets" / "build_telling_cases.py")],
         check=True,
@@ -132,3 +133,27 @@ def test_the_guard_says_when_two_runs_saw_the_same_prompts() -> None:
     assert "| renamed kinds | 1/1 (0/1) | 0/1 (0/1) |" in lines  # GWTL #54677 (2)
     assert any(line.startswith("- a run 0 [sparks]") for line in lines)  # (3)
     assert not prompts_differ({"a": "1"}, {"a": "1", "b": "2"})
+
+
+def test_the_shown_set_says_the_display_names_and_no_earlier_name() -> None:
+    """GWTL #54812 (1): the tip and idea cases as the player says them after the rename - every
+    renamed kind it expects by its display name, never by an earlier one; valid requests."""
+    voices = voice_testset.load_voice_set(VOICE_SHOWN)
+    v1 = {
+        c.id: c
+        for c in voice_testset.load_voice_set(
+            ROOT / "ai-service/testsets/conversation/voice.v1.json"
+        ).cases
+    }
+    assert {c.id for c in voices.cases} == {
+        f"{i}-shown" for i, c in v1.items() if c.expect["kind"] in ("tip", "idea")
+    }
+    for case in voices.cases:
+        assert case.expect == v1[case.id.removesuffix("-shown")].expect
+        said = case.text.casefold()
+        for kind, pairs in TEXTS.former_names.get(case.locale, {}).items():
+            assert pairs[0][0].casefold() not in said, (case.id, kind)
+        voice_testset.request_for(voices, case, 0)
+    texts = " ".join(c.text for c in voices.cases).casefold()
+    for locale, kind in (("de", "flint"), ("de", "pyrite"), ("en", "flint"), ("en", "pyrite")):
+        assert TEXTS.texts[locale][f"vocab.object.{kind}"].casefold().split()[-1] in texts

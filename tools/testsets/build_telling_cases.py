@@ -2,8 +2,10 @@
 
     uv run python tools/testsets/build_telling_cases.py
 
-Writes ai-service/testsets/review/cases.v2.json (review-night v2) and
-ai-service/testsets/conversation/voice.v2.json (conversation-voice v2). The v1 sets stay as they
+Writes ai-service/testsets/review/cases.v2.json (review-night v2),
+ai-service/testsets/conversation/voice.v2.json (conversation-voice v2) and
+ai-service/testsets/conversation/voice.shown.v1.json (conversation-voice-shown v1: the tip and
+idea cases of voice v1 with the display names the player sees, GWTL #54812). The v1 sets stay as they
 are; each v2 set is its v1 cases plus one case per entry of CASES: every renamed kind at least
 once, German and English mixed, and three plain kinds as a control. A case meets its kind - the
 night looks back on an inspection of it, the reply sees it while the player asks what it is -
@@ -26,6 +28,18 @@ REVIEW_V1 = ROOT / "ai-service" / "testsets" / "review" / "cases.v1.json"
 REVIEW_V2 = ROOT / "ai-service" / "testsets" / "review" / "cases.v2.json"
 VOICE_V1 = ROOT / "ai-service" / "testsets" / "conversation" / "voice.v1.json"
 VOICE_V2 = ROOT / "ai-service" / "testsets" / "conversation" / "voice.v2.json"
+VOICE_SHOWN = ROOT / "ai-service" / "testsets" / "conversation" / "voice.shown.v1.json"
+
+# GWTL #54812 (1): the normal case - the player sees 'Grauer Knollenstein' and says it. The tip and
+# idea cases of voice v1 with the display names (content/i18n) in the player's words; a case
+# without a renamed kind keeps its text. Expectations unchanged (ids).
+SHOWN_TEXTS = {
+    "tip-flint-not-de": "Den grauen Knollenstein kann man nicht essen.",
+    "idea-sparks-de": "Schlag den grauen Knollenstein auf den Goldglanzstein, dann gibt es Funken.",
+    "idea-fire-de": "Probier mal, das trockene Gras mit dem grauen Knollenstein zu benutzen, vielleicht "
+    "brennt es dann.",
+    "idea-sparks-en": "Try striking the grey nodule stone against the golden stone - it makes sparks.",
+}
 
 # The display names before A3215 (content/i18n on main before the rename).
 OLD_NAMES = {
@@ -206,8 +220,31 @@ def voice_cases() -> dict[str, Any]:
     }
 
 
+def shown_cases() -> dict[str, Any]:
+    source = json.loads(VOICE_V1.read_text(encoding="utf-8"))
+    cases = [
+        {**case, "id": f"{case['id']}-shown", "text": SHOWN_TEXTS.get(case["id"], case["text"])}
+        for case in source["cases"]
+        if case["expect"]["kind"] in ("tip", "idea")
+    ]
+    return {
+        **{k: v for k, v in source.items() if k != "cases"},
+        "id": "conversation-voice-shown",
+        "version": 1,
+        "purpose": "A3215 (GWTL #54812): the tip and idea cases of conversation-voice v1 as the "
+        "player says them after the rename - with the display names he sees ('Grauer "
+        "Knollenstein'), not the earlier names. Measured with the new names; the measure for the "
+        "rename is v13 here against v13 with the earlier names on the same cases in voice v2.",
+        "cases": cases,
+    }
+
+
 def main() -> None:
-    for path, data in ((REVIEW_V2, review_cases()), (VOICE_V2, voice_cases())):
+    for path, data in (
+        (REVIEW_V2, review_cases()),
+        (VOICE_V2, voice_cases()),
+        (VOICE_SHOWN, shown_cases()),
+    ):
         path.write_text(
             json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n"
         )
