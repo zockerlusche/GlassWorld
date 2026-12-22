@@ -1,6 +1,7 @@
 """A3205 (GWTL #54336 no. 1, #54350): the seasons and the times of day are world words, known
 to every inhabitant without asking a model. Their texts are time.season.* and time.phase.*;
-the check used to look for vocab.season.* only, which never existed."""
+the check used to look for vocab.season.* only, which never existed (the times of day were
+known already through vocab.time_of_day.*; the test keeps them known)."""
 
 from __future__ import annotations
 

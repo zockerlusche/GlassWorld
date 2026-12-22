@@ -25,8 +25,9 @@ from glassworld_contracts.models.conversation_request_schema import Conversation
 # Vocabulary kinds whose display texts are general words of the world (not things to invent).
 GENERAL_KINDS = ("need", "mood", "weather", "time_of_day", "biome")
 # The world's general words by text key: the vocabulary kinds above, and the seasons and times of
-# day the clock shows (A3205, GWTL #54336: their texts are time.season.* / time.phase.*; a
-# vocab.season.* never existed, so 'Winter' counted as an unknown word).
+# day the clock shows (A3205, GWTL #54336/#54370: the seasons' texts are only time.season.*; a
+# vocab.season.* never existed, so 'Winter' counted as an unknown word. The times of day were
+# known already through vocab.time_of_day.*, time.phase.* has the same texts).
 GENERAL_KEYS = (*(f"vocab.{kind}." for kind in GENERAL_KINDS), "time.season.", "time.phase.")
 _WORD = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*")
 # A changed thing's type (Simulation.Core ProcessSystem.VariantFor): <root>_v<12 hex digits>.
