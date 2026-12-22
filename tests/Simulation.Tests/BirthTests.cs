@@ -53,32 +53,42 @@ public sealed class BirthTests : IDisposable
     }
 
     [Fact]
-    public void ABirthLaysTheCradleOfTheDataBesideTheNewborn()
+    public void ABirthLaysNoCradleTheNewbornLiesOnTheGroundBesideTheParent()
     {
-        // A3099: the shipped data name the cradle (start catalog type 'cradle'); it lies where the child is born.
-        Assert.Equal("cradle", ContentSet.Load(ContentDirectory).Family!.Child!.CradleType);
-        var (host, a, b) = Partners();
-        Assert.DoesNotContain(host.Objects.All, o => o.TypeId == "cradle");
-        Expect(host, a, b, dueInTicks: host.World.Calendar.Settings.TicksPerHour);
-
-        var child = BornWithin(host, days: 2);
-        var cradle = Assert.Single(host.Objects.All, o => o.TypeId == "cradle");
-        Assert.True(Distance(cradle.Position, child.Position) < 1, "the cradle lies beside the newborn");
-    }
-
-    [Fact]
-    public void TheBirthNamesItsCradleAndTheViewSaysTheBabyLiesInItOnlyWhileItDoes()
-    {
-        // A3157 (B9 R28, GWTL #52962): born names the cradle (Detail), the view says a baby within reach of its cradle lies in it.
+        // A3213 (F5829 = A, D4694 Nr. 1): nobody made or invented a cradle (B2741) - none is laid at a birth; the start catalog
+        // keeps the type only as an old entry for old saves.
+        var content = ContentSet.Load(ContentDirectory);
+        var catalog = ContractSerializer.Deserialize<ObjectTypes>(File.ReadAllText(Path.Combine(ContentDirectory, "objects", "start-catalog.json")));
+        Assert.NotNull(catalog.Types.Single(t => t.Id == "cradle").Legacy);
         var (host, a, b) = Partners();
         var born = new List<WorldEvent>();
         host.Inhabitants.Reported += e => born.AddRange(e.Kind == FamilySystem.Born ? [e] : []);
         Expect(host, a, b, dueInTicks: host.World.Calendar.Settings.TicksPerHour);
+
         var child = BornWithin(host, days: 2);
         host.World.Step();
-        var cradle = Assert.Single(host.Objects.All, o => o.TypeId == "cradle");
-        Assert.Equal(cradle.Id, Assert.Single(born).Detail);
-        Assert.Equal(cradle.Id, Assert.Single(host.Family!.Births).Cradle);
+        Assert.DoesNotContain(host.Objects.All, o => o.TypeId == "cradle");
+        Assert.Null(Assert.Single(born).Detail);
+        Assert.Null(Assert.Single(host.Family!.Births).Cradle);
+        var shown = host.Snapshot().Inhabitants.Single(i => i.Id == child.Id);
+        Assert.Equal("baby", shown.LifeStage);
+        Assert.Null(shown.Cradle);
+        Assert.True(Distance(child.Position, a.Position) <= content.Family!.Child!.NewbornSearchM!.Value + 1e-6 || Distance(child.Position, b.Position) <= content.Family.Child.NewbornSearchM.Value + 1e-6, "the newborn lies beside a parent");
+    }
+
+    [Fact]
+    public void AnOldSaveWithACradleStillShowsTheBabyInItOnlyWhileItLiesThere()
+    {
+        // A3157 (B9 R28, GWTL #52962), A3213: a save from before A3213 names the birth's cradle - the view still says a baby within
+        // reach of it lies in it, so old saves show their cradles as before.
+        var (host, a, b) = Partners();
+        Expect(host, a, b, dueInTicks: host.World.Calendar.Settings.TicksPerHour);
+        var child = BornWithin(host, days: 2);
+        host.World.Step();
+        var cradle = host.Objects.Spawn("cradle", child.Position);
+        var family = host.Family!;
+        var state = family.Capture();
+        family.Restore(state with { Births = [.. state.Births!.Select(x => x.Child == child.Id ? x with { Cradle = cradle.Id } : x)] });
         Assert.Equal("baby", child.LifeStage);
 
         InhabitantSnapshot Shown() => host.Snapshot().Inhabitants.Single(i => i.Id == child.Id);
@@ -100,44 +110,40 @@ public sealed class BirthTests : IDisposable
     }
 
     [Fact]
-    public void TheCradleLiesBesideTheParentNotOnItsSpotAndTheNewbornInIt()
+    public void TheNewbornLiesBesideTheParentNotOnItsSpot()
     {
-        // A3173 (GWTL #53175, GW3 picture D4606): the cradle lay on the parent's spot - in the picture it stood in it.
-        var beside = ContentSet.Load(ContentDirectory).Family!.Child!.CradleBesideM!.Value;
+        // A3173 (GWTL #53175, GW3 picture D4606): the newborn lay on the parent's spot - in the picture it lay in it. A3213: still
+        // beside it without a cradle.
+        var beside = ContentSet.Load(ContentDirectory).Family!.Child!.NewbornBesideM!.Value;
         var (host, a, b) = Partners();
         Assert.NotNull(host.Family!.FreeToLie); // the host gives the inhabitants' rule for a free spot
-        var (cradle, parent, child) = Birth(host, a, b);
-        Assert.Equal(beside, Distance(cradle, parent), 9);
-        Assert.Equal(new Position(parent.X + beside, parent.Z), cradle); // the first direction: east
-        Assert.Equal(cradle, child); // the newborn lies in its cradle
-        host.World.Step(); // the aging gives the newborn its stage (baby), so the view says it lies in the cradle
-        var born = host.Family.Births[^1];
-        Assert.Equal(born.Cradle, host.Snapshot().Inhabitants.Single(i => i.Id == born.Child).Cradle);
+        Assert.NotNull(host.Family.BiomeAt); // and the biome at a spot (no map here: none is known, no spot is preferred)
+        var (parent, child) = Birth(host, a, b);
+        Assert.Equal(beside, Distance(child, parent), 9);
+        Assert.Equal(new Position(parent.X + beside, parent.Z), child); // the first direction: east
     }
 
     [Fact]
-    public void ADirectionAStepMayNotReachIsPassedOverAndWithoutAnyTheCradleLiesOnTheParentsSpot()
+    public void ADirectionAStepMayNotReachIsPassedOverAndWithoutAnyTheNewbornLiesOnTheParentsSpot()
     {
-        var beside = ContentSet.Load(ContentDirectory).Family!.Child!.CradleBesideM!.Value;
+        var beside = ContentSet.Load(ContentDirectory).Family!.Child!.NewbornBesideM!.Value;
         var (host, a, b) = Partners();
         host.Family!.FreeToLie = (from, to) => to.X <= from.X; // east blocked (a rock, say): the next direction, north
-        var (cradle, parent, child) = Birth(host, a, b);
-        Assert.Equal(new Position(parent.X, parent.Z + beside), cradle);
-        Assert.Equal(cradle, child);
+        var (parent, child) = Birth(host, a, b);
+        Assert.Equal(new Position(parent.X, parent.Z + beside), child);
 
         var (host2, a2, b2) = Partners();
         host2.Family!.FreeToLie = (_, _) => false; // a raft: nowhere beside
-        var (cradle2, parent2, child2) = Birth(host2, a2, b2);
-        Assert.Equal(parent2, cradle2);
+        var (parent2, child2) = Birth(host2, a2, b2);
         Assert.Equal(parent2, child2);
     }
 
     [Fact]
-    public void TheCradleIsLookedForInRingsUpToTheSearchDistanceAndKeepsTheParentsShelter()
+    public void TheNewbornsSpotIsLookedForInRingsUpToTheSearchDistanceAndKeepsTheParentsShelter()
     {
-        // A3185 (GWTL #53705): rings of cradle_beside_m up to cradle_search_m, the eight fixed directions each - no draw.
+        // A3185 (GWTL #53705): rings of newborn_beside_m up to newborn_search_m, the eight fixed directions each - no draw.
         var child = ContentSet.Load(ContentDirectory).Family!.Child!;
-        var (m, search) = (child.CradleBesideM!.Value, child.CradleSearchM!.Value);
+        var (m, search) = (child.NewbornBesideM!.Value, child.NewbornSearchM!.Value);
         Assert.True(search >= 2 * m, "the data search further than the first ring");
         var (host, _, _) = Partners();
         var family = host.Family!;
@@ -145,22 +151,58 @@ public sealed class BirthTests : IDisposable
 
         // The first ring is taken (rock all round): the second ring, east.
         family.FreeToLie = (from, to) => Distance(from, to) > m + 1e-6;
-        Assert.Equal(new Position(5 + (2 * m), 5), family.CradleSpot(parent, m, search));
+        Assert.Equal(new Position(5 + (2 * m), 5), family.NewbornSpot(parent, m, search));
+
+        // GWTL #54248: the parent's own spot only when nothing is free within the whole search - the third ring (still within
+        // newborn_search_m) is taken before it.
+        Assert.True(3 * m <= search + 1e-9, "three rings lie within the search");
+        family.FreeToLie = (from, to) => Distance(from, to) > (2 * m) + 1e-6;
+        Assert.Equal(new Position(5 + (3 * m), 5), family.NewbornSpot(parent, m, search));
 
         // A sheltered parent: the first free spot that is sheltered too (north), not the first free one (east).
         family.FreeToLie = (_, _) => true;
         family.Sheltered = p => p.X <= 5 + 1e-9;
-        Assert.Equal(new Position(5, 5 + m), family.CradleSpot(parent, m, search));
+        Assert.Equal(new Position(5, 5 + m), family.NewbornSpot(parent, m, search));
 
         // Free spots, none of them sheltered: the first free one; nothing free within the search: the parent's spot.
         family.Sheltered = p => p == parent;
-        Assert.Equal(new Position(5 + m, 5), family.CradleSpot(parent, m, search));
+        Assert.Equal(new Position(5 + m, 5), family.NewbornSpot(parent, m, search));
         family.FreeToLie = (from, to) => Distance(from, to) > search + 1e-6;
-        Assert.Equal(parent, family.CradleSpot(parent, m, search));
+        Assert.Equal(parent, family.NewbornSpot(parent, m, search));
 
         // Without a search distance only the first ring (as A3173).
         family.FreeToLie = (from, to) => Distance(from, to) > m + 1e-6;
-        Assert.Equal(parent, family.CradleSpot(parent, m, null));
+        Assert.Equal(parent, family.NewbornSpot(parent, m, null));
+    }
+
+    [Fact]
+    public void TheNewbornLiesOnSoftGroundWhenThereIsSomeButTheShelterComesFirst()
+    {
+        // A3213 (F5829 = A): no cradle - the newborn lies on the ground; grass is preferred (data newborn_prefer_biomes).
+        var data = ContentSet.Load(ContentDirectory).Family!.Child!;
+        var (m, search, prefer) = (data.NewbornBesideM!.Value, data.NewbornSearchM!.Value, data.NewbornPreferBiomes!);
+        Assert.Contains("meadow", prefer);
+        var (host, _, _) = Partners();
+        var family = host.Family!;
+        var parent = new Position(5, 5);
+        family.FreeToLie = (_, _) => true;
+
+        // Grass only to the north: north, not the first direction (east).
+        family.BiomeAt = p => p.Z > 5 + 1e-9 ? "meadow" : "rocks_hills";
+        Assert.Equal(new Position(5, 5 + m), family.NewbornSpot(parent, m, search, prefer));
+
+        // Grass only in the second ring: the first ring is passed over for it.
+        family.BiomeAt = p => Distance(p, parent) > m + 1e-6 ? "meadow" : "beach_sea";
+        Assert.Equal(new Position(5 + (2 * m), 5), family.NewbornSpot(parent, m, search, prefer));
+
+        // No grass anywhere: the first free spot, as without a preference.
+        family.BiomeAt = _ => "rocks_hills";
+        Assert.Equal(new Position(5 + m, 5), family.NewbornSpot(parent, m, search, prefer));
+
+        // A sheltered parent: a sheltered spot beats grass outside (west sheltered, grass to the north).
+        family.Sheltered = p => p.X <= 5 + 1e-9 && p.Z <= 5 + 1e-9;
+        family.BiomeAt = p => p.Z > 5 + 1e-9 ? "meadow" : "rocks_hills";
+        Assert.Equal(new Position(5 - m, 5), family.NewbornSpot(parent, m, search, prefer));
     }
 
     [Fact]
@@ -169,7 +211,7 @@ public sealed class BirthTests : IDisposable
         // A3185 (GW3 #53656): a parent in a narrow rock niche (within its clearance) - the cradle lay in the rock. Every niche of
         // the island, the parent on each standable spot within its clearance: the cradle lies free, reachable and sheltered.
         var child = ContentSet.Load(ContentDirectory).Family!.Child!;
-        var (m, search) = (child.CradleBesideM!.Value, child.CradleSearchM!.Value);
+        var (m, search) = (child.NewbornBesideM!.Value, child.NewbornSearchM!.Value);
         var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 7, new SilentPort(), "de", "start_island");
         var map = host.Map!;
         var body = host.Body!;
@@ -192,7 +234,7 @@ public sealed class BirthTests : IDisposable
                     }
 
                     cases++;
-                    var spot = family.CradleSpot(parent, m, search);
+                    var spot = family.NewbornSpot(parent, m, search, child.NewbornPreferBiomes);
                     Assert.True(spot != parent && map.Clear(spot) && map.Standable(spot) && map.Connected(parent, spot), $"niche {niche.Id}, parent {parent}: cradle {spot}");
                     Assert.True(body.Sheltered(spot), $"niche {niche.Id}, parent {parent}: cradle {spot} not sheltered");
 
@@ -214,15 +256,21 @@ public sealed class BirthTests : IDisposable
     }
 
     // A birth: where the cradle, the parent beside it (at the birth) and the newborn lie.
-    private static (Position Cradle, Position Parent, Position Child) Birth(SimulationHost host, Inhabitant a, Inhabitant b)
+    private static (Position Parent, Position Child) Birth(SimulationHost host, Inhabitant a, Inhabitant b)
     {
         Position? parent = null;
-        host.Inhabitants.Reported += e => parent ??= e.Kind == FamilySystem.Born ? host.Inhabitants.Get(e.TargetId!).Position : null;
+        Position? child = null;
+        host.Inhabitants.Reported += e =>
+        {
+            if (e.Kind == FamilySystem.Born && parent is null)
+            {
+                parent = host.Inhabitants.Get(e.TargetId!).Position;
+                child = host.Inhabitants.Get(e.InhabitantId).Position; // where it was born (before it is ever moved)
+            }
+        };
         Expect(host, a, b, dueInTicks: host.World.Calendar.Settings.TicksPerHour);
-        var child = BornWithin(host, days: 2);
-        var births = host.Family!.Births;
-        var cradle = host.Objects.All.Single(o => o.Id == births[^1].Cradle);
-        return (cradle.Position, parent!.Value, child.Position);
+        BornWithin(host, days: 2);
+        return (parent!.Value, child!.Value);
     }
 
     [Fact]
@@ -280,9 +328,21 @@ public sealed class BirthTests : IDisposable
         var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
         var loaded = StateCodec.Restore(new SimulationHostFactory(host.Content, settings, new MockDecisionPort(), "de"), SaveGameStore.Load(path));
         Assert.Equal(host.Family!.Births, loaded.Family!.Births);
-        Assert.NotNull(Assert.Single(loaded.Family.Births).Cradle); // A3157
+        Assert.Null(Assert.Single(loaded.Family.Births).Cradle); // A3213: no cradle at a birth
         Assert.Equal(child.BornTick, loaded.Inhabitants.Get(child.Id).BornTick);
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+
+        // A3157/A3213: an old save names the birth's cradle - it is kept through saving and loading, and hashed.
+        var cradle = host.Objects.Spawn("cradle", child.Position);
+        var state = host.Family.Capture();
+        host.Family.Restore(state with { Births = [.. state.Births!.Select(x => x with { Cradle = cradle.Id })] });
+        var hashed = host.World.StateHash();
+        Assert.NotEqual(loaded.World.StateHash(), hashed);
+        var oldPath = Path.Combine(_directory, "birth-old.db");
+        SaveGameStore.Save(oldPath, StateCodec.Capture(host));
+        var old = StateCodec.Restore(new SimulationHostFactory(host.Content, settings, new MockDecisionPort(), "de"), SaveGameStore.Load(oldPath));
+        Assert.Equal(cradle.Id, Assert.Single(old.Family!.Births).Cradle);
+        Assert.Equal(hashed, old.World.StateHash());
     }
 
     [Fact]

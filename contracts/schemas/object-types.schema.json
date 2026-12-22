@@ -29,7 +29,8 @@
           "maxItems": 32,
           "items": { "$ref": "common.schema.json#/$defs/VocabId" }
         },
-        "params": { "$ref": "#/$defs/ObjectParams" }
+        "params": { "$ref": "#/$defs/ObjectParams" },
+        "legacy": { "description": "A3213: an old entry kept only so old saves load and show their things of this type - nothing in the world creates one any more. The reason (a decision, e.g. F5829 = A); the check against prebuilt things (A3212) names these as known old entries. Omitted = an ordinary type.", "type": "string", "minLength": 1, "maxLength": 200 }
       }
     },
     "ObjectParams": {

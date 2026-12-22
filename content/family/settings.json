@@ -37,11 +37,11 @@
     "window_hours": 36,
     "ask_again_hours": 2,
     "cooldown_hours": 72,
-    "cradle_type": "cradle",
     "cradle_stages": ["baby"],
     "cradle_reach_m": 1.0,
-    "cradle_beside_m": 0.8,
-    "cradle_search_m": 3.0,
+    "newborn_beside_m": 0.8,
+    "newborn_search_m": 3.0,
+    "newborn_prefer_biomes": ["meadow", "field"],
     "retreat_hours": 16
   },
   "care": {

@@ -12,7 +12,7 @@ namespace GlassWorld.Simulation.Headless.Tests;
 public sealed class FixtureCommandTests : IDisposable
 {
     // The fixture's state hash: a change of the core that changes the fixture shows here (then GW3's smoke numbers too).
-    private const string Golden = "3985049c756dfa4005996e9d13033a22d2e85a5a237bf718a69827e3b0cc8501";
+    private const string Golden = "0f143973ca420f73c8aefcbe508f250fec4d082f99a054985ffd821a41e49a8d";
 
     private static readonly string Content = ContentFolder.Find();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "gw-fixture-" + Guid.NewGuid().ToString("N"));
@@ -46,7 +46,9 @@ public sealed class FixtureCommandTests : IDisposable
         var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(Content, "decider", "settings.json")));
         var host = StateCodec.Restore(new SimulationHostFactory(GlassWorld.Simulation.Content.ContentSet.Load(Content), settings, new GlassWorld.Simulation.Decisions.MockDecisionPort(), "de"), SaveGameStore.Load(path));
         var snapshot = host.Snapshot();
-        var baby = Assert.Single(snapshot.Inhabitants, i => i.Cradle is not null);
+        var baby = Assert.Single(snapshot.Inhabitants, i => i.LifeStage == "baby"); // A3213: it lies beside a parent, no cradle
+        Assert.Null(baby.Cradle);
+        Assert.DoesNotContain(host.Objects.All, o => o.TypeId == "cradle");
         var parents = host.FamilyView.Tree(baby.Id, 3).Single(n => n.Id == baby.Id).Parents;
         Assert.Equal(2, parents.Count);
         Assert.Contains(host.Family!.Births, b => b.Tick < 0); // the second generation, born before the world (the load path)

@@ -987,7 +987,7 @@
     {
       "id": "after_birth_night",
       "kind": "decision",
-      "description": "The morning after a birth; a cradle by the hut.",
+      "description": "The morning after a birth; a baby beside its mother.",
       "request": {
         "contract_version": "0.2",
         "request_id": "00000000-000b-9a14-0000-000000000069",
@@ -1037,7 +1037,7 @@
             }
           ],
           "memory": {
-            "summary": "Mara went into the hut last night. In the morning there was a cradle.",
+            "summary": "Mara went into the hut last night. In the morning a baby lay beside her.",
             "recent": [
               {
                 "tick": 1100,

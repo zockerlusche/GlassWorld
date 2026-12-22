@@ -67,7 +67,6 @@ public partial class WorldPresenter
     // A1394 part 5 (A3157): how the little children rest now (cradle, lap, where they are) and which stages lie in a cradle.
     private readonly Dictionary<string, BabyRestPlace> _rests = new(StringComparer.Ordinal);
     private string[] _cradleStages = [];
-    private readonly Dictionary<string, MeshInstance3D> _blankets = new(StringComparer.Ordinal);
     private IReadOnlyList<ShelterStay> _stays = []; // A1394 part 5 (A3158): inside a shelter before a birth
     private readonly HashSet<string> _inside = new(StringComparer.Ordinal);
     private BirthNight? _birthNight; // A1394 part 5: the light turns towards the night at a birth
@@ -845,7 +844,6 @@ public partial class WorldPresenter
         _islandView = null;
         _objectsView = null;
         _inventionsView = null;
-        _blankets.Clear();
         _stays = [];
         _inside.Clear();
         _birthNight = null;
@@ -1162,7 +1160,6 @@ public partial class WorldPresenter
             }
         }
 
-        ShowBlankets();
         SeeShelterStays(snapshot);
         LetDepartedGo();
         ShowRestLights(snapshot);
@@ -1543,43 +1540,6 @@ public partial class WorldPresenter
 
     /// <summary>A1394 part 5 check runs: how far the light is turned towards the night now, in how many shelters someone is, and how many are inside.</summary>
     internal (double Night, int Shelters, int Inside) BirthLook => (_birthNight?.Weight ?? 0, _stays.Count, _inside.Count);
-
-    /// <summary>
-    /// GWTL #53057 (B2466): a child lying where it is (neither cradle nor carrier) lies on a soft round blanket of the data,
-    /// never bare on the ground; the blanket goes when the child is in a cradle, carried or grown.
-    /// </summary>
-    private void ShowBlankets()
-    {
-        var blanket = _figuresLook?.CradleRest?.Blanket;
-        foreach (var id in _blankets.Keys.Where(k => blanket is null || !_rests.TryGetValue(k, out var r) || r.Kind != BabyRestKind.Here).ToList())
-        {
-            _blankets[id].QueueFree();
-            _blankets.Remove(id);
-        }
-
-        if (blanket is null)
-        {
-            return;
-        }
-
-        foreach (var (id, rest) in _rests.Where(r => r.Value.Kind == BabyRestKind.Here))
-        {
-            if (!_blankets.TryGetValue(id, out var node))
-            {
-                var radius = (float)blanket.RadiusM;
-                node = new MeshInstance3D
-                {
-                    Name = "Blanket_" + id,
-                    Mesh = new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = (float)Math.Max(0.005, blanket.HeightM), RadialSegments = 16 },
-                    MaterialOverride = new StandardMaterial3D { AlbedoColor = Color.FromHtml(blanket.Color), Roughness = 1f },
-                };
-                AddChild(node);
-                _blankets[id] = node;
-            }
-
-            node.Position = new Vector3((float)rest.X, (float)(_ground(rest.X, rest.Z) + (blanket.HeightM / 2)), (float)rest.Z);
-        }
-    }
 
     private void AddFigure(InhabitantSnapshot inhabitant)
     {

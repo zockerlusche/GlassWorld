@@ -110,7 +110,7 @@ public partial class WorldPresenter
             {
                 BabyRestKind.Cradle => _ground(x, z) + cradle.BedM,
                 BabyRestKind.Carried when rest.CarrierId is { } carrier && carrier != inhabitantId => RiderGround(carrier, x, z) + cradle.LapM,
-                _ => _ground(x, z) + (cradle.Blanket?.HeightM ?? 0), // on its blanket (GWTL #53057)
+                _ => _ground(x, z), // A3213: on the ground itself, no blanket (GWTL #54248)
             };
         }
 

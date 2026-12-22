@@ -55,8 +55,9 @@ public sealed class BabyRestTests
         var clip = new AnimationChooser(library).ForAction(rest.Action);
         Assert.False(clip.FellBack);
         Assert.Contains(clip.ClipId, figures.Lying.Clips); // the child lies, not stands
-        var blanket = Assert.IsType<FigureBlanket>(rest.Blanket); // GWTL #53057: never bare on the ground
-        Assert.True(blanket.RadiusM >= 0.35, "the blanket is wide enough for a baby lying any way");
+        // A3213 (F5829 = A, GWTL #54248): a child lying where it is lies on the ground itself - no blanket, no pad (a drawn one
+        // reads as a made thing); it wears its clothes like everyone (GWTL #53057).
+        Assert.DoesNotContain("blanket", File.ReadAllText(Path.Combine(TestPaths.Root, "content", "look", "figures.json")), StringComparison.Ordinal);
     }
 
     private static InhabitantSnapshot Child(string stage, string id = "inh-000009", Position? at = null) =>

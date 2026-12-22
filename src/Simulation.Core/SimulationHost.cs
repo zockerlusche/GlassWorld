@@ -1060,9 +1060,9 @@ public sealed class SimulationHost
             decisions.Refusal = family.RefusalOf;
             familySystem = new Family.FamilySystem(family, inhabitants, decisions, world.Calendar.Settings.TicksPerHour, world.Calendar.TicksPerDay)
             {
-                LayDown = (type, at) => objects.Spawn(type, at), // A1390 PR3b: the cradle beside a newborn
-                FreeToLie = inhabitants.FreeToLie, // A3173/A3185: the cradle on a free spot, never in a rock
-                Sheltered = body is null ? null : body.Sheltered, // A3185: a sheltered parent's cradle keeps the shelter
+                FreeToLie = inhabitants.FreeToLie, // A3173/A3185: the newborn on a free spot, never in a rock
+                Sheltered = body is null ? null : body.Sheltered, // A3185: a sheltered parent's newborn keeps the shelter
+                BiomeAt = at => map?.GridAt(at) is { } cell ? cell.Grid.BiomeAt(cell.X, cell.Z) : null, // A3213: soft ground preferred
             };
             world.Add(familySystem);
             if (familyData.Child?.RetreatHours is not null)

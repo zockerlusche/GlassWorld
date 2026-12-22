@@ -162,14 +162,7 @@ namespace GlassWorld.Contracts
         public int? CooldownHours { get; set; } = default!;
 
         /// <summary>
-        /// A1390 PR3b: the object type laid down beside a newborn (a cradle); omitted = none.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        [System.Text.Json.Serialization.JsonPropertyName("cradle_type")]
-        public string? CradleType { get; set; } = default!;
-
-        /// <summary>
-        /// A3157 (B9 R28): life stages (vocabulary life_stage) in which a child lies in its cradle while within cradle_reach_m of it - the view says so. Omitted = none.
+        /// A3157 (B9 R28): life stages (vocabulary life_stage) in which a child lies in its cradle while within cradle_reach_m of it - the view says so. A3213 (F5829 = A): nothing lays a cradle at a birth any more; this is for the cradles of old saves (and births that name one). Omitted = none.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("cradle_stages")]
@@ -183,18 +176,25 @@ namespace GlassWorld.Contracts
         public double? CradleReachM { get; set; } = default!;
 
         /// <summary>
-        /// A3173 (B9 R28): how far beside the parent the cradle is laid at a birth, in metres - on the first of eight fixed directions free to lie on (A3185: see cradle_search_m); the newborn lies in it. None free, or omitted: on the parent's own spot.
+        /// A3173 (B9 R28), A3213 (F5829 = A): how far beside the parent a newborn lies at its birth, in metres - on the ground, nothing made for it (B2741) - on the first of eight fixed directions free to lie on (A3185: see newborn_search_m, newborn_prefer_biomes). None free, or omitted: on the parent's own spot.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        [System.Text.Json.Serialization.JsonPropertyName("cradle_beside_m")]
-        public double? CradleBesideM { get; set; } = default!;
+        [System.Text.Json.Serialization.JsonPropertyName("newborn_beside_m")]
+        public double? NewbornBesideM { get; set; } = default!;
 
         /// <summary>
-        /// A3185 (GWTL #53705, B2649 placeholder): how far from the parent the cradle is looked for at a birth, in metres - in rings of cradle_beside_m, each on the eight fixed directions, the first spot free to lie on (standable, reachable, out of every rock's and trunk's clearance) that keeps the shelter the parent has; none within it: the parent's own spot. Omitted = only the first ring.
+        /// A3185 (GWTL #53705, B2649 placeholder): how far from the parent the newborn's spot is looked for at a birth, in metres - in rings of newborn_beside_m, each on the eight fixed directions (axes first, no draw), spots free to lie on (standable, reachable, out of every rock's and trunk's clearance); the first that keeps the shelter the parent has and lies on a preferred biome, else the first keeping the shelter, else the first on a preferred biome, else the first free; none within it: the parent's own spot. Omitted = only the first ring.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        [System.Text.Json.Serialization.JsonPropertyName("cradle_search_m")]
-        public double? CradleSearchM { get; set; } = default!;
+        [System.Text.Json.Serialization.JsonPropertyName("newborn_search_m")]
+        public double? NewbornSearchM { get; set; } = default!;
+
+        /// <summary>
+        /// A3213 (F5829 = A, B2649 placeholder): biomes (ids of world/biomes.json) a newborn's spot is preferred on - soft ground such as grass; the shelter the parent has comes first. Omitted = no preference.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("newborn_prefer_biomes")]
+        public System.Collections.Generic.ICollection<string>? NewbornPreferBiomes { get; set; } = default!;
 
         /// <summary>
         /// A3158 (B9 R28): the hours before a birth in which the two expecting it may retreat to a shelter (routine lines with when_expecting) and the event retreated is reported when one of them ends an action at a shelter. Omitted = none.

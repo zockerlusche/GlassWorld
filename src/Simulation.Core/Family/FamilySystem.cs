@@ -21,7 +21,7 @@ public sealed record SavedCooldown(string A, string B, long Until, string? Kind 
 /// </summary>
 public sealed record SavedExpecting(string A, string B, long SinceTick, long DueTick, IReadOnlyList<string>? Retreated = null);
 
-/// <summary>A1390 PR3b (B9 R8): a child born to two (ordered pair a &lt; b), when - and A3157 the cradle laid beside it (null: none).</summary>
+/// <summary>A1390 PR3b (B9 R8): a child born to two (ordered pair a &lt; b), when - and A3157 its cradle (null: none; A3213: only old saves name one).</summary>
 public sealed record SavedBirth(string Child, string A, string B, long Tick, string? Cradle = null);
 
 /// <summary>A1391 PR5 (review GWTL #51983-1): a name a parent chose for its child that passed the check, until the naming is done.</summary>
@@ -178,17 +178,17 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         return at < e.DueTick ? at + _ticksPerDay : at;
     }
 
-    /// <summary>A1390 PR3b: lays a thing of a type down at a place (the cradle beside a newborn) and gives it; set by the host.</summary>
-    public Func<string, Position, WorldObject>? LayDown { get; set; }
-
     /// <summary>
-    /// A3173/A3185: whether the cradle may lie at the second spot for a parent at the first (the inhabitants' rule: a cell one can
+    /// A3173/A3185: whether a newborn may lie at the second spot for a parent at the first (the inhabitants' rule: a cell one can
     /// stand on, reachable, out of every rock's and trunk's clearance); null = everywhere (worlds without a map).
     /// </summary>
     public Func<Position, Position, bool>? FreeToLie { get; set; }
 
-    /// <summary>A3185 (GWTL #53705): whether a spot is sheltered (the body's rule); a sheltered parent's cradle keeps it. Null = no shelter.</summary>
+    /// <summary>A3185 (GWTL #53705): whether a spot is sheltered (the body's rule); a sheltered parent's newborn keeps it. Null = no shelter.</summary>
     public Func<Position, bool>? Sheltered { get; set; }
+
+    /// <summary>A3213: the biome at a spot (world/biomes.json id), for the newborn's preferred ground; null = unknown (no map).</summary>
+    public Func<Position, string?>? BiomeAt { get; set; }
 
     /// <summary>
     /// A3157 (B9 R28, GWTL #52962): the cradle a child lies in - its own cradle from its birth, while the child is of a cradle stage
@@ -526,7 +526,7 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
 
     /// <summary>
     /// A1390 PR3b (B9 R8): an expectation whose day has come ends with a birth at the data's birth hour - a new inhabitant
-    /// beside the first parent still there (or the other), a cradle beside it when the data name one, the event born. The cap
+    /// beside the first parent still there (or the other), lying on the ground beside it (A3213: nothing made for it), the event born. The cap
     /// does not hold a birth back (only new wishes). Without either parent the expectation ends without a birth.
     /// </summary>
     // A3173: eight fixed directions, the axes first - no draw, so the random streams stay as they were.
@@ -534,12 +534,13 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
     private static readonly (double X, double Z)[] Around = [(1, 0), (0, 1), (-1, 0), (0, -1), (Diagonal, Diagonal), (-Diagonal, Diagonal), (-Diagonal, -Diagonal), (Diagonal, -Diagonal)];
 
     /// <summary>
-    /// A3173 (B9 R28, GWTL #53175), A3185 (GWTL #53705): where the cradle is laid - in rings of <paramref name="besideM"/> around the
-    /// parent up to <paramref name="searchM"/>, each on the eight fixed directions (axes first, no draw), the first spot free to lie
-    /// on that keeps the shelter the parent has (in front of a rock niche, not in it); without a sheltered one the first free one;
-    /// none (a raft) or no distance in the data: the parent's spot.
+    /// A3173 (B9 R28, GWTL #53175), A3185 (GWTL #53705), A3213 (F5829 = A): where a newborn lies - in rings of
+    /// <paramref name="besideM"/> around the parent up to <paramref name="searchM"/>, each on the eight fixed directions (axes
+    /// first, no draw), among the spots free to lie on: the first that keeps the shelter the parent has (in front of a rock niche,
+    /// not in it) and lies on a preferred biome (<paramref name="prefer"/>, soft ground); else the first keeping the shelter, else
+    /// the first on a preferred biome, else the first free one; none (a raft) or no distance in the data: the parent's spot.
     /// </summary>
-    internal Position CradleSpot(Position parent, double? besideM, double? searchM)
+    internal Position NewbornSpot(Position parent, double? besideM, double? searchM, ICollection<string>? prefer = null)
     {
         if (besideM is not { } m)
         {
@@ -547,7 +548,8 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         }
 
         var sheltered = Sheltered?.Invoke(parent) == true;
-        Position? free = null;
+        var preferred = prefer is { Count: > 0 } && BiomeAt is not null;
+        (Position Spot, int Rank)? best = null;
         var rings = Math.Max(1, (int)Math.Floor(((searchM ?? m) / m) + 1e-9));
         for (var ring = 1; ring <= rings; ring++)
         {
@@ -559,16 +561,22 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
                     continue;
                 }
 
-                if (!sheltered || Sheltered!.Invoke(spot))
+                // The shelter weighs more than the ground: 0 best, 1 sheltered on other ground, 2 preferred ground unsheltered, 3 free.
+                var soft = !preferred || (BiomeAt!.Invoke(spot) is { } biome && prefer!.Contains(biome));
+                var rank = (sheltered && !Sheltered!.Invoke(spot) ? 2 : 0) + (soft ? 0 : 1);
+                if (rank == 0)
                 {
                     return spot;
                 }
 
-                free ??= spot;
+                if (best is null || rank < best.Value.Rank)
+                {
+                    best = (spot, rank);
+                }
             }
         }
 
-        return free ?? parent;
+        return best?.Spot ?? parent;
     }
 
     private void BirthsDue(World world)
@@ -591,12 +599,11 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             var id = NextInhabitantId();
             var sexDrawn = world.Random.Get("family/birth").NextInt(0, 2);
             var sex = sexDrawn == 0 ? "female" : "male";
-            // A3173: the cradle lies beside the parent (not on its spot), the newborn in it; without a cradle beside the parent.
-            var bed = rule.CradleType is not null ? CradleSpot(beside.Position, rule.CradleBesideM, rule.CradleSearchM) : beside.Position;
+            // A3173/A3213 (F5829 = A): the newborn lies on the ground beside the parent (not on its spot) - nothing is made for
+            // it; a cradle comes only when someone invents one (B2741).
+            var bed = NewbornSpot(beside.Position, rule.NewbornBesideM, rule.NewbornSearchM, rule.NewbornPreferBiomes);
             var child = _inhabitants.AddChild(world, id, sex, beside.Group, bed);
-            // A3157 (B9 R28): the cradle beside the newborn is its own - the birth and the event born name it.
-            var cradle = rule.CradleType is { } cradleType ? LayDown?.Invoke(cradleType, bed)?.Id : null;
-            _births.Add(new SavedBirth(child.Id, due.A, due.B, world.Tick, cradle));
+            _births.Add(new SavedBirth(child.Id, due.A, due.B, world.Tick));
             _caredAt[child.Id] = world.Tick;
 
             // A1390 PR4 (B9 R9): parents and newborn are bound from the start (the data's start relationship).
@@ -619,7 +626,6 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             // A1390 PR5 (A2): a birth follows from its expectation (pair and tick), the due day is the core's check.
             _inhabitants.Report(new WorldEvent(Born, world.Tick, child.Id, null, beside.Id)
             {
-                Detail = cradle, // A3157: the cradle (null without one)
                 Causes = new EventCauses([], "expecting_due", "family/birth", sexDrawn, $"{ChildExpected}:{due.A}|{due.B}@{due.SinceTick}"),
             });
         }

@@ -832,7 +832,7 @@ public partial class FigureView : Node3D
     public bool Borne { get; set; }
 
     /// <summary>
-    /// A1394 A19 (GWTL #54091): it lies in a cradle or on its blanket - the middle of its body lies on its spot. Rolled onto its
+    /// A1394 A19 (GWTL #54091): it lies in a cradle or where it is (A3213: on the ground) - the middle of its body lies on its spot. Rolled onto its
     /// side about the hips, a child lay at the cradle's upper rim, not in it.
     /// </summary>
     public bool CentredLying { get; set; }

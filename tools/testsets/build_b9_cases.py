@@ -457,8 +457,8 @@ a15 = [
     decision(
         105,
         "after_birth_night",
-        "The morning after a birth; a cradle by the hut.",
-        memory=["Mara went into the hut last night.", "In the morning there was a cradle."],
+        "The morning after a birth; a baby beside its mother.",
+        memory=["Mara went into the hut last night.", "In the morning a baby lay beside her."],
         options=[("care", "inh-0009"), ("talk_to", "inh-0002"), ("idle", None)],
         plausible={"care:inh-0009", "talk_to:inh-0002", "idle:None"},
         people=[MARA, person("inh-0009", 1.0, label="little_one", stage="baby")],

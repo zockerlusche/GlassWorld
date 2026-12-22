@@ -12,7 +12,7 @@ namespace GlassWorld.Simulation.Headless;
 
 /// <summary>
 /// A3175 (A1394 part 8, A13; GWTL #53223/#53271): <c>fixture --out FILE [--seed N] [--content DIR] [--max-days N]</c> writes a save
-/// game for the Godot smoke with three generations, a grave with two stones, a baby in its cradle, a boat that is an invention
+/// game for the Godot smoke with three generations, a grave with two stones, a baby lying beside its parent (A3213: no cradle), a boat that is an invention
 /// with a plan and a built thing, and two settlements. Everything after the start goes the core's own way - the AI proposes
 /// (here: fixed answers), the core checks: the boat is an invention job answered with the base function <c>carry_on_water</c>,
 /// its plan a build-plan job, built by its inventor; the baby is a real birth of an expectation; the grandmother dies of age
@@ -247,9 +247,10 @@ internal static class FixtureCommand
                 missing.Add("generations");
             }
 
-            if (_baby is null || !host.Snapshot().Inhabitants.Any(i => i.Id == _baby && i.Cradle is not null))
+            // A3213 (F5829 = A): no cradle at a birth - the baby is there and still a baby (it lies where it is, beside a parent).
+            if (_baby is null || !host.Snapshot().Inhabitants.Any(i => i.Id == _baby && i.LifeStage == "baby"))
             {
-                missing.Add("baby_in_cradle");
+                missing.Add("baby");
             }
 
             if (Grave() is not { Stones: >= 2 })
@@ -271,7 +272,7 @@ internal static class FixtureCommand
         }
 
         public string Summary() =>
-            $"generations={Generations()} baby={_baby ?? "-"} cradle={CradleState()} grave_stones={Grave()?.Stones.ToString(CultureInfo.InvariantCulture) ?? "-"} boat={_boat ?? "-"} settlements={(host.Settlements?.Settlements.Count ?? 0).ToString(CultureInfo.InvariantCulture)} alive={host.Inhabitants.All.Count().ToString(CultureInfo.InvariantCulture)}";
+            $"generations={Generations()} baby={_baby ?? "-"} lies={BabyState()} grave_stones={Grave()?.Stones.ToString(CultureInfo.InvariantCulture) ?? "-"} boat={_boat ?? "-"} settlements={(host.Settlements?.Settlements.Count ?? 0).ToString(CultureInfo.InvariantCulture)} alive={host.Inhabitants.All.Count().ToString(CultureInfo.InvariantCulture)}";
 
         public IReadOnlyList<string> Lines()
         {
@@ -299,27 +300,17 @@ internal static class FixtureCommand
 
         private IReadOnlyList<string> ParentsOf(string who) => host.FamilyView.Tree(who, 1) is { Count: > 0 } tree ? tree[0].Parents : [];
 
-        // Why the baby is not in its cradle yet: its stage, its cradle and how far it is from it.
-        private string CradleState()
+        // A3213: where the baby lies - its stage and how far it is from the nearer parent.
+        private string BabyState()
         {
             if (_baby is null || !host.Inhabitants.TryGet(_baby, out var baby))
             {
                 return "-";
             }
 
-            var cradle = host.Family!.Births.FirstOrDefault(b => b.Child == _baby)?.Cradle;
-            var far = "-";
-            if (cradle is not null && host.Objects.TryGet(cradle, out var bed))
-            {
-                var (dx, dz) = (bed.Position.X - baby.Position.X, bed.Position.Z - baby.Position.Z);
-                far = Math.Sqrt((dx * dx) + (dz * dz)).ToString("0.0", CultureInfo.InvariantCulture);
-            }
-            else if (cradle is not null)
-            {
-                far = "gone(held=" + (host.Inhabitants.All.FirstOrDefault(i => i.Held == cradle)?.Id ?? "-") + ")";
-            }
-
-            return $"{baby.LifeStage ?? "-"}/{cradle ?? "-"}/{far}m";
+            var parents = ParentsOf(_baby).Select(p => host.Inhabitants.TryGet(p, out var parent) ? parent : null).OfType<Inhabitants.Inhabitant>().ToList();
+            var far = parents.Count == 0 ? "-" : parents.Min(p => Math.Sqrt(Math.Pow(p.Position.X - baby.Position.X, 2) + Math.Pow(p.Position.Z - baby.Position.Z, 2))).ToString("0.0", CultureInfo.InvariantCulture);
+            return $"{baby.LifeStage ?? "-"}/{far}m";
         }
 
         private Inhabitants.SavedRemains? Grave() =>
