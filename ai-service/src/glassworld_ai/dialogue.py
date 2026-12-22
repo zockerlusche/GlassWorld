@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from typing import Any, cast
 
 from jsonschema import Draft202012Validator
@@ -108,6 +108,29 @@ def minors(job: GenerationJob, settings: dict[str, Any]) -> bool:
     )
 
 
+def _you(settings: dict[str, Any], locale: str) -> str | None:
+    """v9 (A3215, GWTL #54595): how one says "you" to the other in the talk's language
+    ([settings.you_word]); None for versions before (they say "du" in every language)."""
+    if "you_word" not in settings:
+        return None
+    word = cast(dict[str, str], _table(settings, "you_word")).get(locale)
+    if word is None:
+        raise ContextError(f"no you_word for {locale}")
+    return str(word)
+
+
+def own_name_as_address(text: str, own: str, greetings: Iterable[str]) -> bool:
+    """v9 (A3215, GWTL #54595 (3)): the speaker calls the other by its OWN name - after a
+    greeting ('Hallo Joro'), at the start before a comma or mark ('Joro, ...'), or at the end
+    after a comma (', Joro!'). Saying it about itself ('Ich bin Joro') is no address."""
+    name = re.escape(own)
+    greet = "|".join(re.escape(g) for g in sorted(greetings, key=len, reverse=True))
+    patterns = [rf"^\W*{name}\s*[,!?]", rf",\s*{name}\s*[.!?]*\s*$"]
+    if greet:
+        patterns.append(rf"(?<!\w)(?:{greet})\W{{1,3}}{name}(?!\w)")
+    return any(re.search(p, text.strip(), re.IGNORECASE) for p in patterns)
+
+
 def _own_name(speaker: Any) -> str | None:
     own = getattr(speaker.inhabitant, "name", None)
     return own.strip() if isinstance(own, str) and own.strip() else None
@@ -172,9 +195,14 @@ def _speaker_block(
     if stage is not None:
         lines.append(f"- life phase: {humanize(plain_id(stage))}")
     other = _name_of(speaker.calls_other, locale)
-    lines.append(
-        f'- calls the other: "{other}"' if other else "- has no name for the other: says du"
-    )
+    you = _you(settings, locale)
+    if other:
+        lines.append(f'- calls the other: "{other}"')
+    elif you is not None:
+        # v9 (A3215, GWTL #54595 (3)): in the talk's language, and its own name is not the other's.
+        lines.append(f'- has no name for the other (its own name is not one): says "{you}"')
+    else:
+        lines.append("- has no name for the other: says du")
     styles = _table(settings, "trait_styles")
     tone = []
     for trait in who.traits:
@@ -262,7 +290,9 @@ def _build_values(
         for n, (s, k) in enumerate(zip(payload.speakers, SPEAKER_KEYS, strict=True))
     ]
     minor_rule = str(settings.get("minor_rule", "")) if minors(job, settings) else ""
+    you = _you(settings, locale)
     return {
+        **({"you": you} if you is not None else {}),  # v9 (A3215): "du" / "you"
         "language": language,
         "max_turns": str(payload.max_turns),
         "max_words": str(payload.max_words),
@@ -337,6 +367,19 @@ class Turns:
         self._names = [speaker_names(job, i) for i in range(count)]
         # Every person's own name: a speaker who did not learn the other's may not say it.
         self._people = {n for n in (_own_name(sp) for sp in dialogue_payload(job).speakers) if n}
+        # v9 (A3215, GWTL #54595 (3)): its own name is no way to call the other.
+        self._own = [_own_name(sp) for sp in dialogue_payload(job).speakers]
+        address = _table(settings, "address") if "address" in settings else {}
+        self._greetings: list[str] | None = (
+            [
+                str(g)
+                for g in cast(dict[str, list[Any]], address.get("greetings", {})).get(
+                    self._locale, []
+                )
+            ]
+            if address.get("own_name") is False
+            else None
+        )
         self._minor = minors(job, settings)
         self._minor_stems = [
             str(w).lower()
@@ -378,6 +421,9 @@ class Turns:
             return "too many words"
         if (invented := made_up_name(text, self._names[speaker])) is not None:
             return f"made-up name ({invented})"
+        own = self._own[speaker]
+        if own and self._greetings is not None and own_name_as_address(text, own, self._greetings):
+            return f"a name it never learned ({own}, its own name)"  # v9 (A3215, #54595)
         words = set(re.findall(r"[^\W\d_]+", text))
         unlearned = sorted(n for n in self._people - self._names[speaker] if n in words)
         if unlearned:

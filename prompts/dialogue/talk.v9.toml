@@ -9,7 +9,7 @@ themselves or were told.
 
 Write 2 to $max_turns turns: A first, then B, then A, then B - they take turns.
 - text: what that person SAYS, in everyday spoken $language: direct speech, at most
-  $max_words words, "du" to the other one. Not a report of what they do.
+  $max_words words, "$you" to the other one. Not a report of what they do.
 - A real exchange: a greeting, a question and its answer, a little story about something they
   know, a joke, comfort, wondering together. The second turn answers the first. Every question
   gets its answer; the last turn is no question.
@@ -20,7 +20,8 @@ Write 2 to $max_turns turns: A first, then B, then A, then B - they take turns.
   no food, drink, plant, animal, tool or place from elsewhere.
 - The way of speaking comes from each one's character, as listed.
 - Names: call the other one only by the name listed under "calls the other"; without one, say
-  "du". Never make up a name. No ids, numbers or keys.
+  "$you". A speaker's own name is never how it calls the other. Never make up a name. No ids,
+  numbers or keys.
 - act: what kind of turn it is, one of: $acts. expression: optional, one of: $expressions,
   or null.
 - Calm and kind, suitable for players aged 12. No violence, no hunting, no hurting.$minor_rule
@@ -45,6 +46,15 @@ minor_rule = " One of them is young: no talk about love, partners or having chil
 [settings.talk]
 drop_unanswered = true   # D1192 #21: a question at the end (nobody answers it) is left out
 
+[settings.you_word]   # A3215 (GWTL #54595): how one says "you" to the other, in the talk's language
+de = "du"
+en = "you"
+
+[settings.address]   # A3215 (GWTL #54595 (3)): the own name as the way to call the other is refused
+own_name = false
+greetings.de = ["hallo", "hi", "hey", "du", "guten morgen", "guten tag", "guten abend", "gute nacht", "na", "ach"]
+greetings.en = ["hello", "hi", "hey", "good morning", "good evening", "good night", "oh", "well"]
+
 [settings.language_names]
 de = "German"
 en = "English"
@@ -67,7 +77,7 @@ high = "warm"
 
 [settings.thought_check]   # TL #26281: words of the other language (as decider v15)
 foreign_words.de = ["i", "my", "me", "the", "and", "is", "you", "to", "of", "with", "this", "that", "look", "let"]
-foreign_words.en = ["ich", "und", "nicht", "ist", "der", "das", "mit", "schau", "mal", "ein", "eine"]
+foreign_words.en = ["ich", "und", "nicht", "ist", "der", "das", "mit", "schau", "mal", "ein", "eine", "du", "wir", "sie", "auch", "sehr", "heute", "wirklich", "schon", "noch", "hast", "bin", "sind", "aber", "hier", "jetzt", "dich", "dir", "mich", "mir", "uns", "habe", "haben", "kann"]   # A3215 (GWTL #54595 (2)): more German words that are no English words
 
 [settings.minor_words]   # B9: word stems (a word starting with one) or phrases a turn of a talk with a minor must not contain (placeholders; review GW3 #476)
 de = ["heirat", "hochzeit", "verliebt", "kuss", "küss", "partner", "baby", "babys", "schwanger"]

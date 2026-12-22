@@ -57,6 +57,29 @@ def catalog_ids() -> list[str]:
     return sorted((str(t["id"]) for t in data["types"]), key=len, reverse=True)
 
 
+# GWTL #54595 (1): an English case must be English throughout - the example's German thought
+# made the model answer in German. Every generated text of a source in the case's language.
+IN_ENGLISH = {"Die Haselnüsse schmecken heute süß.": "The hazelnuts taste sweet today."}
+
+
+def _in_locale(node: Any, locale: str) -> Any:
+    """Every generated text ({"locale", "text"}) of a job in `locale`; an unknown text in
+    another language stops the test set, so no case is silently mixed."""
+    if isinstance(node, dict):
+        table = cast(dict[str, Any], node)
+        if set(table) == {"locale", "text"} and table["locale"] != locale:
+            if locale == "en" and table["text"] in IN_ENGLISH:
+                return {"locale": "en", "text": IN_ENGLISH[table["text"]]}
+            if locale == "de" and table["text"] in IN_ENGLISH.values():
+                german = next(k for k, v in IN_ENGLISH.items() if v == table["text"])
+                return {"locale": "de", "text": german}
+            raise ValueError(f"no {locale} text for {table['text']!r}")
+        return {k: _in_locale(v, locale) for k, v in table.items()}
+    if isinstance(node, list):
+        return [_in_locale(v, locale) for v in cast(list[Any], node)]
+    return node
+
+
 def cases(kind: str) -> list[dict[str, Any]]:
     """The fixed cases: per example, per kind of PLAIN + KINDS, alternating German and English;
     12 per test set."""
@@ -71,8 +94,9 @@ def cases(kind: str) -> list[dict[str, Any]]:
             text = raw
             for type_id in ids:
                 text = re.sub(rf'"{type_id}(_v[0-9a-f]{{12}})?"', rf'"{thing}\1"', text)
-            job = json.loads(text)
-            job["display_locale"] = "de" if n % 2 == 0 else "en"
+            locale = "de" if n % 2 == 0 else "en"
+            job = _in_locale(json.loads(text), locale)
+            job["display_locale"] = locale
             found.append(
                 {
                     "id": f"{source.split('.')[1]}-{thing}-{job['display_locale']}",
@@ -228,6 +252,13 @@ def summarize(rows: list[dict[str, Any]], kind: str, version: int) -> dict[str, 
         "with_id": sum(1 for r in rows if r["leaked"]),
         "ids_seen": sorted({i for r in rows for i in r["leaked"]}),
         "word_check_ended": sum(1 for r in rows if r.get("word_check_ended")),
+        # GWTL #54595 (1): 'valid' counts an empty talk too - empty ones and lines per talk apart.
+        "empty": sum(1 for r in rows if r["valid"] and r.get("turns") == 0)
+        if kind == "dialogue"
+        else None,
+        "lines_per_talk": round(statistics.mean(r["turns"] for r in rows if r.get("turns")), 2)
+        if kind == "dialogue" and any(r.get("turns") for r in rows)
+        else None,
         "mean_turns": round(
             statistics.mean(r["turns"] for r in rows if r.get("turns") is not None), 2
         )

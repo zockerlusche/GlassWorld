@@ -699,3 +699,49 @@ def test_the_word_check_reads_an_old_story_as_the_new_prompts_do() -> None:
     assert stem("flint") in old and stem("flint") not in new
     assert stem("nodule") in new
     assert stem("scentleaves") in new or stem("scentleaf") in new
+
+
+def test_talk_v9_refuses_a_german_line_in_an_english_talk() -> None:
+    """GWTL #54595 (2): this line passed as English in L11743 (1001, 1003)."""
+    from glassworld_ai.decider.thoughts import wrong_language
+
+    template = load_prompt(PROMPTS, "dialogue/talk", 9)
+    line = "Du Joro, die Haselnüsse schmecken heute wirklich süß."
+    assert wrong_language(line, "en", template.settings) is not None
+    assert wrong_language("Did you taste the hazelnuts today?", "en", template.settings) is None
+
+
+def test_own_name_as_address() -> None:
+    """GWTL #54595 (3): Joro called the other 'Joro'. Saying it about itself stays fine."""
+    from glassworld_ai.dialogue import own_name_as_address
+
+    greetings = ["hallo", "du", "hello"]
+    for line in ("Hallo Joro! Wie geht es?", "Joro, hast du Hunger?", "Komm mit, Joro!",
+                 "Du Joro, die Nüsse sind gut."):  # fmt: skip
+        assert own_name_as_address(line, "Joro", greetings), line
+    for line in ("Ich bin Joro.", "Mein Name ist Joro und ich mag Nüsse."):
+        assert not own_name_as_address(line, "Joro", greetings), line
+
+
+def test_talk_v9_says_you_in_the_talks_language_and_refuses_the_own_name() -> None:
+    from glassworld_ai.dialogue import Turns, build_values
+    from glassworld_ai.safety import TextGuard
+
+    raw = (REPO / "contracts/examples/valid/generation-job.dialogue-elin-joro.json").read_text(
+        "utf-8"
+    )
+    data = json.loads(raw)
+    data["display_locale"] = "en"
+    job = GenerationJob.model_validate(data)
+    template = load_prompt(PROMPTS, "dialogue/talk", 9)
+    rendered = template.render(build_values(job, template, TEXTS))
+    text = rendered.system + "\n" + rendered.user
+    assert '"you" to the other' in text and '"du"' not in text
+    guard = TextGuard.from_file(REPO / "content/safety/rules.json")
+    turns = Turns(job, guard, TEXTS, template.settings)
+    speakers = data["payload"]["dialogue"]["speakers"]
+    own = speakers[0]["inhabitant"]["name"]
+    problem = turns.problem(f"Hello {own}! Did you sleep well?", 0)
+    assert problem is not None and "own name" in problem
+    itself = turns.problem(f"Hello! I am {own}.", 0)
+    assert itself is None or "own name" not in itself
