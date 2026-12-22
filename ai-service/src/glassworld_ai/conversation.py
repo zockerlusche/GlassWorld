@@ -55,10 +55,16 @@ from glassworld_ai.texts import TextCatalog
 from glassworld_ai.words import (
     ContextError,
     bands,
+    given_names,
     humanize,
+    inhabitant_text,
     knowledge_line,
+    knows_people,
+    named_values,
+    own_names,
     plain_id,
     quote,
+    subject_as_known,
     subject_name,
     without_runtime_ids,
     word,
@@ -238,6 +244,23 @@ def values(
     tip_words: tuple[dict[str, str], dict[str, str]] | None = None,
     quiet: Collection[str] = (),
 ) -> dict[str, str]:
+    """A3215 (GWTL #54270): with thing_words = "names" (new versions only) kinds of things
+    by their display names, never by their ids (words.naming_things)."""
+    return named_values(
+        template.settings,
+        texts,
+        lambda: _values(request, template, expressions, texts, tip_words, quiet),
+    )
+
+
+def _values(
+    request: ConversationRequest,
+    template: PromptTemplate,
+    expressions: dict[str, str],
+    texts: TextCatalog | None = None,
+    tip_words: tuple[dict[str, str], dict[str, str]] | None = None,
+    quiet: Collection[str] = (),
+) -> dict[str, str]:
     """`tip_words` (A1805): the properties and actions with their meaning that v11 lists; every
     caller gets both keys, so any renderer fills the prompt. `quiet` (A3149): the properties whose
     negative belief the speaker's knowledge leaves out (Vocabulary.silent_when_false)."""
@@ -273,8 +296,12 @@ def values(
         return f"{word(relation_words, value)} ({value:.1f})"
 
     # What was said comes from outside: quoted, so it can never look like part of the prompt.
+    # A3215 (GWTL #54621): its own lines read earlier names anew, the player's words never.
+    keep = given_names(request.model_dump(mode="json"))
     said = [
-        ("player" if plain_id(line.author) == "player" else "you") + ": " + line.text.text
+        "player: " + line.text.text
+        if plain_id(line.author) == "player"
+        else "you: " + inhabitant_text(line.text.text, keep)
         for line in request.recent_lines
     ]
     understanding = word(bands(settings, "understanding_words"), float(speaker.understanding))
@@ -339,13 +366,29 @@ def _pointing(
     return name if name is not None else "(something you cannot make out)"
 
 
-def _name(texts: TextCatalog | None, locale: str, subject: Any, settings: dict[str, Any]) -> str:
-    """A thing by its name in the player's language (content data), else the readable subject."""
+def _name(
+    texts: TextCatalog | None,
+    locale: str,
+    subject: Any,
+    settings: dict[str, Any],
+    label: Any = None,
+) -> str:
+    """A thing by its name in the player's language (content data), else the readable subject.
+    v14 (A3215, GWTL #54530, people_words = "known"): a person or a single thing as the speaker
+    knows it ('someone', 'a thing' - it knows no names of others here), an invented kind by the
+    name it has for it (label) or 'made thing' - never an id."""
     kind = plain_id(subject.kind)
     found = (
         texts.thing(locale, plain_id(subject.id)) if texts is not None and kind == "type" else None
     )
-    return f'"{found}"' if found else subject_name(subject, settings)
+    if found:
+        return f'"{found}"'
+    if not knows_people(settings):
+        return subject_name(subject, settings)
+    if kind == "type" and plain_id(subject.id).startswith("inv_"):
+        own = own_names([(subject.id, label)], locale).get(plain_id(subject.id))
+        return f'"{own}"' if own else str(settings.get("made_thing", "made thing"))
+    return subject_as_known(subject, settings)
 
 
 def _grounded_values(
@@ -361,11 +404,19 @@ def _grounded_values(
     if doing is None:
         doing_text = "- nothing in particular, you are resting where you are"
     else:
-        target = f" ({_name(texts, locale, doing.target, settings)})" if doing.target else ""
+        target = (
+            f" ({_name(texts, locale, doing.target, settings, getattr(doing, 'label', None))})"
+            if doing.target
+            else ""
+        )
         doing_text = f"- now: {humanize(plain_id(doing.action))}{target}"
         if doing.planned is not None:
             step = doing.planned
-            then = f" ({_name(texts, locale, step.target, settings)})" if step.target else ""
+            then = (
+                f" ({_name(texts, locale, step.target, settings, getattr(step, 'label', None))})"
+                if step.target
+                else ""
+            )
             doing_text += f"\n- next: {humanize(plain_id(step.action))}{then}"
     known = "\n".join(
         knowledge_line(entry, settings) for entry in worth_saying(speaker.knowledge or [], quiet)
@@ -472,11 +523,13 @@ def checked_voice(
     names: dict[str, str],
     guard: TextGuard,
     sent: tuple[str, ...] = ("praise",),
+    texts: TextCatalog | None = None,
 ) -> dict[str, Any] | None:
     """A1538 (D891 v2): the model only says what the voice's text IS; the service passes it on
     only when the inhabitant understood (reply or gesture) and, for naming, the thing is one it
     sees, the word stands in the player's text (1-3 words) and passes the content guard. The
-    core checks again and decides the effect from its data (PR2)."""
+    core checks again and decides the effect from its data (PR2). `texts`: for the earlier
+    names of renamed kinds (A3215), which the voice may still use."""
     raw: object = data.get("voice")
     if not isinstance(raw, dict) or data.get("outcome") not in VOICE_UNDERSTOOD:
         return None
@@ -487,7 +540,7 @@ def checked_voice(
     if kind == "praise":
         return {"kind": "praise", "naming": None}
     if kind in ("tip", "idea"):
-        return _tip(voice, kind, names, request)
+        return _tip(voice, kind, names, request, texts)
     word = voice.get("word")
     if not isinstance(word, str):
         return None
@@ -511,26 +564,45 @@ def checked_voice(
     return {"kind": "naming", "naming": {"type": type_id, "word": word}}
 
 
-def _spoken_of(name: str, request: ConversationRequest) -> bool:
+def _spoken_of(name: str, request: ConversationRequest, former: str = "") -> bool:
     """A1805 (L8757): the voice speaks of this thing - it points at it, or a word of its name stands
     in the voice's text (the same stem: 'Beeren' names 'Rote Beere', 'Feuer' does not name
-    'Feuerstein')."""
+    'Feuerstein'). A3215 (GWTL #54735 = A): `former` is the earlier base form of a renamed kind
+    in the player's language ('Feuerstein' for 'grauer Knollenstein'); the same rule holds for its
+    words. Only recognised: the player's words are not renamed and nothing is learned from it."""
     said = {stem(w) for w in _WORDS.findall(request.player_text)}
-    return any(stem(w) in said for w in _WORDS.findall(name))
+    return any(stem(w) in said for w in _WORDS.findall(f"{name} {former}"))
+
+
+def former_base(texts: TextCatalog | None, locale: str, type_id: str) -> str:
+    """A3215 (GWTL #54735): the earlier base form of a renamed kind in one language - only the
+    first pair's left side (the other pairs hold articles: 'an ore chunk'); '' if never renamed."""
+    if texts is None:
+        return ""
+    pairs = texts.former_names.get(locale, {}).get(type_id, ())
+    return pairs[0][0] if pairs else ""
 
 
 def _tip(
-    voice: dict[str, Any], kind: str, names: dict[str, str], request: ConversationRequest
+    voice: dict[str, Any],
+    kind: str,
+    names: dict[str, str],
+    request: ConversationRequest,
+    texts: TextCatalog | None = None,
 ) -> dict[str, Any] | None:
     """A1805 (B2830): a tip or a suggestion in the fixed form - things the speaker sees (by their
     names under 'What you see'), words of the vocabulary (the schema allowed only those). Anything
     missing drops it; the core checks again (A1797) and decides what follows."""
     pointed: Any = getattr(request, "pointed_at", None)
     shown_at = plain_id(pointed) if pointed is not None else None
+    locale = plain_id(request.display_locale)
 
     def seen(raw: object) -> str | None:
         type_id = names.get(str(raw or ""))
-        if type_id is None or (type_id != shown_at and not _spoken_of(str(raw), request)):
+        if type_id is None:
+            return None
+        former = former_base(texts, locale, type_id)
+        if type_id != shown_at and not _spoken_of(str(raw), request, former):
             return None
         return type_id
 
@@ -687,7 +759,7 @@ class OllamaConversation:
                 break
             ask = replace(rendered, user=rendered.user + "\n\n" + again)
         data["voice"] = (
-            checked_voice(request, data, seen, self._guard, voice_sent(self._template))
+            checked_voice(request, data, seen, self._guard, voice_sent(self._template), self._texts)
             if self._voice
             else None
         )
@@ -838,7 +910,9 @@ class ReplayConversation:
                 check,
             )
             data = with_words(grounded(request, data), texts, plain_id(request.display_locale))
-            data["voice"] = checked_voice(request, data, seen, self._guard, sent) if voice else None
+            data["voice"] = (
+                checked_voice(request, data, seen, self._guard, sent, texts) if voice else None
+            )
             data["player_name"] = (
                 checked_player_name(data, self._guard, self._names) if naming else None
             )

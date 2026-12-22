@@ -92,7 +92,8 @@ def test_without_allowed_gifts_only_answers() -> None:
 
 
 def test_prompt_values(settings: Settings) -> None:
-    template = load_prompt(settings.prompts_dir, settings.help_prompt, settings.help_prompt_version)
+    # v1 as released: gifts by their ids; v2 (A3215, neutral keys) in test_a3215_names.
+    template = load_prompt(settings.prompts_dir, settings.help_prompt, 1)
     filled = values(REQUEST, template)
     assert filled["language"] == "German"
     assert "4 times" in filled["trigger"]

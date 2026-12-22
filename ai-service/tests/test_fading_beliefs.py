@@ -73,4 +73,4 @@ def test_the_inventor_and_the_night_review_say_it_too() -> None:
     before = build_values(GenerationJob.model_validate(review), template, texts)["knowledge"]
     after = build_values(GenerationJob.model_validate(faded), template, texts)["knowledge"]
     assert UNSURE not in before
-    assert f"- Feuerstein: is sharp ({UNSURE})" in after
+    assert f"- Grauer Knollenstein: is sharp ({UNSURE})" in after

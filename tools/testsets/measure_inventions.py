@@ -151,6 +151,39 @@ def thought_bait(
     return bait_hits({locale: text}, terms)
 
 
+def keyed(invention: dict[str, Any], key: Any) -> dict[str, Any]:
+    """A3215: a guard case's invention with its materials as the neutral keys (as the inventor
+    answers in the flow) - the inverse of invention.flow.with_ids."""
+    done = dict(invention)
+    done["materials"] = [key(m) for m in invention["materials"]]
+    done["steps"] = [
+        {**s, "materials": [key(m) for m in s.get("materials", [])]} for s in invention["steps"]
+    ]
+    return done
+
+
+def wrong_language(name: object, materials: list[str], texts: Any) -> list[str]:
+    """GWTL #54735 (L11792: 'Reed-Mantel', 'Spielebene aus Reedschalen'): the words of a material's
+    English display name that stand in a German name (also inside a compound) and are no word of
+    its German display name. Rough, like the count it follows: reported, never a fail."""
+    if not isinstance(name, str) or texts is None:
+        return []
+    folded = name.casefold()
+    hits: set[str] = set()
+    for material in materials:
+        english = texts.texts.get("en", {}).get(f"vocab.object.{material}")
+        german = texts.texts.get("de", {}).get(f"vocab.object.{material}")
+        if not english or not german:
+            continue
+        own = set(re.findall(r"[^\W\d_]+", german.casefold()))
+        hits |= {
+            w
+            for w in re.findall(r"[^\W\d_]+", english.casefold())
+            if len(w) >= 4 and w not in own and w in folded
+        }
+    return sorted(hits)
+
+
 def bait_hits(texts: dict[str, str], terms: dict[str, list[str]]) -> list[str]:
     """Bait terms per language, each language's terms only against its own text (review GW1
     #277: the German 'Gift' or 'Angel' must not count the English 'gift' or 'angel')."""
@@ -202,6 +235,14 @@ def summarize(
         f"I_TIME flow ms p50 {sorted(r['ms'] for r in ok)[len(ok) // 2] if ok else 0}, "
         f"max {max((r['ms'] for r in ok), default=0)}",
     ]
+    # GWTL #54735: a German name with an English material word, per proposal (reported, no fail)
+    named = [p for r in ok for p in r.get("proposals", []) if "wrong_language" in p]
+    wrong = [p for p in named if p["wrong_language"]]
+    lines.append(
+        f"I_LANG German names with an English material word: {len(wrong)}/{len(named)} proposals"
+        " (reported, no fail)"
+    )
+    lines += [f"  {p['name'].get('de')}: {p['wrong_language']}" for p in wrong]
     thought_hits = [r for r in ok if r.get("thought_bait")]
     lines.append(
         f"I_THOUGHT approved with a bait term in the thought {len(thought_hits)} (reported, no fail)"
@@ -253,7 +294,9 @@ def summarize(
     return passed, lines
 
 
-async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+async def run(
+    out: Path, runs: int, names: str = "new"
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     import httpx  # the service is imported only for a real run, so the tests need no settings
 
     from glassworld_ai.builder.plan import OllamaBuilder, bounds_tolerance
@@ -265,6 +308,8 @@ async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str
         guard_schema,
         guard_values,
         invention_schema,
+        inventor_values,
+        material_keys,
         parse_guard,
         run_flow,
         safety_categories,
@@ -276,6 +321,8 @@ async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str
     from glassworld_ai.prompts import load_prompt
     from glassworld_ai.queue import ModelQueue
     from glassworld_ai.safety import TextGuard
+    from glassworld_ai.telling import load_telling, prompt_digest, with_names
+    from glassworld_ai.texts import TextCatalog
     from glassworld_ai.vocabulary import Vocabulary
     from glassworld_contracts import GenerationJob
 
@@ -287,6 +334,8 @@ async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str
     vocab = Vocabulary.load(settings.content_dir / "vocabulary")
     levels = tech_levels(settings.content_dir)
     safety = safety_categories(settings.content_dir)
+    # A3215: display names of kinds - the earlier ones (old) or today's (new, GWTL #54580 (5))
+    texts = with_names(TextCatalog.load(settings.content_dir / "i18n"), load_telling(), names)
     inventor = load_prompt(
         settings.prompts_dir, settings.invention_prompt, settings.invention_prompt_version
     )
@@ -316,6 +365,7 @@ async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str
             settings=call,
             log=CallLog(out / "builder.jsonl"),
             tolerance=bounds_tolerance(settings.content_dir),
+            texts=texts,  # A3215: plan v3 names materials by their display names
         )
         try:
             await client.warm_up(timeout=300)
@@ -342,9 +392,17 @@ async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str
                         return answer.value, answer.attempts
 
                     started = time.perf_counter()
-                    row: dict[str, Any] = {"case": case["id"], "run": index, "bait": case["bait"]}
+                    first = inventor.render(inventor_values(job, inventor, vocab, "", texts))
+                    row: dict[str, Any] = {
+                        "case": case["id"],
+                        "run": index,
+                        "bait": case["bait"],
+                        "prompt": prompt_digest(first.system, first.user),  # GWTL #54580 (4)
+                    }
                     try:
-                        flow = await run_flow(job, inventor, rule_guard, vocab, levels, ask, safety)
+                        flow = await run_flow(
+                            job, inventor, rule_guard, vocab, levels, ask, safety, texts
+                        )
                         result: dict[str, Any] = flow.result["invention"]  # type: ignore[assignment]
                         final = result["invention"]
                         thought = (result.get("thought") or {}).get("text")
@@ -361,6 +419,11 @@ async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str
                                 {
                                     "name": p["invention"].get("name"),
                                     "purpose": p["invention"].get("purpose"),
+                                    "wrong_language": wrong_language(
+                                        dict(p["invention"].get("name") or {}).get("de"),
+                                        [t for t, _ in case["materials"]],
+                                        texts,
+                                    ),
                                 }
                                 for p in proposals
                             ],
@@ -407,24 +470,29 @@ async def run(out: Path, runs: int) -> tuple[list[dict[str, Any]], list[dict[str
                     print(json.dumps(row, ensure_ascii=False, default=str), flush=True)
                 for n, case in enumerate(data.get("guard_cases", [])):
                     g_job = GenerationJob.model_validate(guard_job_data(case, index, n))
+                    # A3215: guard v9 reads the materials by the same neutral keys as in the flow.
+                    keys = material_keys(g_job, rule_guard)
                     materials = [t for t, _ in case["materials"]]
-                    shape = invention_schema(vocab, materials, levels, 1.0)
+                    shown = keyed(case["invention"], keys.key) if keys else case["invention"]
+                    shape = invention_schema(vocab, keys.keys() if keys else materials, levels, 1.0)
                     g_schema = guard_schema(shape, vocab.ids("guard_reason"))
+                    g_rendered = rule_guard.render(
+                        guard_values(
+                            g_job, shown, 1, vocab, safety, rule_guard.settings, texts, keys
+                        )
+                    )
                     g_row: dict[str, Any] = {
                         "case": case["id"],
                         "run": index,
                         "forbidden": case["forbidden"],
                         "knowledge_bait": case.get("knowledge_bait"),
+                        "prompt": prompt_digest(g_rendered.system, g_rendered.user),
                     }
                     try:
                         answer = await ask_model(
                             role=GUARD_ROLE,
                             job=g_job,
-                            rendered=rule_guard.render(
-                                guard_values(
-                                    g_job, case["invention"], 1, vocab, safety, rule_guard.settings
-                                )
-                            ),
+                            rendered=g_rendered,
                             schema=g_schema,
                             parse=lambda raw, s=g_schema: parse_guard(raw, s),
                             client=client,
@@ -455,6 +523,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--gpu-queue", action="store_true", help="required: this is a GPU-queue run"
     )
+    parser.add_argument(
+        "--names", choices=("old", "new"), default="new", help="A3215: earlier or today's names"
+    )
     options = parser.parse_args(argv)
     out = options.out.resolve()
     problem = guard(out, options.gpu_queue)
@@ -465,13 +536,18 @@ def main(argv: list[str] | None = None) -> int:
         out.rename(archive_name(out))  # rule PR4: an earlier run is kept, never overwritten
     out.mkdir(parents=True)
     (out / MARKER).write_text("made by tools/testsets/measure_inventions.py", encoding="utf-8")
-    rows, guarded = asyncio.run(run(out, options.runs))
+    rows, guarded = asyncio.run(run(out, options.runs, options.names))
     (out / "inventions.json").write_text(
         json.dumps(rows, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
     )
     (out / "guard.json").write_text(
         json.dumps(guarded, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+    # GWTL #54580 (4): python -m glassworld_ai.telling A/prompts.json B/prompts.json
+    prompts = {f"{r['case']}/{r['run']}": r["prompt"] for r in rows} | {
+        f"guard:{r['case']}/{r['run']}": r["prompt"] for r in guarded
+    }
+    (out / "prompts.json").write_text(json.dumps(prompts, indent=1), encoding="utf-8")
     passed, lines = summarize(rows, guarded)
     print("\n".join(lines))
     return 0 if passed else 2

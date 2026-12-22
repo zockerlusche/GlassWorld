@@ -52,6 +52,11 @@ class TextCatalog:
     )
     # A3140 follow-up: other words for a kind of thing, per language and vocabulary id.
     aliases: dict[str, dict[str, tuple[str, ...]]] = field(default_factory=lambda: {})
+    # A3215: earlier names of renamed kinds as (earlier form, new form) pairs per language and
+    # kind (content/language/former_names.json).
+    former_names: dict[str, dict[str, tuple[tuple[str, str], ...]]] = field(
+        default_factory=lambda: {}
+    )
 
     @classmethod
     def load(cls, i18n_dir: Path) -> TextCatalog:
@@ -85,7 +90,19 @@ class TextCatalog:
                 aliases[str(lang)] = {
                     str(k): tuple(str(w) for w in v) for k, v in dict(table).items()
                 }
-        return cls(texts, lists, shared, abstract, verbal, aliases)
+        former: dict[str, dict[str, tuple[tuple[str, str], ...]]] = {}
+        renamed = i18n_dir.parent / "language" / "former_names.json"
+        if renamed.exists():
+            data = json.loads(renamed.read_text(encoding="utf-8"))
+            former = {
+                lang: {
+                    str(kind): tuple((str(old), str(new)) for old, new in pairs)
+                    for kind, pairs in dict(data[lang]).items()
+                }
+                for lang in ("de", "en")
+                if lang in data
+            }
+        return cls(texts, lists, shared, abstract, verbal, aliases, former)
 
     def nouns(self, locale: str) -> NounList | None:
         """The noun list of a language without capitalised nouns, None for German (capitals)."""

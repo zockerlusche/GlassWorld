@@ -12,12 +12,16 @@ from string import Template
 from typing import Any, cast
 
 from glassworld_ai.prompts import PromptTemplate
+from glassworld_ai.texts import TextCatalog
 from glassworld_ai.vocabulary import Vocabulary
 from glassworld_ai.words import (
     ContextError,
     bands,
+    given_names,
     humanize,
+    inhabitant_text,
     knowledge_line,
+    named_values,
     own_names,
     plain_id,
     quote,
@@ -43,10 +47,15 @@ def question_payload(job: GenerationJob) -> Any:
 
 def _unname(text: str, subject_id: str, instead: str) -> str:
     """`text` without the name of the thing asked about: its id and its readable form, with or
-    without an article, whatever the case ("a Flint", "sea_water", "the sea water")."""
-    readable = re.escape(humanize(subject_id)).replace(r"\ ", r"[ _-]")
-    pattern = rf"(?:\b(?:a|an|the|some)\s+)?\b{readable}(?:e?s)?\b"
-    return re.sub(pattern, instead, text, flags=re.IGNORECASE)
+    without an article, whatever the case ("a Flint", "sea_water", "the sea water"). A3215
+    (GWTL #54570): under naming_things also its display name - and still the id's own words,
+    which a summary written before the names came may hold ('Found a flint')."""
+    forms = {subject_id.replace("_", " ").replace(".", " "), humanize(subject_id)}
+    for form in sorted(forms, key=len, reverse=True):
+        readable = re.escape(form).replace(r"\ ", r"[ _-]")
+        pattern = rf"(?:\b(?:a|an|the|some)\s+)?\b{readable}(?:e?s)?\b"
+        text = re.sub(pattern, instead, text, flags=re.IGNORECASE)
+    return text
 
 
 def _moment(settings: dict[str, Any], night: bool) -> dict[str, str]:
@@ -62,7 +71,27 @@ def _moment(settings: dict[str, Any], night: bool) -> dict[str, str]:
 
 
 def build_values(
-    job: GenerationJob, template: PromptTemplate, vocab: Vocabulary, night: bool = False
+    job: GenerationJob,
+    template: PromptTemplate,
+    vocab: Vocabulary,
+    night: bool = False,
+    texts: TextCatalog | None = None,
+) -> dict[str, str]:
+    """A3215 (GWTL #54270): with thing_words = "names" (new versions only) kinds of things
+    by their display names, never by their ids (words.naming_things)."""
+    return named_values(
+        template.settings,
+        texts,
+        lambda: _build_values(job=job, template=template, vocab=vocab, night=night, texts=texts),
+    )
+
+
+def _build_values(
+    job: GenerationJob,
+    template: PromptTemplate,
+    vocab: Vocabulary,
+    night: bool = False,
+    texts: TextCatalog | None = None,
 ) -> dict[str, str]:
     """Values for every placeholder of the question prompt."""
     settings = template.settings
@@ -101,7 +130,10 @@ def build_values(
         ),
     )[:max_knowledge]
 
-    summary = inhabitant.memory.summary.strip()
+    # A3215 (GWTL #54621): the life story is its own text - earlier names read anew.
+    summary = inhabitant_text(
+        inhabitant.memory.summary.strip(), given_names(job.model_dump(mode="json"))
+    )
     # v2 (B4a R10): the thing asked about has no name here - a name like 'flint' or 'sea water'
     # gives away what the inhabitant has not found out. People keep their label.
     unnamed = (

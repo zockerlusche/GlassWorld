@@ -29,7 +29,15 @@ from glassworld_ai.llm.jobcall import (
 from glassworld_ai.llm.ollama import OllamaClient
 from glassworld_ai.prompts import PromptTemplate
 from glassworld_ai.queue import ModelQueue
-from glassworld_ai.words import ContextError, humanize, plain_id
+from glassworld_ai.texts import TextCatalog
+from glassworld_ai.words import (
+    ContextError,
+    ThingKeys,
+    humanize,
+    named_values,
+    names_things,
+    plain_id,
+)
 from glassworld_contracts import GenerationJob
 
 ROLE = "builder"
@@ -54,7 +62,22 @@ def _box(payload: Any) -> tuple[float, float, float]:
     return float(size.x), float(size.y), float(size.z)
 
 
-def plan_schema(payload: Any) -> dict[str, Any]:
+def material_keys(job: GenerationJob, template: PromptTemplate | None) -> ThingKeys | None:
+    """A3215 (GWTL #54270): neutral keys for the invention's materials when the prompt names
+    things - 'flint' as a key or in the enum tells what the stone does."""
+    if template is None or not names_things(template.settings):
+        return None
+    return ThingKeys.of((plain_id(m) for m in _payload(job).invention.materials), int(job.seed))
+
+
+def with_ids(plan: dict[str, Any], keys: ThingKeys | None) -> dict[str, Any]:
+    """A3215: the parts named the keys; the core gets the ids back (the contract stays)."""
+    if keys is None:
+        return plan
+    return {**plan, "parts": [{**p, "material": keys.to_id[p["material"]]} for p in plan["parts"]]}
+
+
+def plan_schema(payload: Any, keys: ThingKeys | None = None) -> dict[str, Any]:
     sx, sy, sz = _box(payload)
     largest = max(sx, sy, sz)
     invention = payload.invention
@@ -99,7 +122,11 @@ def plan_schema(payload: Any) -> dict[str, Any]:
                         "rotation_y_deg": {"type": "number", "minimum": -180, "maximum": 180},
                         "material": {
                             "type": "string",
-                            "enum": [plain_id(m) for m in invention.materials],
+                            "enum": (
+                                keys.keys()
+                                if keys is not None
+                                else [plain_id(m) for m in invention.materials]
+                            ),
                         },
                         "color": {"type": "string", "enum": [plain_id(c) for c in payload.colors]},
                         "step": {"type": "integer", "minimum": 1, "maximum": steps},
@@ -156,14 +183,32 @@ def _check_extent(
             )
 
 
-def plan_values(job: GenerationJob, template: PromptTemplate) -> dict[str, str]:
+def plan_values(
+    job: GenerationJob, template: PromptTemplate, texts: TextCatalog | None = None
+) -> dict[str, str]:
+    """A3215: with thing_words = "names" the materials by neutral keys with their display names."""
+    return named_values(
+        template.settings, texts, lambda: _plan_values(job, material_keys(job, template))
+    )
+
+
+def _plan_values(job: GenerationJob, keys: ThingKeys | None) -> dict[str, str]:
     payload = _payload(job)
     invention = payload.invention
     sx, sy, sz = _box(payload)
+
+    def material(m: Any) -> str:
+        if keys is None:
+            return plain_id(m)
+        return f"{keys.key(plain_id(m))} ({humanize(plain_id(m))})"
+
+    listed = list(invention.materials)
+    if keys is not None:
+        listed.sort(key=lambda m: int(keys.key(plain_id(m))[1:]))
     return {
         "invention": (
             f"{invention.name.en} - for {humanize(plain_id(invention.purpose))}; "
-            f"materials: {', '.join(plain_id(m) for m in invention.materials)}"
+            f"materials: {', '.join(material(m) for m in listed)}"
         ),
         "size": f"width x {sx:g}, height y {sy:g}, depth z {sz:g}",
         # v2: the room as numbers per axis (a sufficient reading of the checker's rule).
@@ -173,7 +218,8 @@ def plan_values(job: GenerationJob, template: PromptTemplate) -> dict[str, str]:
         ),
         "step_numbers": ", ".join(str(n) for n in range(1, len(invention.steps) + 1)),
         "steps": "\n".join(
-            f"{n}. {humanize(plain_id(s.process))} ({', '.join(plain_id(m) for m in s.materials)})"
+            f"{n}. {humanize(plain_id(s.process))} "
+            f"({', '.join(keys.key(plain_id(m)) if keys else plain_id(m) for m in s.materials)})"
             for n, s in enumerate(invention.steps, start=1)
         ),
         "shapes": ", ".join(plain_id(s) for s in payload.shapes),
@@ -192,7 +238,9 @@ class OllamaBuilder:
         settings: ModelCallSettings,
         log: CallLog,
         tolerance: float,
+        texts: TextCatalog | None = None,
     ) -> None:
+        self._texts = texts  # A3215: display names of kinds of things
         self._client, self._queue, self._template, self._settings, self._log = (
             client,
             queue,
@@ -211,8 +259,9 @@ class OllamaBuilder:
                 f"{len(payload.invention.steps)} steps but at most {payload.max_parts} parts",
                 retryable=False,
             )
-        schema = plan_schema(payload)
-        rendered = self._template.render(plan_values(job, self._template))
+        keys = material_keys(job, self._template)
+        schema = plan_schema(payload, keys)
+        rendered = self._template.render(plan_values(job, self._template, self._texts))
         answer = await ask_model(
             role=ROLE,
             job=job,
@@ -226,7 +275,7 @@ class OllamaBuilder:
             log=self._log,
         )
         return JobOutcome(
-            {"build_plan": answer.value},
+            {"build_plan": with_ids(answer.value, keys)},
             "ollama",
             self._client.model[:128],
             rendered.version,
@@ -236,7 +285,10 @@ class OllamaBuilder:
 
 
 class ReplayBuilder:
-    def __init__(self, log: CallLog, tolerance: float) -> None:
+    def __init__(
+        self, log: CallLog, tolerance: float, template: PromptTemplate | None = None
+    ) -> None:
+        self._template = template  # A3215: a plan v3 answer names keys
         self._log = log
         self._tolerance = tolerance
         self._answers: dict[str, dict[str, object]] | None = None
@@ -252,9 +304,13 @@ class ReplayBuilder:
                 "model_unavailable", f"no recorded answer for job {job_id}", retryable=False
             )
         payload = _payload(job)
+        keys = material_keys(job, self._template)
         try:
-            plan = parse_plan(
-                str(row["raw_output"]), plan_schema(payload), payload, self._tolerance
+            plan = with_ids(
+                parse_plan(
+                    str(row["raw_output"]), plan_schema(payload, keys), payload, self._tolerance
+                ),
+                keys,
             )
         except InvalidOutputError as error:
             raise JobFailedError(

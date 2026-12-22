@@ -505,7 +505,7 @@ def test_the_service_builds_the_v4_context_from_the_config(settings: Settings) -
     from glassworld_ai.app import _judge_context  # pyright: ignore[reportPrivateUsage]
 
     ctx = _judge_context(settings)
-    assert settings.process_prompt_version == 4
+    assert settings.process_prompt_version == 5  # A3215: v5 = v4 with names instead of ids
     assert ctx.combine and ctx.neutral_order and ctx.guard == CTX3.guard
 
 

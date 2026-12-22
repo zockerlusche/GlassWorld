@@ -47,7 +47,7 @@ def _answer(**changes: Any) -> str:
             {
                 "grows": None,
                 "text": "The sharp stone might open a hazelnut.",
-                "roots": ["Feuerstein", "Haselnuss"],
+                "roots": ["Grauer Knollenstein", "Haselnuss"],
                 "thought": "Was, wenn ich die Haselnuss mit dem Stein öffne?",
             }
         ],
@@ -101,7 +101,10 @@ def test_the_model_never_sees_an_id() -> None:
     values = build_values(JOB, TEMPLATE, TEXTS)
     text = "\n".join(values.values())
     assert "flint" not in text and "hazelnut" not in text
-    assert "- Feuerstein: is sharp" in values["knowledge"] and "- Feuerstein" in values["things"]
+    assert (
+        "- Grauer Knollenstein: is sharp" in values["knowledge"]
+        and "- Grauer Knollenstein" in values["things"]
+    )
 
 
 def test_roots_come_only_from_its_own_knowledge() -> None:
@@ -119,7 +122,7 @@ def test_more_new_ideas_than_allowed_are_left_out() -> None:
     idea = {
         "grows": None,
         "text": "Stone on nut.",
-        "roots": ["Feuerstein"],
+        "roots": ["Grauer Knollenstein"],
         "thought": "Was, wenn ich?",
     }
     result, notes = _parse(_answer(ideas=[idea, {**idea, "text": "Another."}]))
@@ -132,7 +135,7 @@ def test_a_thought_naming_an_unknown_thing_of_the_world_is_left_out_the_idea_sta
     idea = {
         "grows": None,
         "text": "Make fire with the stone.",
-        "roots": ["Feuerstein"],
+        "roots": ["Grauer Knollenstein"],
         "thought": "Was, wenn ich mit dem Stein Feuer mache?",
     }
     result, notes = _parse(_answer(ideas=[idea]))

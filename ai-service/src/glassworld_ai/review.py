@@ -45,6 +45,7 @@ from glassworld_ai.grounding import (
     judged_things,
     memory_words,
     noun_list,
+    renamed_texts,
     request_words,
     thing_aliases,
     unknown_nouns,
@@ -68,7 +69,10 @@ from glassworld_ai.texts import TextCatalog
 from glassworld_ai.words import (
     UNSURE,
     ContextError,
+    given_names,
     humanize,
+    inhabitant_text,
+    named_values,
     plain_id,
     quote,
     subject_name,
@@ -284,6 +288,21 @@ def build_values(
     texts: TextCatalog | None = None,
     quiet: Collection[str] = (),
 ) -> dict[str, str]:
+    """A3215 (GWTL #54270): with thing_words = "names" (new versions only) kinds of things
+    by their display names, never by their ids (words.naming_things)."""
+    return named_values(
+        template.settings,
+        texts,
+        lambda: _build_values(job=job, template=template, texts=texts, quiet=quiet),
+    )
+
+
+def _build_values(
+    job: GenerationJob,
+    template: PromptTemplate,
+    texts: TextCatalog | None = None,
+    quiet: Collection[str] = (),
+) -> dict[str, str]:
     """`quiet` (A3149): the properties whose negative belief the knowledge list leaves out."""
     payload = review_payload(job)
     settings = template.settings
@@ -329,8 +348,9 @@ def build_values(
         fading = f" ({UNSURE})" if unsure(entry) else ""
         beliefs.setdefault(key, []).append(f"{word} {humanize(plain_id(entry.property))}{fading}")
     knowledge = [f"- {key}: {', '.join(beliefs.get(key, []))}" for key in keys]
+    keep = given_names(job.model_dump(mode="json"))  # A3215 (GWTL #54621): own texts read anew
     own = [
-        f"- {key}: {idea.text} (grown {float(idea.strength):.1f})"
+        f"- {key}: {inhabitant_text(str(idea.text), keep)} (grown {float(idea.strength):.1f})"
         for key, idea in ideas(job).items()
     ]
     things = [f"- {key}" for key in day_things(job, texts, settings)]
@@ -338,7 +358,7 @@ def build_values(
     traits = ", ".join(
         f"{humanize(plain_id(t.id))} {_level(float(t.value))}" for t in payload.traits
     )
-    memory = payload.memory.strip()
+    memory = inhabitant_text(payload.memory.strip(), keep)
     mood = plain_id(payload.mood) if payload.mood is not None else None
 
     def field_name(field: str) -> str:
@@ -545,7 +565,8 @@ class Shown:
                 general_words(settings, self._locale, texts),
                 thing_aliases(settings, texts, self._locale),
                 variant_roots(settings),
-            ) | memory_words(settings, getattr(review_payload(job), "memory", None))
+                renamed_texts(settings),
+            ) | memory_words(settings, getattr(review_payload(job), "memory", None), texts)
             self._world = judged_things(settings, texts, self._locale)
             self._nouns = noun_list(texts, self._locale)
             self._rules = word_rules(settings, texts, self._locale)

@@ -33,8 +33,9 @@ from glassworld_ai.llm.jobcall import (
 from glassworld_ai.llm.ollama import OllamaClient
 from glassworld_ai.prompts import PromptTemplate
 from glassworld_ai.queue import ModelQueue
+from glassworld_ai.texts import TextCatalog
 from glassworld_ai.vocabulary import Vocabulary
-from glassworld_ai.words import humanize, plain_id
+from glassworld_ai.words import humanize, named_values, plain_id
 from glassworld_contracts import GenerationJob
 from glassworld_contracts.signature import world_rule_id
 
@@ -82,7 +83,12 @@ class JudgeContext:
         combine: bool = False,
         physics_from_data: bool = False,
         neutral_order: bool = False,
+        prompt_settings: dict[str, Any] | None = None,
+        texts: TextCatalog | None = None,
     ) -> None:
+        # A3215: the prompt's settings (thing_words) and the display names of kinds of things.
+        self.settings: dict[str, Any] = prompt_settings or {}
+        self.texts = texts
         self.guard = validate_guard(guard or {}, vocab)
         self.vocab = vocab
         # v2 (B2687 K2): the prompt answers a combine trial (process null + candidates).
@@ -291,6 +297,12 @@ def output_schema(job: GenerationJob, ctx: JudgeContext) -> dict[str, Any]:
 
 
 def build_values(job: GenerationJob, ctx: JudgeContext) -> dict[str, str]:
+    """A3215 (GWTL #54270): with thing_words = "names" (new versions only) kinds of things
+    by their display names, never by their ids (words.naming_things)."""
+    return named_values(ctx.settings, ctx.texts, lambda: _build_values(job=job, ctx=ctx))
+
+
+def _build_values(job: GenerationJob, ctx: JudgeContext) -> dict[str, str]:
     payload = _payload(job, ctx)
     process, inputs, tool, heat = _signature(payload)
 

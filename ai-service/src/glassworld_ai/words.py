@@ -5,11 +5,25 @@ Deterministic, so rendered prompts can be snapshot-tested.
 
 from __future__ import annotations
 
+import random
 import re
-from collections.abc import Collection, Iterable, Sequence
-from typing import Any, cast
+from collections.abc import Callable, Collection, Generator, Iterable, Mapping, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, cast
 
 from glassworld_ai.vocabulary import Vocabulary
+
+if TYPE_CHECKING:
+    from glassworld_ai.texts import TextCatalog
+
+# A3215: the names humanize gives kinds of things while a prompt with thing_words = "names" is
+# built (None = ids read as words, as every released version was measured).
+_THING_NAMES: ContextVar[Mapping[str, str] | None] = ContextVar("thing_names", default=None)
+_RENAMING: ContextVar[TextCatalog | None] = ContextVar("glassworld_renaming", default=None)
+# A changed thing's type (Simulation.Core ProcessSystem.VariantFor): <root>_v<12 hex digits>.
+_VARIANT_MARK = re.compile(r"_v[0-9a-f]{12}$")
 
 
 class ContextError(Exception):
@@ -40,7 +54,145 @@ def word(table: Sequence[tuple[float, str]], value: float) -> str:
 
 
 def humanize(identifier: str) -> str:
+    names = _THING_NAMES.get()
+    if names is not None:
+        name = names.get(_VARIANT_MARK.sub("", identifier))
+        if name is not None:
+            return name  # A3215: a kind of thing by its display name, never by its id
     return identifier.replace("_", " ").replace(".", " ")
+
+
+def display_name(texts: TextCatalog | None, locale: str, identifier: str) -> str | None:
+    """A3215 (GWTL #54735): a kind of thing's display name in one language (a changed thing by
+    its base kind), None without one."""
+    if texts is None:
+        return None
+    base = _VARIANT_MARK.sub("", identifier)
+    return texts.texts.get(locale, {}).get(f"vocab.object.{base}") or None
+
+
+def thing_names(texts: TextCatalog | None) -> dict[str, str]:
+    """A3215: every kind of thing's English display name ('scentleaf'), first letter small as
+    the ids read before; an invention or a kind without a name is not in it."""
+    if texts is None:
+        return {}
+    prefix = "vocab.object."
+    return {
+        key[len(prefix) :]: text[:1].lower() + text[1:]
+        for key, text in texts.texts.get("en", {}).items()
+        if key.startswith(prefix) and text
+    }
+
+
+def names_things(settings: Mapping[str, Any]) -> bool:
+    """A3215: the prompt version names kinds of things by their display names."""
+    return settings.get("thing_words") == "names"
+
+
+@contextmanager
+def naming_things(settings: Mapping[str, Any], texts: TextCatalog | None) -> Generator[None]:
+    """Build a prompt's values inside this: with thing_words = "names" (A3215, new versions
+    only) humanize names kinds of things by their display names; otherwise nothing changes."""
+    if not names_things(settings):
+        yield
+        return
+    if texts is None:
+        # Without the texts every kind would fall back to its id - the very leak this prevents.
+        raise ContextError("thing_words = 'names' needs the display names (texts)")
+    token = _THING_NAMES.set(thing_names(texts))
+    renaming = _RENAMING.set(texts)  # A3215 (GWTL #54621): inhabitant_text reads old texts anew
+    try:
+        yield
+    finally:
+        _RENAMING.reset(renaming)
+        _THING_NAMES.reset(token)
+
+
+def former_pairs(texts: TextCatalog | None) -> list[tuple[str, str]]:
+    """A3215 (GWTL #54589/#54621): every (earlier form, new form) pair of the renamed kinds, both
+    languages, longest earlier form first (content/language/former_names.json)."""
+    if texts is None:
+        return []
+    pairs = [p for kinds in texts.former_names.values() for ps in kinds.values() for p in ps]
+    return sorted(pairs, key=lambda p: -len(p[0]))
+
+
+def _former_pattern(olds: Iterable[str]) -> re.Pattern[str] | None:
+    bodies = [r"\s+".join(re.escape(part) for part in old.split()) for old in olds]
+    if not bodies:
+        return None
+    return re.compile(rf"(?<![\w\[\-])(?:{'|'.join(bodies)})(?![\w\]\-])", re.IGNORECASE)
+
+
+def renamed(text: str, texts: TextCatalog | None, keep: Iterable[str] = ()) -> str:
+    """A3215 (GWTL #54589/#54621): an inhabitant's text written before the rename with every
+    earlier name of a renamed kind as its new form ('Found a flint' -> 'Found a grey nodule
+    stone', 'den Feuerstein' -> 'den grauen Knollenstein') - whole words only ('nettled' stays),
+    never inside [ ] or an id. `keep`: names the inhabitants gave (an invention, a child, a
+    nickname) - they stay as written. Only for inhabitants' texts, never the player's words."""
+    pairs = former_pairs(texts)
+    pattern = _former_pattern(old for old, _ in pairs)
+    if pattern is None or not text:
+        return text
+    lookup = {" ".join(old.lower().split()): (old, new) for old, new in pairs}
+    kept = sorted({k for k in keep if k and k.strip()}, key=len, reverse=True)
+    masks: dict[str, str] = {}
+    for n, name in enumerate(kept):
+        mark = f"\x00{n}\x00"
+        hit = re.compile(rf"(?<!\w){re.escape(name)}(?!\w)", re.IGNORECASE)
+        if hit.search(text):
+            text = hit.sub(lambda m, mark=mark: masks.setdefault(mark, m.group(0)) and mark, text)
+
+    def replace(match: re.Match[str]) -> str:
+        old, new = lookup[" ".join(match.group(0).lower().split())]
+        if old[:1].islower() and match.group(0)[:1].isupper():
+            return new[:1].upper() + new[1:]
+        return new
+
+    text = pattern.sub(replace, text)
+    for mark, original in masks.items():
+        text = text.replace(mark, original)
+    return text
+
+
+# Keys of a request whose text is a name someone gave (never renamed, GWTL #54621).
+_GIVEN_NAME_KEYS = frozenset({"name", "called", "own_name", "label", "known_name", "nickname"})
+
+
+def given_names(data: object) -> list[str]:
+    """A3215 (GWTL #54621): every name in a request that someone gave - an invention's label, a
+    person's or child's name, a nickname - in both languages; renamed() keeps them as written."""
+    found: list[str] = []
+
+    def walk(node: object, key: str = "") -> None:
+        if isinstance(node, dict):
+            for k, v in cast(dict[str, object], node).items():
+                walk(v, k if k not in ("de", "en") else key)
+        elif isinstance(node, list):
+            for v in cast(list[object], node):
+                walk(v, key)
+        elif isinstance(node, str) and key in _GIVEN_NAME_KEYS:
+            found.append(node)
+
+    walk(data)
+    return found
+
+
+def inhabitant_text(text: str, keep: Iterable[str] = ()) -> str:
+    """An inhabitant's own text (life story, thought, saying, talk line, idea) as a prompt that
+    names things (inside naming_things with thing_words = "names") shows it: earlier names read
+    as the new ones (renamed), `keep` (given_names) as written. Every other version, and any
+    text outside a prompt build, stays as it is."""
+    texts = _RENAMING.get()
+    return renamed(text, texts, keep) if texts is not None else text
+
+
+def named_values(
+    settings: Mapping[str, Any], texts: TextCatalog | None, build: Callable[[], dict[str, str]]
+) -> dict[str, str]:
+    """A prompt's values, built inside naming_things (A3215)."""
+    with naming_things(settings, texts):
+        return build()
 
 
 def vocab_line(vocab: Vocabulary, kind: str, entry_id: str) -> str:
@@ -106,17 +258,68 @@ def worth_saying(entries: Iterable[Any], quiet: Collection[str]) -> list[Any]:
     return [e for e in entries if e.value or plain_id(e.property) not in quiet]
 
 
-def knowledge_line(entry: Any, settings: dict[str, Any]) -> str:
-    """One belief with its source: what, sure how much, from where (and from whom)."""
+def knows_people(settings: Mapping[str, Any]) -> bool:
+    """A3215 (GWTL #54524/#54527): the prompt names people only as the inhabitant knows them."""
+    return settings.get("people_words") == "known"
+
+
+def person_words(
+    ident: str, names: Mapping[str, str], family: Mapping[str, str], here: Collection[str]
+) -> str | None:
+    """A3215 (GWTL #54524): a person as this inhabitant knows them - the name it has for them,
+    else the tie it knows ('your child'), else in sight 'someone [id]' as in the person block;
+    None = 'someone'. Never a name it does not know (B2462)."""
+    if ident in names:
+        return f'"{names[ident]}"'
+    if ident in family:
+        return family[ident]
+    if ident in here:
+        return f"someone [{ident}]"
+    return None
+
+
+def subject_as_known(
+    subject: Any,
+    settings: dict[str, Any],
+    people: Callable[[str], str | None] | None = None,
+    things_here: Collection[str] = (),
+) -> str:
+    """A3215 (GWTL #54524/#54530): a subject as the inhabitant knows it, for prompts with
+    people_words = "known". A person: `people` (e.g. person_words), else 'someone'. A single
+    thing: 'a thing [id]' when the prompt shows it with that id, else 'a thing'. A kind of thing:
+    subject_name (display names under naming_things)."""
+    kind, ident = plain_id(subject.kind), plain_id(subject.id)
+    if kind == "inhabitant":
+        return (people(ident) if people is not None else None) or "someone"
+    if kind == "object":
+        return f"a thing [{ident}]" if ident in things_here else "a thing"
+    return subject_name(subject, settings)
+
+
+def knowledge_line(
+    entry: Any,
+    settings: dict[str, Any],
+    people: Callable[[str], str | None] | None = None,
+    about: Callable[[Any], str] | None = None,
+) -> str:
+    """One belief with its source: what, sure how much, from where (and from whom). With
+    people_words = "known" (A3215) what it is about and who told it as the inhabitant knows them
+    (`about`, `people`; see subject_as_known) - no teller when it does not know them, never an
+    id."""
     table(settings, "source_words")  # the version must have the table (raises without it)
     sources = source_words(settings)
     belief = "is" if entry.value else "is not"
     source = plain_id(entry.source)
     how = sources.get(source, source)
     teller = f" ({plain_id(entry.told_by)})" if entry.told_by is not None else ""
+    what = subject_name(entry.subject, settings)
+    if knows_people(settings):
+        who = people(plain_id(entry.told_by)) if people and entry.told_by is not None else None
+        teller = f" ({who})" if who else ""
+        what = about(entry.subject) if about else subject_as_known(entry.subject, settings, people)
     fading = f"{UNSURE}; " if unsure(entry) else ""
     return (
-        f"- {subject_name(entry.subject, settings)} {belief} {humanize(plain_id(entry.property))} "
+        f"- {what} {belief} {humanize(plain_id(entry.property))} "
         f"({fading}sure {entry.confidence:.1f}; {how}{teller})"
     )
 
@@ -175,3 +378,32 @@ def without_names(text: str, names: Iterable[str], instead: str) -> str:
         pattern = _ARTICLES + r"\b" + re.escape(name.strip()).replace(r"\ ", r"\s+") + r"\b"
         text = re.sub(pattern, instead, text, flags=re.IGNORECASE)
     return text
+
+
+@dataclass(frozen=True)
+class ThingKeys:
+    """A3215 (GWTL #54270): neutral keys m1, m2 ... for the kinds of things a prompt lets the model
+    answer with - an id like 'healing_herb' tells what the thing does, also as a key or in an
+    enum. Numbered in an order mixed per request (seed), so m1 is not always the first; the
+    service translates the answer back, the contract with the core stays."""
+
+    to_id: Mapping[str, str]
+
+    @classmethod
+    def of(cls, type_ids: Iterable[str], seed: int) -> ThingKeys:
+        order = list(dict.fromkeys(type_ids))
+        random.Random(seed).shuffle(order)
+        return cls({f"m{n}": type_id for n, type_id in enumerate(order, start=1)})
+
+    def key(self, type_id: str) -> str:
+        for key, known in self.to_id.items():
+            if known == type_id:
+                return key
+        raise KeyError(type_id)
+
+    def keys(self) -> list[str]:
+        return list(self.to_id)
+
+    def ids(self, keys: Iterable[str]) -> list[str]:
+        """The ids of the keys an answer named (a key the schema allowed always has one)."""
+        return [self.to_id[k] for k in keys]
