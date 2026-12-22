@@ -406,6 +406,26 @@ public sealed class ProcessTests
     }
 
     [Fact]
+    public void TheJudgeIsToldTheHighestTechLevelInANewWorldAndTheWorldsOwnInAWorldFromBefore()
+    {
+        // A3206 (GWTL #54244): in a world whose laws do not depend on the level the judge must not refuse a try for it - its
+        // 'nothing happens' would stay for good; a world from before tells its own level as it did.
+        foreach (var laws in new[] { SimulationHost.CurrentLawsVersion, 0 })
+        {
+            var port = new ScriptedJobPort();
+            var (host, _, _) = World(port);
+            host.UseLaws(laws);
+            var flint = host.Objects.Spawn("flint", new Position(1, 0));
+            var grass = host.Objects.Spawn("dry_grass", new Position(1.5, 0));
+            RunCombine(host, grass, flint);
+            var job = Assert.Single(port.Submitted);
+            var levels = Content.Value.Inventions.TechLevels;
+            Assert.True(host.Milestones.TechLevelIndex < levels.Count - 1, "the world is below the highest level");
+            Assert.Equal(laws >= 1 ? levels[^1] : host.Milestones.TechLevel, job.Payload.Process!.TechLevel);
+        }
+    }
+
+    [Fact]
     public void AnErrorIsNoAnswerALaterTryAsksAgain()
     {
         var port = new ScriptedJobPort();

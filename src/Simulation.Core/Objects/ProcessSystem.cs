@@ -472,7 +472,9 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
                     })],
                     Tool = null,
                     HeatLevel = heat is { } h ? _data.HeatLevels[h] : null,
-                    TechLevel = Milestones?.TechLevel ?? _data.TechLevel,
+                    // A3206 (GWTL #54244): where laws do not depend on the level, the judge must not refuse for it either - its
+                    // 'nothing happens' is not judged again in such a world, so it gets the highest level.
+                    TechLevel = TechGated ? Milestones?.TechLevel ?? _data.TechLevel : _data.HighestTechLevel,
                     Inhabitant = InhabitantStates.Of(inhabitant, null, [], [], _inhabitants.LabelOf, needLabel: _inhabitants.NeedLabelOf),
                     Signature = new ProcessSignature
                     {
