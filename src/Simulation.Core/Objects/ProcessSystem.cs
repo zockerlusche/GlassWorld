@@ -126,6 +126,9 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
     /// <summary>A2403: whether a position lies in water (the map; set by the host). Null = nowhere.</summary>
     public Func<Position, bool>? InWater { get; set; }
 
+    /// <summary>Whether a thing is someone who died or a grave (A3217, B2472): never worked, never judged. Null = nothing is.</summary>
+    public Func<WorldObject, bool>? IsRemains { get; set; }
+
     /// <summary>The tries the world has judged, in id order.</summary>
     public IEnumerable<WorldProcessRule> Rules => _rules.Values;
 
@@ -144,7 +147,7 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(inhabitant);
         ArgumentNullException.ThrowIfNull(things);
-        if (things.Count != 2)
+        if (things.Count != 2 || (IsRemains is { } remains && things.Any(remains)))
         {
             return false;
         }

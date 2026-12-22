@@ -109,6 +109,15 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
     /// <summary>Event: the core measured an accepted plan (A3206; target = type, detail = given properties or '-', then notes).</summary>
     public const string FunctionsDerived = "functions_derived";
 
+    /// <summary>
+    /// Whether a thing is someone who died or a grave (A3217, B2472): never a material - not offered to the inventor or the
+    /// planner, not gathered, not taken instead. Set by the host from the life-end data; null = nothing is.
+    /// </summary>
+    public Func<WorldObject, bool>? IsRemains { get; set; }
+
+    /// <summary>Whether a thing may be a material at all (not the remains of someone, A3217).</summary>
+    private bool MayBeMaterial(WorldObject thing) => IsRemains?.Invoke(thing) != true;
+
     /// <summary>Event: an invention entered the world (target = runtime type id, action = purpose).</summary>
     public const string Invented = "invented";
 
@@ -488,6 +497,7 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         var radius = _inhabitants.Sight.Metres(_perceptionRadiusM);
         var radiusSquared = radius * radius;
         return [.. _objects.All
+            .Where(MayBeMaterial)
             .Select(o => (o, d: Square(o.Position.X - inhabitant.Position.X) + Square(o.Position.Z - inhabitant.Position.Z)))
             .Where(x => x.d <= radiusSquared)
             .OrderBy(x => x.d)

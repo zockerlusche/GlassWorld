@@ -31,6 +31,22 @@ public sealed class InventionTests : IDisposable
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     [Fact]
+    public void SomeoneWhoDiedAndAGraveAreNeverAMaterialForTheInventor()
+    {
+        // A3217 (B2472): both lie in sight, nearest of all, and are still never offered as a material.
+        var port = new ScriptedJobPort(Keep);
+        var host = World(port, 11);
+        Assert.NotNull(host.LifeEnd);
+        host.Objects.Spawn("departed", new Position(0.3, 0.3));
+        host.Objects.Spawn("grave", new Position(-0.3, 0.3));
+        RunUntilJob(host, port);
+        var materials = Assert.Single(port.Submitted).Payload.Invention!.Materials.Select(m => m.Type).ToList();
+        Assert.DoesNotContain("departed", materials);
+        Assert.DoesNotContain("grave", materials);
+        Assert.Equal(NearbyTypes.Order(StringComparer.Ordinal), materials.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void ALastingLackBecomesAnInventionJobWithTheInhabitantsViewOfTheMaterials()
     {
         var port = new ScriptedJobPort(Keep);

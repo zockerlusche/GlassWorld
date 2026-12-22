@@ -488,7 +488,7 @@ public sealed partial class InventionSystem
             var radius = _inhabitants.Sight.Metres(_perceptionRadiusM);
             var radiusSquared = radius * radius;
             var material = _objects.All
-                .Where(o => standsFor.ContainsKey(o.TypeId) && o.Id != task.HelperPendingObjectId && !InOtherHand(o, inhabitant.Id))
+                .Where(o => standsFor.ContainsKey(o.TypeId) && o.Id != task.HelperPendingObjectId && !InOtherHand(o, inhabitant.Id) && MayBeMaterial(o))
                 .Select(o => (o, d: Square(o.Position.X - inhabitant.Position.X) + Square(o.Position.Z - inhabitant.Position.Z)))
                 .Where(x => x.d <= radiusSquared)
                 .OrderBy(x => x.d)
@@ -527,7 +527,7 @@ public sealed partial class InventionSystem
         foreach (var (objectId, place) in inhabitant.Places)
         {
             if (objectId == taken || !standsFor.ContainsKey(place.TypeId) || !_objects.TryGet(objectId, out var thing) || thing.TypeId != place.TypeId
-                || InOtherHand(thing, inhabitant.Id))
+                || InOtherHand(thing, inhabitant.Id) || !MayBeMaterial(thing))
             {
                 continue;
             }
@@ -586,7 +586,7 @@ public sealed partial class InventionSystem
             var radius = _inhabitants.Sight.Metres(_perceptionRadiusM);
             var radiusSquared = radius * radius;
             var material = _objects.All
-                .Where(o => standsFor.ContainsKey(o.TypeId) && o.Id != current.PendingObjectId && !InOtherHand(o, helper.Id))
+                .Where(o => standsFor.ContainsKey(o.TypeId) && o.Id != current.PendingObjectId && !InOtherHand(o, helper.Id) && MayBeMaterial(o))
                 .Select(o => (o, d: Square(o.Position.X - helper.Position.X) + Square(o.Position.Z - helper.Position.Z)))
                 .Where(x => x.d <= radiusSquared)
                 .OrderBy(x => x.d)
@@ -705,7 +705,7 @@ public sealed partial class InventionSystem
             var radius = _inhabitants.Sight.Metres(_perceptionRadiusM);
             var radiusSquared = radius * radius;
             var candidates = _objects.All
-                .Where(o => !missing.Contains(o.TypeId) && o.TypeId != task.TypeId)
+                .Where(o => !missing.Contains(o.TypeId) && o.TypeId != task.TypeId && MayBeMaterial(o))
                 .Select(o => (o, d: Square(o.Position.X - inhabitant.Position.X) + Square(o.Position.Z - inhabitant.Position.Z)))
                 .Where(x => x.d <= radiusSquared)
                 .Where(x => needed.All(p => inhabitant.Beliefs.TryGet(x.o.TypeId, p, out var belief) && belief.Value))

@@ -356,6 +356,27 @@ public sealed class ProcessTests
     }
 
     [Fact]
+    public void SomeoneWhoDiedOrAGraveIsNeverWorkedNorJudged()
+    {
+        // A3217 (B2472): put together with anything, nothing happens and the judge is not asked.
+        var port = new ScriptedJobPort();
+        var (host, _, _) = World(port);
+        var flint = host.Objects.Spawn("flint", new Position(1, 0));
+        var inhabitant = host.Inhabitants.All.Single();
+        foreach (var type in new[] { "departed", "grave" })
+        {
+            var remains = host.Objects.Spawn(type, new Position(1.5, 0));
+            Assert.False(host.Processes!.Try(host.World, inhabitant, "combine", [remains, flint]));
+            Assert.False(host.Processes.Try(host.World, inhabitant, "combine", [flint, remains]));
+            Assert.True(host.Objects.TryGet(remains.Id, out var same));
+            Assert.Equal(type, same.TypeId);
+        }
+
+        Assert.Empty(port.Submitted);
+        Assert.Empty(host.Processes!.Pending);
+    }
+
+    [Fact]
     public void NothingHappensIsWorldTruthTooAndAnAnswerThatDoesNotFitIsRefused()
     {
         var port = new ScriptedJobPort();
