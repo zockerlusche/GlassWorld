@@ -1475,9 +1475,6 @@ public sealed class ContentSet
             ? vocabulary
             : throw new InvalidDataException($"Vocabulary '{kind}' is missing.");
 
-    /// <summary>A1393 PR2b: the crossing data, checked against the vocabularies; null without the file.</summary>
-    // A1393 PR3 (B9 R24): the population data; what newcomers know from home names properties of the vocabulary, and the arrival
-    // chance is a curve over the population (ascending points), a group at least one.
     /// <summary>
     /// Reads the family settings; every biome a newborn prefers to lie on (A3213, GWTL #54329) is a biome of the vocabulary -
     /// a typo would otherwise silently prefer nothing.
@@ -1499,6 +1496,9 @@ public sealed class ContentSet
         return data;
     }
 
+    /// <summary>A1393 PR2b: the crossing data, checked against the vocabularies; null without the file.</summary>
+    // A1393 PR3 (B9 R24): the population data; what newcomers know from home names properties of the vocabulary, and the arrival
+    // chance is a curve over the population (ascending points), a group at least one.
     private static PopulationSettings? LoadPopulation(string contentDirectory, Dictionary<VocabularyKind, Vocabulary> vocabularies)
     {
         var path = Path.Combine(contentDirectory, "world", "population.json");
