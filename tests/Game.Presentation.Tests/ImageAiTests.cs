@@ -56,6 +56,17 @@ public sealed class ImageAiTests
         Assert.Equal([ImageAi.BackendVariable], AiStart.Environment(PlayerSettings.Parse(null, Limits), checkRun: false).Keys);
     }
 
+    [Fact]
+    public void AChoiceChangedWhileTheServiceStartedIsSentOnceItAnswers()
+    {
+        var auto = ImageAi.Environment(ImageAi.Auto);
+        Assert.False(ImageAi.NeedsResend(auto, ImageAi.Auto));
+        Assert.True(ImageAi.NeedsResend(auto, ImageAi.Off)); // switched to 'off' while it started with 'auto'
+        Assert.True(ImageAi.NeedsResend(ImageAi.Environment(ImageAi.Off), ImageAi.Auto));
+        Assert.False(ImageAi.NeedsResend(AiStart.Environment(PlayerSettings.Parse(null, Limits), checkRun: true), ImageAi.Off)); // check run
+        Assert.False(ImageAi.NeedsResend(null, ImageAi.Off));
+    }
+
     [Theory]
     [InlineData("de")]
     [InlineData("en")]

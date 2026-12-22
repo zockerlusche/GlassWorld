@@ -28,6 +28,18 @@ public static class ImageAi
     /// <summary>The service's backend for a choice: 'auto' stays, 'off' is the plain picture ('mock').</summary>
     public static string Backend(string? choice) => string.Equals(Clean(choice), Off, StringComparison.Ordinal) ? "mock" : "auto";
 
+    /// <summary>
+    /// A3102 (review GWTL #54195): whether the service still runs with another image AI than the player's choice - the
+    /// choice changed while the service was starting (its POST found no service). Then the game sends it once the service
+    /// answers. A service started without the variable (a check run) is never corrected.
+    /// </summary>
+    /// <param name="started">What the service was told at its start (<see cref="AiStart.Environment"/>).</param>
+    /// <param name="choice">The player's choice now.</param>
+    public static bool NeedsResend(IReadOnlyDictionary<string, string>? started, string? choice) =>
+        started is not null
+        && started.TryGetValue(BackendVariable, out var backend)
+        && !string.Equals(backend, Backend(choice), StringComparison.Ordinal);
+
     /// <summary>What the service is told at its start for the image AI.</summary>
     public static IReadOnlyDictionary<string, string> Environment(string? choice) =>
         new Dictionary<string, string>(StringComparer.Ordinal) { [BackendVariable] = Backend(choice) };
