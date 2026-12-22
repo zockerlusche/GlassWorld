@@ -126,6 +126,19 @@ if [ -z "$DONE_FRAMES" ] || [ "$DONE_FRAMES" -lt "$FRAMES" ]; then
   echo "SMOKE_FAIL: success marker 'SMOKE_OK frames=N' with N >= $FRAMES missing" >&2
   exit 1
 fi
+# A3201: the start the Windows export checks (tools/export-windows.sh, also tools/release/build_release.sh) - the game with
+# --smoke-frames and no fixture: it says it skips the fixture check and reports no error (#845 broke this unseen).
+echo "== godot run like the export's start check (no fixture) =="
+EXPORT_LIKE_LOG="$(mktemp)"
+timeout "$TIMEOUT_S" "$GODOT" --headless --path "$GAME" --quit-after 2600 -- --smoke-frames=120 >"$EXPORT_LIKE_LOG" 2>&1 || true
+if ! grep -Eq '^WORLD_OK seed=[0-9]+ inhabitants=[1-9][0-9]* ' "$EXPORT_LIKE_LOG" || ! grep -Eq '^SMOKE_OK frames=[0-9]+$' "$EXPORT_LIKE_LOG" \
+  || ! grep -q '^FIXTURE_SKIPPED ' "$EXPORT_LIKE_LOG" || grep -Eq '^(ERROR|SCRIPT ERROR)|Unhandled exception' "$EXPORT_LIKE_LOG"; then
+  cat "$EXPORT_LIKE_LOG" >&2
+  echo "SMOKE_FAIL: the start the export checks (no fixture) fails - EXPORT_FAIL would follow (A3201)" >&2
+  exit 1
+fi
+grep -E '^(WORLD_OK|FIXTURE_SKIPPED|SMOKE_OK)' "$EXPORT_LIKE_LOG"
+rm -f "$EXPORT_LIKE_LOG"
 # Island mode of the main game (TL #19505): the same game and checks with the generated island, the
 # figures and the objects (GLASSWORLD_WORLD=island); the placeholder run above stays the fallback.
 echo "== godot run, island mode ($FRAMES frames) =="
