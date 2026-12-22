@@ -1078,6 +1078,12 @@ public partial class Main : Node3D
             _screen?.ShowHint(new ToastMessage("msg.hint.selfcheck", new Dictionary<string, string>(), "selfcheck"));
         }
 
+        // A3102 (review GWTL #54195): a choice changed while the service was still starting reaches it now that it answers.
+        if (answer.Check is not null && !CheckRun && IsInstanceValid(this) && _world == world && ImageAi.NeedsResend(world?.AiEnvironment, _settings.ImageAi))
+        {
+            _ = SendImageChoice(setup, _settings.ImageAi);
+        }
+
         // A world that learned by day on a PC that no longer offers it (other card, new measurement) learns at night
         // again from the start (A1568, review GW2 #288).
         if (answer.Check?.LearnByDay is { Offered: false } && IsInstanceValid(this) && _world == world && world?.Host?.Decisions.LearnByDay == true)

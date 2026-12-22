@@ -25,7 +25,7 @@ model_footprints_file = "../content/hardware/models.json"   # B7 S2 residency
 night_plan_file = "../content/hardware/night.json"          # B7 S4 day/night planner
 benchmark_file = "../.local/ai-service/benchmark.json"     # B7 S7 measurement run (result)
 benchmark_on_first_start = false                            # the game turns it on; dev runs measure on demand
-image_backend = "mock"                                      # A3102: the game sets GW_AI_IMAGE_BACKEND=auto (player's choice); "comfyui" = fixed, development
+image_backend = "mock"                                      # A3102: the game sets GW_AI_IMAGE_BACKEND=auto|mock (player's choice, always wins over this file - GW3 #54199); "comfyui" = fixed, development only
 image_output_dir = "../.local/ai-service/images"            # made pictures by name pattern
 image_workflows_dir = "../tools/comfyui/workflows"          # workflow templates (API format)
 # --- Decider (B3) ---
