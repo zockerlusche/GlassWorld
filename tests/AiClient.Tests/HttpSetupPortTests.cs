@@ -101,6 +101,36 @@ public sealed class HttpSetupPortTests
     }
 
     [Fact]
+    public async Task OllamaIsStartedOnlyWithTheConsentInTheBody()
+    {
+        // A3108: the service starts the player's Ollama only with {"consent": true}; the answer is its setup status.
+        var seen = new List<string>();
+        using var port = NewPort(request =>
+        {
+            using var body = new StreamReader(request.Content!.ReadAsStream());
+            seen.Add(request.Method + " " + request.RequestUri!.AbsolutePath + " " + body.ReadToEnd());
+            return Json(HttpStatusCode.Accepted, Example("ollama-setup-status.running-external.json"));
+        });
+
+        var answer = await port.StartOllamaAsync(TestContext.Current.CancellationToken);
+
+        Assert.Null(answer.Problem);
+        Assert.Equal(["POST /setup/ollama/start {\"consent\": true}"], seen);
+        Assert.Equal(OllamaSetupStatusState.Running, answer.Status!.State);
+    }
+
+    [Fact]
+    public async Task ARefusedOrBrokenStartIsNoAnswerAndNeverThrows()
+    {
+        using var refused = NewPort(_ => Json(HttpStatusCode.UnprocessableEntity, "{\"code\": \"bad_request\"}"));
+        Assert.Equal("service answered 422", (await refused.StartOllamaAsync(TestContext.Current.CancellationToken)).Problem);
+        using var broken = NewPort(_ => Json(HttpStatusCode.Accepted, "{\"state\": \"running\"}"));
+        var answer = await broken.StartOllamaAsync(TestContext.Current.CancellationToken);
+        Assert.Null(answer.Status);
+        Assert.StartsWith("invalid status", answer.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void OnlyTheLocalServiceIsAsked() =>
         Assert.Throws<ArgumentException>(() => new HttpSetupPort(new Uri("http://example.org/"), "token", TimeSpan.FromSeconds(1)));
 

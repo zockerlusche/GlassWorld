@@ -606,6 +606,9 @@ public partial class WorldPresenter : Node3D
         }
     }
 
+    /// <summary>A3108: further settings for the AI service from the player's choices (the consent to start Ollama); set before the world starts.</summary>
+    public IReadOnlyDictionary<string, string>? AiEnvironment { get; set; }
+
     private IDecisionPort CreatePort(string contentDirectory)
     {
         // A1421 (B10-S2): a release carries the service next to the game (embedded Python); then the AI is live unless
@@ -632,12 +635,12 @@ public partial class WorldPresenter : Node3D
                     System.Environment.SetEnvironmentVariable(name, folder);
                 }
 
-                _service = LocalAiService.StartPackaged(package, GameData.At("ai-service"), Path.Combine(GameData.Logs, "ki"));
+                _service = LocalAiService.StartPackaged(package, GameData.At("ai-service"), Path.Combine(GameData.Logs, "ki"), AiEnvironment);
                 GD.Print($"AI_SERVICE packaged {package}");
             }
             else
             {
-                _service = LocalAiService.Start(repository, GameData.At("ai-service"), Path.Combine(GameData.Logs, "ki"));
+                _service = LocalAiService.Start(repository, GameData.At("ai-service"), Path.Combine(GameData.Logs, "ki"), AiEnvironment);
             }
 
             if (_service.StaleKilled is { } stale)

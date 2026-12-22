@@ -25,6 +25,11 @@ public sealed record PhaseAnswer(PhaseStatus? Status, string? Problem);
 /// <param name="Skipped">A3109: items of the page left out because they were invalid, each with its problem (empty: none).</param>
 public sealed record NightItemsAnswer(NightItems? Items, string? Problem, IReadOnlyList<string>? Skipped = null);
 
+/// <summary>An answer of <c>POST /setup/ollama/start</c> (A3108): the state of Ollama after the request, or why there is none.</summary>
+/// <param name="Status">Valid status (starting, running, failed ...); null on any problem.</param>
+/// <param name="Problem">Why there is none (for the log); null when there is one.</param>
+public sealed record OllamaStartAnswer(OllamaSetupStatus? Status, string? Problem);
+
 /// <summary>An answer of the diagnostics endpoint: the report, or why there is none.</summary>
 /// <param name="Report">Valid report (file name in the service's log folder and its text); null on any problem.</param>
 /// <param name="Problem">Why there is none (for the log); null when there is one.</param>
@@ -201,14 +206,37 @@ public sealed class HttpSetupPort : IDisposable
             : new DiagnosticsAnswer(ContractSerializer.Deserialize<DiagnosticsReport>(body), null);
     }
 
+    /// <summary>
+    /// A3108: asks the service to start the player's installed Ollama - only after the player agreed in the game (the body
+    /// carries the consent the service demands); never throws for service problems.
+    /// </summary>
+    public async Task<OllamaStartAnswer> StartOllamaAsync(CancellationToken cancellation = default)
+    {
+        var (body, problem) = await SendAsync(HttpMethod.Post, "setup/ollama/start", cancellation, "{\"consent\": true}").ConfigureAwait(false);
+        if (body is null)
+        {
+            return new OllamaStartAnswer(null, problem);
+        }
+
+        var problems = ContractValidator.Validate("ollama-setup-status", body);
+        return problems.Count > 0
+            ? new OllamaStartAnswer(null, "invalid status: " + string.Join("; ", problems.Take(3)))
+            : new OllamaStartAnswer(ContractSerializer.Deserialize<OllamaSetupStatus>(body), null);
+    }
+
     /// <inheritdoc/>
     public void Dispose() => _http.Dispose();
 
-    private async Task<(string? Body, string? Problem)> SendAsync(HttpMethod method, string path, CancellationToken cancellation)
+    private async Task<(string? Body, string? Problem)> SendAsync(HttpMethod method, string path, CancellationToken cancellation, string? json = null)
     {
         try
         {
             using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative));
+            if (json is not null)
+            {
+                request.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+            }
+
             using var response = await _http.SendAsync(request, cancellation).ConfigureAwait(false);
             var body = await response.Content.ReadAsStringAsync(cancellation).ConfigureAwait(false);
             return response.IsSuccessStatusCode ? (body, null) : (null, $"service answered {(int)response.StatusCode}");

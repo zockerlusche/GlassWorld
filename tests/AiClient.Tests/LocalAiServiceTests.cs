@@ -83,4 +83,16 @@ public sealed class LocalAiServiceTests : IDisposable
         Assert.Contains("GW_AI_IMAGE_OUTPUT_DIR", folders.Keys);
         Assert.All(folders.Values, f => Assert.StartsWith(_folder, f, StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void ThePlayersSettingsGoAlongButNeverReplaceAFolderOfTheGame()
+    {
+        // A3108: the consent to start Ollama reaches the service; a setting named like a folder of the game changes nothing.
+        var environment = LocalAiService.WithExtra(
+            new Dictionary<string, string>(LocalAiService.PackagedFolders(_folder), StringComparer.Ordinal),
+            new Dictionary<string, string>(StringComparer.Ordinal) { ["GW_AI_OLLAMA_START_CONSENT"] = "true", ["GW_AI_IMAGE_OUTPUT_DIR"] = "C:/elsewhere" });
+        Assert.Equal("true", environment["GW_AI_OLLAMA_START_CONSENT"]);
+        Assert.StartsWith(_folder, environment["GW_AI_IMAGE_OUTPUT_DIR"], StringComparison.Ordinal);
+        Assert.Equal(LocalAiService.PackagedFolders(_folder).Count, LocalAiService.WithExtra(new Dictionary<string, string>(LocalAiService.PackagedFolders(_folder), StringComparer.Ordinal), null).Count);
+    }
 }

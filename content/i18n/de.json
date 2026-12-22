@@ -4019,12 +4019,56 @@
       "text": "Ollama wird gerade eingerichtet."
     },
     {
+      "key": "ui.ollama_start.title",
+      "text": "Ollama starten?"
+    },
+    {
+      "key": "ui.ollama_start.text",
+      "text": "Ollama ist installiert, läuft aber nicht. Ohne Ollama denken die Bewohner nach einfachen Regeln. Soll GlassWorld es starten? Es läuft nur auf diesem Rechner, und das Spiel schließt es beim Beenden wieder. Du kannst das in Einstellungen › KI jederzeit ändern."
+    },
+    {
+      "key": "ui.ollama_start.always",
+      "text": "Immer beim Spielstart"
+    },
+    {
+      "key": "ui.ollama_start.now",
+      "text": "Nur jetzt"
+    },
+    {
+      "key": "ui.ollama_start.no",
+      "text": "Nein"
+    },
+    {
+      "key": "ui.settings.ollama_start",
+      "text": "Ollama beim Spielstart"
+    },
+    {
+      "key": "ui.settings.ollama_start.desc",
+      "text": "Ob GlassWorld dein installiertes Ollama startet, wenn es nicht läuft. Es läuft nur auf diesem Rechner und wird beim Beenden des Spiels wieder geschlossen."
+    },
+    {
+      "key": "ui.settings.ollama_start.ask",
+      "text": "Fragen"
+    },
+    {
+      "key": "ui.settings.ollama_start.always",
+      "text": "Immer starten"
+    },
+    {
+      "key": "ui.settings.ollama_start.never",
+      "text": "Nicht starten"
+    },
+    {
+      "key": "ui.settings.ollama_start_now",
+      "text": "Ollama jetzt starten"
+    },
+    {
       "key": "msg.selfcheck.language.runtime_stopped",
       "text": "Ollama ist installiert, läuft aber nicht."
     },
     {
       "key": "msg.selfcheck.language.runtime_stopped.fix",
-      "text": "Erlaube dem Spiel im Einrichtungsfenster, Ollama zu starten."
+      "text": "Starte Ollama in Einstellungen › KI oder erlaube es dem Spiel beim Weltstart."
     },
     {
       "key": "msg.selfcheck.language.tier_below",

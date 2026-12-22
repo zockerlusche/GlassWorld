@@ -92,6 +92,12 @@ public sealed record PlayerSettings
     /// <summary>A1749: a knock pauses the world (off by default: a knock is quiet, D957 v4 question 3).</summary>
     public bool PauseOnKnock { get; init; }
 
+    /// <summary>
+    /// A3108: may the game start the player's own installed Ollama (<see cref="Ui.OllamaStart.Choices"/>)? 'ask' until the
+    /// player answered the question at a world's start; 'always' tells the service at every start, 'never' never asks again.
+    /// </summary>
+    public string OllamaStart { get; init; } = Ui.OllamaStart.Ask;
+
     /// <summary>A1815: the player's own key per action (its physical place, e.g. 'W'); an action without one keeps its defaults.</summary>
     public Dictionary<string, string> KeyBindings { get; init; } = new(StringComparer.Ordinal);
 
@@ -206,6 +212,9 @@ public sealed record PlayerSettings
 
             // A1749: a mode or speed the game does not know (hand-edited) falls back to the default.
             AutoSave = AutoSave is not null && GameOptions.AutoSaveModes.Contains(AutoSave, StringComparer.Ordinal) ? AutoSave : GameOptions.AutoSaveDay,
+
+            // A3108: a choice the game does not know (hand-edited) asks again.
+            OllamaStart = Ui.OllamaStart.Clean(OllamaStart),
 
             // A hand-edited "bus_volumes_db": null must not break the UI either.
             MixDefaultsVersion = limits.MixDefaultsVersion,
