@@ -561,17 +561,17 @@ public sealed class PlanGeometry
                 "cone" => PiN * r * r * 2 * Hy / (3 * PiD),
                 "sphere" => 4 * PiN * (Int128)Hx * Hy * Hz / (3 * PiD),
                 "wedge" => 4 * (Int128)Hx * Hy * Hz,
-                "ring" => Ring(),
+                "ring" => Ring(Hx, Hy, Hz),
                 "hemisphere_open" => 2 * PiN * (((Int128)Hx * 2 * Hy * Hz) - ((Int128)Math.Max(1, Hx - wallMm) * Math.Max(1, (2 * Hy) - wallMm) * Math.Max(1, Hz - wallMm))) / (3 * PiD),
                 _ => 8 * (Int128)Hx * Hy * Hz,
             };
             return (long)Int128.Max(1, v);
 
-            Int128 Ring()
+            static Int128 Ring(long hx, long hy, long hz)
             {
                 // A torus: 2 pi^2 times the band's centre radius times its half thickness squared.
-                var outer = Math.Max(Hx, Hz);
-                var band = Math.Min(2 * Hy, outer / 2);
+                var outer = Math.Max(hx, hz);
+                var band = Math.Min(2 * hy, outer / 2);
                 var centre = outer - (band / 2);
                 var tube = (Int128)(band / 2);
                 return 2 * PiN * PiN * centre * tube * tube / (PiD * PiD);
