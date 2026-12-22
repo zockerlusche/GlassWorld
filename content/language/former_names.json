@@ -68,6 +68,14 @@
       [
         "ore lumps",
         "glinting stones"
+      ],
+      [
+        "an ore chunk",
+        "a glinting stone"
+      ],
+      [
+        "an ore lump",
+        "a glinting stone"
       ]
     ]
   },

@@ -570,6 +570,9 @@ def test_earlier_names_are_read_as_their_new_forms() -> None:
         "Er nahm den grauen Knollenstein und das Zackenkraut. Duftkräuter wuchsen am Wasserloch."
     )
     assert renamed("Der Feuerstein ist hart.", TEXTS) == "Der graue Knollenstein ist hart."
+    assert renamed("Found an ore chunk. An ore lump lay there.", TEXTS) == (
+        "Found a glinting stone. A glinting stone lay there."
+    )  # GWTL #54643: the English article follows the new name
 
 
 def test_only_the_old_kind_is_touched() -> None:
