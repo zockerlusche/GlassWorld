@@ -6,10 +6,21 @@ Deterministic, so rendered prompts can be snapshot-tested.
 from __future__ import annotations
 
 import re
-from collections.abc import Collection, Iterable, Sequence
-from typing import Any, cast
+from collections.abc import Collection, Generator, Iterable, Mapping, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import TYPE_CHECKING, Any, cast
 
 from glassworld_ai.vocabulary import Vocabulary
+
+if TYPE_CHECKING:
+    from glassworld_ai.texts import TextCatalog
+
+# A3215: the names humanize gives kinds of things while a prompt with thing_words = "names" is
+# built (None = ids read as words, as every released version was measured).
+_THING_NAMES: ContextVar[Mapping[str, str] | None] = ContextVar("thing_names", default=None)
+# A changed thing's type (Simulation.Core ProcessSystem.VariantFor): <root>_v<12 hex digits>.
+_VARIANT_MARK = re.compile(r"_v[0-9a-f]{12}$")
 
 
 class ContextError(Exception):
@@ -40,7 +51,44 @@ def word(table: Sequence[tuple[float, str]], value: float) -> str:
 
 
 def humanize(identifier: str) -> str:
+    names = _THING_NAMES.get()
+    if names is not None:
+        name = names.get(_VARIANT_MARK.sub("", identifier))
+        if name is not None:
+            return name  # A3215: a kind of thing by its display name, never by its id
     return identifier.replace("_", " ").replace(".", " ")
+
+
+def thing_names(texts: TextCatalog | None) -> dict[str, str]:
+    """A3215: every kind of thing's English display name ('fragrant herb'), first letter small as
+    the ids read before; an invention or a kind without a name is not in it."""
+    if texts is None:
+        return {}
+    prefix = "vocab.object."
+    return {
+        key[len(prefix) :]: text[:1].lower() + text[1:]
+        for key, text in texts.texts.get("en", {}).items()
+        if key.startswith(prefix) and text
+    }
+
+
+def names_things(settings: Mapping[str, Any]) -> bool:
+    """A3215: the prompt version names kinds of things by their display names."""
+    return settings.get("thing_words") == "names"
+
+
+@contextmanager
+def naming_things(settings: Mapping[str, Any], texts: TextCatalog | None) -> Generator[None]:
+    """Build a prompt's values inside this: with thing_words = "names" (A3215, new versions
+    only) humanize names kinds of things by their display names; otherwise nothing changes."""
+    if not names_things(settings):
+        yield
+        return
+    token = _THING_NAMES.set(thing_names(texts))
+    try:
+        yield
+    finally:
+        _THING_NAMES.reset(token)
 
 
 def vocab_line(vocab: Vocabulary, kind: str, entry_id: str) -> str:

@@ -2248,11 +2248,11 @@
     },
     {
       "key": "vocab.object.flint",
-      "text": "Flint"
+      "text": "Grey nodule stone"
     },
     {
       "key": "vocab.object.pyrite",
-      "text": "Pyrite"
+      "text": "Golden stone"
     },
     {
       "key": "vocab.object.dry_wood",
@@ -2336,11 +2336,11 @@
     },
     {
       "key": "vocab.object.nettle",
-      "text": "Nettle"
+      "text": "Jagged-leaf plant"
     },
     {
       "key": "vocab.object.healing_herb",
-      "text": "Healing herb"
+      "text": "Fragrant herb"
     },
     {
       "key": "vocab.object.brown_mushroom",
@@ -2432,7 +2432,7 @@
     },
     {
       "key": "vocab.object.wild_grain",
-      "text": "Wild grain"
+      "text": "Seed grass"
     },
     {
       "key": "msg.hint.knock",
@@ -5348,7 +5348,7 @@
     },
     {
       "key": "vocab.object.ore_chunk",
-      "text": "ore lump"
+      "text": "glinting stone"
     },
     {
       "key": "vocab.activity_field.everyday",

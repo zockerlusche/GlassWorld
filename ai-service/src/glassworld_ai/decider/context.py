@@ -19,6 +19,7 @@ from glassworld_ai.words import bands as _bands
 from glassworld_ai.words import humanize as _humanize
 from glassworld_ai.words import (
     knowledge_line,
+    naming_things,
     own_names,
     quote,
     subject_name,
@@ -37,6 +38,19 @@ NAME_PERSON = "name_person"  # B9 R11: give one's own child a name
 
 
 def build_values(
+    request: DecisionRequest,
+    template: PromptTemplate,
+    vocab: Vocabulary,
+    char_budget: int,
+    texts: TextCatalog | None = None,
+) -> dict[str, str]:
+    """Values for every placeholder of the decider prompt; from v29 (A3215) kinds of things by
+    their display names, never by their ids (words.naming_things)."""
+    with naming_things(template.settings, texts):
+        return _build_values(request, template, vocab, char_budget, texts)
+
+
+def _build_values(
     request: DecisionRequest,
     template: PromptTemplate,
     vocab: Vocabulary,
