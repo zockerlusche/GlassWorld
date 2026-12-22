@@ -359,9 +359,33 @@ public sealed class MissedChildTests
     }
 
     [Fact]
+    public void AChildWhoGrowsOutOfTheLinesStagesHasNoNearTimeAnyMore()
+    {
+        // GWTL #54861 (2): the near time is kept only for children of the near lines' stages - the save and the hash do not grow
+        // with every grown child; one of those stages again counts from now.
+        var (host, mother, father, baby) = Family();
+        AStage(host, baby);
+        Assert.True(mother.LastNear.ContainsKey(baby.Id) && father.LastNear.ContainsKey(baby.Id));
+        // It grows up by its tick of birth (the aging system's own way), not by a stage set by hand that a step could undo.
+        var aging = host.Aging!;
+        baby.BornTick = host.World.Tick - (long)Math.Round(4 * aging.TicksPerYear);
+        aging.Refresh(host.World.Tick);
+        host.World.Step();
+        Assert.Equal("child", baby.LifeStage);
+        Assert.Empty(mother.LastNear);
+        Assert.Empty(father.LastNear);
+        baby.BornTick = host.World.Tick - (long)Math.Round(2 * aging.TicksPerYear);
+        aging.Refresh(host.World.Tick);
+        host.World.Step();
+        Assert.Equal("toddler", baby.LifeStage);
+        Assert.Equal(host.World.Tick - 1, mother.LastNear[baby.Id]); // noted in the step that just ran (the tick counts on after it)
+    }
+
+    [Fact]
     public void WhenAParentWasLastNearItsChildIsSavedHashedAndAnOlderSaveCountsFromTheLoad()
     {
         var (host, mother, _, baby) = Family();
+        AStage(host, baby);
         var perHour = host.World.Calendar.Settings.TicksPerHour;
         Assert.True(mother.LastNear.ContainsKey(baby.Id), "the parents note when they were near their newborn");
         mother.LastNear[baby.Id] = host.World.Tick - (5 * perHour);
@@ -493,6 +517,15 @@ public sealed class MissedChildTests
         }
 
         throw new InvalidOperationException("no child was born");
+    }
+
+    // A newborn has its life stage from the next aging pass on; only a child of the near line's stages has a near time.
+    private static void AStage(SimulationHost host, Inhabitant baby)
+    {
+        for (var t = 0; t < 3 && (baby.LifeStage is null || !host.Inhabitants.All.Any(i => i.LastNear.ContainsKey(baby.Id))); t++)
+        {
+            host.World.Step();
+        }
     }
 
     private static void CopyDirectory(string from, string to)

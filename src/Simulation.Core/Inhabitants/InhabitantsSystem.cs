@@ -2835,40 +2835,101 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     }
 
     /// <summary>
-    /// A1691 (B5 R35): every inhabitant notes where it sees each other one now (place and tick) - its own last-seen
-    /// memory, saved and hashed. The sight is the observer's where it stands (light, weather), taken once per observer.
+    /// A3218 (GWTL #54626): for the lines that count from near (missed_since), each inhabitant notes when it is within the
+    /// lines' arrived_m of each child it looks after - only children of the lines' stages (GWTL #54861 (2): one who grows out
+    /// of them drops out, so the save and hash do not grow with every grown child). A child it has no time for yet (newly born
+    /// to it, an older save) counts from now. GWTL #54861 (1): it starts from the living children of those stages (mostly
+    /// none to a few - none, and it is done) and finds their carers from them, not every inhabitant's whole family each tick.
     /// </summary>
     private void NoteNear(World world)
     {
-        // A3218 (GWTL #54626): for a line that counts from near (missed_since), each inhabitant notes when it is within the line's
-        // arrived_m of each child it looks after; a child it has no time for yet (newly born to it, an older save) counts from now.
-        if (_brain.NearM is not { } nearM || FamilyOf is null)
+        if (_brain.NearM is not { } nearM || FamilyOf is not { } familyOf)
         {
             return;
+        }
+
+        var stages = _brain.NearStages;
+        Dictionary<string, List<Inhabitant>>? caredFor = null;
+        foreach (var child in _ordered)
+        {
+            if (stages is not null && (child.LifeStage is not { } stage || !stages.Contains(stage)))
+            {
+                continue;
+            }
+
+            foreach (var carer in CarersOf(child.Id, familyOf))
+            {
+                caredFor ??= new Dictionary<string, List<Inhabitant>>(StringComparer.Ordinal);
+                if (!caredFor.TryGetValue(carer, out var children))
+                {
+                    caredFor[carer] = children = [];
+                }
+
+                children.Add(child);
+            }
         }
 
         var squared = nearM * nearM;
         foreach (var inhabitant in _ordered)
         {
-            var kin = KinToLookAfter(inhabitant);
-            foreach (var (id, _) in kin)
+            if (caredFor?.GetValueOrDefault(inhabitant.Id) is not { } children)
             {
-                if (TryGet(id, out var child) && (DistanceSquared(inhabitant.Position, child.Position) <= squared || !inhabitant.LastNear.ContainsKey(id)))
+                inhabitant.LastNear.Clear(); // looks after no child of the stages (any more)
+                continue;
+            }
+
+            foreach (var child in children)
+            {
+                if (DistanceSquared(inhabitant.Position, child.Position) <= squared || !inhabitant.LastNear.ContainsKey(child.Id))
                 {
-                    inhabitant.LastNear[id] = world.Tick;
+                    inhabitant.LastNear[child.Id] = world.Tick;
                 }
             }
 
-            if (inhabitant.LastNear.Count > kin.Count || inhabitant.LastNear.Keys.Any(k => !kin.Any(c => c.Id == k)))
+            if (inhabitant.LastNear.Count > children.Count)
             {
-                foreach (var gone in inhabitant.LastNear.Keys.Where(k => !kin.Any(c => c.Id == k)).ToList())
+                foreach (var gone in inhabitant.LastNear.Keys.Where(k => !children.Any(c => c.Id == k)).ToList())
                 {
-                    inhabitant.LastNear.Remove(gone); // grown out of being looked after, or no longer living
+                    inhabitant.LastNear.Remove(gone); // grown out of the stages, or no longer living
                 }
             }
         }
     }
 
+    // A3218: who looks after a child - the same ties as KinToLookAfter, seen from the child: its living parents; while neither
+    // parent lives, its living siblings and grandparents.
+    private static IEnumerable<string> CarersOf(string child, Func<string, IReadOnlyList<FamilyTie>> familyOf)
+    {
+        var ties = familyOf(child);
+        var parents = ties.Where(t => t.Relation == Family.FamilyTreeView.Parent).ToList();
+        foreach (var parent in parents.Where(p => !p.Deceased))
+        {
+            yield return parent.Other;
+        }
+
+        if (parents.Any(p => !p.Deceased))
+        {
+            yield break;
+        }
+
+        foreach (var sibling in ties.Where(t => t.Relation == Family.FamilyTreeView.Sibling && !t.Deceased))
+        {
+            yield return sibling.Other;
+        }
+
+        foreach (var parent in parents)
+        {
+            foreach (var grandparent in familyOf(parent.Other).Where(t => t.Relation == Family.FamilyTreeView.Parent && !t.Deceased))
+            {
+                yield return grandparent.Other;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A1691 (B5 R35): every inhabitant notes where it sees each other one now (place and tick) - its own last-seen
+    /// memory, saved and hashed. The sight is the observer's where it stands (light, weather), taken once per observer.
+    /// </summary>
     private void SeeEachOther(World world)
     {
         if (_ordered.Count < 2)

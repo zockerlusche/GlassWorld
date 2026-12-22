@@ -68,8 +68,11 @@ public sealed class UtilityBrain
 
         _neglectBelow = neglectBelow ?? needs.ToDictionary(n => n, _ => 0.0, StringComparer.Ordinal);
         _considerations = [.. weights.Considerations.Select(c => (c, new Curve(c.Curve), c.NoveltyCurve is { } novelty ? new Curve(novelty) : null))];
-        NearM = weights.Considerations.Where(c => c.TargetInhabitant is { MissedSince: InhabitantTargetMissedSince.Near, ArrivedM: not null })
-            .Select(c => (double?)c.TargetInhabitant!.ArrivedM!.Value).Max();
+        var near = weights.Considerations.Where(c => c.TargetInhabitant is { MissedSince: InhabitantTargetMissedSince.Near, ArrivedM: not null }).ToList();
+        NearM = near.Select(c => (double?)c.TargetInhabitant!.ArrivedM!.Value).Max();
+        NearStages = near.Count == 0 || near.Any(c => c.TargetInhabitant!.Stages is null)
+            ? null
+            : new SortedSet<string>(near.SelectMany(c => c.TargetInhabitant!.Stages!), StringComparer.Ordinal);
         AimsAtInhabitants = _considerations.Any(c => c.Data.TargetInhabitant is not null);
         foreach (var (c, _, novelty) in _considerations)
         {
@@ -152,6 +155,12 @@ public sealed class UtilityBrain
 
     /// <summary>A3218 (GWTL #54626): the largest arrived_m of the lines that count from near (missed_since); null = none does.</summary>
     public double? NearM { get; }
+
+    /// <summary>
+    /// A3218 (GWTL #54861 (2)): the life stages of the children the lines that count from near are for - only children of these
+    /// stages have a near time; null with a near line for every stage (or with no near line, see <see cref="NearM"/>).
+    /// </summary>
+    public IReadOnlySet<string>? NearStages { get; }
 
     /// <summary>
     /// What a thing is by being made (the invention data's implied properties, D9): unknown counts as not, never as
