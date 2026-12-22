@@ -337,12 +337,7 @@
   "cradle_rest": {
     "action": "sleep",
     "bed_m": 0.14,
-    "lap_m": 0.3,
-    "blanket": {
-      "radius_m": 0.45,
-      "height_m": 0.03,
-      "color": "#d9c3a0"
-    }
+    "lap_m": 0.3
   },
   "gestures": [
     {

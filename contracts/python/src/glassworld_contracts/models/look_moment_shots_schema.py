@@ -20,11 +20,13 @@ class Subject(StrEnum):
     lineup = 'lineup'
     voyage = 'voyage'
     growing = 'growing'
-    cradle = 'cradle'
+    newborn = 'newborn'
     birth = 'birth'
     dying = 'dying'
     grave = 'grave'
     marks = 'marks'
+    courtship = 'courtship'
+    mourning = 'mourning'
 
 
 type PicturesSItem = Annotated[float, Field(..., ge=0.0, le=60.0)]
@@ -92,7 +94,7 @@ class MomentShot(BaseModel):
     )
     subject: Subject = Field(
         ...,
-        description="What is photographed: gift (the player's hand lays one beside the first inhabitant), creature (the single animal nearest to an inhabitant), kept_creature (an animal of a tameable species fed by the nearest inhabitant until it is kept by it), lying (an inhabitant lying asleep), hurt (the first inhabitant awake feels the pain of the data's event - A3120: stars, ouch, limp). A3125: lineup (check runs only) - every animal species standing in a row beside the first inhabitant, the world still; a picture per species and one of the row. A3141: voyage (check runs only) - the inhabitant nearest to a shore sets out on a thing that floats and carries (the core's crossing), pictures while it is on the water. A1394: growing (check runs only) - the first inhabitant of each sex drawn at every age stage side by side (the core's Appearance.AtStage), the world still; a picture per sex. A1394 part 5: cradle (check runs only) - a newborn beside the first inhabitant awake, its birth naming a cradle laid there (the core's view says it lies in it), a picture; then the cradle taken away (it lies where it is), a second. A1394 part 5: birth (check runs only) - two newcomers before the shelter nearest to the first inhabitant expect a child and have retreated there (the core's expectation), a picture of the shelter with both inside (not drawn, the camera outside); the world runs to the birth hour, a picture while the light of the birth is dark and one after. A1394 part 4: dying (check runs only) - one asleep is made old and fading in a save game of the running world and loaded; the core's own rule ends its life asleep: a picture of the soft light, one just after the death and one after the light is gone. A1394 part 6a: grave (check runs only) - a grave on a calm level place, the core's stone count one, four, nine: a picture of each. A1394 part 6b: marks (check runs only) - things a mark can lie on in a row, the core's marks given to them (one per mark, one without): the row, then each marked thing close.",
+        description="What is photographed: gift (the player's hand lays one beside the first inhabitant), creature (the single animal nearest to an inhabitant), kept_creature (an animal of a tameable species fed by the nearest inhabitant until it is kept by it), lying (an inhabitant lying asleep), hurt (the first inhabitant awake feels the pain of the data's event - A3120: stars, ouch, limp). A3125: lineup (check runs only) - every animal species standing in a row beside the first inhabitant, the world still; a picture per species and one of the row. A3141: voyage (check runs only) - the inhabitant nearest to a shore sets out on a thing that floats and carries (the core's crossing), pictures while it is on the water. A1394: growing (check runs only) - the first inhabitant of each sex drawn at every age stage side by side (the core's Appearance.AtStage), the world still; a picture per sex. A1394 part 5, A3213 (F5829 = A, GWTL #54248): newborn (check runs only) - two grown-up newcomers expecting a child on an open place of the moment's biome (no shelter near) nearest to the first inhabitant; the world runs to the birth hour and the core lays the newborn beside a parent, no cradle: a picture of both, one of the baby close, and with night_hour one of the baby close at that hour. A1394 part 5: birth (check runs only) - two newcomers before the shelter nearest to the first inhabitant expect a child - a picture of the two before the opening (A19) - and have retreated there (the core's expectation), a picture of the shelter with both inside (not drawn, the camera outside); the world runs to the birth hour, a picture while the light of the birth is dark and one after. A1394 part 4: dying (check runs only) - one asleep is made old and fading in a save game of the running world and loaded; the core's own rule ends its life asleep: a picture of the soft light, one just after the death and one after the light is gone. A1394 part 6a: grave (check runs only) - a grave on a calm level place, the core's stone count one, four, nine: a picture of each. A1394 part 6b: marks (check runs only) - things a mark can lie on in a row, the core's marks given to them (one per mark, one without): the row, then each marked thing close. A1394 A19: courtship (check runs only) - pairs of grown-up newcomers fond of each other above the data's thresholds, one of each pair has proposed (the core's entry); the core asks, the decider answers: a picture of the pairs, one close with the heart when a pair became partners, one after. mourning (check runs only) - a grave of one who died in this world, a grown-up newcomer beside it whose grief has not begun; the core begins it on sight: a picture as it arrives, one when the grief has begun, one later.",
     )
     event: str | None = Field(
         None,
@@ -164,6 +166,18 @@ class MomentShot(BaseModel):
     skins: bool | None = Field(
         None,
         description='growing (A3174, GWTL #53145): after the age rows one more row - an adult of each skin tone of the data, drawn as the core draws (Appearance.Draw), so one sees that no garment reads as bare skin.',
+    )
+    biome: str | None = Field(
+        None,
+        description='newborn (A3213, GWTL #54248): the biome (world/biomes.json id) of the place where the two expect their child, e.g. meadow or beach_sea.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    night_hour: int | None = Field(
+        None,
+        description='newborn (A3213): the hour of the day of a last picture of the baby close (by night); omitted = none.',
+        ge=0,
+        le=23,
     )
     with_child: bool | None = Field(
         None,

@@ -108,6 +108,41 @@ public sealed class EmotionSymbolTests
     }
 
     [Fact]
+    public void TheGriefForAPartnerOrChildLetsATearRiseAfterTheFirstVisitAndNotOnceItHasEased()
+    {
+        // GWTL #53809/#53817 (TL, B2649): quiet grief is to be seen, softly. The usual way (L11475): the mourner sees the grave,
+        // visits it at once (visit_relief lowers the grief), and only the hourly beat lifts the sadness to strength x
+        // sadness_floor (content/life/death.json) - that must reach the tear's threshold, so a tear rises once. As the grief
+        // eases day by day the floor sinks below it, and no tear rises any more. With 0.6/0.7 the floor stayed at 0.48/0.56.
+        var grief = ContractSerializer.Deserialize<LifeDeath>(File.ReadAllText(Path.Combine(TestPaths.Root, "content", "life", "death.json"))).Grief!;
+        var tear = Data.Triggers.Single(t => t.Symbol == "tear" && t.Mood == grief.Mood);
+        Assert.Equal(EmotionTriggerMode.Rises, tear.Mode);
+        var afterVisit = grief.ByRelation.Values.Max() - grief.VisitRelief;
+        var floor = afterVisit * grief.SadnessFloor;
+        Assert.True(floor >= tear.Threshold, $"after the first visit the grief keeps {floor:0.00}, the tear needs {tear.Threshold:0.00}");
+
+        var planner = New();
+        Assert.Empty(planner.Update(0, [], [Subject("inh-000006", (grief.Mood, 0.1))]));
+        var shown = Assert.Single(planner.Update(1, [], [Subject("inh-000006", (grief.Mood, floor))]));
+        Assert.Equal(("tear", SymbolMotion.Rise), (shown.Symbol, shown.Motion));
+        Assert.Empty(planner.Update(1 + Data.Rise.DurationS + 0.1, [], [Subject("inh-000006", (grief.Mood, floor))])); // once, not lasting
+
+        // Days later the grief has eased below the line: the sadness it keeps no longer brings a tear, even after the pause.
+        var days = 0;
+        var strength = afterVisit;
+        while (strength * grief.SadnessFloor >= tear.Threshold)
+        {
+            strength -= grief.DecayPerDay;
+            days++;
+        }
+
+        Assert.InRange(days, 1, 30);
+        var later = 1 + tear.CooldownS + 1;
+        Assert.Empty(planner.Update(later, [], [Subject("inh-000006", (grief.Mood, strength * grief.SadnessFloor))]));
+        Assert.Empty(planner.Update(later + tear.CooldownS + 1, [], [Subject("inh-000006", (grief.Mood, strength * grief.SadnessFloor))]));
+    }
+
+    [Fact]
     public void NoMoreThanTheDataAllowsAboveOneHeadAndLastingOnesComeFirst()
     {
         var planner = New();

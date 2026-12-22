@@ -57,6 +57,6 @@
     { "id": "dung", "description": "Dry dung of grazing animals.", "properties": ["burnable", "portable"], "params": { "fuel_minutes": 30 } },
     { "id": "departed", "description": "Someone who has died, lying still on the ground as if asleep; gentle, no injury (A3104, B2472/B2484). The core protects it (death.json body_type).", "properties": [] },
     { "id": "grave", "description": "A low mound of earth where someone was laid to rest (A3104). The core protects it (death.json grave_type).", "properties": [] },
-    { "id": "cradle", "description": "A small hollowed piece of wood lined with soft dry grass, the size of a baby (A3099: laid beside a newborn at its birth).", "properties": ["crafted", "soft", "portable", "insulating", "burnable"], "params": { "length_cm": 70, "weight_kg": 4, "density_permille": 500, "fuel_minutes": 60 } }
+    { "id": "cradle", "description": "A small hollowed piece of wood lined with soft dry grass, the size of a baby (A3099; old saves only since A3213).", "properties": ["crafted", "soft", "portable", "insulating", "burnable"], "params": { "length_cm": 70, "weight_kg": 4, "density_permille": 500, "fuel_minutes": 60 }, "legacy": "F5829 = A (A3213): no ready-made cradle at a birth; a cradle comes only when someone invents one. Kept so old saves load and show theirs." }
   ]
 }

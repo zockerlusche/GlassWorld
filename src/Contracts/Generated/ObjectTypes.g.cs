@@ -35,6 +35,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("params")]
         public ObjectParams? Params { get; set; } = default!;
 
+        /// <summary>
+        /// A3213: an old entry kept only so old saves load and show their things of this type - nothing in the world creates one any more. The reason (a decision, e.g. F5829 = A); the check against prebuilt things (A3212) names these as known old entries. Omitted = an ordinary type.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("legacy")]
+        public string? Legacy { get; set; } = default!;
+
     }
 
     /// <summary>

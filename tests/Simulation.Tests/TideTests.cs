@@ -306,6 +306,44 @@ public sealed class TideTests : IDisposable
     }
 
     [Fact]
+    public void OnTheBeachAtEbbAndAtFloodTheNewbornLiesWhereTheHighWaterNeverReaches()
+    {
+        // A3213 (GWTL #54822): a parent wading at ebb (in L11831 the newborn lay 0.6 m below the sea): the newborn lies above
+        // the high-water line - the same at ebb and at flood, the highest tide counts, not the one of the hour.
+        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 7, new MockDecisionPort(), "de", Preset);
+        var (map, family, rule) = (host.Map!, host.Family!, host.Content.Family!.Child!);
+        Assert.NotNull(family.Dry);
+        var line = WorldGenerator.HighWaterLineTenths(host.Content.WorldGen.Presets[Preset]);
+        bool AboveHighWater(Objects.Position p) => map.GridAt(p) is { } c && c.Grid.Cell(c.X, c.Z) is { Water: WaterKind.None } g && g.Height * 10 > line;
+        var tides = new Tides(PresetTides());
+        var ebb = Enumerable.Range(0, PresetTides().PeriodTicks).MinBy(t => tides.LevelTenthsAt(t));
+        host.World.Run(ebb);
+        var start = map.Island.Starts[0];
+        var land = map.CentreOf(start.X, start.Z);
+        var w = map.Map.WidthCells;
+        var wading = Enumerable.Range(0, w * map.Map.DepthCells)
+            .Select(i => (X: i % w, Z: i / w))
+            .Where(c => map.Map.Cell(c.X, c.Z) is { Water: WaterKind.Salt } cell && cell.WalkCost != MapCell.Blocked)
+            .Select(c => map.CentreOf(c.X, c.Z))
+            .Where(p => map.Connected(p, land) && host.Inhabitants.FreeToLie(p, p))
+            .Take(30)
+            .ToList();
+        Assert.NotEmpty(wading);
+        foreach (var tick in new[] { ebb, ebb + (PresetTides().PeriodTicks / 2) })
+        {
+            host.World.Run(tick - host.World.Tick);
+            foreach (var parent in wading)
+            {
+                Assert.False(family.Dry!(parent), $"the sea at {parent}");
+                var spot = family.NewbornSpot(parent, rule.NewbornBesideM, rule.NewbornSearchM, rule.NewbornPreferBiomes, rule.NewbornDrySearchM);
+                Assert.True(AboveHighWater(spot) || spot == parent, $"tick {tick}: from {parent} the newborn lies at {spot}");
+            }
+
+            Assert.Contains(wading, p => family.NewbornSpot(p, rule.NewbornBesideM, rule.NewbornSearchM, rule.NewbornPreferBiomes, rule.NewbornDrySearchM) != p);
+        }
+    }
+
+    [Fact]
     public void TheSnapshotOfAnIslandShowsTheTideOfTheTick()
     {
         var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 7, new MockDecisionPort(), "de", Preset);

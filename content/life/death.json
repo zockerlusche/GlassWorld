@@ -14,7 +14,7 @@
     "by_affection": 0.8,
     "mood": "sadness",
     "decay_per_day": 0.05,
-    "sadness_floor": 0.6,
+    "sadness_floor": 0.8,
     "will_per_day": 0.03,
     "will_margin": 0.1,
     "visit_relief": 0.1,

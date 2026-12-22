@@ -24,6 +24,22 @@ public sealed class CameraModelTests
     }
 
     [Fact]
+    public void ACloseCheckPictureMayComeNearerThanThePlayerButNotTooNear()
+    {
+        // A1394 A19 (GWTL #53633): grave stones and carved marks from 2 m and 1.2 m; the player's camera stops at the data's nearest.
+        var data = Data();
+        var camera = new CameraModel(data, 0, 0, 192, 192);
+        camera.Set(96, 96, 0, 2.0, 45);
+        Assert.Equal(data.DistanceM.Min, camera.Distance);
+        camera.SetClose(96, 96, 0, 2.0, 45);
+        Assert.Equal(2.0, camera.Distance);
+        camera.Update(1);
+        Assert.Equal(2.0, camera.Distance, 6);
+        camera.SetClose(96, 96, 0, 0.2, 45);
+        Assert.Equal(CameraModel.CloseMinM, camera.Distance);
+    }
+
+    [Fact]
     public void ZoomStaysInsideTheDistanceRangeAndEases()
     {
         var data = Data();

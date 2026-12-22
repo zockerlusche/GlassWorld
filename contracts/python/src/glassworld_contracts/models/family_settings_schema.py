@@ -119,15 +119,9 @@ class FamilyChild(BaseModel):
         ge=0,
         le=100000,
     )
-    cradle_type: str | None = Field(
-        None,
-        description='A1390 PR3b: the object type laid down beside a newborn (a cradle); omitted = none.',
-        max_length=64,
-        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
-    )
     cradle_stages: list[common_schema.VocabId] | None = Field(
         None,
-        description='A3157 (B9 R28): life stages (vocabulary life_stage) in which a child lies in its cradle while within cradle_reach_m of it - the view says so. Omitted = none.',
+        description='A3157 (B9 R28): life stages (vocabulary life_stage) in which a child lies in its cradle while within cradle_reach_m of it - the view says so. A3213 (F5829 = A): nothing lays a cradle at a birth any more; this is for the cradles of old saves (and births that name one). Omitted = none.',
         max_length=8,
         min_length=1,
     )
@@ -137,17 +131,29 @@ class FamilyChild(BaseModel):
         ge=0.1,
         le=10.0,
     )
-    cradle_beside_m: float | None = Field(
+    newborn_beside_m: float | None = Field(
         None,
-        description="A3173 (B9 R28): how far beside the parent the cradle is laid at a birth, in metres - on the first of eight fixed directions free to lie on (A3185: see cradle_search_m); the newborn lies in it. None free, or omitted: on the parent's own spot.",
+        description="A3173 (B9 R28), A3213 (F5829 = A): how far beside the parent a newborn lies at its birth, in metres - on the ground, nothing made for it (B2741) - on the first of eight fixed directions free to lie on (A3185: see newborn_search_m, newborn_prefer_biomes). None free, or omitted: on the parent's own spot.",
         ge=0.3,
         le=5.0,
     )
-    cradle_search_m: float | None = Field(
+    newborn_search_m: float | None = Field(
         None,
-        description="A3185 (GWTL #53705, B2649 placeholder): how far from the parent the cradle is looked for at a birth, in metres - in rings of cradle_beside_m, each on the eight fixed directions, the first spot free to lie on (standable, reachable, out of every rock's and trunk's clearance) that keeps the shelter the parent has; none within it: the parent's own spot. Omitted = only the first ring.",
+        description="A3185 (GWTL #53705, B2649 placeholder): how far from the parent the newborn's spot is looked for at a birth, in metres - in rings of newborn_beside_m, each on the eight fixed directions (axes first, no draw), spots free to lie on (standable, reachable, out of every rock's and trunk's clearance); the first that keeps the shelter the parent has and lies on a preferred biome, else the first keeping the shelter, else the first on a preferred biome, else the first free; none within it: the parent's own spot. Omitted = only the first ring.",
         ge=0.3,
         le=10.0,
+    )
+    newborn_dry_search_m: float | None = Field(
+        None,
+        description="A3213 (GWTL #54822): a newborn never lies in water - not on a spot the high water covers (mean sea level plus the highest tide, the beach line of world generation) and not in fresh water. When no such dry spot lies within newborn_search_m (the parent stands in the water), the search goes on in rings of newborn_beside_m up to this distance, the first dry spot free to lie on; none: the parent's own spot. Omitted = newborn_search_m.",
+        ge=0.3,
+        le=50.0,
+    )
+    newborn_prefer_biomes: list[common_schema.VocabId] | None = Field(
+        None,
+        description="A3213 (F5829 = A, B2649 placeholder): biomes (ids of world/biomes.json) a newborn's spot is preferred on - soft ground such as grass; the shelter the parent has comes first. Omitted = no preference.",
+        max_length=16,
+        min_length=1,
     )
     retreat_hours: int | None = Field(
         None,

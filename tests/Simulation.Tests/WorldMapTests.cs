@@ -108,6 +108,7 @@ public sealed class WorldMapTests
         { "world/presets/start_island.json", "\"biome\": \"beach_sea\"", "\"biome\": \"lagoon\"", "start biome 'lagoon'" },
         { "world/presets/start_island.json", "\"properties_all\": [\n            \"edible\"\n          ]", "\"properties_all\": [\n            \"magic\"\n          ]", "start supply 'food' uses unknown properties magic" },
         { "world/presets/start_island.json", "\"properties_all\": [\n            \"edible\"\n          ]", "\"properties_all\": [\n            \"sheltering\"\n          ]", "start supply 'food' matches no spawn type of the island" },
+        { "family/settings.json", "\"field\"", "\"feild\"", "newborn_prefer_biomes names biomes the vocabulary does not have [feild]" },
         { "world/spawns.json", "\"max_total\": 24,\n      \"regrow_hours\": 96", "\"max_total\": 24,\n      \"regrow_hours\": 97", "disagree on regrow_hours" },
     };
 

@@ -427,9 +427,7 @@ public sealed class ContentSet
                 ? ContractSerializer.Deserialize<NatureSettings>(File.ReadAllText(Path.Combine(contentDirectory, "nature", "settings.json")))
                 : null,
             Population = LoadPopulation(contentDirectory, vocabularies),
-            Family = File.Exists(Path.Combine(contentDirectory, "family", "settings.json"))
-                ? ContractSerializer.Deserialize<FamilySettings>(File.ReadAllText(Path.Combine(contentDirectory, "family", "settings.json")))
-                : null,
+            Family = LoadFamily(contentDirectory, Ids(vocabularies, VocabularyKind.Biome)),
             Animals = LoadAnimals(contentDirectory, Ids(vocabularies, VocabularyKind.Biome), TextGuard.FromJson(File.ReadAllText(Path.Combine(contentDirectory, "safety", "rules.json")))),
             Creatures = LoadCreatures(contentDirectory, Ids(vocabularies, VocabularyKind.Sensation), Ids(vocabularies, VocabularyKind.Event), new CreatureWords(
                 objects.TypeIds.ToHashSet(StringComparer.Ordinal),
@@ -1483,6 +1481,27 @@ public sealed class ContentSet
         vocabularies.TryGetValue(kind, out var vocabulary)
             ? vocabulary
             : throw new InvalidDataException($"Vocabulary '{kind}' is missing.");
+
+    /// <summary>
+    /// Reads the family settings; every biome a newborn prefers to lie on (A3213, GWTL #54329) is a biome of the vocabulary -
+    /// a typo would otherwise silently prefer nothing.
+    /// </summary>
+    private static FamilySettings? LoadFamily(string contentDirectory, HashSet<string> biomes)
+    {
+        var path = Path.Combine(contentDirectory, "family", "settings.json");
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var data = ContractSerializer.Deserialize<FamilySettings>(File.ReadAllText(path));
+        if (data.Child?.NewbornPreferBiomes is { } prefer && prefer.Where(b => !biomes.Contains(b)).ToList() is { Count: > 0 } unknown)
+        {
+            throw new InvalidDataException($"family/settings.json: newborn_prefer_biomes names biomes the vocabulary does not have [{string.Join(", ", unknown)}].");
+        }
+
+        return data;
+    }
 
     /// <summary>A1393 PR2b: the crossing data, checked against the vocabularies; null without the file.</summary>
     // A1393 PR3 (B9 R24): the population data; what newcomers know from home names properties of the vocabulary, and the arrival

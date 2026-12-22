@@ -82,6 +82,18 @@ public partial class WorldPresenter
     /// <summary>Photo mode only (A3141): the camera follows the rider as the player's choice would, at the moment's distance.</summary>
     public void FollowInMoment(string inhabitantId, double distanceM) => _rig?.FollowFigure(inhabitantId, distanceM);
 
+    /// <summary>Photo mode only (GWTL #54822 (4)): the mean sea level the island is drawn with, in metres.</summary>
+    public double SeaLevelM => _seaLevelM;
+
+    /// <summary>Photo mode only (GWTL #54759 (4)): whether the inhabitant's figure is shown and inside the picture now.</summary>
+    public bool FigureOnScreen(string inhabitantId)
+    {
+        Node3D? node = _islandNodes.TryGetValue(inhabitantId, out var figure) ? figure : _figures.GetValueOrDefault(inhabitantId);
+        var camera = GetViewport().GetCamera3D();
+        return node is not null && IsInstanceValid(node) && node.IsVisibleInTree() && camera is not null && !camera.IsPositionBehind(node.GlobalPosition)
+            && GetViewport().GetVisibleRect().HasPoint(camera.UnprojectPosition(node.GlobalPosition));
+    }
+
     /// <summary>Photo mode only (A3141): where the figure is drawn, whether it is shown, and whether it rides afloat - the moment's log line.</summary>
     public string FigureAt(string inhabitantId)
     {
@@ -110,7 +122,7 @@ public partial class WorldPresenter
             {
                 BabyRestKind.Cradle => _ground(x, z) + cradle.BedM,
                 BabyRestKind.Carried when rest.CarrierId is { } carrier && carrier != inhabitantId => RiderGround(carrier, x, z) + cradle.LapM,
-                _ => _ground(x, z) + (cradle.Blanket?.HeightM ?? 0), // on its blanket (GWTL #53057)
+                _ => _ground(x, z), // A3213: on the ground itself, no blanket (GWTL #54248)
             };
         }
 
