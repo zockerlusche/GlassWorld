@@ -95,7 +95,7 @@ public sealed class MadeObjectStore(string root)
                 if (origin is null)
                 {
                     var record = records.Value.GetValueOrDefault(info.TypeId);
-                    var (model, prompt) = ModelOf(inventions.Log, record?.RequestId);
+                    var (model, prompt) = JobOf(inventions.Log, record?.RequestId);
                     origin = new CollectedOrigin(world, (info.Tick / Math.Max(1, ticksPerDay)) + 1, info.InhabitantId, info.TypeId, record?.RequestId, model, prompt, Approved);
                 }
 
@@ -108,10 +108,19 @@ public sealed class MadeObjectStore(string root)
                 added += Take($"plan|{world}|{info.TypeId}", "build_plan", () => Parsed(plan), [], Origin);
             }
 
-            if (inventions.ImageOf(info.TypeId) is { } image && pictureFolder is not null && File.Exists(Path.Combine(pictureFolder, image.File)))
+            // A3102 (GWTL #54776): a plain stand-in picture is no object the AI made - not kept; the icon names its own
+            // image job (request, model, prompt), not the job of the invention it belongs to.
+            if (InventionPictures.Shown(inventions, info.TypeId) is { } image && pictureFolder is not null && File.Exists(Path.Combine(pictureFolder, image.File)))
             {
                 JsonNode Meta() => new JsonObject { ["width"] = image.Width, ["height"] = image.Height, ["workflow"] = image.Workflow, ["style"] = image.Style };
-                added += Take($"image|{world}|{info.TypeId}", "icon", Meta, [("icon" + Path.GetExtension(image.File), Path.Combine(pictureFolder, image.File))], Origin);
+                CollectedOrigin Painted()
+                {
+                    var request = InventionPictures.RequestOf(inventions, info.TypeId);
+                    var (model, prompt) = JobOf(inventions.Log, request);
+                    return Origin() with { RequestId = request, Model = model, PromptVersion = prompt };
+                }
+
+                added += Take($"image|{world}|{info.TypeId}", "icon", Meta, [("icon" + Path.GetExtension(image.File), Path.Combine(pictureFolder, image.File))], Painted);
             }
 
             if (info.SoundFile is { } sound && soundFolder is not null && File.Exists(Path.Combine(soundFolder, sound)))
@@ -174,8 +183,8 @@ public sealed class MadeObjectStore(string root)
         ["base_function"] = info.BaseFunction,
     };
 
-    /// <summary>The model and prompt version of the job that made an invention, from the world's job log.</summary>
-    private static (string? Model, string? Prompt) ModelOf(DecisionLog log, string? requestId)
+    /// <summary>The model and prompt version of an AI job (an invention, its picture), from the world's job log.</summary>
+    public static (string? Model, string? Prompt) JobOf(DecisionLog log, string? requestId)
     {
         if (requestId is null || log.Entries.LastOrDefault(e => e.RequestId == requestId && e.Kind == DecisionLogKind.JobResult) is not { } entry)
         {
