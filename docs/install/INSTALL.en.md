@@ -76,7 +76,7 @@ The self-check at start names the cause. Here is what you can do.
 | Your computer is too weak for the language AI. | A graphics card with at least 8 GB of graphics memory. Until then the inhabitants live by simple rules. |
 | Ollama is not installed yet. | Download Ollama in the setup window. |
 | Your Ollama is too old. | Update Ollama, or close it: then the game uses its own. |
-| Ollama is installed but not running. | Allow the game to start Ollama in the setup window. |
+| Ollama is installed but not running. | When a world starts, the game asks once whether it may start Ollama (always, only now, or no). Change it any time in Settings › AI, which also has a button "Start Ollama now". |
 | Ollama could not be set up. | Start the download again. If that does not help: check your virus scanner (it must not block the game's folder) and create a diagnostics report. |
 | The language model is missing. | Download it in the setup window. |
 | Your Ollama holds another version. | Allow the tested version to be downloaded. Your own version under another name stays untouched. |

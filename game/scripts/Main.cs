@@ -153,7 +153,7 @@ public partial class Main : Node3D
 
             // Check runs use the defaults, so a player's settings file never changes a smoke result.
             _settingsPath = SettingsStore.DefaultPath;
-            _settings = _smokeFrames > 0 || _shotsFolder is not null || _gameBenchmark ? PlayerSettings.Parse(null, _limits) : SettingsStore.Load(_settingsPath, _limits);
+            _settings = CheckRun ? PlayerSettings.Parse(null, _limits) : SettingsStore.Load(_settingsPath, _limits);
 
             // A1789 (B2826): a moved window is kept in the settings (written with them when the game quits or settings close).
             GwWindow.PlaceChosen += (key, place) =>
@@ -750,7 +750,7 @@ public partial class Main : Node3D
     private bool StartWorld(Action<WorldPresenter> begin, WorldMeta? meta)
     {
         _meta = meta;
-        _world = new WorldPresenter { Name = "World", DebugCommands = _debugCommands };
+        _world = new WorldPresenter { Name = "World", DebugCommands = _debugCommands, AiEnvironment = AiStart.Environment(_settings, CheckRun) };
         AddChild(_world);
         begin(_world);
         var host = _world.Host!;
@@ -903,6 +903,12 @@ public partial class Main : Node3D
             _settingsDirty = true;
             ApplySettings(_settings);
 
+            // A3102: a new image AI choice reaches a running world's service at once (no restart); the next start gets it anyway.
+            if (!string.Equals(before.ImageAi, _settings.ImageAi, StringComparison.Ordinal) && !CheckRun && _world?.SetupPort is { } imageSetup)
+            {
+                _ = SendImageChoice(imageSetup, _settings.ImageAi);
+            }
+
             // A1748: a new window mode or size asks 'Behalten?' and falls back without an answer (D957 v4 section 10).
             if (DisplayChoices.NeedsKeep(before, _settings))
             {
@@ -949,7 +955,8 @@ public partial class Main : Node3D
             _world?.Host is null ? null : () => _world?.Host?.Decisions.LearnByDay == true,
             _world?.Host is null ? null : SetLearnByDay,
             _world?.Host is null ? null : () => _world?.Host?.NightQueue.NightOnly != true,
-            _world?.Host is null ? null : SetAiByDay);
+            _world?.Host is null ? null : SetAiByDay,
+            setup is null ? null : () => StartOllama(setup));
         show(window);
     }
 
@@ -1059,9 +1066,22 @@ public partial class Main : Node3D
 
         var world = _world;
         var answer = await setup.CheckAsync();
-        if (answer.Check is { } check && SelfCheckView.NeedsPlayer(check) && IsInstanceValid(this) && _world == world)
+        if (OllamaStart.ShouldAsk(answer.Check, _settings.OllamaStart) && !CheckRun && IsInstanceValid(this) && _world == world)
+        {
+            // A3108 (GWTL #53868): Ollama is installed but not running and the player never chose - ask once instead of
+            // the general hint. Never in a check run (smoke, pictures, benchmark: a modal window would wait for a click and
+            // lie over every picture, review GWTL #54132).
+            AskOllamaStart(setup);
+        }
+        else if (answer.Check is { } check && SelfCheckView.NeedsPlayer(check) && IsInstanceValid(this) && _world == world)
         {
             _screen?.ShowHint(new ToastMessage("msg.hint.selfcheck", new Dictionary<string, string>(), "selfcheck"));
+        }
+
+        // A3102 (review GWTL #54195): a choice changed while the service was still starting reaches it now that it answers.
+        if (answer.Check is not null && !CheckRun && IsInstanceValid(this) && _world == world && ImageAi.NeedsResend(world?.AiEnvironment, _settings.ImageAi))
+        {
+            _ = SendImageChoice(setup, _settings.ImageAi);
         }
 
         // A world that learned by day on a PC that no longer offers it (other card, new measurement) learns at night
@@ -1070,6 +1090,96 @@ public partial class Main : Node3D
         {
             SetLearnByDay(false);
         }
+    }
+
+    /// <summary>
+    /// A3108 (GWTL #53868, #54123): 'Ollama ist installiert, läuft aber nicht. Soll GlassWorld es starten?' - always at game
+    /// start (saved, the service is told at every start), only now (nothing saved) or no (saved: not asked again). The choice
+    /// can be changed in Settings › AI. Closing the window without an answer changes nothing.
+    /// </summary>
+    private void AskOllamaStart(GlassWorld.AiClient.HttpSetupPort setup)
+    {
+        if (_style is null || _screen is null)
+        {
+            return;
+        }
+
+        _screen.ShowWindow(OllamaStartWindow(_style, key => AnswerOllamaStart(setup, OllamaStart.Answer(key, _settings.OllamaStart))), modal: true);
+    }
+
+    /// <summary>A3108: the question's window (also for the UI tour and the layout check); an answer closes it first.</summary>
+    private static GwWindow OllamaStartWindow(UiStyle style, Action<string> answered)
+    {
+        var ask = new GwWindow { Name = "OllamaStart" };
+        ask.Setup("ui.ollama_start.title", style);
+        ask.Content.AddChild(new Label { Text = "ui.ollama_start.text", AutowrapMode = TextServer.AutowrapMode.WordSmart });
+        foreach (var key in new[] { OllamaStart.AnswerNo, OllamaStart.AnswerNow, OllamaStart.AnswerAlways })
+        {
+            ask.AddAction(key).Pressed += () =>
+            {
+                ask.Close();
+                answered(key);
+            };
+        }
+
+        return ask;
+    }
+
+    /// <summary>A3108: saves the choice and, if asked to, lets the service start Ollama; a failed start is said calmly.</summary>
+    private async void AnswerOllamaStart(GlassWorld.AiClient.HttpSetupPort setup, OllamaStartChoice answer)
+    {
+        if (!string.Equals(_settings.OllamaStart, answer.Setting, StringComparison.Ordinal))
+        {
+            if (_limits is null)
+            {
+                // Review GW3 #54135 (b): never lost without a word.
+                GD.Print($"OLLAMA_START_NOT_SAVED {answer.Setting} (settings limits missing)");
+            }
+            else
+            {
+                _settings = (_settings with { OllamaStart = answer.Setting }).Clamp(_limits);
+                _settingsDirty = true;
+                SaveSettings();
+            }
+        }
+
+        if (answer.StartNow)
+        {
+            await StartOllama(setup);
+        }
+    }
+
+    /// <summary>
+    /// Check runs (smoke, every picture run - each sets the shots folder -, the game benchmark): the defaults instead of the
+    /// player's settings, and no question that waits for a click (A3108, review GWTL #54132).
+    /// </summary>
+    private bool CheckRun => _smokeFrames > 0 || _shotsFolder is not null || _gameBenchmark;
+
+    /// <summary>
+    /// A3108: POST /setup/ollama/start with the player's consent, then the state until it is no longer 'starting' (review GWTL
+    /// #54132: a start that fails after some seconds is not silent); a refusal or failure is one calm hint.
+    /// </summary>
+    private async Task StartOllama(GlassWorld.AiClient.HttpSetupPort setup)
+    {
+        // GWTL #54166: the wait takes up to 75 s - a world left meanwhile ends the questions with 'not reachable', which is no
+        // failed start; only the world that asked hears the hint.
+        var world = _world;
+        var started = await setup.StartOllamaAndWaitAsync(GlassWorld.AiClient.HttpSetupPort.OllamaStartPoll, GlassWorld.AiClient.HttpSetupPort.OllamaStartLimit);
+        GD.Print($"OLLAMA_START {started.Status?.State.ToString() ?? started.Problem}");
+        if ((started.Status is null || started.Status.State == OllamaSetupStatusState.Failed) && IsInstanceValid(this) && _world == world)
+        {
+            _screen?.ShowHint(new ToastMessage("msg.selfcheck.language.runtime_failed", new Dictionary<string, string>(), "selfcheck"));
+        }
+    }
+
+    /// <summary>
+    /// A3102: <c>POST /setup/image</c> with the player's choice. A refusal (the image backend fixed by the configuration, an old
+    /// service) only goes to the log: the next start of the service gets the choice with its settings.
+    /// </summary>
+    private static async Task SendImageChoice(GlassWorld.AiClient.HttpSetupPort setup, string choice)
+    {
+        var answer = await setup.SetImageChoiceAsync(ImageAi.Clean(choice));
+        GD.Print($"IMAGE_CHOICE {(answer.Choice is { } c ? $"{c.Choice} comfyui_found={c.ComfyuiFound}" : answer.Problem)}");
     }
 
     /// <summary>Switches learning by day (A1568, B2652): a logged command, so a replay switches at the same tick.</summary>

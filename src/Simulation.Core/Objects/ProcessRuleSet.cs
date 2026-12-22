@@ -246,6 +246,15 @@ public sealed class ProcessRuleSet
             .Select(p => p.Process)];
     }
 
+    /// <summary>
+    /// A3206 (D4694 Nr. 5): pass as the world's tech level to let every rule apply whatever its tech level - laws of nature
+    /// depend on heat, stuff and tool only, not on what the world has reached.
+    /// </summary>
+    public const int AnyTech = int.MaxValue;
+
+    /// <summary>The last tech level of the vocabulary (the world's own level when there are none): what the AI judge is told in a world whose laws do not depend on the level (A3206, GWTL #54244).</summary>
+    public string HighestTechLevel => _techLevels.Count == 0 ? TechLevel : _techLevels[^1];
+
     /// <summary>Whether a rule (of the data or found in the world) can apply here: no heat needed, tech level reached.</summary>
     /// <param name="rule">The rule.</param>
     /// <param name="worldTech">The world's reached tech level as a number (A1625); null = the start level of the data.</param>

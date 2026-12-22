@@ -128,6 +128,58 @@ public sealed class ProcessTests
     }
 
     [Fact]
+    public void ClayAtAnOvensFireIsFiredInANewWorldWhateverItsTechLevelButNotInAWorldFromBefore()
+    {
+        // A3206 (D4694 Nr. 5): laws of nature depend on heat, stuff and tool, not on the world's tech level. Firing clay is a
+        // rule of the building level; a new world at its start level fires it all the same, a world from before does not.
+        foreach (var laws in new[] { SimulationHost.CurrentLawsVersion, 0 })
+        {
+            var (host, _, _) = World(port: null, silent: true);
+            host.UseLaws(laws);
+            var table = Content.Value.Processes!;
+            var clay = host.Objects.Spawn("clay", new Position(1, 0));
+            var fire = host.Objects.Spawn("fire", new Position(1.5, 0));
+            host.Types.Register("test_oven", ["encloses_fire", "building_material"]);
+            host.Objects.Spawn("test_oven", new Position(2, 0));
+            host.World.Run(1);
+            Assert.Equal(table.HeatIndex("strong_heat"), host.Fire.HeatLevelOf(fire, table.HeatLevels));
+            Assert.True(host.Milestones.TechLevelIndex < Content.Value.Inventions.TechLevels.ToList().IndexOf("building"), "the world is below the rule's level");
+
+            RunCombine(host, clay, fire);
+            Assert.True(host.Objects.TryGet(clay.Id, out var after));
+            Assert.Equal(laws >= 1, host.Types.HasProperty(after.TypeId, "waterproof"));
+        }
+    }
+
+    [Fact]
+    public void AWorldKeepsItsLawsVersionAcrossSavingAndLoadingAndASaveFromBeforeKeepsTheTechLevels()
+    {
+        // A3206: a new world saves its laws version; a save without one is a world from before and stays as it was made.
+        var (host, _, _) = World(port: null, silent: true);
+        var state = StateCodec.Capture(host);
+        Assert.Equal(SimulationHost.CurrentLawsVersion, state.LawsVersion);
+        var path = Path.Combine(Path.GetTempPath(), "gw-laws-" + Guid.NewGuid().ToString("N") + ".sqlite");
+        try
+        {
+            SaveGameStore.Save(path, state);
+            var loaded = StateCodec.Restore(Factory(new ReplayJobPort(host.Inventions.Log)), SaveGameStore.Load(path));
+            Assert.Equal(SimulationHost.CurrentLawsVersion, loaded.LawsVersion);
+            Assert.False(loaded.Processes!.TechGated);
+            Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+
+            var old = StateCodec.Restore(Factory(new ReplayJobPort(host.Inventions.Log)), state with { LawsVersion = null });
+            Assert.Equal(0, old.LawsVersion);
+            Assert.True(old.Processes!.TechGated);
+            Assert.True(old.Inventions.TechGated);
+            Assert.Null(StateCodec.Capture(old).LawsVersion);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void ANutHeldToTheFireIsRoastedAndCountsAsMade()
     {
         // B2700: the fire gives its heat level (open_fire); roast_food needs embers, so it applies to the nut.
@@ -329,9 +381,11 @@ public sealed class ProcessTests
     [Fact]
     public void NothingHappensOfALowerTechLevelIsAskedAgainOnceTheWorldIsHigher()
     {
-        // Review GW1 #356: 'nothing happens' holds at the level it was judged at.
+        // Review GW1 #356: 'nothing happens' holds at the level it was judged at - in a world from before A3206, where rules
+        // still apply from their tech level on (laws version 0).
         var port = new ScriptedJobPort();
         var (host, _, _) = World(port);
+        host.UseLaws(0);
         var flint = host.Objects.Spawn("flint", new Position(1, 0));
         var grass = host.Objects.Spawn("dry_grass", new Position(1.5, 0));
         var truth = new[] { grass, flint }.Select(t => host.Types.TrueProperties(t.TypeId)).ToList();
@@ -349,6 +403,26 @@ public sealed class ProcessTests
         var job = Assert.Single(port.Submitted);
         Assert.Equal(host.Milestones.TechLevel, job.Payload.Process!.TechLevel);
         Assert.Equal(now, Assert.Single(host.Processes.Pending).TechLevel);
+    }
+
+    [Fact]
+    public void TheJudgeIsToldTheHighestTechLevelInANewWorldAndTheWorldsOwnInAWorldFromBefore()
+    {
+        // A3206 (GWTL #54244): in a world whose laws do not depend on the level the judge must not refuse a try for it - its
+        // 'nothing happens' would stay for good; a world from before tells its own level as it did.
+        foreach (var laws in new[] { SimulationHost.CurrentLawsVersion, 0 })
+        {
+            var port = new ScriptedJobPort();
+            var (host, _, _) = World(port);
+            host.UseLaws(laws);
+            var flint = host.Objects.Spawn("flint", new Position(1, 0));
+            var grass = host.Objects.Spawn("dry_grass", new Position(1.5, 0));
+            RunCombine(host, grass, flint);
+            var job = Assert.Single(port.Submitted);
+            var levels = Content.Value.Inventions.TechLevels;
+            Assert.True(host.Milestones.TechLevelIndex < levels.Count - 1, "the world is below the highest level");
+            Assert.Equal(laws >= 1 ? levels[^1] : host.Milestones.TechLevel, job.Payload.Process!.TechLevel);
+        }
     }
 
     [Fact]

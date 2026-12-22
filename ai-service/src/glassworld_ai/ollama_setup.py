@@ -188,8 +188,12 @@ class OllamaSetup:
         candidates: Callable[[], list[Path]] = installed_candidates,
         version_of: VersionReader = read_program_version,
         launcher: Launcher = launch_serve,
+        start_consent: bool = False,
     ) -> None:
         self._runtime = runtime
+        # A3108: the player's saved consent - then the player's own installed Ollama is
+        # started like our copy, at service start.
+        self._start_consent = start_consent
         self._dir = install_dir
         self._url = ollama_url.rstrip("/")
         self._transport = transport
@@ -374,13 +378,17 @@ class OllamaSetup:
         self._done_bytes = 0
 
     # --- start / stop -------------------------------------------------------------------
-    async def ensure_running(self, *, external: bool = False) -> bool:
+    async def ensure_running(self, *, external: bool | None = None) -> bool:
         """Start an installed Ollama when none answers. True when a usable one answers.
 
         Automatically only our own (managed) copy. The player's own installed Ollama is started
-        only when the game asks after the player agreed (`external=True`, review GW1 #122), and
-        then with its own model folder.
+        only when the player agreed (review GW1 #122): the game asks for it now
+        (`external=True`, POST /setup/ollama/start), or the consent is saved (A3108,
+        `start_consent`, used when `external` is not given) - then with its own model folder.
+        An Ollama that already answers is never touched; on close only the one started here ends.
         """
+        if external is None:
+            external = self._start_consent
         async with self._lock:
             running = await self._running_version()
             if running is not None:
@@ -436,6 +444,7 @@ class OllamaSetup:
             process.wait(timeout=10)
 
     async def close(self) -> None:
-        """Service end: stop a download and the Ollama we started (never the player's own)."""
+        """Service end: stop a download and the Ollama this service started - never one it did
+        not start (an Ollama that already ran stays)."""
         await self.cancel()
         await asyncio.to_thread(self._stop_own)

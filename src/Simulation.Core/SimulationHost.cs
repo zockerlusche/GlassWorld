@@ -1317,6 +1317,7 @@ public sealed class SimulationHost
         };
 
         // The player's language (#20043): a logged command, so replays ask in the same language at the same tick.
+        host.UseLaws(CurrentLawsVersion); // A3206: a new world; Restore sets the saved version
         decisions.RegisterCommand(DecisionsSystem.SetDisplayLocale, CheckDisplayLocale, (_, command) => host.UseDisplayLocale(command.Text!));
 
         // Learning by day as well (B2652, A1568): a logged command, so a replay switches at the same tick.
@@ -1720,6 +1721,31 @@ public sealed class SimulationHost
 
     /// <summary>Processing of things put together (B2687 K2); null without processing rules.</summary>
     public ProcessSystem? Processes { get; private init; }
+
+    /// <summary>
+    /// The laws version a new world starts with (A3206): 1 = laws of nature depend on heat, stuff and tool only, not on
+    /// the world's tech level (D4694 Nr. 5).
+    /// </summary>
+    public const int CurrentLawsVersion = 1;
+
+    /// <summary>
+    /// The world's laws version (A3206): <see cref="CurrentLawsVersion"/> for a new world; a loaded world keeps the one it
+    /// was saved with (0 = from before, rules apply from their tech level on), so an old world does not change its truth.
+    /// </summary>
+    public int LawsVersion { get; private set; } = CurrentLawsVersion;
+
+    /// <summary>Sets the world's laws version (on load, before runtime types are restored; A3206).</summary>
+    /// <param name="version">The saved version (0 = a world from before A3206).</param>
+    public void UseLaws(int version)
+    {
+        LawsVersion = version;
+        var gated = version < 1;
+        Inventions.TechGated = gated;
+        if (Processes is { } processes)
+        {
+            processes.TechGated = gated;
+        }
+    }
 
     /// <summary>Digging into the underground (A1578, B4b K5); null without the data or on a world without a map.</summary>
     public DiggingSystem? Digging { get; private init; }

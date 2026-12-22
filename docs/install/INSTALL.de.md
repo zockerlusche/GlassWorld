@@ -78,7 +78,7 @@ Der Selbstcheck beim Start nennt die Ursache. Hier steht, was du tun kannst.
 | Dein Rechner ist für die Sprach-KI zu schwach. | Eine Grafikkarte mit mindestens 8 GB Grafikspeicher. Bis dahin leben die Bewohner nach einfachen Regeln. |
 | Ollama fehlt noch. | Im Einrichtungsfenster Ollama herunterladen. |
 | Dein Ollama ist zu alt. | Ollama aktualisieren, oder es beenden: Dann nimmt das Spiel sein eigenes. |
-| Ollama ist installiert, läuft aber nicht. | Im Einrichtungsfenster erlauben, dass das Spiel Ollama startet. |
+| Ollama ist installiert, läuft aber nicht. | Beim Weltstart fragt das Spiel einmal, ob es Ollama starten darf (immer, nur jetzt oder nein). Ändern kannst du das jederzeit in Einstellungen › KI, dort gibt es auch den Knopf „Ollama jetzt starten“. |
 | Ollama konnte nicht eingerichtet werden. | Den Download noch einmal starten. Hilft das nicht: Virenscanner prüfen (er darf den Ordner des Spiels nicht sperren) und einen Diagnosebericht erstellen. |
 | Das Sprachmodell fehlt noch. | Im Einrichtungsfenster herunterladen. |
 | In deinem Ollama liegt eine andere Fassung. | Erlauben, dass die getestete Fassung geladen wird. Deine eigene Fassung unter anderem Namen bleibt unberührt. |

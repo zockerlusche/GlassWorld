@@ -37,8 +37,10 @@ class InvalidModelOutputError(Exception):
 
 
 def output_schema(
-    option_ids: list[str], expression_ids: list[str], b9: bool = False
+    option_ids: list[str], expression_ids: list[str], b9: bool = False, name: bool = False
 ) -> dict[str, Any]:
+    """The answer the model must give. ``b9`` (prompt v5): name_text and gossip; ``name`` (v27,
+    A3204): only name_text - the caller passes it only when the option name_person is offered."""
     expression: dict[str, Any] = (
         {"anyOf": [{"type": "string", "enum": expression_ids}, {"type": "null"}]}
         if expression_ids
@@ -80,6 +82,11 @@ def output_schema(
                 },
                 {"type": "null"},
             ]
+        }
+    elif name:
+        schema["required"] += ["name_text"]
+        schema["properties"]["name_text"] = {
+            "anyOf": [{"type": "string", "minLength": 2, "maxLength": 16}, {"type": "null"}]
         }
     return schema
 

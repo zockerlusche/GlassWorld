@@ -37,7 +37,8 @@ public static class LocalAiService
     /// <exception cref="TimeoutException">No ready line in time.</exception>
     /// <exception cref="Win32Exception"><c>uv</c> could not be started.</exception>
     /// <exception cref="InvalidOperationException">The service ended before its ready line.</exception>
-    public static AiServiceProcess Start(string repositoryRoot, string dataDirectory, string? logDirectory = null)
+    /// <param name="extra">A3108: further <c>GW_AI_*</c> settings from the player's choices (e.g. the consent to start Ollama); null = none.</param>
+    public static AiServiceProcess Start(string repositoryRoot, string dataDirectory, string? logDirectory = null, IReadOnlyDictionary<string, string>? extra = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(repositoryRoot);
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
@@ -46,11 +47,25 @@ public static class LocalAiService
             ["run", "python", "-m", "glassworld_ai"],
             repositoryRoot,
             ReadyTimeout,
-            new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["GW_AI_LOCK_DIR"] = Path.Combine(dataDirectory, "lock"),
-                ["GW_AI_LOG_DIR"] = logDirectory ?? Path.Combine(dataDirectory, "logs"),
-            });
+            WithExtra(
+                new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["GW_AI_LOCK_DIR"] = Path.Combine(dataDirectory, "lock"),
+                    ["GW_AI_LOG_DIR"] = logDirectory ?? Path.Combine(dataDirectory, "logs"),
+                },
+                extra));
+    }
+
+    /// <summary>A3108: the start's environment with the player's further settings (they never replace a folder of the game).</summary>
+    public static Dictionary<string, string> WithExtra(Dictionary<string, string> environment, IReadOnlyDictionary<string, string>? extra)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        foreach (var (name, value) in extra ?? new Dictionary<string, string>())
+        {
+            environment.TryAdd(name, value);
+        }
+
+        return environment;
     }
 
     /// <summary>Folder of the packaged service next to a game (B10-S2): <c>ai-service</c> with the embedded Python.</summary>
@@ -96,15 +111,18 @@ public static class LocalAiService
     /// <exception cref="TimeoutException">No ready line in time.</exception>
     /// <exception cref="Win32Exception">The embedded Python could not be started.</exception>
     /// <exception cref="InvalidOperationException">The service ended before its ready line.</exception>
-    public static AiServiceProcess StartPackaged(string packageDirectory, string dataDirectory, string? logDirectory = null)
+    /// <param name="extra">A3108: further <c>GW_AI_*</c> settings from the player's choices; null = none.</param>
+    public static AiServiceProcess StartPackaged(string packageDirectory, string dataDirectory, string? logDirectory = null, IReadOnlyDictionary<string, string>? extra = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(packageDirectory);
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
-        var environment = new Dictionary<string, string>(PackagedFolders(dataDirectory), StringComparer.Ordinal)
-        {
-            ["GW_AI_LOCK_DIR"] = Path.Combine(dataDirectory, "lock"),
-            ["GW_AI_LOG_DIR"] = logDirectory ?? Path.Combine(dataDirectory, "logs"),
-        };
+        var environment = WithExtra(
+            new Dictionary<string, string>(PackagedFolders(dataDirectory), StringComparer.Ordinal)
+            {
+                ["GW_AI_LOCK_DIR"] = Path.Combine(dataDirectory, "lock"),
+                ["GW_AI_LOG_DIR"] = logDirectory ?? Path.Combine(dataDirectory, "logs"),
+            },
+            extra);
         return AiServiceProcess.Start(
             Path.Combine(packageDirectory, "python", "python.exe"),
             ["-m", "glassworld_ai", "--config", Path.Combine(packageDirectory, "config.toml")],

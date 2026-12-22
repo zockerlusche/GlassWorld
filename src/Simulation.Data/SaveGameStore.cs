@@ -960,6 +960,11 @@ public static class SaveGameStore
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("diary_version", Str(diaryVersion)));
         }
 
+        if (s.LawsVersion is { } lawsVersion)
+        {
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("laws_version", Str(lawsVersion)));
+        }
+
         foreach (var d in s.Diary ?? [])
         {
             Insert(c, tx, "INSERT INTO diary VALUES($a,$b,$c,$d,$e,$f,$g)", (d.Seq, d.Tick, d.InhabitantId, d.Action, d.TargetId, d.TargetType, d.Topic));
@@ -1223,6 +1228,7 @@ public static class SaveGameStore
             LifeEnd = meta.TryGetValue("life_end", out var lifeEnd) ? JsonSerializer.Deserialize<Simulation.Inhabitants.LifeEndState>(lifeEnd, Json) : null,
             NightQueue = meta.TryGetValue("night_queue", out var nightQueue) ? JsonSerializer.Deserialize<Simulation.Night.NightQueueState>(nightQueue, Json) : null,
             DiaryVersion = meta.TryGetValue("diary_version", out var diaryVersion) ? long.Parse(diaryVersion, CultureInfo.InvariantCulture) : null,
+            LawsVersion = meta.TryGetValue("laws_version", out var lawsVersion) ? int.Parse(lawsVersion, CultureInfo.InvariantCulture) : null,
             Diary = Query(c, "SELECT seq, tick, inhabitant, action, target, target_type, topic FROM diary ORDER BY seq",
                 r => new Simulation.Inhabitants.DiaryEntry(r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4), r.IsDBNull(5) ? null : r.GetString(5), r.IsDBNull(6) ? null : r.GetString(6))),
         };

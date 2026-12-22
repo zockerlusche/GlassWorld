@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using GlassWorld.Contracts;
+using GlassWorld.Contracts.Validation;
 
 namespace GlassWorld.AiClient.Tests;
 
@@ -98,6 +99,116 @@ public sealed class HttpSetupPortTests
         Assert.Null((await down.CheckAsync(TestContext.Current.CancellationToken)).Check);
         Assert.Null((await down.DiagnosticsAsync(TestContext.Current.CancellationToken)).Report);
         Assert.Equal("service answered 503", (await error.CheckAsync(TestContext.Current.CancellationToken)).Problem);
+    }
+
+    [Fact]
+    public async Task OllamaIsStartedOnlyWithTheConsentInTheBody()
+    {
+        // A3108: the service starts the player's Ollama only with {"consent": true}; the answer is its setup status.
+        var seen = new List<string>();
+        using var port = NewPort(request =>
+        {
+            using var body = new StreamReader(request.Content!.ReadAsStream());
+            seen.Add(request.Method + " " + request.RequestUri!.AbsolutePath + " " + body.ReadToEnd());
+            return Json(HttpStatusCode.Accepted, Example("ollama-setup-status.running-external.json"));
+        });
+
+        var answer = await port.StartOllamaAsync(TestContext.Current.CancellationToken);
+
+        Assert.Null(answer.Problem);
+        Assert.Equal(["POST /setup/ollama/start {\"consent\": true}"], seen);
+        Assert.Equal(OllamaSetupStatusState.Running, answer.Status!.State);
+    }
+
+    [Fact]
+    public async Task ARefusedOrBrokenStartIsNoAnswerAndNeverThrows()
+    {
+        using var refused = NewPort(_ => Json(HttpStatusCode.UnprocessableEntity, "{\"code\": \"bad_request\"}"));
+        Assert.Equal("service answered 422", (await refused.StartOllamaAsync(TestContext.Current.CancellationToken)).Problem);
+        using var broken = NewPort(_ => Json(HttpStatusCode.Accepted, "{\"state\": \"running\"}"));
+        var answer = await broken.StartOllamaAsync(TestContext.Current.CancellationToken);
+        Assert.Null(answer.Status);
+        Assert.StartsWith("invalid status", answer.Problem, StringComparison.Ordinal);
+    }
+
+    private static string OllamaStatus(string state, string? error = null) =>
+        Example("ollama-setup-status.running-external.json")
+            .Replace("\"state\": \"running\"", $"\"state\": \"{state}\"", StringComparison.Ordinal)
+            .Replace("\"error\": null", error is null ? "\"error\": null" : $"\"error\": \"{error}\"", StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("failed", OllamaSetupStatusState.Failed)]
+    [InlineData("running", OllamaSetupStatusState.Running)]
+    public async Task TheGameWaitsWhileOllamaStartsAndSeesHowItEnded(string end, OllamaSetupStatusState expected)
+    {
+        // A3108 (review GWTL #54132): the start answers 'starting' at once; a failure comes only after some seconds.
+        var seen = new List<string>();
+        var gets = 0;
+        using var port = NewPort(request =>
+        {
+            seen.Add(request.Method + " " + request.RequestUri!.AbsolutePath);
+            if (request.Method == HttpMethod.Post)
+            {
+                return Json(HttpStatusCode.Accepted, OllamaStatus("starting"));
+            }
+
+            gets++;
+            return Json(HttpStatusCode.OK, gets < 3 ? OllamaStatus("starting") : OllamaStatus(end, end == "failed" ? "start_failed" : null));
+        });
+        var waits = new List<TimeSpan>();
+
+        var answer = await port.StartOllamaAndWaitAsync(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(75), (d, _) => { waits.Add(d); return Task.CompletedTask; }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, answer.Status!.State);
+        Assert.Equal(["POST /setup/ollama/start", "GET /setup/ollama", "GET /setup/ollama", "GET /setup/ollama"], seen);
+        Assert.Equal(3, waits.Count);
+    }
+
+    [Fact]
+    public async Task TheGameStopsWaitingAfterItsLimit()
+    {
+        var gets = 0;
+        using var port = NewPort(request =>
+        {
+            gets += request.Method == HttpMethod.Get ? 1 : 0;
+            return Json(HttpStatusCode.OK, OllamaStatus("starting"));
+        });
+
+        var answer = await port.StartOllamaAndWaitAsync(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), (_, _) => Task.CompletedTask, TestContext.Current.CancellationToken);
+
+        Assert.Equal(OllamaSetupStatusState.Starting, answer.Status!.State);
+        Assert.Equal(5, gets);
+        Assert.True(HttpSetupPort.OllamaStartLimit > TimeSpan.FromSeconds(60)); // longer than the service's own start timeout
+    }
+
+    [Fact]
+    public async Task TheImageChoiceIsSentAtOnceAndItsAnswerChecked()
+    {
+        // A3102 part 2: the player switches the image AI in a running world - POST /setup/image, no restart.
+        var seen = new List<string>();
+        using var port = NewPort(request =>
+        {
+            using var body = new StreamReader(request.Content!.ReadAsStream());
+            seen.Add(request.Method + " " + request.RequestUri!.AbsolutePath + " " + body.ReadToEnd());
+            return Json(HttpStatusCode.OK, Example("image-choice.off-found.json"));
+        });
+
+        var answer = await port.SetImageChoiceAsync("off", TestContext.Current.CancellationToken);
+
+        Assert.Null(answer.Problem);
+        Assert.Equal(ImageChoiceChoice.Off, answer.Choice!.Choice);
+        Assert.Equal(["POST /setup/image {\"contract_version\": \"" + ContractInfo.Version + "\", \"choice\": \"off\"}"], seen);
+        Assert.Empty(ContractValidator.Validate("image-choice", seen[0]["POST /setup/image ".Length..]));
+    }
+
+    [Fact]
+    public async Task ARefusedOrBrokenImageChoiceIsNoAnswerAndAnUnknownOneIsNeverSent()
+    {
+        using var refused = NewPort(_ => Json(HttpStatusCode.UnprocessableEntity, "{\"code\": \"bad_request\"}"));
+        Assert.Equal("service answered 422", (await refused.SetImageChoiceAsync("auto", TestContext.Current.CancellationToken)).Problem);
+        using var broken = NewPort(_ => Json(HttpStatusCode.OK, "{\"choice\": \"auto\"}"));
+        Assert.StartsWith("invalid choice", (await broken.SetImageChoiceAsync("auto", TestContext.Current.CancellationToken)).Problem, StringComparison.Ordinal);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => broken.SetImageChoiceAsync("mock", TestContext.Current.CancellationToken));
     }
 
     [Fact]

@@ -3908,7 +3908,7 @@
     },
     {
       "key": "msg.selfcheck.image.folder_unknown.fix",
-      "text": "Name the folder of your ComfyUI installation in the setup window. Without it the world shows simple pictures."
+      "text": "Start your ComfyUI on this computer and the game finds it by itself. Without it the world shows simple pictures; you can switch the image AI off in Settings › AI."
     },
     {
       "key": "msg.selfcheck.image.models_failed",
@@ -4019,12 +4019,72 @@
       "text": "Ollama is being set up."
     },
     {
+      "key": "ui.ollama_start.title",
+      "text": "Start Ollama?"
+    },
+    {
+      "key": "ui.ollama_start.text",
+      "text": "Ollama is installed but not running. Without Ollama the inhabitants think by simple rules. Should GlassWorld start it? It runs only on this computer, and the game closes it again when you quit. You can change this any time in Settings › AI."
+    },
+    {
+      "key": "ui.ollama_start.always",
+      "text": "Always at game start"
+    },
+    {
+      "key": "ui.ollama_start.now",
+      "text": "Only now"
+    },
+    {
+      "key": "ui.ollama_start.no",
+      "text": "No"
+    },
+    {
+      "key": "ui.settings.ollama_start",
+      "text": "Ollama at game start"
+    },
+    {
+      "key": "ui.settings.ollama_start.desc",
+      "text": "Whether GlassWorld starts your installed Ollama when it is not running. It runs only on this computer and is closed again when you quit the game. The choice counts from the next start of the game; the button \"Start Ollama now\" starts it at once while it is not running."
+    },
+    {
+      "key": "ui.settings.ollama_start.ask",
+      "text": "Ask"
+    },
+    {
+      "key": "ui.settings.ollama_start.always",
+      "text": "Always start"
+    },
+    {
+      "key": "ui.settings.ollama_start.never",
+      "text": "Do not start"
+    },
+    {
+      "key": "ui.settings.ollama_start_now",
+      "text": "Start Ollama now"
+    },
+    {
+      "key": "ui.settings.image_ai",
+      "text": "Image AI"
+    },
+    {
+      "key": "ui.settings.image_ai.desc",
+      "text": "Automatic: when your own ComfyUI runs on this computer, it paints the pictures of new things. Otherwise the world shows a simple picture and tries again in a later night. Off: always simple pictures, nothing is searched."
+    },
+    {
+      "key": "ui.settings.image_ai.auto",
+      "text": "Automatic"
+    },
+    {
+      "key": "ui.settings.image_ai.off",
+      "text": "Off"
+    },
+    {
       "key": "msg.selfcheck.language.runtime_stopped",
       "text": "Ollama is installed but not running."
     },
     {
       "key": "msg.selfcheck.language.runtime_stopped.fix",
-      "text": "Allow the game to start Ollama in the setup window."
+      "text": "Start Ollama in Settings › AI, or allow the game to when a world starts."
     },
     {
       "key": "msg.selfcheck.language.tier_below",

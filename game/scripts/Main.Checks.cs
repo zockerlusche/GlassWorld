@@ -314,6 +314,7 @@ public partial class Main
                 ("settings accessibility", Tab("ui.settings.tab.accessibility")),
                 ("settings ai", Tab("ui.settings.tab.ai")),
                 ("pause", PauseMenu.Create(style, new PauseActions(() => { }, () => { }, () => { }, () => { }, () => { }) { Help = () => { } })),
+                ("ollama start", OllamaStartWindow(style, _ => { })), // A3108: the question at a world's start
             ];
         };
     }
@@ -746,6 +747,12 @@ public partial class Main
 
                 settings.Close();
             }
+
+            // A3108: the question at a world's start when Ollama is installed but not running (review GWTL #54132: a picture).
+            var ollama = OllamaStartWindow(style, _ => { });
+            _screen!.ShowWindow(ollama, modal: true);
+            await Take("21_ollama_starten");
+            ollama.Close();
 
             if (_tourFull)
             {

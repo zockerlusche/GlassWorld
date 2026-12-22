@@ -302,6 +302,19 @@ public partial class SettingsWindow : GwWindow
                     s => s.AutoSave, v => _settings with { AutoSave = v ?? GameOptions.AutoSaveDay }), "ui.settings.autosave.desc");
                 break;
 
+            // A3108: may the game start the player's own Ollama (asked once at a world's start, changeable here).
+            case "ollama_start":
+                Row("ui.settings.ollama_start", Choice(
+                    [.. OllamaStart.Choices.Select(c => ((string?)c, OllamaStart.ChoiceKey(c)))],
+                    s => s.OllamaStart, v => _settings with { OllamaStart = OllamaStart.Clean(v) }), "ui.settings.ollama_start.desc");
+                break;
+            case "image_ai":
+                // A3102: the image AI - the player's own ComfyUI when ready, or plain pictures only.
+                Row("ui.settings.image_ai", Choice(
+                    [.. ImageAi.Choices.Select(c => ((string?)c, ImageAi.ChoiceKey(c)))],
+                    s => s.ImageAi, v => _settings with { ImageAi = ImageAi.Clean(v) }), "ui.settings.image_ai.desc");
+                break;
+
             case "pause_on_knock":
                 Row("ui.settings.pause_on_knock", Toggle(settings.PauseOnKnock, v => _settings with { PauseOnKnock = v }, s => s.PauseOnKnock), "ui.settings.pause_on_knock.desc");
                 break;
@@ -443,6 +456,8 @@ public partial class SettingsWindow : GwWindow
                 var keyRow when KeyBindings.ActionOfRow(keyRow) is { } action => s with { KeyBindings = s.KeyBindings.Where(k => k.Key != action).ToDictionary(k => k.Key, k => k.Value, StringComparer.Ordinal) },
                 "autosave" => s with { AutoSave = d.AutoSave },
                 "pause_on_knock" => s with { PauseOnKnock = d.PauseOnKnock },
+                "ollama_start" => s with { OllamaStart = d.OllamaStart },
+                "image_ai" => s with { ImageAi = d.ImageAi },
                 "invert_turn_x" => s with { InvertTurnX = d.InvertTurnX },
                 "invert_turn_y" => s with { InvertTurnY = d.InvertTurnY },
                 "invert_pan_x" => s with { InvertPanX = d.InvertPanX },
@@ -637,7 +652,8 @@ public partial class SettingsWindow : GwWindow
     /// <param name="setLearnByDay">Switches learning by day on or off (a logged command of the core), or null.</param>
     /// <param name="aiByDay">Whether the AI thinks along by day in this world (A1568, B2757; false = night_only), or null without a world.</param>
     /// <param name="setAiByDay">Switches the AI by day on or off (the world's day mode, a logged command), or null.</param>
-    public void AddAi(Func<Task<AiClient.SelfCheckAnswer>>? check, Func<Task<AiClient.DiagnosticsAnswer>>? report, string reportFolder, Func<bool>? learnByDay = null, Action<bool>? setLearnByDay = null, Func<bool>? aiByDay = null, Action<bool>? setAiByDay = null)
+    /// <param name="startOllama">A3108: lets the service start the player's installed Ollama now (the player pressed the button), or null without a world.</param>
+    public void AddAi(Func<Task<AiClient.SelfCheckAnswer>>? check, Func<Task<AiClient.DiagnosticsAnswer>>? report, string reportFolder, Func<bool>? learnByDay = null, Action<bool>? setLearnByDay = null, Func<bool>? aiByDay = null, Action<bool>? setAiByDay = null, Func<Task>? startOllama = null)
     {
         // The AI tab of the data (D957 v4 section 10: state on top, learning by day below, report at the bottom).
         if (_pages.TryGetValue(AiTab, out var aiTab))
@@ -714,7 +730,28 @@ public partial class SettingsWindow : GwWindow
                 setLearnByDay?.Invoke(false);
             }
 
-            Show([.. SelfCheckView.Lines(answer.Check).SelectMany(AiLine), .. AiByDayControls(), .. LearnByDayControls(answer.Check.LearnByDay)]);
+            Show([.. SelfCheckView.Lines(answer.Check).SelectMany(AiLine), .. OllamaStartControls(answer.Check), .. AiByDayControls(), .. LearnByDayControls(answer.Check.LearnByDay)]);
+        }
+
+        // A3108: Ollama installed but not running - one button starts it now (the player's consent for this time).
+        IEnumerable<Control> OllamaStartControls(Contracts.SelfCheck selfCheck)
+        {
+            if (startOllama is null || !OllamaStart.IsStopped(selfCheck))
+            {
+                yield break;
+            }
+
+            var start = new Button { Name = "OllamaStartNow", Text = "ui.settings.ollama_start_now", SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+            start.Pressed += async () =>
+            {
+                start.Disabled = true;
+                await startOllama();
+                if (IsInstanceValid(this) && IsInsideTree())
+                {
+                    Run();
+                }
+            };
+            yield return start;
         }
 
         // "KI am Tag" (A1568, B2757, Marcel W2134): on = the AI thinks along by day (as before); off = a day without AI,

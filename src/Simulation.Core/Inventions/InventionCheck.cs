@@ -51,14 +51,15 @@ public sealed record InventionRules(
     /// <summary>
     /// What a type made from <paramref name="invention"/> is: its own properties, what being made implies, what its base
     /// function grants, and - with <paramref name="truth"/> (the world's true properties of a type) - what of
-    /// <see cref="NeverRemove"/> its materials have (the world knows the truth, D1096 #1).
+    /// <see cref="NeverRemove"/> its materials have (the world knows the truth, D1096 #1). With <paramref name="techGated"/>
+    /// false (A3206) a step's rule applies whatever its tech level.
     /// </summary>
-    public IEnumerable<string> PropertiesOf(Invention invention, Func<string, IEnumerable<string>>? truth = null)
+    public IEnumerable<string> PropertiesOf(Invention invention, Func<string, IEnumerable<string>>? truth = null, bool techGated = true)
     {
         ArgumentNullException.ThrowIfNull(invention);
         var granted = invention.BaseFunction is { } function && BaseFunctions.TryGetValue(function, out var properties) ? properties : [];
         var kept = truth is null ? [] : MaterialsOf(invention).SelectMany(truth).Where(NeverRemove.Contains);
-        var own = Derives ? Transferred(invention, truth) : invention.Introduces;
+        var own = Derives ? Transferred(invention, truth, techGated) : invention.Introduces;
         return own.Concat(Settings.ImpliedProperties).Concat(granted).Concat(kept).Distinct(StringComparer.Ordinal);
     }
 
@@ -66,7 +67,7 @@ public sealed record InventionRules(
     /// D1097: what of its materials a made thing has as a whole (material_transfer) - a material a step works on counts as
     /// what the step's rule makes of it; the others as they are.
     /// </summary>
-    private IEnumerable<string> Transferred(Invention invention, Func<string, IEnumerable<string>>? truth)
+    private IEnumerable<string> Transferred(Invention invention, Func<string, IEnumerable<string>>? truth, bool techGated)
     {
         if (truth is null || Settings.MaterialTransfer is not { } transfer)
         {
@@ -80,7 +81,8 @@ public sealed record InventionRules(
         foreach (var step in invention.Steps)
         {
             var materials = step.Materials.ToList();
-            if (StepRules?.StepResult(step.Process, [.. materials.Select(Of)], tech < 0 ? null : tech) is { } result)
+            int? level = techGated ? (tech < 0 ? null : tech) : Objects.ProcessRuleSet.AnyTech;
+            if (StepRules?.StepResult(step.Process, [.. materials.Select(Of)], level) is { } result)
             {
                 // Only the step's target and what it uses up are changed; its other materials count as they are (review GW2 #424).
                 properties.UnionWith(result.Made);
