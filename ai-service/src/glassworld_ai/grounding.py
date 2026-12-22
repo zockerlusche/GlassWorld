@@ -419,6 +419,17 @@ def noun_list(texts: TextCatalog | None, locale: str) -> NounList | None:
     return texts.nouns(locale) if texts is not None else None
 
 
+def word_kinds(settings: dict[str, Any]) -> tuple[str, int] | None:
+    """A3205 (decide v28): the word-kind prompt behind the word check ([settings.grounding]
+    word_kinds = "wordkind/kind", word_kinds_version = 1); None = the check alone, as before."""
+    raw: object = settings.get("grounding", {})
+    table = cast(dict[str, Any], raw) if isinstance(raw, dict) else {}
+    name = table.get("word_kinds")
+    if not isinstance(name, str) or not name:
+        return None
+    return name, int(table.get("word_kinds_version", 1))
+
+
 def checks_nouns(settings: dict[str, Any], locale: str) -> bool:
     raw: object = settings.get("grounding", {})
     table = cast(dict[str, Any], raw) if isinstance(raw, dict) else {}

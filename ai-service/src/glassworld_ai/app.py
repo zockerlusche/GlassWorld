@@ -48,7 +48,7 @@ from glassworld_ai.decider.mock import MockWeights
 from glassworld_ai.diagnostics import report
 from glassworld_ai.dialogue import MockDialogues, OllamaDialogues, ReplayDialogues
 from glassworld_ai.errors import error_response, install_error_handlers
-from glassworld_ai.grounding import load_names
+from glassworld_ai.grounding import load_names, word_kinds
 from glassworld_ai.hardware import HardwareInfo, detect_hardware, load_tiers, select_tier
 from glassworld_ai.health import health_status
 from glassworld_ai.help import HelpSuggester, MockHelp, OllamaHelp, ReplayHelp
@@ -108,6 +108,7 @@ from glassworld_ai.text_judge import OllamaTextJudge, TextJudge, categories
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.validation import ContractValidator
 from glassworld_ai.vocabulary import Vocabulary
+from glassworld_ai.wordkind import KindMemory, LaterKinds, WordKinds
 from glassworld_contracts import (
     CONTRACT_VERSION,
     ConversationRequest,
@@ -203,7 +204,12 @@ def create_app(
                     HookDriver(worker.load, worker.unload, is_alive=lambda _: worker.running),
                 )
             if decider is None:
-                app.state.decider = _build_decider(settings, ollama, app.state.queue)
+                app.state.decider = _build_decider(
+                    settings,
+                    ollama,
+                    app.state.queue,
+                    lambda: not app.state.planner.language_model_blocked(),
+                )
             if helper is None:
                 app.state.helper = _build_helper(settings, ollama, app.state.queue)
             if conversation is None:
@@ -1703,7 +1709,12 @@ def _build_helper(settings: Settings, ollama: OllamaClient, queue: ModelQueue) -
     )
 
 
-def _build_decider(settings: Settings, ollama: OllamaClient, queue: ModelQueue) -> Decider:
+def _build_decider(
+    settings: Settings,
+    ollama: OllamaClient,
+    queue: ModelQueue,
+    may_judge: Callable[[], bool] = lambda: True,
+) -> Decider:
     vocab = Vocabulary.load(settings.content_dir / "vocabulary")
     log = _call_log(settings, "decider.jsonl")
     if settings.decider_backend == "mock":
@@ -1711,12 +1722,27 @@ def _build_decider(settings: Settings, ollama: OllamaClient, queue: ModelQueue) 
         return MockDecider(MockWeights.load(weights) if weights.exists() else None)
     if settings.decider_backend == "replay":
         return ReplayDecider(log, vocab)
+    template = load_prompt(
+        settings.prompts_dir, settings.decider_prompt, settings.decider_prompt_version
+    )
+    asks = word_kinds(template.settings)
+    kinds = (
+        LaterKinds(
+            WordKinds(
+                client=ollama,
+                template=load_prompt(settings.prompts_dir, asks[0], asks[1]),
+                memory=KindMemory(settings.wordkind_file),
+            ),
+            queue,
+            may_run=may_judge,  # never while the night keeps the language model unloaded
+        )
+        if asks is not None
+        else None
+    )
     return OllamaDecider(
         client=ollama,
         queue=queue,
-        template=load_prompt(
-            settings.prompts_dir, settings.decider_prompt, settings.decider_prompt_version
-        ),
+        template=template,
         vocab=vocab,
         settings=ModelSettings(
             temperature=settings.temperature,
@@ -1726,4 +1752,5 @@ def _build_decider(settings: Settings, ollama: OllamaClient, queue: ModelQueue) 
         ),
         log=log,
         texts=TextCatalog.load(settings.content_dir / "i18n"),
+        kinds=kinds,
     )

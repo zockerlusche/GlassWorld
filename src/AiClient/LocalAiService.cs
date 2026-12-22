@@ -52,6 +52,7 @@ public static class LocalAiService
                 {
                     ["GW_AI_LOCK_DIR"] = Path.Combine(dataDirectory, "lock"),
                     ["GW_AI_LOG_DIR"] = logDirectory ?? Path.Combine(dataDirectory, "logs"),
+                    ["GW_AI_WORDKIND_FILE"] = WordKindFile(dataDirectory),
                 },
                 extra));
     }
@@ -89,6 +90,9 @@ public static class LocalAiService
     /// everything in the host's data folder, as <c>GW_AI_*</c> overrides. The game sets them in its own process too, so
     /// it finds the sounds and pictures where the service puts them.
     /// </summary>
+    /// <summary>A3205: the remembered word kinds in the user data folder - one file per computer (a word's meaning depends on language and model, not on the world).</summary>
+    public static string WordKindFile(string dataDirectory) => Path.Combine(dataDirectory, "wordkinds.json");
+
     public static IReadOnlyDictionary<string, string> PackagedFolders(string dataDirectory)
     {
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
@@ -121,6 +125,7 @@ public static class LocalAiService
             {
                 ["GW_AI_LOCK_DIR"] = Path.Combine(dataDirectory, "lock"),
                 ["GW_AI_LOG_DIR"] = logDirectory ?? Path.Combine(dataDirectory, "logs"),
+                ["GW_AI_WORDKIND_FILE"] = WordKindFile(dataDirectory),
             },
             extra);
         return AiServiceProcess.Start(

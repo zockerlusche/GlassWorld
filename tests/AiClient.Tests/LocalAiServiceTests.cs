@@ -80,6 +80,7 @@ public sealed class LocalAiServiceTests : IDisposable
     {
         var folders = LocalAiService.PackagedFolders(_folder);
         Assert.Contains("GW_AI_SOUND_OUTPUT_DIR", folders.Keys);
+        Assert.Equal(Path.Combine(_folder, "wordkinds.json"), LocalAiService.WordKindFile(_folder));
         Assert.Contains("GW_AI_IMAGE_OUTPUT_DIR", folders.Keys);
         Assert.All(folders.Values, f => Assert.StartsWith(_folder, f, StringComparison.Ordinal));
     }

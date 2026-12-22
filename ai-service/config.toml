@@ -89,3 +89,5 @@ model3d_output_dir = "../.local/ai-service/models" # B7 S9: made 3D models (stan
 model3d_backend = "mock"                           # B7 S9: "trellis2" once wired (comfort tier only)
 moss_worker_script = "../tools/moss/worker.py"     # runs in the MOSS environment (moss_python)
 lock_dir = "../.local/ai-service"   # the game sets GW_AI_LOCK_DIR to the user data folder
+# A3205: remembered word kinds per model and prompt version - the game sets GW_AI_WORDKIND_FILE in
+# the player's data folder (one file per computer); without it they are kept in memory only.
