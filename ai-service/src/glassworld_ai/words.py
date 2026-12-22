@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import random
 import re
-from collections.abc import Collection, Generator, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -159,17 +159,68 @@ def worth_saying(entries: Iterable[Any], quiet: Collection[str]) -> list[Any]:
     return [e for e in entries if e.value or plain_id(e.property) not in quiet]
 
 
-def knowledge_line(entry: Any, settings: dict[str, Any]) -> str:
-    """One belief with its source: what, sure how much, from where (and from whom)."""
+def knows_people(settings: Mapping[str, Any]) -> bool:
+    """A3215 (GWTL #54524/#54527): the prompt names people only as the inhabitant knows them."""
+    return settings.get("people_words") == "known"
+
+
+def person_words(
+    ident: str, names: Mapping[str, str], family: Mapping[str, str], here: Collection[str]
+) -> str | None:
+    """A3215 (GWTL #54524): a person as this inhabitant knows them - the name it has for them,
+    else the tie it knows ('your child'), else in sight 'someone [id]' as in the person block;
+    None = 'someone'. Never a name it does not know (B2462)."""
+    if ident in names:
+        return f'"{names[ident]}"'
+    if ident in family:
+        return family[ident]
+    if ident in here:
+        return f"someone [{ident}]"
+    return None
+
+
+def subject_as_known(
+    subject: Any,
+    settings: dict[str, Any],
+    people: Callable[[str], str | None] | None = None,
+    things_here: Collection[str] = (),
+) -> str:
+    """A3215 (GWTL #54524/#54530): a subject as the inhabitant knows it, for prompts with
+    people_words = "known". A person: `people` (e.g. person_words), else 'someone'. A single
+    thing: 'a thing [id]' when the prompt shows it with that id, else 'a thing'. A kind of thing:
+    subject_name (display names under naming_things)."""
+    kind, ident = plain_id(subject.kind), plain_id(subject.id)
+    if kind == "inhabitant":
+        return (people(ident) if people is not None else None) or "someone"
+    if kind == "object":
+        return f"a thing [{ident}]" if ident in things_here else "a thing"
+    return subject_name(subject, settings)
+
+
+def knowledge_line(
+    entry: Any,
+    settings: dict[str, Any],
+    people: Callable[[str], str | None] | None = None,
+    about: Callable[[Any], str] | None = None,
+) -> str:
+    """One belief with its source: what, sure how much, from where (and from whom). With
+    people_words = "known" (A3215) what it is about and who told it as the inhabitant knows them
+    (`about`, `people`; see subject_as_known) - no teller when it does not know them, never an
+    id."""
     table(settings, "source_words")  # the version must have the table (raises without it)
     sources = source_words(settings)
     belief = "is" if entry.value else "is not"
     source = plain_id(entry.source)
     how = sources.get(source, source)
     teller = f" ({plain_id(entry.told_by)})" if entry.told_by is not None else ""
+    what = subject_name(entry.subject, settings)
+    if knows_people(settings):
+        who = people(plain_id(entry.told_by)) if people and entry.told_by is not None else None
+        teller = f" ({who})" if who else ""
+        what = about(entry.subject) if about else subject_as_known(entry.subject, settings, people)
     fading = f"{UNSURE}; " if unsure(entry) else ""
     return (
-        f"- {subject_name(entry.subject, settings)} {belief} {humanize(plain_id(entry.property))} "
+        f"- {what} {belief} {humanize(plain_id(entry.property))} "
         f"({fading}sure {entry.confidence:.1f}; {how}{teller})"
     )
 

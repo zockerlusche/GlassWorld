@@ -70,6 +70,9 @@ Write the thought in $thought_language, as one short sentence.
 [settings]
 # A3215: kinds of things by their English display names, never by their ids.
 thing_words = "names"
+# A3215 (GWTL #54524/#54527/#54530): people only as this inhabitant knows them - a name it has,
+# a tie it knows, else "someone"; a single thing "a thing"; never an id.
+people_words = "known"
 made_thing = "made thing"   # an invented kind without a name of its own (never inv_<hex>)
 max_guesses = 4
 property_words = "name"   # v4: a property by its name only, never its description

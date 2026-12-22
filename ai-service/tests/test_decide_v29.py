@@ -69,11 +69,13 @@ def _rendered(version: int, types: list[str]) -> str:
 
 
 def test_v29_is_v28_with_thing_names() -> None:
+    """v29 = v28 + names for things (A3215) + people only as known (GWTL #54524/#54527)."""
     v28 = load_prompt(PROMPTS, "decider/decide", 28)
     v29 = load_prompt(PROMPTS, "decider/decide", 29)
     assert v29.system == v28.system and v29.user == v28.user
     assert v29.settings.pop("thing_words") == "names"
-    assert "thing_words" not in v28.settings
+    assert v29.settings.pop("people_words") == "known"
+    assert "thing_words" not in v28.settings and "people_words" not in v28.settings
     assert v29.settings == v28.settings
 
 

@@ -128,6 +128,9 @@ you feel, wish, wonder or say, never what you do.
 [settings]
 # v29 (A3215): a kind of thing by its English display name (content i18n), never by its id.
 thing_words = "names"
+# A3215 (GWTL #54524/#54527/#54530): people only as this inhabitant knows them - a name it has,
+# a tie it knows, else "someone"; a single thing "a thing"; never an id.
+people_words = "known"
 b9_parts = false   # v6 builds on v4: no customs, nicknames or gossip (those are v5)
 life_part = true   # v27 (A3204): the block "Your life" - life stage, age, born here or not, family
 life_own_name = false  # v27 (A3204): the own name stays under "Your name", not again in "Your life"

@@ -116,6 +116,9 @@ Answer.
 [settings]
 # A3215: kinds of things by their English display names, never by their ids.
 thing_words = "names"
+# A3215 (GWTL #54524/#54527/#54530): people only as this inhabitant knows them - a name it has,
+# a tie it knows, else "someone"; a single thing "a thing"; never an id.
+people_words = "known"
 voice = true   # v6 (A1538): classify what the voice's words are
 voice_sent = ["praise", "naming", "tip", "idea"]   # v11 (A1805): a tip and a suggestion too - the service checks them, the core decides
 made_thing = "made thing"   # an invented kind without a name of its own (never inv_<hex>)

@@ -274,11 +274,6 @@ def test_talk_v9_says_the_latest_events_in_words_even_without_a_summary() -> Non
 BARE_ID = re.compile(r"\b(?:inh|obj)[-_ ]\d+\b|\binv[-_ ][0-9a-f]{6,}\b")
 
 
-# Found by this guard, reported to GWTL, for decide v30 (v29 is frozen, GWTL #54524 (3)): who
-# told a belief is said as '(inh-0002)' in knowledge lines (words.knowledge_line).
-KNOWN_FOR_V30 = re.compile(r"told you \((?:inh|obj)-\d+\)")
-
-
 def bare_ids(text: str, template: PromptTemplate | None = None) -> list[str]:
     """GWTL #54524 (2), #54525: an id as a name in the text - raw ('inh-0002', in quotes or free)
     or read as words ('inh 0002', 'inv 63a8...'). Allowed only as [id] where the answer needs
@@ -294,7 +289,6 @@ def bare_ids(text: str, template: PromptTemplate | None = None) -> list[str]:
     for line in text.splitlines():
         if line.strip() and line.strip() in own:
             continue
-        line = KNOWN_FOR_V30.sub("told you (...)", line)
         for match in BARE_ID.finditer(line):
             start, end = match.span()
             if line[start - 1 : start] == "[" and line[end : end + 1] == "]":
@@ -388,3 +382,87 @@ def test_a_person_in_a_memory_is_named_only_as_this_inhabitant_knows_them() -> N
     assert recent(partner_away) == ["- recently: met inhabitant (your partner)"]
     assert recent(nameless) == ["- recently: met inhabitant (someone [inh-0002])"]
     assert recent(named) == ['- recently: met inhabitant ("Mira")']
+
+
+def _decide_lines(change: Any, needle: str) -> list[str]:
+    from glassworld_ai.decider.context import build_values as decide_values
+    from glassworld_contracts import DecisionRequest
+
+    data = json.loads(
+        (REPO / "contracts/examples/valid/decision-request.hungry-berries.json").read_text("utf-8")
+    )
+    change(data)
+    template = load_prompt(PROMPTS, "decider/decide", 29)
+    request = DecisionRequest.model_validate(data)
+    text = "\n".join(decide_values(request, template, VOCAB, 6000, TEXTS).values())
+    return [line for line in text.splitlines() if needle in line]
+
+
+def test_who_told_a_belief_is_named_only_as_the_inhabitant_knows_them() -> None:
+    """GWTL #54527 (1): the same rule for the teller - a name it has, a tie, 'someone [id]' in
+    sight; a teller it does not know is left out, never an id (B2462)."""
+
+    def away(d: Any) -> None:
+        d["perception"]["inhabitants"] = []
+
+    def nameless(d: Any) -> None:
+        d["perception"]["inhabitants"] = [{"id": "inh-0002", "distance_m": 15.0}]
+
+    def named(d: Any) -> None:
+        d["perception"]["inhabitants"] = [
+            {"id": "inh-0002", "distance_m": 15.0, "called": {"name": "Mira", "label": None}}
+        ]
+
+    def child_away(d: Any) -> None:
+        away(d)
+        d["inhabitant"]["family"] = [{"other": "inh-0002", "relation": "child", "deceased": False}]
+
+    told = "someone told you"
+    assert all(line.endswith(f"{told})") for line in _decide_lines(away, told))
+    assert all(
+        line.endswith(f"{told} (someone [inh-0002]))") for line in _decide_lines(nameless, told)
+    )
+    assert all(line.endswith(f'{told} ("Mira"))') for line in _decide_lines(named, told))
+    assert all(line.endswith(f"{told} (your child))") for line in _decide_lines(child_away, told))
+    assert _decide_lines(away, told)
+
+
+def test_ask_v6_leaves_out_a_teller_it_cannot_name() -> None:
+    """GWTL #54527: the question payload carries no names of others - no teller, no id."""
+    rendered, _ = _question("generation-job.question-berries.json")
+    lines = [line for line in rendered.user.splitlines() if "told you" in line]
+    assert lines and all(line.endswith("someone told you)") for line in lines)
+
+
+def _reply_doing(target: dict[str, str], label: Any = None) -> str:
+    from glassworld_ai.conversation import values as reply_values
+    from glassworld_contracts import ConversationRequest
+
+    data = json.loads(
+        (REPO / "contracts/examples/valid/conversation-request.what-are-you-doing.json").read_text(
+            "utf-8"
+        )
+    )
+    data["speaker"]["doing"]["target"] = target
+    data["speaker"]["doing"]["planned"] = None
+    if label is not None:
+        data["speaker"]["doing"]["label"] = label
+    template = load_prompt(PROMPTS, "conversation/reply", 14)
+    request = ConversationRequest.model_validate(data)
+    expressions = {e: VOCAB.describe("expression", e) or e for e in VOCAB.ids("expression")}
+    rendered = template.render(reply_values(request, template, expressions, TEXTS))
+    text = rendered.system + "\n" + rendered.user
+    return next(line for line in text.splitlines() if line.startswith("- now:"))
+
+
+def test_reply_v14_says_the_target_of_what_it_does_without_an_id() -> None:
+    """GWTL #54530 (2): a person or a single thing as target - 'someone', 'a thing'; an invented
+    kind by the speaker's own name for it, else 'made thing'."""
+    assert _reply_doing({"kind": "inhabitant", "id": "inh-0002"}).endswith("(someone)")
+    assert _reply_doing({"kind": "object", "id": "obj-0042"}).endswith("(a thing)")
+    made = {"kind": "type", "id": "inv_3fa2c19b7e04"}
+    assert _reply_doing(made).endswith("(made thing)")
+    named = _reply_doing(made, {"de": "Wasserschale", "en": "water bowl"})
+    assert named.endswith('("water bowl")') or named.endswith('("Wasserschale")')
+    for line in (_reply_doing({"kind": "inhabitant", "id": "inh-0002"}), _reply_doing(made)):
+        assert bare_ids(line) == [] and "inv" not in line

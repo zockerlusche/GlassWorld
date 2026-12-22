@@ -57,9 +57,12 @@ from glassworld_ai.words import (
     bands,
     humanize,
     knowledge_line,
+    knows_people,
     naming_things,
+    own_names,
     plain_id,
     quote,
+    subject_as_known,
     subject_name,
     without_runtime_ids,
     word,
@@ -354,13 +357,29 @@ def _pointing(
     return name if name is not None else "(something you cannot make out)"
 
 
-def _name(texts: TextCatalog | None, locale: str, subject: Any, settings: dict[str, Any]) -> str:
-    """A thing by its name in the player's language (content data), else the readable subject."""
+def _name(
+    texts: TextCatalog | None,
+    locale: str,
+    subject: Any,
+    settings: dict[str, Any],
+    label: Any = None,
+) -> str:
+    """A thing by its name in the player's language (content data), else the readable subject.
+    v14 (A3215, GWTL #54530, people_words = "known"): a person or a single thing as the speaker
+    knows it ('someone', 'a thing' - it knows no names of others here), an invented kind by the
+    name it has for it (label) or 'made thing' - never an id."""
     kind = plain_id(subject.kind)
     found = (
         texts.thing(locale, plain_id(subject.id)) if texts is not None and kind == "type" else None
     )
-    return f'"{found}"' if found else subject_name(subject, settings)
+    if found:
+        return f'"{found}"'
+    if not knows_people(settings):
+        return subject_name(subject, settings)
+    if kind == "type" and plain_id(subject.id).startswith("inv_"):
+        own = own_names([(subject.id, label)], locale).get(plain_id(subject.id))
+        return f'"{own}"' if own else str(settings.get("made_thing", "made thing"))
+    return subject_as_known(subject, settings)
 
 
 def _grounded_values(
@@ -376,11 +395,19 @@ def _grounded_values(
     if doing is None:
         doing_text = "- nothing in particular, you are resting where you are"
     else:
-        target = f" ({_name(texts, locale, doing.target, settings)})" if doing.target else ""
+        target = (
+            f" ({_name(texts, locale, doing.target, settings, getattr(doing, 'label', None))})"
+            if doing.target
+            else ""
+        )
         doing_text = f"- now: {humanize(plain_id(doing.action))}{target}"
         if doing.planned is not None:
             step = doing.planned
-            then = f" ({_name(texts, locale, step.target, settings)})" if step.target else ""
+            then = (
+                f" ({_name(texts, locale, step.target, settings, getattr(step, 'label', None))})"
+                if step.target
+                else ""
+            )
             doing_text += f"\n- next: {humanize(plain_id(step.action))}{then}"
     known = "\n".join(
         knowledge_line(entry, settings) for entry in worth_saying(speaker.knowledge or [], quiet)
