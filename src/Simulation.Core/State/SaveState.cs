@@ -188,6 +188,12 @@ public sealed record SaveState(
     public long? DiaryVersion { get; init; }
 
     /// <summary>
+    /// The world's laws version (A3206, <see cref="SimulationHost.LawsVersion"/>); null in saves from before (version 0:
+    /// rules apply from their tech level on, as when the world was made).
+    /// </summary>
+    public int? LawsVersion { get; init; }
+
+    /// <summary>
     /// Open memory and question jobs of the compute night (B4a R5, B7); null while there are none and in save
     /// games from before.
     /// </summary>
@@ -362,6 +368,7 @@ public static class StateCodec
             Conversation = host.Conversation.HasState || host.Conversation.Log.Count > 0 ? host.Conversation.Capture() : null,
             Diary = host.Diary.All,
             DiaryVersion = host.Diary.Version,
+            LawsVersion = host.LawsVersion == 0 ? null : host.LawsVersion,
             NightJobs = host.NightJobs.HasState ? host.NightJobs.Capture() : null,
             Processes = host.Processes is { HasState: true } processes ? processes.Capture() : null,
             Burning = host.Fire.HasState ? host.Fire.Capture() : null,
@@ -415,6 +422,8 @@ public static class StateCodec
         // Runtime types first: objects of invented types are restored right after. The variants of processing come before
         // the inventions (GW2 #28573): an invention made of a processed material takes the variant's properties, and they
         // are only known once the variant is registered - otherwise a loaded invention lost them (B4b runs 1 and 7).
+        // A3206: the world keeps the laws it was made with - before the inventions, whose truth depends on them.
+        host.UseLaws(state.LawsVersion ?? 0);
         host.Processes?.Restore(state.Processes);
         if (state.Inventions is not null)
         {

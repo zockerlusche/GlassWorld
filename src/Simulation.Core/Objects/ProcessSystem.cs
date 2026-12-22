@@ -58,6 +58,15 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
     /// <summary>The world's milestones and reached tech level (A1625); null = the start level of the data.</summary>
     public Inventions.MilestoneSystem? Milestones { get; set; }
 
+    /// <summary>
+    /// Whether a rule applies only from its tech level on (worlds from before A3206, laws version 0). False: laws of nature
+    /// depend on heat, stuff and tool only (D4694 Nr. 5); the host sets it from the world's laws version.
+    /// </summary>
+    public bool TechGated { get; set; } = true;
+
+    /// <summary>The tech level rules are checked at: the world's (gated) or any (A3206).</summary>
+    private int? Tech => TechGated ? Milestones?.TechLevelIndex : ProcessRuleSet.AnyTech;
+
     private readonly ProcessRuleSet _data;
     private readonly WorldTypeCatalog _types;
     private readonly WorldObjects _objects;
@@ -154,7 +163,7 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
             }
         }
 
-        if (_data.Match(truth, Milestones?.TechLevelIndex, heat, heatSource) is { } known)
+        if (_data.Match(truth, Tech, heat, heatSource) is { } known)
         {
             return Apply(world, inhabitant, action, known, things, truth);
         }
@@ -167,8 +176,9 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
         {
             if (!judged.Feasible || judged.Rule is null)
             {
-                // 'Nothing happens' holds at the level it was judged at; a world that has risen since asks again.
-                if (judged.TechLevel is not { } level || Milestones?.TechLevelIndex is not { } now || now <= level)
+                // 'Nothing happens' holds at the level it was judged at; a world that has risen since asks again
+                // (only where rules depend on the tech level: without that, a higher level changes nothing, A3206).
+                if (!TechGated || judged.TechLevel is not { } level || Milestones?.TechLevelIndex is not { } now || now <= level)
                 {
                     return false;
                 }
@@ -177,7 +187,7 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
             }
             else if (Stored(judged.Rule) is { } rule)
             {
-                return _data.Applies(rule, Milestones?.TechLevelIndex, heat) && ProcessRuleSet.Fit(rule, truth, heatSource) is { } match && Apply(world, inhabitant, action, match, things, truth);
+                return _data.Applies(rule, Tech, heat) && ProcessRuleSet.Fit(rule, truth, heatSource) is { } match && Apply(world, inhabitant, action, match, things, truth);
             }
 
             else
@@ -561,7 +571,7 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
             reasons.Add("not_a_candidate");
         }
 
-        if (!_data.Applies(rule, Milestones?.TechLevelIndex, pending.Heat))
+        if (!_data.Applies(rule, Tech, pending.Heat))
         {
             reasons.Add("heat_or_tech_level");
         }
