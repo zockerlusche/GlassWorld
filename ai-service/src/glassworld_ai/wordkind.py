@@ -46,6 +46,7 @@ class Asked:
     latency_ms: int
     problem: str | None = None
     answers: tuple[dict[str, dict[str, bool]], ...] = ()
+    open: tuple[str, ...] = ()  # banned now, not remembered, asked again (GWTL #54393)
 
 
 def key(word: str) -> str:
@@ -191,37 +192,88 @@ def _inner_against_touch(
     return all(g.get("inner") is True for g, k in zip(given, kinds, strict=True) if k != "thing")
 
 
+OPEN_KEY = "_open"  # top-level key of the open words' question counts (no binding has no '|')
+
+
+def is_open(word: str, answers: Sequence[Mapping[str, Mapping[str, bool]]]) -> bool:
+    """GWTL #54393: the rounds disagree only by one answering nothing true - some round says
+    own_life by inner, no round says outside, some round answered all four questions false. Such
+    a word is banned now but stays open (asked again); twice all false is agreed and final."""
+    given = [a.get(word, {}) for a in answers]
+    if not given or any(len(g) < len(QUESTIONS) for g in given):
+        return False
+    if any(g["outside"] for g in given):
+        return False
+    blank = any(not any(g.values()) for g in given)
+    inner = any(kind_of(g) == "own_life" and g["inner"] for g in given)
+    return blank and inner
+
+
 class KindMemory:
     """The remembered kinds, per model + prompt version and language, in one JSON file of the
-    player's data. Never shipped, never edited by hand; a missing or broken file is empty."""
+    player's data (per computer: what a word means depends on language and model, not on the
+    world, GWTL #54395). Never shipped, never edited by hand; a missing or broken file is empty.
+    Open words keep only how often they were asked (``OPEN_KEY``); a file without it is read as
+    having none."""
 
     def __init__(self, path: Path | None) -> None:
         self._path = path
         self._data: dict[str, dict[str, dict[str, str]]] = {}
+        self._open: dict[str, dict[str, dict[str, int]]] = {}
         if path is not None and path.is_file():
             try:
                 loaded: object = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 loaded = {}
             for binding, by_locale in _items(loaded):
+                if binding == OPEN_KEY:
+                    continue
                 self._data[binding] = {
                     locale: {w: k for w, k in _items(words) if isinstance(k, str) and k in KINDS}
+                    for locale, words in _items(by_locale)
+                }
+            for binding, by_locale in _items(dict(_items(loaded)).get(OPEN_KEY)):
+                self._open[binding] = {
+                    locale: {
+                        w: n
+                        for w, n in _items(words)
+                        if isinstance(n, int) and not isinstance(n, bool) and n > 0
+                    }
                     for locale, words in _items(by_locale)
                 }
 
     def get(self, binding: str, locale: str, word: str) -> str | None:
         return self._data.get(binding, {}).get(locale, {}).get(key(word))
 
-    def put(self, binding: str, locale: str, kinds: dict[str, str]) -> None:
-        if not kinds:
+    def asked(self, binding: str, locale: str, word: str) -> int:
+        """How often an open word was asked (0 for any other)."""
+        return self._open.get(binding, {}).get(locale, {}).get(key(word), 0)
+
+    def put(
+        self, binding: str, locale: str, kinds: dict[str, str], opened: dict[str, int] | None = None
+    ) -> None:
+        """Remember agreed kinds (an open count of such a word ends) and the open words' counts."""
+        opened = opened or {}
+        if not kinds and not opened:
             return
-        self._data.setdefault(binding, {}).setdefault(locale, {}).update(kinds)
+        if kinds:
+            self._data.setdefault(binding, {}).setdefault(locale, {}).update(kinds)
+        counts = self._open.setdefault(binding, {}).setdefault(locale, {})
+        for w in kinds:
+            counts.pop(w, None)
+        counts.update(opened)
         if self._path is None:
             return
         self._path.parent.mkdir(parents=True, exist_ok=True)
         part = self._path.with_suffix(self._path.suffix + ".part")
+        out: dict[str, object] = dict(self._data)
+        out[OPEN_KEY] = {
+            b: {loc: dict(ws) for loc, ws in by.items() if ws}
+            for b, by in self._open.items()
+            if any(by.values())
+        }
         with open(part, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(self._data, f, ensure_ascii=False, indent=1, sort_keys=True)
+            json.dump(out, f, ensure_ascii=False, indent=1, sort_keys=True)
         os.replace(part, self._path)
 
 
@@ -256,7 +308,9 @@ class WordKinds:
     async def ask(self, locale: str, words: Sequence[WordInText], timeout: float) -> Asked:
         """The kinds of the words not remembered yet (at most ``max_words``; the rest wait for the
         next text), asked in ``asks`` rounds of one request each. Agreed answers are remembered;
-        a word without an answer in every round is not remembered (asked again later)."""
+        a word without an answer in every round is not remembered (asked again later). An open word
+        (``is_open``) is banned now and asked again with a later text, at most ``max_asks`` times
+        in all; then its banning kind is remembered (GWTL #54393)."""
         settings = self._template.settings
         new: list[WordInText] = []
         seen: set[str] = set()
@@ -285,8 +339,17 @@ class WordKinds:
             if not asked.kinds:
                 break  # nothing answered: every word stays unknown, another round only costs time
         kinds = agreed(rounds, [key(w.word) for w in new], self._template, given)
-        self._memory.put(self.binding, locale, kinds)
-        return Asked(kinds, latency, "; ".join(problems) or None, tuple(given))
+        most = max(1, int(settings.get("max_asks", 5)))
+        opened: dict[str, int] = {}
+        for w in [w for w in kinds if not passes(kinds[w], self._template) and is_open(w, given)]:
+            n = self._memory.asked(self.binding, locale, w) + 1
+            if n < most:
+                opened[w] = n
+                del kinds[w]  # not remembered: unknown, so banned for this text
+        self._memory.put(self.binding, locale, kinds, opened)
+        return Asked(
+            kinds, latency, "; ".join(problems) or None, tuple(given), tuple(sorted(opened))
+        )
 
     async def _once(
         self, locale: str, words: Sequence[WordInText], round_no: int, timeout: float

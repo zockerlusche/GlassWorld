@@ -38,6 +38,8 @@ num_ctx = 2048
 max_words = 12          # new words of one text in one request; more wait for the next
 asks = 2                # GWTL #54277: each new word asked twice (other seed, reversed order);
                         # it passes only if both rounds let it pass
+max_asks = 5            # GWTL #54393: an open word (one round inner, one all false, none outside)
+                        # is asked again with a later text, at most this often in all, then banned
 passes = ["own_life"]   # the kinds a word check lets through (outside -> elsewhere, person -> own_life,
                         # touchable -> thing, inner -> own_life, none -> elsewhere; wordkind.kind_of)
 

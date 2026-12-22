@@ -273,3 +273,67 @@ def test_asking_applies_the_touchable_rule() -> None:
         _kinds(Flip({}), KindMemory(None)).ask("de", [WordInText("Fest", "Ein Fest.")], timeout=5)
     )
     assert asked.kinds == {"fest": "own_life"}
+
+
+BLANK = {"outside": False, "person": False, "touchable": False, "inner": False}
+OUTSIDE = {"outside": True, "person": False, "touchable": False, "inner": False}
+
+
+class Rounds(FakeClient):
+    """Answers each round with the next of ``per_round`` for every word asked."""
+
+    def __init__(self, per_round: list[dict[str, bool]]) -> None:
+        super().__init__({})
+        self._per_round = per_round
+
+    async def chat(self, messages: list[ChatMessage], **_: Any) -> ChatResult:
+        self.calls.append(messages)
+        words = re.findall(r'^- "([^"]+)"', messages[1].content, flags=re.MULTILINE)
+        answer = self._per_round[(len(self.calls) - 1) % len(self._per_round)]
+        return ChatResult(json.dumps({w: answer for w in words}), 12, 100, 10)
+
+
+HOCHZEIT = [WordInText("Hochzeit", "Wir feiern die Hochzeit.")]
+
+
+def test_an_open_word_is_asked_again_and_after_the_fifth_time_banned(tmp_path: Path) -> None:
+    """GWTL #54393: one round inner, one all false, none outside - banned now, asked again; at
+    most max_asks (5) questions, then remembered as banned."""
+    assert TEMPLATE.settings["max_asks"] == 5
+    path = tmp_path / "kinds.json"
+    client = Rounds([FEST_INNER, BLANK])
+    for n in range(1, 5):
+        asked = asyncio.run(_kinds(client, KindMemory(path)).ask("de", HOCHZEIT, timeout=5))
+        assert asked.open == ("hochzeit",) and asked.kinds == {}  # banned, not remembered
+        assert (
+            KindMemory(path).asked(_kinds(client, KindMemory(path)).binding, "de", "Hochzeit") == n
+        )
+    asked = asyncio.run(_kinds(client, KindMemory(path)).ask("de", HOCHZEIT, timeout=5))
+    assert asked.open == () and asked.kinds == {"hochzeit": "elsewhere"}  # the fifth: final
+    calls = len(client.calls)
+    asked = asyncio.run(_kinds(client, KindMemory(path)).ask("de", HOCHZEIT, timeout=5))
+    assert len(client.calls) == calls and asked.kinds == {}  # remembered: not asked again
+    memory = KindMemory(path)
+    assert memory.get(_kinds(client, memory).binding, "de", "Hochzeit") == "elsewhere"
+    assert memory.asked(_kinds(client, memory).binding, "de", "Hochzeit") == 0
+
+
+def test_outside_in_one_round_or_twice_all_false_is_final(tmp_path: Path) -> None:
+    for per_round in ([FEST_INNER, OUTSIDE], [BLANK, BLANK]):
+        memory = KindMemory(tmp_path / f"{len(per_round)}-{per_round[1]['outside']}.json")
+        asked = asyncio.run(_kinds(Rounds(per_round), memory).ask("de", HOCHZEIT, timeout=5))
+        assert asked.open == () and asked.kinds == {"hochzeit": "elsewhere"}
+
+
+def test_the_open_count_survives_a_restart_and_old_files_stay_readable(tmp_path: Path) -> None:
+    path = tmp_path / "kinds.json"
+    client = Rounds([BLANK, FEST_INNER])
+    asyncio.run(_kinds(client, KindMemory(path)).ask("de", HOCHZEIT, timeout=5))
+    data = json.loads(path.read_text(encoding="utf-8"))
+    binding = _kinds(client, KindMemory(None)).binding
+    assert data["_open"][binding]["de"] == {"hochzeit": 1}
+    old = tmp_path / "old.json"
+    old.write_text(json.dumps({binding: {"de": {"mutter": "own_life"}}}), encoding="utf-8")
+    memory = KindMemory(old)
+    assert memory.get(binding, "de", "Mutter") == "own_life"
+    assert memory.asked(binding, "de", "Mutter") == 0

@@ -153,6 +153,7 @@ async def _main(args: argparse.Namespace) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     answers: list[dict[str, str | None]] = []
     given: list[dict[str, list[dict[str, bool]]]] = []
+    opened: list[str] = []  # banned in the run, but open: asked again with a later text
     latencies: list[int] = []
     problems: Counter[str] = Counter()
     async with httpx.AsyncClient() as http:
@@ -182,6 +183,8 @@ async def _main(args: argparse.Namespace) -> int:
                         for c in batch:
                             got[c["id"]] = asked.kinds.get(key(c["word"]))
                             rounds[c["id"]] = [r.get(key(c["word"]), {}) for r in asked.answers]
+                            if key(c["word"]) in asked.open:
+                                opened.append(f"run {run + 1} {c['word']} ({c['expect']})")
                 answers.append(got)
                 given.append(rounds)
                 print(f"run {run + 1}/{args.runs} done", flush=True)
@@ -209,6 +212,7 @@ async def _main(args: argparse.Namespace) -> int:
             "problems": dict(problems),
             "answers": answers,
             "given": given,
+            "open": opened,
         }
     )
     (args.out / "report.json").write_text(
@@ -251,6 +255,9 @@ async def _main(args: argparse.Namespace) -> int:
         "",
         "Misses: "
         + ", ".join(f"{m['word']} ({m['expect']} -> {m['got']})" for m in result["misses"][:40]),
+        "",
+        f"Open (counted as banned here; in the game asked again, GWTL #54393): {len(opened)} "
+        f"{opened[:20]}",
         "",
         "## Per question: share answered true, per expected kind and round",
         "",
