@@ -280,19 +280,26 @@ KNOWN_FOR_V30 = re.compile(r"told you \((?:inh|obj)-\d+\)")
 
 
 def bare_ids(text: str, template: PromptTemplate | None = None) -> list[str]:
-    """GWTL #54524 (2): ids read as words or quoted ('inh 0002', "person 'inh-0002'",
-    'inv 63a8...'). A real id in brackets, where the answer needs it, is allowed, and so is an
-    example id the prompt's own instruction text names ('no ids like "inh-0002"')."""
-    own = (template.system + template.user) if template is not None else ""
-    text = KNOWN_FOR_V30.sub("told you (...)", text)
+    """GWTL #54524 (2), #54525: an id as a name in the text - raw ('inh-0002', in quotes or free)
+    or read as words ('inh 0002', 'inv 63a8...'). Allowed only as [id] where the answer needs
+    it as a target. A line that is word for word the prompt's own instruction text ('no ids like
+    "inh-0002"') is not data and not checked - only whole lines, so a data line with the same
+    example id is still caught."""
+    own = (
+        {line.strip() for line in (template.system + "\n" + template.user).splitlines()}
+        if template is not None
+        else set()
+    )
     found: list[str] = []
-    for match in BARE_ID.finditer(text):
-        start, end = match.span()
-        if text[start - 1 : start] == "[" and text[end : end + 1] == "]":
+    for line in text.splitlines():
+        if line.strip() and line.strip() in own:
             continue
-        if match.group(0) in own:
-            continue
-        found.append(match.group(0))
+        line = KNOWN_FOR_V30.sub("told you (...)", line)
+        for match in BARE_ID.finditer(line):
+            start, end = match.span()
+            if line[start - 1 : start] == "[" and line[end : end + 1] == "]":
+                continue
+            found.append(match.group(0))
     return found
 
 
@@ -331,8 +338,9 @@ def test_decide_v29_shows_no_bare_id(path: Path) -> None:
         lambda: _judge("generation-job.process-char-wood.json"),
         lambda: _question("generation-job.question-berries.json"),
         lambda: _reply("conversation-request.greeting.json"),
+        lambda: _reply("conversation-request.own-invention.json"),
     ],
-    ids=["builder", "help", "talk", "night", "judge", "question", "reply"],
+    ids=["builder", "help", "talk", "night", "judge", "question", "reply", "reply-invention"],
 )
 def test_no_new_prompt_shows_a_bare_id(build: Any) -> None:
     rendered, _ = build()
