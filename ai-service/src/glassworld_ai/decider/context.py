@@ -33,6 +33,9 @@ from glassworld_contracts import DecisionRequest
 NOTHING = "- (nothing)"
 
 
+NAME_PERSON = "name_person"  # B9 R11: give one's own child a name
+
+
 def build_values(
     request: DecisionRequest,
     template: PromptTemplate,
@@ -146,7 +149,14 @@ def build_values(
 
         values.update(
             _v2_values(
-                request, settings, vocab, signs=template.version >= 3, who=who, nickname=nickname
+                request,
+                settings,
+                vocab,
+                signs=template.version >= 3,
+                who=who,
+                nickname=nickname,
+                # v27 (A3204, GWTL #54209): kin show with their tie, never as "a stranger".
+                kin=_kin(request, settings) if settings.get("people_kin") else None,
             )
         )
     if template.version >= 3:
@@ -163,9 +173,16 @@ def build_values(
     if template.version >= 4:  # W1698: the own name, so it can introduce itself
         own = _proper(request.inhabitant.name)
         values["own_name"] = f'"{own}"' if own else "(none yet)"
+    if life_part(template):
+        # v27 (A3204): the own name stays under "Your name" (setting life_own_name = false).
+        values["life"] = _life(
+            request, settings, own_name=bool(settings.get("life_own_name", True))
+        )
     if b9_parts(template):
-        values["life"] = _life(request, settings)
         values["culture"] = _culture(request, settings, locale)
+    if name_field(template) and not b9_parts(template):
+        # v27 (A3204): the name rule only when naming is offered - never a nudge to name anyone.
+        values["name_rule"] = str(settings.get("name_rule", "")) if offers_naming(request) else ""
     # Fit the objects into what is left of the character budget; option targets always stay.
     used = sum(len(v) for k, v in values.items() if k != "objects")
     lines: list[str] = []
@@ -400,8 +417,10 @@ def _v2_values(
     signs: bool = False,
     who: str = "person",
     nickname: Callable[[str, str | None], str | None] | None = None,
+    kin: dict[str, str] | None = None,
 ) -> dict[str, str]:
-    """Memory, knowledge, habits and people (prompt v2, B4a S3). Only beliefs, never truth."""
+    """Memory, knowledge, habits and people (prompt v2, B4a S3). Only beliefs, never truth.
+    `kin` (v27, A3204): id -> the tie in words ("your child") for living family members."""
     inhabitant = request.inhabitant
     relation_words = _bands(settings, "relation_words")
     habit_words = _bands(settings, "habit_words")
@@ -435,7 +454,10 @@ def _v2_values(
     for other in sorted(request.perception.inhabitants, key=lambda p: (p.distance_m, _id(p.id))):
         other_id = _id(other.id)
         relation = relations.get(other_id)
-        if relation is None:
+        tie = kin.get(other_id) if kin is not None else None
+        if relation is None and tie is not None:
+            feeling = ""  # v27 (A3204): family is never "a stranger to you"
+        elif relation is None:
             feeling = "a stranger to you"
         else:
             feeling = (
@@ -455,18 +477,24 @@ def _v2_values(
             if nickname is not None and feature is not None
             else None
         )
-        if name:
+        if tie is not None:  # v27 (A3204): "your child", "your partner \"Mara\""
+            label = f'{tie} "{name}"' if name else tie
+        elif name:
             label = f'{who} you call "{name}"'
         elif nick:  # Marcel W1694 (R11): strangers keep the nickname this inhabitant gave them
             label = f'{who} you call "{nick}" (a nickname)'
         else:
             label = who
-        if _id(getattr(other, "life_stage", None) or "") in {"baby", "toddler", "child"}:
+        young = _id(getattr(other, "life_stage", None) or "") in {"baby", "toddler", "child"}
+        if young and not (tie is not None and "child" in tie):
             label += " (a child)"
         if getattr(other, "lying_still", None):
             looks += "; lies still and does not answer"
+        where = f"{other.distance_m:.1f} m away"
         people_lines.append(
-            f"- {label} [{other_id}], {other.distance_m:.1f} m away: {feeling}{looks}"
+            f"- {label} [{other_id}], {where}: {feeling}{looks}"
+            if feeling
+            else f"- {label} [{other_id}], {where}{looks}"
         )
     habit_lines = [
         f"- {_word(habit_words, h.strength)}: {_vocab_line(vocab, 'action', _id(h.action))}"
@@ -530,6 +558,23 @@ def _body(request: DecisionRequest, settings: dict[str, Any]) -> str:
         feeling = f"{_word(severity, cond.severity)} {name}"
         lines.append(f"- You feel {feeling}{where}.")
     return "\n".join(lines) or "- (nothing particular to notice)"
+
+
+def life_part(template: PromptTemplate) -> bool:
+    """v27 (A3204): whether the prompt has the block "Your life" - the setting ``life_part``, else
+    with the B9 parts (v5)."""
+    return bool(template.settings.get("life_part", b9_parts(template)))
+
+
+def name_field(template: PromptTemplate) -> bool:
+    """v27 (A3204): whether the answer may carry a name for name_person - the setting
+    ``name_field``, else with the B9 parts (v5)."""
+    return bool(template.settings.get("name_field", b9_parts(template)))
+
+
+def offers_naming(request: DecisionRequest) -> bool:
+    """Whether one of the options is name_person (giving one's own child a name, B9 R11)."""
+    return any(_id(o.action) == NAME_PERSON for o in request.options)
 
 
 def b9_parts(template: PromptTemplate) -> bool:
@@ -678,6 +723,37 @@ def _proper(value: object) -> str | None:
     return str(root) if root else None
 
 
+def _kin(request: DecisionRequest, settings: dict[str, Any]) -> dict[str, str]:
+    """v27 (A3204, GWTL #54209): id -> the tie in words for each living family member."""
+    words = _table_of(settings, "kin_words")
+    return {
+        _id(t.other): words.get(_id(t.relation), _humanize(_id(t.relation)))
+        for t in request.inhabitant.family or []
+        if not t.deceased
+    }
+
+
+def _bounded_family(request: DecisionRequest, settings: dict[str, Any]) -> tuple[list[Any], int]:
+    """v27 (A3204, GWTL #54209): at most ``max_family`` ties - partner, parents and a child offered
+    for naming always, then the others in the core's order; returns the shown ties and how many
+    are left out. Without the setting: all ties (v5 as before)."""
+    ties = list(request.inhabitant.family or [])
+    limit = settings.get("max_family")
+    if not isinstance(limit, int) or len(ties) <= limit:
+        return ties, 0
+    to_name = {_id(o.target) for o in request.options if _id(o.action) == NAME_PERSON and o.target}
+
+    def always(tie: Any) -> bool:
+        return _id(tie.relation) in ("partner", "parent") or _id(tie.other) in to_name
+
+    first = [t for t in ties if always(t)]
+    rest = [t for t in ties if not always(t)]
+    shown = first + rest[: max(0, limit - len(first))]
+    order = {id(t): i for i, t in enumerate(ties)}
+    shown.sort(key=lambda t: order[id(t)])
+    return shown, len(ties) - len(shown)
+
+
 def _names_seen(request: DecisionRequest) -> dict[str, str]:
     """id -> the proper name this inhabitant knows for people in sight (B9 R11)."""
     names: dict[str, str] = {}
@@ -688,26 +764,47 @@ def _names_seen(request: DecisionRequest) -> dict[str, str]:
     return names
 
 
-def _life(request: DecisionRequest, settings: dict[str, Any]) -> str:
-    """Prompt v5 (B9 R1/R4/R6/R17): life stage and age, family, reputation, grief. All optional."""
+def _life(request: DecisionRequest, settings: dict[str, Any], own_name: bool = True) -> str:
+    """Prompt v5 (B9 R1/R4/R6/R17): life stage and age, family, reputation, grief. All optional.
+    v27 (A3204): whether it was born here (a parent among its ties) when the prompt has
+    ``origin_lines``; the own name unless the prompt shows it elsewhere (``own_name``);
+    reputation and grief unless ``life_extras`` is false."""
     inhabitant = request.inhabitant
     stages = _table_of(settings, "life_stage_words")
     kin = _table_of(settings, "kin_words")
+    origin = _table_of(settings, "origin_lines")
     names = _names_seen(request)
     lines: list[str] = []
     own = _proper(inhabitant.name)
-    if own:  # W1698: so the inhabitant can introduce itself
+    if own and own_name:  # W1698: so the inhabitant can introduce itself
         lines.append(f'- Your name is "{own}".')
     stage = _id(inhabitant.life_stage) if inhabitant.life_stage is not None else None
     if stage is not None or inhabitant.age_years is not None:
         who = stages.get(stage, _humanize(stage)) if stage is not None else "someone"
         years = f", {inhabitant.age_years} years old" if inhabitant.age_years is not None else ""
         lines.append(f"- You are {who}{years}.")
-    for tie in inhabitant.family or []:
+    if origin:
+        born = any(_id(tie.relation) == "parent" for tie in inhabitant.family or [])
+        line = origin.get("born_here" if born else "woke_up")
+        if line:
+            lines.append(f"- {line}")
+    # v27 (A3204): a child the core offers to name has no name yet - said as a fact, only then.
+    unnamed = str(settings.get("unnamed_child", ""))
+    to_name = {_id(o.target) for o in request.options if _id(o.action) == NAME_PERSON and o.target}
+    ties, left_out = _bounded_family(request, settings)
+    for tie in ties:
         other, relation = _id(tie.other), _id(tie.relation)
         name = f'"{names[other]}"' if other in names else f"[{other}]"
         gone = " - has died" if tie.deceased else ""
+        if unnamed and other in to_name and other not in names and not tie.deceased:
+            gone = f" - {unnamed}"
         lines.append(f"- {kin.get(relation, _humanize(relation))}: {name}{gone}")
+    more = str(settings.get("more_family", ""))
+    if left_out and more:
+        lines.append("- " + more.replace("$count", str(left_out)))
+    if not bool(settings.get("life_extras", True)):
+        # v27 (A3204): only life stage, origin and family - reputation comes with gossip (v5).
+        return "\n".join(lines) or "- (nothing particular)"
     if inhabitant.reputation is not None:
         how = _word(_bands(settings, "relation_words"), float(inhabitant.reputation))
         lines.append(f"- Others think {how} well of you.")
