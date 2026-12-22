@@ -308,6 +308,12 @@ public partial class SettingsWindow : GwWindow
                     [.. OllamaStart.Choices.Select(c => ((string?)c, OllamaStart.ChoiceKey(c)))],
                     s => s.OllamaStart, v => _settings with { OllamaStart = OllamaStart.Clean(v) }), "ui.settings.ollama_start.desc");
                 break;
+            case "image_ai":
+                // A3102: the image AI - the player's own ComfyUI when ready, or plain pictures only.
+                Row("ui.settings.image_ai", Choice(
+                    [.. ImageAi.Choices.Select(c => ((string?)c, ImageAi.ChoiceKey(c)))],
+                    s => s.ImageAi, v => _settings with { ImageAi = ImageAi.Clean(v) }), "ui.settings.image_ai.desc");
+                break;
 
             case "pause_on_knock":
                 Row("ui.settings.pause_on_knock", Toggle(settings.PauseOnKnock, v => _settings with { PauseOnKnock = v }, s => s.PauseOnKnock), "ui.settings.pause_on_knock.desc");
@@ -451,6 +457,7 @@ public partial class SettingsWindow : GwWindow
                 "autosave" => s with { AutoSave = d.AutoSave },
                 "pause_on_knock" => s with { PauseOnKnock = d.PauseOnKnock },
                 "ollama_start" => s with { OllamaStart = d.OllamaStart },
+                "image_ai" => s with { ImageAi = d.ImageAi },
                 "invert_turn_x" => s with { InvertTurnX = d.InvertTurnX },
                 "invert_turn_y" => s with { InvertTurnY = d.InvertTurnY },
                 "invert_pan_x" => s with { InvertPanX = d.InvertPanX },

@@ -30,6 +30,9 @@ public sealed record NightItemsAnswer(NightItems? Items, string? Problem, IReadO
 /// <param name="Problem">Why there is none (for the log); null when there is one.</param>
 public sealed record OllamaStartAnswer(OllamaSetupStatus? Status, string? Problem);
 
+/// <summary>A3102: the service's answer to the player's image AI choice (<c>image-choice</c>), or why there is none.</summary>
+public sealed record ImageChoiceAnswer(ImageChoice? Choice, string? Problem);
+
 /// <summary>An answer of the diagnostics endpoint: the report, or why there is none.</summary>
 /// <param name="Report">Valid report (file name in the service's log folder and its text); null on any problem.</param>
 /// <param name="Problem">Why there is none (for the log); null when there is one.</param>
@@ -214,6 +217,33 @@ public sealed class HttpSetupPort : IDisposable
     {
         var (body, problem) = await SendAsync(HttpMethod.Post, "setup/ollama/start", cancellation, "{\"consent\": true}").ConfigureAwait(false);
         return Status(body, problem);
+    }
+
+    /// <summary>
+    /// A3102: tells the service the player's image AI choice at once (<c>POST /setup/image</c>, no restart): 'auto' = their
+    /// own ComfyUI when ready, 'off' = plain pictures. The answer is checked against <c>image-choice</c>; never throws for
+    /// service problems.
+    /// </summary>
+    /// <param name="choice">'auto' or 'off'.</param>
+    /// <param name="cancellation">Stops the request.</param>
+    public async Task<ImageChoiceAnswer> SetImageChoiceAsync(string choice, CancellationToken cancellation = default)
+    {
+        if (choice is not ("auto" or "off"))
+        {
+            throw new ArgumentOutOfRangeException(nameof(choice), choice, "auto or off");
+        }
+
+        var json = "{\"contract_version\": \"" + ContractInfo.Version + "\", \"choice\": \"" + choice + "\"}";
+        var (body, problem) = await SendAsync(HttpMethod.Post, "setup/image", cancellation, json).ConfigureAwait(false);
+        if (body is null)
+        {
+            return new ImageChoiceAnswer(null, problem);
+        }
+
+        var problems = ContractValidator.Validate("image-choice", body);
+        return problems.Count > 0
+            ? new ImageChoiceAnswer(null, "invalid choice: " + string.Join("; ", problems.Take(3)))
+            : new ImageChoiceAnswer(ContractSerializer.Deserialize<ImageChoice>(body), null);
     }
 
     /// <summary>

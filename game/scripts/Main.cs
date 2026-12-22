@@ -750,7 +750,7 @@ public partial class Main : Node3D
     private bool StartWorld(Action<WorldPresenter> begin, WorldMeta? meta)
     {
         _meta = meta;
-        _world = new WorldPresenter { Name = "World", DebugCommands = _debugCommands, AiEnvironment = OllamaStart.Environment(_settings.OllamaStart) };
+        _world = new WorldPresenter { Name = "World", DebugCommands = _debugCommands, AiEnvironment = AiStart.Environment(_settings, CheckRun) };
         AddChild(_world);
         begin(_world);
         var host = _world.Host!;
@@ -902,6 +902,12 @@ public partial class Main : Node3D
             _settings = settings.Clamp(_limits);
             _settingsDirty = true;
             ApplySettings(_settings);
+
+            // A3102: a new image AI choice reaches a running world's service at once (no restart); the next start gets it anyway.
+            if (!string.Equals(before.ImageAi, _settings.ImageAi, StringComparison.Ordinal) && !CheckRun && _world?.SetupPort is { } imageSetup)
+            {
+                _ = SendImageChoice(imageSetup, _settings.ImageAi);
+            }
 
             // A1748: a new window mode or size asks 'Behalten?' and falls back without an answer (D957 v4 section 10).
             if (DisplayChoices.NeedsKeep(before, _settings))
@@ -1149,12 +1155,25 @@ public partial class Main : Node3D
     /// </summary>
     private async Task StartOllama(GlassWorld.AiClient.HttpSetupPort setup)
     {
+        // GWTL #54166: the wait takes up to 75 s - a world left meanwhile ends the questions with 'not reachable', which is no
+        // failed start; only the world that asked hears the hint.
+        var world = _world;
         var started = await setup.StartOllamaAndWaitAsync(GlassWorld.AiClient.HttpSetupPort.OllamaStartPoll, GlassWorld.AiClient.HttpSetupPort.OllamaStartLimit);
         GD.Print($"OLLAMA_START {started.Status?.State.ToString() ?? started.Problem}");
-        if ((started.Status is null || started.Status.State == OllamaSetupStatusState.Failed) && IsInstanceValid(this))
+        if ((started.Status is null || started.Status.State == OllamaSetupStatusState.Failed) && IsInstanceValid(this) && _world == world)
         {
             _screen?.ShowHint(new ToastMessage("msg.selfcheck.language.runtime_failed", new Dictionary<string, string>(), "selfcheck"));
         }
+    }
+
+    /// <summary>
+    /// A3102: <c>POST /setup/image</c> with the player's choice. A refusal (the image backend fixed by the configuration, an old
+    /// service) only goes to the log: the next start of the service gets the choice with its settings.
+    /// </summary>
+    private static async Task SendImageChoice(GlassWorld.AiClient.HttpSetupPort setup, string choice)
+    {
+        var answer = await setup.SetImageChoiceAsync(ImageAi.Clean(choice));
+        GD.Print($"IMAGE_CHOICE {(answer.Choice is { } c ? $"{c.Choice} comfyui_found={c.ComfyuiFound}" : answer.Problem)}");
     }
 
     /// <summary>Switches learning by day (A1568, B2652): a logged command, so a replay switches at the same tick.</summary>

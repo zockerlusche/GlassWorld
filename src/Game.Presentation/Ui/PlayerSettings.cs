@@ -98,6 +98,12 @@ public sealed record PlayerSettings
     /// </summary>
     public string OllamaStart { get; init; } = Ui.OllamaStart.Ask;
 
+    /// <summary>
+    /// A3102: the image AI (<see cref="Ui.ImageAi.Choices"/>) - 'auto' uses the player's own ComfyUI when it is ready, 'off'
+    /// only plain pictures. Told to the service at its start and sent at once when changed in a running world.
+    /// </summary>
+    public string ImageAi { get; init; } = Ui.ImageAi.Auto;
+
     /// <summary>A1815: the player's own key per action (its physical place, e.g. 'W'); an action without one keeps its defaults.</summary>
     public Dictionary<string, string> KeyBindings { get; init; } = new(StringComparer.Ordinal);
 
@@ -215,6 +221,9 @@ public sealed record PlayerSettings
 
             // A3108: a choice the game does not know (hand-edited) asks again.
             OllamaStart = Ui.OllamaStart.Clean(OllamaStart),
+
+            // A3102: a choice the game does not know (hand-edited) is 'auto'.
+            ImageAi = Ui.ImageAi.Clean(ImageAi),
 
             // A hand-edited "bus_volumes_db": null must not break the UI either.
             MixDefaultsVersion = limits.MixDefaultsVersion,
