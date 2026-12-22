@@ -51,10 +51,10 @@ class VerbalNouns(BaseModel):
     en: En | None = None
 
 
-type De1Item = Annotated[str, Field(..., max_length=40, min_length=1)]
+type De2Item = Annotated[str, Field(..., max_length=40, min_length=1)]
 
 
-type De1 = Annotated[list[De1Item], Field(..., min_length=1)]
+type De2 = Annotated[list[De2Item], Field(..., min_length=1)]
 
 
 type En2Item = Annotated[str, Field(..., max_length=40, min_length=1)]
@@ -67,7 +67,7 @@ class Aliases(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    de: dict[str, De1] | None = None
+    de: dict[str, De2] | None = None
     en: dict[str, En2] | None = None
 
 

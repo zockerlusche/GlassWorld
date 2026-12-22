@@ -19,7 +19,8 @@ from pathlib import Path
 from typing import Any, cast
 
 from glassworld_ai.texts import NounList, TextCatalog
-from glassworld_ai.words import names_things, own_names, plain_id, without_former_names
+from glassworld_ai.words import names_things, own_names, plain_id
+from glassworld_ai.words import renamed as as_renamed
 from glassworld_contracts.models.conversation_request_schema import ConversationRequest
 
 # Vocabulary kinds whose display texts are general words of the world (not things to invent).
@@ -185,7 +186,7 @@ def memory_words(
     if table.get("memory_words") is not True or not isinstance(memory, str):
         return set()
     if renamed_texts(settings):
-        memory = without_former_names(memory, texts)  # A3215: as the prompt shows it
+        memory = as_renamed(memory, texts)  # A3215: as the prompt shows it
     return {stem(w) for w in _WORD.findall(memory)}
 
 
@@ -300,6 +301,7 @@ def _known(
 
 
 _NAME_KEYS = frozenset({"name", "called", "own_name", "text", "summary", "label", "known_name"})
+_TEXT_KEYS = frozenset({"text", "summary"})  # A3215: written texts, not names someone gave
 
 
 def world_things(texts: TextCatalog | None, locale: str) -> set[str]:
@@ -361,7 +363,8 @@ def request_words(
                 for other in (aliases or {}).get(node, ()):
                     add(other)  # A3140: another word for it ('Quelle' for spring water)
             elif key in _NAME_KEYS:
-                add(without_former_names(node, texts) if renamed else node)
+                # A3215: an inhabitant's text as the prompt shows it - never a given name
+                add(as_renamed(node, texts) if renamed and key in _TEXT_KEYS else node)
             if key == "property":
                 for other in (aliases or {}).get(f"property.{node}", ()):
                     add(other)  # A3139: a known property's category word ('Gefäß', container)

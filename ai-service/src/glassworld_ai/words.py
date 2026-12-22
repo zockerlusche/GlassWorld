@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 # A3215: the names humanize gives kinds of things while a prompt with thing_words = "names" is
 # built (None = ids read as words, as every released version was measured).
 _THING_NAMES: ContextVar[Mapping[str, str] | None] = ContextVar("thing_names", default=None)
+_RENAMING: ContextVar[TextCatalog | None] = ContextVar("glassworld_renaming", default=None)
 # A changed thing's type (Simulation.Core ProcessSystem.VariantFor): <root>_v<12 hex digits>.
 _VARIANT_MARK = re.compile(r"_v[0-9a-f]{12}$")
 
@@ -90,62 +91,99 @@ def naming_things(settings: Mapping[str, Any], texts: TextCatalog | None) -> Gen
         # Without the texts every kind would fall back to its id - the very leak this prevents.
         raise ContextError("thing_words = 'names' needs the display names (texts)")
     token = _THING_NAMES.set(thing_names(texts))
+    renaming = _RENAMING.set(texts)  # A3215 (GWTL #54621): inhabitant_text reads old texts anew
     try:
         yield
     finally:
+        _RENAMING.reset(renaming)
         _THING_NAMES.reset(token)
 
 
-def former_words(texts: TextCatalog | None) -> dict[str, tuple[str, ...]]:
-    """A3215 (GWTL #54589): kind id -> the words a text written before the rename may use for
-    it: the words of the id and its earlier display names (content/language/former_names.json).
-    Only renamed kinds."""
+def former_pairs(texts: TextCatalog | None) -> list[tuple[str, str]]:
+    """A3215 (GWTL #54589/#54621): every (earlier form, new form) pair of the renamed kinds, both
+    languages, longest earlier form first (content/language/former_names.json)."""
     if texts is None:
-        return {}
-    return {
-        kind: tuple(dict.fromkeys((kind.replace("_", " "), *words)))
-        for kind, words in texts.former_names.items()
-    }
+        return []
+    pairs = [p for kinds in texts.former_names.values() for ps in kinds.values() for p in ps]
+    return sorted(pairs, key=lambda p: -len(p[0]))
 
 
-def _plural(name: str) -> str:
-    if name.endswith("leaf"):
-        return name[:-4] + "leaves"
-    return name + ("es" if name.endswith(("s", "sh", "ch", "x")) else "s")
+def _former_pattern(olds: Iterable[str]) -> re.Pattern[str] | None:
+    bodies = [r"\s+".join(re.escape(part) for part in old.split()) for old in olds]
+    if not bodies:
+        return None
+    return re.compile(rf"(?<![\w\[\-])(?:{'|'.join(bodies)})(?![\w\]\-])", re.IGNORECASE)
 
 
-def without_former_names(text: str, texts: TextCatalog | None) -> str:
-    """A3215 (GWTL #54589): `text` with every earlier name of a renamed kind read as its display
-    name ('Found a flint' -> 'Found a grey nodule stone') - whole words, plural too, a capital
-    first letter kept; never inside [ ] or as part of an id. The saved text is not changed."""
-    names = thing_names(texts)
-    for kind, words in former_words(texts).items():
-        new = names.get(kind)
-        if not new:
-            continue
-        for old in sorted(words, key=len, reverse=True):
-            body = r"\s+".join(re.escape(part) for part in old.split())
-            pattern = re.compile(rf"(?<![\w\[\-])({body})(e?s)?(?![\w\]\-])", re.IGNORECASE)
+def renamed(text: str, texts: TextCatalog | None, keep: Iterable[str] = ()) -> str:
+    """A3215 (GWTL #54589/#54621): an inhabitant's text written before the rename with every
+    earlier name of a renamed kind as its new form ('Found a flint' -> 'Found a grey nodule
+    stone', 'den Feuerstein' -> 'den grauen Knollenstein') - whole words only ('nettled' stays),
+    never inside [ ] or an id. `keep`: names the inhabitants gave (an invention, a child, a
+    nickname) - they stay as written. Only for inhabitants' texts, never the player's words."""
+    pairs = former_pairs(texts)
+    pattern = _former_pattern(old for old, _ in pairs)
+    if pattern is None or not text:
+        return text
+    lookup = {" ".join(old.lower().split()): (old, new) for old, new in pairs}
+    kept = sorted({k for k in keep if k and k.strip()}, key=len, reverse=True)
+    masks: dict[str, str] = {}
+    for n, name in enumerate(kept):
+        mark = f"\x00{n}\x00"
+        hit = re.compile(rf"(?<!\w){re.escape(name)}(?!\w)", re.IGNORECASE)
+        if hit.search(text):
+            text = hit.sub(lambda m, mark=mark: masks.setdefault(mark, m.group(0)) and mark, text)
 
-            def replace(match: re.Match[str], new: str = new) -> str:
-                shown = _plural(new) if match.group(2) else new
-                return shown[:1].upper() + shown[1:] if match.group(1)[:1].isupper() else shown
+    def replace(match: re.Match[str]) -> str:
+        old, new = lookup[" ".join(match.group(0).lower().split())]
+        if old[:1].islower() and match.group(0)[:1].isupper():
+            return new[:1].upper() + new[1:]
+        return new
 
-            text = pattern.sub(replace, text)
+    text = pattern.sub(replace, text)
+    for mark, original in masks.items():
+        text = text.replace(mark, original)
     return text
+
+
+# Keys of a request whose text is a name someone gave (never renamed, GWTL #54621).
+_GIVEN_NAME_KEYS = frozenset({"name", "called", "own_name", "label", "known_name", "nickname"})
+
+
+def given_names(data: object) -> list[str]:
+    """A3215 (GWTL #54621): every name in a request that someone gave - an invention's label, a
+    person's or child's name, a nickname - in both languages; renamed() keeps them as written."""
+    found: list[str] = []
+
+    def walk(node: object, key: str = "") -> None:
+        if isinstance(node, dict):
+            for k, v in cast(dict[str, object], node).items():
+                walk(v, k if k not in ("de", "en") else key)
+        elif isinstance(node, list):
+            for v in cast(list[object], node):
+                walk(v, key)
+        elif isinstance(node, str) and key in _GIVEN_NAME_KEYS:
+            found.append(node)
+
+    walk(data)
+    return found
+
+
+def inhabitant_text(text: str, keep: Iterable[str] = ()) -> str:
+    """An inhabitant's own text (life story, thought, saying, talk line, idea) as a prompt that
+    names things (inside naming_things with thing_words = "names") shows it: earlier names read
+    as the new ones (renamed), `keep` (given_names) as written. Every other version, and any
+    text outside a prompt build, stays as it is."""
+    texts = _RENAMING.get()
+    return renamed(text, texts, keep) if texts is not None else text
 
 
 def named_values(
     settings: Mapping[str, Any], texts: TextCatalog | None, build: Callable[[], dict[str, str]]
 ) -> dict[str, str]:
-    """A prompt's values, built inside naming_things. With thing_words = "names" (A3215) every
-    value also reads earlier names of renamed kinds as their display names (GWTL #54589) - one
-    place for every prompt, whatever the source of the text (a life story, a thought)."""
+    """A prompt's values, built inside naming_things (A3215)."""
     with naming_things(settings, texts):
-        values = build()
-    if not names_things(settings):
-        return values
-    return {key: without_former_names(value, texts) for key, value in values.items()}
+        return build()
 
 
 def vocab_line(vocab: Vocabulary, kind: str, entry_id: str) -> str:

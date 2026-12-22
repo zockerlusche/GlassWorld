@@ -55,7 +55,9 @@ from glassworld_ai.texts import TextCatalog
 from glassworld_ai.words import (
     ContextError,
     bands,
+    given_names,
     humanize,
+    inhabitant_text,
     knowledge_line,
     knows_people,
     named_values,
@@ -294,8 +296,12 @@ def _values(
         return f"{word(relation_words, value)} ({value:.1f})"
 
     # What was said comes from outside: quoted, so it can never look like part of the prompt.
+    # A3215 (GWTL #54621): its own lines read earlier names anew, the player's words never.
+    keep = given_names(request.model_dump(mode="json"))
     said = [
-        ("player" if plain_id(line.author) == "player" else "you") + ": " + line.text.text
+        "player: " + line.text.text
+        if plain_id(line.author) == "player"
+        else "you: " + inhabitant_text(line.text.text, keep)
         for line in request.recent_lines
     ]
     understanding = word(bands(settings, "understanding_words"), float(speaker.understanding))

@@ -17,7 +17,9 @@ from glassworld_ai.vocabulary import Vocabulary
 from glassworld_ai.words import (
     ContextError,
     bands,
+    given_names,
     humanize,
+    inhabitant_text,
     knowledge_line,
     named_values,
     own_names,
@@ -128,7 +130,10 @@ def _build_values(
         ),
     )[:max_knowledge]
 
-    summary = inhabitant.memory.summary.strip()
+    # A3215 (GWTL #54621): the life story is its own text - earlier names read anew.
+    summary = inhabitant_text(
+        inhabitant.memory.summary.strip(), given_names(job.model_dump(mode="json"))
+    )
     # v2 (B4a R10): the thing asked about has no name here - a name like 'flint' or 'sea water'
     # gives away what the inhabitant has not found out. People keep their label.
     unnamed = (

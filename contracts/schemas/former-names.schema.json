@@ -2,11 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://glassworld.local/contracts/v0/former-names.schema.json",
   "title": "FormerNames",
-  "description": "A3215 (GWTL #54589): earlier English names of renamed kinds of things, per kind id. Prompts that name things by their display names read these words as the display name.",
+  "description": "A3215 (GWTL #54589/#54621): earlier names of renamed kinds of things per language and kind id, as pairs [earlier form, new form]; the first pair of a kind is its base form.",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "contract_version",
+    "de",
     "en"
   ],
   "properties": {
@@ -17,7 +18,6 @@
       "type": "string"
     },
     "en": {
-      "description": "kind id (vocabulary object) -> its earlier English names, lower case.",
       "type": "object",
       "propertyNames": {
         "$ref": "common.schema.json#/$defs/VocabId"
@@ -25,13 +25,41 @@
       "additionalProperties": {
         "type": "array",
         "minItems": 1,
-        "uniqueItems": true,
         "items": {
-          "type": "string",
-          "pattern": "^[a-z][a-z ]*[a-z]$",
-          "maxLength": 40
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 48,
+            "pattern": "^\\S(.*\\S)?$"
+          }
         }
-      }
+      },
+      "description": "English: kind id -> pairs [earlier form, new form]."
+    },
+    "de": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "common.schema.json#/$defs/VocabId"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 48,
+            "pattern": "^\\S(.*\\S)?$"
+          }
+        }
+      },
+      "description": "German: kind id -> pairs [earlier form, new form], inflected forms written out."
     }
   }
 }

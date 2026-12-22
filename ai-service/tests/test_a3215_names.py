@@ -542,29 +542,79 @@ OLD_STORY = (
 )
 
 
-def former_hits(text: str) -> list[str]:
-    """GWTL #54589 (4): an earlier name of a renamed kind as a word, from whatever source."""
-    from glassworld_ai.words import former_words
+def former_hits(text: str, allowed: tuple[str, ...] = ()) -> list[str]:
+    """GWTL #54589 (4), #54621 (3): an earlier name of a renamed kind as a word, from whatever
+    source - except inside the player's words and names someone gave (`allowed`)."""
+    from glassworld_ai.words import former_pairs
 
+    for keep in allowed:
+        text = text.replace(keep, " ")
     found: list[str] = []
-    for words in former_words(TEXTS).values():
-        for old in words:
-            body = r"\s+".join(re.escape(part) for part in old.split())
-            pattern = rf"(?<![\w\[\-]){body}(?:e?s)?(?![\w\]\-])"
-            found += [m.group(0) for m in re.finditer(pattern, text, re.IGNORECASE)]
+    for old, _ in former_pairs(TEXTS):
+        body = r"\s+".join(re.escape(part) for part in old.split())
+        pattern = rf"(?<![\w\[\-]){body}(?![\w\]\-])"
+        found += [m.group(0) for m in re.finditer(pattern, text, re.IGNORECASE)]
     return found
 
 
-def test_earlier_names_are_read_as_display_names() -> None:
-    from glassworld_ai.words import without_former_names
+def test_earlier_names_are_read_as_their_new_forms() -> None:
+    from glassworld_ai.words import renamed
 
     assert former_hits(OLD_STORY)
-    shown = without_former_names(OLD_STORY, TEXTS)
+    shown = renamed(OLD_STORY, TEXTS)
     assert former_hits(shown) == []
     assert "Found a grey nodule stone" in shown and "scentleaves" in shown
     assert "Seed grass" in shown and "jaggedleaves" in shown and "glinting stone" in shown
-    kept = "an id [flint], flint_axe and obj-flint stay as they are"
-    assert without_former_names(kept, TEXTS) == kept
+    german = "Er nahm den Feuerstein und die Brennnessel. Heilkräuter wuchsen am Brunnen."
+    assert renamed(german, TEXTS) == (
+        "Er nahm den grauen Knollenstein und das Zackenkraut. Duftkräuter wuchsen am Wasserloch."
+    )
+    assert renamed("Der Feuerstein ist hart.", TEXTS) == "Der graue Knollenstein ist hart."
+
+
+def test_only_the_old_kind_is_touched() -> None:
+    """GWTL #54621 (4): 'nettled', 'ore' alone, an id or a compound stay as they are."""
+    from glassworld_ai.words import renamed
+
+    kept = "She was nettled; the ore was deep. [flint], flint_axe, Feuersteinmesser stay."
+    assert renamed(kept, TEXTS) == kept
+
+
+def test_names_someone_gave_stay_as_written() -> None:
+    """GWTL #54621 (2): an invention's or a child's name is never renamed."""
+    from glassworld_ai.words import given_names, renamed
+
+    data = {"label": {"de": "Feuersteinklinge", "en": "Flint blade"}, "name": "Pyrite"}
+    keep = given_names(data)
+    text = "Made a Flint blade from a flint. Pyrite smiled."
+    assert (
+        renamed(text, TEXTS, keep) == "Made a Flint blade from a grey nodule stone. Pyrite smiled."
+    )
+
+
+def test_the_players_words_reach_reply_v14_as_said() -> None:
+    """GWTL #54621 (2): the player's tip is his own words (B6 R20) - never renamed; the
+    inhabitant's own earlier line is."""
+    from glassworld_ai.conversation import values as reply_values
+    from glassworld_contracts import ConversationRequest
+
+    data = json.loads(
+        (REPO / "contracts/examples/valid/conversation-request.greeting.json").read_text("utf-8")
+    )
+    tip = "Das ist ein Feuerstein, schlag ihn an"
+    data["player_text"] = tip
+    line = {"author": "player", "text": {"locale": "de", "text": "Siehst du den Feuerstein?"}}
+    own = {"author": "inhabitant", "text": {"locale": "de", "text": "Ich mag den Feuerstein."}}
+    data["recent_lines"] = [{**line, "tick": 1}, {**own, "tick": 2}]
+    request = ConversationRequest.model_validate(data)
+    template = load_prompt(PROMPTS, "conversation/reply", 14)
+    expressions = {e: VOCAB.describe("expression", e) or e for e in VOCAB.ids("expression")}
+    rendered = template.render(reply_values(request, template, expressions, TEXTS))
+    text = rendered.system + "\n" + rendered.user
+    assert tip in text and "player: Siehst du den Feuerstein?" in text
+    assert "you: Ich mag den grauen Knollenstein." in text
+    allowed = (tip, "Siehst du den Feuerstein?")
+    assert former_hits(text, allowed) == []
 
 
 def _old_story(raw: str) -> str:
@@ -578,10 +628,8 @@ def _old_story(raw: str) -> str:
         _talk,
         _night,
         lambda: _question("generation-job.question-berries.json"),
-        lambda: _reply("conversation-request.greeting.json"),
-        lambda: _judge("generation-job.process-char-wood.json"),
     ],
-    ids=["talk", "night", "question", "reply", "judge"],
+    ids=["talk", "night", "question"],  # the prompts that show a life story (reply, judge: none)
 )
 def test_an_old_life_story_shows_no_earlier_name_in_a_new_prompt(
     build: Any, monkeypatch: pytest.MonkeyPatch
@@ -598,7 +646,9 @@ def test_an_old_life_story_shows_no_earlier_name_in_a_new_prompt(
     monkeypatch.setattr(module, "_telling", with_old_story)
     rendered, _ = build()
     text = rendered.system + "\n" + rendered.user
+    assert "by the rocks" in text  # the old story reached the prompt
     assert former_hits(text) == []
+    assert "grey nodule stone" in text.lower()
 
 
 def test_decide_v29_reads_an_old_life_story_with_the_new_names() -> None:

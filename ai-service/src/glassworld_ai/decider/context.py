@@ -16,8 +16,9 @@ from glassworld_ai.texts import TextCatalog
 from glassworld_ai.vocabulary import Vocabulary
 from glassworld_ai.words import ContextError as ContextError
 from glassworld_ai.words import bands as _bands
-from glassworld_ai.words import humanize as _humanize
 from glassworld_ai.words import (
+    given_names,
+    inhabitant_text,
     knowledge_line,
     knows_people,
     named_values,
@@ -29,6 +30,7 @@ from glassworld_ai.words import (
     without_runtime_ids,
     worth_saying,
 )
+from glassworld_ai.words import humanize as _humanize
 from glassworld_ai.words import plain_id as _id
 from glassworld_ai.words import vocab_line as _vocab_line
 from glassworld_ai.words import word as _word
@@ -282,6 +284,8 @@ def _occasion(request: DecisionRequest, settings: dict[str, Any]) -> str:
         if intention is None:
             return ""
         thought = intention.thought.text if intention.thought is not None else None
+        if thought:  # A3215 (GWTL #54621): its own text, earlier names read anew
+            thought = inhabitant_text(thought, given_names(request.model_dump(mode="json")))
         said = f'"{thought}"' if thought else _humanize(_id(intention.action))
         line = line.replace("$intention", said)
     if "$failed_action" in line:
@@ -463,6 +467,8 @@ def _v2_values(
     )[:max_knowledge]
     summary = inhabitant.memory.summary.strip()
     recent = sorted(inhabitant.memory.recent, key=lambda e: -e.tick)[:max_recent]
+    # A3215 (GWTL #54621): the life story is its own text - earlier names read anew.
+    summary = inhabitant_text(summary, given_names(request.model_dump(mode="json")))
     memory_lines = [quote(summary)] if summary else []
     known = _names_seen(request)
     family = kin if kin is not None else _kin(request, settings)
@@ -860,13 +866,15 @@ def _culture(request: DecisionRequest, settings: dict[str, Any], locale: str) ->
     inhabitant = request.inhabitant
     kinds = _table_of(settings, "culture_words")
     lines: list[str] = []
+    keep = given_names(request.model_dump(mode="json"))  # A3215: the people's own texts
     sayings = inhabitant.settlement.sayings if inhabitant.settlement is not None else []
     for saying in sayings:
-        lines.append(f'- a saying of your people: "{_in(saying, locale)}"')
+        lines.append(f'- a saying of your people: "{inhabitant_text(_in(saying, locale), keep)}"')
     for entry in inhabitant.culture or []:
         kind = _id(entry.kind)
         what = kinds.get(kind, _humanize(kind))
-        lines.append(f'- {what}: "{_in(entry.text, locale)}" (sure {float(entry.sure):.1f})')
+        said = inhabitant_text(_in(entry.text, locale), keep)
+        lines.append(f'- {what}: "{said}" (sure {float(entry.sure):.1f})')
     return "\n".join(lines) or "- (no customs yet)"
 
 

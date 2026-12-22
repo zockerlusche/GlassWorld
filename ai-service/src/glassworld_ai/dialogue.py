@@ -58,7 +58,9 @@ from glassworld_ai.safety import TextGuard
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.words import (
     ContextError,
+    given_names,
     humanize,
+    inhabitant_text,
     named_values,
     names_things,
     plain_id,
@@ -198,11 +200,13 @@ def _speaker_block(
         )
     thought = getattr(speaker, "last_thought", None)
     if thought is not None and getattr(thought, "text", None):
-        lines.append(f"- just thought: {quote(str(thought.text))}")
+        keep = given_names(job.model_dump(mode="json"))  # A3215: its own text, read anew
+        lines.append(f"- just thought: {quote(inhabitant_text(str(thought.text), keep))}")
     # GWTL #54502: the memory is an object (summary + recent events); str() of it gave the model
     # a Python repr with ids and ticks in every talk. Only its summary; none, no line.
     memory = str(getattr(getattr(who, "memory", None), "summary", None) or "").strip()
     if memory:
+        memory = inhabitant_text(memory, given_names(job.model_dump(mode="json")))  # A3215
         lines.append(f"- remembers: {quote(memory[:400])}")
     if names_things(settings):
         # v9 (A3215, GWTL #54520): the latest events in words, as the decider says them - the

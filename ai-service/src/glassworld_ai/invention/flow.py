@@ -43,7 +43,9 @@ from glassworld_ai.words import (
     ContextError,
     ThingKeys,
     bands,
+    given_names,
     humanize,
+    inhabitant_text,
     named_values,
     names_things,
     own_names,
@@ -413,6 +415,7 @@ def _inventor_values(
     idea: Any = getattr(payload, "idea", None)
     # v5 (B2687, R28): a ripe idea of its own - its English text is what it wants to make real.
     own_idea = str(idea.text) if idea is not None and settings.get("idea_words") is True else ""
+    own_idea = inhabitant_text(own_idea, given_names(job.model_dump(mode="json")))  # A3215
     why = (
         table(settings, "trigger_words")
         .get(trigger, "$want")
@@ -517,7 +520,8 @@ def _guard_values(
     wanted = humanize(want) + (f" ({about.rstrip('.')})" if about else "")
     if idea is not None and (settings or {}).get("idea_words") is True:
         # v4 (B2687): a ripe idea is the want; the thing must make that idea real.
-        wanted = f"its own idea: {idea.text}"
+        own = inhabitant_text(str(idea.text), given_names(job.model_dump(mode="json")))
+        wanted = f"its own idea: {own}"  # A3215: its own text, earlier names read anew
     return {
         "want": wanted,
         "reasons": "\n".join(f"- {r}: {vocab.describe('guard_reason', r)}" for r in reasons),

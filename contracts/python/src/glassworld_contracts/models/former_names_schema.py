@@ -9,10 +9,26 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import common_schema
 
-type EnItem = Annotated[str, Field(..., max_length=40, pattern='^[a-z][a-z ]*[a-z]$')]
+type EnItemItem = Annotated[
+    str, Field(..., max_length=48, min_length=2, pattern='^\\S(.*\\S)?$')
+]
+
+
+type EnItem = Annotated[list[EnItemItem], Field(..., max_length=2, min_length=2)]
 
 
 type En = Annotated[list[EnItem], Field(..., min_length=1)]
+
+
+type DeItemItem = Annotated[
+    str, Field(..., max_length=48, min_length=2, pattern='^\\S(.*\\S)?$')
+]
+
+
+type DeItem = Annotated[list[DeItemItem], Field(..., max_length=2, min_length=2)]
+
+
+type De = Annotated[list[DeItem], Field(..., min_length=1)]
 
 
 class FormerNames(BaseModel):
@@ -22,6 +38,9 @@ class FormerNames(BaseModel):
     contract_version: str
     description: str | None = None
     en: dict[common_schema.VocabId, En] = Field(
+        ..., description='English: kind id -> pairs [earlier form, new form].'
+    )
+    de: dict[common_schema.VocabId, De] = Field(
         ...,
-        description='kind id (vocabulary object) -> its earlier English names, lower case.',
+        description='German: kind id -> pairs [earlier form, new form], inflected forms written out.',
     )

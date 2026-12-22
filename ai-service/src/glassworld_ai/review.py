@@ -69,7 +69,9 @@ from glassworld_ai.texts import TextCatalog
 from glassworld_ai.words import (
     UNSURE,
     ContextError,
+    given_names,
     humanize,
+    inhabitant_text,
     named_values,
     plain_id,
     quote,
@@ -346,8 +348,9 @@ def _build_values(
         fading = f" ({UNSURE})" if unsure(entry) else ""
         beliefs.setdefault(key, []).append(f"{word} {humanize(plain_id(entry.property))}{fading}")
     knowledge = [f"- {key}: {', '.join(beliefs.get(key, []))}" for key in keys]
+    keep = given_names(job.model_dump(mode="json"))  # A3215 (GWTL #54621): own texts read anew
     own = [
-        f"- {key}: {idea.text} (grown {float(idea.strength):.1f})"
+        f"- {key}: {inhabitant_text(str(idea.text), keep)} (grown {float(idea.strength):.1f})"
         for key, idea in ideas(job).items()
     ]
     things = [f"- {key}" for key in day_things(job, texts, settings)]
@@ -355,7 +358,7 @@ def _build_values(
     traits = ", ".join(
         f"{humanize(plain_id(t.id))} {_level(float(t.value))}" for t in payload.traits
     )
-    memory = payload.memory.strip()
+    memory = inhabitant_text(payload.memory.strip(), keep)
     mood = plain_id(payload.mood) if payload.mood is not None else None
 
     def field_name(field: str) -> str:
