@@ -23,7 +23,11 @@ from glassworld_ai.words import own_names, plain_id
 from glassworld_contracts.models.conversation_request_schema import ConversationRequest
 
 # Vocabulary kinds whose display texts are general words of the world (not things to invent).
-GENERAL_KINDS = ("need", "mood", "weather", "time_of_day", "biome", "season")
+GENERAL_KINDS = ("need", "mood", "weather", "time_of_day", "biome")
+# The world's general words by text key: the vocabulary kinds above, and the seasons and times of
+# day the clock shows (A3205, GWTL #54336: their texts are time.season.* / time.phase.*; a
+# vocab.season.* never existed, so 'Winter' counted as an unknown word).
+GENERAL_KEYS = (*(f"vocab.{kind}." for kind in GENERAL_KINDS), "time.season.", "time.phase.")
 _WORD = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*")
 # A changed thing's type (Simulation.Core ProcessSystem.VariantFor): <root>_v<12 hex digits>.
 _VARIANT = re.compile(r"_v[0-9a-f]{12}$")
@@ -95,7 +99,7 @@ def known_words(
         words.update(stem(w) for w in _WORD.findall(name or type_id.replace("_", " ")))
     if texts is not None:
         for key, text in texts.texts.get(locale, {}).items():
-            if key.startswith(tuple(f"vocab.{kind}." for kind in GENERAL_KINDS)):
+            if key.startswith(GENERAL_KEYS):
                 words.update(stem(w) for w in _WORD.findall(text))
     said = [request.player_text, *(line.text for line in request.recent_lines or [])]
     for text in said:
@@ -350,7 +354,7 @@ def request_words(
     walk(data)
     if texts is not None:
         for key, text in texts.texts.get(locale, {}).items():
-            if key.startswith(tuple(f"vocab.{kind}." for kind in GENERAL_KINDS)):
+            if key.startswith(GENERAL_KEYS):
                 add(text)
     for g in general:
         add(g)
