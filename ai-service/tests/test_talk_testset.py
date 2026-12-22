@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from glassworld_ai.talk_testset import KINDS, PLAIN, catalog_ids, cases, leaked
+from glassworld_ai.talk_testset import KINDS, PLAIN, cases, catalog_ids, leaked
 from glassworld_contracts import GenerationJob
 
 
