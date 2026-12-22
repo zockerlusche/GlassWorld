@@ -1116,6 +1116,7 @@ public sealed class SimulationHost
             lifeEnd.Leaving = (w, who) =>
             {
                 decisions.DropQuestionsOf(w, who.Id);
+                inventions.Leave(w, who.Id); // A3237: its wish, waiting times and open buildings end with it
                 foreach (var partner in who.Partners.ToList())
                 {
                     if (inhabitants.TryGet(partner, out var other))

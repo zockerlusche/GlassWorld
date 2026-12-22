@@ -637,6 +637,12 @@ public static class StateCodec
         host.Budget.Restore(state.AiBudget);
         host.Family?.Restore(state.Family);
         host.LifeEnd?.Restore(state.LifeEnd);
+        host.Inventions.LeaveTheGone(id => host.Inhabitants.TryGet(id, out _)); // A3237: an older save's wish of one who died
+        foreach (var gone in host.Decisions.CaptureState().Questions.Select(q => q.InhabitantId).Distinct(StringComparer.Ordinal)
+            .Where(id => !host.Inhabitants.TryGet(id, out _)).Order(StringComparer.Ordinal).ToList())
+        {
+            host.Decisions.DropQuestionsOf(host.World, gone); // A3237: and its open questions, as the farewell drops them
+        }
         host.NightQueue.Restore(state.NightQueue);
         host.UseLoggedPlayerSettings();
         return host;

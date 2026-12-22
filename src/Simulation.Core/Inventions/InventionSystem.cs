@@ -804,6 +804,67 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         });
     }
 
+    /// <summary>
+    /// A3237 (GWTL #54702): one who no longer lives leaves the inventions - its wish, its waiting times and its lack are gone (it
+    /// holds max_open no more), its open buildings are given up (<see cref="BuildFailed"/> with <see cref="BuilderGone"/>; what was
+    /// built and what is invented stays in the world), and where it helped, the help ends. An answer of the AI that comes for its
+    /// wish or plan afterwards finds nothing open and is logged as discarded. Without a world (a load) no event is reported.
+    /// </summary>
+    /// <param name="world">The world now, or null while loading.</param>
+    /// <param name="inhabitantId">Who left.</param>
+    public void Leave(World? world, string inhabitantId)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitantId);
+        foreach (var key in _below.Keys.Where(k => k.StartsWith(inhabitantId + "|", StringComparison.Ordinal)).ToList())
+        {
+            _below.Remove(key);
+        }
+
+        _cooldowns.Remove(inhabitantId);
+        _wants.Remove(inhabitantId);
+        foreach (var task in _builds.Values.Where(b => b.BuiltObjectId is null && !b.GaveUp && (b.InhabitantId == inhabitantId || b.Helper == inhabitantId)).ToList())
+        {
+            if (task.InhabitantId != inhabitantId)
+            {
+                _builds[task.TypeId] = task with { Helper = null, HelperPendingObjectId = null, HelperPendingType = null, HelpSinceTick = null };
+                continue;
+            }
+
+            _builds[task.TypeId] = task with
+            {
+                RequestId = null,
+                RetryAtTick = null,
+                GaveUp = true,
+                NeedsHelp = false,
+                WaitingSinceTick = null,
+                LookedTicks = 0,
+                Helper = null,
+                HelperPendingObjectId = null,
+                HelperPendingType = null,
+                HelpSinceTick = null,
+            };
+            if (world is not null)
+            {
+                _inhabitants.Report(new WorldEvent(BuildFailed, world.Tick, inhabitantId, null, task.TypeId) { Detail = BuilderGone });
+            }
+        }
+    }
+
+    /// <summary>A3237 point 4: a loaded state may hold the wish or building of one who no longer lives - it ends as at the farewell.</summary>
+    /// <param name="lives">Whether an inhabitant with this id lives.</param>
+    public void LeaveTheGone(Func<string, bool> lives)
+    {
+        ArgumentNullException.ThrowIfNull(lives);
+        var ids = _below.Keys.Select(k => k[..k.IndexOf('|', StringComparison.Ordinal)])
+            .Concat(_cooldowns.Keys).Concat(_wants.Keys)
+            .Concat(_builds.Values.Where(b => b.BuiltObjectId is null && !b.GaveUp).SelectMany(b => b.Helper is { } helper ? new[] { b.InhabitantId, helper } : [b.InhabitantId]))
+            .Distinct(StringComparer.Ordinal).Where(id => !lives(id)).Order(StringComparer.Ordinal).ToList();
+        foreach (var id in ids)
+        {
+            Leave(null, id);
+        }
+    }
+
     private void Close(World world, OpenWant? want, string? eventKind)
     {
         if (want is null)

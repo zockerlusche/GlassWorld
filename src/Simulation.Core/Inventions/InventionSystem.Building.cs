@@ -148,6 +148,9 @@ public sealed partial class InventionSystem
     /// <summary>Detail of <see cref="BuildFailed"/> when the builder chose to give up (A1373 step 2; data event_effects: frustration, R17f).</summary>
     public const string GaveUpByChoice = "gave_up";
 
+    /// <summary>A3237: detail of <see cref="BuildFailed"/> - the builder no longer lives; the building stays as far as it got.</summary>
+    public const string BuilderGone = "builder_gone";
+
     /// <summary>Detail of <see cref="Built"/> for a thing finished smaller (it stands as far as it was built).</summary>
     public const string FinishedSmaller = "smaller";
 
@@ -1082,7 +1085,11 @@ public sealed partial class InventionSystem
         var made = _rules.Settings.ImpliedProperties;
         _inhabitants.Experience(tick, _inhabitants.Get(task.InhabitantId), Build.Settings.StepAction, task.TypeId, made);
         var record = _inventions[task.TypeId];
-        var inventor = _inhabitants.Get(record.InhabitantId);
+        if (!_inhabitants.TryGet(record.InhabitantId, out var inventor))
+        {
+            return; // A3237: the inventor no longer lives - the builder is someone else, and only the builder learns
+        }
+
         foreach (var property in Parse(record).Introduces.Except(made, StringComparer.Ordinal).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
         {
             _inhabitants.Guess(tick, inventor, null, task.TypeId, property, value: true);
