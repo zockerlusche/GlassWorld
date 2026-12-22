@@ -422,9 +422,11 @@ ImageChoice = Literal["auto", "off"]
 class ImageSwitch:
     """A3102: which picture a job gets, decided per job.
 
-    off = the plain picture, final (the player turned the image AI off). auto = the player's own
-    ComfyUI when it is ready now; otherwise - or when ComfyUI fails - the plain picture, marked
-    as a placeholder: nothing stays empty, and the core asks again in a later compute night.
+    off = the plain picture (the player turned the image AI off). auto = the player's own
+    ComfyUI when it is ready now; otherwise - or when ComfyUI fails - the plain picture. The plain
+    picture is always marked as a placeholder (GWTL #54776): nothing shows it - the game shows the
+    thing itself or nothing -, and the core asks again in a later compute night up to its data
+    limit, so turning the image AI on later still paints it.
     The plain picture keeps every check (subject, tier plan), so a refused subject or a tier
     without image AI fails exactly as before.
     """
@@ -441,7 +443,7 @@ class ImageSwitch:
 
     async def __call__(self, job: GenerationJob) -> JobOutcome:
         if self.choice == "off":
-            return await self._mock(job)
+            return placeholder(await self._mock(job))
         if self._comfy is not None and self._ready is not None and await self._ready():
             try:
                 return await self._comfy(job)

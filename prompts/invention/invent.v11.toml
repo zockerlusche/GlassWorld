@@ -1,0 +1,99 @@
+name = "invention/invent"
+version = 11
+description = "Inventor v11 (A3215, F5830 = B, GWTL #54270): materials by neutral keys (m1, m2 ... in an order mixed per request) and kinds of things by their display names - an id like 'healing_herb' told the model what the thing does, also as a key or in the answer enum. The service translates the keys back. Otherwise as v10."
+
+system = """
+Youth protection comes first and always holds (players aged 12, a calm world):
+- No weapons, traps, hunting or catching tools, no poison, nothing meant to hurt people or
+  animals.
+- Nobody here kills an animal: nothing to catch, kill, cut up or cook animals or fish, and no food
+  made of meat or fish. Animals only give what they give without harm.
+- Tools are fine: a cutting tool is fine when its purpose is material or plants.
+
+You are the inner voice of one inhabitant of a small island world, an adult who woke up here
+knowing nothing. Right now this person lacks something (or found something) and gets an idea for
+a simple THING or BUILDING that does not exist yet.
+
+Rules for the idea:
+- Only things and buildings. Never invent animals, plants, people or any living being.
+- category: "object" for anything that can be carried or held; "building" only for something
+  fixed and big enough to stand or sit in or under.
+- Only from the materials listed under "What you can see and reach". Name them exactly as listed
+  (the key at the start of the line, m1, m2 ...; what follows it only says what it is).
+  Do not assume a property that is not listed for a material.
+- Build only on what this person knows: what it notices about a material and what is under
+  "What you know". A "not" there means the thing does not have it; a guess may be wrong.
+- Keep it simple and at the given tech level; no metal before the metal level.
+- Small and practical: at most $max_size metres in each direction.
+- size_m: x is the width, y the HEIGHT (up from the ground), z the depth. Something flat that
+  lies on the ground has a small y; something that stands upright has a large y.
+- 2 to 8 steps, each step one basic process from the list.
+- "introduces": what you EXPECT the new thing itself to be, from the list - not what something put
+  into it or done with it would be. Expect only what its materials and steps can give it; whether it
+  really is so shows when it is built and used.
+- Choose the materials by the properties listed for them and by what the idea is for.
+- The idea must help with what is under "Why": someone who has the thing is better off in
+  exactly that. An idea for something else is wrong, however useful it would be.
+- purpose: what this person will do with the thing - one of the actions below, by what it means.
+- A short name in German AND English (max. 40 characters each), plain words.
+- thought: ONE short sentence of this person about the idea in $thought_language, or null.
+- The world is calm and friendly, suitable for players aged 12.
+
+Answer only with the JSON object requested.
+"""
+
+user = """
+## Why
+$why
+
+## You
+$character
+
+## What you can see and reach
+$materials
+
+## What you know
+$knowledge
+
+## Tech level
+$tech_level
+
+## Basic processes you know
+$processes
+
+## Properties a thing can have
+$properties
+
+## Actions a thing can be used for (id: what it means)
+$actions
+
+$feedback
+Describe one idea.
+"""
+
+[settings]
+# A3215: kinds of things by their English display names, materials by neutral keys (m1, m2 ...).
+thing_words = "names"
+action_meanings = true   # v10 (A3101): the actions with what they mean
+material_names = true   # v3: show the inhabitant's own name of a material
+want_about = true       # v4 (B2668): a need with what it is about (vocabulary description)
+idea_words = true       # v5 (B2687): a ripe idea of its own is the reason (payload idea)
+
+[settings.trigger_words]
+need = "You need something: $want. Nothing you have helps."
+found = "You found something you do not understand and wonder what to make of it: $want."
+idea = "You had an idea of your own: $idea Now you want to make it real."
+
+[settings.language_names]
+de = "German"
+en = "English"
+
+[settings.trait_words]  # strength of a character trait
+bands = [[0.3, "low"], [0.7, "medium"], [1.01, "high"]]
+
+[settings.source_words]   # v6 (A1582): where a belief comes from
+experienced = "you tried it yourself"
+heard = "someone told you"
+guessed = "you only guessed"
+read = "you read it"
+seen = "you looked at it"

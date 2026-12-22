@@ -179,13 +179,15 @@ def _ready(value: bool) -> Any:
     return ready
 
 
-def test_off_makes_the_plain_picture_and_it_is_final(settings: Settings) -> None:
+def test_off_makes_the_plain_picture_marked_as_a_placeholder(settings: Settings) -> None:
+    """GWTL #54776: the plain picture is never shown - also with the image AI off it is marked as
+    a placeholder (the game shows the thing itself), and ComfyUI is not asked."""
     switch = _switch(settings, "standard", "off")
     comfy = StubComfy()
     switch.attach(cast(ComfyImages, comfy), _ready(True))
     outcome = asyncio.run(switch(JOB))
     assert outcome.source == "mock" and comfy.jobs == 0
-    assert "placeholder" not in cast(dict[str, Any], outcome.result["image"])
+    assert cast(dict[str, Any], outcome.result["image"])["placeholder"] is True
 
 
 def test_auto_uses_the_players_comfyui_when_it_is_ready(settings: Settings) -> None:

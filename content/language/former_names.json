@@ -1,0 +1,290 @@
+{
+  "contract_version": "0.2",
+  "description": "A3215 (GWTL #54589/#54621): the earlier names of the kinds of things that were renamed because the name gave away what the thing can do, per language, as pairs 'earlier form' -> 'new form' with the inflected forms written out (German: with the article where the gender or the adjective changes). Texts the inhabitants wrote before the rename - a life story, a thought, a saying, a talk line - may still hold them; a prompt version that names things by their display names (thing_words = \"names\") reads them with the new form (words.renamed). Never the player's words, never a name an inhabitant gave (an invention, a child, a nickname); the saved game itself is not changed. The first pair of a kind is its base form, the new form there is the display name (content/i18n). A capital letter in the text carries over only from a form written in small letters here. Only renamed kinds belong here.",
+  "en": {
+    "flint": [
+      [
+        "flint",
+        "grey nodule stone"
+      ],
+      [
+        "flints",
+        "grey nodule stones"
+      ]
+    ],
+    "pyrite": [
+      [
+        "pyrite",
+        "golden stone"
+      ],
+      [
+        "pyrites",
+        "golden stones"
+      ]
+    ],
+    "nettle": [
+      [
+        "nettle",
+        "jaggedleaf"
+      ],
+      [
+        "nettles",
+        "jaggedleaves"
+      ]
+    ],
+    "healing_herb": [
+      [
+        "healing herb",
+        "scentleaf"
+      ],
+      [
+        "healing herbs",
+        "scentleaves"
+      ]
+    ],
+    "wild_grain": [
+      [
+        "wild grain",
+        "seed grass"
+      ],
+      [
+        "wild grains",
+        "seed grasses"
+      ]
+    ],
+    "ore_chunk": [
+      [
+        "ore chunk",
+        "glinting stone"
+      ],
+      [
+        "ore chunks",
+        "glinting stones"
+      ],
+      [
+        "ore lump",
+        "glinting stone"
+      ],
+      [
+        "ore lumps",
+        "glinting stones"
+      ],
+      [
+        "an ore chunk",
+        "a glinting stone"
+      ],
+      [
+        "an ore lump",
+        "a glinting stone"
+      ]
+    ]
+  },
+  "de": {
+    "flint": [
+      [
+        "Feuerstein",
+        "grauer Knollenstein"
+      ],
+      [
+        "Feuersteins",
+        "grauen Knollensteins"
+      ],
+      [
+        "Feuersteine",
+        "graue Knollensteine"
+      ],
+      [
+        "Feuersteinen",
+        "grauen Knollensteinen"
+      ],
+      [
+        "der Feuerstein",
+        "der graue Knollenstein"
+      ],
+      [
+        "den Feuerstein",
+        "den grauen Knollenstein"
+      ],
+      [
+        "dem Feuerstein",
+        "dem grauen Knollenstein"
+      ],
+      [
+        "des Feuersteins",
+        "des grauen Knollensteins"
+      ],
+      [
+        "die Feuersteine",
+        "die grauen Knollensteine"
+      ],
+      [
+        "der Feuersteine",
+        "der grauen Knollensteine"
+      ],
+      [
+        "den Feuersteinen",
+        "den grauen Knollensteinen"
+      ],
+      [
+        "ein Feuerstein",
+        "ein grauer Knollenstein"
+      ],
+      [
+        "einen Feuerstein",
+        "einen grauen Knollenstein"
+      ],
+      [
+        "einem Feuerstein",
+        "einem grauen Knollenstein"
+      ],
+      [
+        "eines Feuersteins",
+        "eines grauen Knollensteins"
+      ]
+    ],
+    "pyrite": [
+      [
+        "Pyrit",
+        "Goldglanzstein"
+      ],
+      [
+        "Pyrits",
+        "Goldglanzsteins"
+      ],
+      [
+        "Pyrite",
+        "Goldglanzsteine"
+      ],
+      [
+        "Pyriten",
+        "Goldglanzsteinen"
+      ]
+    ],
+    "nettle": [
+      [
+        "Brennnessel",
+        "Zackenkraut"
+      ],
+      [
+        "Brennnesseln",
+        "Zackenkräuter"
+      ],
+      [
+        "die Brennnessel",
+        "das Zackenkraut"
+      ],
+      [
+        "der Brennnessel",
+        "dem Zackenkraut"
+      ],
+      [
+        "eine Brennnessel",
+        "ein Zackenkraut"
+      ],
+      [
+        "einer Brennnessel",
+        "einem Zackenkraut"
+      ],
+      [
+        "die Brennnesseln",
+        "die Zackenkräuter"
+      ],
+      [
+        "den Brennnesseln",
+        "den Zackenkräutern"
+      ]
+    ],
+    "healing_herb": [
+      [
+        "Heilkraut",
+        "Duftkraut"
+      ],
+      [
+        "Heilkrauts",
+        "Duftkrauts"
+      ],
+      [
+        "Heilkrautes",
+        "Duftkrautes"
+      ],
+      [
+        "Heilkräuter",
+        "Duftkräuter"
+      ],
+      [
+        "Heilkräutern",
+        "Duftkräutern"
+      ]
+    ],
+    "wild_grain": [
+      [
+        "Wildgetreide",
+        "Ährengras"
+      ],
+      [
+        "Wildgetreides",
+        "Ährengrases"
+      ]
+    ],
+    "waterhole": [
+      [
+        "Brunnen",
+        "Wasserloch"
+      ],
+      [
+        "Brunnens",
+        "Wasserlochs"
+      ],
+      [
+        "der Brunnen",
+        "das Wasserloch"
+      ],
+      [
+        "den Brunnen",
+        "das Wasserloch"
+      ],
+      [
+        "dem Brunnen",
+        "dem Wasserloch"
+      ],
+      [
+        "des Brunnens",
+        "des Wasserlochs"
+      ],
+      [
+        "ein Brunnen",
+        "ein Wasserloch"
+      ],
+      [
+        "einen Brunnen",
+        "ein Wasserloch"
+      ],
+      [
+        "einem Brunnen",
+        "einem Wasserloch"
+      ]
+    ],
+    "ore_chunk": [
+      [
+        "Erzbrocken",
+        "Glitzerstein"
+      ],
+      [
+        "Erzbrockens",
+        "Glitzersteins"
+      ],
+      [
+        "die Erzbrocken",
+        "die Glitzersteine"
+      ],
+      [
+        "den Erzbrocken",
+        "den Glitzerstein"
+      ],
+      [
+        "einen Erzbrocken",
+        "einen Glitzerstein"
+      ]
+    ]
+  }
+}

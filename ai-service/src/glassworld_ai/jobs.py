@@ -377,6 +377,10 @@ def _night_item(seq: int, record: _Record) -> dict[str, object]:
     outcome = record.outcome
     made: object = outcome.result.get("image") if outcome is not None else None
     image = cast(dict[str, object], made).get("file") if isinstance(made, dict) else None
+    if isinstance(made, dict) and cast(dict[str, object], made).get("placeholder") is True:
+        # GWTL #54776 (A3102): a plain stand-in picture is no picture the job made - the dream
+        # shows the thing itself (its symbol) instead of a coloured square.
+        image = None
     inhabitant = record.job.inhabitant
     item: dict[str, object] = {
         "seq": seq,

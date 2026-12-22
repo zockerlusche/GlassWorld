@@ -28,6 +28,7 @@ from glassworld_ai.grounding import (
     general_words,
     judged_things,
     noun_list,
+    renamed_texts,
     request_words,
     thing_aliases,
     unknown_nouns,
@@ -185,6 +186,7 @@ class OllamaDecider:
                 general_words(settings, locale, self._texts),
                 thing_aliases(settings, self._texts, locale),
                 variant_roots(settings),
+                renamed_texts(settings),
             )
             unknown = unknown_nouns(
                 choice.thought,

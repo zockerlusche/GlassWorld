@@ -61,7 +61,10 @@ def test_a_calm_sentence_with_the_given_names_passes() -> None:
 @pytest.mark.parametrize(
     ("sentence", "problem"),
     [
-        ("Mira und Joro machten am Ufer mit Pyrit ein Feuer.", "not given"),  # a thing not given
+        (
+            "Mira und Joro machten am Ufer mit Zackenkraut ein Feuer.",
+            "not given",
+        ),  # a thing not given
         ("Mira machte first_fire am Abend.", "raw id"),
         ("x" * 141, "sentence"),  # longer than max_chars
     ],

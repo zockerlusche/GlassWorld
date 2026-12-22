@@ -6,7 +6,7 @@ import asyncio
 import copy
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx
 
@@ -260,3 +260,32 @@ def test_a_long_dream_is_cut_at_a_word() -> None:
 
     assert _short("Ich laufe weit", 280) == "Ich laufe weit"
     assert _short("Ich laufe über den Strand", 14) == "Ich laufe…"
+
+
+def test_a_placeholder_picture_is_no_picture_of_the_night() -> None:
+    """GWTL #54776 (A3102, L11812): the plain stand-in picture is not passed on - the dream shows
+    the thing itself (its symbol), never a coloured square."""
+    image: dict[str, object] = {**cast(dict[str, object], PICTURE["image"]), "placeholder": True}
+    planner = Planner(
+        100,
+        {"image": KindPlan("night", None), "dream": KindPlan("night", None)},
+        lambda: None,
+        lambda: "standard",
+    )
+
+    async def handler(job: GenerationJob) -> JobOutcome:
+        return JobOutcome({"image": image}, "mock", "mock", None, 0, 1)
+
+    runner = JobRunner({"image": handler}, 8, gate=planner)
+
+    async def scenario() -> None:
+        runner.submit(IMAGE)
+        planner.start_night()
+        runner.start_night(True)
+        runner.reschedule()
+        await asyncio.sleep(0.05)
+
+    asyncio.run(scenario())
+    done = [i for i in runner.night_items(0) if i["state"] == "done"]
+    assert done and done[-1]["image"] is None
+    assert done[-1]["object_type"] == "rt_vessel_clay"  # the symbol still shows

@@ -2248,11 +2248,11 @@
     },
     {
       "key": "vocab.object.flint",
-      "text": "Feuerstein"
+      "text": "Grauer Knollenstein"
     },
     {
       "key": "vocab.object.pyrite",
-      "text": "Pyrit"
+      "text": "Goldglanzstein"
     },
     {
       "key": "vocab.object.dry_wood",
@@ -2336,11 +2336,11 @@
     },
     {
       "key": "vocab.object.nettle",
-      "text": "Brennnessel"
+      "text": "Zackenkraut"
     },
     {
       "key": "vocab.object.healing_herb",
-      "text": "Heilkraut"
+      "text": "Duftkraut"
     },
     {
       "key": "vocab.object.brown_mushroom",
@@ -2432,7 +2432,7 @@
     },
     {
       "key": "vocab.object.wild_grain",
-      "text": "Wildgetreide"
+      "text": "Ährengras"
     },
     {
       "key": "msg.hint.knock",
@@ -4584,7 +4584,7 @@
     },
     {
       "key": "ui.night.progress",
-      "text": "{done} Gedanken geordnet, {open} noch offen"
+      "text": "Gedanken geordnet: {done} · offen: {open}"
     },
     {
       "key": "ui.night.progress_unknown",
@@ -5336,7 +5336,7 @@
     },
     {
       "key": "vocab.object.waterhole",
-      "text": "Brunnen"
+      "text": "Wasserloch"
     },
     {
       "key": "vocab.object.earth",
@@ -5348,7 +5348,7 @@
     },
     {
       "key": "vocab.object.ore_chunk",
-      "text": "Erzbrocken"
+      "text": "Glitzerstein"
     },
     {
       "key": "vocab.activity_field.everyday",

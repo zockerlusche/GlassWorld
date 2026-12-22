@@ -19,7 +19,8 @@ from pathlib import Path
 from typing import Any, cast
 
 from glassworld_ai.texts import NounList, TextCatalog
-from glassworld_ai.words import own_names, plain_id
+from glassworld_ai.words import names_things, own_names, plain_id
+from glassworld_ai.words import renamed as as_renamed
 from glassworld_contracts.models.conversation_request_schema import ConversationRequest
 
 # Vocabulary kinds whose display texts are general words of the world (not things to invent).
@@ -167,7 +168,16 @@ def variant_roots(settings: dict[str, Any]) -> bool:
     return table.get("variant_roots") is True
 
 
-def memory_words(settings: dict[str, Any], memory: object) -> set[str]:
+def renamed_texts(settings: dict[str, Any]) -> bool:
+    """A3215 (GWTL #54589): the word check reads old texts with the display names of renamed
+    kinds when the prompt does (thing_words = "names") - else 'flint' from an old life story
+    would pass in a thought the prompt never showed it in."""
+    return names_things(settings)
+
+
+def memory_words(
+    settings: dict[str, Any], memory: object, texts: TextCatalog | None = None
+) -> set[str]:
     """A3139 (GWTL #52448): the stems of the inhabitant's own memory text for a prompt with
     grounding.memory_words - a name learned before the recent days stands only there, and whom
     it knows it may name. Empty for every other version."""
@@ -175,6 +185,8 @@ def memory_words(settings: dict[str, Any], memory: object) -> set[str]:
     table = cast(dict[str, Any], raw) if isinstance(raw, dict) else {}
     if table.get("memory_words") is not True or not isinstance(memory, str):
         return set()
+    if renamed_texts(settings):
+        memory = as_renamed(memory, texts)  # A3215: as the prompt shows it
     return {stem(w) for w in _WORD.findall(memory)}
 
 
@@ -289,6 +301,7 @@ def _known(
 
 
 _NAME_KEYS = frozenset({"name", "called", "own_name", "text", "summary", "label", "known_name"})
+_TEXT_KEYS = frozenset({"text", "summary"})  # A3215: written texts, not names someone gave
 
 
 def world_things(texts: TextCatalog | None, locale: str) -> set[str]:
@@ -314,6 +327,7 @@ def request_words(
     general: Iterable[str],
     aliases: dict[str, tuple[str, ...]] | None = None,
     roots: bool = False,
+    renamed: bool = False,
 ) -> set[str]:
     """Stems of everything a decision request lets the inhabitant name (TL #22567, W1937): every
     kind of thing the request mentions (seen, known, an option's target or topic, a building) by
@@ -321,7 +335,9 @@ def request_words(
     itself), the words of its memory, the world's general words (needs, moods, weather ...) and
     the prompt's general words. Walks the request as JSON, so a new field is covered too.
     `roots` (A3139, L10995): a changed thing's variant type ('flax_v85eec4a9eac3', dried flax)
-    is named by the kind it came from - see variant_roots."""
+    is named by the kind it came from - see variant_roots. `renamed` (A3215, GWTL #54589): a text
+    written before the rename (a life story, a thought) gives the display names of renamed kinds,
+    not their earlier names - as the prompt shows it (see renamed_texts)."""
     words: set[str] = set()
 
     def add(text: str) -> None:
@@ -347,7 +363,8 @@ def request_words(
                 for other in (aliases or {}).get(node, ()):
                     add(other)  # A3140: another word for it ('Quelle' for spring water)
             elif key in _NAME_KEYS:
-                add(node)
+                # A3215: an inhabitant's text as the prompt shows it - never a given name
+                add(as_renamed(node, texts) if renamed and key in _TEXT_KEYS else node)
             if key == "property":
                 for other in (aliases or {}).get(f"property.{node}", ()):
                     add(other)  # A3139: a known property's category word ('Gefäß', container)

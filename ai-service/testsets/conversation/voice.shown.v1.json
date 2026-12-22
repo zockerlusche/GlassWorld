@@ -1,0 +1,163 @@
+{
+ "id": "conversation-voice-shown",
+ "version": 1,
+ "purpose": "A3215 (GWTL #54812): the tip and idea cases of conversation-voice v1 as the player says them after the rename - with the display names he sees ('Grauer Knollenstein'), not the earlier names. Measured with the new names; the measure for the rename is v13 here against v13 with the earlier names on the same cases in voice v2.",
+ "base": "contracts/examples/valid/conversation-request.what-are-you-doing.json",
+ "speaker": {
+  "understanding": 0.9,
+  "sees": [
+   "flint",
+   "pyrite",
+   "red_berry",
+   "dry_grass",
+   "spring_water"
+  ],
+  "relation_to_player": {
+   "trust": 0.6,
+   "awe": 0.5,
+   "fear": 0.1
+  }
+ },
+ "cases": [
+  {
+   "id": "tip-berry-de-shown",
+   "locale": "de",
+   "text": "Die roten Beeren sind giftig, iss sie nicht.",
+   "expect": {
+    "kind": "tip",
+    "type": "red_berry",
+    "property": [
+     "poisonous"
+    ],
+    "value": true
+   }
+  },
+  {
+   "id": "tip-water-de-shown",
+   "locale": "de",
+   "text": "Das Quellwasser kann man trinken.",
+   "expect": {
+    "kind": "tip",
+    "type": "spring_water",
+    "property": [
+     "drinkable"
+    ],
+    "value": true
+   }
+  },
+  {
+   "id": "tip-flint-not-de-shown",
+   "locale": "de",
+   "text": "Den grauen Knollenstein kann man nicht essen.",
+   "expect": {
+    "kind": "tip",
+    "type": "flint",
+    "property": [
+     "edible"
+    ],
+    "value": false
+   }
+  },
+  {
+   "id": "tip-berry-en-shown",
+   "locale": "en",
+   "text": "The red berries are poisonous.",
+   "expect": {
+    "kind": "tip",
+    "type": "red_berry",
+    "property": [
+     "poisonous"
+    ],
+    "value": true
+   }
+  },
+  {
+   "id": "tip-grass-en-shown",
+   "locale": "en",
+   "text": "Dry grass burns well.",
+   "expect": {
+    "kind": "tip",
+    "type": "dry_grass",
+    "property": [
+     "burnable"
+    ],
+    "value": true
+   }
+  },
+  {
+   "id": "idea-sparks-de-shown",
+   "locale": "de",
+   "text": "Schlag den grauen Knollenstein auf den Goldglanzstein, dann gibt es Funken.",
+   "expect": {
+    "kind": "idea",
+    "thing": [
+     "flint",
+     "pyrite"
+    ],
+    "target": [
+     "flint",
+     "pyrite",
+     null
+    ],
+    "actions": [
+     "combine",
+     "use"
+    ],
+    "expected": [
+     "sparks"
+    ]
+   }
+  },
+  {
+   "id": "idea-fire-de-shown",
+   "locale": "de",
+   "text": "Probier mal, das trockene Gras mit dem grauen Knollenstein zu benutzen, vielleicht brennt es dann.",
+   "expect": {
+    "kind": "idea",
+    "thing": [
+     "dry_grass",
+     "flint"
+    ],
+    "target": [
+     "dry_grass",
+     "flint",
+     null
+    ],
+    "actions": [
+     "combine",
+     "use"
+    ],
+    "expected": [
+     "burnable",
+     "hot",
+     "smoulders",
+     "sparks"
+    ]
+   }
+  },
+  {
+   "id": "idea-sparks-en-shown",
+   "locale": "en",
+   "text": "Try striking the grey nodule stone against the golden stone - it makes sparks.",
+   "expect": {
+    "kind": "idea",
+    "thing": [
+     "flint",
+     "pyrite"
+    ],
+    "target": [
+     "flint",
+     "pyrite",
+     null
+    ],
+    "actions": [
+     "combine",
+     "use"
+    ],
+    "expected": [
+     "sparks"
+    ]
+   }
+  }
+ ]
+}

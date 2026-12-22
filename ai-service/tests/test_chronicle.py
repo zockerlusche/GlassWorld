@@ -72,7 +72,7 @@ def test_a_calm_narrative_with_the_given_names_passes() -> None:
     ("narrative", "problem"),
     [
         (
-            "Joro und Rena trafen sich am Ufer und sammelten Pyrit.",
+            "Joro und Rena trafen sich am Ufer und sammelten Goldglanzstein.",
             "not given",
         ),  # a thing not given
         ("Joro traf inh-000002 am Morgen.", "raw id"),

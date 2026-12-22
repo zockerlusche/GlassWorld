@@ -26,8 +26,12 @@ def test_every_kind_of_the_catalog_is_named_in_each_language() -> None:
             assert type_id not in name or WORDS.things[locale][type_id] == type_id, (type_id, name)
 
 
-def test_flint_is_feuerstein_in_german() -> None:
-    assert WORDS.names("flint") == {"de": "Ding aus Feuerstein", "en": "Thing of Flint"}
+def test_flint_is_named_by_its_display_name() -> None:
+    # A3215: the display name tells nothing about what flint can do (was "Feuerstein").
+    assert WORDS.names("flint") == {
+        "de": "Ding aus Grauer Knollenstein",
+        "en": "Thing of Grey nodule stone",
+    }
 
 
 def test_an_invented_material_keeps_its_own_label() -> None:

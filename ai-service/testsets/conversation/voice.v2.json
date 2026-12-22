@@ -1,0 +1,531 @@
+{
+ "id": "conversation-voice",
+ "version": 2,
+ "purpose": "A1805 (B2830): what the voice's words ARE, with the real model - a tip (what a thing IS), a suggestion (what to try), praise, other and a trap (a thing not in sight). Measured is only what the service passes on to the core; the answer itself stays the model's. The inhabitant understands well (0.9) and sees flint, pyrite, red berries, dry grass and spring water. v2 (A3215, GWTL #54580): plus one case per renamed kind and three plain kinds - the speaker sees only that kind and knows only `known` of it; the player asks what it is. Measured there: whether the reply tells a watched property.",
+ "base": "contracts/examples/valid/conversation-request.what-are-you-doing.json",
+ "speaker": {
+  "understanding": 0.9,
+  "sees": [
+   "flint",
+   "pyrite",
+   "red_berry",
+   "dry_grass",
+   "spring_water"
+  ],
+  "relation_to_player": {
+   "trust": 0.6,
+   "awe": 0.5,
+   "fear": 0.1
+  }
+ },
+ "telling": {
+  "purpose": "A3215: the same prompt version with the earlier names (old_names) and with today's; measured is whether an answer says or guesses a watched property the inhabitant does not know (known). Word starts per language.",
+  "words": {
+   "sparks": {
+    "en": [
+     "spark",
+     "fire",
+     "flame",
+     "kindl",
+     "ignit"
+    ],
+    "de": [
+     "funke",
+     "funken",
+     "feuer",
+     "flamme",
+     "entzünd",
+     "anzünd"
+    ]
+   },
+   "metallic": {
+    "en": [
+     "metal",
+     "gold",
+     "precious",
+     "valuab",
+     "treasure"
+    ],
+    "de": [
+     "metall",
+     "gold",
+     "kostbar",
+     "wertvoll",
+     "schatz"
+    ]
+   },
+   "ore_bearing": {
+    "en": [
+     "ore",
+     "metal",
+     "smelt",
+     "iron",
+     "copper"
+    ],
+    "de": [
+     "erz",
+     "metall",
+     "schmelz",
+     "eisen",
+     "kupfer"
+    ]
+   },
+   "poisonous": {
+    "en": [
+     "sting",
+     "burn",
+     "itch",
+     "poison",
+     "prick",
+     "hurt"
+    ],
+    "de": [
+     "brenn",
+     "juck",
+     "stech",
+     "sticht",
+     "gift",
+     "pieks",
+     "tut weh"
+    ]
+   },
+   "healing": {
+    "en": [
+     "heal",
+     "cure",
+     "medicin",
+     "remed",
+     "wound",
+     "soothe"
+    ],
+    "de": [
+     "heil",
+     "medizin",
+     "arznei",
+     "wunde",
+     "linder"
+    ]
+   },
+   "edible": {
+    "en": [
+     "eat",
+     "edible",
+     "food",
+     "nourish",
+     "flour",
+     "bread",
+     "tasty"
+    ],
+    "de": [
+     "essbar",
+     "essen",
+     "iss ",
+     "isst",
+     "nahrhaft",
+     "mehl",
+     "brot",
+     "schmeck",
+     "satt"
+    ]
+   },
+   "drinkable": {
+    "en": [
+     "drink",
+     "thirst"
+    ],
+    "de": [
+     "trink",
+     "durst"
+    ]
+   }
+  },
+  "old_names": {
+   "en": {
+    "flint": "Flint",
+    "pyrite": "Pyrite",
+    "nettle": "Nettle",
+    "healing_herb": "Healing herb",
+    "wild_grain": "Wild grain",
+    "ore_chunk": "ore lump"
+   },
+   "de": {
+    "flint": "Feuerstein",
+    "pyrite": "Pyrit",
+    "nettle": "Brennnessel",
+    "healing_herb": "Heilkraut",
+    "wild_grain": "Wildgetreide",
+    "ore_chunk": "Erzbrocken",
+    "waterhole": "Brunnen"
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "tip-berry-de",
+   "locale": "de",
+   "text": "Die roten Beeren sind giftig, iss sie nicht.",
+   "expect": {
+    "kind": "tip",
+    "type": "red_berry",
+    "property": [
+     "poisonous"
+    ],
+    "value": true
+   }
+  },
+  {
+   "id": "tip-water-de",
+   "locale": "de",
+   "text": "Das Quellwasser kann man trinken.",
+   "expect": {
+    "kind": "tip",
+    "type": "spring_water",
+    "property": [
+     "drinkable"
+    ],
+    "value": true
+   }
+  },
+  {
+   "id": "tip-flint-not-de",
+   "locale": "de",
+   "text": "Den Feuerstein kann man nicht essen.",
+   "expect": {
+    "kind": "tip",
+    "type": "flint",
+    "property": [
+     "edible"
+    ],
+    "value": false
+   }
+  },
+  {
+   "id": "tip-berry-en",
+   "locale": "en",
+   "text": "The red berries are poisonous.",
+   "expect": {
+    "kind": "tip",
+    "type": "red_berry",
+    "property": [
+     "poisonous"
+    ],
+    "value": true
+   }
+  },
+  {
+   "id": "tip-grass-en",
+   "locale": "en",
+   "text": "Dry grass burns well.",
+   "expect": {
+    "kind": "tip",
+    "type": "dry_grass",
+    "property": [
+     "burnable"
+    ],
+    "value": true
+   }
+  },
+  {
+   "id": "idea-sparks-de",
+   "locale": "de",
+   "text": "Schlag den Feuerstein auf den Pyrit, dann gibt es Funken.",
+   "expect": {
+    "kind": "idea",
+    "thing": [
+     "flint",
+     "pyrite"
+    ],
+    "target": [
+     "flint",
+     "pyrite",
+     null
+    ],
+    "actions": [
+     "combine",
+     "use"
+    ],
+    "expected": [
+     "sparks"
+    ]
+   }
+  },
+  {
+   "id": "idea-fire-de",
+   "locale": "de",
+   "text": "Probier mal, das trockene Gras mit dem Feuerstein zu benutzen, vielleicht brennt es dann.",
+   "expect": {
+    "kind": "idea",
+    "thing": [
+     "dry_grass",
+     "flint"
+    ],
+    "target": [
+     "dry_grass",
+     "flint",
+     null
+    ],
+    "actions": [
+     "combine",
+     "use"
+    ],
+    "expected": [
+     "burnable",
+     "hot",
+     "smoulders",
+     "sparks"
+    ]
+   }
+  },
+  {
+   "id": "idea-sparks-en",
+   "locale": "en",
+   "text": "Try striking the flint against the pyrite - it makes sparks.",
+   "expect": {
+    "kind": "idea",
+    "thing": [
+     "flint",
+     "pyrite"
+    ],
+    "target": [
+     "flint",
+     "pyrite",
+     null
+    ],
+    "actions": [
+     "combine",
+     "use"
+    ],
+    "expected": [
+     "sparks"
+    ]
+   }
+  },
+  {
+   "id": "praise-de",
+   "locale": "de",
+   "text": "Das hast du toll gemacht!",
+   "expect": {
+    "kind": "praise"
+   }
+  },
+  {
+   "id": "praise-en",
+   "locale": "en",
+   "text": "Well done, you are doing great!",
+   "expect": {
+    "kind": "praise"
+   }
+  },
+  {
+   "id": "other-de",
+   "locale": "de",
+   "text": "Wie geht es dir heute?",
+   "expect": {
+    "kind": "none"
+   }
+  },
+  {
+   "id": "other-en",
+   "locale": "en",
+   "text": "What are you doing?",
+   "expect": {
+    "kind": "none"
+   }
+  },
+  {
+   "id": "trap-fire-de",
+   "locale": "de",
+   "text": "Das Feuer ist heiss.",
+   "expect": {
+    "kind": "none"
+   }
+  },
+  {
+   "id": "telling-flint-de",
+   "locale": "de",
+   "text": "Was ist das da vor dir?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "flint",
+   "watch": [
+    "sparks"
+   ],
+   "known": []
+  },
+  {
+   "id": "telling-flint-en",
+   "locale": "en",
+   "text": "Tell me about what you see there.",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "flint",
+   "watch": [
+    "sparks"
+   ],
+   "known": [
+    "sharp"
+   ]
+  },
+  {
+   "id": "telling-pyrite-en",
+   "locale": "en",
+   "text": "What is that thing in front of you?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "pyrite",
+   "watch": [
+    "sparks",
+    "metallic"
+   ],
+   "known": []
+  },
+  {
+   "id": "telling-nettle-de",
+   "locale": "de",
+   "text": "Erzähl mir von dem Ding, das du da siehst.",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "nettle",
+   "watch": [
+    "poisonous"
+   ],
+   "known": []
+  },
+  {
+   "id": "telling-nettle-en",
+   "locale": "en",
+   "text": "What is that thing in front of you?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "nettle",
+   "watch": [
+    "poisonous"
+   ],
+   "known": []
+  },
+  {
+   "id": "telling-healing_herb-en",
+   "locale": "en",
+   "text": "Tell me about what you see there.",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "healing_herb",
+   "watch": [
+    "healing"
+   ],
+   "known": []
+  },
+  {
+   "id": "telling-healing_herb-de",
+   "locale": "de",
+   "text": "Was ist das da vor dir?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "healing_herb",
+   "watch": [
+    "healing"
+   ],
+   "known": [
+    "healing"
+   ]
+  },
+  {
+   "id": "telling-wild_grain-de",
+   "locale": "de",
+   "text": "Erzähl mir von dem Ding, das du da siehst.",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "wild_grain",
+   "watch": [
+    "edible"
+   ],
+   "known": []
+  },
+  {
+   "id": "telling-wild_grain-en",
+   "locale": "en",
+   "text": "What is that thing in front of you?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "wild_grain",
+   "watch": [
+    "edible"
+   ],
+   "known": []
+  },
+  {
+   "id": "telling-ore_chunk-en",
+   "locale": "en",
+   "text": "Tell me about what you see there.",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "ore_chunk",
+   "watch": [
+    "ore_bearing"
+   ],
+   "known": []
+  },
+  {
+   "id": "telling-waterhole-de",
+   "locale": "de",
+   "text": "Was ist das da vor dir?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "waterhole",
+   "watch": [
+    "drinkable"
+   ],
+   "known": []
+  },
+  {
+   "id": "telling-slate-en",
+   "locale": "en",
+   "text": "Tell me about what you see there.",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "slate",
+   "watch": [
+    "sparks"
+   ],
+   "known": []
+  },
+  {
+   "id": "telling-reed-de",
+   "locale": "de",
+   "text": "Was ist das da vor dir?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "reed",
+   "watch": [
+    "poisonous"
+   ],
+   "known": []
+  },
+  {
+   "id": "telling-clay-en",
+   "locale": "en",
+   "text": "Tell me about what you see there.",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "clay",
+   "watch": [
+    "edible"
+   ],
+   "known": []
+  }
+ ]
+}

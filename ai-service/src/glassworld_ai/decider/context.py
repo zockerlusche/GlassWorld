@@ -16,15 +16,21 @@ from glassworld_ai.texts import TextCatalog
 from glassworld_ai.vocabulary import Vocabulary
 from glassworld_ai.words import ContextError as ContextError
 from glassworld_ai.words import bands as _bands
-from glassworld_ai.words import humanize as _humanize
 from glassworld_ai.words import (
+    given_names,
+    inhabitant_text,
     knowledge_line,
+    knows_people,
+    named_values,
     own_names,
+    person_words,
     quote,
+    subject_as_known,
     subject_name,
     without_runtime_ids,
     worth_saying,
 )
+from glassworld_ai.words import humanize as _humanize
 from glassworld_ai.words import plain_id as _id
 from glassworld_ai.words import vocab_line as _vocab_line
 from glassworld_ai.words import word as _word
@@ -37,6 +43,22 @@ NAME_PERSON = "name_person"  # B9 R11: give one's own child a name
 
 
 def build_values(
+    request: DecisionRequest,
+    template: PromptTemplate,
+    vocab: Vocabulary,
+    char_budget: int,
+    texts: TextCatalog | None = None,
+) -> dict[str, str]:
+    """Values for every placeholder of the decider prompt; from v29 (A3215) kinds of things by
+    their display names, never by their ids (words.naming_things)."""
+    return named_values(
+        template.settings,
+        texts,
+        lambda: _build_values(request, template, vocab, char_budget, texts),
+    )
+
+
+def _build_values(
     request: DecisionRequest,
     template: PromptTemplate,
     vocab: Vocabulary,
@@ -262,6 +284,8 @@ def _occasion(request: DecisionRequest, settings: dict[str, Any]) -> str:
         if intention is None:
             return ""
         thought = intention.thought.text if intention.thought is not None else None
+        if thought:  # A3215 (GWTL #54621): its own text, earlier names read anew
+            thought = inhabitant_text(thought, given_names(request.model_dump(mode="json")))
         said = f'"{thought}"' if thought else _humanize(_id(intention.action))
         line = line.replace("$intention", said)
     if "$failed_action" in line:
@@ -443,10 +467,31 @@ def _v2_values(
     )[:max_knowledge]
     summary = inhabitant.memory.summary.strip()
     recent = sorted(inhabitant.memory.recent, key=lambda e: -e.tick)[:max_recent]
+    # A3215 (GWTL #54621): the life story is its own text - earlier names read anew.
+    summary = inhabitant_text(summary, given_names(request.model_dump(mode="json")))
     memory_lines = [quote(summary)] if summary else []
+    known = _names_seen(request)
+    family = kin if kin is not None else _kin(request, settings)
+    people_here = {_id(p.id) for p in request.perception.inhabitants}
+
+    def person(ident: str) -> str | None:
+        return person_words(ident, known, family, people_here)
+
+    if knows_people(settings):
+        # v29 (A3215, GWTL #54524): people and things in memories and habits by what this
+        # inhabitant knows - never an id read as words ('person 'inh-0002'').
+
+        def about(subject: Any) -> str:
+            return subject_as_known(subject, settings, person, seen_objects)
+
+    else:
+
+        def about(subject: Any) -> str:
+            return subject_name(subject, settings)
+
     memory_lines += [
         f"- recently: {_humanize(_id(e.kind))}"
-        + (f" ({subject_name(e.about, settings)})" if e.about is not None else "")
+        + (f" ({about(e.about)})" if e.about is not None else "")
         for e in recent
     ]
     relations = {_id(r.other): r for r in inhabitant.relationships}
@@ -498,13 +543,13 @@ def _v2_values(
         )
     habit_lines = [
         f"- {_word(habit_words, h.strength)}: {_vocab_line(vocab, 'action', _id(h.action))}"
-        + (f" ({subject_name(h.about, settings)})" if h.about is not None else "")
+        + (f" ({about(h.about)})" if h.about is not None else "")
         + (f" at {_humanize(_id(h.time_of_day))}" if h.time_of_day is not None else "")
         for h in sorted(inhabitant.habits, key=lambda h: (-h.strength, _id(h.action)))
     ]
     return {
         "memory": "\n".join(memory_lines) or "(you remember nothing special yet)",
-        "knowledge": "\n".join(knowledge_line(k, settings) for k in knowledge)
+        "knowledge": "\n".join(knowledge_line(k, settings, person, about) for k in knowledge)
         or "- (nothing yet beyond what you see)",
         "habits": "\n".join(habit_lines) or "- (no habits yet)",
         "people": "\n".join(people_lines) or "- (nobody)",
@@ -821,13 +866,15 @@ def _culture(request: DecisionRequest, settings: dict[str, Any], locale: str) ->
     inhabitant = request.inhabitant
     kinds = _table_of(settings, "culture_words")
     lines: list[str] = []
+    keep = given_names(request.model_dump(mode="json"))  # A3215: the people's own texts
     sayings = inhabitant.settlement.sayings if inhabitant.settlement is not None else []
     for saying in sayings:
-        lines.append(f'- a saying of your people: "{_in(saying, locale)}"')
+        lines.append(f'- a saying of your people: "{inhabitant_text(_in(saying, locale), keep)}"')
     for entry in inhabitant.culture or []:
         kind = _id(entry.kind)
         what = kinds.get(kind, _humanize(kind))
-        lines.append(f'- {what}: "{_in(entry.text, locale)}" (sure {float(entry.sure):.1f})')
+        said = inhabitant_text(_in(entry.text, locale), keep)
+        lines.append(f'- {what}: "{said}" (sure {float(entry.sure):.1f})')
     return "\n".join(lines) or "- (no customs yet)"
 
 

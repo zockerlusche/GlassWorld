@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from typing import Any, cast
 
 from jsonschema import Draft202012Validator
@@ -35,6 +35,7 @@ from glassworld_ai.grounding import (
     heard_words,
     judged_things,
     noun_list,
+    renamed_texts,
     request_words,
     thing_aliases,
     unknown_nouns,
@@ -55,7 +56,17 @@ from glassworld_ai.queue import ModelQueue
 from glassworld_ai.review import made_up_name, not_plain
 from glassworld_ai.safety import TextGuard
 from glassworld_ai.texts import TextCatalog
-from glassworld_ai.words import ContextError, humanize, plain_id, quote, worth_saying
+from glassworld_ai.words import (
+    ContextError,
+    given_names,
+    humanize,
+    inhabitant_text,
+    named_values,
+    names_things,
+    plain_id,
+    quote,
+    worth_saying,
+)
 from glassworld_contracts import GenerationJob
 from glassworld_contracts.models.job_status_schema import Act
 
@@ -97,6 +108,29 @@ def minors(job: GenerationJob, settings: dict[str, Any]) -> bool:
     )
 
 
+def _you(settings: dict[str, Any], locale: str) -> str | None:
+    """v9 (A3215, GWTL #54595): how one says "you" to the other in the talk's language
+    ([settings.you_word]); None for versions before (they say "du" in every language)."""
+    if "you_word" not in settings:
+        return None
+    word = cast(dict[str, str], _table(settings, "you_word")).get(locale)
+    if word is None:
+        raise ContextError(f"no you_word for {locale}")
+    return str(word)
+
+
+def own_name_as_address(text: str, own: str, greetings: Iterable[str]) -> bool:
+    """v9 (A3215, GWTL #54595 (3)): the speaker calls the other by its OWN name - after a
+    greeting ('Hallo Joro'), at the start before a comma or mark ('Joro, ...'), or at the end
+    after a comma (', Joro!'). Saying it about itself ('Ich bin Joro') is no address."""
+    name = re.escape(own)
+    greet = "|".join(re.escape(g) for g in sorted(greetings, key=len, reverse=True))
+    patterns = [rf"^\W*{name}\s*[,!?]", rf",\s*{name}\s*[.!?]*\s*$"]
+    if greet:
+        patterns.append(rf"(?<!\w)(?:{greet})\W{{1,3}}{name}(?!\w)")
+    return any(re.search(p, text.strip(), re.IGNORECASE) for p in patterns)
+
+
 def _own_name(speaker: Any) -> str | None:
     own = getattr(speaker.inhabitant, "name", None)
     return own.strip() if isinstance(own, str) and own.strip() else None
@@ -121,6 +155,29 @@ def _speaker_job(job: GenerationJob, index: int) -> dict[str, Any]:
     return data
 
 
+def _recent_lines(
+    recent: Any, other_id: str, other: str | None, settings: dict[str, Any]
+) -> list[str]:
+    """v9 (A3215): the newest events, newest first - what happened and whom or what it was
+    about: the other speaker by the name this one calls it, someone else as 'someone', a kind
+    of thing by its display name (naming_things), a single thing as 'a thing'. Never an id."""
+    events = sorted(recent or [], key=lambda e: -int(e.tick))[: int(settings.get("max_recent", 4))]
+    lines: list[str] = []
+    for event in events:
+        about = getattr(event, "about", None)
+        said = ""
+        if about is not None:
+            kind, ident = plain_id(about.kind), plain_id(about.id)
+            if kind == "inhabitant":
+                said = f" ({other or 'the other'})" if ident == other_id else " (someone)"
+            elif kind == "type":
+                said = f" ({humanize(ident)})"
+            elif kind == "object":
+                said = " (a thing)"
+        lines.append(f"- recently: {humanize(plain_id(event.kind))}{said}")
+    return lines
+
+
 def _speaker_block(
     speaker: Any,
     key: str,
@@ -138,9 +195,14 @@ def _speaker_block(
     if stage is not None:
         lines.append(f"- life phase: {humanize(plain_id(stage))}")
     other = _name_of(speaker.calls_other, locale)
-    lines.append(
-        f'- calls the other: "{other}"' if other else "- has no name for the other: says du"
-    )
+    you = _you(settings, locale)
+    if other:
+        lines.append(f'- calls the other: "{other}"')
+    elif you is not None:
+        # v9 (A3215, GWTL #54595 (3)): in the talk's language, and its own name is not the other's.
+        lines.append(f'- has no name for the other (its own name is not one): says "{you}"')
+    else:
+        lines.append("- has no name for the other: says du")
     styles = _table(settings, "trait_styles")
     tone = []
     for trait in who.traits:
@@ -166,12 +228,20 @@ def _speaker_block(
         )
     thought = getattr(speaker, "last_thought", None)
     if thought is not None and getattr(thought, "text", None):
-        lines.append(f"- just thought: {quote(str(thought.text))}")
+        keep = given_names(job.model_dump(mode="json"))  # A3215: its own text, read anew
+        lines.append(f"- just thought: {quote(inhabitant_text(str(thought.text), keep))}")
     # GWTL #54502: the memory is an object (summary + recent events); str() of it gave the model
     # a Python repr with ids and ticks in every talk. Only its summary; none, no line.
     memory = str(getattr(getattr(who, "memory", None), "summary", None) or "").strip()
     if memory:
+        memory = inhabitant_text(memory, given_names(job.model_dump(mode="json")))  # A3215
         lines.append(f"- remembers: {quote(memory[:400])}")
+    if names_things(settings):
+        # v9 (A3215, GWTL #54520): the latest events in words, as the decider says them - the
+        # summary is empty until the first night; people by the name used, things by their names.
+        lines += _recent_lines(
+            getattr(getattr(who, "memory", None), "recent", None), other_id, other, settings
+        )
     beliefs: dict[str, list[str]] = {}
     for entry in worth_saying(who.knowledge, quiet):  # A3149
         if plain_id(entry.subject.kind) != "type":
@@ -192,6 +262,21 @@ def build_values(
     texts: TextCatalog | None = None,
     quiet: Collection[str] = (),
 ) -> dict[str, str]:
+    """A3215 (GWTL #54270): with thing_words = "names" (new versions only) kinds of things
+    by their display names, never by their ids (words.naming_things)."""
+    return named_values(
+        template.settings,
+        texts,
+        lambda: _build_values(job=job, template=template, texts=texts, quiet=quiet),
+    )
+
+
+def _build_values(
+    job: GenerationJob,
+    template: PromptTemplate,
+    texts: TextCatalog | None = None,
+    quiet: Collection[str] = (),
+) -> dict[str, str]:
     """`quiet` (A3149): the properties whose negative belief no speaker's knowledge lists."""
     payload = dialogue_payload(job)
     settings = template.settings
@@ -205,7 +290,9 @@ def build_values(
         for n, (s, k) in enumerate(zip(payload.speakers, SPEAKER_KEYS, strict=True))
     ]
     minor_rule = str(settings.get("minor_rule", "")) if minors(job, settings) else ""
+    you = _you(settings, locale)
     return {
+        **({"you": you} if you is not None else {}),  # v9 (A3215): "du" / "you"
         "language": language,
         "max_turns": str(payload.max_turns),
         "max_words": str(payload.max_words),
@@ -280,6 +367,19 @@ class Turns:
         self._names = [speaker_names(job, i) for i in range(count)]
         # Every person's own name: a speaker who did not learn the other's may not say it.
         self._people = {n for n in (_own_name(sp) for sp in dialogue_payload(job).speakers) if n}
+        # v9 (A3215, GWTL #54595 (3)): its own name is no way to call the other.
+        self._own = [_own_name(sp) for sp in dialogue_payload(job).speakers]
+        address = _table(settings, "address") if "address" in settings else {}
+        self._greetings: list[str] | None = (
+            [
+                str(g)
+                for g in cast(dict[str, list[Any]], address.get("greetings", {})).get(
+                    self._locale, []
+                )
+            ]
+            if address.get("own_name") is False
+            else None
+        )
         self._minor = minors(job, settings)
         self._minor_stems = [
             str(w).lower()
@@ -299,6 +399,7 @@ class Turns:
                     general,
                     thing_aliases(settings, texts, self._locale),
                     variant_roots(settings),
+                    renamed_texts(settings),
                 )
                 | self._names[i]
                 for i in range(count)
@@ -320,6 +421,9 @@ class Turns:
             return "too many words"
         if (invented := made_up_name(text, self._names[speaker])) is not None:
             return f"made-up name ({invented})"
+        own = self._own[speaker]
+        if own and self._greetings is not None and own_name_as_address(text, own, self._greetings):
+            return f"a name it never learned ({own}, its own name)"  # v9 (A3215, #54595)
         words = set(re.findall(r"[^\W\d_]+", text))
         unlearned = sorted(n for n in self._people - self._names[speaker] if n in words)
         if unlearned:

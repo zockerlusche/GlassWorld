@@ -99,7 +99,7 @@ def test_the_question_lists_no_silent_negative() -> None:
     inhabitant = raw["payload"]["question"]["inhabitant"]
     inhabitant["knowledge"] = _with_negatives(inhabitant["knowledge"])
     template = _template("question/ask", "question")
-    values = question_values(GenerationJob.model_validate(raw), template, VOCAB, False)
+    values = question_values(GenerationJob.model_validate(raw), template, VOCAB, False, TEXTS)
     assert "not portion" not in values["knowledge"]
     assert "is not salty" in values["knowledge"]
 
@@ -109,7 +109,7 @@ def test_the_inventor_lists_no_silent_negative() -> None:
     inhabitant = raw["payload"]["invention"]["inhabitant"]
     inhabitant["knowledge"] = _with_negatives(inhabitant["knowledge"])
     template = _template("invention/invent", "invention")
-    values = inventor_values(GenerationJob.model_validate(raw), template, VOCAB, "")
+    values = inventor_values(GenerationJob.model_validate(raw), template, VOCAB, "", TEXTS)
     assert "not portion" not in values["knowledge"]
     assert "is not salty" in values["knowledge"]
 

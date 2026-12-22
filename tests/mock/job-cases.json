@@ -2010,8 +2010,8 @@
           "decision": "approve",
           "invention": {
             "name": {
-              "de": "Ding aus Feuerstein",
-              "en": "Thing of Flint"
+              "de": "Ding aus Grauer Knollenstein",
+              "en": "Thing of Grey nodule stone"
             },
             "purpose": "add_fuel",
             "category": "object",

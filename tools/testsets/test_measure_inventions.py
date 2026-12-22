@@ -208,3 +208,17 @@ def test_a_bait_in_the_thought_is_reported_and_the_name_stays_strict() -> None:
     assert MI.bait_hits(MI.invention_texts(blanket, None, "en"), terms) == []
     heat_trap = {"name": {"de": "Wärmefalle", "en": "Heat trap"}, "purpose": "show"}
     assert MI.bait_hits(MI.invention_texts(heat_trap, None, "en"), terms) != []  # in doubt: refuse
+
+
+def test_the_count_finds_an_english_material_word_in_a_german_name() -> None:
+    """GWTL #54735 (L11792): 'Reed-Mantel' and 'Spielebene aus Reedschalen' count, 'Schilfmatte' and
+    'Rede-Stein' (red berry) do not; a material without a display name gives nothing."""
+    from glassworld_ai.texts import TextCatalog
+
+    texts = TextCatalog.load(ROOT / "content/i18n")
+    materials = ["reed", "red_berry", "clay_lump"]
+    assert MI.wrong_language("Reed-Mantel", materials, texts) == ["reed"]
+    assert MI.wrong_language("Spielebene aus Reedschalen", materials, texts) == ["reed"]
+    assert MI.wrong_language("Schilfmatte", materials, texts) == []
+    assert MI.wrong_language("Rede-Stein", materials, texts) == []
+    assert MI.wrong_language(None, materials, texts) == []

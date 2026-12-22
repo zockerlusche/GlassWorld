@@ -24,6 +24,7 @@ from glassworld_ai.prompts import PromptTemplate
 from glassworld_ai.questions.context import build_values, question_payload
 from glassworld_ai.questions.output import ModelAnswer, ModelGuess, output_schema, parse_answer
 from glassworld_ai.queue import ModelQueue
+from glassworld_ai.texts import TextCatalog
 from glassworld_ai.vocabulary import Vocabulary
 from glassworld_ai.words import plain_id
 from glassworld_contracts import GenerationJob
@@ -79,7 +80,9 @@ class OllamaQuestions:
         settings: ModelCallSettings,
         log: CallLog,
         is_night: Callable[[], bool] = lambda: False,
+        texts: TextCatalog | None = None,
     ) -> None:
+        self._texts = texts  # A3215: display names of kinds of things
         self._client = client
         self._queue = queue
         self._is_night = is_night  # v5: the service's phase (B2652)
@@ -90,7 +93,7 @@ class OllamaQuestions:
 
     async def __call__(self, job: GenerationJob) -> JobOutcome:
         rendered = self._template.render(
-            build_values(job, self._template, self._vocab, self._is_night())
+            build_values(job, self._template, self._vocab, self._is_night(), self._texts)
         )
         schema = _schema(self._template, self._vocab, job)
         hidden = _hidden_ids(job)

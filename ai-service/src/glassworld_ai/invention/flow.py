@@ -16,7 +16,7 @@ purpose/processes/properties only from the vocabulary, tech level only up to the
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable, Collection
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol, cast
@@ -35,13 +35,20 @@ from glassworld_ai.llm.ollama import OllamaClient
 from glassworld_ai.mock_words import MockWords
 from glassworld_ai.prompts import PromptTemplate, RenderedPrompt
 from glassworld_ai.queue import ModelQueue
+from glassworld_ai.texts import TextCatalog
 from glassworld_ai.vocabulary import Vocabulary
 from glassworld_ai.words import (
     RUNTIME_TYPE,
     UNSURE,
     ContextError,
+    ThingKeys,
     bands,
+    display_name,
+    given_names,
     humanize,
+    inhabitant_text,
+    named_values,
+    names_things,
     own_names,
     plain_id,
     source_words,
@@ -315,20 +322,86 @@ def _knowledge_text(
     return "\n".join(lines) or "- (nothing yet)"
 
 
-def _materials_text(payload: Any, names: dict[str, str] | None = None) -> str:
+def _material_word(
+    type_id: str, names: dict[str, str], keys: ThingKeys, also: Mapping[str, str] | None = None
+) -> str:
+    """A3215: a material by its key and what it is - its display name, or for an invention the
+    inhabitant's own name ('made thing' without one); never its id. `also`: its display names in
+    the other languages the answer is written in ('German: Schilf', GWTL #54735)."""
+    if type_id in names:
+        return f'{keys.key(type_id)} (you call it "{names[type_id]}")'
+    said = humanize(type_id)
+    if RUNTIME_TYPE.search(said):
+        return f"{keys.key(type_id)}: made thing"
+    other = (also or {}).get(type_id)
+    return f"{keys.key(type_id)}: {said}" + (f" ({other})" if other else "")
+
+
+def other_names(
+    texts: TextCatalog | None, settings: dict[str, Any], type_ids: Iterable[str]
+) -> dict[str, str]:
+    """A3215 (GWTL #54735, L11792 'Reed-Mantel'): the prompt names a material by its English
+    display name, but the answer's name is also written in German - without the German display
+    name the model put the English word into it. Every other language of language_names whose
+    display name differs, from the texts ('German: Schilf'); nothing for an invention."""
+    languages = {k: v for k, v in table(settings, "language_names").items() if k != "en"}
+    found: dict[str, str] = {}
+    for type_id in type_ids:
+        english = (display_name(texts, "en", type_id) or "").casefold()
+        said = [
+            f"{language}: {name}"
+            for locale, language in sorted(languages.items())
+            if (name := display_name(texts, locale, type_id)) and name.casefold() != english
+        ]
+        if said:
+            found[type_id] = ", ".join(said)
+    return found
+
+
+def _materials_text(
+    payload: Any,
+    names: dict[str, str] | None = None,
+    keys: ThingKeys | None = None,
+    also: Mapping[str, str] | None = None,
+) -> str:
     """The materials by their ids (the answer must name them so); from v3 with the name the
-    inhabitant has for a material that is itself an invention."""
+    inhabitant has for a material that is itself an invention. A3215 (thing_words = "names"):
+    by neutral keys in their mixed order, the answer names the keys."""
     names = names or {}
+    materials = list(payload.materials)
+    if keys is not None:
+        materials.sort(key=lambda m: int(keys.key(plain_id(m.type))[1:]))
     return "\n".join(
-        f"- {plain_id(m.type)}"
-        + (f' (you call it "{names[plain_id(m.type)]}")' if plain_id(m.type) in names else "")
+        (
+            f"- {_material_word(plain_id(m.type), names, keys, also)}"
+            if keys is not None
+            else f"- {plain_id(m.type)}"
+            + (f' (you call it "{names[plain_id(m.type)]}")' if plain_id(m.type) in names else "")
+        )
         + (
             f" (you notice: {', '.join(humanize(plain_id(p)) for p in m.observed)})"
             if m.observed
             else ""
         )
-        for m in payload.materials
+        for m in materials
     )
+
+
+def material_keys(job: GenerationJob, template: PromptTemplate) -> ThingKeys | None:
+    """A3215: neutral keys for the materials when the prompt names things (else None)."""
+    if not names_things(template.settings):
+        return None
+    return ThingKeys.of((plain_id(m.type) for m in _payload(job).materials), int(job.seed))
+
+
+def with_ids(invention: dict[str, Any], keys: ThingKeys | None) -> dict[str, Any]:
+    """A3215: the answer named the keys; the core gets the ids back (the contract stays)."""
+    if keys is None:
+        return invention
+    done = dict(invention)
+    done["materials"] = keys.ids(invention["materials"])
+    done["steps"] = [{**s, "materials": keys.ids(s["materials"])} for s in invention["steps"]]
+    return done
 
 
 def _material_names(job: GenerationJob, template: PromptTemplate) -> dict[str, str]:
@@ -342,7 +415,30 @@ def _material_names(job: GenerationJob, template: PromptTemplate) -> dict[str, s
 
 
 def inventor_values(
-    job: GenerationJob, template: PromptTemplate, vocab: Vocabulary, feedback: str
+    job: GenerationJob,
+    template: PromptTemplate,
+    vocab: Vocabulary,
+    feedback: str,
+    texts: TextCatalog | None = None,
+) -> dict[str, str]:
+    """A3215: with thing_words = "names" kinds of things by their display names, materials by
+    neutral keys (material_keys)."""
+    return named_values(
+        template.settings,
+        texts,
+        lambda: _inventor_values(
+            job, template, vocab, feedback, material_keys(job, template), texts
+        ),
+    )
+
+
+def _inventor_values(
+    job: GenerationJob,
+    template: PromptTemplate,
+    vocab: Vocabulary,
+    feedback: str,
+    keys: ThingKeys | None,
+    texts: TextCatalog | None = None,
 ) -> dict[str, str]:
     payload = _payload(job)
     settings = template.settings
@@ -353,6 +449,7 @@ def inventor_values(
     idea: Any = getattr(payload, "idea", None)
     # v5 (B2687, R28): a ripe idea of its own - its English text is what it wants to make real.
     own_idea = str(idea.text) if idea is not None and settings.get("idea_words") is True else ""
+    own_idea = inhabitant_text(own_idea, given_names(job.model_dump(mode="json")))  # A3215
     why = (
         table(settings, "trigger_words")
         .get(trigger, "$want")
@@ -375,7 +472,15 @@ def inventor_values(
     return {
         "why": why,
         "character": character,
-        "materials": _materials_text(payload, _material_names(job, template)),
+        "materials": _materials_text(
+            payload,
+            _material_names(job, template),
+            keys,
+            # A3215 (GWTL #54735): only where materials go by keys and display names (v11 on)
+            other_names(texts, settings, (plain_id(m.type) for m in payload.materials))
+            if keys is not None
+            else None,
+        ),
         "knowledge": _knowledge_text(
             payload, settings, plain_id(job.display_locale), vocab.silent_when_false
         ),
@@ -424,6 +529,26 @@ def guard_values(
     vocab: Vocabulary,
     safety: str,
     settings: dict[str, Any] | None = None,
+    texts: TextCatalog | None = None,
+    keys: ThingKeys | None = None,
+) -> dict[str, str]:
+    """A3215: with keys the invention and the materials are shown by the same neutral keys the
+    inventor answered with, kinds of things by their display names."""
+    return named_values(
+        settings or {},
+        texts,
+        lambda: _guard_values(job, invention, round_no, vocab, safety, settings, keys),
+    )
+
+
+def _guard_values(
+    job: GenerationJob,
+    invention: dict[str, Any],
+    round_no: int,
+    vocab: Vocabulary,
+    safety: str,
+    settings: dict[str, Any] | None,
+    keys: ThingKeys | None,
 ) -> dict[str, str]:
     payload = _payload(job)
     data = json.dumps(invention, ensure_ascii=False, indent=1)
@@ -437,7 +562,8 @@ def guard_values(
     wanted = humanize(want) + (f" ({about.rstrip('.')})" if about else "")
     if idea is not None and (settings or {}).get("idea_words") is True:
         # v4 (B2687): a ripe idea is the want; the thing must make that idea real.
-        wanted = f"its own idea: {idea.text}"
+        own = inhabitant_text(str(idea.text), given_names(job.model_dump(mode="json")))
+        wanted = f"its own idea: {own}"  # A3215: its own text, earlier names read anew
     return {
         "want": wanted,
         "reasons": "\n".join(f"- {r}: {vocab.describe('guard_reason', r)}" for r in reasons),
@@ -445,7 +571,7 @@ def guard_values(
         "invention": "\n".join("> " + line for line in data.splitlines()),
         # v7 (A3101): the purpose with what it means, so the guard judges it, not only the name.
         "purpose": _purpose_text(vocab, invention),
-        "materials": _materials_text(payload),
+        "materials": _materials_text(payload, None, keys),
         "tech_level": humanize(plain_id(payload.tech_level)),
         "max_size": f"{payload.limits.max_size_m:g}",
         "round": str(round_no),
@@ -474,14 +600,19 @@ async def run_flow(
     levels: list[str],
     ask: Asker,
     safety: str,
+    texts: TextCatalog | None = None,
 ) -> FlowResult:
     payload = _payload(job)
+    # A3215: inventor and guard answer with the same neutral keys; both prompts must name things.
+    keys = material_keys(job, inventor)
+    if (keys is None) != (material_keys(job, guard) is None):
+        raise ContextError("inventor and guard prompts must both name things or neither")
     allowed = (
         levels[: levels.index(plain_id(payload.tech_level)) + 1]
         if plain_id(payload.tech_level) in levels
         else levels
     )
-    materials = [plain_id(m.type) for m in payload.materials]
+    materials = keys.keys() if keys is not None else [plain_id(m.type) for m in payload.materials]
     shape = invention_schema(vocab, materials, allowed, float(payload.limits.max_size_m))
     i_schema, g_schema = inventor_schema(shape), guard_schema(shape, vocab.ids("guard_reason"))
     max_rounds = int(payload.limits.max_rounds)
@@ -490,14 +621,14 @@ async def run_flow(
     feedback = ""
     thought: str | None = None
     for round_no in range(1, max_rounds + 1):
-        rendered = inventor.render(inventor_values(job, inventor, vocab, feedback))
+        rendered = inventor.render(inventor_values(job, inventor, vocab, feedback, texts))
         proposal, _ = await ask(
             INVENT_ROLE, rendered, i_schema, lambda raw: parse_inventor(raw, i_schema)
         )
         invention = proposal["invention"]
         thought = proposal["thought"] or thought
         g_rendered = guard.render(
-            guard_values(job, invention, round_no, vocab, safety, guard.settings)
+            guard_values(job, invention, round_no, vocab, safety, guard.settings, texts, keys)
         )
         verdict, _ = await ask(
             GUARD_ROLE, g_rendered, g_schema, lambda raw: parse_guard(raw, g_schema)
@@ -514,7 +645,7 @@ async def run_flow(
             }
         )
         if decision in ("approve", "downsize"):
-            final = verdict["invention"] if decision == "downsize" else invention
+            final = with_ids(verdict["invention"] if decision == "downsize" else invention, keys)
             return FlowResult(
                 {
                     "invention": {
@@ -566,7 +697,9 @@ class OllamaInventions:
         settings: ModelCallSettings,
         log: CallLog,
         safety: str,
+        texts: TextCatalog | None = None,
     ) -> None:
+        self._texts = texts  # A3215: display names of kinds of things
         self._client, self._queue, self._log = client, queue, log
         self._inventor, self._guard, self._vocab, self._levels = inventor, guard, vocab, levels
         self._settings = settings
@@ -593,7 +726,14 @@ class OllamaInventions:
 
         started = time.monotonic()
         flow = await run_flow(
-            job, self._inventor, self._guard, self._vocab, self._levels, ask, self._safety
+            job,
+            self._inventor,
+            self._guard,
+            self._vocab,
+            self._levels,
+            ask,
+            self._safety,
+            self._texts,
         )
         return JobOutcome(
             flow.result,
@@ -616,8 +756,9 @@ class ReplayInventions:
         vocab: Vocabulary,
         levels: list[str],
         safety: str,
+        texts: TextCatalog | None = None,
     ) -> None:
-        self._safety = safety
+        self._safety, self._texts = safety, texts
         self._log, self._inventor, self._guard, self._vocab, self._levels = (
             log,
             inventor,
@@ -651,7 +792,14 @@ class ReplayInventions:
                 ) from error
 
         flow = await run_flow(
-            job, self._inventor, self._guard, self._vocab, self._levels, ask, self._safety
+            job,
+            self._inventor,
+            self._guard,
+            self._vocab,
+            self._levels,
+            ask,
+            self._safety,
+            self._texts,
         )
         return JobOutcome(
             flow.result,
