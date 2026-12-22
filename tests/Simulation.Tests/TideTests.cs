@@ -378,16 +378,18 @@ public sealed class TideTests : IDisposable
     {
         const string Tides = "\"amplitude\": 3,\n    \"period_ticks\": 745";
         Assert.Contains(Tides, File.ReadAllText(Path.Combine(ContentDirectory, "world", "presets", "start_island.json")).ReplaceLineEndings("\n"), StringComparison.Ordinal);
-        var off = CopyContent("off", text => text.Replace(Tides, "\"amplitude\": 0,\n    \"period_ticks\": 745", StringComparison.Ordinal));
+        // A1503: beach things stand above the highest tide, so the islands differ with the amplitude by design; this test is
+        // about walking, so all three islands leave that rule out (dryBeach: false).
+        var off = CopyContent("off", text => text.Replace(Tides, "\"amplitude\": 0,\n    \"period_ticks\": 745", StringComparison.Ordinal), dryBeach: false);
         var other = CopyContent("other", text => text
             .Replace(Tides, "\"amplitude\": 0,\n    \"period_ticks\": 100", StringComparison.Ordinal)
-            .Replace("\"cost_flooded_water\": 60", "\"cost_flooded_water\": 5000", StringComparison.Ordinal));
+            .Replace("\"cost_flooded_water\": 60", "\"cost_flooded_water\": 5000", StringComparison.Ordinal), dryBeach: false);
         // A1501: seed 2 - the starts must lie on ground above the highest tide (TL #20750), so with another amplitude they
         // may lie elsewhere and so may their supply (on main 10 of 13 seeds); seed 7 was such an island only by chance
         // until the drinking places on the stream banks moved its starts. Seed 2 places them the same with and without.
         var a = SimulationHost.CreateGeneratedWorld(off, 2, new MockDecisionPort(), "de", Preset);
         var b = SimulationHost.CreateGeneratedWorld(other, 2, new MockDecisionPort(), "de", Preset);
-        var with = SimulationHost.CreateGeneratedWorld(ContentDirectory, 2, new MockDecisionPort(), "de", Preset);
+        var with = SimulationHost.CreateGeneratedWorld(CopyContent("with", null, dryBeach: false), 2, new MockDecisionPort(), "de", Preset);
 
         // No layer at all: routes and speed are those of the map system without tides (the code before B2-5).
         Assert.Null(a.Map!.TideWalk);
@@ -450,7 +452,7 @@ public sealed class TideTests : IDisposable
         Assert.Equal(again.Snapshot().Tide, original.Snapshot().Tide);
     }
 
-    private string CopyContent(string name, Func<string, string> preset)
+    private string CopyContent(string name, Func<string, string>? preset, bool dryBeach = true)
     {
         var target = Path.Combine(_directory, name);
         foreach (var file in Directory.GetFiles(ContentDirectory, "*.json", SearchOption.AllDirectories))
@@ -458,6 +460,21 @@ public sealed class TideTests : IDisposable
             var copy = Path.Combine(target, Path.GetRelativePath(ContentDirectory, file));
             Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
             File.Copy(file, copy);
+        }
+
+        if (!dryBeach)
+        {
+            // A1503: without the rule that beach things stand above the highest tide (spawns above_high_water).
+            var spawns = Path.Combine(target, "world", "spawns.json");
+            var table = File.ReadAllText(spawns).ReplaceLineEndings("\n");
+            var plain = table.Replace("      \"above_high_water\": true,\n", string.Empty, StringComparison.Ordinal);
+            Assert.NotEqual(table, plain);
+            File.WriteAllText(spawns, plain);
+        }
+
+        if (preset is null)
+        {
+            return target;
         }
 
         var path = Path.Combine(target, "world", "presets", "start_island.json");

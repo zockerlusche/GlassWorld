@@ -69,6 +69,27 @@ namespace GlassWorld.Contracts
 
     }
 
+    /// <summary>
+    /// Optional (A1503, F5291 = A), read from generator_version 6 on: the beach reaches above the high-water line - its land rule (biomes.json, water none) ends at max_height instead of its own, so a dry strip lies above the highest tide - and spawn rules with above_high_water place only above that line (mean sea level plus the highest tide). Older versions ignore it and the above_high_water flags, so an old world code gives its old island.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class WorldPresetDryBeach
+    {
+
+        /// <summary>
+        /// The beach biome (content/world/biomes.json).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("biome")]
+        public string Biome { get; set; } = default!;
+
+        /// <summary>
+        /// Highest ground of the beach's land rule, in height units above the sea (as the biome rules' max_height).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("max_height")]
+        public int MaxHeight { get; set; } = default!;
+
+    }
+
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class WorldPresetTerrain
     {
@@ -135,6 +156,10 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("rock_faces")]
         public WorldPresetRockFaces? RockFaces { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("dry_beach")]
+        public WorldPresetDryBeach? DryBeach { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("coast_wobble")]
         public WorldPresetCoastWobble CoastWobble { get; set; } = new WorldPresetCoastWobble();

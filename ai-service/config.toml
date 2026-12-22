@@ -10,6 +10,7 @@ ollama_install_dir = "../.local/ai-service/ollama"   # the game sets GW_AI_OLLAM
 model_downloads_file = "../content/ai/model-downloads.json"  # B10 R4: models per tier
 model_store_dir = "../.local/ai-service/model-store"     # the game sets GW_AI_MODEL_STORE_DIR
 comfyui_url = "http://127.0.0.1:8188"
+comfyui_discovery_file = "../content/ai/comfyui-discovery.json"  # A3102: ports searched on 127.0.0.1
 
 # Decider and rule guard model (ADR-0001, ADR-0005). Pinned by digest prefix because tags can move.
 decider_model = "qwen3.5:9b"
@@ -24,7 +25,7 @@ model_footprints_file = "../content/hardware/models.json"   # B7 S2 residency
 night_plan_file = "../content/hardware/night.json"          # B7 S4 day/night planner
 benchmark_file = "../.local/ai-service/benchmark.json"     # B7 S7 measurement run (result)
 benchmark_on_first_start = false                            # the game turns it on; dev runs measure on demand
-image_backend = "mock"                                      # B7 S5: "comfyui" for the local image model
+image_backend = "mock"                                      # A3102: the game sets GW_AI_IMAGE_BACKEND=auto (player's choice); "comfyui" = fixed, development
 image_output_dir = "../.local/ai-service/images"            # made pictures by name pattern
 image_workflows_dir = "../tools/comfyui/workflows"          # workflow templates (API format)
 # --- Decider (B3) ---

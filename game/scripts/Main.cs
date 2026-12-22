@@ -816,6 +816,7 @@ public partial class Main : Node3D
             debug.Setup(_world, _style);
             HintIfAnAiNeedsThePlayer();
             CheckPlayerNameAtStart();
+            SendAiRateAtStart();
             _screen.ApplySettings(_settings, _style);
             _screen.SetupChronicle(ContractSerializer.Deserialize<ChronicleKinds>(System.IO.File.ReadAllText(System.IO.Path.Combine(_contentDirectory, "chronicle", "kinds.json"))));
             _world.SaveFailed += _ => _screen?.ShowHint(SaveFailedHint());
@@ -1084,6 +1085,56 @@ public partial class Main : Node3D
         {
             Text = on ? Simulation.Night.NightQueueSystem.DayModeAi : Simulation.Night.NightQueueSystem.DayModeNightOnly,
         });
+
+    /// <summary>
+    /// A3183 (follow-up to A2820): at a world's start the game asks the AI service for its measured job time and the
+    /// core counts with it (set_ai_rate, logged). While the service still measures (first start) it asks again after
+    /// the data's pause, at most the data's number of times (decider/settings.json throughput); without a measurement
+    /// the core keeps its fallback. Never throws: the port answers problems as no status.
+    /// </summary>
+    private async void SendAiRateAtStart()
+    {
+        if (_world is not { } world || world.SetupPort is not { } setup || world.Host is not { } host)
+        {
+            return;
+        }
+
+        var throughput = host.DeciderSettings.Throughput;
+        for (var asked = 0; ; asked++)
+        {
+            BenchmarkStatus? status;
+            try
+            {
+                status = (await setup.BenchmarkAsync()).Status;
+            }
+            catch (ObjectDisposedException)
+            {
+                return; // the world ended during the question (its ports are disposed)
+            }
+
+            if (!IsInstanceValid(this) || _world != world)
+            {
+                return;
+            }
+
+            if (AiRate.JobMsOf(status) is { } jobMs)
+            {
+                world.SendAiRate(jobMs);
+                return;
+            }
+
+            if (!AiRate.AskAgain(status, asked + 1, throughput))
+            {
+                return;
+            }
+
+            await ToSignal(GetTree().CreateTimer(throughput!.BenchmarkPollS!.Value), SceneTreeTimer.SignalName.Timeout);
+            if (!IsInstanceValid(this) || _world != world)
+            {
+                return;
+            }
+        }
+    }
 
     /// <summary>A3155: how often the self-check is asked whether the language AI is ready, after a start check without a verdict.</summary>
     private const double NameRetryPollSeconds = 10;

@@ -145,6 +145,10 @@ class SpawnRule(BaseModel):
         le=100000,
     )
     grows_on: SpawnGrowsOn | None = None
+    above_high_water: bool | None = Field(
+        None,
+        description='A1503 (F5291 = A): true = the rule takes only cells whose ground lies above the highest tide (mean sea level plus the highest tide of the preset, from the data) - land things such as palms never stand in the sea at high water. Absent = every cell of its biome as before.',
+    )
     in_water: InWater | None = Field(
         None,
         description='A1842 (R43, D1250): shallow = the rule takes the walkable water cells of its biome (the shallow sea of the beach) instead of its dry cells; such rules come after all others with a random stream of their own (worldgen/shallows), so adding one moves nothing else on the island. Absent = dry cells as before.',

@@ -149,6 +149,29 @@
         }
       }
     },
+    "WorldPresetDryBeach": {
+      "description": "Optional (A1503, F5291 = A), read from generator_version 6 on: the beach reaches above the high-water line - its land rule (biomes.json, water none) ends at max_height instead of its own, so a dry strip lies above the highest tide - and spawn rules with above_high_water place only above that line (mean sea level plus the highest tide). Older versions ignore it and the above_high_water flags, so an old world code gives its old island.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "biome",
+        "max_height"
+      ],
+      "properties": {
+        "biome": {
+          "description": "The beach biome (content/world/biomes.json).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "max_height": {
+          "description": "Highest ground of the beach's land rule, in height units above the sea (as the biome rules' max_height).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
     "WorldPresetTerrain": {
       "type": "object",
       "additionalProperties": false,
@@ -229,6 +252,9 @@
         },
         "rock_faces": {
           "$ref": "#/$defs/WorldPresetRockFaces"
+        },
+        "dry_beach": {
+          "$ref": "#/$defs/WorldPresetDryBeach"
         },
         "coast_wobble": {
           "$ref": "#/$defs/WorldPresetCoastWobble"

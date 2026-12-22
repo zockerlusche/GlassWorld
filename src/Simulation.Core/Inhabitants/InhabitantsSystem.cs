@@ -2333,6 +2333,13 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     // pushed on a rock (IslandWalkTests, seed 7, beside a rock niche someone else used).
     public bool CanStep(Position from, Position to) => Walkable(from, to);
 
+    /// <summary>
+    /// A3185: whether a thing may be laid down at <paramref name="at"/> by one standing at <paramref name="from"/> - a cell one
+    /// can stand on, in the same walkable area, out of every clearance (strictly: never in a rock, even for one who stands within).
+    /// </summary>
+    public bool FreeToLie(Position from, Position at) =>
+        Routes is null || (Routes.Connected(from, at) && Routes.Standable(at) && Routes.Clear(at));
+
     private bool Walkable(Position from, Position to) =>
         Routes is null || (Routes.Connected(from, to) && Routes.KeepsOut(from, to) && (Routes.Standable(to) || !Routes.Standable(from)));
 

@@ -64,6 +64,13 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         {
             objects.Spawned += ObstacleTouched;
             objects.Removed += ObstacleTouched;
+            objects.Spawned += PlantTouched; // A3184: the plants' cells follow the objects
+            objects.Removed += PlantTouched;
+            objects.TypeChanged += (before, after) =>
+            {
+                PlantTouched(before);
+                PlantTouched(after);
+            };
 
             // Review GW1 #515: a change between two obstacle types with other radii keeps the count.
             objects.TypeChanged += (before, after) =>
@@ -277,7 +284,111 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
     public IReadOnlyDictionary<string, (IReadOnlySet<string> Plants, int WithinCells)> GrowsOn { get; init; } =
         new Dictionary<string, (IReadOnlySet<string>, int)>(StringComparer.Ordinal);
 
+    /// <summary>
+    /// A3184 (follow-up to A1503): every plant a thing grows on, by type - all its grows_on rules of the spawn data (a
+    /// feather under conifers and under broad-leaved trees), each with its reach in cells (each axis). A growing thing
+    /// none of whose plants stands in reach any more (picked up, felled, used up) falls from its place and lies loose;
+    /// its place grows again only once a plant stands there. Empty = no thing is bound to a plant.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<(IReadOnlySet<string> Plants, int WithinCells)>> PlantRules { get; init; } =
+        new Dictionary<string, IReadOnlyList<(IReadOnlySet<string>, int)>>(StringComparer.Ordinal);
+
     private readonly List<WorldObject> _plants = [];
+
+    /// <summary>
+    /// A3184: whether a plant of the thing's kind stands - there and held by nobody - within its reach of the cell, by
+    /// the cells as the island was made; true for a thing bound to no plant.
+    /// </summary>
+    public bool HasPlant(string typeId, int x, int z)
+    {
+        ArgumentNullException.ThrowIfNull(typeId);
+        if (_objects is null || !PlantRules.TryGetValue(typeId, out var rules))
+        {
+            return true;
+        }
+
+        var cells = PlantCells();
+        foreach (var (plants, within) in rules)
+        {
+            for (var cz = z - within; cz <= z + within; cz++)
+            {
+                for (var cx = x - within; cx <= x + within; cx++)
+                {
+                    var key = CellKey(cx, cz);
+                    foreach (var plant in plants)
+                    {
+                        if (cells.TryGetValue(plant, out var at) && at.Contains(key))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    // A3184 (CI speed): the cells the plants stand on, by plant type (held ones not), built at most once per tick when asked and
+    // at once after a plant came or went - derived, never state; a loaded world builds them at its first question as one that ran on.
+    // The cells of the one grid all islands share (a reached neighbour island's places lie beyond the start island's cells, A1393).
+    private readonly Dictionary<string, HashSet<long>> _plantCells = new(StringComparer.Ordinal);
+
+    private static long CellKey(int x, int z) => ((long)x << 32) | (uint)z;
+    private HashSet<string>? _plantTypes;
+    private long? _plantCellsTick;
+    private bool _plantCellsDirty = true;
+
+    private HashSet<string> PlantTypes() =>
+        _plantTypes ??= PlantRules.Values.SelectMany(rules => rules).SelectMany(rule => rule.Plants).ToHashSet(StringComparer.Ordinal);
+
+    private void PlantTouched(WorldObject thing)
+    {
+        if (PlantTypes().Contains(thing.TypeId))
+        {
+            _plantCellsDirty = true;
+        }
+    }
+
+    private Dictionary<string, HashSet<long>> PlantCells()
+    {
+        var tick = Clock?.Invoke();
+        if (!_plantCellsDirty && tick is not null && tick == _plantCellsTick)
+        {
+            return _plantCells;
+        }
+
+        _plantCellsTick = tick;
+        _plantCellsDirty = false;
+        foreach (var set in _plantCells.Values)
+        {
+            set.Clear();
+        }
+
+        var types = PlantTypes();
+        foreach (var ofType in _objects!.ByType)
+        {
+            if (!types.Contains(ofType.TypeId))
+            {
+                continue;
+            }
+
+            if (!_plantCells.TryGetValue(ofType.TypeId, out var at))
+            {
+                _plantCells[ofType.TypeId] = at = [];
+            }
+
+            foreach (var plant in ofType.Objects)
+            {
+                if (_objects.HeldBy(plant.Id) is null)
+                {
+                    at.Add(CellKey((int)Math.Floor(plant.Position.X * 100 / CellSizeCm), (int)Math.Floor(plant.Position.Z * 100 / CellSizeCm)));
+                }
+            }
+        }
+
+        return _plantCells;
+    }
 
     /// <summary>D1105 H3b: the nearest plant of the kind a hanging thing grows on, within its spawn distance; null = none.</summary>
     public WorldObject? PlantOf(WorldObject thing)
@@ -662,6 +773,14 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         // One who already stands within the clearance (an older save, a walk that ended there) may step out or aside, never in.
         var here = Distance(origin, obstacle.Centre);
         return here < obstacle.Clear && Distance(target, obstacle.Centre) >= here - ClearToleranceM;
+    }
+
+    /// <inheritdoc/>
+    public bool Clear(Position at)
+    {
+        // The circles follow the objects (built at most once per tick, at once after a change) - asked alone, they must be current.
+        Obstacles();
+        return ObstacleAt(at) is not { } obstacle || Distance(at, obstacle.Centre) >= obstacle.Clear - ClearToleranceM;
     }
 
     // A1502: how far within a clearance a step may still end - the rounding of a walk that ends exactly on its edge.
@@ -1471,6 +1590,17 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
                     LeftPlace?.Invoke(place.ObjectId, world.Tick);
                 }
 
+                // A3184 (GWTL #53674): once an hour, like recovering and sowing - a thing whose plant is gone (the reed
+                // picked up, the tree felled, the bush used up) falls from its place like a fruit from the crown: it lies
+                // loose, ages and can be found; nothing vanishes. No draw: the check reads only the objects.
+                if (world.Tick % world.Calendar.Settings.TicksPerHour == 0 && _growing.Contains(place.ObjectId)
+                    && PlantRules.ContainsKey(place.TypeId) && !HasPlant(place.TypeId, place.X, place.Z))
+                {
+                    _occurrences[i] = _occurrences[i] with { GoneSinceTick = world.Tick };
+                    _growing.Remove(place.ObjectId);
+                    LeftPlace?.Invoke(place.ObjectId, world.Tick);
+                }
+
                 continue;
             }
 
@@ -1492,6 +1622,13 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
                 // A1836 (TL #28434 A): it waits while something solid lies on its place (a felled trunk), and grows
                 // in the first tick after that is gone.
                 if (Blocked(place))
+                {
+                    continue;
+                }
+
+                // A3184: a fruit grows only at its plant - without one in reach its place waits, and grows in the first
+                // tick a plant stands there again (the bush grown back).
+                if (!HasPlant(place.TypeId, place.X, place.Z))
                 {
                     continue;
                 }

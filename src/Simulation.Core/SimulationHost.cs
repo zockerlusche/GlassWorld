@@ -45,6 +45,12 @@ public sealed record SimulationHostOptions(bool DebugCommands = false)
     /// <summary>A1770 (B2805): pairs of start inhabitants (each pair its start place); null = the preset's pairs.</summary>
     public int? StartPairs { get; init; }
 
+    /// <summary>
+    /// A1503 (GWTL #53720): the island is made by this generator version instead of the preset's - a world that must not
+    /// change with the next generator change (the smoke fixture keeps version 5); null = the preset's version.
+    /// </summary>
+    public int? GeneratorVersion { get; init; }
+
     /// <summary>A1833 (B2805): factor on the height noise (terrain flat/hilly/mountainous); null = the preset as written.</summary>
     public double? TerrainFactor { get; init; }
 
@@ -229,7 +235,7 @@ public sealed class SimulationHost
 
             // A saved island is used as it is, so later changes of generator or data keep existing worlds.
             var shown = options.Island is { } preview && preview.Fits(world.Seed, worldPreset, options.GridCells, options.ResourceFactor ?? 1.0, options.StartPairs, options.TerrainFactor ?? 1.0, options.ClusterFactor ?? 1.0, tweaks) ? preview.Island : null;
-            var island = savedIsland?.Island ?? shown ?? WorldGenerator.Generate(content.WorldGen, content.Objects, worldPreset, world.Seed, options.GridCells, options.ResourceFactor ?? 1.0, options.StartPairs, options.TerrainFactor ?? 1.0, options.ClusterFactor ?? 1.0, tweaks);
+            var island = savedIsland?.Island ?? shown ?? WorldGenerator.Generate(content.WorldGen, content.Objects, worldPreset, world.Seed, options.GridCells, options.ResourceFactor ?? 1.0, options.StartPairs, options.TerrainFactor ?? 1.0, options.ClusterFactor ?? 1.0, tweaks, options.GeneratorVersion);
             if (!island.Passed)
             {
                 throw new InvalidDataException($"World preset '{worldPreset}' with seed {world.Seed} gives no island that passes the check after {island.Attempts} attempts.");
@@ -253,6 +259,17 @@ public sealed class SimulationHost
                     .Where(r => r.GrowsOn?.Hangs is not null)
                     .GroupBy(r => r.ObjectType, StringComparer.Ordinal)
                     .ToDictionary(g => g.Key, g => (WorldGenContent.PlantsOf(g.First().GrowsOn!, content.Objects), g.First().GrowsOn!.WithinCells), StringComparer.Ordinal),
+
+                // A3184: every plant a thing grows on (all its rules, by reach), so a thing whose plant is gone leaves its place.
+                PlantRules = content.WorldGen.Spawns.Spawns
+                    .Where(r => r.GrowsOn is not null)
+                    .GroupBy(r => r.ObjectType, StringComparer.Ordinal)
+                    .ToDictionary(
+                        g => g.Key,
+                        g => (IReadOnlyList<(IReadOnlySet<string>, int)>)[.. g.GroupBy(r => r.GrowsOn!.WithinCells)
+                            .OrderBy(w => w.Key)
+                            .Select(w => ((IReadOnlySet<string>)w.SelectMany(r => WorldGenContent.PlantsOf(r.GrowsOn!, content.Objects)).ToHashSet(StringComparer.Ordinal), w.Key))],
+                        StringComparer.Ordinal),
 
                 // D1105 H2: what hangs in a crown, from the spawn data and the plant's height.
                 // A1380 N2: overuse of field cells (nature data).
@@ -1044,7 +1061,8 @@ public sealed class SimulationHost
             familySystem = new Family.FamilySystem(family, inhabitants, decisions, world.Calendar.Settings.TicksPerHour, world.Calendar.TicksPerDay)
             {
                 LayDown = (type, at) => objects.Spawn(type, at), // A1390 PR3b: the cradle beside a newborn
-                CanStep = inhabitants.CanStep, // A3173: the cradle on a spot a step of the parent may reach
+                FreeToLie = inhabitants.FreeToLie, // A3173/A3185: the cradle on a free spot, never in a rock
+                Sheltered = body is null ? null : body.Sheltered, // A3185: a sheltered parent's cradle keeps the shelter
             };
             world.Add(familySystem);
             if (familyData.Child?.RetreatHours is not null)

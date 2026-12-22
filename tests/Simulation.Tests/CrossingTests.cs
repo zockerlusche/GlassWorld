@@ -166,6 +166,7 @@ public sealed class CrossingTests : IDisposable
         SaveGameStore.Save(path, StateCodec.Capture(host));
         var settings = ContractSerializer.Deserialize<Contracts.DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
         var loaded = StateCodec.Restore(new SimulationHostFactory(host.Content, settings, new MockDecisionPort(), "de"), SaveGameStore.Load(path));
+        loaded.ResendPendingAfterLoad(); // every loader does (GWTL #50680): a question out at the save goes out again (A1503: one is now)
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
         Assert.True(loaded.Crossing!.Aboard(who.Id));
 

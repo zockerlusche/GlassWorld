@@ -559,6 +559,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("fresh_water_within_cells")]
         public int? FreshWaterWithinCells { get; set; } = default!;
 
+        /// <summary>
+        /// A1503 (F5291 = A): true = plants of this kind stand only on ground above the highest tide (mean sea level plus the highest tide of the preset), never in the strip the tide covers. Absent = anywhere in the biomes.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("above_high_water")]
+        public bool? AboveHighWater { get; set; } = default!;
+
     }
 
     /// <summary>

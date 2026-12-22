@@ -49,6 +49,13 @@ namespace GlassWorld.Contracts
         public SpawnGrowsOn? GrowsOn { get; set; } = default!;
 
         /// <summary>
+        /// A1503 (F5291 = A): true = the rule takes only cells whose ground lies above the highest tide (mean sea level plus the highest tide of the preset, from the data) - land things such as palms never stand in the sea at high water. Absent = every cell of its biome as before.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("above_high_water")]
+        public bool? AboveHighWater { get; set; } = default!;
+
+        /// <summary>
         /// A1842 (R43, D1250): shallow = the rule takes the walkable water cells of its biome (the shallow sea of the beach) instead of its dry cells; such rules come after all others with a random stream of their own (worldgen/shallows), so adding one moves nothing else on the island. Absent = dry cells as before.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

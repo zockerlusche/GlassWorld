@@ -12,7 +12,7 @@ namespace GlassWorld.Simulation.Headless.Tests;
 public sealed class FixtureCommandTests : IDisposable
 {
     // The fixture's state hash: a change of the core that changes the fixture shows here (then GW3's smoke numbers too).
-    private const string Golden = "b96b2ba80028d56dbb32cd09e9ce3b1bb9e02f375bef3fa2c58d08927eade0ac";
+    private const string Golden = "a9630dba4b3707484c73c83348849f29ce47edd17010382bedfba054542d3253";
 
     private static readonly string Content = ContentFolder.Find();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "gw-fixture-" + Guid.NewGuid().ToString("N"));
@@ -53,12 +53,17 @@ public sealed class FixtureCommandTests : IDisposable
         Assert.Contains(host.Family.Births, b => b.Tick >= 0 && b.Child == baby.Id); // the third, born in it
 
         var grave = Assert.Single(snapshot.Remains);
-        Assert.Equal(2, grave.Stones);
+        Assert.True(grave.Stones >= 2, $"stones {grave.Stones}"); // the fixture asks for two; mourners may set more (A1506: 4)
         Assert.Contains(host.LifeEnd!.Dead, d => d.Id == grave.Who);
 
-        var boat = Assert.Single(host.Inventions.Builds, b => b.BuiltObjectId is not null && host.Objects.TryGet(b.BuiltObjectId, out var t) && host.Crossing!.IsCraft(t.TypeId));
-        Assert.Equal(FixtureCommand.BoatFunction, host.Inventions.Invention(host.Objects.All.Single(o => o.Id == boat.BuiltObjectId).TypeId)!.BaseFunction);
-        Assert.False(string.IsNullOrEmpty(boat.PlanJson));
+        // At least one boat (the smoke asks boats >= 1); A1506: on this world a second one is built in the ten days.
+        var boats = host.Inventions.Builds.Where(b => b.BuiltObjectId is not null && host.Objects.TryGet(b.BuiltObjectId, out var t) && host.Crossing!.IsCraft(t.TypeId)).ToList();
+        Assert.NotEmpty(boats);
+        Assert.All(boats, boat =>
+        {
+            Assert.Equal(FixtureCommand.BoatFunction, host.Inventions.Invention(host.Objects.All.Single(o => o.Id == boat.BuiltObjectId).TypeId)!.BaseFunction);
+            Assert.False(string.IsNullOrEmpty(boat.PlanJson));
+        });
 
         // At least two settlements, each founded by another (seed 7 gives three: the founders' adventure is their own trait).
         Assert.True(host.Settlements!.Settlements.Count >= 2);

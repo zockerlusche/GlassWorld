@@ -29,6 +29,12 @@ internal static class FixtureCommand
     /// <summary>The seed of the fixture's island.</summary>
     public const ulong DefaultSeed = 11;
 
+    /// <summary>
+    /// A1503 (GWTL #53720): the generator version of the fixture's island - fixed, so the world the smoke draws does not change
+    /// with the generator (version 6, the dry beach, gives seed 11 no second settlement; older versions stay the same).
+    /// </summary>
+    public const int GeneratorVersion = 5;
+
     /// <summary>The base function that makes a made thing a boat (content/invention/base_functions.json).</summary>
     public const string BoatFunction = "carry_on_water";
 
@@ -100,7 +106,7 @@ internal static class FixtureCommand
     {
         var decisions = new FixtureDecisionPort(ContractSerializer.Deserialize<MockWeights>(File.ReadAllText(Path.Combine(content, MockDecisionPort.WeightsFile))));
         var jobs = new FixtureJobPort(MockJobPort.FromContent(content));
-        var start = SimulationHost.CreateGeneratedWorld(content, seed, decisions, "de", "start_island", jobs, new SimulationHostOptions { StartPairs = 2 });
+        var start = SimulationHost.CreateGeneratedWorld(content, seed, decisions, "de", "start_island", jobs, new SimulationHostOptions { StartPairs = 2, GeneratorVersion = GeneratorVersion });
         start.World.Step();
         var cast = Cast.Of(start);
         var host = StateCodec.Restore(Factory(content, start.Content, decisions, jobs), Arrange(start, cast, StateCodec.Capture(start)));

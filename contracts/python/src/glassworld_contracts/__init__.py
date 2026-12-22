@@ -15,6 +15,7 @@ from glassworld_contracts.models.hardware_tiers_schema import HardwareTiers
 from glassworld_contracts.models.health_status_schema import HealthStatus
 from glassworld_contracts.models.help_suggestions_request_schema import HelpSuggestionsRequest
 from glassworld_contracts.models.help_suggestions_response_schema import HelpSuggestionsResponse
+from glassworld_contracts.models.image_choice_schema import ImageChoice
 from glassworld_contracts.models.job_accepted_schema import JobAccepted
 from glassworld_contracts.models.job_list_schema import JobList
 from glassworld_contracts.models.job_status_schema import JobStatus
@@ -45,6 +46,7 @@ __all__ = [
     "HealthStatus",
     "HelpSuggestionsRequest",
     "HelpSuggestionsResponse",
+    "ImageChoice",
     "JobAccepted",
     "JobList",
     "JobStatus",

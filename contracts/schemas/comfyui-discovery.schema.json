@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/comfyui-discovery.schema.json",
+  "title": "ComfyuiDiscovery",
+  "description": "A3102: how the service finds the player's own ComfyUI (B2514, D1055 b). Only on 127.0.0.1 (B2459): it asks /system_stats on each port, then /internal/folder_paths for the models folder. A folder the player named always wins.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "ports",
+    "timeout_s",
+    "search_again_s"
+  ],
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/ContractVersion"
+    },
+    "ports": {
+      "description": "Ports tried in this order after the configured address (8188 = ComfyUI's own default, 8000 = ComfyUI Desktop).",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "type": "integer",
+        "minimum": 1024,
+        "maximum": 65535
+      }
+    },
+    "timeout_s": {
+      "description": "Wait per request of the search.",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 10
+    },
+    "search_again_s": {
+      "description": "While nothing was found, search again at most this often (setup check, image job).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 3600
+    }
+  }
+}

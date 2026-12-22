@@ -29,7 +29,7 @@ public sealed record TextVerdict(bool Allowed, string? Category = null, string? 
 /// in four variants (plain, leetspeak, each with runs of single letters joined); allowed phrases
 /// removed; terms of both languages matched as whole-word sequences; the longest match decides.
 /// </summary>
-public sealed class TextGuard
+public sealed partial class TextGuard
 {
     private readonly int _maxLength;
     private readonly Dictionary<char, char> _leet;
@@ -94,6 +94,20 @@ public sealed class TextGuard
         'U' => 'Ü',
         _ => null,
     };
+
+    /// <summary>
+    /// A1503 (GWTL #53652): the verdict for an id read as words - underscores as spaces, and a changed thing's variant mark
+    /// (<c>_v</c> and 12 hex digits of a hash, ProcessSystem.VariantFor) left out: a machine hash is no text, its digits are
+    /// no phone number.
+    /// </summary>
+    public TextVerdict CheckId(string id)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        return Check(VariantMark().Replace(id, string.Empty).Replace('_', ' '));
+    }
+
+    [GeneratedRegex("_v[0-9a-f]{12}$")]
+    private static partial Regex VariantMark();
 
     /// <summary>Deterministic verdict for one text.</summary>
     public TextVerdict Check(string text)
