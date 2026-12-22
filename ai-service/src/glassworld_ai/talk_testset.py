@@ -220,6 +220,9 @@ def summarize(rows: list[dict[str, Any]], kind: str, version: int) -> dict[str, 
         "kind": kind,
         "version": version,
         "answers": total,
+        # GWTL #54520: every case with several seeds - one run per seed
+        "cases": len({r["case"] for r in rows}),
+        "runs_per_case": len({r["run"] for r in rows}),
         "valid": valid,
         "valid_rate": round(valid / total, 3) if total else 0.0,
         "with_id": sum(1 for r in rows if r["leaked"]),
@@ -243,7 +246,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("kind", choices=sorted(SOURCES))
     parser.add_argument("--version", type=int, required=True)
-    parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--runs", type=int, default=3, help="seeds per case (at least 3)")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     out: Path = args.out

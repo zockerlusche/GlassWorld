@@ -253,3 +253,19 @@ def test_no_new_prompt_shows_a_telling_id(build: Any) -> None:
     """GWTL #54270: the criterion is the rendered prompt AND the answer schema."""
     rendered, schema = build()
     _clean(rendered.system, rendered.user, json.dumps(schema, ensure_ascii=False))
+
+
+def test_talk_v9_says_the_latest_events_in_words_even_without_a_summary() -> None:
+    """GWTL #54520: the summary is empty until the first night; v9 says the latest events with
+    names, never ids (v8 leaves them out since the memory fix)."""
+    from glassworld_ai.dialogue import build_values
+
+    data = json.loads(_telling("generation-job.dialogue-elin-joro.json"))
+    for speaker in data["payload"]["dialogue"]["speakers"]:
+        speaker["inhabitant"]["memory"]["summary"] = ""
+    job = GenerationJob.model_validate(data)
+    text = "\n".join(build_values(job, load_prompt(PROMPTS, "dialogue/talk", 9), TEXTS).values())
+    assert "remembers" not in text
+    recent = [line for line in text.splitlines() if line.startswith("- recently: ")]
+    assert recent and not any(re.search(r"\b(?:inh|obj)-\d+|_", line) for line in recent)
+    _clean(text)

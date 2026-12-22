@@ -129,6 +129,29 @@ def _speaker_job(job: GenerationJob, index: int) -> dict[str, Any]:
     return data
 
 
+def _recent_lines(
+    recent: Any, other_id: str, other: str | None, settings: dict[str, Any]
+) -> list[str]:
+    """v9 (A3215): the newest events, newest first - what happened and whom or what it was
+    about: the other speaker by the name this one calls it, someone else as 'someone', a kind
+    of thing by its display name (naming_things), a single thing as 'a thing'. Never an id."""
+    events = sorted(recent or [], key=lambda e: -int(e.tick))[: int(settings.get("max_recent", 4))]
+    lines: list[str] = []
+    for event in events:
+        about = getattr(event, "about", None)
+        said = ""
+        if about is not None:
+            kind, ident = plain_id(about.kind), plain_id(about.id)
+            if kind == "inhabitant":
+                said = f" ({other or 'the other'})" if ident == other_id else " (someone)"
+            elif kind == "type":
+                said = f" ({humanize(ident)})"
+            elif kind == "object":
+                said = " (a thing)"
+        lines.append(f"- recently: {humanize(plain_id(event.kind))}{said}")
+    return lines
+
+
 def _speaker_block(
     speaker: Any,
     key: str,
@@ -180,6 +203,12 @@ def _speaker_block(
     memory = str(getattr(getattr(who, "memory", None), "summary", None) or "").strip()
     if memory:
         lines.append(f"- remembers: {quote(memory[:400])}")
+    if names_things(settings):
+        # v9 (A3215, GWTL #54520): the latest events in words, as the decider says them - the
+        # summary is empty until the first night; people by the name used, things by their names.
+        lines += _recent_lines(
+            getattr(getattr(who, "memory", None), "recent", None), other_id, other, settings
+        )
     beliefs: dict[str, list[str]] = {}
     for entry in worth_saying(who.knowledge, quiet):  # A3149
         if plain_id(entry.subject.kind) != "type":
