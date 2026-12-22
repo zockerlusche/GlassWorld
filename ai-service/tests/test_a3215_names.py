@@ -712,6 +712,8 @@ def test_talk_v9_refuses_a_german_line_in_an_english_talk() -> None:
     line = "Du Joro, die Haselnüsse schmecken heute wirklich süß."
     assert wrong_language(line, "en", template.settings) is not None
     assert wrong_language("Did you taste the hazelnuts today?", "en", template.settings) is None
+    # GWTL #54651: 'bin' is an English word too (a container)
+    assert wrong_language("Put the berries in the bin.", "en", template.settings) is None
 
 
 def test_own_name_as_address() -> None:
