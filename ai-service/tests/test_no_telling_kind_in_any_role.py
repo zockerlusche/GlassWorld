@@ -55,7 +55,7 @@ def _type(kind: str) -> dict[str, str]:
 
 # Where an example names a kind of thing that is not in the start catalog (clay_lump, apple_tree).
 TYPE_KEYS = ("type", "type_id", "material")
-TYPE_LISTS = ("sees", "materials", "candidates")
+TYPE_LISTS = ("sees", "materials")  # not "candidates": the judge's are processes (GWTL #55009)
 
 
 def _kinds_in(node: Any) -> set[str]:
