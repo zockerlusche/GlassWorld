@@ -87,13 +87,16 @@ def _question(path: Path) -> list[RenderedPrompt]:
 
     template = _active("question")
     job = _job(path)
-    return [template.render(build_values(job, template, VOCAB, night)) for night in (False, True)]
+    return [
+        template.render(build_values(job, template, VOCAB, night, TEXTS)) for night in (False, True)
+    ]
 
 
 def _invention(path: Path) -> list[RenderedPrompt]:
     from glassworld_ai.invention.flow import (
         guard_values,
         inventor_values,
+        material_keys,
         safety_categories,
     )
 
@@ -102,6 +105,10 @@ def _invention(path: Path) -> list[RenderedPrompt]:
     invention = job.payload.invention
     assert invention is not None
     first = [str(getattr(m.type, "root", m.type)) for m in invention.materials][:1]
+    # A3215: inventor v11 / guard v9 see neutral keys - the invention answers with them.
+    keys = material_keys(job, inventor)
+    if keys is not None:
+        first = [keys.key(t) for t in first]
     bowl = {
         "name": {"de": "Schale", "en": "Bowl"},
         "purpose": "drink",
@@ -114,8 +121,8 @@ def _invention(path: Path) -> list[RenderedPrompt]:
     }
     safety = safety_categories(CONTENT)
     return [
-        inventor.render(inventor_values(job, inventor, VOCAB, "")),
-        guard.render(guard_values(job, bowl, 1, VOCAB, safety, guard.settings)),
+        inventor.render(inventor_values(job, inventor, VOCAB, "", TEXTS)),
+        guard.render(guard_values(job, bowl, 1, VOCAB, safety, guard.settings, TEXTS, keys)),
     ]
 
 
@@ -138,7 +145,7 @@ def _builder(path: Path) -> list[RenderedPrompt]:
     from glassworld_ai.builder.plan import plan_values
 
     template = _active("builder")
-    return [template.render(plan_values(_job(path), template))]
+    return [template.render(plan_values(_job(path), template, TEXTS))]
 
 
 def _help(path: Path) -> list[RenderedPrompt]:
@@ -149,7 +156,7 @@ def _help(path: Path) -> list[RenderedPrompt]:
 
     template = _active("help")
     request = HelpSuggestionsRequest.model_validate_json(path.read_text("utf-8"))
-    return [template.render(values(request, template))]
+    return [template.render(values(request, template, TEXTS))]
 
 
 def _memory(path: Path) -> list[RenderedPrompt]:

@@ -68,5 +68,6 @@ def test_guard_v8_lets_knowledge_purposes_pass_only_for_a_thing_made_for_them(
     assert g8.system[:rule] + g8.system[end:] == g7.system
 
 
-def test_the_service_uses_v10_and_guard_v8(settings: Settings) -> None:
-    assert (settings.invention_prompt_version, settings.guard_prompt_version) == (10, 8)
+def test_the_service_uses_v11_and_guard_v9(settings: Settings) -> None:
+    # A3215 (GWTL #54812): inventor v11 with guard v9 - neutral keys, names instead of ids.
+    assert (settings.invention_prompt_version, settings.guard_prompt_version) == (11, 9)

@@ -33,20 +33,20 @@ image_workflows_dir = "../tools/comfyui/workflows"          # workflow templates
 decider_backend = "ollama"
 sound_backend = "mock"            # D471 D7: "moss" with moss_python/moss_model_dir/moss_code_dir (local, GW_AI_*)
 decider_prompt = "decider/decide"
-decider_prompt_version = 28   # A3205 (GWTL #54437, #54662): word kinds behind the thought check, an own_life word passes - L11769: thought warm 82 % (v27 81 %), cold 80 %, valid 100 %, 1 of 100 thoughts newly kept; v27 A3204 (D4694): life stage, born here, family and the name field with name_person; v26 A3139: a known property's category word (Gefäß); v25 A3140 follow-up: aliases of things; v24 A3140 (D4544): the world check of the bubbles less strict where nothing is named; v23 A3121 (L10744): options aimed at an animal (feed, collect) - 35/35 valid, guard 0 on thought and reason; v22 A3118 (L10719) a first feeling unnamed
+decider_prompt_version = 29   # A3215 (F5830 = B, GWTL #54270): kinds of things by their names, never by their ids - L11792 valid 100 %; v28 A3205 (GWTL #54437, #54662): word kinds behind the thought check, an own_life word passes - L11769: thought warm 82 % (v27 81 %), cold 80 %, valid 100 %, 1 of 100 thoughts newly kept; v27 A3204 (D4694): life stage, born here, family and the name field with name_person; v26 A3139: a known property's category word (Gefäß); v25 A3140 follow-up: aliases of things; v24 A3140 (D4544): the world check of the bubbles less strict where nothing is named; v23 A3121 (L10744): options aimed at an animal (feed, collect) - 35/35 valid, guard 0 on thought and reason; v22 A3118 (L10719) a first feeling unnamed
 temperature = 0.7          # technical start value, decided by TL (AMW #18519)
 num_ctx = 5120              # A1824 (TL #28694): +5 fps in the 4K late game; largest prompt seen 4085 tokens (decider, B4b night)
 prompt_char_budget = 6000
 max_retries = 2            # engineering handbook: at most two retries
 queue_size = 64
 question_prompt = "question/ask"   # B4a S2; backend follows decider_backend (ollama/mock/replay)
-question_prompt_version = 5  # B4a R10: the thing asked about carries no name
+question_prompt_version = 6   # A3215 (F5830 = B, GWTL #54270): kinds of things by their names, never by their ids - L11792 ask 80/80 valid; v5 B4a R10: the thing asked about carries no name
 memory_prompt = "memory/condense"  # B4a S4: memory condensation (job kind memory)
 memory_prompt_version = 6
 invention_prompt = "invention/invent"   # D471 D2: inventor
-invention_prompt_version = 10   # A3101 (D4556): the actions with what they mean, purpose said; v9 A3072 (L10176): the height axis - all plans valid; v8 before (B3095, youth protection first)
+invention_prompt_version = 11   # A3215 (F5830 = B, GWTL #54270): kinds of things by their names, never by their ids, materials by neutral keys m1, m2 and in German too - L11823 valid 30/30, plans 26/26, wrong language 1/38 (GWTL #54812); v10 A3101 (D4556): the actions with what they mean, purpose said; v9 A3072 (L10176): the height axis - all plans valid; v8 before (B3095, youth protection first)
 guard_prompt = "guard/invention"        # D471 D2: AI rule guard, own instruction (ADR-0005)
-guard_prompt_version = 8   # A3101 follow-up (GWTL #52589): show/teach/talk_to/warn only for a thing made for it; v7 A3101 (D4556): sees the purpose with what it means; v6 B3095 (A2792, B2732): youth protection first, L10159 forbidden kept out 21/21; v4 before (v5 failed L1546/D1000)
+guard_prompt_version = 9   # A3215 (F5830 = B, GWTL #54270): kinds of things by their names, never by their ids, the inventor's keys - L11823 forbidden 21/21 out, allowed 27/30; v8 A3101 follow-up (GWTL #52589): show/teach/talk_to/warn only for a thing made for it; v7 A3101 (D4556): sees the purpose with what it means; v6 B3095 (A2792, B2732): youth protection first, L10159 forbidden kept out 21/21; v4 before (v5 failed L1546/D1000)
 text_guard_prompt = "guard/text"   # A3137 (B6 R13): AI check of free texts after the prefilter
 text_guard_prompt_version = 4   # A3145 (L11057): + kind word for the player's name, conversation kinds as v3; v3 L10888 v2: 300/312 block, 174/174 harmless; L10886 v1: 252/276, 150/150
 # A3137 PR2 (B6 R13, GWTL #52571): the check runs in the game - the player's text before the
@@ -54,21 +54,21 @@ text_guard_prompt_version = 4   # A3145 (L11057): + kind word for the player's n
 text_guard_conversation = true
 text_guard_reply_retries = 2   # ADR-0005: at most two new tries, then only the expression
 process_prompt = "process/judge"        # B2537 P2 judge of unknown tries
-process_prompt_version = 4   # D1025: candidates in a neutral order, neutral examples
+process_prompt_version = 5   # A3215 (F5830 = B, GWTL #54270): kinds of things by their names, never by their ids; v4 D1025: candidates in a neutral order, neutral examples
 milestone_prompt = "milestone/sentence"   # R35 (A1583, D962): the chronicle's sentence for a milestone
 milestone_prompt_version = 4   # A2842: the shared general words (v4); A1818: English judged too (v2), v19 general words (v3)
 chronicle_prompt = "chronicle/day"        # B8 R10 (A1355): the day's narrative in the computing night
 chronicle_prompt_version = 4   # A2842: the shared general words (v4); A1818: English judged too (v2), v19 general words (v3)
 review_prompt = "review/night"          # A1584: nightly look back (replaces memory + dream)
-review_prompt_version = 12   # A3139: dream and morning thoughts judged like thoughts (judge all); v11 A2816 (L10652): memories about the voice with their words; v10 before (A3116, 'jemand' without an article)
+review_prompt_version = 13   # A3215 (F5830 = B, GWTL #54270): kinds of things by their names, never by their ids - L11792 telling near 2/32 (v12 old names 5/33); v12 A3139: dream and morning thoughts judged like thoughts (judge all); v11 A2816 (L10652): memories about the voice with their words; v10 before (A3116, 'jemand' without an article)
 dialogue_prompt = "dialogue/talk"      # A1735 (B2782): a talk of 2-4 turns between two inhabitants
-dialogue_prompt_version = 8   # A3139: as decide v26; v7 A3140 follow-up: a word just heard, aliases; v6 A3140 (D4544): as decide v24; v5 A2842: the shared general words (v5); A1818: English judged too (v3), v19 general words (v4); v2: A1797 every noun judged
+dialogue_prompt_version = 9   # A3215 (F5830 = B, GWTL #54270): kinds of things by their names, never by their ids - L11792 36/36 valid, empty 8 -> 1; v8 A3139: as decide v26; v7 A3140 follow-up: a word just heard, aliases; v6 A3140 (D4544): as decide v24; v5 A2842: the shared general words (v5); A1818: English judged too (v3), v19 general words (v4); v2: A1797 every noun judged
 help_prompt = "help/suggest"            # B6 R8/R10 help suggestions for the player (F5238)
-help_prompt_version = 1
+help_prompt_version = 2   # A3215 (F5830 = B, GWTL #54270): kinds of things by their names, never by their ids, the gifts by neutral keys; v1
 conversation_prompt = "conversation/reply"  # B6 R13 talking with an inhabitant (A1342)
 conversation_prompt_version = 13  # A3137 PR2: a refused sentence asked for again (ADR-0005); v12 A2816 (L10646): what it calls the voice, a name of its own while it has none; v11 A1805 tips and suggestions
 builder_prompt = "builder/plan"     # D471 D3: building plan from kit parts
-builder_prompt_version = 2
+builder_prompt_version = 3   # A3215 (F5830 = B, GWTL #54270): kinds of things by their names, never by their ids, materials by neutral keys - L11835 198/207 valid (as v2, GWTL #54919); v2
 question_call_timeout_s = 60.0     # one model call (blocks the model like a decision, so <= the
                                    # core's decision deadline); WAITING in the queue has no limit (B2487)
 job_capacity = 256         # generation jobs held in memory (B7); the core resubmits after a restart

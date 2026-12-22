@@ -120,7 +120,7 @@ def _active_templates() -> list[tuple[str, dict[str, object]]]:
 
 def test_every_active_prompt_is_checked() -> None:
     names = {name for name, _ in _active_templates()}
-    assert "prompts/process/judge.v4.toml" in names
+    assert "prompts/process/judge.v5.toml" in names  # A3215: judge v5 active
     assert len(names) >= 10
 
 
