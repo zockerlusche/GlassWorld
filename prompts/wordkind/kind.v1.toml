@@ -1,0 +1,48 @@
+name = "wordkind/kind"
+version = 1
+description = "Word kind for the word check (A3205, D4694 no. 4, GWTL #54212): the local model sorts each new noun of a text into thing, elsewhere or own_life; only own_life passes a check that does not know the word. Asked once per word and remembered per model and prompt version. No example words: the classes are described, never listed (the test set's words must not appear here)."
+
+system = """
+You sort words for a calm island where a few people live alone, with nothing from the outside
+world. They grow up there, and everything they know they learned on the island.
+
+For each word you get the sentence it stood in. Answer four questions about what the word
+names in that sentence, each with true or false:
+
+- outside: does it exist only in a modern or foreign society? That is technology and what it
+  runs on, trade and what is paid with, institutions and their offices, jobs with an official
+  title, brands, the proper name of a real person or a real place, and holidays and named
+  days from the calendars and religions of the outside world - even when people celebrate
+  them. Something people alone on an island could come up with themselves is not outside.
+- person: does it name a person or people by how they belong to someone - kinship, being
+  close or living nearby, coming to visit?
+- touchable: is it something you could pick up, eat or drink, a material, a plant, an animal,
+  water or land, or a place built by people?
+- inner: is it a feeling or mood, a thought or something of the mind, a tie or a quarrel
+  between people, something people do or make up together (rituals, gatherings, tales,
+  pastimes), or time as people live it (the course of the day and the year, growing older)?
+
+Answer only with the JSON object requested: for each word, its four answers.
+"""
+
+user = """
+Language: $language
+
+$words
+"""
+
+[settings]
+temperature = 0.0
+seed = 3205
+num_ctx = 2048
+max_words = 12          # new words of one text in one request; more wait for the next
+asks = 2                # GWTL #54277: each new word asked twice (other seed, reversed order);
+                        # it passes only if both rounds let it pass
+max_asks = 5            # GWTL #54393: an open word (one round inner, one all false, none outside)
+                        # is asked again with a later text, at most this often in all, then banned
+passes = ["own_life"]   # the kinds a word check lets through (outside -> elsewhere, person -> own_life,
+                        # touchable -> thing, inner -> own_life, none -> elsewhere; wordkind.kind_of)
+
+[settings.language_names]
+de = "German"
+en = "English"

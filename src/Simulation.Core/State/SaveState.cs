@@ -69,7 +69,11 @@ public sealed record SavedInhabitant(
     IReadOnlyList<FruitlessTarget>? Fruitless = null,
     string? Origin = null,
     IReadOnlyList<string>? Carried = null,
-    IReadOnlyList<SavedNickname>? Nicknames = null);
+    IReadOnlyList<SavedNickname>? Nicknames = null,
+    IReadOnlyList<SavedNear>? LastNear = null);
+
+/// <summary>A3218 (GWTL #54626): when an inhabitant was last near a child it looks after, as saved.</summary>
+public sealed record SavedNear(string Other, long Tick);
 
 /// <summary>A3176 (B2572, R11.3): what an inhabitant calls another by a feature, as saved.</summary>
 public sealed record SavedNickname(string Other, string Feature, bool Heard, long Tick);
@@ -336,7 +340,8 @@ public static class StateCodec
                 i.Fruitless.Count > 0 ? [.. i.Fruitless] : null,
                 i.Origin,
                 i.Carried.Count > 0 ? [.. i.Carried] : null,
-                i.Nicknames.Count > 0 ? [.. i.Nicknames.Select(n => new SavedNickname(n.Key, n.Value.Feature, n.Value.Heard, n.Value.Tick))] : null))],
+                i.Nicknames.Count > 0 ? [.. i.Nicknames.Select(n => new SavedNickname(n.Key, n.Value.Feature, n.Value.Heard, n.Value.Tick))] : null,
+                i.LastNear.Count > 0 ? [.. i.LastNear.Select(n => new SavedNear(n.Key, n.Value))] : null))],
             counter,
             [.. questions.Select(q => new SavedQuestion(q.Id, q.InhabitantId, q.Kind, q.Subject, q.RequestId, q.AskedTick, [.. q.Options.Select(o => new SavedOption(o.OptionId, o.Action, o.TargetId, q.PartnersOf(o.OptionId) is { Count: > 0 } p ? p : null))], q.RetryAtTick, q.Json))],
             lastAsked,
@@ -537,6 +542,11 @@ public static class StateCodec
                 inhabitant.LastSeen[seen.Other] = new SeenAt(seen.Position, seen.Tick);
             }
 
+            foreach (var near in saved.LastNear ?? [])
+            {
+                inhabitant.LastNear[near.Other] = near.Tick;
+            }
+
             foreach (var started in saved.HabitStarted ?? [])
             {
                 inhabitant.HabitStarted[new ImprintKey(started.Action, started.AboutKind, started.AboutId, started.TimeOfDay)] = started.Tick;
@@ -637,6 +647,12 @@ public static class StateCodec
         host.Budget.Restore(state.AiBudget);
         host.Family?.Restore(state.Family);
         host.LifeEnd?.Restore(state.LifeEnd);
+        host.Inventions.LeaveTheGone(id => host.Inhabitants.TryGet(id, out _)); // A3237: an older save's wish of one who died
+        foreach (var gone in host.Decisions.CaptureState().Questions.Select(q => q.InhabitantId).Distinct(StringComparer.Ordinal)
+            .Where(id => !host.Inhabitants.TryGet(id, out _)).Order(StringComparer.Ordinal).ToList())
+        {
+            host.Decisions.DropQuestionsOf(host.World, gone); // A3237: and its open questions, as the farewell drops them
+        }
         host.NightQueue.Restore(state.NightQueue);
         host.UseLoggedPlayerSettings();
         return host;

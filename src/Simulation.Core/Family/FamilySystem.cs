@@ -257,7 +257,24 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         }
 
         return _births.Exists(b => b.Child == other.Id && (b.A == asker.Id || b.B == asker.Id))
-            || asker.Relationships.Get(other.Id, new Objects.Relation(-1, -1, -1)).Trust >= rule.MinTrust;
+            || asker.Relationships.Get(other.Id, new Objects.Relation(-1, -1, -1)).Trust >= rule.MinTrust
+            || OrphanKin(asker, other);
+    }
+
+    /// <summary>
+    /// A3218 (GWTL #54382 point 4): a grandparent or an older sibling of a child whose parents both no longer live - its nearest
+    /// kin may look after it (whether they want to is the inhabitant's: the utility data's kin_stages, the decider).
+    /// </summary>
+    private bool OrphanKin(Inhabitant asker, Inhabitant child)
+    {
+        if (_births.Find(b => b.Child == child.Id) is not { } own || _inhabitants.TryGet(own.A, out _) || _inhabitants.TryGet(own.B, out _))
+        {
+            return false;
+        }
+
+        bool ParentOfParent(SavedBirth b) => (b.Child == own.A || b.Child == own.B) && (b.A == asker.Id || b.B == asker.Id);
+        bool SameParents(SavedBirth b) => b.Child == asker.Id && (b.A == own.A || b.A == own.B || b.B == own.A || b.B == own.B);
+        return _births.Exists(ParentOfParent) || _births.Exists(SameParents);
     }
 
     /// <summary>

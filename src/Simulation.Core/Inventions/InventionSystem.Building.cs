@@ -148,6 +148,9 @@ public sealed partial class InventionSystem
     /// <summary>Detail of <see cref="BuildFailed"/> when the builder chose to give up (A1373 step 2; data event_effects: frustration, R17f).</summary>
     public const string GaveUpByChoice = "gave_up";
 
+    /// <summary>A3237: detail of <see cref="BuildFailed"/> - the builder no longer lives; the building stays as far as it got.</summary>
+    public const string BuilderGone = "builder_gone";
+
     /// <summary>Detail of <see cref="Built"/> for a thing finished smaller (it stands as far as it was built).</summary>
     public const string FinishedSmaller = "smaller";
 
@@ -402,6 +405,7 @@ public sealed partial class InventionSystem
             SiteOptions = sites.Count > 1 ? sites : null,
         };
         _inhabitants.Report(new WorldEvent(BuildPlanned, world.Tick, task.InhabitantId, null, task.TypeId));
+        Measure(world, task.TypeId, task.InhabitantId, plan);
         if (sites.Count > 1 && AskSite?.Invoke(world, task.InhabitantId, task.TypeId) != true)
         {
             // Nobody to ask now (no decider, or over the step's limit): the nearest place stays.
@@ -487,7 +491,7 @@ public sealed partial class InventionSystem
             var radius = _inhabitants.Sight.Metres(_perceptionRadiusM);
             var radiusSquared = radius * radius;
             var material = _objects.All
-                .Where(o => standsFor.ContainsKey(o.TypeId) && o.Id != task.HelperPendingObjectId && !InOtherHand(o, inhabitant.Id))
+                .Where(o => standsFor.ContainsKey(o.TypeId) && o.Id != task.HelperPendingObjectId && !InOtherHand(o, inhabitant.Id) && MayBeMaterial(o))
                 .Select(o => (o, d: Square(o.Position.X - inhabitant.Position.X) + Square(o.Position.Z - inhabitant.Position.Z)))
                 .Where(x => x.d <= radiusSquared)
                 .OrderBy(x => x.d)
@@ -526,7 +530,7 @@ public sealed partial class InventionSystem
         foreach (var (objectId, place) in inhabitant.Places)
         {
             if (objectId == taken || !standsFor.ContainsKey(place.TypeId) || !_objects.TryGet(objectId, out var thing) || thing.TypeId != place.TypeId
-                || InOtherHand(thing, inhabitant.Id))
+                || InOtherHand(thing, inhabitant.Id) || !MayBeMaterial(thing))
             {
                 continue;
             }
@@ -585,7 +589,7 @@ public sealed partial class InventionSystem
             var radius = _inhabitants.Sight.Metres(_perceptionRadiusM);
             var radiusSquared = radius * radius;
             var material = _objects.All
-                .Where(o => standsFor.ContainsKey(o.TypeId) && o.Id != current.PendingObjectId && !InOtherHand(o, helper.Id))
+                .Where(o => standsFor.ContainsKey(o.TypeId) && o.Id != current.PendingObjectId && !InOtherHand(o, helper.Id) && MayBeMaterial(o))
                 .Select(o => (o, d: Square(o.Position.X - helper.Position.X) + Square(o.Position.Z - helper.Position.Z)))
                 .Where(x => x.d <= radiusSquared)
                 .OrderBy(x => x.d)
@@ -655,7 +659,7 @@ public sealed partial class InventionSystem
         {
             task = task with { NeedsHelp = true };
             var properties = missing.SelectMany(m => _types.Contains(m) ? _types.TrueProperties(m) : []).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
-            var elsewhere = _objects.All.Any(o => missing.Contains(o.TypeId));
+            var elsewhere = _objects.All.Any(o => missing.Contains(o.TypeId) && MayBeMaterial(o));
             _inhabitants.Report(new WorldEvent(NeedsHelpEvent, world.Tick, task.InhabitantId, null, task.TypeId)
             {
                 Detail = string.Join(',', properties),
@@ -704,7 +708,7 @@ public sealed partial class InventionSystem
             var radius = _inhabitants.Sight.Metres(_perceptionRadiusM);
             var radiusSquared = radius * radius;
             var candidates = _objects.All
-                .Where(o => !missing.Contains(o.TypeId) && o.TypeId != task.TypeId)
+                .Where(o => !missing.Contains(o.TypeId) && o.TypeId != task.TypeId && MayBeMaterial(o))
                 .Select(o => (o, d: Square(o.Position.X - inhabitant.Position.X) + Square(o.Position.Z - inhabitant.Position.Z)))
                 .Where(x => x.d <= radiusSquared)
                 .Where(x => needed.All(p => inhabitant.Beliefs.TryGet(x.o.TypeId, p, out var belief) && belief.Value))
@@ -1081,7 +1085,11 @@ public sealed partial class InventionSystem
         var made = _rules.Settings.ImpliedProperties;
         _inhabitants.Experience(tick, _inhabitants.Get(task.InhabitantId), Build.Settings.StepAction, task.TypeId, made);
         var record = _inventions[task.TypeId];
-        var inventor = _inhabitants.Get(record.InhabitantId);
+        if (!_inhabitants.TryGet(record.InhabitantId, out var inventor))
+        {
+            return; // A3237: the inventor no longer lives - the builder is someone else, and only the builder learns
+        }
+
         foreach (var property in Parse(record).Introduces.Except(made, StringComparer.Ordinal).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
         {
             _inhabitants.Guess(tick, inventor, null, task.TypeId, property, value: true);

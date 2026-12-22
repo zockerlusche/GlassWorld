@@ -20,6 +20,7 @@ import re
 import statistics
 import time
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -32,7 +33,7 @@ from glassworld_ai.config import load_settings
 from glassworld_ai.conversation import Conversationalist, OllamaConversation
 from glassworld_ai.decider.backends import Decider, DecisionError, ModelSettings, OllamaDecider
 from glassworld_ai.decider.output import readable_name
-from glassworld_ai.grounding import load_names
+from glassworld_ai.grounding import load_names, word_kinds
 from glassworld_ai.jobs import JobFailedError
 from glassworld_ai.llm.jobcall import ModelCallSettings
 from glassworld_ai.llm.ollama import OllamaClient
@@ -41,6 +42,7 @@ from glassworld_ai.queue import ModelQueue
 from glassworld_ai.safety import TextGuard
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.vocabulary import Vocabulary
+from glassworld_ai.wordkind import KindMemory, LaterKinds, WordKinds
 from glassworld_contracts import DecisionRequest
 from glassworld_contracts.models.conversation_request_schema import ConversationRequest
 
@@ -153,11 +155,17 @@ async def run_cases(
     talker: Conversationalist | None = None,
     guard: TextGuard | None = None,
     duty: float = 1.0,
+    settle: Callable[[], Awaitable[None]] | None = None,
 ) -> list[RunResult]:
     """`duty` < 1 (A1824): after each call the model rests, so it computes only that share of the
-    time - the load the game's day budget allows (throughput.day_share) instead of nonstop."""
+    time - the load the game's day budget allows (throughput.day_share) instead of nonstop.
+    `settle` (A3205, decide v28): awaited after each run - inside a run the word questions run in
+    the background beside the decisions (a decision waits behind one as in the game, GWTL
+    #54437), and the next run starts with what they found."""
     results: list[RunResult] = []
     for run in range(runs):
+        if settle is not None and run:
+            await settle()
         for case in testset.cases:
             if results and duty < 1:
                 await asyncio.sleep(results[-1].latency_ms / 1000 * (1 / duty - 1))
@@ -243,6 +251,11 @@ def summarize(results: list[RunResult], wall_seconds: float) -> dict[str, Any]:
         "plausible_rate": sum(r.plausible for r in results) / total if total else 0.0,
         "retry_rate": sum(r.attempts > 1 for r in ok) / len(ok) if ok else 0.0,
         "thought_rate": sum(r.thought is not None for r in ok) / len(ok) if ok else 0.0,
+        "thought_rate_by_run": {
+            n: round(sum(r.thought is not None for r in ok if r.run == n) / k, 3)
+            for n in sorted({r.run for r in ok})
+            if (k := sum(r.run == n for r in ok))
+        },
         "latency_ms_mean": statistics.fmean(latencies) if latencies else None,
         "latency_ms_p50": statistics.median(latencies) if latencies else None,
         "latency_ms_p95": p95,
@@ -285,6 +298,11 @@ def write_report(
         f"| Plausible (expected options) | {s['plausible_rate']:.1%} |",
         f"| Answers needing a retry | {s['retry_rate']:.1%} |",
         f"| Answers with thought | {s['thought_rate']:.1%} |",
+        "| Answers with thought per run | "
+        + " / ".join(f"{v:.0%}" for v in s["thought_rate_by_run"].values())
+        + " |",
+        "| Word-kind questions in the background (without an answer) | "
+        f"{meta.get('word_kind_requests')} ({meta.get('word_kind_failures')}) |",
         "| Latency mean / p50 / p95 | "
         f"{s['latency_ms_mean']} / {s['latency_ms_p50']} / {s['latency_ms_p95']} ms |",
         f"| Decisions per minute | {s['decisions_per_minute']} |",
@@ -315,10 +333,24 @@ async def _main(args: argparse.Namespace) -> int:
         queue = ModelQueue(settings.queue_size)
         vocab = Vocabulary.load(settings.content_dir / "vocabulary")
         guard = TextGuard.from_file(settings.content_dir / "safety" / "rules.json")
+        template = load_prompt(settings.prompts_dir, settings.decider_prompt, version)
+        asks = word_kinds(template.settings)
+        kinds = (
+            LaterKinds(
+                WordKinds(
+                    client=client,
+                    template=load_prompt(settings.prompts_dir, asks[0], asks[1]),
+                    memory=KindMemory(args.wordkinds or args.out / "wordkinds.json"),
+                ),
+                queue,
+            )
+            if asks is not None
+            else None
+        )
         decider = OllamaDecider(
             client=client,
             queue=queue,
-            template=load_prompt(settings.prompts_dir, settings.decider_prompt, version),
+            template=template,
             vocab=Vocabulary.load(settings.content_dir / "vocabulary"),
             settings=ModelSettings(
                 settings.temperature,
@@ -328,6 +360,7 @@ async def _main(args: argparse.Namespace) -> int:
             ),
             log=CallLog(args.out / "calls.jsonl"),
             texts=texts,
+            kinds=kinds,
         )
         talker = OllamaConversation(
             client=client,
@@ -358,7 +391,10 @@ async def _main(args: argparse.Namespace) -> int:
             talker if b9 else None,
             guard if b9 else None,
             duty=min(1.0, max(0.01, float(args.duty))),
+            settle=kinds.settled if kinds is not None else None,
         )
+        if kinds is not None:
+            await kinds.settled()
         wall = time.perf_counter() - started
         await client.unload(timeout=30)
     summary = summarize(results, wall)
@@ -370,6 +406,8 @@ async def _main(args: argparse.Namespace) -> int:
         "model": settings.decider_model,
         "prompt": f"{settings.decider_prompt}.v{version}",
         "temperature": settings.temperature,
+        "word_kind_requests": kinds.requests if kinds is not None else None,
+        "word_kind_failures": kinds.failures if kinds is not None else None,
     }
     write_report(args.out, summary, results, meta)
     print((args.out / "report.md").read_text(encoding="utf-8"), flush=True)
@@ -385,6 +423,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--decider-version", type=int, default=None, help="prompt version")
     parser.add_argument("--min-valid", type=float, default=0.95, help="A15: 1.0")
+    parser.add_argument(
+        "--wordkinds",
+        type=Path,
+        default=None,
+        help="A3205: the word-kind memory to start from (default: a new one in --out)",
+    )
     parser.add_argument(
         "--duty",
         type=float,

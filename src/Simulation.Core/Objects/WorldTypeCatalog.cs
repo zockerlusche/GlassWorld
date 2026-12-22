@@ -41,6 +41,9 @@ public sealed class WorldTypeCatalog : ITypeTruth
     /// <inheritdoc/>
     public FrozenSet<string> PropertyVocabulary => _content.PropertyVocabulary;
 
+    /// <summary>The content catalog under the runtime types (object data such as a type's params).</summary>
+    public ObjectCatalog Content => _content;
+
     /// <summary>Runtime types in ordinal id order with their true properties.</summary>
     public IEnumerable<KeyValuePair<string, FrozenSet<string>>> RuntimeTypes => _runtime;
 
@@ -61,6 +64,29 @@ public sealed class WorldTypeCatalog : ITypeTruth
     /// <inheritdoc/>
     public FrozenSet<string> TrueProperties(string typeId) =>
         _runtime.TryGetValue(typeId, out var properties) ? properties : _content.TrueProperties(typeId);
+
+    /// <summary>
+    /// A3206: adds properties the core measured to a runtime type (what its accepted plan makes it able to do). Only adds,
+    /// only to a runtime type, only properties of the vocabulary.
+    /// </summary>
+    public void Grant(string typeId, IEnumerable<string> properties)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(typeId);
+        ArgumentNullException.ThrowIfNull(properties);
+        if (!_runtime.TryGetValue(typeId, out var old))
+        {
+            throw new InvalidOperationException($"Only a runtime type gets measured properties, not '{typeId}'.");
+        }
+
+        var added = properties.ToList();
+        var unknown = added.Where(p => !PropertyVocabulary.Contains(p)).Order(StringComparer.Ordinal).ToList();
+        if (unknown.Count > 0)
+        {
+            throw new ArgumentException($"Unknown properties for '{typeId}': {string.Join(", ", unknown)}.", nameof(properties));
+        }
+
+        _runtime[typeId] = old.Union(added).ToFrozenSet(StringComparer.Ordinal);
+    }
 
     /// <summary>
     /// Adds a runtime type. Its id must be new and every property must be in the vocabulary (the world

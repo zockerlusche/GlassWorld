@@ -25,7 +25,7 @@
     { "action": "decline_partnership", "destination": "here", "duration_minutes": 1, "reach_m": 0, "decider_option": false },
     { "action": "propose_partnership", "destination": "here", "duration_minutes": 5, "reach_m": 2 },
     { "action": "end_partnership", "destination": "here", "duration_minutes": 5, "reach_m": 2 },
-    { "action": "care", "destination": "here", "duration_minutes": 10, "reach_m": 1.5 },
+    { "action": "care", "destination": "here", "duration_minutes": 10, "reach_m": 1.5, "asleep_below": 0.3 },
     { "action": "give", "destination": "here", "duration_minutes": 2, "reach_m": 1.5, "gives": { "receive_stages": ["toddler", "child", "youth", "adult", "elder"] } },
     { "action": "wake", "destination": "here", "duration_minutes": 5, "reach_m": 1.5 },
     { "action": "cover", "destination": "here", "duration_minutes": 10, "reach_m": 1.5 },

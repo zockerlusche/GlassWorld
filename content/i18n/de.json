@@ -2755,6 +2755,10 @@
       "text": "Bauplan steht"
     },
     {
+      "key": "vocab.event.functions_derived",
+      "text": "Bauplan vermessen"
+    },
+    {
       "key": "vocab.event.build_plan_rejected",
       "text": "Bauplan abgelehnt"
     },

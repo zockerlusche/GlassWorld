@@ -126,6 +126,9 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
     /// <summary>A2403: whether a position lies in water (the map; set by the host). Null = nowhere.</summary>
     public Func<Position, bool>? InWater { get; set; }
 
+    /// <summary>Whether a thing is someone who died or a grave (A3217, B2472): never worked, never judged. Null = nothing is.</summary>
+    public Func<WorldObject, bool>? IsRemains { get; set; }
+
     /// <summary>The tries the world has judged, in id order.</summary>
     public IEnumerable<WorldProcessRule> Rules => _rules.Values;
 
@@ -144,7 +147,7 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(inhabitant);
         ArgumentNullException.ThrowIfNull(things);
-        if (things.Count != 2)
+        if (things.Count != 2 || (IsRemains is { } remains && things.Any(remains)))
         {
             return false;
         }
@@ -282,6 +285,31 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
 
     /// <summary>The state for a save game.</summary>
     public ProcessState Capture() => new(_counter, [.. _rules.Values], [.. _pending.Values], [.. _variants.Values], _hot.Count > 0 ? [.. _hot.Select(h => new HotThing(h.Key, h.Value))] : null);
+
+    /// <summary>
+    /// After loading a save game (A3222): a processing try that was out goes out again with the same id and request;
+    /// one the log keeps only as its fingerprint is dropped, so the same try asks anew when it is made again.
+    /// </summary>
+    public void ResendPendingAfterLoad()
+    {
+        if (_port is null)
+        {
+            return;
+        }
+
+        var whole = Log.WholeRequests();
+        foreach (var pending in _pending.Values.OrderBy(p => p.Tick).ThenBy(p => p.Id, StringComparer.Ordinal).ToList())
+        {
+            if (whole.TryGetValue(pending.RequestId, out var json))
+            {
+                _port.Submit(pending.RequestId, json);
+                continue;
+            }
+
+            _pending.Remove(pending.Id);
+            _pendingByRequest.Remove(pending.RequestId);
+        }
+    }
 
     /// <summary>Restores a saved state; the variants come back into the world's type truth.</summary>
     public void Restore(ProcessState? state)

@@ -52,6 +52,7 @@ public static class LocalAiService
                 {
                     ["GW_AI_LOCK_DIR"] = Path.Combine(dataDirectory, "lock"),
                     ["GW_AI_LOG_DIR"] = logDirectory ?? Path.Combine(dataDirectory, "logs"),
+                    ["GW_AI_WORDKIND_FILE"] = WordKindFile(dataDirectory),
                 },
                 extra));
     }
@@ -83,6 +84,9 @@ public static class LocalAiService
             ? Path.GetFullPath(folder)
             : null;
     }
+
+    /// <summary>A3205: the remembered word kinds in the user data folder - one file per computer (a word's meaning depends on language and model, not on the world).</summary>
+    public static string WordKindFile(string dataDirectory) => Path.Combine(dataDirectory, "wordkinds.json");
 
     /// <summary>
     /// A1421: the folders the packaged service writes to (its config names folders inside the program folder, D B10-S2):
@@ -121,6 +125,7 @@ public static class LocalAiService
             {
                 ["GW_AI_LOCK_DIR"] = Path.Combine(dataDirectory, "lock"),
                 ["GW_AI_LOG_DIR"] = logDirectory ?? Path.Combine(dataDirectory, "logs"),
+                ["GW_AI_WORDKIND_FILE"] = WordKindFile(dataDirectory),
             },
             extra);
         return AiServiceProcess.Start(

@@ -31,6 +31,22 @@ public sealed class InventionTests : IDisposable
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     [Fact]
+    public void SomeoneWhoDiedAndAGraveAreNeverAMaterialForTheInventor()
+    {
+        // A3217 (B2472): both lie in sight, nearest of all, and are still never offered as a material.
+        var port = new ScriptedJobPort(Keep);
+        var host = World(port, 11);
+        Assert.NotNull(host.LifeEnd);
+        host.Objects.Spawn("departed", new Position(0.3, 0.3));
+        host.Objects.Spawn("grave", new Position(-0.3, 0.3));
+        RunUntilJob(host, port);
+        var materials = Assert.Single(port.Submitted).Payload.Invention!.Materials.Select(m => m.Type).ToList();
+        Assert.DoesNotContain("departed", materials);
+        Assert.DoesNotContain("grave", materials);
+        Assert.Equal(NearbyTypes.Order(StringComparer.Ordinal), materials.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void ALastingLackBecomesAnInventionJobWithTheInhabitantsViewOfTheMaterials()
     {
         var port = new ScriptedJobPort(Keep);
@@ -521,19 +537,25 @@ public sealed class InventionTests : IDisposable
     }
 
     [Fact]
-    public void AnInventionMappedToAShelterShelters()
+    public void AFunctionTheGuardNamesSheltersOnlyInAWorldOfTheOldLaws()
     {
-        var port = new ScriptedJobPort(Keep);
-        var host = World(port, 16);
-        RunUntilJob(host, port);
-        var job = port.Submitted.Single();
-        var answer = Approved(job, []);
-        answer.Result!.Invention!.Invention!.BaseFunction = "shelter";
-        port.Answer(job, answer);
-        host.World.Run(30);
-        var type = InventionSystem.TypeIdFor(job.RequestId);
-        Assert.True(host.Types.HasProperty(type, "sheltering"));
-        Assert.Equal("shelter", host.Inventions.Invention(type)?.BaseFunction);
+        // A3206 (D4694 Nr. 2): in a world of the new laws a named function makes nothing true - the plan's measures do; a
+        // world from before (laws version 0) keeps what the function granted.
+        foreach (var laws in new[] { SimulationHost.CurrentLawsVersion, 0 })
+        {
+            var port = new ScriptedJobPort(Keep);
+            var host = World(port, 16);
+            host.UseLaws(laws);
+            RunUntilJob(host, port);
+            var job = port.Submitted.Single();
+            var answer = Approved(job, []);
+            answer.Result!.Invention!.Invention!.BaseFunction = "shelter";
+            port.Answer(job, answer);
+            host.World.Run(30);
+            var type = InventionSystem.TypeIdFor(job.RequestId);
+            Assert.Equal(laws == 0, host.Types.HasProperty(type, "sheltering"));
+            Assert.Equal("shelter", host.Inventions.Invention(type)?.BaseFunction);
+        }
     }
 
     [Fact]

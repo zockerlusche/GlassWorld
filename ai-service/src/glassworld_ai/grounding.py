@@ -23,7 +23,12 @@ from glassworld_ai.words import own_names, plain_id
 from glassworld_contracts.models.conversation_request_schema import ConversationRequest
 
 # Vocabulary kinds whose display texts are general words of the world (not things to invent).
-GENERAL_KINDS = ("need", "mood", "weather", "time_of_day", "biome", "season")
+GENERAL_KINDS = ("need", "mood", "weather", "time_of_day", "biome")
+# The world's general words by text key: the vocabulary kinds above, and the seasons and times of
+# day the clock shows (A3205, GWTL #54336/#54370: the seasons' texts are only time.season.*; a
+# vocab.season.* never existed, so 'Winter' counted as an unknown word. The times of day were
+# known already through vocab.time_of_day.*, time.phase.* has the same texts).
+GENERAL_KEYS = (*(f"vocab.{kind}." for kind in GENERAL_KINDS), "time.season.", "time.phase.")
 _WORD = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*")
 # A changed thing's type (Simulation.Core ProcessSystem.VariantFor): <root>_v<12 hex digits>.
 _VARIANT = re.compile(r"_v[0-9a-f]{12}$")
@@ -95,7 +100,7 @@ def known_words(
         words.update(stem(w) for w in _WORD.findall(name or type_id.replace("_", " ")))
     if texts is not None:
         for key, text in texts.texts.get(locale, {}).items():
-            if key.startswith(tuple(f"vocab.{kind}." for kind in GENERAL_KINDS)):
+            if key.startswith(GENERAL_KEYS):
                 words.update(stem(w) for w in _WORD.findall(text))
     said = [request.player_text, *(line.text for line in request.recent_lines or [])]
     for text in said:
@@ -350,7 +355,7 @@ def request_words(
     walk(data)
     if texts is not None:
         for key, text in texts.texts.get(locale, {}).items():
-            if key.startswith(tuple(f"vocab.{kind}." for kind in GENERAL_KINDS)):
+            if key.startswith(GENERAL_KEYS):
                 add(text)
     for g in general:
         add(g)
@@ -412,6 +417,17 @@ def general_words(settings: dict[str, Any], locale: str, texts: TextCatalog | No
 def noun_list(texts: TextCatalog | None, locale: str) -> NounList | None:
     """A1818: the noun list for judging a language without capitalised nouns (English)."""
     return texts.nouns(locale) if texts is not None else None
+
+
+def word_kinds(settings: dict[str, Any]) -> tuple[str, int] | None:
+    """A3205 (decide v28): the word-kind prompt behind the word check ([settings.grounding]
+    word_kinds = "wordkind/kind", word_kinds_version = 1); None = the check alone, as before."""
+    raw: object = settings.get("grounding", {})
+    table = cast(dict[str, Any], raw) if isinstance(raw, dict) else {}
+    name = table.get("word_kinds")
+    if not isinstance(name, str) or not name:
+        return None
+    return name, int(table.get("word_kinds_version", 1))
 
 
 def checks_nouns(settings: dict[str, Any], locale: str) -> bool:

@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -27,7 +28,14 @@ public sealed record OpenWant(string InhabitantId, string Want, string RequestId
 /// <param name="Tick">Tick it entered the world.</param>
 /// <param name="InventionJson">The approved <c>Invention</c> record as received (contract JSON).</param>
 /// <param name="SoundJson">The guard's sound decision, if any (contract JSON).</param>
-public sealed record InventionRecord(string TypeId, string RequestId, string InhabitantId, long Tick, string InventionJson, string? SoundJson);
+public sealed record InventionRecord(string TypeId, string RequestId, string InhabitantId, long Tick, string InventionJson, string? SoundJson)
+{
+    /// <summary>
+    /// A3206: what the core measured of the thing when its plan was accepted - kept, never measured again, so changed limits
+    /// do not change a loaded world; null before (or without a plan, or in a world of the old laws).
+    /// </summary>
+    public Derived? Derived { get; init; }
+}
 
 /// <summary>What the UI needs about an invention (name in both languages, category).</summary>
 /// <param name="TypeId">Runtime type id.</param>
@@ -94,6 +102,21 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
     /// the host sets it from the world's laws version.
     /// </summary>
     public bool TechGated { get; set; } = true;
+
+    /// <summary>The type a changed thing was made from (processing variants; set by the host), for its density (A3206).</summary>
+    public Func<string, string?>? RootOf { get; set; }
+
+    /// <summary>Event: the core measured an accepted plan (A3206; target = type, detail = given properties or '-', then notes).</summary>
+    public const string FunctionsDerived = "functions_derived";
+
+    /// <summary>
+    /// Whether a thing is someone who died or a grave (A3217, B2472): never a material - not offered to the inventor or the
+    /// planner, not gathered, not taken instead. Set by the host from the life-end data; null = nothing is.
+    /// </summary>
+    public Func<WorldObject, bool>? IsRemains { get; set; }
+
+    /// <summary>Whether a thing may be a material at all (not the remains of someone, A3217).</summary>
+    private bool MayBeMaterial(WorldObject thing) => IsRemains?.Invoke(thing) != true;
 
     /// <summary>Event: an invention entered the world (target = runtime type id, action = purpose).</summary>
     public const string Invented = "invented";
@@ -283,6 +306,11 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         foreach (var r in _inventions.Values)
         {
             hasher.Write(r.TypeId).Write(r.RequestId).Write(r.InhabitantId).Write(r.Tick).Write(r.InventionJson).Write(r.SoundJson ?? string.Empty);
+            if (r.Derived is { } derived)
+            {
+                hasher.Write("derived").Write(derived.DensityPermille ?? -1);
+            }
+
             foreach (var p in _types.TrueProperties(r.TypeId).Order(StringComparer.Ordinal))
             {
                 hasher.Write(p);
@@ -295,6 +323,68 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
     /// <summary>Takes the complete state.</summary>
     public InventionState Capture() =>
         new(_counter, [.. _below], [.. _cooldowns], [.. _wants.Values], [.. _inventions.Values], [.. Log.Entries], [.. _builds.Values], [.. _firstUsed], [.. _sounds.Values], _images.Count == 0 ? null : [.. _images.Values]);
+
+    /// <summary>
+    /// After loading a save game (A3222, like A3066 for decisions): every job that was out when the game was saved -
+    /// an invention, a building plan, a picture, a sound - goes out again with the same id and the same request, so
+    /// the world goes on as if it had never been saved; nothing is logged twice. A request the log keeps only as its
+    /// fingerprint (or a save from before) is asked anew by the job's own retry: a want and a plan at once, a picture
+    /// and a sound at the next compute night. Nothing is sent while no AI is attached.
+    /// </summary>
+    /// <param name="world">The loaded world (its tick is when a job asked anew is due).</param>
+    public void ResendPendingAfterLoad(World world)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        if (_port is null)
+        {
+            return;
+        }
+
+        var whole = Log.WholeRequests();
+        bool Again(string requestId)
+        {
+            if (!whole.TryGetValue(requestId, out var json))
+            {
+                return false;
+            }
+
+            _port.Submit(requestId, json);
+            return true;
+        }
+
+        foreach (var want in _wants.Values.Where(w => w.RetryAtTick is null && w.RequestId.Length > 0)
+            .OrderBy(w => w.SinceTick).ThenBy(w => w.InhabitantId, StringComparer.Ordinal).ToList())
+        {
+            if (!Again(want.RequestId))
+            {
+                _wants[want.InhabitantId] = want with { RetryAtTick = world.Tick };
+            }
+        }
+
+        foreach (var build in _builds.Values.Where(b => b.RequestId is not null && b.RetryAtTick is null).ToList())
+        {
+            if (!Again(build.RequestId!))
+            {
+                _builds[build.TypeId] = build with { RequestId = null, RetryAtTick = world.Tick };
+            }
+        }
+
+        foreach (var image in _images.Values.Where(i => (i.ResultJson is null || i.Placeholder) && !i.Failed && !i.RetryAtNight).ToList())
+        {
+            if (!Again(image.RequestId))
+            {
+                _images[image.TypeId] = image with { RetryAtNight = true };
+            }
+        }
+
+        foreach (var sound in _sounds.Values.Where(s => s.ResultJson is null && !s.Failed && !s.RetryAtNight).ToList())
+        {
+            if (!Again(sound.RequestId))
+            {
+                _sounds[sound.TypeId] = sound with { RetryAtNight = true };
+            }
+        }
+    }
 
     /// <summary>Restores a captured state; registers the runtime types of the inventions.</summary>
     public void Restore(InventionState state)
@@ -320,6 +410,12 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         foreach (var record in state.Inventions.OrderBy(r => r.Tick).ThenBy(r => r.TypeId, StringComparer.Ordinal))
         {
             _types.Register(record.TypeId, _rules.PropertiesOf(Parse(record), TruthOf, TechGated));
+            if (record.Derived is { Granted.Count: > 0 } derived)
+            {
+                // A3206: what was measured when the plan was accepted, as it was (GWTL #54200 point 7).
+                _types.Grant(record.TypeId, derived.Granted);
+            }
+
             _inventions[record.TypeId] = record;
         }
 
@@ -463,6 +559,7 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         var radius = _inhabitants.Sight.Metres(_perceptionRadiusM);
         var radiusSquared = radius * radius;
         return [.. _objects.All
+            .Where(MayBeMaterial)
             .Select(o => (o, d: Square(o.Position.X - inhabitant.Position.X) + Square(o.Position.Z - inhabitant.Position.Z)))
             .Where(x => x.d <= radiusSquared)
             .OrderBy(x => x.d)
@@ -576,6 +673,55 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
     /// <summary>The world's true properties of a type, or none for a type the world does not know (D1096 #1).</summary>
     private IEnumerable<string> TruthOf(string typeId) => _types.Contains(typeId) ? _types.TrueProperties(typeId) : [];
 
+    /// <summary>
+    /// A material's density (A3206): an invented thing's as measured, a changed thing's that of what it was made from, else
+    /// the object data's <c>density_permille</c>; null when none is known.
+    /// </summary>
+    private int? DensityOf(string typeId)
+    {
+        for (var i = 0; i < 8 && typeId is not null; i++)
+        {
+            if (_inventions.TryGetValue(typeId, out var record))
+            {
+                return record.Derived?.DensityPermille;
+            }
+
+            if (_types.Content.Contains(typeId))
+            {
+                return _types.Content.Params(typeId).DensityPermille;
+            }
+
+            typeId = RootOf?.Invoke(typeId)!;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// A3206: measures the accepted plan of <paramref name="typeId"/> and gives the thing what its measures show - only in a
+    /// world of the new laws and with derivation data; kept with the invention.
+    /// </summary>
+    private void Measure(World world, string typeId, string inhabitantId, BuildPlan plan)
+    {
+        if (TechGated || _rules.Derivation is not { } derivation || !_inventions.TryGetValue(typeId, out var record))
+        {
+            return;
+        }
+
+        var derived = derivation.Derive(plan, t => _types.Contains(t) ? _types.TrueProperties(t) : FrozenSet<string>.Empty, DensityOf);
+        if (derived.Granted.Count > 0)
+        {
+            _types.Grant(typeId, derived.Granted);
+        }
+
+        _inventions[typeId] = record with { Derived = derived };
+        var detail = derived.Granted.Count > 0 ? string.Join(',', derived.Granted) : "-";
+        _inhabitants.Report(new WorldEvent(FunctionsDerived, world.Tick, inhabitantId, null, typeId)
+        {
+            Detail = derived.Notes.Count > 0 ? detail + ";" + string.Join(',', derived.Notes) : detail,
+        });
+    }
+
     private void Decide(World world, OpenWant want, InventionResult result, string json)
     {
         var reasons = InventionCheck.Check(result, want.Materials.ToHashSet(StringComparer.Ordinal), _rules, Milestones?.TechLevel, TruthOf).ToList();
@@ -656,6 +802,67 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         {
             Detail = IdeaRootKinds.Idea + "/" + (proven ? InhabitantsSystem.VoiceProven : InhabitantsSystem.VoiceFailed),
         });
+    }
+
+    /// <summary>
+    /// A3237 (GWTL #54702): one who no longer lives leaves the inventions - its wish, its waiting times and its lack are gone (it
+    /// holds max_open no more), its open buildings are given up (<see cref="BuildFailed"/> with <see cref="BuilderGone"/>; what was
+    /// built and what is invented stays in the world), and where it helped, the help ends. An answer of the AI that comes for its
+    /// wish or plan afterwards finds nothing open and is logged as discarded. Without a world (a load) no event is reported.
+    /// </summary>
+    /// <param name="world">The world now, or null while loading.</param>
+    /// <param name="inhabitantId">Who left.</param>
+    public void Leave(World? world, string inhabitantId)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitantId);
+        foreach (var key in _below.Keys.Where(k => k.StartsWith(inhabitantId + "|", StringComparison.Ordinal)).ToList())
+        {
+            _below.Remove(key);
+        }
+
+        _cooldowns.Remove(inhabitantId);
+        _wants.Remove(inhabitantId);
+        foreach (var task in _builds.Values.Where(b => b.BuiltObjectId is null && !b.GaveUp && (b.InhabitantId == inhabitantId || b.Helper == inhabitantId)).ToList())
+        {
+            if (task.InhabitantId != inhabitantId)
+            {
+                _builds[task.TypeId] = task with { Helper = null, HelperPendingObjectId = null, HelperPendingType = null, HelpSinceTick = null };
+                continue;
+            }
+
+            _builds[task.TypeId] = task with
+            {
+                RequestId = null,
+                RetryAtTick = null,
+                GaveUp = true,
+                NeedsHelp = false,
+                WaitingSinceTick = null,
+                LookedTicks = 0,
+                Helper = null,
+                HelperPendingObjectId = null,
+                HelperPendingType = null,
+                HelpSinceTick = null,
+            };
+            if (world is not null)
+            {
+                _inhabitants.Report(new WorldEvent(BuildFailed, world.Tick, inhabitantId, null, task.TypeId) { Detail = BuilderGone });
+            }
+        }
+    }
+
+    /// <summary>A3237 point 4: a loaded state may hold the wish or building of one who no longer lives - it ends as at the farewell.</summary>
+    /// <param name="lives">Whether an inhabitant with this id lives.</param>
+    public void LeaveTheGone(Func<string, bool> lives)
+    {
+        ArgumentNullException.ThrowIfNull(lives);
+        var ids = _below.Keys.Select(k => k[..k.IndexOf('|', StringComparison.Ordinal)])
+            .Concat(_cooldowns.Keys).Concat(_wants.Keys)
+            .Concat(_builds.Values.Where(b => b.BuiltObjectId is null && !b.GaveUp).SelectMany(b => b.Helper is { } helper ? new[] { b.InhabitantId, helper } : [b.InhabitantId]))
+            .Distinct(StringComparer.Ordinal).Where(id => !lives(id)).Order(StringComparer.Ordinal).ToList();
+        foreach (var id in ids)
+        {
+            Leave(null, id);
+        }
     }
 
     private void Close(World world, OpenWant? want, string? eventKind)

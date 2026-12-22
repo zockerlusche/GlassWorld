@@ -31,6 +31,12 @@ public sealed record InventionRules(
     public FrozenDictionary<string, FrozenSet<string>> BaseFunctions { get; init; } = FrozenDictionary<string, FrozenSet<string>>.Empty;
 
     /// <summary>
+    /// A3206: how the core measures an accepted plan for what the thing can do (base_functions.json <c>derive</c>); null
+    /// without those data. Acts only in worlds of laws version 1 and later.
+    /// </summary>
+    public FunctionDerivation? Derivation { get; init; }
+
+    /// <summary>
     /// Properties a made thing has only if one of its materials has them (process physics <c>no_new</c>: never food or
     /// drink from nothing; D1096 #1). Empty without process data.
     /// </summary>
@@ -57,7 +63,8 @@ public sealed record InventionRules(
     public IEnumerable<string> PropertiesOf(Invention invention, Func<string, IEnumerable<string>>? truth = null, bool techGated = true)
     {
         ArgumentNullException.ThrowIfNull(invention);
-        var granted = invention.BaseFunction is { } function && BaseFunctions.TryGetValue(function, out var properties) ? properties : [];
+        // A3206: in a world of the new laws a named function makes nothing true - the plan's measures do (FunctionDerivation).
+        var granted = techGated && invention.BaseFunction is { } function && BaseFunctions.TryGetValue(function, out var properties) ? properties : [];
         var kept = truth is null ? [] : MaterialsOf(invention).SelectMany(truth).Where(NeverRemove.Contains);
         var own = Derives ? Transferred(invention, truth, techGated) : invention.Introduces;
         return own.Concat(Settings.ImpliedProperties).Concat(granted).Concat(kept).Distinct(StringComparer.Ordinal);

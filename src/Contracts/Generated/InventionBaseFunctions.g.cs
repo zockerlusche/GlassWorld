@@ -34,6 +34,177 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("grants_properties")]
         public System.Collections.Generic.ICollection<string> GrantsProperties { get; set; } = new System.Collections.ObjectModel.Collection<string>();
 
+        /// <summary>
+        /// A3206: when the core gives this function's properties - each entry names what it gives and the measures of the plan that must all hold (geometry, mass and materials, never a shape name). None: the function is only recorded.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("derive")]
+        public System.Collections.Generic.ICollection<FunctionDerive>? Derive { get; set; } = default!;
+
+    }
+
+    /// <summary>
+    /// The raster a building plan is measured in (A3206): integer millimetres, the cell grows so the longest edge has at most max_cells_per_edge cells.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class DeriveSettings
+    {
+
+        /// <summary>
+        /// Smallest cell edge in millimetres.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("cell_mm")]
+        public int CellMm { get; set; } = default!;
+
+        /// <summary>
+        /// Most cells along the longest edge of a plan (bounds the work per plan).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("max_cells_per_edge")]
+        public int MaxCellsPerEdge { get; set; } = default!;
+
+        /// <summary>
+        /// Wall thickness of an open shell (hemisphere_open), in millimetres; at least two cells.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("open_wall_mm")]
+        public int OpenWallMm { get; set; } = default!;
+
+        /// <summary>
+        /// Density of water in permille of 1 g/cm3 (floating: mass below the displaced water).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("water_density_permille")]
+        public int WaterDensityPermille { get; set; } = default!;
+
+        /// <summary>
+        /// Free box a sitting inhabitant needs, x y z in millimetres (x and z may swap).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("room_sitting_mm")]
+        public System.Collections.Generic.ICollection<int> RoomSittingMm { get; set; } = new System.Collections.ObjectModel.Collection<int>();
+
+        /// <summary>
+        /// Free box a lying inhabitant needs, x y z in millimetres (x and z may swap).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("room_lying_mm")]
+        public System.Collections.Generic.ICollection<int> RoomLyingMm { get; set; } = new System.Collections.ObjectModel.Collection<int>();
+
+        /// <summary>
+        /// Smallest opening an inhabitant passes through crawling: width and height in millimetres.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("entrance_mm")]
+        public System.Collections.Generic.ICollection<int> EntranceMm { get; set; } = new System.Collections.ObjectModel.Collection<int>();
+
+    }
+
+    /// <summary>
+    /// One way the core gives properties of a base function (A3206): every measure given must hold.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class FunctionDerive
+    {
+
+        /// <summary>
+        /// Properties given when all measures hold (each among the function's grants_properties).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("grants")]
+        public System.Collections.Generic.ICollection<string> Grants { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        /// <summary>
+        /// Floats with this much load on it: mass plus the load below the water the thing displaces (its own volume, plus a held hollow only with waterproof walls). Without a density of every material: no statement.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("buoyant_extra_kg")]
+        public double? BuoyantExtraKg { get; set; } = default!;
+
+        /// <summary>
+        /// Holds at least this many litres: empty space water could not run out of sideways or downwards.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("min_hold_l")]
+        public double? MinHoldL { get; set; } = default!;
+
+        /// <summary>
+        /// Has covered free room for a sitting or lying inhabitant that one reaches from outside through an opening of entrance_mm.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("room")]
+        public bool? Room { get; set; } = default!;
+
+        /// <summary>
+        /// Has a space enclosed at the sides (in each layer) of at least this many litres.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("min_enclosed_l")]
+        public double? MinEnclosedL { get; set; } = default!;
+
+        /// <summary>
+        /// That enclosed space reaches at least this high.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("min_enclosed_height_m")]
+        public double? MinEnclosedHeightM { get; set; } = default!;
+
+        /// <summary>
+        /// That enclosed space is open at the top.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("enclosed_open_top")]
+        public bool? EnclosedOpenTop { get; set; } = default!;
+
+        /// <summary>
+        /// That enclosed space is open at the bottom (an opening below it, not the ground).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("enclosed_open_bottom")]
+        public bool? EnclosedOpenBottom { get; set; } = default!;
+
+        /// <summary>
+        /// No part around that enclosed space is of a material with one of these properties.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("walls_none")]
+        public System.Collections.Generic.ICollection<string>? WallsNone { get; set; } = default!;
+
+        /// <summary>
+        /// One end along the longest axis has at most this cross-section in square millimetres.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("tip_max_mm2")]
+        public int? TipMaxMm2 { get; set; } = default!;
+
+        /// <summary>
+        /// Every part at that end is of a material with all of these properties.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("tip_properties_all")]
+        public System.Collections.Generic.ICollection<string>? TipPropertiesAll { get; set; } = default!;
+
+        /// <summary>
+        /// No part at that end is of a material with one of these properties.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("tip_properties_none")]
+        public System.Collections.Generic.ICollection<string>? TipPropertiesNone { get; set; } = default!;
+
+        /// <summary>
+        /// The longest edge is at least this long.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("min_length_m")]
+        public double? MinLengthM { get; set; } = default!;
+
+        /// <summary>
+        /// The longest edge is at most this long.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("max_edge_m")]
+        public double? MaxEdgeM { get; set; } = default!;
+
+        /// <summary>
+        /// Every part is of a material with at least one of these properties.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("materials_any")]
+        public System.Collections.Generic.ICollection<string>? MaterialsAny { get; set; } = default!;
+
     }
 
     /// <summary>
@@ -48,6 +219,13 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("functions")]
         public System.Collections.Generic.ICollection<BaseFunction> Functions { get; set; } = new System.Collections.ObjectModel.Collection<BaseFunction>();
+
+        /// <summary>
+        /// A3206 (D4694 Nr. 2): how the core measures an accepted building plan to find what the thing can do (from laws version 1 on). Without it no function is derived.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("derive")]
+        public DeriveSettings? Derive { get; set; } = default!;
 
     }
 }

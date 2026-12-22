@@ -577,6 +577,7 @@ public sealed class SimulationHost
         var milestones = new MilestoneSystem(content.Milestones, content.Inventions.TechLevels, content.Inventions.Settings.TechLevel, types, objects, inhabitants, content.Processes is null ? null : rule => content.Processes.ProcessOf(rule));
         milestonesRef = milestones;
         inventions.Milestones = milestones;
+        inventions.RootOf = typeId => processes?.RootOf(typeId);
         if (processes is not null)
         {
             processes.Milestones = milestones;
@@ -1108,10 +1109,19 @@ public sealed class SimulationHost
             inhabitants.RemainsAllow = remains.Allows;
             inhabitants.RemainsAction = remains.IsRemainsAction;
             inhabitants.IsRemains = remains.IsRemains;
+
+            // A3217: never a material - not for the inventor, the planner, the builder or a process.
+            inventions.IsRemains = remains.IsRemains;
+            if (processes is not null)
+            {
+                processes.IsRemains = remains.IsRemains;
+            }
+
             inhabitants.RemainsDone = remains.Done;
             lifeEnd.Leaving = (w, who) =>
             {
                 decisions.DropQuestionsOf(w, who.Id);
+                inventions.Leave(w, who.Id); // A3237: its wish, waiting times and open buildings end with it
                 foreach (var partner in who.Partners.ToList())
                 {
                     if (inhabitants.TryGet(partner, out var other))
@@ -1246,6 +1256,8 @@ public sealed class SimulationHost
             ? new Family.FamilyTreeView(inhabitants, world.Calendar.TicksPerDay, () => births.Births, id => lifeEnd?.IsDead(id) == true, settlements is null ? null : settlements.SettlementOf)
             : new Family.FirstGenerationView(inhabitants, world.Calendar.TicksPerDay, settlements is null ? null : settlements.SettlementOf);
         decisions.FamilyOf = familyView.FamilyOf;
+        inhabitants.FamilyOf = familyView.FamilyOf; // A3218: whom an inhabitant looks after (own children, orphaned kin)
+        decisions.Missed = inhabitants.MissedFor;
         if (crossing is not null)
         {
             crossing.FamilyOf = familyView.FamilyOf; // A1393 PR2c: small children come along, family aboard for a child
@@ -1713,8 +1725,9 @@ public sealed class SimulationHost
 
     /// <summary>
     /// A3066 (D3723 B10 equation b): right after a save game is loaded, before the first step - what was out with the AI
-    /// when the world was saved goes out again: the open questions of the decisions, and the night's memory, question
-    /// and chronicle jobs as they were sent (same request id and line). So a loaded world goes on like one that was never
+    /// when the world was saved goes out again: the open questions of the decisions, the night's memory, question and
+    /// chronicle jobs, and (A3222) the inventions' jobs (invention, plan, picture, sound), processing tries and talks, as
+    /// they were sent (same request id and line; through the same port, so a job held for the night is held again). So a loaded world goes on like one that was never
     /// saved. Every loader calls this one method (game, headless run, tests).
     /// </summary>
     public void ResendPendingAfterLoad()
@@ -1722,6 +1735,9 @@ public sealed class SimulationHost
         Decisions.ResendPendingAfterLoad(World);
         NightJobs.ResendPendingAfterLoad();
         ChronicleNight.ResendPendingAfterLoad();
+        Inventions.ResendPendingAfterLoad(World);
+        Processes?.ResendPendingAfterLoad();
+        Dialogue.ResendPendingAfterLoad();
     }
 
     /// <summary>Processing of things put together (B2687 K2); null without processing rules.</summary>
