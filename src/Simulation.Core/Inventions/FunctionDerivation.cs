@@ -52,6 +52,16 @@ public sealed class FunctionDerivation
             }
         }
 
+        // GWTL #54287 (3): a room the opening does not fit into can never be reached - a data error, not a quiet 'never'.
+        var entrance = settings.EntranceMm.ToList();
+        foreach (var (name, room) in new[] { ("room_sitting_mm", settings.RoomSittingMm.ToList()), ("room_lying_mm", settings.RoomLyingMm.ToList()) })
+        {
+            if (Math.Min(room[0], room[2]) < entrance[0] || room[1] < entrance[1])
+            {
+                problems.Add($"{name} is smaller than entrance_mm");
+            }
+        }
+
         if (problems.Count > 0)
         {
             throw new InvalidDataException("Base function derivation: " + string.Join("; ", problems) + ".");
@@ -77,7 +87,8 @@ public sealed class FunctionDerivation
         bool Has(int part, string property) => materials[part].Contains(property);
         var cell = geometry.CellVolumeMm3;
 
-        // Mass and displacement on the same basis (GWTL #54204): the raster's cells, each counted once.
+        // Mass and displacement on the same basis (GWTL #54204): each part's filled volume - its cells, each counted once,
+        // with the factor of its true shape volume (GWTL #54287 (4)).
         long? massMg = 0;
         for (var i = 0; i < parts.Count; i++)
         {
@@ -86,10 +97,10 @@ public sealed class FunctionDerivation
                 continue;
             }
 
-            massMg = density(parts[i].Material) is { } d && massMg is { } m ? m + (geometry.PartCells[i] * cell * d / 1000) : null;
+            massMg = density(parts[i].Material) is { } d && massMg is { } m ? m + (long)((Int128)geometry.PartSolidMm3[i] * d / 1000) : null;
         }
 
-        int? wholeDensity = massMg is { } total && geometry.SolidCells > 0 ? (int)(total * 1000 / (geometry.SolidCells * cell)) : null;
+        int? wholeDensity = massMg is { } total && geometry.SolidMm3 > 0 ? (int)(total * 1000 / geometry.SolidMm3) : null;
         IReadOnlyList<PlanGeometry.Hollow>? held = null;
         IReadOnlyList<PlanGeometry.Hollow> Held() => held ??= geometry.Held(i => Has(i, "waterproof"));
         bool? room = null;
@@ -105,13 +116,17 @@ public sealed class FunctionDerivation
             {
                 if (massMg is not { } mass)
                 {
-                    notes.Add(function + ":no_density");
+                    if (!notes.Contains(function + ":no_density", StringComparer.Ordinal))
+                    {
+                        notes.Add(function + ":no_density");
+                    }
+
                     holds = false;
                 }
                 else
                 {
                     // Its own volume and a held hollow, but that only with waterproof walls - else it fills.
-                    var displaced = (geometry.SolidCells + Held().Where(h => h.WallsOk).Sum(h => h.Cells)) * cell;
+                    var displaced = geometry.SolidMm3 + (Held().Where(h => h.WallsOk).Sum(h => h.Cells) * cell);
                     var lift = displaced * Settings.WaterDensityPermille / 1000;
                     holds &= mass + (long)Math.Round(extra * MicroLitre, MidpointRounding.AwayFromZero) < lift;
                 }
@@ -119,7 +134,9 @@ public sealed class FunctionDerivation
 
             if (derive.MinHoldL is { } litres)
             {
-                holds &= Held().Sum(h => h.Cells) * cell >= Litres(litres);
+                // The largest single hollow one can put something into (GWTL #54287 (5)): a box closed all round holds
+                // nothing one can reach - it still floats by its hollow above.
+                holds &= Held().Where(h => h.OpenTop).Select(h => h.Cells).DefaultIfEmpty(0).Max() * cell >= Litres(litres);
             }
 
             if (derive.Room == true)

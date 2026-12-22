@@ -90,9 +90,9 @@ public sealed partial class BuildingTests
     }
 
     /// <summary>A copy of the building content whose shelter needs far more room than the hut has (limits changed after the save).</summary>
-    private static string StrictContent()
+    private string StrictContent()
     {
-        var target = Path.Combine(Path.GetTempPath(), "glassworld-strict-content-" + Path.GetRandomFileName());
+        var target = Path.Combine(_directory, "strict-content");
         foreach (var file in Directory.EnumerateFiles(EagerContent.Value, "*", SearchOption.AllDirectories))
         {
             var to = Path.Combine(target, Path.GetRelativePath(EagerContent.Value, file));

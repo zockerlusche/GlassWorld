@@ -93,7 +93,8 @@
           ],
           "tip_max_mm2": 6000,
           "tip_properties_none": [
-            "soft"
+            "soft",
+            "fibrous"
           ],
           "min_length_m": 0.3
         }
@@ -113,7 +114,9 @@
           "min_enclosed_l": 5,
           "enclosed_open_top": true,
           "walls_none": [
-            "burnable"
+            "burnable",
+            "soft",
+            "fibrous"
           ]
         }
       ]
@@ -134,7 +137,9 @@
           "enclosed_open_top": true,
           "enclosed_open_bottom": true,
           "walls_none": [
-            "burnable"
+            "burnable",
+            "soft",
+            "fibrous"
           ]
         }
       ]
@@ -164,9 +169,9 @@
     }
   ],
   "derive": {
-    "cell_mm": 20,
+    "cell_mm": 5,
     "max_cells_per_edge": 96,
-    "open_wall_mm": 20,
+    "open_wall_mm": 10,
     "water_density_permille": 1000,
     "room_sitting_mm": [
       600,
@@ -180,7 +185,7 @@
     ],
     "entrance_mm": [
       500,
-      500
+      400
     ]
   }
 }

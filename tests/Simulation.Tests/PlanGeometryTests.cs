@@ -10,7 +10,7 @@ namespace GlassWorld.Simulation.Tests;
 /// A3206 (D4694 Nr. 2, GWTL #54200/#54204): what a built thing can do comes from its plan's geometry, mass and materials,
 /// measured by the core - never from a shape name or from what the AI says it is for. The base-function data of the
 /// repository with test materials: wood (light, burnable), stone (heavy, hard), sealed stone (heavy, hard, waterproof),
-/// grass (light, soft, fibrous) and one without a density.
+/// grass (light, soft, fibrous), flax (fibrous, neither soft nor burnable) and one without a density.
 /// </summary>
 public sealed class PlanGeometryTests
 {
@@ -22,6 +22,7 @@ public sealed class PlanGeometryTests
         ["stone"] = (["stone", "hard"], 2600),
         ["sealed_stone"] = (["stone", "hard", "waterproof"], 2600),
         ["grass"] = (["soft", "fibrous", "burnable"], 300),
+        ["flax"] = (["fibrous", "braidable"], 500),
         ["mystery"] = (["hard"], null),
     };
 
@@ -52,6 +53,66 @@ public sealed class PlanGeometryTests
         // A thin-walled stone hull floats when it is tight (its hollow counts), not when it lets water in.
         Assert.Contains("floats", Give(Box("sealed_stone", 1.6, 0.6, 1.2, 0.03, top: false)));
         Assert.DoesNotContain("floats", Give(Box("stone", 1.6, 0.6, 1.2, 0.03, top: false)));
+    }
+
+    [Fact]
+    public void ALowLeanToOpenInFrontShelters_TheSameMeasureSolidDoesNot()
+    {
+        // GWTL #54287 (3): the lying room (0.45 m high) is reached through an opening lower than itself.
+        Assert.Contains("sheltering", Give(new BuildPlan
+        {
+            Parts =
+            [
+                Part("plank", "wood", 2.0, 0.02, 1.0, 0, 0.59, 0),
+                Part("plank", "wood", 2.0, 0.58, 0.02, 0, 0.29, 0.49),
+                Part("plank", "wood", 0.02, 0.58, 1.0, -0.99, 0.29, 0),
+                Part("plank", "wood", 0.02, 0.58, 1.0, 0.99, 0.29, 0),
+            ],
+        }));
+        Assert.DoesNotContain("sheltering", Give(new BuildPlan { Parts = [Part("box", "wood", 2.0, 0.6, 1.0, 0, 0.3, 0)] }));
+    }
+
+    [Fact]
+    public void ARoomSmallerThanTheEntranceIsADataError()
+    {
+        var path = Path.Combine(TestData.Root, "content", "invention", "base_functions.json");
+        var data = System.Text.Json.JsonSerializer.Deserialize<InventionBaseFunctions>(File.ReadAllText(path))!;
+        data.Derive!.EntranceMm = [500, 500];
+        var error = Assert.Throws<InvalidDataException>(() => FunctionDerivation.Of(data, Content.Value.Objects.PropertyVocabulary));
+        Assert.Contains("room_lying_mm", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AThinWidePlateDoesNotCarryAThickRaftDoes()
+    {
+        // GWTL #54287 (4): 3 x 3 m wood 1 cm thick lifts 36 kg over its weight, less than one inhabitant.
+        Assert.DoesNotContain("carries", Give(new BuildPlan { Parts = [Part("plank", "wood", 3.0, 0.01, 3.0, 0, 0.005, 0)] }));
+        Assert.Contains("carries", Give(new BuildPlan { Parts = [Part("box", "wood", 2, 0.4, 1.2, 0, 0.2, 0)] }));
+    }
+
+    [Fact]
+    public void ABoxClosedAllRoundIsNoContainerButFloatsByItsHollow()
+    {
+        // GWTL #54287 (5): nothing can be put in; its tight hollow still displaces water.
+        var closed = Give(Box("sealed_stone", 0.5, 0.3, 0.4, 0.01, top: true));
+        Assert.DoesNotContain("container", closed);
+        Assert.Contains("floats", closed);
+    }
+
+    [Fact]
+    public void ACupOfPlanksAndASmallBowlHoldWater()
+    {
+        // GWTL #54287 (2): a drinking cup of 8 x 10 cm with 1 cm walls and an open hemisphere of 12 x 6 cm.
+        Assert.Contains("container", Give(Box("wood", 0.08, 0.10, 0.08, 0.01, top: false)));
+        Assert.Contains("container", Give(new BuildPlan { Parts = [Part("hemisphere_open", "wood", 0.12, 0.06, 0.12, 0, 0.03, 0)] }));
+    }
+
+    [Fact]
+    public void AFlaxMatDoesNotDigAndAFlaxRingEnclosesNoFire()
+    {
+        // GWTL #54287 (1): fibrous is neither soft nor burnable - the data name it for tips and fire walls.
+        Assert.DoesNotContain("digs", Give(new BuildPlan { Parts = [Part("plank", "flax", 0.25, 0.02, 0.35, 0, 0.01, 0)] }));
+        Assert.DoesNotContain("encloses_fire", Give(new BuildPlan { Parts = [Part("ring", "flax", 0.8, 0.3, 0.8, 0, 0.15, 0)] }));
     }
 
     [Fact]
@@ -133,9 +194,17 @@ public sealed class PlanGeometryTests
         watch.Stop();
         // Once per accepted plan, so a few seconds on a slow debug build are still far below a building's hours.
         Assert.True(watch.ElapsedMilliseconds < 5000, $"measuring took {watch.ElapsedMilliseconds} ms");
+
+        // A thing of half a metre: the smallest cell (5 mm) at its most cells per edge (GWTL #54287 (2)).
+        var half = new BuildPlan { Parts = [.. parts.Take(parts.Count - 1).Select(p => Part(p.Shape, "wood", 0.5, 0.01, 0.5, 0, p.PositionM.Y / 10, 0, p.RotationYDeg)), Part("box", "stone", 0.5, 0.5, 0.05, 0, 0.25, 0.225)] };
+        Derive(half);
+        var halfWatch = Stopwatch.StartNew();
+        Derive(half);
+        halfWatch.Stop();
+        Assert.True(halfWatch.ElapsedMilliseconds < 5000, $"measuring took {halfWatch.ElapsedMilliseconds} ms");
         if (Environment.GetEnvironmentVariable("GLASSWORLD_PLAN_REPORT") is { Length: > 0 } spec)
         {
-            File.WriteAllText(spec.Split(';')[1] + ".largest.txt", $"largest plan: {parts.Count} parts, {size} m, {watch.ElapsedMilliseconds} ms\n");
+            File.WriteAllText(spec.Split(';')[1] + ".largest.txt", $"largest plan: {parts.Count} parts, {size} m, {watch.ElapsedMilliseconds} ms; 0.5 m plan: {half.Parts.Count} parts, cell {PlanGeometry.Of(half, Derivation.Settings).CellMm} mm, {halfWatch.ElapsedMilliseconds} ms\n");
         }
     }
 

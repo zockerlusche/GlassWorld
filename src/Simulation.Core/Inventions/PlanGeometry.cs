@@ -28,14 +28,14 @@ public sealed class PlanGeometry
 
     private readonly short[] _owner;
 
-    private PlanGeometry(int cellMm, int nx, int ny, int nz, short[] owner, int parts)
+    private PlanGeometry(int cellMm, int nx, int ny, int nz, short[] owner, long[] alone, long[] volumes)
     {
         CellMm = cellMm;
         Nx = nx;
         Ny = ny;
         Nz = nz;
         _owner = owner;
-        var cells = new long[parts];
+        var cells = new long[alone.Length];
         foreach (var o in owner)
         {
             if (o > 0)
@@ -46,6 +46,17 @@ public sealed class PlanGeometry
         }
 
         PartCells = cells;
+
+        // GWTL #54287 (4): a part thinner than a cell fills whole cells; its cells count with the factor true volume over the
+        // cells it fills alone, so a 1 cm plate is not a cell thick in mass and in displacement (overlaps still count once).
+        var solid = new long[alone.Length];
+        for (var i = 0; i < alone.Length; i++)
+        {
+            solid[i] = alone[i] == 0 ? 0 : (long)((Int128)cells[i] * CellVolumeMm3 * volumes[i] / ((Int128)alone[i] * CellVolumeMm3));
+        }
+
+        PartSolidMm3 = solid;
+        SolidMm3 = solid.Sum();
     }
 
     /// <summary>Edge of one cell in millimetres.</summary>
@@ -66,6 +77,15 @@ public sealed class PlanGeometry
     /// <summary>Filled cells per part (plan order); a cell two parts share belongs to the first.</summary>
     public IReadOnlyList<long> PartCells { get; }
 
+    /// <summary>
+    /// The filled volume per part in mm³ (plan order): its own cells times the factor of its true shape volume over the cells
+    /// it fills alone - what its mass and displacement count.
+    /// </summary>
+    public IReadOnlyList<long> PartSolidMm3 { get; }
+
+    /// <summary>The filled volume of the whole thing in mm³ (the sum of <see cref="PartSolidMm3"/>).</summary>
+    public long SolidMm3 { get; }
+
     /// <summary>Volume of one cell in cubic millimetres.</summary>
     public long CellVolumeMm3 => (long)CellMm * CellMm * CellMm;
 
@@ -77,7 +97,7 @@ public sealed class PlanGeometry
         var parts = plan.Parts.Select(Part.Of).ToList();
         if (parts.Count == 0)
         {
-            return new PlanGeometry(settings.CellMm, 1, 1, 1, new short[1], 0);
+            return new PlanGeometry(settings.CellMm, 1, 1, 1, new short[1], [], []);
         }
 
         long minX = parts.Min(p => p.X - p.ReachX), maxX = parts.Max(p => p.X + p.ReachX);
@@ -88,6 +108,7 @@ public sealed class PlanGeometry
         int Cells(long extent) => (int)Math.Max(1, (extent + cell - 1) / cell);
         int nx = Cells(maxX - minX), ny = Cells(maxY - minY), nz = Cells(maxZ - minZ);
         var owner = new short[(long)nx * ny * nz];
+        var alone = new long[parts.Count];
         // An open shell's wall is at least two cells, so the raster leaves no hole in a curved wall.
         var wall = Math.Max(settings.OpenWallMm, 2 * cell);
         for (var i = parts.Count - 1; i >= 0; i--)
@@ -107,13 +128,14 @@ public sealed class PlanGeometry
                         if (p.Contains(cx, cy, cz, cell, wall))
                         {
                             owner[(((long)y * nz) + z) * nx + x] = (short)(i + 1);
+                            alone[i]++;
                         }
                     }
                 }
             }
         }
 
-        return new PlanGeometry(cell, nx, ny, nz, owner, parts.Count);
+        return new PlanGeometry(cell, nx, ny, nz, owner, alone, [.. parts.Select(p => p.VolumeMm3(settings.OpenWallMm))]);
     }
 
     /// <summary>The part (plan index) that fills a cell, or -1 when it is empty or outside the raster.</summary>
@@ -127,7 +149,7 @@ public sealed class PlanGeometry
     /// <summary>
     /// The space water could not run out of: empty cells from which no way leads into the open going only sideways or down
     /// (below the raster is open too - a ring without a bottom holds nothing). One region per connected hollow, with whether
-    /// all its walls are of waterproof parts.
+    /// all its walls are of waterproof parts and whether it is open at the top (one can put something in) or closed all round.
     /// </summary>
     /// <param name="waterproof">Whether a part (plan index) is of a waterproof material.</param>
     public IReadOnlyList<Hollow> Held(Func<int, bool> waterproof)
@@ -447,7 +469,7 @@ public sealed class PlanGeometry
                                 continue;
                             }
 
-                            if (sides && dy > 0)
+                            if (dy > 0)
                             {
                                 top = true;
                             }
@@ -469,7 +491,7 @@ public sealed class PlanGeometry
     /// <summary>One connected space of the raster.</summary>
     /// <param name="Cells">Its cells.</param>
     /// <param name="HeightMm">How high it reaches (its layers times the cell).</param>
-    /// <param name="OpenTop">Open at the top (only for spaces enclosed at the sides).</param>
+    /// <param name="OpenTop">Open at the top: an empty cell above it that is not part of it (for held water: one can pour in).</param>
     /// <param name="OpenBottom">Open at the bottom: an empty, not enclosed cell below it - the ground is no opening.</param>
     /// <param name="WallsOk">Whether every part around it passed the wall check.</param>
     public sealed record Hollow(long Cells, long HeightMm, bool OpenTop, bool OpenBottom, bool WallsOk);
@@ -523,6 +545,37 @@ public sealed class PlanGeometry
             long reachX = round ? r : ((Math.Abs(cos) * hx) + (Math.Abs(sin) * hz) + Micro - 1) / Micro;
             long reachZ = round ? r : ((Math.Abs(sin) * hx) + (Math.Abs(cos) * hz) + Micro - 1) / Micro;
             return new Part(part.Shape, Mm(part.PositionM.X), Mm(part.PositionM.Y), Mm(part.PositionM.Z), hx, hy, hz, sin, cos, reachX, reachZ);
+        }
+
+        /// <summary>
+        /// The part's true volume in mm³ as the presentation draws it (pi as 355/113, integers only); an open shell with the
+        /// data's wall <paramref name="wallMm"/>.
+        /// </summary>
+        public long VolumeMm3(long wallMm)
+        {
+            const long PiN = 355, PiD = 113;
+            var r = (Int128)Math.Max(Hx, Hz);
+            Int128 v = Shape switch
+            {
+                "cylinder" => PiN * r * r * 2 * Hy / PiD,
+                "cone" => PiN * r * r * 2 * Hy / (3 * PiD),
+                "sphere" => 4 * PiN * (Int128)Hx * Hy * Hz / (3 * PiD),
+                "wedge" => 4 * (Int128)Hx * Hy * Hz,
+                "ring" => Ring(),
+                "hemisphere_open" => 2 * PiN * (((Int128)Hx * 2 * Hy * Hz) - ((Int128)Math.Max(1, Hx - wallMm) * Math.Max(1, (2 * Hy) - wallMm) * Math.Max(1, Hz - wallMm))) / (3 * PiD),
+                _ => 8 * (Int128)Hx * Hy * Hz,
+            };
+            return (long)Int128.Max(1, v);
+
+            Int128 Ring()
+            {
+                // A torus: 2 pi^2 times the band's centre radius times its half thickness squared.
+                var outer = Math.Max(Hx, Hz);
+                var band = Math.Min(2 * Hy, outer / 2);
+                var centre = outer - (band / 2);
+                var tube = (Int128)(band / 2);
+                return 2 * PiN * PiN * centre * tube * tube / (PiD * PiD);
+            }
         }
 
         private static (long Sin, long Cos) Turn(int degrees)
