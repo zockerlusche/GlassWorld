@@ -35,7 +35,7 @@ public sealed partial class BuildingTests
             var request = decider.Stuck[i];
             var building = request.Building!;
             Assert.Equal((i + 1, Escalation.Max), (building.Escalation, building.MaxEscalations));
-            Assert.Equal(host.Types.TrueProperties(NearbyTypes[^1]).Order(StringComparer.Ordinal), building.MissingProperties);
+            Assert.All(building.MissingProperties, p => Assert.True(host.Types.PropertyVocabulary.Contains(p), p));
             Assert.Equal(Approved(port.Submitted.First(j => j.Kind == JobKind.Invention)).Result!.Invention!.Invention!.Name.De, building.Name.De);
             Assert.All(request.Options, o => Assert.Contains(o.Action, allowed));
             Assert.Contains(request.Options, o => o.Action == Escalation.GiveUpAction);
@@ -112,6 +112,8 @@ public sealed partial class BuildingTests
         var builder = host.Inhabitants.All.Single();
         foreach (var p in missing)
         {
+            // What the builder looks for is what it believes the missing material has (D4694 Nr. 10).
+            builder.Beliefs.Set(NearbyTypes[^1], p, true, 0.6, KnowledgeSources.Guessed, null, host.World.Tick);
             builder.Beliefs.Set("inv_00000000f175", p, true, 0.6, KnowledgeSources.Guessed, null, host.World.Tick);
             builder.Beliefs.Set("inv_00000000100c", p, true, 0.6, KnowledgeSources.Guessed, null, host.World.Tick);
         }
@@ -133,6 +135,27 @@ public sealed partial class BuildingTests
         RunUntil(host, () => host.Inventions.Builds.Single().BuiltObjectId is not null, (int)(24 * host.World.Calendar.Settings.TicksPerHour));
         Assert.False(host.Inventions.Builds.Single().Smaller);
         Assert.False(host.Objects.TryGet(fits.Id, out _));
+    }
+
+    [Fact]
+    public void AStuckBuilderNamesWhatItBelievesTheMissingMaterialHasNotWhatItTrulyHas()
+    {
+        // D4694 Nr. 10: the question, the help and the things it would take instead go by the builder's belief.
+        var decider = new EscalationPort(_ => null);
+        var (host, _, typeId) = Stuck(decider);
+        var builder = host.Inhabitants.All.Single();
+        RunUntil(host, () => decider.Stuck.Count > 0, (int)(48 * host.World.Calendar.Settings.TicksPerHour));
+        var missing = NearbyTypes[^1];
+        foreach (var (property, _) in builder.Beliefs.About(missing).ToList())
+        {
+            builder.Beliefs.Remove(missing, property);
+        }
+
+        var truth = host.Types.TrueProperties(missing);
+        var wrong = host.Types.PropertyVocabulary.Order(StringComparer.Ordinal).First(p => !truth.Contains(p));
+        builder.Beliefs.Set(missing, wrong, true, 0.9, KnowledgeSources.Guessed, null, host.World.Tick);
+        builder.Beliefs.Set(missing, truth.Order(StringComparer.Ordinal).First(), false, 0.9, KnowledgeSources.Guessed, null, host.World.Tick);
+        Assert.Equal([wrong], host.Inventions.StuckOf(builder.Id, typeId)!.MissingProperties);
     }
 
     /// <summary>An invention whose second step's material is nowhere: the builder works in the first and gets stuck.</summary>

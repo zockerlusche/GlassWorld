@@ -204,6 +204,7 @@
     { "properties_near": ["encloses_fire"], "reach_m": 1.5, "raises_to": "strong_heat" },
     { "properties_near": ["encloses_fire", "draws_air"], "reach_m": 1.5, "raises_to": "melting_heat" }
   ],
+  "refused_ask_again_hours": 24,
   "cooling": {
     "property": "hot",
     "hours": 2,

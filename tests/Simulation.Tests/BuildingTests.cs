@@ -127,7 +127,9 @@ public sealed partial class BuildingTests : IDisposable
         RunUntil(host, () => events.Any(e => e.Kind == InventionSystem.NeedsHelpEvent), (int)(settings.HelpAfterHours!.Value * perHour) + 10);
         var help = Assert.Single(events, e => e.Kind == InventionSystem.NeedsHelpEvent);
         Assert.Equal(typeId, help.TargetId);
-        Assert.Equal(string.Join(',', host.Types.TrueProperties(NearbyTypes[^1]).Order(StringComparer.Ordinal)), help.Detail);
+        // A3208 (D4694 Nr. 10): the knock names what the builder believes the missing material has, not its truth.
+        var believed = host.Inhabitants.Get(help.InhabitantId).Beliefs.About(NearbyTypes[^1]).Where(b => b.Belief.Value).Select(b => b.PropertyId);
+        Assert.Equal(string.Join(',', believed.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)), help.Detail);
         Assert.DoesNotContain(NearbyTypes[^1], help.Detail!, StringComparison.Ordinal);
         Assert.Equal(string.Empty, help.Text);
         Assert.True(host.World.Tick - since >= (long)(settings.HelpAfterHours.Value * perHour));

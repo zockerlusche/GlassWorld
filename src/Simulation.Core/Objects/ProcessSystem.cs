@@ -36,12 +36,17 @@ public sealed record PendingProcess(string Id, string RequestId, long Tick, IRea
 public sealed record ProcessVariant(string Id, string Root, IReadOnlyList<string> Properties);
 
 /// <summary>The processing state of a world as saved.</summary>
-public sealed record ProcessState(long Counter, IReadOnlyList<WorldProcessRule> Rules, IReadOnlyList<PendingProcess> Pending, IReadOnlyList<ProcessVariant> Variants, IReadOnlyList<HotThing>? Hot = null);
+public sealed record ProcessState(long Counter, IReadOnlyList<WorldProcessRule> Rules, IReadOnlyList<PendingProcess> Pending, IReadOnlyList<ProcessVariant> Variants, IReadOnlyList<HotThing>? Hot = null, IReadOnlyList<RefusedTry>? Refused = null);
 
 /// <summary>A2403: a thing a process made hot, and since when (it cools down by the data's cooling).</summary>
 /// <param name="ObjectId">The thing.</param>
 /// <param name="SinceTick">When it became hot.</param>
 public sealed record HotThing(string ObjectId, long SinceTick);
+
+/// <summary>A3208 (D4694 Nr. 11): a try whose answer the rule checker refused, and when - no world rule, it asks again later.</summary>
+/// <param name="Id">World rule id of the try.</param>
+/// <param name="Tick">When the refused answer came.</param>
+public sealed record RefusedTry(string Id, long Tick);
 
 /// <summary>
 /// B2687 K2 (A1451 part 2 = D471 P3, plan D932): what comes of putting two things together when no
@@ -79,6 +84,7 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
     private readonly Dictionary<string, string> _pendingByRequest = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, ProcessVariant> _variants = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, long> _hot = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<string, long> _refused = new(StringComparer.Ordinal);
     private long _counter;
 
     /// <summary>Creates the system; <paramref name="jobs"/> null = no AI (unknown tries give nothing and are not stored).</summary>
@@ -121,7 +127,7 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
     public string Name => "processes";
 
     /// <inheritdoc/>
-    public bool HasState => _rules.Count > 0 || _pending.Count > 0 || _variants.Count > 0 || _hot.Count > 0;
+    public bool HasState => _rules.Count > 0 || _pending.Count > 0 || _variants.Count > 0 || _hot.Count > 0 || _refused.Count > 0;
 
     /// <summary>A2403: whether a position lies in water (the map; set by the host). Null = nowhere.</summary>
     public Func<Position, bool>? InWater { get; set; }
@@ -207,6 +213,19 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
             return false;
         }
 
+        if (_refused.TryGetValue(id, out var refusedAt))
+        {
+            // The last answer did not fit (D4694 Nr. 11): nothing this time, and no truth either - the try asks again once
+            // the data's hours have passed, not at every try (GWTL #54675).
+            var wait = (long)Math.Ceiling((_data.RefusedAskAgainHours ?? 0) * world.Calendar.Settings.TicksPerHour);
+            if (world.Tick - refusedAt < wait)
+            {
+                return false;
+            }
+
+            _refused.Remove(id);
+        }
+
         var candidates = _data.CandidatesFor(tried, heat);
         if (candidates.Count == 0)
         {
@@ -265,6 +284,16 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
             }
         }
 
+        // A3208: tries whose answer was refused - only while there are any, so worlds without them keep their hashes.
+        if (_refused.Count > 0)
+        {
+            hasher.Write("refused").Write(_refused.Count);
+            foreach (var (id, tick) in _refused)
+            {
+                hasher.Write(id).Write(tick);
+            }
+        }
+
         // A2403: what is hot and since when - only while something is, so worlds without it keep their hashes.
         if (_hot.Count > 0)
         {
@@ -284,7 +313,8 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
     }
 
     /// <summary>The state for a save game.</summary>
-    public ProcessState Capture() => new(_counter, [.. _rules.Values], [.. _pending.Values], [.. _variants.Values], _hot.Count > 0 ? [.. _hot.Select(h => new HotThing(h.Key, h.Value))] : null);
+    public ProcessState Capture() => new(_counter, [.. _rules.Values], [.. _pending.Values], [.. _variants.Values], _hot.Count > 0 ? [.. _hot.Select(h => new HotThing(h.Key, h.Value))] : null,
+        _refused.Count > 0 ? [.. _refused.Select(r => new RefusedTry(r.Key, r.Value))] : null);
 
     /// <summary>
     /// After loading a save game (A3222): a processing try that was out goes out again with the same id and request;
@@ -340,6 +370,11 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
         foreach (var hot in state.Hot ?? [])
         {
             _hot[hot.ObjectId] = hot.SinceTick;
+        }
+
+        foreach (var refused in state.Refused ?? [])
+        {
+            _refused[refused.Id] = refused.Tick;
         }
     }
 
@@ -557,10 +592,15 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
 
         var reasons = Check(result, pending);
         Log.Add(new DecisionLogEntry(DecisionLogKind.JobResult, message.RequestId, world.Tick, message.Json, reasons.Count == 0 ? null : "rejected:" + string.Join(',', reasons)));
+        if (reasons.Count > 0)
+        {
+            // An answer the rule checker refuses (it does not fit the try) says nothing about the world: no rule, not even
+            // 'nothing happens' - the same try asks again, after the data's wait (D4694 Nr. 11, GWTL #54675).
+            _refused[id] = world.Tick;
+            return;
+        }
 
-        // A rejected answer counts as 'nothing happens': the world does not ask the same again (the rule checker decided).
-        var feasible = result.Feasible && reasons.Count == 0;
-        _rules[id] = new WorldProcessRule(id, feasible, feasible ? System.Text.Json.JsonSerializer.Serialize(result.Rule!) : null, pending.RequestId, world.Tick, pending.TechLevel);
+        _rules[id] = new WorldProcessRule(id, result.Feasible, result.Feasible ? System.Text.Json.JsonSerializer.Serialize(result.Rule!) : null, pending.RequestId, world.Tick, pending.TechLevel);
     }
 
     /// <summary>A stored world rule, or null when it cannot be read as a rule of this contract.</summary>

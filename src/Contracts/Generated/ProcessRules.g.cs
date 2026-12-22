@@ -105,6 +105,13 @@ namespace GlassWorld.Contracts
     {
 
         /// <summary>
+        /// A3208 (D4694 Nr. 11, GWTL #54675): an answer of the judge that the rule checker refuses is no world rule; the same try asks again only after these hours of game time, so an answer that keeps not fitting does not ask at every try. Absent = at the next try.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("refused_ask_again_hours")]
+        public double? RefusedAskAgainHours { get; set; } = default!;
+
+        /// <summary>
         /// A2403: what a process made hot cools down - after hours of game time the property is gone again; a thing with a property of by_property keeps it that long instead (the first that fits, e.g. stone holds heat longer); lying in water it cools after in_water_hours. Things hot by their own type (a fire) are not touched. Absent = nothing cools (as before). Placeholder values.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
