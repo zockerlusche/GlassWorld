@@ -250,6 +250,12 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>A1390 PR2: whether a family action towards another is offered (proposing, parting) - by the family system's rules.</summary>
     public Func<Inhabitant, string, Inhabitant, bool>? FamilyOffers { get; set; }
 
+    /// <summary>
+    /// A3218 (GWTL #54360/#54382): the children the asker would go back to now by a family action, out of sight (the routine's
+    /// own reason: the hours since it saw them); offered to the decider too, the walk going to where it saw them last. Null = none.
+    /// </summary>
+    public Func<Inhabitant, string, long, IReadOnlyList<string>>? Missed { get; set; }
+
     /// <summary>A1390 PR2: whether an action is a family action, offered by <see cref="FamilyOffers"/> rather than by a need.</summary>
     public Func<string, bool>? IsFamilyAction { get; set; }
 
@@ -1860,6 +1866,19 @@ public sealed partial class DecisionsSystem : IWorldSystem
                         }
                     }
 
+                    // A3218: an own child out of sight that the asker misses - the family rules still decide (FamilyOffers).
+                    if (familyAction && Missed?.Invoke(asker, action, tick) is { Count: > 0 } missed)
+                    {
+                        foreach (var childId in missed)
+                        {
+                            if (_inhabitants.TryGet(childId, out var child) && FamilyOffers?.Invoke(asker, action, child) == true
+                                && !Rests(asker, action, childId, tick) && Refusal?.Invoke(asker, action, child) is null)
+                            {
+                                (isIntended ? first : meeting).Add((action, childId, null));
+                            }
+                        }
+                    }
+
                     break;
                 case VocabularyEntryTarget.Creature when AnimalsWithin is { } animalsNear
                     && (_actions.Timing(action).HeldProperty is not { } needs || _inhabitants.HoldsWith(asker, needs)):
@@ -2591,6 +2610,13 @@ public sealed partial class DecisionsSystem : IWorldSystem
 
         Log.Add(new DecisionLogEntry(DecisionLogKind.Response, message.RequestId, world.Tick, message.Json, null));
         var destination = resolved?.Position ?? frontier ?? inhabitant.Position;
+        if (IsFamilyAction?.Invoke(action) == true && resolved?.Inhabitant is { } unseen && !PerceivedInhabitants(inhabitant).Contains(unseen)
+            && inhabitant.LastSeen.TryGetValue(unseen.Id, out var lastSeen))
+        {
+            // A3218 (W1744): towards one it does not see, to where it saw them last - its memory, never where they are.
+            destination = lastSeen.Position;
+        }
+
         var with = question.PartnersOf(response.OptionId);
         var decided = new Activity(action, targetId, destination, null, DecidedTick: world.Tick, Partners: with.Count > 0 ? with : null, RequestId: message.RequestId);
         if (inhabitant.Activity?.RemainingTicks is not null)

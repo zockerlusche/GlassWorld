@@ -131,11 +131,47 @@ namespace GlassWorld.Contracts
         public string? NeedOfTarget { get; set; } = default!;
 
         /// <summary>
-        /// familiar = the inhabitant's own relationship to the other reaches togetherness.min_trust and togetherness.min_affection of the inhabitant model (the one definition of familiar; start values count while no relationship is kept), and the other is not asleep by togetherness.sleep_action. Needs the togetherness section (checked at load).
+        /// familiar = the inhabitant's own relationship to the other reaches togetherness.min_trust and togetherness.min_affection of the inhabitant model (the one definition of familiar; start values count while no relationship is kept), and the other is not asleep by togetherness.sleep_action (unless the action's asleep_below lets it). own_child (A3218, GWTL #54360/#54382) = the inhabitant's own child (the family's births); while neither parent of a child lives, also a grandchild or younger sibling, if the inhabitant's life stage is in kin_stages. Needs the togetherness section (checked at load).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("relation")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<InhabitantTargetRelation>))]
         public InhabitantTargetRelation Relation { get; set; } = default!;
+
+        /// <summary>
+        /// A3218 (GWTL #54360/#54382): only others the inhabitant does not see now, aimed at where it saw them last (its own memory, never where they are); the curve's input is the hours since then over missed_full_hours. Nobody can be offered whose last-seen place cannot be walked to. Arrived there (within arrived_m) without seeing them, it looks round with the search_action. Needs relation own_child, missed_full_hours and arrived_m, and no need_of_target. Omitted = false (others in sight).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("out_of_sight")]
+        public bool? OutOfSight { get; set; } = default!;
+
+        /// <summary>
+        /// A3218: with out_of_sight - after this many hours without seeing the other the curve's input is 1 (hours / missed_full_hours, at most 1).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("missed_full_hours")]
+        public double? MissedFullHours { get; set; } = default!;
+
+        /// <summary>
+        /// A3218: with out_of_sight - within this distance (m) of the last-seen place the inhabitant has looked there; not seeing the other then, it searches (search_action) instead of walking there again. At least the gaits' conversation_max_m (where a walk to another ends), else it would walk to the same spot again and again.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("arrived_m")]
+        public double? ArrivedM { get; set; } = default!;
+
+        /// <summary>
+        /// A3218 (GWTL #54626): with out_of_sight - what the hours count from. seen = since the inhabitant last saw the child (A1691 last seen); the line is only for children out of sight. near = since it was last within arrived_m of the child (saved and hashed per child it looks after; a save without it counts from the load), also while the child is in sight - aimed at the child itself when in sight, else at where it saw it last. Where the same action on the same child is also offered through a need of the child, the stronger option counts. Omitted = seen.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("missed_since")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<InhabitantTargetMissedSince>))]
+        public InhabitantTargetMissedSince? MissedSince { get; set; } = default!;
+
+        /// <summary>
+        /// A3218 (orphans, GWTL #54382 point 4): with relation own_child - the life stages (vocabulary life_stage) in which a grandparent or older sibling looks after a child whose parents both no longer live. Omitted = nobody but the parents.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("kin_stages")]
+        public System.Collections.Generic.ICollection<string>? KinStages { get; set; } = default!;
 
         /// <summary>
         /// A1391 PR5 (B9 R20): only others the inhabitant has something to pass on to by this action (knowledge pass_on: the belief it would tell) - nothing to pass on, no option. Omitted = false.
@@ -370,6 +406,24 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("familiar")]
         Familiar = 0,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("own_child")]
+        Own_child = 1,
+
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public enum InhabitantTargetMissedSince
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("seen")]
+        Seen = 0,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("near")]
+        Near = 1,
 
 
     }

@@ -267,6 +267,12 @@ public sealed class Inhabitant
     public SortedDictionary<string, SeenAt> LastSeen { get; } = new(StringComparer.Ordinal);
 
     /// <summary>
+    /// A3218 (GWTL #54626): when this inhabitant was last near each child it looks after (within the data's arrived_m; by id) -
+    /// kept only while a line counts from near (missed_since). Saved and hashed.
+    /// </summary>
+    public SortedDictionary<string, long> LastNear { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// A3176 (B2572, R11.3): what this inhabitant calls others whose names it did not know when it first saw them (by id) - a
     /// feature, kept; once it learns the name the name counts and the entry stays as a memory. Saved and hashed.
     /// </summary>
@@ -425,6 +431,16 @@ public sealed class Inhabitant
             foreach (var (other, seen) in LastSeen)
             {
                 hasher.Write(other).Write(seen.Position.X).Write(seen.Position.Z).Write(seen.Tick);
+            }
+        }
+
+        // A3218: when it was last near the children it looks after, only once there is any, so other states keep their hashes.
+        if (LastNear.Count > 0)
+        {
+            hasher.Write("last_near").Write(LastNear.Count);
+            foreach (var (other, tick) in LastNear)
+            {
+                hasher.Write(other).Write(tick);
             }
         }
 

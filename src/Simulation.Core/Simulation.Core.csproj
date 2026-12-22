@@ -10,6 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="GlassWorld.Simulation.Tests" />
+    <InternalsVisibleTo Include="GlassWorld.Simulation.Headless" />
   </ItemGroup>
   <!-- Determinism rules as build errors (ADR-0002): see BannedSymbols.txt. -->
   <ItemGroup>

@@ -6,6 +6,8 @@ using GlassWorld.Simulation.Content;
 using GlassWorld.Simulation.Data;
 using GlassWorld.Simulation.Decisions;
 using GlassWorld.Simulation.Family;
+using GlassWorld.Simulation.Inhabitants;
+using GlassWorld.Simulation.Objects;
 using GlassWorld.Simulation.State;
 
 namespace GlassWorld.Simulation.Headless;
@@ -49,6 +51,7 @@ internal static class FixtureCommand
         var seed = DefaultSeed;
         var content = ContentFolder.Find();
         var maxDays = DefaultMaxDays;
+        var untilBorn = false;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -65,6 +68,11 @@ internal static class FixtureCommand
                 case "--max-days":
                     maxDays = int.Parse(Value(args, ++i), CultureInfo.InvariantCulture);
                     break;
+                case "--until-born":
+                    // A3218 (GWTL #54357): a world from the birth on, for measuring - saved at the first full hour after the
+                    // fixture's child is born, whatever other part is still missing.
+                    untilBorn = true;
+                    break;
                 default:
                     throw new ArgumentException($"unknown fixture argument '{args[i]}'");
             }
@@ -75,8 +83,14 @@ internal static class FixtureCommand
             throw new ArgumentException("fixture needs --out FILE");
         }
 
-        var result = Make(content, seed, maxDays, output);
-        if (result.Missing.Count > 0)
+        var result = Make(content, seed, maxDays, output, untilBorn);
+        if (untilBorn && result.Host.Family is not { Births.Count: > 1 })
+        {
+            output.WriteLine($"FIXTURE_INCOMPLETE missing=birth tick={result.Host.World.Tick.ToString(CultureInfo.InvariantCulture)}");
+            return ExitCodes.AcceptanceFailed;
+        }
+
+        if (!untilBorn && result.Missing.Count > 0)
         {
             output.WriteLine($"FIXTURE_INCOMPLETE missing={string.Join(',', result.Missing)} tick={result.Host.World.Tick.ToString(CultureInfo.InvariantCulture)}");
             return ExitCodes.AcceptanceFailed;
@@ -102,7 +116,7 @@ internal static class FixtureCommand
     }
 
     /// <summary>The fixture's world and what it shows (<see cref="FixtureResult.Missing"/> empty = every part reached).</summary>
-    public static FixtureResult Make(string content, ulong seed, int maxDays, TextWriter? progress = null)
+    public static FixtureResult Make(string content, ulong seed, int maxDays, TextWriter? progress = null, bool untilBorn = false)
     {
         var decisions = new FixtureDecisionPort(ContractSerializer.Deserialize<MockWeights>(File.ReadAllText(Path.Combine(content, MockDecisionPort.WeightsFile))));
         var jobs = new FixtureJobPort(MockJobPort.FromContent(content));
@@ -116,10 +130,21 @@ internal static class FixtureCommand
         var ticksPerDay = host.World.Calendar.TicksPerDay;
         var limit = host.World.Tick + (maxDays * ticksPerDay);
         var parts = new Parts(host, cast);
+        var burial = new BurialDirector(host, cast);
+        if (host.Content.Death is { BodyType: { } body, BuryNeeds: { } pit, BuryReachM: { } reach })
+        {
+            decisions.Burying = (body, pit, reach);
+        }
         var hour = host.World.Calendar.Settings.TicksPerHour;
-        while (host.World.Tick < limit && (host.World.Tick % hour != 0 || !parts.All))
+        bool Done() => untilBorn ? host.Family is { Births.Count: > 1 } : parts.All;
+        while (host.World.Tick < limit && burial.Failed is null && (host.World.Tick % hour != 0 || !Done()))
         {
             decisions.Phase = parts.Phase();
+            if (host.World.Tick % hour == 0)
+            {
+                burial.Step();
+            }
+
             host.World.Step();
             parts.Update();
             if (progress is not null && host.World.Tick % ticksPerDay == 0)
@@ -128,7 +153,9 @@ internal static class FixtureCommand
             }
         }
 
-        return new FixtureResult(host, decisions, jobs, parts.Missing(), parts.Lines());
+        // A3218 (GWTL #54544 (2)): a step of the burial direction the core refused ends the fixture at once, with its name and reason.
+        var missing = burial.Failed is { } failed ? [$"burial_step:{failed}", .. parts.Missing()] : parts.Missing();
+        return new FixtureResult(host, decisions, jobs, missing, parts.Lines());
     }
 
     private static SimulationHostFactory Factory(string content, ContentSet set, IDecisionPort decisions, IJobPort jobs)
@@ -142,6 +169,16 @@ internal static class FixtureCommand
     {
         var now = state.Tick;
         var year = start.Aging!.TicksPerYear;
+
+        // A3218 (GWTL #54648, lock d): the thing nearest the grandfather with a true property - what he knows (a belief of his own)
+        // and what his idea grows from; at the start nobody believes anything yet, so an idea on a believed thing needs both.
+        var elder = state.Inhabitants.Single(i => i.Id == cast.Grandfather).Position;
+        var known = start.Objects.All
+            .Select(o => (o.Id, o.TypeId, Property: start.Objects.Catalog.TrueProperties(o.TypeId).Order(StringComparer.Ordinal).FirstOrDefault(), Away: Math.Pow(o.Position.X - elder.X, 2) + Math.Pow(o.Position.Z - elder.Z, 2)))
+            .Where(o => o.Property is not null)
+            .OrderBy(o => o.Away).ThenBy(o => o.Id, StringComparer.Ordinal)
+            .Select(o => (o.TypeId, Property: o.Property!))
+            .FirstOrDefault();
         var day = start.World.Calendar.TicksPerDay;
         long Born(double years) => now - (long)Math.Round(years * year) - day;
         var born = new Dictionary<string, long>(StringComparer.Ordinal)
@@ -182,6 +219,14 @@ internal static class FixtureCommand
                 Needs = needs,
                 // Her will is low, as an old life's is near its end: she dies of age asleep (content/life/death.json age).
                 WillToLive = i.Id == cast.Grandmother ? 0.03 : i.WillToLive,
+                // A3218 (GWTL #54540): his wish to make something comes from a ripe idea of his own (content/invention/settings.json
+                // idea_ripe_at) on a thing he knows - the core's own trigger, at once; a lasting lack alone came by luck.
+                Beliefs = i.Id == cast.Grandfather && known.TypeId is not null
+                    ? [.. i.Beliefs, new SavedBelief(known.TypeId, known.Property, true, 0.9, Tick: now)]
+                    : i.Beliefs,
+                Ideas = i.Id == cast.Grandfather && known.TypeId is not null && start.Content.Inventions.Settings.Trigger.IdeaRipeAt is { } ripe
+                    ? new SavedIdeas(1, [new Idea("idea-0001", "What if I made something from this that carries me over the water?", [new IdeaRoot(IdeaRootKinds.Type, known.TypeId)], Math.Min(1.0, ripe + 0.1), now)], [])
+                    : i.Ideas,
             };
         }).ToList();
 
@@ -199,7 +244,7 @@ internal static class FixtureCommand
         i < args.Length ? args[i] : throw new ArgumentException($"{args[i - 1]} needs a value");
 
     /// <summary>Who is who: the first pair the grandparents, the second the parents (the mother their daughter).</summary>
-    private sealed record Cast(string Grandmother, string Grandfather, string Mother, string Father)
+    internal sealed record Cast(string Grandmother, string Grandfather, string Mother, string Father)
     {
         public static Cast Of(SimulationHost host)
         {
@@ -325,9 +370,164 @@ internal static class FixtureCommand
             return $"{baby.LifeStage ?? "-"}/{cradle ?? "-"}/{far}m";
         }
 
-        private Inhabitants.SavedRemains? Grave() =>
+        private SavedRemains? Grave() =>
             host.LifeEnd!.Remains.FirstOrDefault(r => r.Who == cast.Grandmother && host.Objects.TryGet(r.Thing, out var t) && t.TypeId == _grave);
     }
+}
+
+/// <summary>
+/// A3218 (GWTL #54540/#54543): the fixture's grave made sure - the tool only picks who and where, every step is a core action the
+/// core checks and carries out as any other. (1) Before bedtime the grandmother (her will low, she dies of age asleep) lies down
+/// at the nearest place beside her daughter where a hand can dig (the digging data: dry land, its soil not in not_by_hand_on,
+/// reachable). (2) When her body lies there, her nearest living relative digs at it until a pit (the death data's bury_needs)
+/// lies within bury_reach_m, then buries her; then two relatives set a stone each. Without it the mock left the grave to luck
+/// (a body on stone soil can only be buried with an invented tool).
+/// </summary>
+internal sealed class BurialDirector(SimulationHost host, FixtureCommand.Cast cast)
+{
+    private readonly FixtureCommand.Cast _cast = cast;
+    private readonly HashSet<string> _stoneBy = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _given = new(StringComparer.Ordinal);
+    private Position? _bed;
+    private bool _watching;
+
+    /// <summary>The step the core refused and why (step:reason), or null.</summary>
+    public string? Failed { get; private set; }
+
+    // A step given by the direction that the core cancels or that fails before any pit is there (no hand for the soil) ends it.
+    // A step that finished is no longer watched (a later choice of the same action by the decider is its own); a dig that fails
+    // beside its pit (as deep as the hand goes) leaves the pit - the next step buries in it, and the core says whether it may.
+    private void Watch(WorldEvent e)
+    {
+        if (Failed is not null || !_given.TryGetValue(e.InhabitantId, out var step) || e.Action != step)
+        {
+            return;
+        }
+
+        if (e.Kind == InhabitantsSystem.ActionFinished)
+        {
+            _given.Remove(e.InhabitantId);
+        }
+        else if ((e.Kind == InhabitantsSystem.ActionCancelled || (e.Kind == DiggingSystem.DigFailed && e.TargetId is null)) && !Done(step))
+        {
+            Failed = $"{step}:{e.Detail ?? e.Kind}";
+        }
+    }
+
+    // Whether the part a step served is already reached by someone (two mourners were sent, one buried her first).
+    private bool Done(string step)
+    {
+        var grave = host.LifeEnd!.Remains.FirstOrDefault(r => r.Who == _cast.Grandmother && host.Objects.TryGet(r.Thing, out var t) && t.TypeId != host.Content.Death!.BodyType);
+        return step == "set_stone" ? grave is { Stones: >= 2 } : grave is not null;
+    }
+
+    private void Give(Inhabitant who, Activity activity)
+    {
+        who.Activity = activity;
+        _given[who.Id] = activity.Action;
+    }
+
+    public void Step()
+    {
+        if (host.Content.Death is not { BodyType: { } bodyType, GraveType: { } graveType, BuryNeeds: { } pitType, BuryReachM: { } reach }
+            || host.Map is not { } map || host.Content.Digging is not { } digging)
+        {
+            return;
+        }
+
+        if (!_watching)
+        {
+            host.Inhabitants.Reported += Watch;
+            _watching = true;
+        }
+
+        var sleep = host.Content.InhabitantModel.Togetherness?.SleepAction ?? "sleep";
+        if (host.Inhabitants.TryGet(_cast.Grandmother, out var grandmother))
+        {
+            // (1) Her last days she rests at one place beside the family where a grave can be dug - every hour she is awake she
+            // lies down there again (a nap elsewhere could end on stone, L11798 seed 11).
+            if (_bed is null && host.Inhabitants.TryGet(_cast.Mother, out var daughter))
+            {
+                _bed = Diggable(map, digging, daughter.Position, grandmother.Position, 2, 40);
+            }
+
+            if (_bed is { } bed && !host.Inhabitants.IsAsleep(grandmother)
+                && (grandmother.Activity?.Action != sleep || grandmother.Activity.Destination != bed))
+            {
+                grandmother.Activity = new Activity(sleep, null, bed, null);
+            }
+
+            return;
+        }
+
+        var body = host.Objects.All.FirstOrDefault(o => o.TypeId == bodyType && host.LifeEnd!.Remains.Any(r => r.Thing == o.Id && r.Who == _cast.Grandmother));
+        if (body is not null)
+        {
+            // (2) Dig beside her until a pit is in reach, then bury her.
+            var pit = host.Objects.All.Any(o => o.TypeId == pitType && Distance(o.Position, body.Position) <= reach);
+            if (Nearest(body.Position, new HashSet<string>(StringComparer.Ordinal)) is { } mourner)
+            {
+                var action = pit ? "bury" : digging.Action;
+                if (mourner.Activity?.Action != action)
+                {
+                    // She may have died on a nap away from her bed: the pit goes where a hand can dig within reach of her
+                    // (a pit lies at its cell's centre, up to half a cell's diagonal from where the digger stands).
+                    var at = pit ? body.Position : Diggable(map, digging, body.Position, mourner.Position, 0, reach - (0.75 * map.CellSizeCm / 100.0)) ?? body.Position;
+                    Give(mourner, new Activity(action, pit ? body.Id : null, at, null));
+                }
+            }
+
+            return;
+        }
+
+        var grave = host.LifeEnd!.Remains.FirstOrDefault(r => r.Who == _cast.Grandmother && host.Objects.TryGet(r.Thing, out var t) && t.TypeId == graveType);
+        if (grave is { Stones: < 2 } && host.Objects.TryGet(grave.Thing, out var stone) && Nearest(stone.Position, _stoneBy) is { } setter)
+        {
+            if (setter.Activity?.Action != "set_stone")
+            {
+                Give(setter, new Activity("set_stone", grave.Thing, stone.Position, null));
+                _stoneBy.Add(setter.Id);
+            }
+        }
+    }
+
+    // The nearest living grown relative of the grandmother (her partner, daughter, son-in-law), not one of those in `but`.
+    private Inhabitant? Nearest(Position at, HashSet<string> but) =>
+        new[] { _cast.Grandfather, _cast.Mother, _cast.Father }
+            .Where(id => !but.Contains(id))
+            .Select(id => host.Inhabitants.TryGet(id, out var who) ? who : null)
+            .OfType<Inhabitant>()
+            .Where(who => !host.Inhabitants.IsAsleep(who))
+            .OrderBy(who => Distance(who.Position, at))
+            .ThenBy(who => who.Id, StringComparer.Ordinal)
+            .FirstOrDefault();
+
+    // GWTL #54626: of the places near `near` (rings from minM to maxM, 16 directions) a hand can dig and `from` can walk to,
+    // the one whose groundwater (content: the ground's layers) lies deepest, so the hand's pit does not end in a waterhole;
+    // the nearest of equal depth.
+    private Position? Diggable(Map.WorldMapSystem map, DiggingSettings digging, Position near, Position from, double minM, double maxM)
+    {
+        var notByHand = digging.Layers.FirstOrDefault()?.NotByHandOn ?? [];
+        (Position At, int Water)? best = null;
+        for (var radius = minM; radius <= maxM; radius += radius < 2 ? 0.25 : 1)
+        {
+            for (var step = 0; step < (radius <= 0 ? 1 : 16); step++)
+            {
+                var angle = step * Math.PI / 8;
+                var at = new Position(near.X + (radius * Math.Cos(angle)), near.Z + (radius * Math.Sin(angle)));
+                if (map.GridAt(at) is { Grid.Underground: { } under } grid && grid.Grid.Cell(grid.X, grid.Z).Water == Map.WaterKind.None
+                    && !notByHand.Contains(under.SoilAt(grid.X, grid.Z)) && host.Inhabitants.Routes?.Connected(from, at) != false
+                    && under.Cell(grid.X, grid.Z).GroundwaterDepth is var water && (best is null || water > best.Value.Water))
+                {
+                    best = (at, water);
+                }
+            }
+        }
+
+        return best?.At;
+    }
+
+    private static double Distance(Position a, Position b) => Math.Sqrt(((a.X - b.X) * (a.X - b.X)) + ((a.Z - b.Z) * (a.Z - b.Z)));
 }
 
 /// <summary>The fixture's world (A3175) with its ports, what is still missing and its summary lines.</summary>
@@ -341,6 +541,9 @@ internal sealed record FixtureResult(SimulationHost Host, IDecisionPort Decision
 /// <summary>
 /// A3175: the mock decider (its shared pick rule, B34 R26) with the fixture's weights per phase - nobody sails off with the boat,
 /// founding a settlement weighs much while it is offered, and while a body lies there burying and digging, then setting stones.
+/// A3218 (GWTL #54453/#54454): while a body lies there a mourner does at the body what the burial needs - away from it, it goes
+/// there (bury); beside it (within the death data's bury_reach_m) without a pit (its bury_needs) in reach, it digs; with one, it
+/// buries. Digging elsewhere makes no pit beside the body (the fixture's grave was luck before).
 /// The core still offers only what its rules allow and checks every choice; the weights only make the fixture's day come sooner.
 /// </summary>
 internal sealed class FixtureDecisionPort : IDecisionPort
@@ -354,21 +557,45 @@ internal sealed class FixtureDecisionPort : IDecisionPort
     /// <summary>Phase: a grave with fewer than two stones.</summary>
     public const string Stones = "stones";
 
+    // A3218: the burial phase beside the body without a pit in reach - dig there.
+    private const string BesideBody = "beside_body";
+
     private readonly Dictionary<string, MockDecisionPort> _ports = new(StringComparer.Ordinal);
 
     public FixtureDecisionPort(MockWeights weights)
     {
         ArgumentNullException.ThrowIfNull(weights);
         _ports[Living] = new MockDecisionPort(With(weights, ("found_settlement", 400_000), ("sail", 0), ("end_partnership", 0), ("join_settlement", 0), ("set_stone", 0)));
-        _ports[Burial] = new MockDecisionPort(With(weights, ("found_settlement", 400_000), ("sail", 0), ("end_partnership", 0), ("join_settlement", 0), ("bury", 2_000_000), ("dig", 1_000_000)));
+        _ports[Burial] = new MockDecisionPort(With(weights, ("found_settlement", 400_000), ("sail", 0), ("end_partnership", 0), ("join_settlement", 0), ("bury", 2_000_000), ("dig", 0)));
+        _ports[BesideBody] = new MockDecisionPort(With(weights, ("found_settlement", 400_000), ("sail", 0), ("end_partnership", 0), ("join_settlement", 0), ("bury", 0), ("dig", 2_000_000)));
         _ports[Stones] = new MockDecisionPort(With(weights, ("found_settlement", 400_000), ("sail", 0), ("end_partnership", 0), ("join_settlement", 0), ("set_stone", 2_000_000)));
     }
 
     /// <summary>The phase the next requests are answered in.</summary>
     public string Phase { get; set; } = Living;
 
+    /// <summary>A3218: the body's type, the pit it needs and the reach between them (the death data); null = no burial rule.</summary>
+    public (string Body, string Pit, double ReachM)? Burying { get; set; }
+
     /// <inheritdoc/>
-    public void Send(string requestId, string requestJson) => _ports[Phase].Send(requestId, requestJson);
+    public void Send(string requestId, string requestJson) => _ports[PhaseFor(requestJson)].Send(requestId, requestJson);
+
+    // A3218: in the burial phase, what the asker perceives decides - beside the body without a pit in reach it digs.
+    private string PhaseFor(string requestJson)
+    {
+        if (Phase != Burial || Burying is not { } burying)
+        {
+            return Phase;
+        }
+
+        static double Nearest(JsonArray seen, string type) => seen
+            .Where(o => o?["type"]?.GetValue<string>() == type)
+            .Select(o => o!["distance_m"]?.GetValue<double>() ?? double.MaxValue)
+            .DefaultIfEmpty(double.MaxValue)
+            .Min();
+        var objects = JsonNode.Parse(requestJson)?["perception"]?["objects"] as JsonArray ?? new JsonArray();
+        return Nearest(objects, burying.Body) <= burying.ReachM && Nearest(objects, burying.Pit) > burying.ReachM ? BesideBody : Burial;
+    }
 
     /// <inheritdoc/>
     public IReadOnlyList<PortMessage> Receive(long tick) => [.. _ports.Values.SelectMany(p => p.Receive(tick))];
