@@ -1104,6 +1104,14 @@ public sealed class SimulationHost
             inhabitants.RemainsAllow = remains.Allows;
             inhabitants.RemainsAction = remains.IsRemainsAction;
             inhabitants.IsRemains = remains.IsRemains;
+
+            // A3217: never a material - not for the inventor, the planner, the builder or a process.
+            inventions.IsRemains = remains.IsRemains;
+            if (processes is not null)
+            {
+                processes.IsRemains = remains.IsRemains;
+            }
+
             inhabitants.RemainsDone = remains.Done;
             lifeEnd.Leaving = (w, who) =>
             {
