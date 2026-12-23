@@ -74,6 +74,7 @@
           "anyOf": [{ "$ref": "common.schema.json#/$defs/VocabId" }, { "type": "null" }]
         },
         "requires_also": { "description": "B2668: a second true property the target must have as well (e.g. crafted: only made things); omitted or null = none.", "anyOf": [{ "$ref": "common.schema.json#/$defs/VocabId" }, { "type": "null" }] },
+        "requires_any": { "description": "A3265: the target must have at least one of these true properties (e.g. portable or building_material: what one can carry off or build with); omitted = none. A try where it has none teaches all of them as missing; a try that works teaches only those of them it has.", "type": "array", "minItems": 2, "maxItems": 4, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/VocabId" } },
         "consumes_target": { "type": "boolean" },
         "marks": { "description": "A3161 (B9 R28): the mark (mark vocabulary, e.g. carved - not a property of the type) the finished action leaves on its target thing - a small state beside the thing's type, the event marked; omitted = none.", "$ref": "common.schema.json#/$defs/VocabId" },
         "effects": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/Effect" } }

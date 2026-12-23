@@ -589,6 +589,7 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
     {
         var radius = _inhabitants.Sight.Metres(_perceptionRadiusM);
         var radiusSquared = radius * radius;
+        var asked = _inhabitants.AskedBy(Build.Settings.StepAction);
         return [.. _objects.All
             .Where(MayBeMaterial)
             .Select(o => (o, d: Square(o.Position.X - inhabitant.Position.X) + Square(o.Position.Z - inhabitant.Position.Z)))
@@ -597,6 +598,7 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
             .ThenBy(x => x.o.Id, StringComparer.Ordinal)
             .Select(x => x.o.TypeId)
             .Distinct(StringComparer.Ordinal)
+            .Where(type => !BelievedNeverBuilt(inhabitant, type, asked))
             .Take(_rules.Settings.MaxMaterials)
             .Select(type => new ObservedThing
             {
@@ -609,6 +611,14 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
     }
 
     private static double Square(double value) => value * value;
+
+    /// <summary>
+    /// A3265 (GWTL #55629/#55659): a material the inhabitant believes lacks every property a building step asks one of (not
+    /// portable and no building material - learned by trying a spring) is not one it thinks of for an invention. What it
+    /// does not know never leaves a material out (B2578: a felled trunk believed not portable stays). Its own belief.
+    /// </summary>
+    internal static bool BelievedNeverBuilt(Inhabitant inhabitant, string type, IReadOnlyList<string>? asked) =>
+        asked is { Count: > 0 } && asked.All(p => inhabitant.Beliefs.TryGet(type, p, out var belief) && !belief.Value);
 
     private OpenWant Submit(World world, Inhabitant inhabitant, string want, List<ObservedThing> materials, Idea? idea = null)
     {

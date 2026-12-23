@@ -692,6 +692,18 @@ public sealed class PlanGeometry
             + _sum[I(x0, y0, z1)] + _sum[I(x0, y1, z0)] + _sum[I(x1, y0, z0)] - _sum[I(x0, y0, z0)];
     }
 
+    /// <summary>
+    /// A3267 (GWTL #55667): a part's centre and how far it reaches from it in x, y and z, in whole millimetres - exactly as it
+    /// is rastered and drawn (the turn table; a turned box reaches |cos|*x/2 + |sin|*z/2, round shapes the larger of x and z).
+    /// The building-plan check measures with it; the AI service has the same rule (contracts/testvectors/plan-extent.json).
+    /// </summary>
+    public static (long X, long Y, long Z, long ReachX, long ReachY, long ReachZ) ReachMm(BuildPart part)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        var p = Part.Of(part);
+        return (p.X, p.Y, p.Z, p.ReachX, p.Hy, p.ReachZ);
+    }
+
     /// <summary>One part in integer millimetres, with its turn from the table and how far it reaches at the sides.</summary>
     private readonly record struct Part(string Shape, long X, long Y, long Z, long Hx, long Hy, long Hz, long Sin, long Cos, long ReachX, long ReachZ, long? WallMm = null, BuildPartOpenTo OpenTo = BuildPartOpenTo.Up)
     {

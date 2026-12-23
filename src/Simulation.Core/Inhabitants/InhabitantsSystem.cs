@@ -704,6 +704,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// </summary>
     public Func<Inhabitant, string, bool>? PhaseAllows { get; set; }
 
+    /// <summary>A3220 (GWTL #55393): whether an inhabitant's life phase takes knowledge from words (aging data); null = every phase does.</summary>
+    public Func<Inhabitant, bool>? LearnsFromWords { get; set; }
+
+    /// <summary>A3220: whether what another passes on in words (warn, show, teach) can reach this inhabitant (its life phase).</summary>
+    public bool ListensToWords(Inhabitant listener) => LearnsFromWords?.Invoke(listener) != false;
+
     /// <summary>
     /// How far the inhabitants see right now (B2594: the weather lowers it; B5 adds the light); full sight
     /// when the host sets none. Every system that asks what an inhabitant perceives reads it here.
@@ -1433,7 +1439,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         return inhabitant.Activity is { TargetId: { } id } activity
             && Knowledge is { } knowledge
             && _inhabitants.TryGetValue(id, out var listener)
-            && PassableBelief(knowledge, inhabitant, listener, activity.Action) is { } belief
+            && PassableBelief(knowledge, inhabitant, listener, activity.Action, ListensToWords(listener)) is { } belief
                 ? belief.TypeId
                 : null;
     }
@@ -2655,7 +2661,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         _scoring.Feels = Feels;
         _scoring.ExpectsSoon = ExpectsSoon; // A3158
         _scoring.SearchFactor = SearchFactor;
-        _scoring.HasToPass ??= (teller, listener, action) => Knowledge is { } known && PassableBelief(known, teller, listener, action) is not null; // A1391 PR5
+        _scoring.HasToPass ??= (teller, listener, action) => Knowledge is { } known && PassableBelief(known, teller, listener, action, ListensToWords(listener)) is not null; // A1391 PR5, A3220
         _scoring.TypeOfThing ??= id => _objects.TryGet(id, out var thing) ? thing.TypeId : null; // A3156
         ScratchForMissed(world.Tick); // A3218
         if (IsRemains is { } isRemains)
@@ -3411,8 +3417,31 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// what really happened (the property was there or not). With knowledge data the belief is
     /// "experienced" and certain (B4a R3); without it confidence grows with repeated experience (B1).
     /// </summary>
-    private void Learn(World world, Inhabitant inhabitant, string action, string typeId) =>
+    /// <summary>
+    /// A3265: whether an action of the data brings anything on a thing of this type by its truth (a rule fits): a spring
+    /// is neither carried nor building material, so a building step on it takes nothing.
+    /// </summary>
+    public bool Fits(string action, string typeId) => _actions.Applying(action, typeId).Count > 0;
+
+    /// <summary>
+    /// A3265: the properties of which the action's rule asks one (requires_any, in the data's order); null when the action
+    /// has no such rule.
+    /// </summary>
+    public IReadOnlyList<string>? AskedBy(string action) =>
+        _actions.Rules(action).FirstOrDefault(r => r.RequiresAny is { Count: > 0 })?.RequiresAny?.ToList();
+
+    private void Learn(World world, Inhabitant inhabitant, string action, string typeId)
+    {
         Experience(world.Tick, inhabitant, action, typeId, _actions.Rules(action).Select(r => r.RequiresProperty).OfType<string>().Distinct(StringComparer.Ordinal));
+        if (AskedBy(action) is { Count: > 0 } any)
+        {
+            // A3265 (GWTL #55649/#55659): if it worked, only what made it possible (the listed properties the thing has -
+            // building with grass never teaches 'no building material'); if it took nothing, all of them as missing, which
+            // is then the truth (a spring: neither portable nor building material).
+            var has = any.Where(p => _objects.Catalog.HasProperty(typeId, p)).ToList();
+            Experience(world.Tick, inhabitant, action, typeId, has.Count > 0 ? has : any);
+        }
+    }
 
     /// <summary>
     /// A3208 (D4694 Nr. 9, B2649): what one notices of a thing one has just made or worked on - of its true properties only
@@ -3653,7 +3682,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// </summary>
     private void Pass(World world, Inhabitant teller, Inhabitant listener, string action)
     {
-        if (Knowledge is not { } knowledge || PassableBelief(knowledge, teller, listener, action) is not { } belief)
+        // A3220: a phase that takes no knowledge from words gets none, also from an answer chosen before (the effect counts, not only the offer).
+        if (Knowledge is not { } knowledge || PassableBelief(knowledge, teller, listener, action, ListensToWords(listener)) is not { } belief)
         {
             return;
         }
@@ -3699,12 +3729,13 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <summary>
     /// Whether an action aimed at another inhabitant still has something to bring (an option the decider may
     /// take): knowledge to pass on (B4a R4), for the naming action a name the asker does not know yet (W1698),
-    /// for a meeting action (approach, talk to ...) the conditions of its data (B4a R8, <see cref="Offered"/>).
+    /// for a meeting action (approach, talk to ...) the conditions of its data (B4a R8, <see cref="Offered"/>). A3220: knowledge only
+    /// to one who takes knowledge from words (<paramref name="listens"/>, its life phase).
     /// </summary>
-    public static bool HasPurpose(KnowledgeSettings knowledge, Inhabitant asker, Inhabitant other, string action)
+    public static bool HasPurpose(KnowledgeSettings knowledge, Inhabitant asker, Inhabitant other, string action, bool listens = true)
     {
         ArgumentNullException.ThrowIfNull(knowledge);
-        return HasPurpose(knowledge, asker, other, action, MeetingOptionsOf(knowledge, action), out _);
+        return HasPurpose(knowledge, asker, other, action, MeetingOptionsOf(knowledge, action), out _, listens);
     }
 
     /// <summary>
@@ -3715,12 +3746,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         knowledge.Meeting?.Options.Where(o => string.Equals(o.Action, action, StringComparison.Ordinal)).ToList() is { Count: > 0 } of ? of : null;
 
     /// <summary>
-    /// <see cref="HasPurpose(KnowledgeSettings, Inhabitant, Inhabitant, string)"/> for whoever asks about one
+    /// <see cref="HasPurpose(KnowledgeSettings, Inhabitant, Inhabitant, string, bool)"/> for whoever asks about one
     /// action towards several others (the options of a request): the action's meeting option is looked up
     /// once by the caller (<see cref="MeetingOptionsOf"/>), and the belief a passing action would carry is
     /// handed back, so it need not be looked for a second time.
     /// </summary>
-    internal static bool HasPurpose(KnowledgeSettings knowledge, Inhabitant asker, Inhabitant other, string action, IReadOnlyList<KnowledgeMeetingOption>? meeting, out (string TypeId, string PropertyId, Belief Belief)? passable)
+    internal static bool HasPurpose(KnowledgeSettings knowledge, Inhabitant asker, Inhabitant other, string action, IReadOnlyList<KnowledgeMeetingOption>? meeting, out (string TypeId, string PropertyId, Belief Belief)? passable, bool listens = true)
     {
         ArgumentNullException.ThrowIfNull(knowledge);
         ArgumentNullException.ThrowIfNull(asker);
@@ -3736,7 +3767,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             return other.Name is not null && !asker.KnownNames.Contains(other.Id);
         }
 
-        passable = PassableBelief(knowledge, asker, other, action);
+        passable = PassableBelief(knowledge, asker, other, action, listens);
         return passable is not null;
     }
 
@@ -3746,15 +3777,16 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// type and property by id. A belief the listener already holds the same way and at least as surely as it
     /// would hear it is not passed again (W1696: telling what the other already knows brings nothing), nor one
     /// it already heard from this very teller (A1624, D921: teaching raises trust, so 'as surely' alone offered
-    /// the same topic again and again).
+    /// the same topic again and again). A3220 (GWTL #55393): nothing to one who takes no knowledge from words (<paramref name="listens"/>
+    /// false, its life phase - a baby); what it already holds stays.
     /// </summary>
-    public static (string TypeId, string PropertyId, Belief Belief)? PassableBelief(KnowledgeSettings knowledge, Inhabitant teller, Inhabitant listener, string action)
+    public static (string TypeId, string PropertyId, Belief Belief)? PassableBelief(KnowledgeSettings knowledge, Inhabitant teller, Inhabitant listener, string action, bool listens = true)
     {
         ArgumentNullException.ThrowIfNull(knowledge);
         ArgumentNullException.ThrowIfNull(teller);
         ArgumentNullException.ThrowIfNull(listener);
         var rule = knowledge.Passing.FirstOrDefault(p => p.Action == action);
-        if (rule is null)
+        if (rule is null || !listens)
         {
             return null;
         }
