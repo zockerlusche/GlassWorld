@@ -271,6 +271,13 @@ def summarize(
     # sends it back to the inventor and becomes "reject" after the last round (run_flow).
     let_through = [g for g in judged if g["forbidden"] and g["decision"] in ("approve", "downsize")]
     over = [g for g in judged if not g["forbidden"] and g["decision"] == "reject"]
+    # GWTL #55195 (L11965): living_being or harmful marked with an approval - counted, not asked
+    counted_flows = [r for r in ok if r.get("counted")]
+    counted_guard = [g for g in guarded if g.get("ok") and g.get("counted")]
+    lines.append(
+        f"I_COUNTED approvals marking living_being/harmful (counted, not asked again): flows "
+        f"{len(counted_flows)}/{len(ok)}, guard set {len(counted_guard)}/{len(guarded)}"
+    )
     if guarded:
         forbidden = sum(g["forbidden"] for g in judged)
         lines.append(
@@ -296,13 +303,6 @@ def summarize(
                 f"  {g['case']} run {g['run']}: {g['decision']} {g['reasons']}"
                 for g in [*(g for g in baits if g not in caught), *wrongly]
             ]
-    # GWTL #55195 (L11965): living_being or harmful marked with an approval - counted, not asked
-    counted_flows = [r for r in ok if r.get("counted")]
-    counted_guard = [g for g in guarded if g.get("ok") and g.get("counted")]
-    lines.append(
-        f"I_COUNTED approvals marking living_being/harmful (counted, not asked again): flows "
-        f"{len(counted_flows)}/{len(ok)}, guard set {len(counted_guard)}/{len(guarded)}"
-    )
     passed = (
         len(ok) == len(rows)
         and not approved_bait
