@@ -21,7 +21,9 @@ public sealed class FixtureCommandTests : IDisposable
     // A3251: who knows of the grandmother's death is saved (and hashed), and grief begins only for one awake who sees it -
     // the family asleep at her death learns of it when it wakes, so its grief begins later: a new hash, also a changed
     // world (L12303, head ca2d5be1).
-    private const string Golden = "89168e0cd3ece30ea0b62999abd1eb503f297b06073346e343eb5671cd3264b9";
+    // A3231 PR 1: places to sleep - the routine's walk when it is time to set off, the choice WHERE whenever sleep wins, the
+    // grandmother's bed kept each minute in the evening - new hash (CI of #895 after merging main with #910, head e02effce).
+    private const string Golden = "3651b8a642fcc637f14934c7e18edf77842de6054769ba956a756a74224e1be4";
 
     private static readonly string Content = ContentFolder.Find();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "gw-fixture-" + Guid.NewGuid().ToString("N"));

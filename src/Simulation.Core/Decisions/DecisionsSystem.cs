@@ -223,6 +223,12 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>A2839 (D3723 B14): the places an inhabitant remembers how it felt at, nearest first (the body's memory); set by the host.</summary>
     public Func<Inhabitant, IReadOnlyList<(string Felt, Position At, long Tick)>>? FeltPlacesNear { get; set; }
 
+    /// <summary>
+    /// A3231 (GWTL #55389): the sleep places with a target the routine would offer the asker now (InhabitantsSystem.SleepPlaceTargets):
+    /// action, target, spot - empty outside the time between nightfall and bedtime. Null = none. Set by the host.
+    /// </summary>
+    public Func<Inhabitant, IReadOnlyList<(string Action, string TargetId, Position Spot)>>? SleepPlacesFor { get; set; }
+
     /// <summary>A2839: the remembered places' distances are rounded to this many metres in the request.</summary>
     public double FeltRoundToM { get; set; } = 1;
 
@@ -1968,6 +1974,22 @@ public sealed partial class DecisionsSystem : IWorldSystem
             }
         }
 
+        // A3231 (GWTL #55389): between nightfall and bedtime the places the routine would go to sleep at, beside their target (an own
+        // child, a familiar one, a thing it believes shelters or warms) - the same places as the routine's, never more; the spot is
+        // fixed when the answer comes, and the walk does not follow the one it lies down beside.
+        // GWTL #56023: wherever the plain sleep is offered, at any hour, and only then.
+        if (raw.Concat(first).Any(r => r.TargetId is null && string.Equals(r.Action, _inhabitants.SleepAction, StringComparison.Ordinal))
+            && SleepPlacesFor?.Invoke(asker) is { Count: > 0 } beds)
+        {
+            foreach (var (sleep, bedside, _) in beds)
+            {
+                if (_notOffered?.Contains(sleep) != true && ActionAllowed?.Invoke(asker, sleep) != false && !Rests(asker, sleep, bedside, tick))
+                {
+                    raw.Add((sleep, bedside, null));
+                }
+            }
+        }
+
         // Passing knowledge on comes after the usual options and never pushes the request over the
         // contract's limit (review GW2 #103): at most the data's number, in a fixed order.
         raw.InsertRange(0, first);
@@ -2643,7 +2665,23 @@ public sealed partial class DecisionsSystem : IWorldSystem
             return;
         }
 
-        if (IsFamilyAction?.Invoke(action) == true)
+        // A3231 (GWTL #55389): a sleep place the decider chose is checked again now like the routine's - still between nightfall and
+        // bedtime, reached in time, still of its own knowledge; else the answer is dropped. The spot is fixed now.
+        Position? sleepSpot = null;
+        if (targetId is not null && string.Equals(action, _inhabitants.SleepAction, StringComparison.Ordinal))
+        {
+            if (SleepPlacesFor?.Invoke(inhabitant).FirstOrDefault(p => p.TargetId == targetId) is not { TargetId: not null } bed)
+            {
+                Log.Add(new DecisionLogEntry(DecisionLogKind.Discarded, message.RequestId, world.Tick, message.Json, ReplayNotes.SleepPlaceGone));
+                Close(world, question, "question_failed", ReplayNotes.SleepPlaceGone);
+                return;
+            }
+
+            sleepSpot = bed.Spot;
+        }
+
+        // A3231: lying down beside someone passes nothing on and is no family rule - nothing more to check for a sleep place.
+        if (sleepSpot is null && IsFamilyAction?.Invoke(action) == true)
         {
             if (resolved?.Inhabitant is not { } relative || FamilyOffers?.Invoke(inhabitant, action, relative) != true)
             {
@@ -2660,7 +2698,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 return;
             }
         }
-        else if (question.Kind != BuildStuck && resolved?.Inhabitant is { } listener && !_actions.Timing(action).Gives
+        else if (sleepSpot is null && question.Kind != BuildStuck && resolved?.Inhabitant is { } listener && !_actions.Timing(action).Gives
             && (Knowledge is not { } knowledge || !InhabitantsSystem.HasPurpose(knowledge, inhabitant, listener, action, _inhabitants.ListensToWords(listener))))
         {
             // Between offer and answer the listener may have learned it themselves (or the asker the name):
@@ -2691,7 +2729,9 @@ public sealed partial class DecisionsSystem : IWorldSystem
         }
 
         var with = question.PartnersOf(response.OptionId);
-        var decided = new Activity(action, targetId, destination, null, DecidedTick: world.Tick, Partners: with.Count > 0 ? with : null, RequestId: message.RequestId);
+        var decided = sleepSpot is { } bedSpot
+            ? new Activity(action, null, bedSpot, null, DecidedTick: world.Tick, RequestId: message.RequestId) // A3231: the spot, not the one beside it
+            : new Activity(action, targetId, destination, null, DecidedTick: world.Tick, Partners: with.Count > 0 ? with : null, RequestId: message.RequestId);
         if (inhabitant.Activity?.RemainingTicks is not null)
         {
             // An action is in progress (e.g. sleeping): the answer waits, it never breaks it off.

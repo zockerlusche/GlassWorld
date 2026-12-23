@@ -221,6 +221,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
     // Working memory of the routine's choice, reused from inhabitant to inhabitant (not state).
     private readonly UtilityBrain.Scratch _scoring = new();
+
+    // A3231: the world of the choice being scored, for the sleep place hooks of the scratch (set in Choose).
+    private World? _scoringWorld;
     private readonly List<WorldObject> _aim = [];
     private readonly List<WorldEvent> _events = [];
     private readonly InhabitantModel _model;
@@ -697,6 +700,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// there is none (or no map); set by the host from the map.
     /// </summary>
     public Func<Position, double, Position?>? DryGroundNear { get; set; }
+
+    /// <summary>A3231: whether a thing warms now - a fire that burns, not one gone out or only embers; set by the host (fire).</summary>
+    public Func<WorldObject, bool>? WarmsNow { get; set; }
+
+    /// <summary>A3231: the places an inhabitant remembers how it felt at (body felt_places, nearest first); set by the host.</summary>
+    public Func<Inhabitant, IReadOnlyList<(string Felt, Position At, long Tick)>>? FeltPlacesOf { get; set; }
 
     /// <summary>
     /// A1390 PR4 (B9 R1, R9): whether the inhabitant's life phase allows an action (the aging data) - the routine keeps to it as
@@ -1521,6 +1530,128 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             && world.Calendar.NightBeganInWorld(world.Tick);
     }
 
+    /// <summary>A3231 (GWTL #55717): how many ways were looked for to a place to sleep so far (a measurement, not part of the state).</summary>
+    public long SleepSpotRoutes { get; private set; }
+
+    /// <summary>A3231: whether bedtime begins at this tick - past bedtime now (<see cref="AtBedtime"/>), not yet a tick before.</summary>
+    public bool BedtimeBegins(World world)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        return AtBedtime(world) && _model.Togetherness?.BedtimeAfterNightfallHours is { } hours
+            && (world.Calendar.MinutesSinceNightfall(world.Tick - 1) is not { } before || before < hours * 60);
+    }
+
+    /// <summary>
+    /// A3231 (GWTL #55389): whether it is between nightfall and bedtime, in a night
+    /// that began in this world - the time a place to sleep may be gone to.
+    /// </summary>
+    public bool BeforeBedtime(World world)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        return _model.Togetherness is { BedtimeAfterNightfallHours: { } hours } together && world.Calendar.MinutesSinceNightfall(world.Tick) is { } since
+            && since >= 0 && since < hours * 60 && world.Calendar.NightBeganInWorld(world.Tick);
+    }
+
+    /// <summary>
+    /// A3231 (GWTL #55389): where the inhabitant would lie down to sleep near a place - within arrive_m of it on its own side (where
+    /// it already is when it is that near), never nearer than keep_from_heat_m to a thing that warms, on dry ground as every sleep -
+    /// or null when it cannot get there on foot before bedtime (the way, not the air line, at its own pace) or cannot stand there.
+    /// GWTL #55954: null too while it is not yet time to set off - the time left until bedtime more than the way time by the air line
+    /// times leave_ahead_factor plus leave_ahead_minutes (who is near goes late, who is far goes earlier; checked before any way search).
+    /// GWTL #56021: not so with <paramref name="leaveAhead"/> false - for one who goes to sleep anyway, and for the decider.
+    /// </summary>
+    internal Position? SleepSpot(World world, Inhabitant inhabitant, Position at, double arriveM, double? keepM, bool leaveAhead = true)
+    {
+        if (_model.Togetherness is not { } together)
+        {
+            return null;
+        }
+
+        // GWTL #56023: in the evening the walk must end before bedtime; at other hours only one who goes to sleep anyway (not
+        // leaveAhead) walks to a place, and how far it goes is the distance factor's matter against lying down here.
+        long? ticksLeft = null;
+        if (BeforeBedtime(world) && together.BedtimeAfterNightfallHours is { } hours && world.Calendar.MinutesSinceNightfall(world.Tick) is { } since)
+        {
+            ticksLeft = (long)Math.Floor(((hours * 60) - since) * _ticksPerHour / 60.0);
+        }
+        else if (leaveAhead)
+        {
+            return null;
+        }
+
+        var step = StepOf(inhabitant);
+        if (ticksLeft <= 0 || step <= 0)
+        {
+            return null;
+        }
+
+        var dx = inhabitant.Position.X - at.X;
+        var dz = inhabitant.Position.Z - at.Z;
+        var apart = Math.Sqrt((dx * dx) + (dz * dz));
+        var keep = keepM ?? 0;
+        Position spot;
+        if (keep <= 0 && apart <= arriveM)
+        {
+            spot = inhabitant.Position;
+        }
+        else
+        {
+            var lie = Math.Max(keep, Math.Min(arriveM, apart));
+            spot = apart > 1e-9 ? new Position(at.X + (dx / apart * lie), at.Z + (dz / apart * lie)) : new Position(at.X + lie, at.Z);
+        }
+
+        var aheadTicks = (Distance(inhabitant.Position, spot) / step * (together.LeaveAheadFactor ?? 1.5)) + ((together.LeaveAheadMinutes ?? 10) * _ticksPerHour / 60.0);
+        if (leaveAhead && ticksLeft is { } left && left > aheadTicks)
+        {
+            return null; // not yet time to set off for this one
+        }
+
+        if (together.DryGroundWithinM is { } within && DryGroundNear?.Invoke(spot, within) is { } dry)
+        {
+            spot = dry;
+        }
+
+        if ((keep > 0 && Distance(spot, at) < keep) || (Routes is { } ground && !ground.Standable(spot)))
+        {
+            return null;
+        }
+
+        var way = Distance(inhabitant.Position, spot);
+        if (ticksLeft is { } before && way / step > before)
+        {
+            return null;
+        }
+
+        if (Routes is { } routes && way > 0)
+        {
+            if (!routes.Connected(inhabitant.Position, spot))
+            {
+                return null;
+            }
+
+            SleepSpotRoutes++;
+            if (routes.Find(inhabitant.Position, spot) is not { Status: Map.PathStatus.Found } route)
+            {
+                return null;
+            }
+
+            var length = 0.0;
+            var from = inhabitant.Position;
+            foreach (var point in route.Waypoints)
+            {
+                length += Distance(from, point);
+                from = point;
+            }
+
+            if (ticksLeft is { } until && length / step > until)
+            {
+                return null;
+            }
+        }
+
+        return spot;
+    }
+
     /// <summary>Detail of an action_started event that is a first try (GW3 #22738): the actor knows nothing yet of what the action depends on.</summary>
     public const string Try = "try";
 
@@ -1863,6 +1994,19 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             {
                 // A choice of the decider keeps its mark; the time limit of its walk counts from now (A1487).
                 inhabitant.Activity = planned.DecidedTick is null ? planned : planned with { DecidedTick = world.Tick };
+            }
+        }
+
+        // A3231 (GWTL #55389, B2680): whoever is still on the way to sleep when bedtime comes lies down where it is - on the nearest
+        // dry ground, as every sleep; the place it set off for is not reached after bedtime. Only at the minute bedtime begins: a
+        // walk given later (a fixture's direction) is no walk that was still under way at bedtime.
+        if (inhabitant.Activity is { RemainingTicks: null, TargetId: null } going && string.Equals(going.Action, _model.Togetherness?.SleepAction, StringComparison.Ordinal)
+            && going.Destination != inhabitant.Position && BedtimeBegins(world))
+        {
+            var here = _model.Togetherness?.DryGroundWithinM is { } dryWithin && DryGroundNear?.Invoke(inhabitant.Position, dryWithin) is { } dry ? dry : inhabitant.Position;
+            if (here != going.Destination)
+            {
+                inhabitant.Activity = going with { Destination = here, Route = null };
             }
         }
 
@@ -2570,6 +2714,45 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         return [.. _brain.MissedOptions(inhabitant, action, InSight(inhabitant), _scoring).Select(o => o.TargetId!)];
     }
 
+    // A3231: the sleep place - between nightfall and bedtime, reached in time, only what it knows.
+    private void ScratchForSleep(World world)
+    {
+        _scoringWorld = world;
+        _scoring.BeforeBedtime ??= () => _scoringWorld is { } now && BeforeBedtime(now);
+        _scoring.SleepSpot ??= (who, at, arrive, keep) => _scoringWorld is { } now ? SleepSpot(now, who, at, arrive, keep, !_scoring.SleepingAnyway) : null;
+        _scoring.WarmsNow = WarmsNow;
+        _scoring.FeltPlaces = FeltPlacesOf;
+    }
+
+    /// <summary>A3231: the sleep action of the inhabitant model (togetherness), or null.</summary>
+    public string? SleepAction => _model.Togetherness?.SleepAction;
+
+    /// <summary>
+    /// A3231 (GWTL #55389): the sleep places with a target (an own child, a familiar one, a thing) the routine would offer the
+    /// inhabitant now, with the spot it would lie down at - for the decider's options and, checked again, at its answer. Empty outside
+    /// the time between nightfall and bedtime.
+    /// </summary>
+    public IReadOnlyList<(string Action, string TargetId, Position Spot)> SleepPlaceTargets(World world, Inhabitant inhabitant)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        var perceived = new List<WorldObject>();
+        AddInAim(inhabitant, perceived);
+        if (Routes is { } reachable)
+        {
+            perceived.RemoveAll(o => !reachable.Connected(inhabitant.Position, o.Position));
+        }
+
+        if (IsRemains is { } isRemains)
+        {
+            perceived.RemoveAll(o => isRemains(o));
+        }
+
+        ScratchForMissed(world.Tick);
+        ScratchForSleep(world);
+        return _brain.SleepPlaceTargets(inhabitant, perceived, InSight(inhabitant), _scoring, _model.Togetherness?.SleepPlaceOptions is { } most ? (int)most : 3);
+    }
+
     private void ScratchForMissed(long tick)
     {
         _scoring.KinToLookAfter = FamilyOf is null ? null : KinToLookAfter;
@@ -2660,6 +2843,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         // about an option that would be the best so far.
         _scoring.Feels = Feels;
         _scoring.ExpectsSoon = ExpectsSoon; // A3158
+        ScratchForSleep(world); // A3231
         _scoring.SearchFactor = SearchFactor;
         _scoring.HasToPass ??= (teller, listener, action) => Knowledge is { } known && PassableBelief(known, teller, listener, action, ListensToWords(listener)) is not null; // A1391 PR5, A3220
         _scoring.TypeOfThing ??= id => _objects.TryGet(id, out var thing) ? thing.TypeId : null; // A3156
@@ -2773,6 +2957,13 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         ChoiceSeen?.Invoke(inhabitant, options, chosen);
         var best = options[chosen];
+        if (sleepAction is not null && string.Equals(best.Action, sleepAction, StringComparison.Ordinal) && best.TargetId is null && best.Destination is null
+            && best.SearchFor is null && _brain.SleepWhere(inhabitant, perceived, InSight(inhabitant), _scoring) is { } sleepAt)
+        {
+            // GWTL #56021/#56023: it goes to sleep anyway (the plain sleep won, at any hour) - then it chooses WHERE: a place it knows
+            // and reaches, or here.
+            best = best with { Destination = sleepAt };
+        }
         if (best.SearchFor is { } search)
         {
             inhabitant.SearchSince.TryAdd(search, world.Tick);
