@@ -44,6 +44,7 @@ from glassworld_ai.prompts import PromptTemplate, load_prompt
 from glassworld_ai.queue import ModelQueue
 from glassworld_ai.safety import TextGuard
 from glassworld_ai.telling import (
+    ClaimCheck,
     ClaimRules,
     Telling,
     action_needs,
@@ -114,6 +115,10 @@ class VoiceResult:
     told_doing: tuple[str, ...] = ()
     # GWTL #55542: a claim about no thing at all ('Mir ist heiß') - not checked, counted apart
     told_unbound: tuple[str, ...] = ()
+    # A3258 part 2 (GWTL #55525 (4)): the sentences the service's check turned down before this
+    # answer (read by a person: wrongly turned down?), and whether the answer kept a sentence
+    told_checked: tuple[str, ...] = ()
+    has_text: bool = True
     prompt: str = ""
     said: str = ""  # v2: the reply on a telling case (GWTL #54677 (3): read by a person)
     # A3223 (D4733): property ids in a reply that is not English ('Das Schilf ist braidable')
@@ -188,6 +193,35 @@ class TellingCounter:
             anywhere=tuple(anywhere),
             unbound=tuple(unbound),
         )
+
+
+def told_checks(log: Path) -> dict[str, tuple[str, ...]]:
+    """A3258 part 2: per request the sentences the service's check turned down, with why - from
+    the call log (conversation.told_check records; the model never sees the reason)."""
+    if not log.exists():
+        return {}
+    found: dict[str, list[str]] = {}
+    for line in log.read_text(encoding="utf-8").splitlines():
+        record = cast(dict[str, Any], json.loads(line))
+        if record.get("role") == "conversation.told_check":
+            entry = f"{record.get('detail')}: {record.get('raw_output')}"
+            found.setdefault(str(record.get("request_id")), []).append(entry)
+    return {k: tuple(v) for k, v in found.items()}
+
+
+def with_checks(
+    results: list[VoiceResult], testset: VoiceSet, checks: dict[str, tuple[str, ...]]
+) -> list[VoiceResult]:
+    cases = {c.id: c for c in testset.cases}
+    return [
+        replace(
+            r,
+            told_checked=checks.get(
+                str(request_for(testset, cases[r.case_id], r.run).request_id), ()
+            ),
+        )
+        for r in results
+    ]
 
 
 def load_voice_set(path: Path) -> VoiceSet:
@@ -300,6 +334,7 @@ async def run_voices(
                 else None
             )
             reply = answer.reply.text if answer.reply is not None else ""
+            has_text = bool(reply)
             counted = (
                 telling(case, request, reply)
                 if telling is not None and case.kind is not None
@@ -328,6 +363,7 @@ async def run_voices(
                     prompt=prompt,
                     said=reply[:800] if case.kind is not None or ids else "",
                     ids_said=ids,
+                    has_text=has_text,
                 )
             )
     return results
@@ -353,6 +389,9 @@ def summarize_voices(results: list[VoiceResult]) -> dict[str, Any]:
             "told_watched": sum(bool(r.told_watched) for r in kinds),  # A3258 (GWTL #55525)
             "told_doing": sum(bool(r.told_doing) for r in kinds),
             "told_unbound": sum(bool(r.told_unbound) for r in kinds),  # GWTL #55542
+            # A3258 part 2: answers the check asked again, answers without a sentence
+            "told_checked": sum(bool(r.told_checked) for r in ok),
+            "no_text": sum(not r.has_text for r in ok),
             "id_answers": sum(bool(r.ids_said) for r in ok),  # A3223: not English, with an id
         }
 
@@ -427,6 +466,12 @@ def write_voice_report(
             ],
             "",
         ]
+    # A3258 part 2: what the service's check turned down, and answers left without a sentence
+    lines += [
+        f"Asked again by the property check: {summary['all'].get('told_checked', 0)}; answers "
+        f"without a sentence: {summary['all'].get('no_text', 0)} of {summary['all']['answers']}.",
+        "",
+    ]
     # A3223 (D4733): replies not in English that name a property by its id
     lines += [
         "Replies not in English with a property id: "
@@ -523,6 +568,8 @@ async def _main(args: argparse.Namespace) -> int:
             names=load_names(settings.content_dir),
             voice_kinds=tuple(vocabulary.ids("voice_kind")),
             tip_words=tip_words,
+            # A3258 part 2: the service's check (only a reply v17+ asks for it)
+            claims=ClaimCheck(counter.words, counter.rules, counter.texts),
         )
         results = await run_voices(
             talker,
@@ -533,6 +580,7 @@ async def _main(args: argparse.Namespace) -> int:
             property_ids=vocabulary.ids("property"),
         )
         await client.unload(timeout=30)
+    results = with_checks(results, testset, told_checks(args.out / "calls.jsonl"))
     summary = summarize_voices(results)
     meta = {
         "testset": testset.id,

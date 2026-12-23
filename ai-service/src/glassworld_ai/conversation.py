@@ -18,11 +18,12 @@ import time
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import replace
 from pathlib import Path
+from string import Template
 from typing import Any, ClassVar, Protocol, cast
 
 from jsonschema import Draft202012Validator
 
-from glassworld_ai.calllog import CallLog
+from glassworld_ai.calllog import CallLog, CallRecord
 from glassworld_ai.decider.output import readable_name
 from glassworld_ai.grounding import (
     checks_nouns,
@@ -50,6 +51,7 @@ from glassworld_ai.queue import (
     QueueFullError,
 )
 from glassworld_ai.safety import TextGuard
+from glassworld_ai.telling import Claim, ClaimCheck
 from glassworld_ai.text_judge import TextJudge, Verdict
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.words import (
@@ -718,12 +720,16 @@ class OllamaConversation:
         judge: TextJudge | None = None,
         retries: int = 2,
         quiet: frozenset[str] = frozenset(),
+        claims: ClaimCheck | None = None,
     ) -> None:
         self._client, self._queue, self._template = client, queue, template
         self._quiet = quiet  # A3149: Vocabulary.silent_when_false
         self._settings, self._log, self._guard = settings, log, guard
         # A3137 PR2 (B6 R13): the AI text check after the content guard - None = off.
         self._judge, self._retries = judge, retries
+        # A3258 part 2 (GWTL #55525/#55531): a reply that claims a property the speaker does not
+        # know is asked for again (reply v17+, [settings.told_check]) - None = no check.
+        self._claims = claims if _told_check(template) is not None else None
         self._expressions = expressions
         # Prompt v2 (W1701): every outcome except a gesture carries a sentence.
         self._texts = texts if template.version >= 2 else None
@@ -786,9 +792,18 @@ class OllamaConversation:
             latency_ms += answer.latency_ms
             attempts += answer.attempts
             data = with_words(grounded(request, answer.value), self._texts, locale)
-            judged, spent = await _judged_sentence(self._judge, data, locale, deadline)
+            # A3258 part 2: the cheap check of claims first, then the AI text check - every new
+            # answer through both (GWTL #55531 (4)); one note per new try, no chain of both, and
+            # together at most the new tries of today (#55531 (3)).
+            told = self._told(data, request)
+            if told:
+                self._log_told(request, data, told, turn)
+                judged, spent = "refused", 0
+                again = told_note(self._template, told[0], request, self._texts)
+            else:
+                judged, spent = await _judged_sentence(self._judge, data, locale, deadline)
+                again = _refused_feedback(self._template)
             latency_ms += spent
-            again = _refused_feedback(self._template)
             if judged != "refused":
                 if judged == "failed":
                     data = without_sentence(data)  # A3137: unchecked = not shown (#52263)
@@ -810,6 +825,32 @@ class OllamaConversation:
         latency_ms += spent
         data["player_name"] = kept
         return _response(request, data, "model", self._client.model, latency_ms, attempts)
+
+    def _told(self, data: dict[str, Any], request: ConversationRequest) -> list[Claim]:
+        if self._claims is None or not data.get("reply"):
+            return []
+        return self._claims.told(str(data["reply"]), request)
+
+    def _log_told(
+        self, request: ConversationRequest, data: dict[str, Any], told: list[Claim], turn: int
+    ) -> None:
+        """What the check turned down and why - only in the log, never to the model."""
+        self._log.write(
+            CallRecord(
+                role=f"{ROLE}.told_check",
+                request_id=plain_id(request.request_id),
+                tick=request.tick,
+                prompt_version=f"{ROLE_PROMPT}.v{self._template.version}",
+                model=self._client.model,
+                seed=request.seed,
+                temperature=0.0,
+                attempt=turn + 1,
+                latency_ms=0,
+                outcome="refused",
+                raw_output=str(data["reply"]),
+                detail="told:" + ",".join(f"{c.prop}@{c.thing}" for c in told),
+            )
+        )
 
 
 async def _judged_sentence(
@@ -839,6 +880,44 @@ async def _judged_name(
     except (InvalidOutputError, DeadlineExpiredError, QueueFullError, QueueClosedError, OSError):
         return None, 0
     return (name if verdict.allowed else None), verdict.latency_ms
+
+
+def _told_check(template: PromptTemplate) -> dict[str, Any] | None:
+    """reply v17+ (A3258 part 2): [settings.told_check] - the notes a claimed property is asked
+    for again with; None = no check."""
+    raw: object = template.settings.get("told_check")
+    table = cast(dict[str, Any], raw) if isinstance(raw, dict) else None
+    return table if table and isinstance(table.get("feedback"), str) else None
+
+
+def thing_name(request: ConversationRequest, kind: str, texts: TextCatalog | None) -> str | None:
+    """A thing as the prompt shows it to the speaker: its own label for the kind, else the
+    display name - never an id (an unnamed invention has none)."""
+    locale = plain_id(request.display_locale)
+    for seen in request.speaker.sees_labels or []:
+        if plain_id(seen.type) == kind:
+            return str(getattr(seen.label, locale))
+    doing = request.speaker.doing
+    for step in (doing, doing.planned if doing is not None else None):
+        target = step.target if step is not None else None
+        if target is not None and target.id == kind and step is not None and step.label:
+            return str(getattr(step.label, locale))
+    return texts.thing(locale, kind) if texts is not None else None
+
+
+def told_note(
+    template: PromptTemplate, claim: Claim, request: ConversationRequest, texts: TextCatalog | None
+) -> str | None:
+    """GWTL #55525 (d), #55531 (5): the note names only the thing, by the name the prompt
+    shows - never the property, never the truth; a thing without a name: the note without it."""
+    table = _told_check(template)
+    if table is None:
+        return None
+    name = thing_name(request, claim.thing, texts) if claim.thing is not None else None
+    if name is None:
+        nameless = table.get("feedback_nameless")
+        return str(nameless) if isinstance(nameless, str) and nameless else None
+    return Template(str(table["feedback"])).safe_substitute(thing=f'"{name}"')
 
 
 def _refused_feedback(template: PromptTemplate) -> str | None:
