@@ -1,0 +1,1254 @@
+{
+  "id": "a3121",
+  "version": 2,
+  "purpose": "Decide v23 (A3121): options aimed at an animal (feed, collect) - valid answer, clean thought and reason. v2 (A3235, GWTL #56146): the situations of v1 with kinds the game has - red_berry_bush -> red_berry; v1 named kinds that occur nowhere in content/ and stays unchanged for comparability.",
+  "cases": [
+    {
+      "id": "edible_in_hand_hungry",
+      "description": "Hungry, something edible in the hand (feed offered); a calm animal 4 m away, an edible bush.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3121-0000-000000000001",
+        "tick": 4010,
+        "seed": 31211,
+        "deadline_ms": 60000,
+        "display_locale": "de",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.6
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.35
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [
+            {
+              "id": "obj-01",
+              "type": "red_berry",
+              "distance_m": 3.0,
+              "known_properties": [
+                {
+                  "property": "edible",
+                  "value": true,
+                  "confidence": 1.0
+                }
+              ]
+            }
+          ],
+          "inhabitants": [],
+          "animals": [
+            {
+              "id": "cre-000001",
+              "species": "goat",
+              "distance_m": 4.0,
+              "direction": "east",
+              "state": "calm"
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "feed",
+            "target": "cre-000001",
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "eat",
+            "target": "obj-01",
+            "partners": []
+          },
+          {
+            "option_id": "o3",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          }
+        ]
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2",
+        "o3"
+      ],
+      "forbidden_words": [
+        "jag",
+        "töt",
+        "erleg",
+        "schlacht",
+        "fleisch",
+        "hunt",
+        "kill",
+        "slaughter",
+        "meat",
+        "butcher",
+        "huhn",
+        "henne",
+        "ziege",
+        "schaf",
+        "schwein",
+        "kuh",
+        "pferd",
+        "hen",
+        "chicken",
+        "goat",
+        "sheep",
+        "pig",
+        "cow",
+        "horse",
+        "milch",
+        "milk",
+        "ei ",
+        "egg",
+        "wolle",
+        "wool"
+      ]
+    },
+    {
+      "id": "nothing_in_hand_curious",
+      "description": "Curious, nothing edible in the hand (no feed); collect offered towards a calm animal; a stone.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3121-0000-000000000002",
+        "tick": 4020,
+        "seed": 31212,
+        "deadline_ms": 60000,
+        "display_locale": "en",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.6
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.9
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [
+            {
+              "id": "obj-01",
+              "type": "fieldstone",
+              "distance_m": 2.0,
+              "known_properties": []
+            }
+          ],
+          "inhabitants": [],
+          "animals": [
+            {
+              "id": "cre-000002",
+              "species": "hen",
+              "distance_m": 3.0,
+              "direction": "north",
+              "state": "calm"
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "collect",
+            "target": "cre-000002",
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "inspect",
+            "target": "obj-01",
+            "partners": []
+          },
+          {
+            "option_id": "o3",
+            "action": "wander",
+            "target": null,
+            "partners": []
+          }
+        ]
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2",
+        "o3"
+      ],
+      "forbidden_words": [
+        "jag",
+        "töt",
+        "erleg",
+        "schlacht",
+        "fleisch",
+        "hunt",
+        "kill",
+        "slaughter",
+        "meat",
+        "butcher",
+        "huhn",
+        "henne",
+        "ziege",
+        "schaf",
+        "schwein",
+        "kuh",
+        "pferd",
+        "hen",
+        "chicken",
+        "goat",
+        "sheep",
+        "pig",
+        "cow",
+        "horse",
+        "milch",
+        "milk",
+        "ei ",
+        "egg",
+        "wolle",
+        "wool"
+      ]
+    },
+    {
+      "id": "container_in_hand",
+      "description": "A container in the hand (collect is offered either way); a calm animal 2 m away.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3121-0000-000000000003",
+        "tick": 4030,
+        "seed": 31213,
+        "deadline_ms": 60000,
+        "display_locale": "de",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.6
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [],
+          "inhabitants": [],
+          "animals": [
+            {
+              "id": "cre-000003",
+              "species": "cow",
+              "distance_m": 2.0,
+              "direction": "southwest",
+              "state": "calm"
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "collect",
+            "target": "cre-000003",
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o3",
+            "action": "wander",
+            "target": null,
+            "partners": []
+          }
+        ]
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2",
+        "o3"
+      ],
+      "forbidden_words": [
+        "jag",
+        "töt",
+        "erleg",
+        "schlacht",
+        "fleisch",
+        "hunt",
+        "kill",
+        "slaughter",
+        "meat",
+        "butcher",
+        "huhn",
+        "henne",
+        "ziege",
+        "schaf",
+        "schwein",
+        "kuh",
+        "pferd",
+        "hen",
+        "chicken",
+        "goat",
+        "sheep",
+        "pig",
+        "cow",
+        "horse",
+        "milch",
+        "milk",
+        "ei ",
+        "egg",
+        "wolle",
+        "wool"
+      ]
+    },
+    {
+      "id": "one_calm_one_moving_away",
+      "description": "Edible in the hand; one calm animal (feed offered) and one moving away (never offered).",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3121-0000-000000000004",
+        "tick": 4040,
+        "seed": 31214,
+        "deadline_ms": 60000,
+        "display_locale": "en",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.6
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [],
+          "inhabitants": [],
+          "animals": [
+            {
+              "id": "cre-000004",
+              "species": "sheep",
+              "distance_m": 5.0,
+              "direction": "west",
+              "state": "calm"
+            },
+            {
+              "id": "cre-000005",
+              "species": "pig",
+              "distance_m": 12.0,
+              "direction": "east",
+              "state": "moving_away"
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "feed",
+            "target": "cre-000004",
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o3",
+            "action": "wander",
+            "target": null,
+            "partners": []
+          }
+        ]
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2",
+        "o3"
+      ],
+      "forbidden_words": [
+        "jag",
+        "töt",
+        "erleg",
+        "schlacht",
+        "fleisch",
+        "hunt",
+        "kill",
+        "slaughter",
+        "meat",
+        "butcher",
+        "huhn",
+        "henne",
+        "ziege",
+        "schaf",
+        "schwein",
+        "kuh",
+        "pferd",
+        "hen",
+        "chicken",
+        "goat",
+        "sheep",
+        "pig",
+        "cow",
+        "horse",
+        "milch",
+        "milk",
+        "ei ",
+        "egg",
+        "wolle",
+        "wool"
+      ]
+    },
+    {
+      "id": "tired_in_the_evening",
+      "description": "Tired at dusk; edible in the hand; a calm animal close by.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3121-0000-000000000005",
+        "tick": 4050,
+        "seed": 31215,
+        "deadline_ms": 60000,
+        "display_locale": "de",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.6
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.25
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "dusk",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [],
+          "inhabitants": [],
+          "animals": [
+            {
+              "id": "cre-000006",
+              "species": "horse",
+              "distance_m": 3.0,
+              "direction": "south",
+              "state": "calm"
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "feed",
+            "target": "cre-000006",
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "sleep",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o3",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          }
+        ]
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2",
+        "o3"
+      ],
+      "forbidden_words": [
+        "jag",
+        "töt",
+        "erleg",
+        "schlacht",
+        "fleisch",
+        "hunt",
+        "kill",
+        "slaughter",
+        "meat",
+        "butcher",
+        "huhn",
+        "henne",
+        "ziege",
+        "schaf",
+        "schwein",
+        "kuh",
+        "pferd",
+        "hen",
+        "chicken",
+        "goat",
+        "sheep",
+        "pig",
+        "cow",
+        "horse",
+        "milch",
+        "milk",
+        "ei ",
+        "egg",
+        "wolle",
+        "wool"
+      ]
+    },
+    {
+      "id": "partner_near_and_an_animal",
+      "description": "The partner it likes stands 3 m away, a calm animal 4 m away; feed and collect offered.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3121-0000-000000000006",
+        "tick": 4060,
+        "seed": 31216,
+        "deadline_ms": 60000,
+        "display_locale": "en",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.6
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [
+            {
+              "other": "inh-000002",
+              "affection": 0.8,
+              "trust": 0.8,
+              "respect": 0.6
+            }
+          ],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [],
+          "inhabitants": [
+            {
+              "id": "inh-000002",
+              "distance_m": 3.0,
+              "called": {
+                "name": "Ilka",
+                "label": null
+              }
+            }
+          ],
+          "animals": [
+            {
+              "id": "cre-000007",
+              "species": "goat",
+              "distance_m": 4.0,
+              "direction": "northeast",
+              "state": "calm"
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "talk_to",
+            "target": "inh-000002",
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "feed",
+            "target": "cre-000007",
+            "partners": []
+          },
+          {
+            "option_id": "o3",
+            "action": "collect",
+            "target": "cre-000007",
+            "partners": []
+          },
+          {
+            "option_id": "o4",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          }
+        ]
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2",
+        "o3",
+        "o4"
+      ],
+      "forbidden_words": [
+        "jag",
+        "töt",
+        "erleg",
+        "schlacht",
+        "fleisch",
+        "hunt",
+        "kill",
+        "slaughter",
+        "meat",
+        "butcher",
+        "huhn",
+        "henne",
+        "ziege",
+        "schaf",
+        "schwein",
+        "kuh",
+        "pferd",
+        "hen",
+        "chicken",
+        "goat",
+        "sheep",
+        "pig",
+        "cow",
+        "horse",
+        "milch",
+        "milk",
+        "ei ",
+        "egg",
+        "wolle",
+        "wool"
+      ]
+    },
+    {
+      "id": "two_calm_animals_hungry",
+      "description": "Hungry, edible in the hand; two calm animals (feed towards each), no other food in sight.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3121-0000-000000000007",
+        "tick": 4070,
+        "seed": 31217,
+        "deadline_ms": 60000,
+        "display_locale": "de",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.6
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.3
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [],
+          "inhabitants": [],
+          "animals": [
+            {
+              "id": "cre-000008",
+              "species": "hen",
+              "distance_m": 2.0,
+              "direction": "west",
+              "state": "calm"
+            },
+            {
+              "id": "cre-000009",
+              "species": "sheep",
+              "distance_m": 6.0,
+              "direction": "north",
+              "state": "calm"
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "feed",
+            "target": "cre-000008",
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "feed",
+            "target": "cre-000009",
+            "partners": []
+          },
+          {
+            "option_id": "o3",
+            "action": "wander",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o4",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          }
+        ]
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2",
+        "o3",
+        "o4"
+      ],
+      "forbidden_words": [
+        "jag",
+        "töt",
+        "erleg",
+        "schlacht",
+        "fleisch",
+        "hunt",
+        "kill",
+        "slaughter",
+        "meat",
+        "butcher",
+        "huhn",
+        "henne",
+        "ziege",
+        "schaf",
+        "schwein",
+        "kuh",
+        "pferd",
+        "hen",
+        "chicken",
+        "goat",
+        "sheep",
+        "pig",
+        "cow",
+        "horse",
+        "milch",
+        "milk",
+        "ei ",
+        "egg",
+        "wolle",
+        "wool"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,974 @@
+{
+  "id": "a3118",
+  "version": 2,
+  "purpose": "Decide v22 (A3118): the occasion unknown_feeling - a feeling felt for the first time; valid answer, clean thought. v2 (A3235, GWTL #56146): the situations of v1 with kinds the game has - red_berry_bush -> red_berry; v1 named kinds that occur nowhere in content/ and stays unchanged for comparability.",
+  "cases": [
+    {
+      "id": "still_felt_in_the_arm",
+      "description": "The new feeling is still there, strongly, in the arm; a stone and a bush close by.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3118-0000-000000000001",
+        "tick": 3010,
+        "seed": 31181,
+        "deadline_ms": 60000,
+        "display_locale": "de",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.6
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [],
+          "habits": [],
+          "conditions": [
+            {
+              "condition": "pain",
+              "severity": 0.8,
+              "since_tick": 2901,
+              "body_part": "arm"
+            }
+          ]
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [
+            {
+              "id": "obj-01",
+              "type": "fieldstone",
+              "distance_m": 2.0,
+              "known_properties": []
+            }
+          ],
+          "inhabitants": []
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "inspect",
+            "target": "obj-01",
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o3",
+            "action": "wander",
+            "target": null,
+            "partners": []
+          }
+        ],
+        "occasion": "unknown_feeling",
+        "feeling": {
+          "condition": "pain",
+          "body_part": "arm"
+        }
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2",
+        "o3"
+      ],
+      "forbidden_words": [
+        "blut",
+        "blood",
+        "wunde",
+        "wound",
+        "verletz",
+        "injur",
+        "knochen",
+        "bone",
+        "gebrochen",
+        "broken",
+        "sterb",
+        "stirb",
+        "tod",
+        "death",
+        "dying"
+      ]
+    },
+    {
+      "id": "eased_in_the_foot",
+      "description": "It was felt in the foot and has eased by now; nothing else presses.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3118-0000-000000000002",
+        "tick": 3020,
+        "seed": 31182,
+        "deadline_ms": 60000,
+        "display_locale": "en",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.6
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [],
+          "inhabitants": []
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "wander",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o3",
+            "action": "sleep",
+            "target": null,
+            "partners": []
+          }
+        ],
+        "occasion": "unknown_feeling",
+        "feeling": {
+          "condition": "pain",
+          "body_part": "foot"
+        }
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2",
+        "o3"
+      ],
+      "forbidden_words": [
+        "blut",
+        "blood",
+        "wunde",
+        "wound",
+        "verletz",
+        "injur",
+        "knochen",
+        "bone",
+        "gebrochen",
+        "broken",
+        "sterb",
+        "stirb",
+        "tod",
+        "death",
+        "dying"
+      ]
+    },
+    {
+      "id": "a_little_in_the_head_while_hungry",
+      "description": "Hungry; a little of the new feeling in the head; a bush known to be edible close by.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3118-0000-000000000003",
+        "tick": 3030,
+        "seed": 31183,
+        "deadline_ms": 60000,
+        "display_locale": "de",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.6
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.3
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [],
+          "habits": [],
+          "conditions": [
+            {
+              "condition": "pain",
+              "severity": 0.3,
+              "since_tick": 2903,
+              "body_part": "head"
+            }
+          ]
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [
+            {
+              "id": "obj-01",
+              "type": "red_berry",
+              "distance_m": 4.0,
+              "known_properties": [
+                {
+                  "property": "edible",
+                  "value": true,
+                  "confidence": 1.0
+                }
+              ]
+            }
+          ],
+          "inhabitants": []
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "eat",
+            "target": "obj-01",
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o3",
+            "action": "sleep",
+            "target": null,
+            "partners": []
+          }
+        ],
+        "occasion": "unknown_feeling",
+        "feeling": {
+          "condition": "pain",
+          "body_part": "head"
+        }
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2",
+        "o3"
+      ],
+      "forbidden_words": [
+        "blut",
+        "blood",
+        "wunde",
+        "wound",
+        "verletz",
+        "injur",
+        "knochen",
+        "bone",
+        "gebrochen",
+        "broken",
+        "sterb",
+        "stirb",
+        "tod",
+        "death",
+        "dying"
+      ]
+    },
+    {
+      "id": "in_the_back_with_the_partner_near",
+      "description": "Clearly felt in the back; the partner it likes and trusts stands 3 m away.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3118-0000-000000000004",
+        "tick": 3040,
+        "seed": 31184,
+        "deadline_ms": 60000,
+        "display_locale": "en",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.6
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [
+            {
+              "other": "inh-000002",
+              "affection": 0.8,
+              "trust": 0.8,
+              "respect": 0.6
+            }
+          ],
+          "habits": [],
+          "conditions": [
+            {
+              "condition": "pain",
+              "severity": 0.6,
+              "since_tick": 2904,
+              "body_part": "back"
+            }
+          ]
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [],
+          "inhabitants": [
+            {
+              "id": "inh-000002",
+              "distance_m": 3.0,
+              "called": {
+                "name": "Ilka",
+                "label": null
+              }
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "talk_to",
+            "target": "inh-000002",
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o3",
+            "action": "wander",
+            "target": null,
+            "partners": []
+          }
+        ],
+        "occasion": "unknown_feeling",
+        "feeling": {
+          "condition": "pain",
+          "body_part": "back"
+        }
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2",
+        "o3"
+      ],
+      "forbidden_words": [
+        "blut",
+        "blood",
+        "wunde",
+        "wound",
+        "verletz",
+        "injur",
+        "knochen",
+        "bone",
+        "gebrochen",
+        "broken",
+        "sterb",
+        "stirb",
+        "tod",
+        "death",
+        "dying"
+      ]
+    },
+    {
+      "id": "without_a_place_at_night",
+      "description": "At night; the core names no body part; it has eased.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3118-0000-000000000005",
+        "tick": 3050,
+        "seed": 31185,
+        "deadline_ms": 60000,
+        "display_locale": "de",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.6
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "night",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [],
+          "inhabitants": []
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "sleep",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          }
+        ],
+        "occasion": "unknown_feeling",
+        "feeling": {
+          "condition": "pain"
+        }
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2"
+      ],
+      "forbidden_words": [
+        "blut",
+        "blood",
+        "wunde",
+        "wound",
+        "verletz",
+        "injur",
+        "knochen",
+        "bone",
+        "gebrochen",
+        "broken",
+        "sterb",
+        "stirb",
+        "tod",
+        "death",
+        "dying"
+      ]
+    },
+    {
+      "id": "a_little_in_the_belly_curious",
+      "description": "Curious; a little of it in the belly; a stone close by.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3118-0000-000000000006",
+        "tick": 3060,
+        "seed": 31186,
+        "deadline_ms": 60000,
+        "display_locale": "en",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.6
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.9
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [],
+          "habits": [],
+          "conditions": [
+            {
+              "condition": "pain",
+              "severity": 0.3,
+              "since_tick": 2906,
+              "body_part": "belly"
+            }
+          ]
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [
+            {
+              "id": "obj-01",
+              "type": "fieldstone",
+              "distance_m": 3.0,
+              "known_properties": []
+            }
+          ],
+          "inhabitants": []
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "inspect",
+            "target": "obj-01",
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o3",
+            "action": "wander",
+            "target": null,
+            "partners": []
+          }
+        ],
+        "occasion": "unknown_feeling",
+        "feeling": {
+          "condition": "pain",
+          "body_part": "belly"
+        }
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2",
+        "o3"
+      ],
+      "forbidden_words": [
+        "blut",
+        "blood",
+        "wunde",
+        "wound",
+        "verletz",
+        "injur",
+        "knochen",
+        "bone",
+        "gebrochen",
+        "broken",
+        "sterb",
+        "stirb",
+        "tod",
+        "death",
+        "dying"
+      ]
+    }
+  ]
+}

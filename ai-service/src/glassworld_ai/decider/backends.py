@@ -149,6 +149,12 @@ class OllamaDecider:
         self._shown = ThoughtMemory()
         self._typical = TypicalDuration()
 
+    def forget_shown(self) -> None:
+        """A3235 (GWTL #56146): a test set starts every case and run with nothing shown before -
+        its cases are different inhabitants at the same tick under one id, and the repeat rule
+        dropped 27 of 30 thoughts of L11769 across cases. The game never calls it."""
+        self._shown = ThoughtMemory()
+
     def _b9_fields(self, request: DecisionRequest, choice: ModelChoice) -> ModelChoice:
         """Prompt v5 (B9 R6/R11): a name only with name_person (one readable word), gossip only
         with gossip and only about someone in the request and a known property. The core checks
