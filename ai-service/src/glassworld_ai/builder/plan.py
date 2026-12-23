@@ -142,6 +142,7 @@ def parse_plan(raw: str, schema: dict[str, Any], payload: Any, tolerance: float)
         data: Any = json.loads(raw)
     except json.JSONDecodeError as error:
         raise InvalidOutputError(f"not JSON: {error.msg}") from error
+    _turn_back(data)
     errors = sorted(Draft202012Validator(schema).iter_errors(data), key=lambda e: list(e.path))
     if errors:
         first = errors[0]
@@ -157,29 +158,189 @@ def parse_plan(raw: str, schema: dict[str, Any], payload: Any, tolerance: float)
     return plan
 
 
+# sin(0..90 degrees) in millionths - the core's table (PlanGeometry.SinTable),
+# so both sides reach exactly alike.
+_SIN = (
+    0,
+    17452,
+    34899,
+    52336,
+    69756,
+    87156,
+    104528,
+    121869,
+    139173,
+    156434,
+    173648,
+    190809,
+    207912,
+    224951,
+    241922,
+    258819,
+    275637,
+    292372,
+    309017,
+    325568,
+    342020,
+    358368,
+    374607,
+    390731,
+    406737,
+    422618,
+    438371,
+    453990,
+    469472,
+    484810,
+    500000,
+    515038,
+    529919,
+    544639,
+    559193,
+    573576,
+    587785,
+    601815,
+    615661,
+    629320,
+    642788,
+    656059,
+    669131,
+    681998,
+    694658,
+    707107,
+    719340,
+    731354,
+    743145,
+    754710,
+    766044,
+    777146,
+    788011,
+    798636,
+    809017,
+    819152,
+    829038,
+    838671,
+    848048,
+    857167,
+    866025,
+    874620,
+    882948,
+    891007,
+    898794,
+    906308,
+    913545,
+    920505,
+    927184,
+    933580,
+    939693,
+    945519,
+    951057,
+    956305,
+    961262,
+    965926,
+    970296,
+    974370,
+    978148,
+    981627,
+    984808,
+    987688,
+    990268,
+    992546,
+    994522,
+    996195,
+    997564,
+    998630,
+    999391,
+    999848,
+    1000000,
+)
+_MICRO = 1_000_000
+_ROUND_SHAPES = ("cylinder", "cone", "ring")
+
+
+def _away(value: float) -> int:
+    """Math.Round(value, MidpointRounding.AwayFromZero) of the core."""
+    return math.floor(abs(value) + 0.5) * (1 if value >= 0 else -1)
+
+
+def _sin(degrees: int) -> int:
+    if degrees <= 90:
+        return _SIN[degrees]
+    if degrees <= 180:
+        return _SIN[180 - degrees]
+    if degrees <= 270:
+        return -_SIN[degrees - 180]
+    return -_SIN[360 - degrees]
+
+
+def reach_mm(part: dict[str, Any]) -> tuple[tuple[int, int, int], tuple[int, int, int]]:
+    """A3267: a part's centre and how far it reaches from it in x, y and z, in whole millimetres -
+    the core's PlanGeometry.Part.Of: half sizes rounded down, the turn about y in whole degrees from
+    the table, a turned box reaching |cos|*x/2 + |sin|*z/2, round shapes the larger of x and z as
+    radius."""
+    pos, size = part["position_m"], part["size_m"]
+    hx, hy, hz = (max(1, _away(float(size[a]) * 1000) // 2) for a in "xyz")
+    degrees = _away(float(part["rotation_y_deg"])) % 360
+    sin, cos = abs(_sin(degrees)), abs(_sin((degrees + 90) % 360))
+    if part.get("shape") in _ROUND_SHAPES:
+        reach_x = reach_z = max(hx, hz)
+    else:
+        reach_x = (cos * hx + sin * hz + _MICRO - 1) // _MICRO
+        reach_z = (sin * hx + cos * hz + _MICRO - 1) // _MICRO
+    centre = (
+        _away(float(pos["x"]) * 1000),
+        _away(float(pos["y"]) * 1000),
+        _away(float(pos["z"]) * 1000),
+    )
+    return centre, (reach_x, hy, reach_z)
+
+
+def _turn_back(data: Any) -> None:
+    """A3267 (c): a turn beyond +-180 degrees is the same turn within it (270 = -90); turned back
+    before the check, so the plan the core gets keeps the contract's range."""
+    if not isinstance(data, dict):
+        return
+    for part in data.get("parts") or []:
+        turn = part.get("rotation_y_deg") if isinstance(part, dict) else None
+        if (
+            isinstance(turn, (int, float))
+            and not isinstance(turn, bool)
+            and not -180 <= turn <= 180
+        ):
+            part["rotation_y_deg"] = ((turn + 180) % 360) - 180
+
+
+def _metres(mm: int) -> str:
+    return f"{mm / 1000:g}"
+
+
 def _check_extent(
     parts: list[dict[str, Any]], box: tuple[float, float, float], tolerance: float
 ) -> None:
-    """The same rule as the core's BuildPlanCheck (review GW1 #70): the box around all parts,
-    a part turned about y reaching half its horizontal diagonal, within size x tolerance."""
-    lo = [float("inf")] * 3
-    hi = [float("-inf")] * 3
-    for part in parts:
-        pos, size = part["position_m"], part["size_m"]
-        if float(part["rotation_y_deg"]) % 180 == 0:
-            reach_x, reach_z = size["x"] / 2, size["z"] / 2
-        else:
-            reach_x = reach_z = math.hypot(size["x"], size["z"]) / 2
-        for axis, (centre, reach) in enumerate(
-            [(pos["x"], reach_x), (pos["y"], size["y"] / 2), (pos["z"], reach_z)]
-        ):
-            lo[axis] = min(lo[axis], centre - reach)
-            hi[axis] = max(hi[axis], centre + reach)
+    """The same rule as the core's BuildPlanCheck (review GW1 #70, A3267): the box around all parts,
+    each reaching exactly as far as reach_mm says, within size x tolerance. A refusal names, on each
+    side, the part that reaches out farthest in that axis - facts only, never what to change."""
+    if not parts:
+        return
+    reaches = [reach_mm(part) for part in parts]
     for axis, name in enumerate("xyz"):
-        if hi[axis] - lo[axis] > box[axis] * tolerance:
+        low = min(range(len(parts)), key=lambda i: reaches[i][0][axis] - reaches[i][1][axis])
+        high = max(range(len(parts)), key=lambda i: reaches[i][0][axis] + reaches[i][1][axis])
+        lo = reaches[low][0][axis] - reaches[low][1][axis]
+        hi = reaches[high][0][axis] + reaches[high][1][axis]
+        if hi - lo > box[axis] * tolerance * 1000:
+            told = []
+            for index in dict.fromkeys((low, high)):
+                (centre, reach), shape = reaches[index], parts[index].get("shape", "?")
+                mid, half = centre[axis], reach[axis]
+                told.append(
+                    f"part {index + 1} ({shape}) is {_metres(2 * half)} m long in {name} "
+                    f"with its centre at {name} {_metres(mid)}: "
+                    f"it reaches from {_metres(mid - half)} to {_metres(mid + half)}"
+                )
             raise InvalidOutputError(
                 f"the parts reach {name} beyond the invention's size: together they span "
-                f"{hi[axis] - lo[axis]:.2f} m in {name}, the room is {box[axis]:g} m"
+                f"{(hi - lo) / 1000:.2f} m in {name}, the room is {box[axis]:g} m; "
+                + "; ".join(told)
             )
 
 

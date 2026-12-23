@@ -22,6 +22,7 @@ from glassworld_ai.builder.plan import (
     parse_plan,
     plan_schema,
     plan_values,
+    reach_mm,
 )
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.config import Settings
@@ -198,8 +199,8 @@ def test_build_plan_job_over_jobs_with_the_mock_backend(settings: Settings) -> N
 
 
 def test_the_extent_rule_matches_the_core_including_rotation() -> None:
-    """Review GW1 #70: box around all parts within size x tolerance; a turned part reaches half
-    its horizontal diagonal (as BuildPlanCheck)."""
+    """Review GW1 #70, A3267: box around all parts within size x tolerance; a square part turned
+    45 degrees reaches half its diagonal, as drawn (as BuildPlanCheck)."""
     schema = plan_schema(PAYLOAD)
     wide = {"x": 0.26, "y": 0.05, "z": 0.26}
 
@@ -213,6 +214,81 @@ def test_the_extent_rule_matches_the_core_including_rotation() -> None:
     turned = [at(-0.05, 1, 45), at(0.05, 2, 45)]  # half diagonal 0.18 each side: 0.47 > 0.375
     with pytest.raises(InvalidOutputError, match="beyond"):
         parse_plan(json.dumps({"parts": turned}), schema, PAYLOAD, TOLERANCE)
+
+
+VECTORS = json.loads((REPO / "contracts/testvectors/plan-extent.json").read_text("utf-8"))[
+    "vectors"
+]
+
+
+@pytest.mark.parametrize("vector", VECTORS, ids=[v["description"][:40] for v in VECTORS])
+def test_the_reach_matches_the_contracts_test_vectors(vector: dict[str, Any]) -> None:
+    """A3267 (GWTL #55667): the same spans as the core's PlanGeometry.ReachMm, to the millimetre."""
+    reaches = [reach_mm(part) for part in vector["parts"]]
+    for axis, name in enumerate("xyz"):
+        low = min(centre[axis] - reach[axis] for centre, reach in reaches)
+        high = max(centre[axis] + reach[axis] for centre, reach in reaches)
+        assert high - low == vector["span_mm"][name], name
+
+
+def _plank(x: float, step: int, turn: float) -> dict[str, Any]:
+    return _part(
+        shape="box",
+        size_m={"x": 0.26, "y": 0.02, "z": 0.02},
+        position_m={"x": x, "y": 0.01, "z": 0},
+        rotation_y_deg=turn,
+        step=step,
+    )
+
+
+def test_a_long_part_turned_across_fits_as_drawn() -> None:
+    """A3267: edge planks long in x at the edges reach out (L12085, warm hut); turned across they
+    fit - before, a turned part got half its diagonal both ways and the repair was refused too."""
+    schema = plan_schema(PAYLOAD)
+    along = [_plank(-0.11, 1, 0), _plank(0.11, 2, 0)]  # x from -0.24 to 0.24 > 0.25 x 1.5
+    with pytest.raises(InvalidOutputError, match="beyond"):
+        parse_plan(json.dumps({"parts": along}), schema, PAYLOAD, TOLERANCE)
+    across = [_plank(-0.11, 1, 90), _plank(0.11, 2, 90)]  # x 0.24, z 0.26
+    parse_plan(json.dumps({"parts": across}), schema, PAYLOAD, TOLERANCE)
+
+
+def test_a_refusal_names_the_part_that_reaches_out_on_each_side() -> None:
+    """A3267 (b): facts, no solution - on each side the part reaching out farthest in that axis."""
+    schema = plan_schema(PAYLOAD)
+    parts = [
+        _part(
+            shape="box",
+            size_m={"x": 0.26, "y": 0.1, "z": 0.2},
+            position_m={"x": -0.07, "y": 0.05, "z": 0},
+        ),
+        _part(
+            shape="box",
+            step=2,
+            size_m={"x": 0.1, "y": 0.1, "z": 0.1},
+            position_m={"x": 0.2, "y": 0.05, "z": 0},
+        ),
+    ]
+    with pytest.raises(InvalidOutputError) as error:
+        parse_plan(json.dumps({"parts": parts}), schema, PAYLOAD, TOLERANCE)
+    text = str(error.value)
+    assert "together they span 0.45 m in x" in text
+    assert (
+        "part 1 (box) is 0.26 m long in x with its centre at x -0.07: it reaches from -0.2 to 0.06"
+        in text
+    )
+    assert (
+        "part 2 (box) is 0.1 m long in x with its centre at x 0.2: it reaches from 0.15 to 0.25"
+        in text
+    )
+    assert "turn" not in text and "rotat" not in text
+
+
+def test_a_turn_beyond_180_degrees_is_turned_back_before_the_check() -> None:
+    """A3267 (c): 270 degrees is -90 (L12085: 4 refusals for that); the plan keeps the range."""
+    schema = plan_schema(PAYLOAD)
+    parts = [_part(rotation_y_deg=270), _part(step=2, rotation_y_deg=-200)]
+    plan = parse_plan(json.dumps({"parts": parts}), schema, PAYLOAD, TOLERANCE)
+    assert [p["rotation_y_deg"] for p in plan["parts"]] == [-90, 160]
 
 
 def test_more_steps_than_parts_fails_at_once(settings: Settings) -> None:
