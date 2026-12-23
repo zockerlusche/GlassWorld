@@ -36,6 +36,7 @@ public sealed class OptionTargetsTests
             told.UnionWith(request.Perception.Inhabitants.Select(i => i.Id).OfType<string>());
             told.UnionWith(request.Perception.RememberedInhabitants?.Select(i => i.Id).OfType<string>() ?? []);
             told.UnionWith(request.Perception.Animals?.Select(a => a.Id).OfType<string>() ?? []);
+            told.UnionWith(request.Inhabitant.Family?.Select(t => t.Other).OfType<string>() ?? []); // a missed child out of sight
             foreach (var option in request.Options)
             {
                 foreach (var id in new[] { option.Target }.Concat(option.Partners))

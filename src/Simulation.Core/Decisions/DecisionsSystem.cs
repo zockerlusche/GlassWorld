@@ -2003,8 +2003,8 @@ public sealed partial class DecisionsSystem : IWorldSystem
     public long UndescribedOptions { get; private set; }
 
     /// <summary>
-    /// A3276: whether a request can describe a target - none, a thing in sight, an inhabitant in sight or one it remembers out of
-    /// sight (when the request tells remembered ones), an animal (the animals in sight are told with the option's ones first).
+    /// A3276: whether a request can describe a target - none, a thing in sight, an inhabitant in sight, one it remembers out of
+    /// sight (when the request tells remembered ones) or one of its family (the family ties name them), an animal (the animals in sight are told with the option's ones first).
     /// </summary>
     private bool Describable(Inhabitant asker, string? targetId, List<WorldObject> things, List<Inhabitant> others)
     {
@@ -2015,7 +2015,9 @@ public sealed partial class DecisionsSystem : IWorldSystem
 
         if (_inhabitants.TryGet(targetId, out _))
         {
-            return others.Exists(o => o.Id == targetId) || (Perception is not null && asker.LastSeen.ContainsKey(targetId));
+            // In sight, remembered out of sight, or named in its family ties (a missed child it has not seen since the world began).
+            return others.Exists(o => o.Id == targetId) || (Perception is not null && asker.LastSeen.ContainsKey(targetId))
+                || FamilyFor(asker.Id)?.Exists(t => t.Other == targetId) == true;
         }
 
         // A thing is told while in sight (what it holds or carries is in sight with it); an animal or another kind of target (a
