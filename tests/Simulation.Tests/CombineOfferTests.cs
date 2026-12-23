@@ -89,7 +89,7 @@ public sealed class CombineOfferTests
 
         // Forgotten (data: repetition.fruitless.forget_hours), a tried kind is untried again.
         Assert.False(TriedInVain.Remembers(asker, Combine, TriedInVain.KindsOf(["dry_wood", "apple"]), tick + 100));
-        Assert.True(Enumerable.Range(1, 20).Any(seed => KindsOf(host, host.Decisions.PairsFor(Combine, asker, subject, seed, tick + 100), ordered: false)[0] != "blue_berry"));
+        Assert.Contains(Enumerable.Range(1, 20), seed => KindsOf(host, host.Decisions.PairsFor(Combine, asker, subject, seed, tick + 100), ordered: false)[0] != "blue_berry");
     }
 
     [Fact]
