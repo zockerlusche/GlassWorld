@@ -407,6 +407,12 @@ class UtilityWeights(BaseModel):
         ge=0.0,
         le=1.0,
     )
+    sleep_place_half_m: float | None = Field(
+        None,
+        description="A3231 (GWTL #56159): distance (m) at which a place to sleep counts half - factor 1 / (1 + distance / this), never cut off, for the sleep_place lines only (the routine's walk, the choice WHERE, the decider's order). Omitted = the general distance factor (distance_falloff).",
+        gt=0.0,
+        le=1000.0,
+    )
     learning_step: float = Field(
         ...,
         description='Confidence added per experience (frame for learning; B4a extends it).',

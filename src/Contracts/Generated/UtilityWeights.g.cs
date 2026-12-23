@@ -414,6 +414,13 @@ namespace GlassWorld.Contracts
         public double DistanceFalloff { get; set; } = default!;
 
         /// <summary>
+        /// A3231 (GWTL #56159): distance (m) at which a place to sleep counts half - factor 1 / (1 + distance / this), never cut off, for the sleep_place lines only (the routine's walk, the choice WHERE, the decider's order). Omitted = the general distance factor (distance_falloff).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("sleep_place_half_m")]
+        public double? SleepPlaceHalfM { get; set; } = default!;
+
+        /// <summary>
         /// Confidence added per experience (frame for learning; B4a extends it).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("learning_step")]
