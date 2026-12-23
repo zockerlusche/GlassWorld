@@ -1042,8 +1042,14 @@ public sealed partial class InventionSystem
                 // taught the builder so, and the building ends with this reason instead of waiting for days.
                 _builds[task.TypeId] = task with
                 {
-                    GaveUp = true, PendingObjectId = null, PendingType = null, HelperPendingObjectId = null, HelperPendingType = null,
-                    WaitingSinceTick = null, NeedsHelp = false, LookedTicks = 0,
+                    GaveUp = true,
+                    PendingObjectId = null,
+                    PendingType = null,
+                    HelperPendingObjectId = null,
+                    HelperPendingType = null,
+                    WaitingSinceTick = null,
+                    NeedsHelp = false,
+                    LookedTicks = 0,
                 };
                 _inhabitants.Report(new WorldEvent(BuildFailed, e.Tick, task.InhabitantId, null, task.TypeId) { Detail = NotTaken });
                 return;
