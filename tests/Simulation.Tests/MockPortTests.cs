@@ -82,11 +82,7 @@ public sealed class MockPortTests
     public void ABrokenRequestFailsWithTheNameOfWhatIsMissingEvenWithoutTheCheck(string missing)
     {
         var node = JsonNode.Parse(File.ReadAllText(Path.Combine(Examples, "valid", "decision-request.hungry-berries.json")))!.AsObject();
-        if (node.ContainsKey(missing))
-        {
-            node.Remove(missing);
-        }
-        else
+        if (!node.Remove(missing))
         {
             node["options"]!.AsArray()[0]!.AsObject().Remove(missing);
         }
