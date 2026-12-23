@@ -71,6 +71,16 @@ def display_name(texts: TextCatalog | None, locale: str, identifier: str) -> str
     return texts.texts.get(locale, {}).get(f"vocab.object.{base}") or None
 
 
+def in_sentence(name: str, locale: str) -> str:
+    """A3235 (v31/v32, GWTL #56214): a display name as it stands inside a sentence - English all
+    in lower case ('the red berry'), German the words before the noun ('die rote Beere'); the
+    data writes 'Red berry' and 'Rote Beere' as headings. One-word German names stay."""
+    words = name.split()
+    if locale == "en":
+        return " ".join(w.lower() for w in words)
+    return " ".join([*(w.lower() for w in words[:-1]), *words[-1:]])
+
+
 def thing_names(texts: TextCatalog | None) -> dict[str, str]:
     """A3215: every kind of thing's English display name ('scentleaf'), first letter small as
     the ids read before; an invention or a kind without a name is not in it."""

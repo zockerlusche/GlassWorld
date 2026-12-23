@@ -57,6 +57,8 @@ NOTE = (
     "{swaps}; v{old} named kinds that occur nowhere in content/ and stays unchanged for "
     "comparability."
 )
+# GWTL #56214: the B9 acceptance runs on v2 from A3235 on; v1 stays for comparisons.
+ACCEPTANCE = " B9 acceptance set since A3235 (GWTL #56214); v{old} stays only for comparisons."
 
 
 def swap(value: object, used: set[str]) -> object:
@@ -82,6 +84,8 @@ def build(old: Path) -> tuple[str, list[str]]:
     new["purpose"] = str(data["purpose"]) + NOTE.format(
         version=version, old=data["version"], swaps=swaps
     )
+    if old.parent.name == "b9":
+        new["purpose"] += ACCEPTANCE.format(old=data["version"])
     new["cases"] = cases
     return json.dumps(new, ensure_ascii=False, indent=2) + "\n", sorted(used)
 

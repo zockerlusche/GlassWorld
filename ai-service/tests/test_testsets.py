@@ -4,6 +4,8 @@ import asyncio
 import time
 from pathlib import Path
 
+import pytest
+
 from glassworld_ai.decider.backends import DecisionError, MockDecider
 from glassworld_ai.testsets import DEFAULT_CASES, load_testset, run_cases, summarize, write_report
 from glassworld_contracts import DecisionRequest, DecisionResponse
@@ -72,16 +74,20 @@ B9 = Path(__file__).resolve().parents[1] / "testsets" / "b9"
 REPO = Path(__file__).resolve().parents[2]
 
 
-def test_b9_sets_are_big_enough_and_valid_by_contract() -> None:
+@pytest.mark.parametrize("version", [1, 2])  # v2 = acceptance (A3235, GWTL #56214), v1 to compare
+def test_b9_sets_are_big_enough_and_valid_by_contract(version: int) -> None:
     from glassworld_ai.validation import ContractValidator
 
     validator = ContractValidator(REPO / "contracts" / "schemas")
-    a14, a15 = load_testset(B9 / "a14.v1.json"), load_testset(B9 / "a15.v1.json")
+    a14 = load_testset(B9 / f"a14.v{version}.json")
+    a15 = load_testset(B9 / f"a15.v{version}.json")
     assert len(a14.cases) >= 25 and len(a15.cases) >= 30  # Bogen 34 A14/A15
     for case in [*a14.cases, *a15.cases]:
         schema = "decision-request" if case.kind == "decision" else "conversation-request"
         assert validator.errors(schema, case.request) == [], case.id
     assert {c.kind for c in a15.cases} == {"decision", "conversation"}
+    if version == 2:
+        assert "B9 acceptance set" in a14.purpose and "B9 acceptance set" in a15.purpose
 
 
 def test_forbidden_words_match_only_at_a_word_start() -> None:
