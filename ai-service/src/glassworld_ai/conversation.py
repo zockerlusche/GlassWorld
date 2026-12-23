@@ -784,16 +784,17 @@ class OllamaConversation:
             sorted(self._actions) if tips else None,
             player_name=naming,
         )
-        rendered = self._template.render(
-            values(
-                request,
-                self._template,
-                self._expressions,
-                self._texts,
-                (self._properties, self._actions),
-                self._quiet,
-            )
+        base = values(
+            request,
+            self._template,
+            self._expressions,
+            self._texts,
+            (self._properties, self._actions),
+            self._quiet,
         )
+        rendered = self._template.render(base)
+        refusal = _refusal(self._template)  # v19 (A3275): None = refusals as before
+        decided: object = None
         locale = plain_id(request.display_locale)
         latency_ms, attempts = 0, 0
         if self._judge is not None:
@@ -834,7 +835,26 @@ class OllamaConversation:
             # together at most the new tries of today (#55531 (3)).
             told = self._told(data, request)
             note = grounding_note(self._template, unknown) if unknown else None
-            if note is not None:
+            outcome = answer.value.get("outcome")
+            if turn == 0:
+                decided = outcome  # v19: what it decided first - the last try keeps it
+            refusing = refusal is not None and outcome in REFUSING
+            # v19 (A3275, GWTL #56427): a refusal the content guard blocked was left out at once (B2644)
+            # - now asked for again; one repeating a youth protection word of the voice's text too.
+            blocked = refusing and answer.value.get("left_out") is True
+            repeated = (
+                self._guard.repeated(request.player_text, str(said)) if refusing and said else []
+            )
+            if refusal is not None and blocked:
+                self._log_refusal(request, "", "blocked", turn)
+                judged, spent, why = "refused", 0, "blocked"
+                again = refusal.get("blocked_feedback")
+            elif refusal is not None and repeated:
+                self._log_refusal(request, str(said), "repeated:" + ",".join(repeated[:3]), turn)
+                judged, spent, why = "refused", 0, "repeated"
+                words = ", ".join(f'"{w}"' for w in repeated[:3])
+                again = Template(str(refusal.get("topic_feedback", ""))).safe_substitute(words=words)
+            elif note is not None:
                 # A3263 (GWTL #55678): a sentence with a noun it cannot know is asked for again
                 # (v18) instead of left out at once - the note names only its own word; in the
                 # same budget as told and the AI text check
@@ -868,7 +888,13 @@ class OllamaConversation:
                 self._log_no_time(request, str(said or ""), why, left, needs, turn)
                 data = without_sentence(data)
                 break
-            ask = replace(rendered, user=rendered.user + "\n\n" + again)
+            last = refusal.get(f"last_{decided}") if refusal is not None else None
+            if turn + 1 == self._retries and decided in REFUSING and isinstance(last, str) and last:
+                # v19 (GWTL #56427 (3)): the LAST try of a refusal or not-understood answer gets no
+                # voice text - only its own decision; what is not there cannot be repeated.
+                ask = self._template.render({**base, "player_text": last})
+            else:
+                ask = replace(rendered, user=rendered.user + "\n\n" + again)
         data["voice"] = (
             checked_voice(request, data, seen, self._guard, voice_sent(self._template), self._texts)
             if self._voice
@@ -910,6 +936,28 @@ class OllamaConversation:
                 outcome="refused",
                 raw_output=str(data["reply"]),
                 detail="told:" + ",".join(f"{c.prop}@{c.thing}" for c in told),
+            )
+        )
+
+    def _log_refusal(
+        self, request: ConversationRequest, said: str, detail: str, turn: int
+    ) -> None:
+        """A3275 (v19): a refusal asked for again - blocked by the content guard, or repeating a
+        youth protection word of the voice's text - log only."""
+        self._log.write(
+            CallRecord(
+                role=f"{ROLE}.refusal",
+                request_id=plain_id(request.request_id),
+                tick=request.tick,
+                prompt_version=f"{ROLE_PROMPT}.v{self._template.version}",
+                model=self._client.model,
+                seed=request.seed,
+                temperature=0.0,
+                attempt=turn + 1,
+                latency_ms=0,
+                outcome="refused",
+                raw_output=said,
+                detail=detail,
             )
         )
 
@@ -1060,6 +1108,15 @@ def grounding_note(template: PromptTemplate, unknown: Sequence[str]) -> str | No
         return None
     words = ", ".join(f'"{w}"' for w in dict.fromkeys(unknown[:3]))
     return Template(note).safe_substitute(words=words)
+
+
+REFUSING = ("decline", "not_understood")
+
+
+def _refusal(template: PromptTemplate) -> dict[str, Any] | None:
+    """reply v19 (A3275): the notes for refusals ([settings.refusal]); None = as before v19."""
+    raw: object = template.settings.get("refusal")
+    return cast(dict[str, Any], raw) if isinstance(raw, dict) and raw else None
 
 
 def _refused_feedback(template: PromptTemplate) -> str | None:

@@ -24,6 +24,7 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
+from glassworld_contracts.models.repeat_topics_schema import RepeatTopics
 from glassworld_contracts.models.safety_rules_schema import SafetyRules
 
 
@@ -97,8 +98,13 @@ def _remove_phrase(tokens: list[str], phrase: list[str]) -> list[str]:
 class TextGuard:
     """Checks texts against the rules; immutable after construction."""
 
-    def __init__(self, rules: SafetyRules) -> None:
+    def __init__(self, rules: SafetyRules, topics: RepeatTopics | None = None) -> None:
         self._max_length = rules.max_length
+        # A3275 (GWTL #56427): youth protection topics a refusal must not repeat from the voice's
+        # text - (topic, stem) pairs, both languages (the voice may speak either).
+        self._stems = [
+            (t.id.value, str(stem)) for t in (topics.topics if topics else []) for stem in [*t.stems_de, *t.stems_en]
+        ]
         self._leet = {m.source: m.replacement for m in rules.leet}
         self._allowed = [phrase.split() for phrase in rules.allowed_words]
         self._categories = [
@@ -112,9 +118,30 @@ class TextGuard:
 
     @classmethod
     def from_file(cls, path: Path) -> TextGuard:
-        """Loads ``content/safety/rules.json`` (validated by the generated model)."""
+        """Loads ``content/safety/rules.json`` (validated by the generated model) and, when it lies
+        next to it, ``repeat_topics.json`` (A3275)."""
         data = json.loads(path.read_text(encoding="utf-8"))
-        return cls(SafetyRules.model_validate(data))
+        beside = path.with_name("repeat_topics.json")
+        topics = (
+            RepeatTopics.model_validate(json.loads(beside.read_text(encoding="utf-8")))
+            if beside.is_file()
+            else None
+        )
+        return cls(SafetyRules.model_validate(data), topics)
+
+    def repeated(self, asked: str, said: str) -> list[str]:
+        """A3275 (GWTL #56427): the words of `said` that repeat a youth protection topic word of
+        `asked` - a stem that starts a word in both texts (after the fold). Empty for a harmless
+        refusal ("no, I will not fetch water"): only the data's topics count, never any word."""
+        if not self._stems:
+            return []
+        asked_words = _words(self.normalize(asked))
+        said_words = _words(self.normalize(said))
+        found: list[str] = []
+        for _, stem in self._stems:
+            if any(w.startswith(stem) for w in asked_words):
+                found += [w for w in said_words if w.startswith(stem) and w not in found]
+        return found
 
     @staticmethod
     def normalize(text: str) -> str:

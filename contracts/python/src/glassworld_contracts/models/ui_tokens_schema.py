@@ -377,7 +377,7 @@ class UiDuration(BaseModel):
     ms: int = Field(..., ge=0, le=5000)
 
 
-class Id4(StrEnum):
+class Id5(StrEnum):
     background = 'background'
     panel = 'panel'
     panel_strong = 'panel_strong'
@@ -401,7 +401,7 @@ class UiColor(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    id: Id4
+    id: Id5
     rgba: str = Field(
         ...,
         description='Colour as #RRGGBB or #RRGGBBAA.',
