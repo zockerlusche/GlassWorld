@@ -34,7 +34,7 @@ public sealed class CombineOfferTests
 
         var pairs = host.Decisions.PairsFor(Combine, host.Inhabitants.Get(Actor), pyrite, 1, host.World.Tick);
         Assert.All(pairs, p => Assert.Equal(pyrite.Id, p.Subject));
-        Assert.Equal([flint.Id, nearApple.Id, otherPyrite.Id], pairs.Select(p => p.Partner).Order(StringComparer.Ordinal));
+        Assert.Equal(new[] { flint.Id, nearApple.Id, otherPyrite.Id }.Order(StringComparer.Ordinal), pairs.Select(p => p.Partner).Order(StringComparer.Ordinal));
     }
 
     [Fact]
