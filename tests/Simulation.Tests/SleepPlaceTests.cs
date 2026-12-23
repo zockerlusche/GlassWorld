@@ -69,12 +69,13 @@ public sealed class SleepPlaceTests
     [Fact]
     public void AWayThatWouldEndAfterBedtimeIsNoPlace()
     {
+        // The same evening (the world only runs forward): an hour before bedtime B is a place, three minutes before it is none.
         var (host, a, b) = Pair(apartM: 12);
-        At(host, (int)(Bedtime * 60) - 3, a, b);
-        Assert.DoesNotContain(host.Inhabitants.SleepPlaceTargets(host.World, a), p => p.TargetId == b.Id);
-
         At(host, (int)(Bedtime * 60) - 60, a, b);
         Assert.Contains(host.Inhabitants.SleepPlaceTargets(host.World, a), p => p.TargetId == b.Id);
+
+        At(host, (int)(Bedtime * 60) - 3, a, b);
+        Assert.DoesNotContain(host.Inhabitants.SleepPlaceTargets(host.World, a), p => p.TargetId == b.Id);
     }
 
     [Fact]
@@ -91,6 +92,12 @@ public sealed class SleepPlaceTests
         Assert.True(Distance(a.Position, far) > 10, "it did not walk on to the place after bedtime");
         Assert.Contains(events, e => e.Kind == InhabitantsSystem.ActionStarted && e.Action == "sleep" && e.InhabitantId == a.Id);
         Assert.True(host.Inhabitants.IsAsleep(a));
+
+        // Only who was on the way when bedtime came: B, sent to a place well after it began (a direction), walks there.
+        var there = new Position(b.Position.X + 6, b.Position.Z);
+        b.Activity = new Activity("sleep", null, there, null);
+        host.World.Run(30);
+        Assert.True(Distance(b.Position, there) < 1.5, $"B lies {Distance(b.Position, there):0.0} m from where it was sent");
     }
 
     [Fact]
@@ -149,6 +156,8 @@ public sealed class SleepPlaceTests
             CopyDirectory(ContentDirectory, copy);
             var path = Path.Combine(copy, "behaviour", "utility.json");
             var lines = File.ReadAllLines(path).Where(l => !l.Contains("\"sleep_place\"", StringComparison.Ordinal)).ToList();
+            var close = lines.FindIndex(l => l.TrimStart().StartsWith(']'));
+            lines[close - 1] = lines[close - 1].TrimEnd().TrimEnd(','); // the line before the sleep place lines ends the list now
             Assert.True(File.ReadAllLines(path).Length - lines.Count >= 4, "the shipped data has the sleep place lines");
             File.WriteAllLines(path, lines);
             var (host, a, b) = Pair(directory: copy);

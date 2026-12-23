@@ -144,6 +144,11 @@ internal static class FixtureCommand
             {
                 burial.Step();
             }
+            else if (host.Inhabitants.BeforeBedtime(host.World) || host.Inhabitants.BedtimeBegins(host.World))
+            {
+                // A3231: in the evening a place to sleep may be gone to (beside her daughter, on any soil) - her bed is kept each minute then.
+                burial.KeepBed();
+            }
 
             host.World.Step();
             parts.Update();
@@ -416,6 +421,17 @@ internal sealed class BurialDirector(SimulationHost host, FixtureCommand.Cast ca
     {
         who.Activity = activity;
         _given[who.Id] = activity.Action;
+    }
+
+    /// <summary>A3231: only part (1) - the grandmother, while she lives, lies down at her bed again (outside the hourly step).</summary>
+    public void KeepBed()
+    {
+        var sleep = host.Content.InhabitantModel.Togetherness?.SleepAction ?? "sleep";
+        if (_bed is { } bed && host.Inhabitants.TryGet(_cast.Grandmother, out var grandmother) && !host.Inhabitants.IsAsleep(grandmother)
+            && (grandmother.Activity?.Action != sleep || grandmother.Activity.Destination != bed))
+        {
+            grandmother.Activity = new Activity(sleep, null, bed, null);
+        }
     }
 
     public void Step()

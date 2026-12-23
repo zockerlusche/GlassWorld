@@ -1523,6 +1523,14 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             && world.Calendar.NightBeganInWorld(world.Tick);
     }
 
+    /// <summary>A3231: whether bedtime begins at this tick - past bedtime now (<see cref="AtBedtime"/>), not yet a tick before.</summary>
+    public bool BedtimeBegins(World world)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        return AtBedtime(world) && _model.Togetherness?.BedtimeAfterNightfallHours is { } hours
+            && (world.Calendar.MinutesSinceNightfall(world.Tick - 1) is not { } before || before < hours * 60);
+    }
+
     /// <summary>
     /// A3231 (GWTL #55389): whether it is between nightfall (plus the data's sleep_place_from_nightfall_hours) and bedtime, in a night
     /// that began in this world - the time a place to sleep may be gone to.
@@ -1953,10 +1961,11 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             }
         }
 
-        // A3231 (GWTL #55389, B2680): whoever is still on the way to sleep at bedtime lies down where it is - on the nearest dry
-        // ground, as every sleep; the place it set off for is not reached after bedtime.
+        // A3231 (GWTL #55389, B2680): whoever is still on the way to sleep when bedtime comes lies down where it is - on the nearest
+        // dry ground, as every sleep; the place it set off for is not reached after bedtime. Only at the minute bedtime begins: a
+        // walk given later (a fixture's direction) is no walk that was still under way at bedtime.
         if (inhabitant.Activity is { RemainingTicks: null, TargetId: null } going && string.Equals(going.Action, _model.Togetherness?.SleepAction, StringComparison.Ordinal)
-            && going.Destination != inhabitant.Position && AtBedtime(world))
+            && going.Destination != inhabitant.Position && BedtimeBegins(world))
         {
             var here = _model.Togetherness?.DryGroundWithinM is { } dryWithin && DryGroundNear?.Invoke(inhabitant.Position, dryWithin) is { } dry ? dry : inhabitant.Position;
             if (here != going.Destination)
