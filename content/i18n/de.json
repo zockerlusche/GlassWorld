@@ -4799,6 +4799,38 @@
       "text": "schlägt keine Funken"
     },
     {
+      "key": "msg.learnlog.fact.carries.true",
+      "text": "trägt jemanden auf dem Wasser"
+    },
+    {
+      "key": "msg.learnlog.fact.carries.false",
+      "text": "trägt niemanden auf dem Wasser"
+    },
+    {
+      "key": "msg.learnlog.fact.digs.true",
+      "text": "greift in den Boden"
+    },
+    {
+      "key": "msg.learnlog.fact.digs.false",
+      "text": "greift nicht in den Boden"
+    },
+    {
+      "key": "msg.learnlog.fact.floats.true",
+      "text": "schwimmt"
+    },
+    {
+      "key": "msg.learnlog.fact.floats.false",
+      "text": "schwimmt nicht"
+    },
+    {
+      "key": "msg.learnlog.fact.portion.true",
+      "text": "ist eine Portion"
+    },
+    {
+      "key": "msg.learnlog.fact.portion.false",
+      "text": "ist keine Portion"
+    },
+    {
       "key": "msg.learnlog.fact.smoulders.true",
       "text": "glüht lange"
     },

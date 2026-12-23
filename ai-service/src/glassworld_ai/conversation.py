@@ -333,10 +333,49 @@ def _values(
         # A1805 (v11, measurements L8728/L8757): with their meaning - bare words were chosen
         # without it.
         "actions": "\n".join(f"- {k}: {v}" for k, v in sorted(actions.items())) or "- (none)",
-        "properties": "\n".join(f"- {k}: {v}" for k, v in sorted(properties.items())) or "- (none)",
+        "properties": _property_lines(properties, request, settings, texts, locale, language),
         "reply_max": str(REPLY_MAX),
         "pointing": _pointing(request, texts, settings),
     }
+
+
+def _property_lines(
+    properties: dict[str, str],
+    request: ConversationRequest,
+    settings: dict[str, Any],
+    texts: TextCatalog | None,
+    locale: str,
+    language: str,
+) -> str:
+    """The properties a tip may use, with their meaning (A1805). v15 (A3223, D4733, property_words
+    = "names"): a property the speaker already has a belief about also as it is said in the answer
+    language - the learning log's rule (LearningLogWriter.Fact): its own phrase for a noun or a
+    verb ('ist Baumaterial', 'schlägt Funken'), else 'ist' and the dictionary word in lower case
+    ('ist flechtbar'). 'Das Schilf ist braidable' came from the bare id (L11841, 4/108). The id
+    stays the answer's key; English gets no second word."""
+    known: set[str] = set()
+    if settings.get("property_words") == "names" and locale != "en" and texts is not None:
+        known = {plain_id(e.property) for e in request.speaker.knowledge or []}
+
+    def said(key: str) -> str | None:
+        if key not in known or texts is None:
+            return None
+        phrase = texts.get(locale, f"msg.learnlog.fact.{key}.true")
+        if phrase:
+            return phrase
+        word, verb = (
+            texts.get(locale, f"vocab.property.{key}"),
+            texts.get(locale, "msg.learnlog.is.true"),
+        )
+        if not word or not verb:
+            return None
+        return f"{verb} {word[:1].lower()}{word[1:]}"
+
+    def line(key: str, meaning: str) -> str:
+        phrase = said(key)
+        return f'- {key} ({language}: "{phrase}"): {meaning}' if phrase else f"- {key}: {meaning}"
+
+    return "\n".join(line(k, v) for k, v in sorted(properties.items())) or "- (none)"
 
 
 def _player_called(relation: Any, settings: dict[str, Any]) -> str:

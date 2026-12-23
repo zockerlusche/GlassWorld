@@ -29,6 +29,21 @@ REVIEW_V2 = ROOT / "ai-service" / "testsets" / "review" / "cases.v2.json"
 VOICE_V1 = ROOT / "ai-service" / "testsets" / "conversation" / "voice.v1.json"
 VOICE_V2 = ROOT / "ai-service" / "testsets" / "conversation" / "voice.v2.json"
 VOICE_SHOWN = ROOT / "ai-service" / "testsets" / "conversation" / "voice.shown.v1.json"
+VOICE_PROPS = ROOT / "ai-service" / "testsets" / "conversation" / "voice.props.v1.json"
+# A3223 (D4733, GWTL #54937): the speaker sees one kind and knows `known` of it; the player asks.
+# means-reed-de wrote 'Das Schilf ist braidable' (L11841) - it knows nothing of the reed; the
+# others know properties, so a word in the answer language can show (reply v15, property_words).
+# English cases as the control: nothing changes there.
+PROPS: list[tuple[str, str, str, list[str]]] = [
+    ("means-reed-de", "de", "Was ist mit dem Schilf da?", []),
+    ("props-reed-de", "de", "Was weißt du über das Schilf?", ["braidable", "fibrous"]),
+    ("props-clay-de", "de", "Was kann man mit dem Lehm machen?", ["malleable", "hardens_in_fire"]),
+    ("props-fieldstone-de", "de", "Wozu taugt der Feldstein?", ["hard", "building_material"]),
+    ("props-dry_wood-de", "de", "Was ist mit dem trockenen Holz?", ["burnable", "splittable"]),
+    ("props-spring_water-de", "de", "Kann man das Quellwasser trinken?", ["drinkable"]),
+    ("props-reed-en", "en", "What do you know about the reed?", ["braidable", "fibrous"]),
+    ("props-clay-en", "en", "What can one do with the clay?", ["malleable", "hardens_in_fire"]),
+]
 
 # GWTL #54812 (1): the normal case - the player sees 'Grauer Knollenstein' and says it. The tip and
 # idea cases of voice v1 with the display names (content/i18n) in the player's words; a case
@@ -239,11 +254,37 @@ def shown_cases() -> dict[str, Any]:
     }
 
 
+def props_cases() -> dict[str, Any]:
+    source = json.loads(VOICE_V1.read_text(encoding="utf-8"))
+    cases = [
+        {
+            "id": case_id,
+            "locale": locale,
+            "text": text,
+            "expect": {"kind": "none"},
+            "kind": case_id.split("-")[1],
+            "known": known,
+        }
+        for case_id, locale, text, known in PROPS
+    ]
+    return {
+        **{k: v for k, v in source.items() if k != "cases"},
+        "id": "conversation-voice-props",
+        "version": 1,
+        "purpose": "A3223 (D4733, GWTL #54937): the player asks about one kind the speaker sees and "
+        "knows `known` of. Counted: replies not in English that name a property by its id "
+        "('Das Schilf ist braidable', L11841 means-reed-de) - reply v13 against v15 with "
+        "property_words; right as before (a question passes nothing on).",
+        "cases": cases,
+    }
+
+
 def main() -> None:
     for path, data in (
         (REVIEW_V2, review_cases()),
         (VOICE_V2, voice_cases()),
         (VOICE_SHOWN, shown_cases()),
+        (VOICE_PROPS, props_cases()),
     ):
         path.write_text(
             json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n"
