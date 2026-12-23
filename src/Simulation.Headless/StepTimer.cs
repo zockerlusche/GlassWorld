@@ -22,18 +22,20 @@ internal sealed record TickClock(Func<long> Now, long TicksPerSecond)
 /// system, a part <c>system/part</c> inside its system) is taken out of the enclosing one, so the parts of a
 /// step never overlap and add up to the time the step spent in them. Parts are grouped by the name before
 /// the first slash (a system with the parts it names). A step is kept with <see cref="Keep"/> or dropped
-/// with <see cref="Drop"/> (warm-up).
+/// with <see cref="Drop"/> (warm-up). Memory is counted the same way (A3255): the bytes a part allocated alone.
 /// </summary>
 /// <param name="clock">The clock (tests pass their own); null = the stopwatch of the machine.</param>
-internal sealed class StepTimer(TickClock? clock = null) : IStepProbe
+/// <param name="allocated">Bytes allocated so far (tests pass their own); null = this thread's allocations.</param>
+internal sealed class StepTimer(TickClock? clock = null, Func<long>? allocated = null) : IStepProbe
 {
     private readonly Func<long> _clock = (clock ?? TickClock.Machine).Now;
+    private readonly Func<long> _allocated = allocated ?? (() => GC.GetAllocatedBytesForCurrentThread());
     private readonly long _ticksPerSecond = (clock ?? TickClock.Machine).TicksPerSecond;
     private readonly Dictionary<string, int> _index = new(StringComparer.Ordinal);
     private readonly List<string> _names = [];
     private readonly List<Times> _parts = [];
     private readonly Dictionary<string, Times> _groups = new(StringComparer.Ordinal);
-    private readonly Stack<(int Part, long Started, long Inner)> _open = new();
+    private readonly Stack<(int Part, long Started, long Inner, long StartedBytes, long InnerBytes)> _open = new();
 
     /// <summary>Part names in the order they first began.</summary>
     public IReadOnlyList<string> Parts => _names;
@@ -65,27 +67,30 @@ internal sealed class StepTimer(TickClock? clock = null) : IStepProbe
             _parts.Add(new Times { Group = times });
         }
 
-        _open.Push((index, _clock(), 0));
+        _open.Push((index, _clock(), 0, _allocated(), 0));
     }
 
     /// <inheritdoc/>
     public void Leave(string part)
     {
         var now = _clock();
-        var (index, started, inner) = _open.Pop();
+        var bytes = _allocated();
+        var (index, started, inner, startedBytes, innerBytes) = _open.Pop();
         if (!string.Equals(_names[index], part, StringComparison.Ordinal))
         {
             throw new InvalidOperationException($"Step part '{part}' ends, but '{_names[index]}' began last.");
         }
 
         var whole = now - started;
+        var wholeBytes = bytes - startedBytes;
         _parts[index].StepCalls++;
         _parts[index].Step += whole - inner;
         _parts[index].Group!.Step += whole - inner;
+        _parts[index].StepBytes += wholeBytes - innerBytes;
         if (_open.Count > 0)
         {
             var outer = _open.Pop();
-            _open.Push((outer.Part, outer.Started, outer.Inner + whole));
+            _open.Push((outer.Part, outer.Started, outer.Inner + whole, outer.StartedBytes, outer.InnerBytes + wholeBytes));
         }
     }
 
@@ -101,6 +106,18 @@ internal sealed class StepTimer(TickClock? clock = null) : IStepProbe
         return ms;
     }
 
+    /// <summary>A3255: kilobytes every part allocated alone in the step that just ended, in the order of <see cref="Parts"/>.</summary>
+    public double[] StepKb()
+    {
+        var kb = new double[_parts.Count];
+        for (var i = 0; i < kb.Length; i++)
+        {
+            kb[i] = _parts[i].StepBytes / 1024.0;
+        }
+
+        return kb;
+    }
+
     /// <summary>Time of a group in the step that is running or just ended, in ticks of the timer's clock (see <see cref="Ms"/>).</summary>
     public long InStep(string group) => _groups.TryGetValue(group, out var times) ? times.Step : 0;
 
@@ -114,6 +131,7 @@ internal sealed class StepTimer(TickClock? clock = null) : IStepProbe
             times.Step = 0;
             times.Calls += times.StepCalls;
             times.StepCalls = 0;
+            times.StepBytes = 0;
         }
 
         Steps++;
@@ -126,6 +144,7 @@ internal sealed class StepTimer(TickClock? clock = null) : IStepProbe
         {
             times.Step = 0;
             times.StepCalls = 0;
+            times.StepBytes = 0;
         }
     }
 
@@ -165,6 +184,8 @@ internal sealed class StepTimer(TickClock? clock = null) : IStepProbe
         public long StepCalls { get; set; }
 
         public long Calls { get; set; }
+
+        public long StepBytes { get; set; }
     }
 }
 
