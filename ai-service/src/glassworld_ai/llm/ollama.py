@@ -5,7 +5,10 @@ Only HTTP on localhost. The service detects Ollama but never starts it (ADR-0006
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -55,6 +58,11 @@ class OllamaClient:
         # A3268 (GWTL #55714): the one context size of every call to this model - Ollama loads the
         # model again when it changes, so the warm-up loads with it too
         self._num_ctx = num_ctx
+        # A3268 c) (L12132): a call cut off while the model loads stops the loading - with a
+        # loader the model is loaded in the background, never under a call's deadline
+        self._loader: Callable[[], Awaitable[None]] | None = None
+        self._may_load: Callable[[], bool] = lambda: True
+        self._loading: asyncio.Task[None] | None = None
         # R27 (D827 T1): the acceptance runs one world N times with other sampling - the offset
         # shifts every seed sent to the model; the logs keep the request's own seed.
         self._seed_offset = seed_offset
@@ -67,6 +75,65 @@ class OllamaClient:
     def num_ctx(self) -> int | None:
         """The context size the model is loaded with (None: Ollama's default, tools only)."""
         return self._num_ctx
+
+    def load_with(
+        self, loader: Callable[[], Awaitable[None]], may_load: Callable[[], bool] = lambda: True
+    ) -> None:
+        """A3268 c) (GWTL #55817): how the service loads this model - only through the residency
+        (its budget, never-together models). From now on a call that finds the model not loaded
+        waits for one shared load per model that no deadline cuts off. `may_load` False (the night
+        keeps the language model unloaded for images or sound): no load is started, the call goes
+        on as before (into its deadline)."""
+        self._loader, self._may_load = loader, may_load
+
+    async def close(self) -> None:
+        """Service end (GWTL #55817 (4)): a background load still running is cancelled."""
+        loading, self._loading = self._loading, None
+        if loading is not None and not loading.done():
+            loading.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await loading
+
+    def _shared_load(self, loader: Callable[[], Awaitable[None]]) -> asyncio.Future[None]:
+        """GWTL #55817 (3): one load per model, however many calls wait for it."""
+        if self._loading is None or self._loading.done():
+            self._loading = asyncio.ensure_future(loader())
+            self._loading.add_done_callback(_seen)
+        return asyncio.shield(self._loading)
+
+    async def _ready_within(self, timeout: float) -> float:
+        """With a loader: wait at most `timeout` for the model to be loaded with this client's
+        context size and return the time left for the call. A load is never cut off: the caller
+        gives up (as a call that ran out of time), the load goes on for the next one."""
+        loader = self._loader
+        if loader is None or not self._may_load():
+            return timeout
+        started = time.monotonic()
+        if await self._is_loaded(min(2.0, timeout)):
+            return max(0.1, timeout - (time.monotonic() - started))
+        try:
+            await asyncio.wait_for(
+                self._shared_load(loader), max(0.0, timeout - (time.monotonic() - started))
+            )
+        except TimeoutError as error:
+            raise httpx.ReadTimeout("the model is still loading") from error
+        return max(0.1, timeout - (time.monotonic() - started))
+
+    async def _is_loaded(self, timeout: float) -> bool:
+        """Ollama's list of loaded models (/api/ps); not reachable or unreadable: True, the call
+        itself then tells what is wrong."""
+        try:
+            response = await self._client.get(self._base + "/api/ps", timeout=timeout)
+            models: object = response.json().get("models") if response.status_code == 200 else None
+        except (httpx.HTTPError, ValueError, AttributeError):
+            return True
+        if not isinstance(models, list):
+            return True
+        for entry in cast(list[object], models):
+            row = cast(dict[str, object], entry) if isinstance(entry, dict) else {}
+            if self._model in (row.get("name"), row.get("model")):
+                return self._num_ctx is None or row.get("context_length") in (None, self._num_ctx)
+        return False
 
     async def _post(self, path: str, body: dict[str, Any], timeout: float) -> dict[str, Any]:
         try:
@@ -114,6 +181,7 @@ class OllamaClient:
             },
         }
         started = time.perf_counter()
+        timeout = await self._ready_within(timeout)  # A3268 c): never load under the deadline
         data = await self._post("/api/chat", body, timeout)
         message: object = data.get("message")
         content: object = (
@@ -138,6 +206,13 @@ class OllamaClient:
     async def unload(self, timeout: float) -> None:
         """Unload the model from VRAM (keep_alive 0), e.g. on shutdown."""
         await self._post("/api/generate", {"model": self._model, "keep_alive": 0}, timeout)
+
+
+def _seen(task: asyncio.Future[None]) -> None:
+    """A background load nobody waits for any more: its error is not lost as 'never retrieved';
+    the next call starts a new load."""
+    if not task.cancelled():
+        task.exception()
 
 
 def _int_or_none(value: object) -> int | None:
