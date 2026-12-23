@@ -70,22 +70,23 @@ public partial class GrassView : Node3D
         return view;
     }
 
-    // The material of a look on a level beginning beginM from the camera: the objects view's own, or a copy without the ink
-    // outline pass when the look draws no outline there (each plant would otherwise be drawn twice).
+    // The material of a look on a level beginning beginM from the camera: a copy of the objects view's with the snow of small
+    // pieces (one noise, no fine grain), without the ink outline pass when the look draws no outline there (each plant would
+    // otherwise be drawn twice), and with the snow that hides small flat pieces.
     private Material MaterialFor(ObjectLook look, Material material, double beginM)
     {
         var outline = look.OutlinedFrom(beginM) && material.NextPass is not null;
-        if ((outline || material.NextPass is null) && look.SnowHides is null)
-        {
-            return material;
-        }
-
         if (!_materials.TryGetValue((look.VisualId, outline), out var made))
         {
             made = (Material)material.Duplicate();
             if (!outline)
             {
                 made.NextPass = null;
+            }
+
+            if (made is ShaderMaterial simple)
+            {
+                simple.SetShaderParameter("snow_simple", true);
             }
 
             // A1544: the snow that hides small flat pieces (the outline pass follows its plant: same values).

@@ -47,6 +47,8 @@ uniform float sway_height_m = 1.0;
 // gone (no area, so no pixel to draw). snow_gone above 1 = snow never hides it.
 uniform float snow_shrink_from = 2.0;
 uniform float snow_gone = 3.0;
+// A1544: the snow without its fine grain (small plants of the grass view).
+uniform bool snow_simple = false;
 
 #include "res://shaders/nature.gdshaderinc"
 #include "res://shaders/clouds.gdshaderinc"
@@ -97,7 +99,7 @@ void vertex() {
 
 void fragment() {
 	cloud_light = cloud_sun((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
-	ALBEDO = use_nature ? snowed(base_color, nature_world, nature_up) : base_color;
+	ALBEDO = use_nature ? snowed_grain(base_color, nature_world, nature_up, !snow_simple) : base_color;
 #ifdef BARE_GROUND
 	if (bare_strength > 0.0) {
 		float bare = texture(bare_mask, (nature_world.xz - bare_area.xy) / bare_area.zw).r * bare_strength;

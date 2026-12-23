@@ -67,17 +67,22 @@ float nature_noise(vec2 p) {
 }
 
 // The colour under the snow cover: calm patches (a fixed noise over the land, nothing moves) on faces
-// that look up. A cover of 0 leaves the colour untouched, 1 covers every such face.
-vec3 snowed(vec3 color, vec3 world, float up) {
+// that look up. A cover of 0 leaves the colour untouched, 1 covers every such face. A1544 (GWTL #56304): without
+// fine grain one noise instead of two - enough for small pieces of a few centimetres.
+vec3 snowed_grain(vec3 color, vec3 world, float up, bool fine) {
 	float cover = nature_snow.a;
 	if (cover <= 0.0) {
 		return color;
 	}
 	vec2 p = world.xz / max(nature_snow_shape.x, 0.01);
-	float n = 0.65 * nature_noise(p) + 0.35 * nature_noise(p * 3.1 + vec2(17.0, 5.0));
+	float n = fine ? 0.65 * nature_noise(p) + 0.35 * nature_noise(p * 3.1 + vec2(17.0, 5.0)) : nature_noise(p);
 	float edge = nature_snow_shape.y;
 	float limit = cover * (1.0 + 2.0 * edge) - edge;
 	float lies = 1.0 - smoothstep(limit - edge, limit + edge + 0.0001, n);
 	float facing = smoothstep(nature_snow_shape.z - 0.1, nature_snow_shape.z + 0.1, up);
 	return mix(color, nature_snow.rgb, lies * facing);
+}
+
+vec3 snowed(vec3 color, vec3 world, float up) {
+	return snowed_grain(color, world, up, true);
 }
