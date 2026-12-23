@@ -221,10 +221,24 @@ public sealed class PerfTests
             // each rounded once: they differ by less than the two rounding steps together.
             var slowest = Value(LinesOf(text).Single(l => l.StartsWith("STEP ", StringComparison.Ordinal)), "max_ms");
             Assert.InRange(rows.Skip(1).Max(r => double.Parse(r.Split(',')[1], CultureInfo.InvariantCulture)), slowest - 0.00056, slowest + 0.00056);
+
+            // A3255: the memory beside it - the same steps and parts; the parts allocate no more than the step (one decimal each).
+            var kb = File.ReadAllLines(path + ".kb.csv");
+            Assert.Equal(rows.Length, kb.Length);
+            Assert.Equal(["tick", "step_kb", .. header.Skip(3)], kb[0].Split(','));
+            Assert.Equal(rows.Skip(1).Select(r => r.Split(',')[0]), kb.Skip(1).Select(r => r.Split(',')[0]));
+            Assert.All(kb.Skip(1), row =>
+            {
+                var values = row.Split(',').Skip(1).Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToList();
+                Assert.All(values, v => Assert.True(v >= 0));
+                Assert.True(values.Skip(1).Sum() <= values[0] + (0.05 * values.Count));
+            });
+            Assert.Contains(kb.Skip(1), row => row.Split(',').Skip(2).Any(v => double.Parse(v, CultureInfo.InvariantCulture) > 0));
         }
         finally
         {
             File.Delete(path);
+            File.Delete(path + ".kb.csv");
         }
     }
 
@@ -256,6 +270,40 @@ public sealed class PerfTests
         var (over, missed) = Perf("--inhabitants", "8", "--ticks", "40", "--warmup-ticks", "10", "--budget-ms", "0.000001");
         Assert.Equal(ExitCodes.OverBudget, over);
         Assert.Contains(LinesOf(missed), l => l.StartsWith("PERF_OVER_BUDGET budget_ms=0.000 ", StringComparison.Ordinal));
+    }
+
+    private static readonly double[] OwnKb = [2.0, 2.0, 0.5];
+    private static readonly double[] NoKb = [0.0, 0.0, 0.0];
+
+    [Fact]
+    public void PartsCountTheirOwnMemoryOnly()
+    {
+        // A3255: bytes the test counts - 1024 in the system before its part, 2048 in the part, 512 in the port inside it,
+        // 1024 after the part. Each part counts its own; a dropped step counts nothing.
+        long now = 0;
+        long bytes = 0;
+        var timer = new StepTimer(new TickClock(() => now, 1000), () => bytes);
+        void Step()
+        {
+            timer.Enter("system");
+            bytes += 1024;
+            timer.Enter("system/part");
+            bytes += 2048;
+            timer.Enter(TimedDecisionPort.Part);
+            bytes += 512;
+            timer.Leave(TimedDecisionPort.Part);
+            timer.Leave("system/part");
+            bytes += 1024;
+            timer.Leave("system");
+        }
+
+        Step();
+        Assert.Equal(OwnKb, timer.StepKb());
+        timer.Drop();
+        Assert.Equal(NoKb, timer.StepKb());
+        Step();
+        timer.Keep();
+        Assert.Equal(NoKb, timer.StepKb());
     }
 
     [Fact]
