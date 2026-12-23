@@ -9,6 +9,7 @@
       "id": "baby",
       "from_years": 0,
       "decides": false,
+      "learns_from_words": false,
       "actions": [
         "sleep",
         "idle"
@@ -18,6 +19,7 @@
       "id": "toddler",
       "from_years": 1,
       "decides": false,
+      "learns_from_words": false,
       "actions": [
         "sleep",
         "idle"

@@ -23,6 +23,13 @@ namespace GlassWorld.Contracts
         public int FromYears { get; set; } = default!;
 
         /// <summary>
+        /// A3220 (GWTL #55393): whether an inhabitant in this phase takes knowledge from words - what another passes on by warn, show or teach (knowledge passing, kept as heard). false = such actions bring it nothing and are not offered towards it; its own looking and experience stay. Default true.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("learns_from_words")]
+        public bool? LearnsFromWords { get; set; } = default!;
+
+        /// <summary>
         /// A1390 PR4 (B9 R9): whether the decider is asked for an inhabitant in this phase; false = the routine alone within the phase's actions (a baby). Default true.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
