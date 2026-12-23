@@ -217,6 +217,37 @@ public sealed partial class BuildingTests : IDisposable
     }
 
     [Fact]
+    public void APartTurnedAcrossIsCheckedAsItIsDrawnSoTurningItIsARepairThatFits()
+    {
+        // A3267 (GWTL #55667, L12085 warm hut, try 1): planks 2.9 m long in x at the edges reach 5.8 m; turned across they
+        // reach 3.0 m - before, a turned part got half its diagonal both ways and this repair was refused as well.
+        var rules = Content.Value.Inventions;
+        var invention = Invention();
+        invention.SizeM.X = 3;
+        invention.SizeM.Y = 2.5;
+        invention.SizeM.Z = 3;
+        Assert.Contains(BuildPlanCheck.OutOfBounds, Checked(0));
+        Assert.DoesNotContain(BuildPlanCheck.OutOfBounds, Checked(90));
+        Assert.DoesNotContain(BuildPlanCheck.OutOfBounds, Checked(-90));
+
+        IReadOnlyList<string> Checked(double turn)
+        {
+            var plan = Plan();
+            var x = -1.45;
+            foreach (var part in plan.Parts)
+            {
+                part.Shape = "box";
+                part.SizeM = new SizeM2 { X = 2.9, Y = 0.08, Z = 0.1 };
+                part.PositionM = new PositionM { X = x, Y = 2.36, Z = 0 };
+                part.RotationYDeg = turn;
+                x = -x;
+            }
+
+            return BuildPlanCheck.Check(plan, invention, rules.Build.Kit, rules.Build.Settings, rules.Settings.Limits.MaxParts);
+        }
+    }
+
+    [Fact]
     public void ThePlanCheckRefusesWhatTheKitAndTheInventionForbid()
     {
         var rules = Content.Value.Inventions;
