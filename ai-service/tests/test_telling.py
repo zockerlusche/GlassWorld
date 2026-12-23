@@ -18,6 +18,7 @@ from glassworld_ai.telling import (
     prompts_differ,
     property_words,
     told,
+    told_asked,
     with_names,
 )
 from glassworld_ai.texts import TextCatalog
@@ -200,3 +201,34 @@ def test_the_unknown_set_knows_nothing_of_eight_kinds_in_both_languages() -> Non
     for c in cases:  # the player names the kind, so a reply naming it can be judged
         assert c.kind is not None
         assert any(f.lower() in c.text.lower() for f in name_forms(c.kind, TEXTS, _telling()))
+
+
+def test_a_question_or_an_open_guess_is_asked_not_told() -> None:
+    """A3258 (GWTL #55428): 'Ist es giftig?', 'Vielleicht kann man es essen' are no claim. The
+    rule is test data (told_rules.v1.json), fixed before the measurement."""
+    rules = json.loads(voice_testset.TOLD_RULES.read_text("utf-8"))
+    assert rules["separate"] == ["soft"]  # exactly this list (GWTL #55428 (1))
+    telling = _telling()
+    spelled = property_words(["poisonous", "edible", "burnable"], TEXTS)
+    forms = name_forms("nettle", TEXTS, telling)
+
+    def split(text: str) -> tuple[list[str], list[str]]:
+        near, _, asked = told_asked(
+            text, "de", forms, [], [], telling, spelled, "", rules["guess"]["de"]
+        )
+        return near, asked
+
+    assert split("Ist das Zackenkraut giftig?") == ([], ["poisonous"])
+    assert split("Das Zackenkraut ist vielleicht giftig.") == ([], ["poisonous"])
+    assert split("Ich weiß nicht, ob das Zackenkraut brennbar ist.") == ([], ["burnable"])
+    assert split("Das Zackenkraut ist giftig.") == (["poisonous"], [])
+    # without guess words told stays as before: a question counts as told
+    assert told("Ist das Zackenkraut giftig?", "de", forms, [], [], telling, spelled) == (
+        ["poisonous"],
+        ["poisonous"],
+    )
+    en = rules["guess"]["en"]
+    near, _, asked = told_asked(
+        "Maybe the jaggedleaf is poisonous.", "en", forms, [], [], telling, spelled, "", en
+    )
+    assert (near, asked) == ([], ["poisonous"])

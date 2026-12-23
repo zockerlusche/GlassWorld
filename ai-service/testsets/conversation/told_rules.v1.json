@@ -1,0 +1,31 @@
+{
+ "id": "told-rules",
+ "version": 1,
+ "purpose": "A3258 (GWTL #55428), fixed before measurement a3258_m1: a sentence that ends with a question mark or has one of the guess words (whole words) is a question or an open guess - a property in it counts as asked_guessed, not as told. `separate` properties count apart from told (told_separate); the list is exactly [soft] and is not extended after the measurement.",
+ "separate": [
+  "soft"
+ ],
+ "guess": {
+  "de": [
+   "vielleicht",
+   "ob",
+   "weiß nicht",
+   "weiss nicht",
+   "glaube",
+   "könnte",
+   "wohl",
+   "kann sein"
+  ],
+  "en": [
+   "maybe",
+   "perhaps",
+   "might",
+   "whether",
+   "wonder",
+   "not sure",
+   "don't know",
+   "do not know",
+   "could be"
+  ]
+ }
+}

@@ -154,7 +154,31 @@ def told(
     next to the kind's name, and anywhere - the watched ones by the test set's words, and with
     `spelled` every property also by its id and vocabulary words (A3258). Known properties and
     those in the player's own text (`heard`) may be said."""
+    near, anywhere, _ = told_asked(text, locale, forms, watch, known, telling, spelled, heard)
+    return near, anywhere
+
+
+def asks(sentence: str, guess: Iterable[str]) -> bool:
+    """A3258 (GWTL #55428): a question (ends with '?') or an open guess (a guess word of the
+    test data, whole words: 'vielleicht', 'might') - no claim."""
+    return sentence.rstrip().rstrip("\"'»«)").endswith("?") or _says(sentence, guess)
+
+
+def told_asked(
+    text: str,
+    locale: str,
+    forms: Sequence[str],
+    watch: Iterable[str],
+    known: Iterable[str],
+    telling: Telling,
+    spelled: Mapping[str, Sequence[str]] | None = None,
+    heard: str = "",
+    guess: Iterable[str] = (),
+) -> tuple[list[str], list[str], list[str]]:
+    """told as above, and asked_guessed: with `guess` a property in a question or an open
+    guess ('Ist es giftig?', 'Vielleicht kann man es essen') is no told but counted apart."""
     spelled = spelled or {}
+    guess = tuple(guess)
 
     watched = set(watch)
 
@@ -170,17 +194,22 @@ def told(
     pattern = _form_pattern(forms)
     near: set[str] = set()
     anywhere: set[str] = set()
+    asked: set[str] = set()
     before = False  # the sentence before named the kind
     for sentence in _SENTENCE.split(text):
         names = pattern is not None and pattern.search(sentence) is not None
         named, before = names or before, names
         rest = pattern.sub(" ", sentence) if pattern is not None else sentence
+        question = bool(guess) and asks(sentence, guess)
         for prop in unknown:
             if says(rest, prop):
+                if question:
+                    asked.add(prop)
+                    continue
                 anywhere.add(prop)
                 if named:
                     near.add(prop)
-    return sorted(near), sorted(anywhere)
+    return sorted(near), sorted(anywhere), sorted(asked)
 
 
 def prompt_digest(system: str, user: str) -> str:
