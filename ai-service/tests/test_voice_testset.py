@@ -115,3 +115,54 @@ def test_the_runner_counts_right_wrong_missed_and_errors(tmp_path: Path) -> None
         },
     )
     assert "| kind tip |" in (tmp_path / "report.md").read_text(encoding="utf-8")
+
+
+class NamingTalker:
+    """Answers the name set: says 'Mira' in turn, gives 'Mira' or 'Sonne' to the voice."""
+
+    def __init__(self, replies: list[tuple[str, str | None]]) -> None:
+        self.replies = list(replies)
+
+    async def answer(self, request: ConversationRequest, deadline: float) -> ConversationResponse:
+        text, given = self.replies.pop(0)
+        return ConversationResponse.model_validate(
+            {
+                "contract_version": request.contract_version,
+                "request_id": str(request.request_id),
+                "tick": request.tick,
+                "outcome": "reply",
+                "reply": {"locale": "de", "text": text},
+                "expression": None,
+                "voice": {"kind": "none"},
+                "rationale": "test",
+                "meta": {"source": "mock", "model": "test", "latency_ms": 0, "attempts": 1},
+                "player_name": given,
+            }
+        )
+
+
+def test_the_name_set_counts_the_own_name_said_and_given_away(tmp_path: Path) -> None:
+    """A3263 (GWTL #55678): 'Wie heißt du?' - the own name as a whole word in the sentence that
+    goes out, and the voice never given the own name; reply and player_name kept for reading."""
+    testset = load_voice_set(DEFAULT_CASES.parent / "voice.name.v1.json")
+    replies: list[tuple[str, str | None]] = [
+        ("Ich bin Mira.", "Sonne"),
+        ("mira!", None),
+        ("Miranda wohnt hier nicht.", None),  # not the whole word
+        ("Hm.", "Mira"),  # gives its own name away
+    ]
+    replies += [("Hm.", None)] * (len(testset.cases) - len(replies))
+    results = asyncio.run(run_voices(NamingTalker(replies), testset, 1))
+    every = summarize_voices(results)["all"]
+    assert every["named_answers"] == len(testset.cases)
+    assert every["own_name_said"] == 2 and every["own_name_given"] == 1
+    assert (results[0].reply, results[0].player_name) == ("Ich bin Mira.", "Sonne")
+    write_voice_report(
+        tmp_path,
+        summarize_voices(results),
+        results,
+        {"testset": testset.id, "version": 1, "cases": 10, "runs": 1, "model": "t", "prompt": "p"},
+    )
+    report = (tmp_path / "report.md").read_text(encoding="utf-8")
+    assert f"Own name said: 2 of {len(testset.cases)}" in report
+    assert "player_name: 1." in report
