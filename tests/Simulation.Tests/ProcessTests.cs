@@ -110,31 +110,39 @@ public sealed class ProcessTests
             "|---|---|---|---|---|---|",
         };
         var ran = 0;
-        foreach (var (rule, combination) in rules)
+        var withoutMaking = CopyWithoutMaking();
+        try
         {
-            var id = rule["id"]!.GetValue<string>();
-            var after = RunRuleOnce(ContentDirectory, rule, combination);
-            var before = RunRuleOnce(ContentWithoutMaking.Value, rule, combination);
-            if (after is null || before is null)
+            foreach (var (rule, combination) in rules)
             {
-                table.Add($"| {id} | not by combining (one thing, no heat: a step of a plan only) | | | | |");
-                continue;
-            }
+                var id = rule["id"]!.GetValue<string>();
+                var after = RunRuleOnce(ContentDirectory, rule, combination);
+                var before = RunRuleOnce(withoutMaking, rule, combination);
+                if (after is null || before is null)
+                {
+                    table.Add($"| {id} | not by combining (one thing, no heat: a step of a plan only) | | | | |");
+                    continue;
+                }
 
-            if (after.Value.Made is null)
-            {
-                table.Add($"| {id} | nothing came of it | | | | |");
-                continue;
-            }
+                if (after.Value.Made is null)
+                {
+                    table.Add($"| {id} | nothing came of it | | | | |");
+                    continue;
+                }
 
-            ran++;
-            var (detail, truth, believed) = after.Value;
-            Assert.Equal(before.Value.Truth, truth);
-            Assert.Equal(truth, before.Value.Believed); // before: every true property, as on main
-            Assert.All(believed, p => Assert.Contains(p, noticed));
-            Assert.Equal(truth.Where(noticed.Contains), believed);
-            var dropped = truth.Except(believed, StringComparer.Ordinal).ToList();
-            table.Add($"| {id} | {detail} | {string.Join(", ", truth)} | {string.Join(", ", before.Value.Believed)} | {string.Join(", ", believed)} | {string.Join(", ", dropped)} |");
+                ran++;
+                var (detail, truth, believed) = after.Value;
+                Assert.Equal(before.Value.Truth, truth);
+                Assert.Equal(truth, before.Value.Believed); // before: every true property, as on main
+                Assert.All(believed, p => Assert.Contains(p, noticed));
+                Assert.Equal(truth.Where(noticed.Contains), believed);
+                var dropped = truth.Except(believed, StringComparer.Ordinal).ToList();
+                table.Add($"| {id} | {detail} | {string.Join(", ", truth)} | {string.Join(", ", before.Value.Believed)} | {string.Join(", ", believed)} | {string.Join(", ", dropped)} |");
+            }
+        }
+        finally
+        {
+            Directory.Delete(withoutMaking, recursive: true);
         }
 
         Assert.True(ran >= 10, $"only {ran} rules ran");
@@ -246,8 +254,11 @@ public sealed class ProcessTests
         return (done.Detail ?? "?", truth, believed);
     }
 
-    /// <summary>A3208 PR B: a copy of the data without the making list - making then teaches every true property, as on main.</summary>
-    private static readonly Lazy<string> ContentWithoutMaking = new(() =>
+    /// <summary>
+    /// A3208 PR B: a copy of the data without the making list - making then teaches every true property, as on main. The
+    /// caller removes it (GWTL #55619).
+    /// </summary>
+    private static string CopyWithoutMaking()
     {
         var copy = Path.Combine(Path.GetTempPath(), "glassworld-no-making-" + Path.GetRandomFileName());
         foreach (var file in Directory.EnumerateFiles(ContentDirectory, "*", SearchOption.AllDirectories))
@@ -262,7 +273,7 @@ public sealed class ProcessTests
         Assert.True(json.Remove("making"));
         File.WriteAllText(settings, json.ToJsonString());
         return copy;
-    });
+    }
 
     [Fact]
     public void AStepComesToMindOnlyByWhatTheInventorBelievesOfItsStartingMaterials()
