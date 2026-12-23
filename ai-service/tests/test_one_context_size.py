@@ -21,6 +21,8 @@ from glassworld_ai.wordkind import KindMemory, WordInText, WordKinds
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "ai-service" / "src" / "glassworld_ai"
+# GWTL #55815 (2): the service and every measurement tool
+CODE = [*sorted(SRC.rglob("*.py")), *sorted((REPO / "tools").rglob("*.py"))]
 SETTINGS = load_settings(REPO / "ai-service" / "config.toml")
 CTX = SETTINGS.num_ctx
 
@@ -103,8 +105,8 @@ ALLOWED = {
 def test_no_call_sends_a_context_size_of_its_own() -> None:
     """The guard: a new call with another num_ctx (a number, a prompt setting) fails here."""
     found = [
-        f"{path.relative_to(SRC)}:{line}: num_ctx={value}"
-        for path in sorted(SRC.rglob("*.py"))
+        f"{path.relative_to(REPO)}:{line}: num_ctx={value}"
+        for path in CODE
         for line, value in _keyword_values(ast.parse(path.read_text(encoding="utf-8")), "num_ctx")
         if value not in ALLOWED
     ]
@@ -114,8 +116,8 @@ def test_no_call_sends_a_context_size_of_its_own() -> None:
 def test_every_ollama_client_and_driver_of_the_service_and_tools_knows_the_size() -> None:
     """Built without num_ctx the warm-up loads with Ollama's default and the first call again."""
     missing = [
-        f"{path.relative_to(SRC)}:{node.lineno}"
-        for path in sorted(SRC.rglob("*.py"))
+        f"{path.relative_to(REPO)}:{node.lineno}"
+        for path in CODE
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
         if isinstance(node, ast.Call)
         and ast.unparse(node.func) in ("OllamaClient", "OllamaDriver")

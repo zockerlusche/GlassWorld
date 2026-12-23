@@ -382,7 +382,11 @@ async def run(
     guarded: list[dict[str, Any]] = []
     async with httpx.AsyncClient() as http:
         client = OllamaClient(
-            str(settings.ollama_url), settings.decider_model, http, settings.keep_alive
+            str(settings.ollama_url),
+            settings.decider_model,
+            http,
+            settings.keep_alive,
+            num_ctx=settings.num_ctx,  # A3268: warm-up loads as the calls
         )
         queue = ModelQueue(settings.queue_size)
         builder = OllamaBuilder(
