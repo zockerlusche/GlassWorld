@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from pathlib import Path
 from typing import Any
 
@@ -14,8 +15,13 @@ import httpx
 import pytest
 
 from glassworld_ai.llm.ollama import ChatMessage, OllamaClient
+from glassworld_ai.residency import Footprint, Residency
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "glassworld_ai"
+EXAMPLE = (
+    Path(__file__).resolve().parents[2]
+    / "contracts/examples/valid/conversation-request.greeting.json"
+)
 
 ANSWER = {"message": {"role": "assistant", "content": "{}"}}
 
@@ -242,3 +248,161 @@ def test_the_service_loads_only_through_the_residency() -> None:
     assert "language_model_blocked()" in call
     assert "warm_up" not in call
     assert source.count("load_with(") == 1
+
+
+class Driver:
+    """The residency's Ollama driver: a load makes the fake Ollama have the model."""
+
+    def __init__(self, ollama: Ollama) -> None:
+        self.ollama, self.loads = ollama, list[str]()
+
+    async def load(self, model_id: str) -> None:
+        self.loads.append(model_id)
+        await asyncio.sleep(0.05)
+        self.ollama.loaded_ctx = 5120
+
+    async def unload(self, model_id: str) -> None:
+        self.ollama.loaded_ctx = None
+
+
+def _residency(driver: Driver, budget: int = 7680) -> Residency:
+    footprint = Footprint("qwen3.5:9b", "language", "ollama", 6615, 1.0, frozenset())
+    return Residency({"qwen3.5:9b": footprint}, budget, {"ollama": driver})
+
+
+def test_a_model_ollama_let_go_is_loaded_again_once_though_the_residency_counted_it() -> None:
+    """GWTL #55898 (2): a pause over keep_alive or an Ollama restart - the residency still counts
+    the model as loaded, /api/ps lists none. Exactly one load, also for two calls at once."""
+    from glassworld_ai.app import _load_language_model  # pyright: ignore[reportPrivateUsage]
+
+    ollama = Ollama(None)
+    driver = Driver(ollama)
+    residency = _residency(driver)
+    residency.mark_loaded("qwen3.5:9b")
+
+    async def scenario() -> None:
+        async with httpx.AsyncClient(transport=ollama.transport()) as http:
+            client = _client(ollama, http)
+            client.load_with(lambda: _load_language_model(residency, "qwen3.5:9b"))
+            await asyncio.gather(_chat(client, 5), _chat(client, 5))
+
+    asyncio.run(scenario())
+    assert driver.loads == ["qwen3.5:9b"] and residency.is_loaded("qwen3.5:9b")
+
+
+def test_another_context_size_in_ollama_is_loaded_again_too() -> None:
+    from glassworld_ai.app import _load_language_model  # pyright: ignore[reportPrivateUsage]
+
+    ollama = Ollama(4096)
+    driver = Driver(ollama)
+    residency = _residency(driver)
+    residency.mark_loaded("qwen3.5:9b")
+
+    async def scenario() -> None:
+        async with httpx.AsyncClient(transport=ollama.transport()) as http:
+            client = _client(ollama, http)
+            client.load_with(lambda: _load_language_model(residency, "qwen3.5:9b"))
+            await _chat(client, 5)
+
+    asyncio.run(scenario())
+    assert driver.loads == ["qwen3.5:9b"]
+
+
+def test_lost_never_forgets_a_model_while_a_load_runs() -> None:
+    ollama = Ollama(None)
+    driver = Driver(ollama)
+    residency = _residency(driver)
+
+    async def scenario() -> None:
+        loading = asyncio.ensure_future(residency.ensure("qwen3.5:9b"))
+        await asyncio.sleep(0.01)  # the load holds the lock
+        residency.lost("qwen3.5:9b")
+        await loading
+
+    asyncio.run(scenario())
+    assert residency.is_loaded("qwen3.5:9b") and driver.loads == ["qwen3.5:9b"]
+
+
+def _refusing_client(ollama: Ollama, http: httpx.AsyncClient) -> OllamaClient:
+    """A residency whose budget is too small for the model: ensure refuses."""
+    from glassworld_ai.app import _load_language_model  # pyright: ignore[reportPrivateUsage]
+
+    residency = _residency(Driver(ollama), budget=4000)
+    client = _client(ollama, http)
+    client.load_with(lambda: _load_language_model(residency, "qwen3.5:9b"))
+    return client
+
+
+def test_a_refused_load_answers_model_unavailable_for_a_conversation(tmp_path: Path) -> None:
+    """GWTL #55898 (1): the residency's refusal reaches the caller as a missing model - the
+    conversation's ask_model answers model_unavailable and writes its log line."""
+    from glassworld_ai.calllog import CallLog
+    from glassworld_ai.jobs import JobFailedError
+    from glassworld_ai.llm.jobcall import ModelCallSettings, ask_model
+    from glassworld_ai.prompts import RenderedPrompt
+    from glassworld_ai.queue import ModelQueue, Priority
+    from glassworld_contracts.models.conversation_request_schema import ConversationRequest
+
+    ollama = Ollama(None)
+    log = CallLog(tmp_path / "conversation.jsonl")
+
+    async def scenario() -> None:
+        async with httpx.AsyncClient(transport=ollama.transport()) as http:
+            with pytest.raises(JobFailedError) as failed:
+                await ask_model(
+                    role="conversation",
+                    job=ConversationRequest.model_validate_json(
+                        EXAMPLE.read_text(encoding="utf-8")
+                    ),
+                    rendered=RenderedPrompt("conversation/reply.v17", "s", "u"),
+                    schema={},
+                    parse=json.loads,
+                    client=_refusing_client(ollama, http),
+                    queue=ModelQueue(4),
+                    settings=ModelCallSettings(
+                        temperature=0, num_ctx=5120, max_retries=0, call_timeout_s=5
+                    ),
+                    log=log,
+                    priority=Priority.PLAYER,
+                )
+            assert failed.value.code == "model_unavailable"
+
+    asyncio.run(scenario())
+    assert [r["outcome"] for r in log.read()] == ["unavailable"]
+    assert "/api/chat" not in ollama.paths
+
+
+def test_a_refused_load_answers_model_unavailable_for_a_decision(tmp_path: Path) -> None:
+    from test_thoughts import REQUEST
+
+    from glassworld_ai.calllog import CallLog
+    from glassworld_ai.decider.backends import DecisionError, ModelSettings, OllamaDecider
+    from glassworld_ai.prompts import load_prompt
+    from glassworld_ai.queue import ModelQueue
+    from glassworld_ai.texts import TextCatalog
+    from glassworld_ai.vocabulary import Vocabulary
+    from glassworld_contracts import DecisionRequest
+
+    repo = Path(__file__).resolve().parents[2]
+    ollama = Ollama(None)
+    log = CallLog(tmp_path / "decider.jsonl")
+
+    async def scenario() -> None:
+        async with httpx.AsyncClient(transport=ollama.transport()) as http:
+            decider = OllamaDecider(
+                client=_refusing_client(ollama, http),
+                queue=ModelQueue(4),
+                template=load_prompt(repo / "prompts", "decider/decide", 29),
+                vocab=Vocabulary.load(repo / "content" / "vocabulary"),
+                settings=ModelSettings(
+                    temperature=0.7, num_ctx=5120, char_budget=6000, max_retries=0
+                ),
+                log=log,
+                texts=TextCatalog.load(repo / "content" / "i18n"),
+            )
+            with pytest.raises(DecisionError) as failed:
+                await decider.decide(DecisionRequest.model_validate(REQUEST), time.monotonic() + 5)
+            assert failed.value.code == "model_unavailable"
+
+    asyncio.run(scenario())
+    assert [r["outcome"] for r in log.read()] == ["unavailable"]

@@ -201,7 +201,7 @@ def create_app(
                 # A3268 c) (GWTL #55817): only through the residency, never past the budget, and
                 # never while the night keeps the language model unloaded for images or sound
                 ollama.load_with(
-                    lambda: residency.ensure(ollama.model),
+                    lambda: _load_language_model(residency, ollama.model),
                     lambda: not app.state.planner.language_model_blocked(),
                 )
             comfy_driver = ComfyUIDriver(str(settings.comfyui_url), client)
@@ -1128,6 +1128,19 @@ def _ids_if_valid(data: object) -> tuple[str | None, int | None]:
         tick if isinstance(tick, int) and not isinstance(tick, bool) and tick >= 0 else None
     )
     return valid_rid, valid_tick
+
+
+async def _load_language_model(residency: Residency, model: str) -> None:
+    """A3268 c): the background load of a call that found the model missing in Ollama (/api/ps) -
+    only through the residency (budget, never-together models). The residency may still count it
+    as loaded (Ollama let it go after a long pause or was restarted, GWTL #55898): forget that
+    first, then load. A refusal (budget, no driver) becomes OllamaUnavailableError, so decisions
+    and conversations answer model_unavailable with their log line as for any missing model."""
+    residency.lost(model)
+    try:
+        await residency.ensure(model)
+    except ResidencyError as error:
+        raise OllamaUnavailableError(f"the language model cannot be loaded: {error}") from error
 
 
 async def _warm_up(app: FastAPI, ollama: OllamaClient, retry_s: float) -> None:
