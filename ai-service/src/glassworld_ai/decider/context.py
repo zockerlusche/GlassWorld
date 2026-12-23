@@ -169,6 +169,7 @@ def _build_values(
                 found = found or texts.get(locale, f"vocab.nickname.{label}")
             return found or _humanize(label)
 
+        kin = _kin(request, settings) if settings.get("people_kin") else None
         values.update(
             _v2_values(
                 request,
@@ -178,9 +179,11 @@ def _build_values(
                 who=who,
                 nickname=nickname,
                 # v27 (A3204, GWTL #54209): kin show with their tie, never as "a stranger".
-                kin=_kin(request, settings) if settings.get("people_kin") else None,
+                kin=kin,
             )
         )
+        # v30 (A3223): the remembered ones out of sight by the same rule as those in sight.
+        values["farther"] = _farther(request, settings, who=who, nickname=nickname, kin=kin)
     if template.version >= 3:
         values["body"] = _body(request, settings)
         values["environment"] = _environment(
@@ -351,10 +354,45 @@ def _animals(request: DecisionRequest, settings: dict[str, Any]) -> str:
     return f"{words['heading']}\n" + "\n".join(lines) + "\n\n"
 
 
-def _farther(request: DecisionRequest, settings: dict[str, Any]) -> str:
+def _called_label(
+    called: Any,
+    tie: str | None,
+    who: str,
+    nickname: Callable[[str, str | None], str | None] | None,
+) -> str:
+    """How this inhabitant calls another (B9 R11) - one rule for one in sight and, from decide v30
+    (A3223), one remembered out of sight: the tie with the name it knows ("your partner \"Mara\""),
+    the name, the nickname it gave (only prompts with nicknames, b9_parts), else `who`."""
+    name = _proper(getattr(called, "name", None)) if called is not None else None
+    feature = getattr(called, "label", None) if called is not None else None
+    sex = getattr(called, "sex", None) if called is not None else None
+    nick = (
+        nickname(_id(feature), str(sex) if sex else None)
+        if nickname is not None and feature is not None
+        else None
+    )
+    if tie is not None:  # v27 (A3204): "your child", "your partner \"Mara\""
+        return f'{tie} "{name}"' if name else tie
+    if name:
+        return f'{who} you call "{name}"'
+    if nick:  # Marcel W1694 (R11): strangers keep the nickname this inhabitant gave them
+        return f'{who} you call "{nick}" (a nickname)'
+    return who
+
+
+def _farther(
+    request: DecisionRequest,
+    settings: dict[str, Any],
+    who: str = "someone",
+    nickname: Callable[[str, str | None], str | None] | None = None,
+    kin: dict[str, str] | None = None,
+) -> str:
     """v21 (A1691, A2839): what lies beyond sight - outlines and sounds, the people out of sight
     with where and when they were last seen, the places remembered by how they felt. Each only as
-    it is, never what to do (R32, B2584). Empty without such fields or without prompt words."""
+    it is, never what to do (R32, B2584). Empty without such fields or without prompt words.
+    v30 (A3223, words ``known_called``/``stranger_called``): a remembered one as one in sight -
+    the name it knows, the tie (`kin`), the nickname (`nickname`) - never a name it does not know
+    (the core sends only those, B2462); else as v29."""
     words = _table_of(settings, "farther")
     if "heading" not in words:
         return ""
@@ -382,19 +420,32 @@ def _farther(request: DecisionRequest, settings: dict[str, Any]) -> str:
         getattr(perception, "remembered_inhabitants", None) or [],
         key=lambda p: (p.hours_ago, _id(p.id)),
     )[: int(words.get("max_people", "6"))]
+    by_name = "known_called" in words and "stranger_called" in words
     for person in people:
         relation = relations.get(_id(person.id))
-        who = (
-            Template(words["known"]).safe_substitute(
+        label = (
+            _called_label(
+                getattr(person, "called", None), (kin or {}).get(_id(person.id)), who, nickname
+            )
+            if by_name
+            else who
+        )
+        if label != who:  # v30: it knows a name, a tie or a nickname for them
+            known, strange = words["known_called"], words["stranger_called"]
+        else:
+            known, strange = words["known"], words["stranger"]
+        person_who = (
+            Template(known).safe_substitute(
+                called=label,
                 affection=_word(relation_words, relation.affection),
                 trust=_word(relation_words, relation.trust),
             )
             if relation is not None
-            else words["stranger"]
+            else Template(strange).safe_substitute(called=label)
         )
         lines.append(
             Template(words["person"]).safe_substitute(
-                who=f"{who} [{_id(person.id)}]",
+                who=f"{person_who} [{_id(person.id)}]",
                 ago=_ago(person.hours_ago, words),
                 direction=where(person.direction),
             )
@@ -513,23 +564,7 @@ def _v2_values(
         seen = [_humanize(_id(c)) for c in other.visible_conditions or []]
         looks = f"; you notice: {', '.join(seen)}" if signs and seen else ""  # signs (B2543)
         # B9 (v5 fields, optional): the name this inhabitant knows, a child, someone lying still.
-        called = getattr(other, "called", None)
-        name = _proper(getattr(called, "name", None)) if called is not None else None
-        feature = getattr(called, "label", None) if called is not None else None
-        sex = getattr(called, "sex", None) if called is not None else None
-        nick = (
-            nickname(_id(feature), str(sex) if sex else None)
-            if nickname is not None and feature is not None
-            else None
-        )
-        if tie is not None:  # v27 (A3204): "your child", "your partner \"Mara\""
-            label = f'{tie} "{name}"' if name else tie
-        elif name:
-            label = f'{who} you call "{name}"'
-        elif nick:  # Marcel W1694 (R11): strangers keep the nickname this inhabitant gave them
-            label = f'{who} you call "{nick}" (a nickname)'
-        else:
-            label = who
+        label = _called_label(getattr(other, "called", None), tie, who, nickname)
         young = _id(getattr(other, "life_stage", None) or "") in {"baby", "toddler", "child"}
         if young and not (tie is not None and "child" in tie):
             label += " (a child)"

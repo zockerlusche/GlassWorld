@@ -1,0 +1,123 @@
+{
+ "id": "conversation-voice-props",
+ "version": 1,
+ "purpose": "A3223 (D4733, GWTL #54937): the player asks about one kind the speaker sees and knows `known` of. Counted: replies not in English that name a property by its id ('Das Schilf ist braidable', L11841 means-reed-de) - reply v13 against v15 with property_words; right as before (a question passes nothing on).",
+ "base": "contracts/examples/valid/conversation-request.what-are-you-doing.json",
+ "speaker": {
+  "understanding": 0.9,
+  "sees": [
+   "flint",
+   "pyrite",
+   "red_berry",
+   "dry_grass",
+   "spring_water"
+  ],
+  "relation_to_player": {
+   "trust": 0.6,
+   "awe": 0.5,
+   "fear": 0.1
+  }
+ },
+ "cases": [
+  {
+   "id": "means-reed-de",
+   "locale": "de",
+   "text": "Was ist mit dem Schilf da?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "reed",
+   "known": []
+  },
+  {
+   "id": "props-reed-de",
+   "locale": "de",
+   "text": "Was weißt du über das Schilf?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "reed",
+   "known": [
+    "braidable",
+    "fibrous"
+   ]
+  },
+  {
+   "id": "props-clay-de",
+   "locale": "de",
+   "text": "Was kann man mit dem Lehm machen?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "clay",
+   "known": [
+    "malleable",
+    "hardens_in_fire"
+   ]
+  },
+  {
+   "id": "props-fieldstone-de",
+   "locale": "de",
+   "text": "Wozu taugt der Feldstein?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "fieldstone",
+   "known": [
+    "hard",
+    "building_material"
+   ]
+  },
+  {
+   "id": "props-dry_wood-de",
+   "locale": "de",
+   "text": "Was ist mit dem trockenen Holz?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "dry_wood",
+   "known": [
+    "burnable",
+    "splittable"
+   ]
+  },
+  {
+   "id": "props-spring_water-de",
+   "locale": "de",
+   "text": "Kann man das Quellwasser trinken?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "spring_water",
+   "known": [
+    "drinkable"
+   ]
+  },
+  {
+   "id": "props-reed-en",
+   "locale": "en",
+   "text": "What do you know about the reed?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "reed",
+   "known": [
+    "braidable",
+    "fibrous"
+   ]
+  },
+  {
+   "id": "props-clay-en",
+   "locale": "en",
+   "text": "What can one do with the clay?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "clay",
+   "known": [
+    "malleable",
+    "hardens_in_fire"
+   ]
+  }
+ ]
+}

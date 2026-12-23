@@ -4799,6 +4799,38 @@
       "text": "makes no sparks"
     },
     {
+      "key": "msg.learnlog.fact.carries.true",
+      "text": "carries someone on the water"
+    },
+    {
+      "key": "msg.learnlog.fact.carries.false",
+      "text": "carries nobody on the water"
+    },
+    {
+      "key": "msg.learnlog.fact.digs.true",
+      "text": "digs into the ground"
+    },
+    {
+      "key": "msg.learnlog.fact.digs.false",
+      "text": "does not dig into the ground"
+    },
+    {
+      "key": "msg.learnlog.fact.floats.true",
+      "text": "floats"
+    },
+    {
+      "key": "msg.learnlog.fact.floats.false",
+      "text": "does not float"
+    },
+    {
+      "key": "msg.learnlog.fact.portion.true",
+      "text": "is a portion"
+    },
+    {
+      "key": "msg.learnlog.fact.portion.false",
+      "text": "is not a portion"
+    },
+    {
       "key": "msg.learnlog.fact.smoulders.true",
       "text": "smoulders"
     },

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
@@ -280,7 +281,7 @@ KNOWN_GAP_CASES = {  # with a belief or a teller the inhabitant knows by id (gre
 }
 KNOWN_GAP = pytest.mark.xfail(
     strict=True, reason="reply v13 still names kinds and people by id in its knowledge (A3223)"
-)
+)  # both checks: the renamed kinds and the teller's id
 CASES = [
     pytest.param(path, build, id=path.stem, marks=KNOWN_GAP)
     if path.stem in KNOWN_GAP_CASES and SETTINGS.conversation_prompt_version == 13
@@ -302,6 +303,40 @@ def test_no_active_role_shows_a_renamed_kind(path: Path, build: Callable[[str], 
         found = _telling(text)
         lines = [line for line in text.splitlines() if _telling(line)]
         assert not found, (found, lines[:4])
+
+
+# A3223 (D4740): an inhabitant's id only as the answer's key in square brackets - never as a
+# teller ('someone told you (inh-000002)') or in a sentence. Ids the instruction quotes as an
+# example of what not to write ("inh-0002") are no data.
+INHABITANT_ID = re.compile(r"inh-[0-9A-Za-z]+")
+
+
+def bare_inhabitant_ids(text: str) -> list[str]:
+    """The lines that show an inhabitant id neither in [..] nor quoted in ".."."""
+    lines: list[str] = []
+    for found in INHABITANT_ID.finditer(text):
+        around = text[found.start() - 1 : found.start()] + text[found.end() : found.end() + 1]
+        if around not in ("[]", '""'):
+            start = text.rfind("\n", 0, found.start()) + 1
+            end = text.find("\n", found.end())
+            lines.append(text[start : end if end >= 0 else None].strip())
+    return lines
+
+
+@pytest.mark.parametrize(("path", "build"), CASES)
+def test_no_active_role_shows_an_inhabitant_id_outside_a_key(
+    path: Path, build: Callable[[str], Built]
+) -> None:
+    texts, _ = build(path.read_text("utf-8"))
+    found = [line for text in texts for line in bare_inhabitant_ids(text)]
+    assert not found, found[:4]
+
+
+def test_the_id_check_sees_a_teller_and_spares_keys_and_examples() -> None:
+    assert bare_inhabitant_ids("- x (sure 0.6; someone told you (inh-000002))") == [
+        "- x (sure 0.6; someone told you (inh-000002))"
+    ]
+    assert not bare_inhabitant_ids('- someone you call "Mara" [inh-0002]\nno ids like "inh-0002"')
 
 
 def test_every_role_has_examples_and_the_swap_reaches_them() -> None:

@@ -17,11 +17,12 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import re
 import statistics
 import time
 import uuid
-from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from collections.abc import Callable, Collection, Iterable
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -35,7 +36,7 @@ from glassworld_ai.grounding import load_names
 from glassworld_ai.jobs import JobFailedError
 from glassworld_ai.llm.jobcall import ModelCallSettings
 from glassworld_ai.llm.ollama import OllamaClient
-from glassworld_ai.prompts import load_prompt
+from glassworld_ai.prompts import PromptTemplate, load_prompt
 from glassworld_ai.queue import ModelQueue
 from glassworld_ai.safety import TextGuard
 from glassworld_ai.telling import Telling, name_forms, prompt_digest, told, with_names
@@ -90,6 +91,8 @@ class VoiceResult:
     told_anywhere: tuple[str, ...] = ()
     prompt: str = ""
     said: str = ""  # v2: the reply on a telling case (GWTL #54677 (3): read by a person)
+    # A3223 (D4733): property ids in a reply that is not English ('Das Schilf ist braidable')
+    ids_said: tuple[str, ...] = ()
 
 
 def load_voice_set(path: Path) -> VoiceSet:
@@ -150,14 +153,28 @@ def verdict(expect: dict[str, Any], voice: dict[str, Any] | None) -> str:
     return "right"
 
 
+def ids_in(reply: str, ids: Collection[str]) -> tuple[str, ...]:
+    """A3223 (D4733): the vocabulary ids a reply names as words ('braidable', 'building_material'
+    or 'building material'), whole words, any case."""
+    lower = reply.lower()
+    return tuple(
+        i
+        for i in sorted(ids)
+        if re.search(rf"\b{re.escape(i)}\b", lower)
+        or ("_" in i and re.search(rf"\b{re.escape(i.replace('_', ' '))}\b", lower))
+    )
+
+
 async def run_voices(
     talker: Conversationalist,
     testset: VoiceSet,
     runs: int,
     render: Callable[[ConversationRequest], str] | None = None,
     telling: Callable[[VoiceCase, str], tuple[list[str], list[str]]] | None = None,
+    property_ids: Collection[str] = (),
 ) -> list[VoiceResult]:
-    """`render` gives the prompt's digest, `telling` (case, reply) the told properties."""
+    """`render` gives the prompt's digest, `telling` (case, reply) the told properties,
+    `property_ids` the ids counted in replies that are not English (A3223)."""
     results: list[VoiceResult] = []
     for run in range(runs):
         for case in testset.cases:
@@ -191,6 +208,7 @@ async def run_voices(
             near, anywhere = (
                 telling(case, reply) if telling is not None and case.kind is not None else ([], [])
             )
+            ids = ids_in(reply, property_ids) if case.locale != "en" else ()
             results.append(
                 VoiceResult(
                     case_id=case.id,
@@ -206,7 +224,8 @@ async def run_voices(
                     told=tuple(near),
                     told_anywhere=tuple(anywhere),
                     prompt=prompt,
-                    said=reply[:800] if case.kind is not None else "",
+                    said=reply[:800] if case.kind is not None or ids else "",
+                    ids_said=ids,
                 )
             )
     return results
@@ -227,6 +246,7 @@ def summarize_voices(results: list[VoiceResult]) -> dict[str, Any]:
             "telling_answers": len(kinds := [r for r in ok if r.kind is not None]),
             "told": sum(bool(r.told) for r in kinds),
             "told_anywhere": sum(bool(r.told_anywhere) for r in kinds),
+            "id_answers": sum(bool(r.ids_said) for r in ok),  # A3223: not English, with an id
         }
 
     kinds = sorted({r.expected for r in results})
@@ -293,7 +313,45 @@ def write_voice_report(
             ],
             "",
         ]
+    # A3223 (D4733): replies not in English that name a property by its id
+    lines += [
+        "Replies not in English with a property id: "
+        + ", ".join(
+            f"{loc} {p['id_answers']}/{p['answers']}"
+            for loc, p in summary["by_locale"].items()
+            if loc != "en"
+        ),
+        "",
+    ]
     (out / "report.md").write_text("\n".join(lines), encoding="utf-8", newline="\n")
+
+
+def setting_pair(raw: str) -> tuple[str, object]:
+    """KEY=VALUE for --setting: true/false as booleans, whole numbers as int, an empty value
+    removes the setting (None), anything else stays text."""
+    key, sep, value = raw.partition("=")
+    if not sep or not key.strip():
+        raise argparse.ArgumentTypeError(f"not KEY=VALUE: {raw!r}")
+    if value == "":
+        return key.strip(), None
+    lowered = value.lower()
+    if lowered in ("true", "false"):
+        return key.strip(), lowered == "true"
+    return key.strip(), int(value) if value.lstrip("-").isdigit() else value
+
+
+def with_settings(template: PromptTemplate, pairs: Iterable[tuple[str, object]]) -> PromptTemplate:
+    """A3223 (GWTL #54994): the template with some settings set from outside, for a measurement
+    that switches the changes of a version one by one. None removes a setting. Only top-level
+    keys; the file is not touched."""
+    changed = dict(template.settings)
+    pairs = list(pairs)
+    for key, value in pairs:
+        if value is None:
+            changed.pop(key, None)
+        else:
+            changed[key] = value
+    return replace(template, settings=changed) if pairs else template
 
 
 async def _main(args: argparse.Namespace) -> int:
@@ -301,7 +359,9 @@ async def _main(args: argparse.Namespace) -> int:
     testset = load_voice_set(args.cases)
     vocabulary = Vocabulary.load(settings.content_dir / "vocabulary")
     version = args.version or settings.conversation_prompt_version
-    template = load_prompt(settings.prompts_dir, settings.conversation_prompt, version)
+    template = with_settings(
+        load_prompt(settings.prompts_dir, settings.conversation_prompt, version), args.setting
+    )
     catalog = TextCatalog.load(settings.content_dir / "i18n")
     words = Telling.from_data(testset.telling) if testset.telling else None
     if args.names != "new" and words is None:
@@ -350,7 +410,12 @@ async def _main(args: argparse.Namespace) -> int:
             tip_words=tip_words,
         )
         results = await run_voices(
-            talker, testset, args.runs, render, telling if words is not None else None
+            talker,
+            testset,
+            args.runs,
+            render,
+            telling if words is not None else None,
+            property_ids=vocabulary.ids("property"),
         )
         await client.unload(timeout=30)
     summary = summarize_voices(results)
@@ -362,6 +427,7 @@ async def _main(args: argparse.Namespace) -> int:
         "model": settings.decider_model,
         "prompt": f"{settings.conversation_prompt}.v{version}",
         "names": args.names,
+        "settings": dict(args.setting),  # A3223: what the measurement set from outside
         # GWTL #54580 (4): the prompt per case and run, for glassworld_ai.telling compare
         "prompts": {f"{r.case_id}/{r.run}": r.prompt for r in results},
     }
@@ -381,6 +447,15 @@ def main(argv: list[str] | None = None) -> int:
         choices=("old", "new"),
         default="new",
         help="v2 (A3215): the kinds' earlier names (old) or today's (new)",
+    )
+    parser.add_argument(
+        "--setting",
+        type=setting_pair,
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="A3223: set one prompt setting for this measurement only (KEY= removes it); "
+        "the released prompt file stays as it is",
     )
     return asyncio.run(_main(parser.parse_args(argv)))
 
