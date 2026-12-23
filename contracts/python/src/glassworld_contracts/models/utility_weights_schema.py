@@ -409,7 +409,7 @@ class UtilityWeights(BaseModel):
     )
     sleep_place_half_m: float | None = Field(
         None,
-        description="A3231 (GWTL #56159): distance (m) at which a place to sleep counts half - factor 1 / (1 + distance / this), never cut off, for the sleep_place lines only (the routine's walk, the choice WHERE, the decider's order). Omitted = the general distance factor (distance_falloff).",
+        description="A3231 (GWTL #56159): how far a place to sleep may be and still tempt - at this distance (m) a place is half as tempting as one right here, at twice the distance a third, and so on (factor 1 / (1 + distance / this)); nothing is cut off, so a strong reason (an own child) can still carry farther. With 40: at 20 m two thirds, at 40 m half, at 80 m a third, at 140 m a fifth. For the sleep_place lines only (the routine's walk, the choice WHERE, the decider's order). Omitted = the general distance factor (distance_falloff).",
         gt=0.0,
         le=1000.0,
     )
