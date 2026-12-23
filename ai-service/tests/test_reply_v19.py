@@ -58,7 +58,9 @@ def test_v19_speaks_of_the_island_and_the_voice_without_game_words_or_a_negated_
     ):
         assert word not in system.replace("player_name", ""), word
     assert "You live on a calm island; it is the only place you know." in system
-    assert "You speak from what you have seen, done and felt yourself." in system
+    assert "Something you have never done, you may try or not, as you like." in system
+    # GWTL #56472: neither "only what I have done" nor "glad to try" (obedient)
+    assert "seen, done and felt" not in system and "glad" not in system
     assert "say no\n    briefly in your own words. Do not repeat what was asked." in system
 
 
