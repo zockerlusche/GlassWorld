@@ -67,6 +67,12 @@ public sealed record InhabitantSnapshot(
     /// </summary>
     public string? Name { get; init; }
 
+    /// <summary>
+    /// A3239 (GWTL #55085 b): whether the inhabitant sleeps now (the core's sleep, InhabitantsSystem.IsAsleep) - the figure's eyes
+    /// follow it, not the clip it lies in. Read-only view, not part of the state hash.
+    /// </summary>
+    public bool Asleep { get; init; }
+
     /// <summary>The thing it holds in its hand (AK1a), or null - for the look (hand point, carrying while walking).</summary>
     public string? Held { get; init; }
 
@@ -223,6 +229,7 @@ public static class WorldView
                 PuzzlingQuestionIds = decisions.PuzzlingQuestionIds(i),
                 Name = i.Name,
                 Held = i.Held,
+                Asleep = inhabitants.IsAsleep(i),
                 LifeStage = i.LifeStage,
                 AgeYears = i.AgeYears,
                 Worn = i.Worn,

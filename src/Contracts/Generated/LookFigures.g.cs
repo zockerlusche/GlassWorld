@@ -13,6 +13,24 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class FigureClosedEyes
+    {
+
+        /// <summary>
+        /// The eyes stay closed while the core says the figure sleeps; they open as it wakes (a baby lying awake has open eyes).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("asleep")]
+        public bool Asleep { get; set; } = default!;
+
+        /// <summary>
+        /// The eyes of one who died stay closed and its mouth rests without a smile, while its body still lies.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("departed")]
+        public bool Departed { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class FigureRestLight
     {
 
@@ -1025,6 +1043,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("inside_shelter_m")]
         public double? InsideShelterM { get; set; } = default!;
+
+        /// <summary>
+        /// A3239 (GWTL #54975, B2472): when a figure's eyes stay closed - while the core says it sleeps (not by the clip it lies in) and once it has died (its body still lies). Omitted = the eyes only blink.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("closed_eyes")]
+        public FigureClosedEyes? ClosedEyes { get; set; } = default!;
 
         /// <summary>
         /// A1394 part 4 (B9 R28, A3159, B2466): a soft warm light on the ground under one who is fading and lies asleep; it grows weaker as the will to live sinks, and after the death it fades out while the figure stays lying. Omitted = none.

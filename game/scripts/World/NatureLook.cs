@@ -253,6 +253,9 @@ public partial class NatureLook : Node3D
 
     private static Color Linear(Rgb c) => new Color(c.R, c.G, c.B).SrgbToLinear();
 
+    /// <summary>Check runs only (A3239): the share of the ground shown under snow now (0..1).</summary>
+    public double SnowShown => _seasonShown?.SnowCover ?? 0;
+
     private void Apply(SeasonMix mix)
     {
         if (mix.Equals(_seasonShown))

@@ -210,56 +210,60 @@ namespace GlassWorld.Contracts
         Stone = 8,
 
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("mound")]
+        Mound = 9,
+
+
         [System.Text.Json.Serialization.JsonStringEnumMemberName("tuft")]
-        Tuft = 9,
+        Tuft = 10,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("flower")]
-        Flower = 10,
+        Flower = 11,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("mushroom")]
-        Mushroom = 11,
+        Mushroom = 12,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("pool")]
-        Pool = 12,
+        Pool = 13,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("spring")]
-        Spring = 13,
+        Spring = 14,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("log")]
-        Log = 14,
+        Log = 15,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("fruit")]
-        Fruit = 15,
+        Fruit = 16,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("shell")]
-        Shell = 16,
+        Shell = 17,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("reeds")]
-        Reeds = 17,
+        Reeds = 18,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("flame")]
-        Flame = 18,
+        Flame = 19,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("cradle")]
-        Cradle = 19,
+        Cradle = 20,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("marker")]
-        Marker = 20,
+        Marker = 21,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("none")]
-        None = 21,
+        None = 22,
 
 
     }

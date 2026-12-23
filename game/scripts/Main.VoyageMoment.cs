@@ -13,11 +13,6 @@ public partial class Main
     private const string VoyageCraft = "moment_craft";
 
     /// <summary>
-    /// The inhabitant nearest to a shore sets out from there on a craft the core counts as one (the data's craft properties) -
-    /// set up as the crossing tests do, the core decides the rest (where to, turning back). Pictures while it is on the water,
-    /// the camera following it; the log shows the voyage's lines.
-    /// </summary>
-    /// <summary>
     /// The craft of the crossing picture is a type of this check run only: registered here, and again after a moment starts
     /// the world anew from a save game that holds it (L11467: the loaded world did not know it, a step failed, the world stood).
     /// </summary>
@@ -29,6 +24,11 @@ public partial class Main
         }
     }
 
+    /// <summary>
+    /// The inhabitant nearest to a shore sets out from there on a craft the core counts as one (the data's craft properties) -
+    /// set up as the crossing tests do, the core decides the rest (where to, turning back). Pictures while it is on the water,
+    /// the camera following it; the log shows the voyage's lines.
+    /// </summary>
     private async Task<int> VoyageMomentAsync(SimulationHost host, MomentShot moment)
     {
         if (host.Crossing is not { } crossing || host.Content.Crossing is not { } data || host.Map is not { } map || host.WeatherSystem is not { } weather)

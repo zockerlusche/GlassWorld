@@ -709,6 +709,20 @@ public partial class WorldPresenter : Node3D
         });
     }
 
+    /// <summary>Check runs only (A3239): "closed" or "open" for the inhabitant's figure (one who died too), "-" without one.</summary>
+    internal string EyesForShots(string inhabitantId) =>
+        (_islandNodes.TryGetValue(inhabitantId, out var node) ? node : DepartedFigure(inhabitantId)) is GlassWorld.Game.World.FigureView figure
+            ? (figure.EyesClosed ? "closed" : "open")
+            : "-";
+
+    /// <summary>Check runs only (A3239): where the inhabitant's figure faces (degrees, camera yaw), null without one.</summary>
+    internal double? FacingForShots(string inhabitantId) =>
+        _islandNodes.TryGetValue(inhabitantId, out var node) && node is GlassWorld.Game.World.FigureView figure ? figure.FacingDeg : null;
+
+    /// <summary>Check runs only (A3239): where the inhabitant's face points (world direction), null without one.</summary>
+    internal Vector3? FaceForShots(string inhabitantId) =>
+        _islandNodes.TryGetValue(inhabitantId, out var node) && node is GlassWorld.Game.World.FigureView figure ? figure.FaceDirection : null;
+
     /// <summary>Whether an inhabitant's figure lies now (island figures; the placeholder world has none lying).</summary>
     internal bool LiesNow(string inhabitantId) =>
         _islandNodes.TryGetValue(inhabitantId, out var node) && node is GlassWorld.Game.World.FigureView { Lying: true };

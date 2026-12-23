@@ -108,6 +108,13 @@ public static class ObjectShapes
             case ObjectLookShape.Stone:
                 parts.Add(IslandPiece.Rock(13, new Vector3(0.38f, 0.24f, 0.32f), Colors.White), Transform3D.Identity, color(0), closedHull: true);
                 break;
+            case ObjectLookShape.Mound:
+                // A3239 (GWTL #54985 (2)): a low mound of earth - an ellipsoid whose centre lies on the ground, so its upper half
+                // shows (1 x 0.19 x 0.22 of the size; the grave's 1.6 m: 1.6 m long, 0.3 m high, 0.7 m wide - inside the ring of its
+                // stones, grave_stones ring_m 0.8). Drawing only. GWTL #55085/#55206/#55313 (B2640): dark earth (role 0) turning
+                // softly lighter towards the top (role 1) - no clods (they looked like holes), calm rather than rich.
+                parts.Add(Ball(0.5f, 10, 5), At(0, 0, 0, 1f, 0.38f, 0.44f), color(0), closedHull: true, towardsTop: color(1));
+                break;
             case ObjectLookShape.Tuft:
                 Blades(parts, 0.32f, color(0));
                 break;
@@ -363,9 +370,10 @@ public static class ObjectShapes
         /// <summary>
         /// Appends a mesh. With <paramref name="closedHull"/> (a flat-shaded stone) the outline directions
         /// are the common ones of all corners at a place, so the ink hull does not fall apart into loose
-        /// faces; otherwise every vertex is pushed out along its own normal.
+        /// faces; otherwise every vertex is pushed out along its own normal. A3239: with <paramref name="towardsTop"/> its colour
+        /// turns softly into that role's from the ground up to its highest point (the season's weights stay the first role's).
         /// </summary>
-        public void Add(Mesh mesh, Transform3D transform, Color role, bool closedHull = false)
+        public void Add(Mesh mesh, Transform3D transform, Color role, bool closedHull = false, Color? towardsTop = null)
         {
             var (color, weights) = Role(role);
             var arrays = mesh.SurfaceGetArrays(0);
@@ -386,9 +394,14 @@ public static class ObjectShapes
             var hull = closedHull
                 ? OutlineHull.Directions([.. placed.Select(ToPoint)], [.. turned.Select(ToPoint)], outlineMitreLimit)
                 : null;
+            // L11974: the gradient over what shows above the ground (the mound's lower half lies under it), and only part way to
+            // the top colour - the earth stays darkish (GWTL #55313: a clear step, no flat colour).
+            var (low, high) = placed.Length == 0 ? (0f, 0f) : (Math.Max(0f, placed.Min(p => p.Y)), placed.Max(p => p.Y));
+            var top = towardsTop is { } t ? Role(t).Color : color;
             for (var k = 0; k < indices.Length; k++)
             {
-                Vertex(placed[k], turned[k], hull is null ? turned[k] : ToVector(hull[k]), color, weights);
+                var share = high > low ? 0.85f * Mathf.SmoothStep(0f, 1f, Math.Max(0f, placed[k].Y - low) / (high - low)) : 0f;
+                Vertex(placed[k], turned[k], hull is null ? turned[k] : ToVector(hull[k]), color.Lerp(top, share), weights);
             }
         }
 

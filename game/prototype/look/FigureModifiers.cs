@@ -297,6 +297,34 @@ public partial class FaceDriver : Node
     /// <summary>Whether the eyes blink.</summary>
     public bool Blinking { get; set; } = true;
 
+    /// <summary>A3239: the eyes stay closed (asleep, departed) - no blink then; false opens them again.</summary>
+    public bool EyesClosed { get; set; }
+
+    /// <summary>
+    /// A3239: sets the face at once, without easing - the mouth and brows at rest, the eyes closed or open as
+    /// <see cref="EyesClosed"/> says. For a figure that freezes next (one who died), whose face no longer eases.
+    /// </summary>
+    public void Still()
+    {
+        if (Body is null)
+        {
+            return;
+        }
+
+        foreach (var shape in Mouths.Select(m => m.Shape).Concat(Brows))
+        {
+            if (_shapes.BlendShape(Body, shape) is var index and >= 0)
+            {
+                Body.SetBlendShapeValue(index, 0f);
+            }
+        }
+
+        if (_shapes.BlendShape(Body, "blink") is var blink and >= 0)
+        {
+            Body.SetBlendShapeValue(blink, EyesClosed ? 1f : 0f);
+        }
+    }
+
     /// <inheritdoc/>
     public override void _Ready() => _state = Seed | 1;
 
@@ -345,8 +373,8 @@ public partial class FaceDriver : Node
         var blink = _shapes.BlendShape(Body, "blink");
         if (blink >= 0)
         {
-            var closed = 0f;
-            if (Blinking && _time >= _nextBlink)
+            var closed = EyesClosed ? 1f : 0f;
+            if (!EyesClosed && Blinking && _time >= _nextBlink)
             {
                 var phase = (_time - _nextBlink) / 0.16;
                 closed = phase < 1 ? Mathf.Sin((float)(phase * Mathf.Pi)) : 0f;

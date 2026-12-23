@@ -1237,6 +1237,7 @@ public partial class WorldPresenter
             _rig?.Model.StopFollowing();
         }
 
+        figure.LayStill(); // A3239: eyes closed, no smile
         figure.SetFrozen(true);
         _departed[id] = (figure, body.Thing, thing.Position.X, thing.Position.Z);
         if (_restLights.TryGetValue(id, out var light))
@@ -1468,6 +1469,9 @@ public partial class WorldPresenter
         material.AlbedoColor = new Color(c.R, c.G, c.B, (float)Math.Clamp(alpha, 0, 1));
     }
 
+    /// <summary>Check runs only (A3239): the figure of one who died, still lying (null when gone or never kept).</summary>
+    private Node3D? DepartedFigure(string id) => _departed.TryGetValue(id, out var d) ? d.Node : null;
+
     /// <summary>A1394 part 4 check runs: how long the light of one who died takes to fade out (null: no light in the data).</summary>
     internal double? RestLightFadeS => _figuresLook?.RestLight?.FadeOutS;
 
@@ -1475,9 +1479,11 @@ public partial class WorldPresenter
     internal string LightForShots()
     {
         var shadow = RenderingServer.GlobalShaderParameterGet("cloud_shadow").AsVector4();
+        // GWTL #54943/#54985 (4): the snow shown on the ground and the weather (the pale meadow of L11872).
+        var snow = System.FormattableString.Invariant($"snow={_nature?.SnowShown ?? 0:0.00} weather={_host?.WeatherSystem?.Current ?? "-"}");
         return _daylight is { } d
-            ? System.FormattableString.Invariant($"sun={d.Sun.LightEnergy:0.00} ambient={d.Environment.AmbientLightEnergy:0.00} cloud_shadow={shadow.X:0.00}")
-            : System.FormattableString.Invariant($"sun=none cloud_shadow={shadow.X:0.00}");
+            ? System.FormattableString.Invariant($"sun={d.Sun.LightEnergy:0.00} ambient={d.Environment.AmbientLightEnergy:0.00} cloud_shadow={shadow.X:0.00} {snow}")
+            : System.FormattableString.Invariant($"sun=none cloud_shadow={shadow.X:0.00} {snow}");
     }
 
     /// <summary>A1394 part 4 check runs: the light under one (its share now, 0: none) and whether one who died is still drawn lying.</summary>

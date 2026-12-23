@@ -10,6 +10,21 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import common_schema
 
+
+class FigureClosedEyes(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    asleep: bool = Field(
+        ...,
+        description='The eyes stay closed while the core says the figure sleeps; they open as it wakes (a baby lying awake has open eyes).',
+    )
+    departed: bool = Field(
+        ...,
+        description='The eyes of one who died stay closed and its mouth rests without a smile, while its body still lies.',
+    )
+
+
 type CentreBone = Annotated[str, Field(..., max_length=64, min_length=1)]
 
 
@@ -911,6 +926,10 @@ class LookFigures(BaseModel):
         description='A1394 part 5 (A3158, B2466 12+, GWTL #53117): one who retreated before a birth (event retreated) and is this near a shelter is inside it - not drawn; the camera stays outside. Omitted = always drawn.',
         gt=0.0,
         le=20.0,
+    )
+    closed_eyes: FigureClosedEyes | None = Field(
+        None,
+        description="A3239 (GWTL #54975, B2472): when a figure's eyes stay closed - while the core says it sleeps (not by the clip it lies in) and once it has died (its body still lies). Omitted = the eyes only blink.",
     )
     rest_light: FigureRestLight | None = Field(
         None,
