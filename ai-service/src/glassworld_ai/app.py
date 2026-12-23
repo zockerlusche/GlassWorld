@@ -1223,7 +1223,11 @@ def _build_benchmark(settings: Settings, client: httpx.AsyncClient, app: FastAPI
     tier: str | None = getattr(app.state, "tier", None)
     language = (
         OllamaLanguageProbe(
-            str(settings.ollama_url), client, settings.decider_model, settings.keep_alive
+            str(settings.ollama_url),
+            client,
+            settings.decider_model,
+            settings.keep_alive,
+            num_ctx=settings.num_ctx,  # A3268: measured as it is used, loaded once
         )
         if settings.decider_backend == "ollama"
         else None
