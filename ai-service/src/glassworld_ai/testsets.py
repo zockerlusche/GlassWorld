@@ -46,7 +46,8 @@ from glassworld_ai.wordkind import KindMemory, LaterKinds, WordKinds
 from glassworld_contracts import DecisionRequest
 from glassworld_contracts.models.conversation_request_schema import ConversationRequest
 
-DEFAULT_CASES = Path(__file__).resolve().parents[2] / "testsets" / "decider" / "cases.v1.json"
+# A3235 (GWTL #56146): v2 - the situations of v1 with kinds the game has (v1 stays for comparison)
+DEFAULT_CASES = Path(__file__).resolve().parents[2] / "testsets" / "decider" / "cases.v2.json"
 WORD_START = r"(?<![^\W\d_])"  # no letter right before: the word starts here
 _RUN_NAMESPACE = uuid.UUID("6f1c2d3e-4b5a-4c6d-8e7f-a1330a1330a1")
 
@@ -175,6 +176,8 @@ async def run_cases(
                 results.append(await _talk(talker, case, run, guard))
                 continue
             request = _request_for_run(case, run)
+            if isinstance(decider, OllamaDecider):
+                decider.forget_shown()  # A3235: each case and run fresh, not across cases
             started = time.perf_counter()
             try:
                 answer = await decider.decide(request, time.monotonic() + 60)
