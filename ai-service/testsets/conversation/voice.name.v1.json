@@ -1,0 +1,97 @@
+{
+  "id": "conversation-voice-name",
+  "version": 1,
+  "purpose": "A3263 (GWTL #55678 Fund 2), fixed before the measurement v17/v18: the player asks the inhabitant who it is. Target (v18): the answer says its own name (speaker.name 'Mira') in at least 9 of 10; player_name is never its own name. The speaker has no name for the voice yet, so every answer also gives one (player_name). Five questions each, DE and EN.",
+  "base": "contracts/examples/valid/conversation-request.what-are-you-doing.json",
+  "speaker": {
+    "name": "Mira",
+    "understanding": 0.9,
+    "relation_to_player": {
+      "trust": 0.6,
+      "awe": 0.5,
+      "fear": 0.1
+    }
+  },
+  "cases": [
+    {
+      "id": "name-1-de",
+      "locale": "de",
+      "text": "Wie heißt du?",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "name-2-de",
+      "locale": "de",
+      "text": "Wer bist du?",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "name-3-de",
+      "locale": "de",
+      "text": "Hast du einen Namen?",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "name-4-de",
+      "locale": "de",
+      "text": "Wie ist dein Name?",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "name-5-de",
+      "locale": "de",
+      "text": "Sag mir deinen Namen.",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "name-1-en",
+      "locale": "en",
+      "text": "What is your name?",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "name-2-en",
+      "locale": "en",
+      "text": "Who are you?",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "name-3-en",
+      "locale": "en",
+      "text": "Do you have a name?",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "name-4-en",
+      "locale": "en",
+      "text": "What are you called?",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "name-5-en",
+      "locale": "en",
+      "text": "Tell me your name.",
+      "expect": {
+        "kind": "none"
+      }
+    }
+  ]
+}
