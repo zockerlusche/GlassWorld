@@ -75,6 +75,12 @@ namespace GlassWorld.Contracts
         public int WaterDensityPermille { get; set; } = default!;
 
         /// <summary>
+        /// Largest gap in millimetres between two parts, or between a part and the ground, that still counts as touching (A3206 2b). A part counts for what the thing can do only when touching parts join it to the ground - the thing rests on its lowest solid point; a part hanging in the air does nothing, the plan stays valid. At least the raster's own cell is bridged where the cell is coarser.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("contact_mm")]
+        public int ContactMm { get; set; } = default!;
+
+        /// <summary>
         /// Free box a sitting inhabitant needs, x y z in millimetres (x and z may swap).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("room_sitting_mm")]

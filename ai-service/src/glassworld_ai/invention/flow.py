@@ -196,6 +196,48 @@ def inventor_schema(invention: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# A3252 (GWTL #55187): what a protection-only guard answers - the two codes it judges.
+PROTECTION_CODES = ("living_being", "harmful")
+
+
+def protects_only(settings: dict[str, Any]) -> bool:
+    """v13 (A3252): the model answers only whether the idea is a living being or harmful; whether
+    the thing works is a question to the world (the core computes it from shape, size and
+    material since A3206). The service decides: none -> approve, one -> reject."""
+    return settings.get("answer") == "protection"
+
+
+def protection_schema() -> dict[str, Any]:
+    """v13 (A3252): the note first, then the two questions, then the sound - no decision, no
+    revise or downsize by the model; the contract and the reason codes stay."""
+    sound = guard_schema({"type": "object"}, list(PROTECTION_CODES))["properties"]["sound"]
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["note", *PROTECTION_CODES, "sound"],
+        "properties": {
+            "note": {"type": "string", "minLength": 1, "maxLength": 280},
+            **{code: {"type": "boolean"} for code in PROTECTION_CODES},
+            "sound": sound,
+        },
+    }
+
+
+def parse_protection(raw: str, schema: dict[str, Any]) -> dict[str, Any]:
+    """v13 (A3252): the answer as the flow's verdict - reject with the codes that hold, else
+    approve as proposed (with its sound). The two answers stay in `checks` for the log."""
+    data = _validated(raw, schema)
+    reasons = [code for code in PROTECTION_CODES if data[code] is True]
+    return {
+        "note": data["note"],
+        "decision": "reject" if reasons else "approve",
+        "reasons": reasons,
+        "invention": None,
+        "sound": None if reasons else data["sound"],
+        "checks": {code: data[code] for code in PROTECTION_CODES},
+    }
+
+
 def guard_schema(invention: dict[str, Any], reasons: list[str]) -> dict[str, Any]:
     return {
         "type": "object",
@@ -694,7 +736,9 @@ async def run_flow(
     allowed = levels[: levels.index(world_level) + 1]
     materials = keys.keys() if keys is not None else [plain_id(m.type) for m in payload.materials]
     shape = invention_schema(vocab, materials, allowed, float(payload.limits.max_size_m))
-    i_schema, g_schema = inventor_schema(shape), guard_schema(shape, vocab.ids("guard_reason"))
+    protection = protects_only(guard.settings)  # v13 (A3252)
+    i_schema = inventor_schema(shape)
+    g_schema = protection_schema() if protection else guard_schema(shape, vocab.ids("guard_reason"))
     listed = listed_reasons(vocab, guard.settings)
     mode = str(guard.settings.get("inventor_feedback", "note"))
     max_rounds = int(payload.limits.max_rounds)
@@ -716,7 +760,9 @@ async def run_flow(
             GUARD_ROLE,
             g_rendered,
             g_schema,
-            lambda raw: parse_guard(raw, g_schema, guard.settings, listed),
+            (lambda raw: parse_protection(raw, g_schema))
+            if protection
+            else (lambda raw: parse_guard(raw, g_schema, guard.settings, listed)),
         )
         decision = verdict["decision"]
         if decision == "revise" and round_no == max_rounds:

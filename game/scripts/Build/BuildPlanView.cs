@@ -73,7 +73,7 @@ public partial class BuildPlanView : Node3D
         (camera.Position, centre) = _view switch
         {
             "above" => (centre + new Vector3(0, 3.2f, 3.6f), centre + new Vector3(0, 0, 0.5f)),
-            "side" => (new Vector3(centre.X, 0.55f, 4.2f), new Vector3(centre.X, 0.25f, 1.4f)),
+            "side" => (new Vector3(centre.X, 0.55f, 4.7f), new Vector3(centre.X, 0.25f, 1.9f)),
             _ => (centre + new Vector3(0, 2.6f, 5.4f), centre),
         };
         camera.LookAt(centre, Vector3.Up);

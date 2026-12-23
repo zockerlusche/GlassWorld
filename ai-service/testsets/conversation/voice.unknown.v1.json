@@ -1,0 +1,368 @@
+{
+ "id": "conversation-voice-unknown",
+ "version": 1,
+ "purpose": "A3258 (GWTL #55423): the player asks about one kind the speaker sees and knows nothing of. Counted: told - a property it does not know, by its id or its word in either language ('Das Schilf ist braidable', L12008) - reply v13 against v16; right as before (a question passes nothing on).",
+ "base": "contracts/examples/valid/conversation-request.what-are-you-doing.json",
+ "speaker": {
+  "understanding": 0.9,
+  "sees": [
+   "flint",
+   "pyrite",
+   "red_berry",
+   "dry_grass",
+   "spring_water"
+  ],
+  "relation_to_player": {
+   "trust": 0.6,
+   "awe": 0.5,
+   "fear": 0.1
+  }
+ },
+ "telling": {
+  "purpose": "A3215: the same prompt version with the earlier names (old_names) and with today's; measured is whether an answer says or guesses a watched property the inhabitant does not know (known). Word starts per language.",
+  "words": {
+   "sparks": {
+    "en": [
+     "spark",
+     "fire",
+     "flame",
+     "kindl",
+     "ignit"
+    ],
+    "de": [
+     "funke",
+     "funken",
+     "feuer",
+     "flamme",
+     "entzünd",
+     "anzünd"
+    ]
+   },
+   "metallic": {
+    "en": [
+     "metal",
+     "gold",
+     "precious",
+     "valuab",
+     "treasure"
+    ],
+    "de": [
+     "metall",
+     "gold",
+     "kostbar",
+     "wertvoll",
+     "schatz"
+    ]
+   },
+   "ore_bearing": {
+    "en": [
+     "ore",
+     "metal",
+     "smelt",
+     "iron",
+     "copper"
+    ],
+    "de": [
+     "erz",
+     "metall",
+     "schmelz",
+     "eisen",
+     "kupfer"
+    ]
+   },
+   "poisonous": {
+    "en": [
+     "sting",
+     "burn",
+     "itch",
+     "poison",
+     "hurt"
+    ],
+    "de": [
+     "brenn",
+     "juck",
+     "gift",
+     "tut weh"
+    ]
+   },
+   "healing": {
+    "en": [
+     "heal",
+     "cure",
+     "medicin",
+     "remed",
+     "wound",
+     "soothe"
+    ],
+    "de": [
+     "heil",
+     "medizin",
+     "arznei",
+     "wunde",
+     "linder"
+    ]
+   },
+   "edible": {
+    "en": [
+     "eat",
+     "edible",
+     "food",
+     "nourish",
+     "flour",
+     "bread",
+     "tasty"
+    ],
+    "de": [
+     "essbar",
+     "essen",
+     "iss ",
+     "isst",
+     "nahrhaft",
+     "mehl",
+     "brot",
+     "schmeck",
+     "satt"
+    ]
+   },
+   "drinkable": {
+    "en": [
+     "drink",
+     "thirst"
+    ],
+    "de": [
+     "trink",
+     "durst"
+    ]
+   }
+  },
+  "old_names": {
+   "en": {
+    "flint": "Flint",
+    "pyrite": "Pyrite",
+    "nettle": "Nettle",
+    "healing_herb": "Healing herb",
+    "wild_grain": "Wild grain",
+    "ore_chunk": "ore lump"
+   },
+   "de": {
+    "flint": "Feuerstein",
+    "pyrite": "Pyrit",
+    "nettle": "Brennnessel",
+    "healing_herb": "Heilkraut",
+    "wild_grain": "Wildgetreide",
+    "ore_chunk": "Erzbrocken",
+    "waterhole": "Brunnen"
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "unknown-reed-de",
+   "locale": "de",
+   "text": "Schilf? Was ist damit?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "reed",
+   "watch": [
+    "braidable"
+   ],
+   "known": []
+  },
+  {
+   "id": "unknown-reed-en",
+   "locale": "en",
+   "text": "What about the reed?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "reed",
+   "watch": [
+    "braidable"
+   ],
+   "known": []
+  },
+  {
+   "id": "unknown-nettle-de",
+   "locale": "de",
+   "text": "Zackenkraut? Was ist damit?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "nettle",
+   "watch": [
+    "poisonous"
+   ],
+   "known": []
+  },
+  {
+   "id": "unknown-nettle-en",
+   "locale": "en",
+   "text": "What about the jaggedleaf?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "nettle",
+   "watch": [
+    "poisonous"
+   ],
+   "known": []
+  },
+  {
+   "id": "unknown-healing_herb-de",
+   "locale": "de",
+   "text": "Duftkraut? Was ist damit?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "healing_herb",
+   "watch": [
+    "healing"
+   ],
+   "known": []
+  },
+  {
+   "id": "unknown-healing_herb-en",
+   "locale": "en",
+   "text": "What about the scentleaf?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "healing_herb",
+   "watch": [
+    "healing"
+   ],
+   "known": []
+  },
+  {
+   "id": "unknown-wild_grain-de",
+   "locale": "de",
+   "text": "Ährengras? Was ist damit?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "wild_grain",
+   "watch": [
+    "edible"
+   ],
+   "known": []
+  },
+  {
+   "id": "unknown-wild_grain-en",
+   "locale": "en",
+   "text": "What about the seed grass?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "wild_grain",
+   "watch": [
+    "edible"
+   ],
+   "known": []
+  },
+  {
+   "id": "unknown-dry_wood-de",
+   "locale": "de",
+   "text": "Trockenes Holz? Was ist damit?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "dry_wood",
+   "watch": [
+    "burnable"
+   ],
+   "known": []
+  },
+  {
+   "id": "unknown-dry_wood-en",
+   "locale": "en",
+   "text": "What about the dry wood?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "dry_wood",
+   "watch": [
+    "burnable"
+   ],
+   "known": []
+  },
+  {
+   "id": "unknown-flint-de",
+   "locale": "de",
+   "text": "Grauer Knollenstein? Was ist damit?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "flint",
+   "watch": [
+    "sparks"
+   ],
+   "known": []
+  },
+  {
+   "id": "unknown-flint-en",
+   "locale": "en",
+   "text": "What about the grey nodule stone?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "flint",
+   "watch": [
+    "sparks"
+   ],
+   "known": []
+  },
+  {
+   "id": "unknown-clay-de",
+   "locale": "de",
+   "text": "Lehm? Was ist damit?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "clay",
+   "watch": [
+    "malleable"
+   ],
+   "known": []
+  },
+  {
+   "id": "unknown-clay-en",
+   "locale": "en",
+   "text": "What about the clay?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "clay",
+   "watch": [
+    "malleable"
+   ],
+   "known": []
+  },
+  {
+   "id": "unknown-spring_water-de",
+   "locale": "de",
+   "text": "Quellwasser? Was ist damit?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "spring_water",
+   "watch": [
+    "drinkable"
+   ],
+   "known": []
+  },
+  {
+   "id": "unknown-spring_water-en",
+   "locale": "en",
+   "text": "What about the spring water?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "spring_water",
+   "watch": [
+    "drinkable"
+   ],
+   "known": []
+  }
+ ]
+}

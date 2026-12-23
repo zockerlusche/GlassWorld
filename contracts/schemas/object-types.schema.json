@@ -59,6 +59,7 @@
         "nest_possible": { "description": "Whether birds may nest in it (D1105 H4: nests only from the animal stock, never placed for a purpose).", "type": "boolean" },
         "length_cm": { "description": "How long a thing is, in centimetres (D1105: leaning it against something, reach).", "type": "integer", "minimum": 0, "maximum": 5000 },
         "density_permille": { "description": "Density against water, in permille (D1105 W1: below 1000 it floats).", "type": "integer", "minimum": 0, "maximum": 20000 },
+        "fluid": { "description": "The material flows (A3206 2b, GWTL #54915): a part of it in a building plan is no wall and bears nothing - it is left out when the core measures what the thing can do. An invented material flows only when all it is made of flows. A physical value, not a property: inhabitants learn it by trying. Omitted = false.", "type": "boolean" },
         "load_kg": { "description": "What it carries before it gives way, in kilograms (D1105 S1: stacking, stepping on it).", "type": "integer", "minimum": 0, "maximum": 10000 },
         "weight_kg": { "description": "How heavy it is, in kilograms (D1105: carrying, stacking).", "type": "number", "minimum": 0, "maximum": 10000 }
       }
