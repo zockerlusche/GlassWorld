@@ -35,6 +35,9 @@ public readonly record struct Candidate(string Action, string? TargetId, double 
 public sealed class UtilityBrain
 {
     private readonly (Consideration Data, Curve Curve, Curve? Novelty)[] _considerations;
+
+    // A3231: the sleep place lines (sleep_place) - offered only between nightfall and bedtime, by Candidates alone.
+    private readonly (Consideration Data, Curve Curve)[] _sleepPlaces;
     private readonly IReadOnlyDictionary<string, double> _neglectBelow;
     private readonly Familiarity? _familiarity;
     private readonly ActionRules _actions;
@@ -67,13 +70,14 @@ public sealed class UtilityBrain
         }
 
         _neglectBelow = neglectBelow ?? needs.ToDictionary(n => n, _ => 0.0, StringComparer.Ordinal);
-        _considerations = [.. weights.Considerations.Select(c => (c, new Curve(c.Curve), c.NoveltyCurve is { } novelty ? new Curve(novelty) : null))];
+        _considerations = [.. weights.Considerations.Where(c => c.SleepPlace is null).Select(c => (c, new Curve(c.Curve), c.NoveltyCurve is { } novelty ? new Curve(novelty) : null))];
+        _sleepPlaces = [.. weights.Considerations.Where(c => c.SleepPlace is not null).Select(c => (c, new Curve(c.Curve)))]; // A3231
         var near = weights.Considerations.Where(c => c.TargetInhabitant is { MissedSince: InhabitantTargetMissedSince.Near, ArrivedM: not null }).ToList();
         NearM = near.Select(c => (double?)c.TargetInhabitant!.ArrivedM!.Value).Max();
         NearStages = near.Count == 0 || near.Any(c => c.TargetInhabitant!.Stages is null)
             ? null
             : new SortedSet<string>(near.SelectMany(c => c.TargetInhabitant!.Stages!), StringComparer.Ordinal);
-        AimsAtInhabitants = _considerations.Any(c => c.Data.TargetInhabitant is not null);
+        AimsAtInhabitants = _considerations.Any(c => c.Data.TargetInhabitant is not null) || _sleepPlaces.Any(c => c.Data.TargetInhabitant is not null);
         foreach (var (c, _, novelty) in _considerations)
         {
             if (novelty is not null && c.SearchAction is not null)
@@ -312,6 +316,24 @@ public sealed class UtilityBrain
         public Func<Inhabitant, bool>? ExpectsSoon { get; set; }
 
         /// <summary>
+        /// A3231: whether it is between nightfall and bedtime now (togetherness), for considerations with <c>when_before_bedtime</c>;
+        /// null = never, so such considerations are not offered. Set by the caller.
+        /// </summary>
+        public Func<bool>? BeforeBedtime { get; set; }
+
+        /// <summary>
+        /// A3231: where the inhabitant would lie down to sleep near a place (inhabitant, place, arrive_m, keep_from_heat_m) - on dry
+        /// ground, reached on foot before bedtime - or null when it cannot get there in time. Null = no sleep place is offered.
+        /// </summary>
+        public Func<Inhabitant, Position, double, double?, Position?>? SleepSpot { get; set; }
+
+        /// <summary>A3231: whether a thing warms now (a fire that burns, not one gone out or only embers); null = nothing does.</summary>
+        public Func<WorldObject, bool>? WarmsNow { get; set; }
+
+        /// <summary>A3231: the places the inhabitant remembers how it felt at (body felt_places, nearest first); null = none.</summary>
+        public Func<Inhabitant, IReadOnlyList<(string Felt, Position At, long Tick)>>? FeltPlaces { get; set; }
+
+        /// <summary>
         /// B3057 (A2812): a factor on searching further away for a need (inhabitant id, need), 0..1 and never 0 by its
         /// data - frequent help from the player makes the own search for the same thing weaker. Null = 1.
         /// </summary>
@@ -474,6 +496,12 @@ public sealed class UtilityBrain
                 continue;
             }
 
+            // A3231 (GWTL #55389): only between nightfall and bedtime.
+            if (c.WhenBeforeBedtime == true && scratch.BeforeBedtime?.Invoke() != true)
+            {
+                continue;
+            }
+
             if (novelty is not null)
             {
                 // Exploring (TL #19921): every thing in sight, by how little the inhabitant knows of its kind.
@@ -580,6 +608,23 @@ public sealed class UtilityBrain
                 {
                     options.Add(new Candidate(search, null, score, key));
                 }
+            }
+        }
+
+        // A3231 (GWTL #55389): going to a place to sleep there, between nightfall and bedtime - a possibility, never a script; only
+        // places of its own knowledge, reached before bedtime. Kept apart from the other lines: they suggest nothing else (the decider's
+        // sleep, the gait, the player's hints stay as they were).
+        if (_sleepPlaces.Length > 0 && scratch.BeforeBedtime?.Invoke() == true)
+        {
+            foreach (var (c, curve) in _sleepPlaces)
+            {
+                var urgency = c.Weight * curve.At(c.Need is null ? 1.0 : inhabitant.Needs.GetValueOrDefault(c.Need, 1.0)) * TraitFactor(inhabitant, c);
+                if (c.YieldsToNeeds ?? false)
+                {
+                    urgency *= Calm(inhabitant);
+                }
+
+                SleepPlaces(inhabitant, c, c.SleepPlace!, urgency, perceived, inSight ?? [], scratch, (_, spot, score) => options.Add(new Candidate(c.Action, null, score, Destination: spot)));
             }
         }
 
@@ -766,6 +811,121 @@ public sealed class UtilityBrain
             }
 
             options.Add(new Candidate(c.Action, id, score * DistanceFactor(inhabitant.Position, seen.Position), Destination: seen.Position));
+        }
+    }
+
+    /// <summary>
+    /// A3231 (GWTL #55389): the sleep places the routine would offer now that have a target (an own child, a familiar one, a thing) -
+    /// the action, the target and the spot it would lie down at; for the decider's options and its answer (felt places have no target).
+    /// </summary>
+    public List<(string Action, string TargetId, Position Spot)> SleepPlaceTargets(Inhabitant inhabitant, IReadOnlyList<WorldObject> perceived, IReadOnlyList<Inhabitant> inSight, Scratch scratch)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        ArgumentNullException.ThrowIfNull(scratch);
+        var found = new List<(string Action, string TargetId, Position Spot)>();
+        if (_sleepPlaces.Length == 0 || scratch.BeforeBedtime?.Invoke() != true)
+        {
+            return found;
+        }
+
+        foreach (var (c, curve) in _sleepPlaces)
+        {
+            var urgency = c.Weight * curve.At(c.Need is null ? 1.0 : inhabitant.Needs.GetValueOrDefault(c.Need, 1.0)) * TraitFactor(inhabitant, c);
+            if (c.YieldsToNeeds ?? false)
+            {
+                urgency *= Calm(inhabitant);
+            }
+
+            SleepPlaces(inhabitant, c, c.SleepPlace!, urgency, perceived, inSight, scratch, (id, spot, _) =>
+            {
+                if (id is not null && !found.Exists(f => f.TargetId == id))
+                {
+                    found.Add((c.Action, id, spot));
+                }
+            });
+        }
+
+        return found;
+    }
+
+    /// <summary>
+    /// A3231 (GWTL #55389): going to sleep at a place (Candidate.Destination, no target - a moving one is not followed):
+    /// beside an own child (where it sees it, else where it saw it last, as A3218), beside a familiar one in sight who is not on
+    /// its own way to sleep (two who choose each other do not swap places), at a thing it believes has the target property -
+    /// with keep_from_heat_m only one that warms now, and never nearer than that - or at a place it remembers having felt one of
+    /// the data's feelings at. Nothing it does not know counts; the spot must be reached before bedtime (Scratch.SleepSpot).
+    /// </summary>
+    private void SleepPlaces(Inhabitant inhabitant, Consideration c, SleepPlace place, double urgency, IReadOnlyList<WorldObject> perceived, IReadOnlyList<Inhabitant> inSight, Scratch scratch, Action<string?, Position, double> add)
+    {
+        if (urgency <= 0 || scratch.SleepSpot is not { } spotOf)
+        {
+            return;
+        }
+
+        void Offer(string? id, Position at, double factor, double? keep)
+        {
+            if (factor > 0 && spotOf(inhabitant, at, place.ArriveM, keep) is { } spot && urgency * factor * DistanceFactor(inhabitant.Position, spot) is var score && score > 0)
+            {
+                add(id, spot, score);
+            }
+        }
+
+        if (c.TargetInhabitant is { Relation: InhabitantTargetRelation.Own_child } own)
+        {
+            foreach (var (id, mine) in scratch.KinToLookAfter?.Invoke(inhabitant) ?? [])
+            {
+                if ((!mine && (own.KinStages is not { Count: > 0 } kin || inhabitant.LifeStage is not { } stage || !kin.Contains(stage)))
+                    || scratch.InhabitantById?.Invoke(id) is not { } child
+                    || (own.Stages is { Count: > 0 } stages && (child.LifeStage is not { } its || !stages.Contains(its))))
+                {
+                    continue;
+                }
+
+                if (inSight.Any(o => ReferenceEquals(o, child)))
+                {
+                    Offer(id, child.Position, 1.0, null);
+                }
+                else if (inhabitant.LastSeen.TryGetValue(id, out var seen) && (scratch.Walkable is not { } walkable || walkable(inhabitant.Position, seen.Position)))
+                {
+                    Offer(id, seen.Position, 1.0, null);
+                }
+            }
+        }
+        else if (c.TargetInhabitant is not null && _familiarity is { } familiarity)
+        {
+            foreach (var other in inSight)
+            {
+                if (ReferenceEquals(other, inhabitant) || !familiarity.Familiar(inhabitant, other.Id)
+                    || (other.Activity is { RemainingTicks: null } going && string.Equals(going.Action, familiarity.SleepAction, StringComparison.Ordinal)))
+                {
+                    continue;
+                }
+
+                Offer(other.Id, other.Position, RelationFactor(inhabitant.Relationships.Get(other.Id, familiarity.Start), c), null);
+            }
+        }
+        else if (c.TargetProperty is { } property)
+        {
+            foreach (var thing in perceived)
+            {
+                if (place.KeepFromHeatM is { } keep && scratch.WarmsNow?.Invoke(thing) != true)
+                {
+                    continue;
+                }
+
+                Offer(thing.Id, thing.Position, BelievedFactor(inhabitant, thing.TypeId, property) * AvoidFactor(inhabitant, thing.TypeId, c.AvoidProperties), place.KeepFromHeatM);
+            }
+        }
+
+        if (place.Felt is { Count: > 0 } felt && scratch.FeltPlaces?.Invoke(inhabitant) is { Count: > 0 } remembered)
+        {
+            foreach (var (how, at, _) in remembered)
+            {
+                if (felt.Contains(how))
+                {
+                    Offer(null, at, 1.0, null);
+                }
+            }
         }
     }
 

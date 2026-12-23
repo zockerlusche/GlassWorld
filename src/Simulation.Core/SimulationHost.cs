@@ -597,6 +597,8 @@ public sealed class SimulationHost
             HeatRaise = content.Processes?.HeatRaise is { Count: > 0 } raise ? [.. raise] : null,
         };
         inhabitants.HeatAt = fire.HeatAt;
+        // A3231 (GWTL #55389): a sleep place by a fire only while it burns - not gone out, not only embers.
+        inhabitants.WarmsNow = thing => !fire.IsEmbers(thing.Id) && fire.HeatFrom(thing.Position).Any(p => p.Thing.Id == thing.Id && p.TenthC > 0);
 
         // D711 section 5 (plan D1008 H1): things wear away by material class; the island's things are there
         // already, so they get their seeded age; what comes later is watched from its spawn.
@@ -628,6 +630,7 @@ public sealed class SimulationHost
 
         // A1379: fuel into a fire; how warm it feels goes into the request; a fire's end is seen by those near.
         decisions.TakesFuel = fire.TakesFuel;
+        decisions.SleepPlacesFor = who => inhabitants.SleepPlaceTargets(world, who); // A3231: the routine's sleep places, for the decider
         inhabitants.Feeding = (w, _, fireId, fuelId) => fire.Feed(w, fireId, fuelId);
         inhabitants.ComfortLevels = content.Vocabularies.TryGetValue(VocabularyKind.Comfort_level, out var comfortLevels)
             ? [.. comfortLevels.Entries.Select(e => e.Id)]
@@ -962,6 +965,7 @@ public sealed class SimulationHost
 
             // A2839 (D3723 B14): the place memory is read by the decider - its request lists the places it remembers.
             decisions.FeltPlacesNear = body.FeltPlacesNear;
+            inhabitants.FeltPlacesOf = body.FeltPlacesNear; // A3231: a place it slept well at as a place to sleep (its own experience)
             decisions.FeltRoundToM = bodyData.FeltPlaces?.InRequest?.RoundToM ?? 1;
 
             // A2403: a hot thing lying in water cools fast - the same water as for the body.

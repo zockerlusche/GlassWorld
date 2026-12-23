@@ -289,6 +289,12 @@ class Togetherness(BaseModel):
         gt=0.0,
         le=64.0,
     )
+    sleep_place_from_nightfall_hours: float | None = Field(
+        None,
+        description='A3231 (GWTL #55389): game hours after nightfall from which going to a sleep place (utility when_before_bedtime) is offered, until bedtime. Omitted = 0 (from nightfall).',
+        ge=0.0,
+        le=12.0,
+    )
     sleep_through_night: bool | None = Field(
         None,
         description="B2778 (A1711): a sleep that would end while it is still night (before sunrise) lasts until the morning - one who lay down at bedtime wakes with the day, not at 3 a.m., and does not get tired again by noon. A pressing need still wakes it. Omitted = false (the action's duration).",

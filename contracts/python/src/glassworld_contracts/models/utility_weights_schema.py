@@ -90,6 +90,30 @@ class RepetitionLimit(BaseModel):
     )
 
 
+class SleepPlace(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    arrive_m: float = Field(
+        ...,
+        description="How near the target (m) it lies down; dry ground as every sleep (togetherness.dry_ground_within_m). Below body.others_warmth's reach so lying beside someone warms.",
+        gt=0.0,
+        le=10.0,
+    )
+    keep_from_heat_m: float | None = Field(
+        None,
+        description="With a target that warms: lies at least this far from it (m) - never in the fire or at the edge of pain; larger than the thing's obstacle radius and the fire's spread radius. Only a thing that warms now counts (a fire that has gone out does not).",
+        gt=0.0,
+        le=20.0,
+    )
+    felt: list[common_schema.VocabId] | None = Field(
+        None,
+        description='Without a target: the places the inhabitant remembers having felt this at (body.felt_places, its own experience, e.g. slept_well) - the middle of the remembered place. Omitted = none.',
+        max_length=8,
+        min_length=1,
+    )
+
+
 class Relation(StrEnum):
     familiar = 'familiar'
     own_child = 'own_child'
@@ -292,6 +316,14 @@ class Consideration(BaseModel):
     when_expecting: bool | None = Field(
         None,
         description="A3158 (B9 R28): offered only while the inhabitant itself expects a child born within the family data's retreat_hours (it was told: child_expected) - never from what others do not know. Omitted or false = always.",
+    )
+    when_before_bedtime: bool | None = Field(
+        None,
+        description='A3231 (GWTL #55389): offered only between nightfall (plus togetherness.sleep_place_from_nightfall_hours) and bedtime (togetherness.bedtime_after_nightfall_hours) in a night that began in this world. Omitted or false = always.',
+    )
+    sleep_place: SleepPlace | None = Field(
+        None,
+        description="A3231: the action is going to sleep at a place (see SleepPlace), offered only between nightfall and bedtime (as when_before_bedtime) and by no other rule (the decider's plain sleep, gaits and player hints ignore such lines); the target comes from target_inhabitant, target_property (with known_only: only what it believes) or sleep_place.felt. Omitted or null = none.",
     )
     need: common_schema.VocabId | None = Field(
         ..., description='Need whose value is the curve input; null = constant input 1.'
