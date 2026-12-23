@@ -145,7 +145,9 @@ class SlowModel(Model):
         )
 
 
-def _talk_until(tmp_path: Path, model: Model, within_s: float) -> dict[str, Any]:
+def _talk_until(
+    tmp_path: Path, model: Model, within_s: float, verdicts: list[bool] | None = None
+) -> dict[str, Any]:
     talker = OllamaConversation(
         client=model.client(),
         queue=ModelQueue(8),
@@ -155,26 +157,50 @@ def _talk_until(tmp_path: Path, model: Model, within_s: float) -> dict[str, Any]
         guard=TextGuard.from_file(REPO / "content/safety/rules.json"),
         expressions=EXPRESSIONS,
         texts=TEXTS,
-        judge=Judge([True, True, True]),
+        judge=Judge(verdicts or [True, True, True]),
         claims=CHECK,
+        retries=1,
     )
     answer = asyncio.run(talker.answer(request(), time.monotonic() + within_s))
     return answer.model_dump(mode="json")
 
 
-def test_no_new_try_when_it_no_longer_fits_the_deadline(tmp_path: Path) -> None:
+def _no_time(tmp_path: Path) -> list[str]:
+    log = CallLog(tmp_path / "conversation.jsonl").read()
+    return [str(r["detail"]).split(":")[0] for r in log if r.get("role") == "conversation.no_time"]
+
+
+def test_no_new_try_for_an_unknown_noun_when_it_no_longer_fits(tmp_path: Path) -> None:
     """L12220: every new try for an unknown noun ran into the game's 8-s deadline - the answer
-    was lost instead of wordless. A new try only while another answer of the same length still
-    fits; else the sentence is left out as in v17."""
+    was lost ('could not answer') instead of wordless. A new try only while one more answer and
+    one AI text check of their usual length still fit; else the sentence is left out as in v17."""
     model = SlowModel([answer("Ich koche in den Töpfen."), answer("Ich gehe zum Wasser.")], 0.4)
     dumped = _talk_until(tmp_path, model, 0.7)
     assert dumped["reply"] is None and len(model.prompts) == 1
-    log = CallLog(tmp_path / "conversation.jsonl").read()
-    asked = [r["detail"] for r in log if r.get("role") == "conversation.ungrounded"]
-    assert asked == ["unknown:Töpfen;no time to ask again"]
+    assert _no_time(tmp_path) == ["unknown"]
 
 
-def test_a_new_try_that_fits_is_still_made(tmp_path: Path) -> None:
-    model = SlowModel([answer("Ich koche in den Töpfen."), answer("Ich gehe zum Wasser.")], 0.1)
+def test_no_new_try_after_the_text_check_when_it_no_longer_fits(tmp_path: Path) -> None:
+    """GWTL #56009: the same for every reason - here the AI text check refuses the sentence."""
+    model = SlowModel([answer("Ich gehe zum Wasser."), answer("Ich trinke Wasser.")], 0.4)
+    dumped = _talk_until(tmp_path, model, 0.7, verdicts=[True, False, True])
+    assert dumped["reply"] is None and len(model.prompts) == 1
+    assert _no_time(tmp_path) == ["text_check"]
+
+
+def test_a_new_try_that_fits_is_made_and_only_one(tmp_path: Path) -> None:
+    model = SlowModel(
+        [
+            answer("Ich koche in den Töpfen."),
+            answer("Ich koche in den Schalen."),
+            answer("Ich gehe zum Wasser."),
+        ],
+        0.05,
+    )
     dumped = _talk_until(tmp_path, model, 5)
-    assert dumped["reply"]["text"] == "Ich gehe zum Wasser." and len(model.prompts) == 2
+    assert dumped["reply"] is None and len(model.prompts) == 2  # one new try (GWTL #56009)
+    assert _no_time(tmp_path) == []
+
+
+def test_the_game_asks_again_at_most_once() -> None:
+    assert load_settings(REPO / "ai-service/config.toml").text_guard_reply_retries == 1

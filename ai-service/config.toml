@@ -52,7 +52,7 @@ text_guard_prompt_version = 4   # A3145 (L11057): + kind word for the player's n
 # A3137 PR2 (B6 R13, GWTL #52571): the check runs in the game - the player's text before the
 # answer (refused: favour back, line forgotten), every shown sentence of the answer after it.
 text_guard_conversation = true
-text_guard_reply_retries = 2   # ADR-0005: at most two new tries, then only the expression
+text_guard_reply_retries = 1   # ADR-0005: at most two new tries, then only the expression; one since L12220 (GWTL #56009): a second never fit the 8-s deadline
 process_prompt = "process/judge"        # B2537 P2 judge of unknown tries
 process_prompt_version = 5   # A3215 (F5830 = B, GWTL #54270): kinds of things by their names, never by their ids; v4 D1025: candidates in a neutral order, neutral examples
 milestone_prompt = "milestone/sentence"   # R35 (A1583, D962): the chronicle's sentence for a milestone
