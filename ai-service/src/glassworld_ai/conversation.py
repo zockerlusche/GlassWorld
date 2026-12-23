@@ -27,12 +27,14 @@ from glassworld_ai.calllog import CallLog, CallRecord
 from glassworld_ai.decider.output import readable_name
 from glassworld_ai.grounding import (
     checks_nouns,
+    everyday_words,
     general_words,
     known_words,
     noun_list,
     spoken_names,
     stem,
     unknown_nouns,
+    word_rules,
 )
 from glassworld_ai.llm.jobcall import (
     InvalidOutputError,
@@ -193,7 +195,7 @@ def parse(
     schema: dict[str, Any],
     guard: TextGuard,
     answer_all: bool = False,
-    grounding: Callable[[str], list[str]] | None = None,
+    grounding: Callable[[str, str | None], list[str]] | None = None,
 ) -> dict[str, Any]:
     """Validate the model answer. With `answer_all` (prompt v2, Marcel W1701) decline and not
     understood keep their sentence too; a blocked one is dropped (B2644: nothing is shown)."""
@@ -222,7 +224,8 @@ def parse(
         values["reply"] = None  # v1: a sentence only with outcome reply
     if grounding is not None and values["reply"]:
         # W1737 (v3): a sentence naming things the inhabitant cannot know is not said.
-        values["ungrounded"] = grounding(values["reply"])
+        given = values.get("player_name")  # A3263: the name it gives the voice in this answer
+        values["ungrounded"] = grounding(values["reply"], given if isinstance(given, str) else None)
     return values
 
 
@@ -484,8 +487,8 @@ def checked_player_name(
     data: dict[str, Any], guard: TextGuard, names: Sequence[str] = ()
 ) -> str | None:
     """A2816 (B2535): the proposed name for the player as one readable word ("tavi" -> "Tavi"), or
-    None - never a word the content guard refuses, never the name of an inhabitant. The core checks
-    again and keeps the first."""
+    None - never a word the content guard refuses, never the name of an inhabitant (A3263: the
+    speaker's own name included, GWTL #55678). The core checks again and keeps the first."""
     raw = data.get("player_name")
     name = readable_name(raw if isinstance(raw, str) else None)
     if name is None or not guard.check(name).allowed:
@@ -673,7 +676,7 @@ def grounding_check(
     template: PromptTemplate,
     texts: TextCatalog | None,
     names: tuple[str, ...],
-) -> Callable[[str], list[str]] | None:
+) -> Callable[[str, str | None], list[str]] | None:
     """v3 (W1737): the check of the answer's nouns, where the language allows it (settings)."""
     settings = template.settings
     locale = plain_id(request.display_locale)
@@ -681,7 +684,21 @@ def grounding_check(
         return None
     words = known_words(request, texts, locale, names, general_words(settings, locale, texts))
     nouns = noun_list(texts, locale)
-    return lambda reply: unknown_nouns(reply, words, nouns=nouns)
+    # A3263 (GWTL #55678): the reading rules and the whole-word everyday list a version switches
+    # on (none before v18: None and empty read as measured).
+    rules = word_rules(settings, texts, locale)
+    exact = everyday_words(settings, texts, locale)
+    named = settings.get("own_name_known") is True
+    own = request.speaker.name if named else None
+    if own:
+        words |= {stem(w) for w in re.findall(r"[^\W\d_]+", own)}  # who it is
+
+    def check(reply: str, given: str | None = None) -> list[str]:
+        # B2535: the name it gives the voice in this very answer is its own idea (own_name_known)
+        extra = {stem(given)} if named and given else set()
+        return unknown_nouns(reply, words | extra, nouns=nouns, rules=rules, exact=exact)
+
+    return check
 
 
 def grounded(request: ConversationRequest, data: dict[str, Any]) -> dict[str, Any]:
@@ -818,7 +835,9 @@ class OllamaConversation:
             if self._voice
             else None
         )
-        name = checked_player_name(data, self._guard, self._names) if naming else None
+        own = request.speaker.name
+        taken = (*self._names, own) if own else self._names  # A3263: never its own name
+        name = checked_player_name(data, self._guard, taken) if naming else None
         # GWTL #52616: the name the inhabitant gives the voice stands in every later request and
         # on screen - the same AI check as its sentences; refused or unchecked: not kept (the next
         # conversation asks for a name again).
@@ -1054,9 +1073,9 @@ class ReplayConversation:
             data["voice"] = (
                 checked_voice(request, data, seen, self._guard, sent, texts) if voice else None
             )
-            data["player_name"] = (
-                checked_player_name(data, self._guard, self._names) if naming else None
-            )
+            own = request.speaker.name  # A3263: as when it was played, never its own name
+            taken = (*self._names, own) if own else self._names
+            data["player_name"] = checked_player_name(data, self._guard, taken) if naming else None
         except InvalidOutputError as error:
             raise fail(
                 "model_unavailable", f"recorded answer does not fit request {request_id}"

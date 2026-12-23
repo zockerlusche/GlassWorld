@@ -135,7 +135,10 @@ class WordRules:
     only when the other part has at least compound_rest letters, a word of its own ('lach' from
     'Lachen' makes neither 'Flachs' nor 'flach' known). compound_fronts (A3139, L10995): the
     first part of a known compound is known too, with the same rest ('Beeren' of the known
-    'Beerenstrauch', 'Nadel' of 'Nadelbaum') - who knows a berry bush has seen its berries."""
+    'Beerenstrauch', 'Nadel' of 'Nadelbaum') - who knows a berry bush has seen its berries.
+    determiner_nouns (A3263, GWTL #55678): an English word of the noun list that is also an
+    adjective or a verb ('a big green leaf', 'it sounds good') is a noun only right after a
+    determiner or a number ('the green', 'a sound')."""
 
     after: frozenset[str] = frozenset()
     endings: tuple[str, ...] = ()
@@ -143,6 +146,8 @@ class WordRules:
     edges: bool = False
     rest: int = 0
     fronts: bool = False
+    determiners: frozenset[str] = frozenset()
+    ambiguous: frozenset[str] = frozenset()
 
     def verbal(self, before: str | None, word: str) -> bool:
         return (
@@ -150,6 +155,12 @@ class WordRules:
             and before.lower() in self.after
             and word.lower().endswith(self.endings)
             and stem(word) not in self.things
+        )
+
+    def bare(self, before: str | None, word: str) -> bool:
+        """A3263: an adjective or verb of the noun list without a determiner before it."""
+        return word.lower() in self.ambiguous and not (
+            before is not None and (before.lower() in self.determiners or before.isdigit())
         )
 
 
@@ -220,10 +231,20 @@ def word_rules(
     edges = table.get("compounds") == "edges"
     rest = int(table.get("compound_rest", 0))
     fronts = edges and table.get("compound_fronts") is True
-    if rule is None and not edges:
+    bare = (
+        texts.determiner_rules.get(locale)
+        if table.get("determiner_nouns") is True and texts is not None
+        else None
+    )
+    if rule is None and not edges and bare is None:
         return None
+    pair = bare or ((), ())
+    determiners = frozenset(w.lower() for w in pair[0])
+    ambiguous = frozenset(w.lower() for w in pair[1])
     if rule is None:
-        return WordRules(edges=edges, rest=rest, fronts=fronts)
+        return WordRules(
+            edges=edges, rest=rest, fronts=fronts, determiners=determiners, ambiguous=ambiguous
+        )
     after, endings = rule
     return WordRules(
         frozenset(w.lower() for w in after),
@@ -232,7 +253,25 @@ def word_rules(
         edges,
         rest,
         fronts,
+        determiners,
+        ambiguous,
     )
+
+
+def everyday_words(
+    settings: dict[str, Any], texts: TextCatalog | None, locale: str
+) -> frozenset[str]:
+    """A3263 (GWTL #55678): the shared everyday and nature words (general_words.json 'everyday')
+    for a prompt with grounding.everyday_words, as stems that count only as the whole word -
+    'Blatt' never makes 'Blattsuppe' known, 'Boden' never 'Bodenplatte'. Empty for every other
+    version."""
+    raw: object = settings.get("grounding", {})
+    table = cast(dict[str, Any], raw) if isinstance(raw, dict) else {}
+    if table.get("everyday_words") is not True or texts is None:
+        return frozenset()
+    words = texts.everyday_words.get(locale, ())
+    nouns = noun_list(texts, locale)
+    return frozenset(stem(nouns.base(w) if nouns is not None else w) for w in words)
 
 
 def unknown_nouns(
@@ -242,12 +281,14 @@ def unknown_nouns(
     only: set[str] | None = None,
     nouns: NounList | None = None,
     rules: WordRules | None = None,
+    exact: frozenset[str] = frozenset(),
 ) -> list[str]:
     """Capitalised words inside a sentence that name nothing the inhabitant may name. With
     `heads` a word counts as known only as itself, as a compound containing a known word, or as
     the head of a known compound ('Stein' for 'Feuerstein') - never as its first part ('Feuer'
     for 'Feuerstein', W1937). With `nouns` (English, A1818): every word the noun list knows is
-    judged, wherever it stands, by its base form ('baskets' as 'basket'). `rules`: A3140."""
+    judged, wherever it stands, by its base form ('baskets' as 'basket'). `rules`: A3140. `exact`
+    (A3263): stems known only as the whole word (everyday_words)."""
     found: list[str] = []
     start = True
     before: str | None = None
@@ -260,9 +301,12 @@ def unknown_nouns(
             if noun and rules is not None and rules.verbal(before, word):
                 noun = False
             judged = nouns.base(word) if nouns is not None else word
+            if noun and rules is not None and rules.bare(before, judged):
+                noun = False  # A3263: 'a big green leaf' - green is no noun here
             if (
                 noun
                 and (only is None or stem(judged) in only)
+                and stem(judged) not in exact
                 and not _known(judged, words, heads, edges, fronts)
             ):
                 found.append(word)
