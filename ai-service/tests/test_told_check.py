@@ -185,6 +185,7 @@ def test_a_thing_without_a_name_gets_the_note_without_one(tmp_path: Path) -> Non
             "action": "look_at",
             "target": {"kind": "type", "id": "inv_0a1b2c"},
             "since_tick": 1,
+            "planned": None,
         },
     )
     model = Model([_answer("Es ist klebrig."), _answer("Ich schaue es an.")])
