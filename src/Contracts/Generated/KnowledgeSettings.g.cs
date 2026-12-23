@@ -489,6 +489,21 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
+    /// A3208 (D4694 Nr. 9, B2649): what one notices of a thing one has just made or worked on - what one sees of it (looking.visible_properties) and what one feels while working (felt_properties), as far as the thing truly has it. Everything else (whether it is edible, burns, keeps water out) is learned as before: by using, trying, watching, being told or asking. Absent = making teaches every true property (as before).
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class KnowledgeMaking
+    {
+
+        /// <summary>
+        /// Properties one feels or notices while working a thing (soft, sticky, hot, cooked ...); each a property of the vocabulary (checked at load). Not inner or later properties such as edible or waterproof.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("felt_properties")]
+        public System.Collections.Generic.ICollection<string> FeltProperties { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+    }
+
+    /// <summary>
     /// Learning names on a first meeting (Marcel W1698): the action (inhabitant target) is offered only while the asker does not know the other's name; when it ends the other learns the asker's name, and the asker learns the other's unless the other is busy with an urgent need (a need below busy_need_below). Each learner gets the event name_learned. Absent = nobody learns names.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -856,6 +871,10 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("looking")]
         public KnowledgeLooking? Looking { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("making")]
+        public KnowledgeMaking? Making { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("naming")]

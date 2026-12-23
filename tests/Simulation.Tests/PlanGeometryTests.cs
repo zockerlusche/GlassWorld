@@ -12,6 +12,7 @@ namespace GlassWorld.Simulation.Tests;
 /// repository with test materials: wood (light, burnable), stone (heavy, hard), sealed stone (heavy, hard, waterproof),
 /// grass (light, soft, fibrous), flax (fibrous, neither soft nor burnable) and one without a density.
 /// </summary>
+[Collection(MeasuringTime.Name)]
 public sealed class PlanGeometryTests
 {
     private static readonly Lazy<ContentSet> Content = new(() => ContentSet.Load(Path.Combine(TestData.Root, "content")));
@@ -193,22 +194,19 @@ public sealed class PlanGeometryTests
         parts.Add(Part("box", "stone", size, size, size / 10, 0, size / 2, (size / 2) - (size / 20)));
         var plan = new BuildPlan { Parts = parts };
         Derive(plan);
-        var watch = Stopwatch.StartNew();
-        Derive(plan);
-        watch.Stop();
-        // Once per accepted plan, so a few seconds on a slow debug build are still far below a building's hours.
-        Assert.True(watch.ElapsedMilliseconds < 5000, $"measuring took {watch.ElapsedMilliseconds} ms");
+        var (watch, cpu) = Timed(() => Derive(plan));
+        // Once per accepted plan, so a few seconds on a slow debug build are still far below a building's hours. The limit is
+        // on the processor time of this process (the class runs alone, GWTL #55583): the work, not the machine's load.
+        Assert.True(cpu < 5000, $"measuring took {cpu:0} ms of processor time ({watch:0} ms on the clock)");
 
         // A thing of half a metre: the smallest cell (5 mm) at its most cells per edge (GWTL #54287 (2)).
         var half = new BuildPlan { Parts = [.. parts.Take(parts.Count - 1).Select(p => Part(p.Shape, "wood", 0.5, 0.01, 0.5, 0, p.PositionM.Y / 10, 0, p.RotationYDeg)), Part("box", "stone", 0.5, 0.5, 0.05, 0, 0.25, 0.225)] };
         Derive(half);
-        var halfWatch = Stopwatch.StartNew();
-        Derive(half);
-        halfWatch.Stop();
-        Assert.True(halfWatch.ElapsedMilliseconds < 5000, $"measuring took {halfWatch.ElapsedMilliseconds} ms");
+        var (halfWatch, halfCpu) = Timed(() => Derive(half));
+        Assert.True(halfCpu < 5000, $"measuring took {halfCpu:0} ms of processor time ({halfWatch:0} ms on the clock)");
         if (Environment.GetEnvironmentVariable("GLASSWORLD_PLAN_REPORT") is { Length: > 0 } spec)
         {
-            File.WriteAllText(spec.Split(';')[1] + ".largest.txt", $"largest plan: {parts.Count} parts, {size} m, {watch.ElapsedMilliseconds} ms; 0.5 m plan: {half.Parts.Count} parts, cell {PlanGeometry.Of(half, Derivation.Settings).CellMm} mm, {halfWatch.ElapsedMilliseconds} ms\n");
+            File.WriteAllText(spec.Split(';')[1] + ".largest.txt", $"largest plan: {parts.Count} parts, {size} m, {watch:0.0} ms clock, {cpu:0.0} ms processor; 0.5 m plan: {half.Parts.Count} parts, cell {PlanGeometry.Of(half, Derivation.Settings).CellMm} mm, {halfWatch:0.0} ms clock, {halfCpu:0.0} ms processor\n");
         }
     }
 
@@ -224,6 +222,7 @@ public sealed class PlanGeometryTests
 
         var files = spec.Split(';');
         var objects = Content.Value.Objects;
+        var times = new List<double>();
         var lines = new List<string> { "| Welt | Ding (Zweck) | Teile | Formen | Stoffe | gegeben | Dichte ‰ | Hinweis | ms |", "|---|---|---|---|---|---|---|---|---|" };
         foreach (var entry in System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(files[0]))!.AsArray())
         {
@@ -237,7 +236,16 @@ public sealed class PlanGeometryTests
             watch.Stop();
             var shapes = string.Join(" ", plan.Parts.Select(p => p.Shape).Distinct().Order(StringComparer.Ordinal));
             var stuff = string.Join(" ", plan.Parts.Select(p => p.Material).Distinct().Order(StringComparer.Ordinal));
-            lines.Add($"| {entry["world"]} | {entry["name"]} ({entry["purpose"]}) | {plan.Parts.Count} | {shapes} | {stuff} | {(derived.Granted.Count > 0 ? string.Join(" ", derived.Granted) : "–")} | {derived.DensityPermille?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "–"} | {string.Join(" ", derived.Notes)} | {watch.ElapsedMilliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture)} |");
+            lines.Add($"| {entry["world"]} | {entry["name"]} ({entry["purpose"]}) | {plan.Parts.Count} | {shapes} | {stuff} | {(derived.Granted.Count > 0 ? string.Join(" ", derived.Granted) : "–")} | {derived.DensityPermille?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "–"} | {string.Join(" ", derived.Notes)} | {watch.Elapsed.TotalMilliseconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} |");
+            times.Add(watch.Elapsed.TotalMilliseconds);
+        }
+
+        // GWTL #55583: how long measuring an ordinary plan takes (the first plan pays for the warm-up and is left out).
+        var sorted = times.Skip(1).Order().ToList();
+        if (sorted.Count > 0)
+        {
+            lines.Add(string.Empty);
+            lines.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Messzeit je Plan ohne den ersten ({sorted.Count}): Median {sorted[sorted.Count / 2]:0.0} ms, p95 {sorted[(int)(sorted.Count * 0.95)]:0.0} ms, groesster {sorted[^1]:0.0} ms."));
         }
 
         File.WriteAllLines(files[1], lines);
@@ -388,6 +396,18 @@ public sealed class PlanGeometryTests
         return part;
     }
 
+    /// <summary>The time an action takes: on the clock and in processor time of this process (ms).</summary>
+    private static (double Clock, double Processor) Timed(Action action)
+    {
+        using var self = Process.GetCurrentProcess();
+        var before = self.TotalProcessorTime;
+        var watch = Stopwatch.StartNew();
+        action();
+        watch.Stop();
+        self.Refresh();
+        return (watch.Elapsed.TotalMilliseconds, (self.TotalProcessorTime - before).TotalMilliseconds);
+    }
+
     private static Derived Derive(BuildPlan plan) =>
         Derivation.Derive(plan, t => Materials[t].Properties.ToFrozenSet(StringComparer.Ordinal), t => Materials[t].Density, Flowing);
 
@@ -479,4 +499,15 @@ public sealed class PlanGeometryTests
 
         return new BuildPlan { Parts = parts };
     }
+}
+
+/// <summary>
+/// Tests that measure time run alone, after the parallel ones, so they measure the code and not the machine (A3208 PR B: the
+/// largest plan took 9.2 s under the whole local suite and a GPU run, limit 5 s).
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class MeasuringTime
+{
+    /// <summary>The collection's name.</summary>
+    public const string Name = "timing";
 }
