@@ -53,6 +53,20 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("aliases")]
         public Aliases? Aliases { get; set; } = default!;
 
+        /// <summary>
+        /// A3263 (GWTL #55678): everyday and nature words that name no thing one could take, eat or use (Wort, Pflanze, Mond). A prompt adds them with grounding.everyday_words; they count only as a whole word, never as part of a compound. No word is the name of a kind of thing of this world.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("everyday")]
+        public Everyday? Everyday { get; set; } = default!;
+
+        /// <summary>
+        /// A3263 (GWTL #55678): English words of the noun list that are also an adjective or verb ('green', 'sound') count as a noun only right after one of 'determiners' or a number (grounding.determiner_nouns).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("after_determiner")]
+        public AfterDeterminer? AfterDeterminer { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -92,6 +106,27 @@ namespace GlassWorld.Contracts
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Everyday
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("de")]
+        public System.Collections.Generic.ICollection<string>? De { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("en")]
+        public System.Collections.Generic.ICollection<string>? En { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class AfterDeterminer
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("en")]
+        public En2? En { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class De
     {
 
@@ -112,6 +147,18 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("endings")]
         public System.Collections.Generic.ICollection<string> Endings { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class En2
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("determiners")]
+        public System.Collections.Generic.ICollection<string> Determiners { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("words")]
+        public System.Collections.Generic.ICollection<string> Words { get; set; } = new System.Collections.ObjectModel.Collection<string>();
 
     }
 }
