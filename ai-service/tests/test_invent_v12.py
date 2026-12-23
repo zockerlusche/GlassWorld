@@ -33,5 +33,5 @@ def test_v12_says_what_v11_says_only_the_process_list_named_honestly() -> None:
         assert _flat(text) == _flat(getattr(v11, part))
     assert v12.settings == v11.settings
     assert f"## {NAME}\n$processes" in v12.user and f'"{NAME}"' in v12.system
-    # inactive until measured (GWTL #55461)
-    assert load_settings(REPO / "ai-service/config.toml").invention_prompt_version == 11
+    # switched on after the measurement (GWTL #55461/#55574, L12069 D4765)
+    assert load_settings(REPO / "ai-service/config.toml").invention_prompt_version == 12
