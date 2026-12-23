@@ -512,7 +512,9 @@
             "burnable",
             "building_material"
           ],
-          "properties_none": []
+          "properties_none": [
+            "fibrous"
+          ]
         }
       ],
       "tool": null,
@@ -1001,7 +1003,8 @@
             "portable"
           ],
           "properties_none": [
-            "hard"
+            "hard",
+            "fibrous"
           ]
         }
       ],
@@ -1105,6 +1108,76 @@
       "result": {
         "add_properties": [
           "hot"
+        ],
+        "remove_properties": [],
+        "produces": null,
+        "consumes": []
+      }
+    },
+    {
+      "id": "bind_fibres_into_bundle",
+      "process": "bind",
+      "inputs": [
+        {
+          "properties_all": [
+            "fibrous",
+            "portable"
+          ],
+          "properties_none": [
+            "building_material",
+            "long_lasting"
+          ]
+        },
+        {
+          "properties_all": [
+            "fibrous",
+            "long_lasting"
+          ],
+          "properties_none": []
+        }
+      ],
+      "tool": null,
+      "heat_min": null,
+      "duration_ticks": 40,
+      "tech_level": "shaping",
+      "result": {
+        "add_properties": [
+          "building_material"
+        ],
+        "remove_properties": [],
+        "produces": null,
+        "consumes": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "soak_fibres_in_water",
+      "process": "soak",
+      "inputs": [
+        {
+          "properties_all": [
+            "fibrous",
+            "portable"
+          ],
+          "properties_none": [
+            "braidable"
+          ]
+        },
+        {
+          "properties_all": [
+            "water"
+          ],
+          "properties_none": []
+        }
+      ],
+      "tool": null,
+      "heat_min": null,
+      "duration_ticks": 240,
+      "tech_level": "gathering",
+      "result": {
+        "add_properties": [
+          "braidable"
         ],
         "remove_properties": [],
         "produces": null,
