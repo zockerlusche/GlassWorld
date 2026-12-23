@@ -158,18 +158,23 @@ public sealed class PlanGeometry
     /// </summary>
     /// <param name="fluid">Whether a part (plan index) is of a flowing material.</param>
     /// <param name="contactMm">The largest gap that still counts as touching, in millimetres.</param>
-    /// <returns>The bearing raster, the number of solid parts left hanging and the number of flowing parts left out.</returns>
-    public (PlanGeometry Bearing, int Loose, int Fluid) Bearing(Func<int, bool> fluid, int contactMm)
+    /// <returns>
+    /// The bearing raster, the number of solid parts left hanging, the number of flowing parts left out, and per part
+    /// (plan index) whether it was left out - a part inside another one (no cell of its own) is not.
+    /// </returns>
+    public (PlanGeometry Bearing, int Loose, int Fluid, IReadOnlyList<bool> LeftOut) Bearing(Func<int, bool> fluid, int contactMm)
     {
         ArgumentNullException.ThrowIfNull(fluid);
         var count = _alone.Length;
         var bears = new bool[count];
+        var left = new bool[count];
         int fluids = 0, open = 0;
         for (var i = 0; i < count; i++)
         {
             var flows = fluid(i);
+            left[i] = flows;
             bears[i] = !flows && PartCells[i] > 0;
-            fluids += flows && PartCells[i] > 0 ? 1 : 0;
+            fluids += flows ? 1 : 0;
             open += bears[i] ? 1 : 0;
         }
 
@@ -273,12 +278,16 @@ public sealed class PlanGeometry
         var loose = 0;
         for (var i = 0; i < count; i++)
         {
-            loose += bears[i] && !grounded[i] ? 1 : 0;
+            if (bears[i] && !grounded[i])
+            {
+                loose++;
+                left[i] = true;
+            }
         }
 
         if (loose == 0 && fluids == 0)
         {
-            return (this, 0, 0);
+            return (this, 0, 0, left);
         }
 
         var owner = new short[_owner.Length];
@@ -287,7 +296,7 @@ public sealed class PlanGeometry
             owner[c] = _owner[c] > 0 && grounded[_owner[c] - 1] ? _owner[c] : (short)0;
         }
 
-        return (new PlanGeometry(CellMm, Nx, Ny, Nz, owner, _alone, _volumes, MinYMm), loose, fluids);
+        return (new PlanGeometry(CellMm, Nx, Ny, Nz, owner, _alone, _volumes, MinYMm), loose, fluids, left);
     }
 
     /// <summary>The part (plan index) that fills a cell, or -1 when it is empty or outside the raster.</summary>

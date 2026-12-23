@@ -311,6 +311,15 @@ public sealed class PlanGeometryTests
     }
 
     [Fact]
+    public void APartInsideAnotherStillCountsWithItsMaterial()
+    {
+        // A stone wrapped in grass has no cell of its own (the grass, first in the plan, owns them) - it is not left out,
+        // so the bundle is not all soft and not worn.
+        Assert.Contains("wearable", Give(new BuildPlan { Parts = [Part("box", "grass", 0.3, 0.05, 0.3, 0, 0.025, 0), Part("box", "grass", 0.1, 0.02, 0.1, 0, 0.025, 0)] }));
+        Assert.DoesNotContain("wearable", Give(new BuildPlan { Parts = [Part("box", "grass", 0.3, 0.05, 0.3, 0, 0.025, 0), Part("box", "stone", 0.1, 0.02, 0.1, 0, 0.025, 0)] }));
+    }
+
+    [Fact]
     public void WaterInAPlanBearsNothingABowlOfWaterHoldsNothingAWoodenBowlWithWaterInItStillHoldsAndFloats()
     {
         // A3206 2b (GWTL #54910, #54915): a flowing part is no wall and bears nothing - it is left out, mass included.

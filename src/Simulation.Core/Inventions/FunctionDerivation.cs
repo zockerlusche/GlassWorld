@@ -120,7 +120,7 @@ public sealed class FunctionDerivation
         var parts = plan.Parts.ToList();
 
         // A3206 2b: only what touching parts join to the ground counts, and nothing that flows (GWTL #54907, #54915).
-        var (geometry, loose, flowing) = PlanGeometry.Of(plan, Settings).Bearing(i => fluid?.Invoke(parts[i].Material) == true, Settings.ContactMm);
+        var (geometry, loose, flowing, leftOut) = PlanGeometry.Of(plan, Settings).Bearing(i => fluid?.Invoke(parts[i].Material) == true, Settings.ContactMm);
         var notes = new List<string>();
         if (loose > 0)
         {
@@ -139,7 +139,7 @@ public sealed class FunctionDerivation
 
         var materials = parts.Select(p => truth(p.Material)).ToList();
         bool Has(int part, string property) => materials[part].Contains(property);
-        bool Bears(int part) => geometry.PartCells[part] > 0;
+        bool Kept(int part) => !leftOut[part];
         var cell = geometry.CellVolumeMm3;
 
         // Mass and displacement on the same basis (GWTL #54204): each part's filled volume - its cells, each counted once,
@@ -234,7 +234,7 @@ public sealed class FunctionDerivation
 
             if (derive.MaterialsAny is { Count: > 0 } any)
             {
-                holds &= Enumerable.Range(0, parts.Count).Where(Bears).All(i => any.Any(p => Has(i, p)));
+                holds &= Enumerable.Range(0, parts.Count).Where(Kept).All(i => any.Any(p => Has(i, p)));
             }
 
             if (holds)
