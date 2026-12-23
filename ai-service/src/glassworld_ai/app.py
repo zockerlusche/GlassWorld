@@ -197,6 +197,7 @@ def create_app(
                     str(settings.ollama_url), client, settings.keep_alive, settings.num_ctx
                 ),
             )
+            ollama.load_with(lambda: _load_language_model(residency, ollama))
             comfy_driver = ComfyUIDriver(str(settings.comfyui_url), client)
             app.state.comfyui_driver = comfy_driver
             residency.register_driver("comfyui", comfy_driver)
@@ -1122,18 +1123,24 @@ def _ids_if_valid(data: object) -> tuple[str | None, int | None]:
     return valid_rid, valid_tick
 
 
+async def _load_language_model(residency: Residency, ollama: OllamaClient) -> None:
+    """A3268 c): load the language model without any deadline. Through the residency when it
+    knows the model: it unloads never-together models (e.g. sound) first and refuses a model above
+    the budget - a refusal is a failed load, never a load past the budget (review GW1 N1). Then the
+    warm-up itself, which returns at once when the model is there and loads it when Ollama let it go
+    (keep_alive) while the residency still counts it as loaded."""
+    if residency.knows(ollama.model):
+        await residency.ensure(ollama.model)
+    await ollama.warm_up(timeout=300)
+
+
 async def _warm_up(app: FastAPI, ollama: OllamaClient, retry_s: float) -> None:
     """Load the model; on failure stay "failed" (degraded) and try again after `retry_s`."""
     while True:
         try:
-            residency: Residency = app.state.residency
-            if residency.knows(ollama.model):
-                # Through the residency: it unloads never-together models (e.g. sound) first and
-                # refuses a model above the budget. A refusal is a failed warm-up, never a
-                # load past the budget (review GW1 N1).
-                await residency.ensure(ollama.model)
-            else:
-                await ollama.warm_up(timeout=300)  # model without footprint: not tracked
+            # A3268 c): the same shared load a call joins when it finds the model not loaded
+            # (_load_language_model) - started once, never cut off by a call's deadline.
+            await ollama.load_now()
             app.state.warm_up = "done"
             return
         except (OllamaUnavailableError, OllamaResponseError, httpx.HTTPError, ResidencyError):
