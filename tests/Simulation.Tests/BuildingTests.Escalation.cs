@@ -20,8 +20,24 @@ public sealed partial class BuildingTests
     public void AStuckBuilderAsksWithTheCoresOptionsOnlyAndAtMostMaxTimes()
     {
         // Every answer is one the core does not know: the question closes as failed and the next comes later.
-        var decider = new EscalationPort(_ => "o99");
+        // What the builder believed about the missing material when it asked (A3208, D4694 Nr. 10, GWTL #55052).
+        SimulationHost? asked = null;
+        var believed = new List<IReadOnlyList<string>>();
+        var decider = new EscalationPort(_ =>
+        {
+            var builder = asked?.Inhabitants.All.Single();
+            believed.Add(builder is null ? [] : [.. builder.Beliefs.About(NearbyTypes[^1]).Where(b => b.Belief.Value).Select(b => b.PropertyId).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)]);
+            return "o99";
+        });
         var (host, port, typeId) = Stuck(decider);
+        asked = host;
+
+        // The builder believes one true property of the missing material and one it does not have: the question names both.
+        var missing = NearbyTypes[^1];
+        var truth = host.Types.TrueProperties(missing);
+        var stuckBuilder = host.Inhabitants.All.Single();
+        stuckBuilder.Beliefs.Set(missing, truth.Order(StringComparer.Ordinal).First(), true, 0.9, KnowledgeSources.Guessed, null, host.World.Tick);
+        stuckBuilder.Beliefs.Set(missing, host.Types.PropertyVocabulary.Order(StringComparer.Ordinal).First(p => !truth.Contains(p)), true, 0.9, KnowledgeSources.Guessed, null, host.World.Tick);
         var events = Record(host);
         var perHour = host.World.Calendar.Settings.TicksPerHour;
         var settings = ContractSerializer.Deserialize<BuildSettings>(File.ReadAllText(Path.Combine(EagerContent.Value, "build", "settings.json")));
@@ -35,7 +51,8 @@ public sealed partial class BuildingTests
             var request = decider.Stuck[i];
             var building = request.Building!;
             Assert.Equal((i + 1, Escalation.Max), (building.Escalation, building.MaxEscalations));
-            Assert.All(building.MissingProperties, p => Assert.True(host.Types.PropertyVocabulary.Contains(p), p));
+            Assert.NotEmpty(believed[i]);
+            Assert.Equal(believed[i], building.MissingProperties);
             Assert.Equal(Approved(port.Submitted.First(j => j.Kind == JobKind.Invention)).Result!.Invention!.Invention!.Name.De, building.Name.De);
             Assert.All(request.Options, o => Assert.Contains(o.Action, allowed));
             Assert.Contains(request.Options, o => o.Action == Escalation.GiveUpAction);

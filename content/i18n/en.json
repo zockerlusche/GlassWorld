@@ -2500,11 +2500,19 @@
     },
     {
       "key": "msg.mail.build_missing",
-      "text": "{name} knocks at the glass: stuck building {thing}, looking for something – {properties}. There is nothing like it anywhere on the island – perhaps you can give it."
+      "text": "{name} knocks at the glass: stuck building {thing}, looking for something that should be like this: {properties}. The right material lies nowhere on the island – perhaps you can give it."
+    },
+    {
+      "key": "msg.mail.build_missing_unsure",
+      "text": "{name} knocks at the glass: stuck building {thing}, not quite sure what the missing part has to be like. The right material lies nowhere on the island – perhaps you can give it."
     },
     {
       "key": "msg.mail.build_stuck",
-      "text": "{name} knocks at the glass: stuck building {thing}, looking for something – {properties}. There is such a thing on the island; a little more searching may find it."
+      "text": "{name} knocks at the glass: stuck building {thing}, looking for something that should be like this: {properties}. The right material is on the island; a little more searching may find it."
+    },
+    {
+      "key": "msg.mail.build_stuck_unsure",
+      "text": "{name} knocks at the glass: stuck building {thing}, not quite sure what the missing part has to be like. The right material is on the island; a little more searching may find it."
     },
     {
       "key": "msg.mail.knock",
