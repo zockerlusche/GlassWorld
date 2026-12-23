@@ -25,6 +25,7 @@ public partial class WorldMusic : Node
     private MusicDirector? _director;
     private SimulationHost? _host;
     private Task<(AudioStreamWav Stream, MusicCue Cue)>? _rendering;
+    private (string File, double FadeInS)? _loading; // A3256: a recorded piece loading beside the game
     private int _active;
     private readonly bool[] _rendered = new bool[2]; // A1517: a rendered stream is freed, a loaded recording is not
     private double _clock;
@@ -107,6 +108,28 @@ public partial class WorldMusic : Node
             return;
         }
 
+        if (_loading is { } loading)
+        {
+            // A3256: the recording is taken once its threaded load is done (it cost 13-16 ms in one frame when loaded here).
+            var status = ResourceLoader.LoadThreadedGetStatus(loading.File);
+            if (status == ResourceLoader.ThreadLoadStatus.InProgress)
+            {
+                return;
+            }
+
+            _loading = null;
+            if (status == ResourceLoader.ThreadLoadStatus.Loaded && ResourceLoader.LoadThreadedGet(loading.File) is AudioStream loaded)
+            {
+                StartOn(loaded, rendered: false, loading.FadeInS);
+            }
+            else
+            {
+                GD.PushError($"music: recording {loading.File} could not be loaded");
+            }
+
+            return;
+        }
+
         var step = _director.Update(_clock, wanted);
         if (step.FadeOutS > 0)
         {
@@ -115,10 +138,10 @@ public partial class WorldMusic : Node
 
         if (step.Start is { Recording: { } file } recorded)
         {
-            // A1517: a recorded piece - loaded (imported, compressed) and started at once.
-            if (ResourceLoader.Exists(file) && GD.Load<AudioStream>(file) is { } loaded)
+            // A1517: a recorded piece (imported, compressed); A3256: loaded beside the game and started when it is ready.
+            if (ResourceLoader.Exists(file) && ResourceLoader.LoadThreadedRequest(file) == Error.Ok)
             {
-                StartOn(loaded, rendered: false, recorded.FadeInS);
+                _loading = (file, recorded.FadeInS);
             }
             else
             {
@@ -168,6 +191,13 @@ public partial class WorldMusic : Node
             // A piece still rendering is dropped; its stream is freed as soon as it is done.
             _ = pending.ContinueWith(t => t.Result.Stream.Dispose(), TaskContinuationOptions.OnlyOnRanToCompletion);
             _rendering = null;
+        }
+
+        if (_loading is { } loading)
+        {
+            // A3256: a recording still loading is collected, so nothing is left in the loader at exit.
+            _ = ResourceLoader.LoadThreadedGet(loading.File);
+            _loading = null;
         }
 
         for (var i = 0; i < _players.Length; i++)
