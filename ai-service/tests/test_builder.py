@@ -283,6 +283,23 @@ def test_a_refusal_names_the_part_that_reaches_out_on_each_side() -> None:
     assert "turn" not in text and "rotat" not in text
 
 
+def test_a_refused_round_part_is_told_with_its_diameter() -> None:
+    """GWTL #55676: a cylinder 0.26 m in x and 0.1 m in z is drawn round, 0.26 m across in z too;
+    the refusal says so as a fact."""
+    schema = plan_schema(PAYLOAD)
+    disc = {"x": 0.26, "y": 0.02, "z": 0.1}
+    parts = [
+        _part(shape="cylinder", size_m=disc, position_m={"x": 0, "y": 0.01, "z": -0.06}),
+        _part(shape="box", step=2, size_m=disc, position_m={"x": 0, "y": 0.03, "z": 0.15}),
+    ]
+    with pytest.raises(InvalidOutputError) as error:
+        parse_plan(json.dumps({"parts": parts}), schema, PAYLOAD, TOLERANCE)
+    text = str(error.value)
+    assert "in z" in text
+    assert "part 1 (cylinder) is 0.26 m long in z" in text
+    assert "(a cylinder is round: its diameter is the larger of x and z, 0.26 m)" in text
+
+
 def test_a_turn_beyond_180_degrees_is_turned_back_before_the_check() -> None:
     """A3267 (c): 270 degrees is -90 (L12085: 4 refusals for that); the plan keeps the range."""
     schema = plan_schema(PAYLOAD)

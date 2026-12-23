@@ -332,11 +332,18 @@ def _check_extent(
             for index in dict.fromkeys((low, high)):
                 (centre, reach), shape = reaches[index], parts[index].get("shape", "?")
                 mid, half = centre[axis], reach[axis]
-                told.append(
+                fact = (
                     f"part {index + 1} ({shape}) is {_metres(2 * half)} m long in {name} "
                     f"with its centre at {name} {_metres(mid)}: "
                     f"it reaches from {_metres(mid - half)} to {_metres(mid + half)}"
                 )
+                if shape in _ROUND_SHAPES and name != "y":
+                    # GWTL #55676: why a round part is as long in x as in z - a fact, as drawn.
+                    fact += (
+                        f" (a {shape} is round: its diameter is the larger of x and z, "
+                        f"{_metres(2 * half)} m)"
+                    )
+                told.append(fact)
             raise InvalidOutputError(
                 f"the parts reach {name} beyond the invention's size: together they span "
                 f"{(hi - lo) / 1000:.2f} m in {name}, the room is {box[axis]:g} m; "
