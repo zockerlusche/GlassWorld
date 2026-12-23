@@ -51,6 +51,7 @@ from glassworld_ai.queue import (
     Priority,
     QueueClosedError,
     QueueFullError,
+    TypicalDuration,
 )
 from glassworld_ai.safety import TextGuard
 from glassworld_ai.telling import Claim, ClaimCheck
@@ -328,6 +329,7 @@ def _values(
         "awe": feeling(float(relation.awe)),
         "fear": feeling(float(relation.fear)),
         "player_called": _player_called(relation, settings),
+        "own_name": _own_name(speaker.name, settings),
         "needs": needs_text or "- (none)",
         "mood": levels(speaker.mood, mood_words),
         "traits": levels(speaker.traits, trait_words),
@@ -381,6 +383,15 @@ def _property_lines(
         return f'- {key} ({language}: "{phrase}"): {meaning}' if phrase else f"- {key}: {meaning}"
 
     return "\n".join(line(k, v) for k, v in sorted(properties.items())) or "- (none)"
+
+
+def _own_name(name: str | None, settings: dict[str, Any]) -> str:
+    """reply v18 (A3263, GWTL #55678): the inhabitant's own name ([settings.own_name_line] named,
+    $name), so it can say who it is; nothing while it has none or without the table."""
+    raw: object = settings.get("own_name_line")
+    table = cast(dict[str, Any], raw) if isinstance(raw, dict) else {}
+    line = table.get("named")
+    return str(line).replace("$name", name) if isinstance(line, str) and name else ""
 
 
 def _player_called(relation: Any, settings: dict[str, Any]) -> str:
@@ -744,6 +755,10 @@ class OllamaConversation:
         self._settings, self._log, self._guard = settings, log, guard
         # A3137 PR2 (B6 R13): the AI text check after the content guard - None = off.
         self._judge, self._retries = judge, retries
+        # A3263 (L12220, GWTL #56009): how long one answer and one AI text check usually take -
+        # measured like the decider's (A1487); a new try is made only while both still fit
+        self._typical_answer = TypicalDuration()
+        self._typical_check = TypicalDuration()
         # A3258 part 2 (GWTL #55525/#55531): a reply that claims a property the speaker does not
         # know is asked for again (reply v17+, [settings.told_check]) - None = no check.
         self._claims = claims if _told_check(template) is not None else None
@@ -787,12 +802,14 @@ class OllamaConversation:
             # and gives the favour back (R16).
             verdict = await self._judge.judge(request.player_text, locale, "player", deadline)
             latency_ms += verdict.latency_ms
+            self._typical_check.note(verdict.latency_ms / 1000)
             if not verdict.allowed:
                 return _refused(request, verdict, self._client.model)
         check = grounding_check(request, self._template, self._texts, self._names)
         ask = rendered
         data: dict[str, Any] = {}
         for turn in range(self._retries + 1):
+            began = time.monotonic()
             answer = await ask_model(
                 role=ROLE,
                 job=request,
@@ -808,18 +825,30 @@ class OllamaConversation:
             )
             latency_ms += answer.latency_ms
             attempts += answer.attempts
+            self._typical_answer.note(time.monotonic() - began)
+            said = answer.value.get("reply")
+            unknown = list(answer.value.get("ungrounded") or [])
             data = with_words(grounded(request, answer.value), self._texts, locale)
             # A3258 part 2: the cheap check of claims first, then the AI text check - every new
             # answer through both (GWTL #55531 (4)); one note per new try, no chain of both, and
             # together at most the new tries of today (#55531 (3)).
             told = self._told(data, request)
-            if told:
+            note = grounding_note(self._template, unknown) if unknown else None
+            if note is not None:
+                # A3263 (GWTL #55678): a sentence with a noun it cannot know is asked for again
+                # (v18) instead of left out at once - the note names only its own word; in the
+                # same budget as told and the AI text check
+                self._log_ungrounded(request, str(said or ""), unknown, turn)
+                judged, spent, again, why = "refused", 0, note, "unknown"
+            elif told:
                 self._log_told(request, data, told, turn)
-                judged, spent = "refused", 0
+                judged, spent, why = "refused", 0, "told"
                 again = told_note(self._template, told[0], request, self._texts)
             else:
                 judged, spent = await _judged_sentence(self._judge, data, locale, deadline)
-                again = _refused_feedback(self._template)
+                again, why = _refused_feedback(self._template), "text_check"
+                if spent:
+                    self._typical_check.note(spent / 1000)
             latency_ms += spent
             if judged != "refused":
                 if judged == "failed":
@@ -828,6 +857,16 @@ class OllamaConversation:
                 break
             if turn == self._retries or again is None:
                 data = without_sentence(data)  # ADR-0005: then only the expression
+                break
+            needs = self._typical_answer.seconds + (
+                self._typical_check.seconds if self._judge is not None else 0.0
+            )
+            left = deadline - time.monotonic()
+            if left < needs:
+                # A3263 (L12220, GWTL #56009): a new try that cannot finish in time loses the
+                # whole answer ('could not answer' instead of an expression) - left out as v17
+                self._log_no_time(request, str(said or ""), why, left, needs, turn)
+                data = without_sentence(data)
                 break
             ask = replace(rendered, user=rendered.user + "\n\n" + again)
         data["voice"] = (
@@ -871,6 +910,54 @@ class OllamaConversation:
                 outcome="refused",
                 raw_output=str(data["reply"]),
                 detail="told:" + ",".join(f"{c.prop}@{c.thing}" for c in told),
+            )
+        )
+
+    def _log_ungrounded(
+        self, request: ConversationRequest, said: str, unknown: list[str], turn: int
+    ) -> None:
+        """A3263: the sentence the noun check asked for again and its unknown words - log only."""
+        self._log.write(
+            CallRecord(
+                role=f"{ROLE}.ungrounded",
+                request_id=plain_id(request.request_id),
+                tick=request.tick,
+                prompt_version=f"{ROLE_PROMPT}.v{self._template.version}",
+                model=self._client.model,
+                seed=request.seed,
+                temperature=0.0,
+                attempt=turn + 1,
+                latency_ms=0,
+                outcome="refused",
+                raw_output=said,
+                detail="unknown:" + ",".join(unknown[:3]),
+            )
+        )
+
+    def _log_no_time(
+        self,
+        request: ConversationRequest,
+        said: str,
+        why: str,
+        left: float,
+        needs: float,
+        turn: int,
+    ) -> None:
+        """A3263: a sentence turned down (`why`) and not asked for again - too little time left."""
+        self._log.write(
+            CallRecord(
+                role=f"{ROLE}.no_time",
+                request_id=plain_id(request.request_id),
+                tick=request.tick,
+                prompt_version=f"{ROLE_PROMPT}.v{self._template.version}",
+                model=self._client.model,
+                seed=request.seed,
+                temperature=0.0,
+                attempt=turn + 1,
+                latency_ms=0,
+                outcome="refused",
+                raw_output=said,
+                detail=f"{why}: {left:.1f} s left, a new try takes about {needs:.1f} s",
             )
         )
 
@@ -960,6 +1047,19 @@ def told_note(
         nameless = table.get("feedback_nameless")
         return str(nameless) if isinstance(nameless, str) and nameless else None
     return Template(str(table["feedback"])).safe_substitute(thing=f'"{name}"')
+
+
+def grounding_note(template: PromptTemplate, unknown: Sequence[str]) -> str | None:
+    """reply v18 (A3263, GWTL #55678): the note a sentence with unknown nouns is asked for again
+    with - it names only the inhabitant's own words, never a replacement; None = left out at once
+    as before (B2644)."""
+    raw: object = template.settings.get("grounding_note")
+    table = cast(dict[str, Any], raw) if isinstance(raw, dict) else {}
+    note = table.get("feedback")
+    if not isinstance(note, str) or not note or not unknown:
+        return None
+    words = ", ".join(f'"{w}"' for w in dict.fromkeys(unknown[:3]))
+    return Template(note).safe_substitute(words=words)
 
 
 def _refused_feedback(template: PromptTemplate) -> str | None:

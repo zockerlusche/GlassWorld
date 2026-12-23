@@ -17,7 +17,8 @@ public sealed class FixtureCommandTests : IDisposable
     // A3220 PR 1: a baby takes no knowledge from words (learns_from_words) - new hash (L12123, head bd3c142e with #892).
     // A3265: a building step teaches portable/building material by what the thing has, the materials follow belief - new
     // hash (CI of #896 after merging main with #894).
-    private const string Golden = "1e9d5e33dd81ae772964f2d1a8f6d54d189ab4aa72695c91db45d16ddfa98d78";
+    // A3206: every build task keeps why the inventor made it (occasion) in the saved builds - new hash (L12224, head a96332d5).
+    private const string Golden = "99931bb18cdc7fe0df393c3fc4befa0f9da613efde73aef63a55ccb3532a690b";
 
     private static readonly string Content = ContentFolder.Find();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "gw-fixture-" + Guid.NewGuid().ToString("N"));

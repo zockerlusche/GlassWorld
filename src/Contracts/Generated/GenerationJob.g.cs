@@ -211,6 +211,46 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("open_wall_m")]
         public OpenWallM? OpenWallM { get; set; } = default!;
 
+        /// <summary>
+        /// A3206 builder v5 (GWTL #55957): why the inventor made the thing - its trigger, the need or action it wanted and, with trigger 'idea', its own idea's text, as its invention job said them. Omitted when the core does not know it (a plan asked for before).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("occasion")]
+        public BuildOccasion? Occasion { get; set; } = default!;
+
+        /// <summary>
+        /// A3206 builder v5 (GWTL #55957): the inventor's own thought about its invention as the invention answer gave it, only when it passed the content guard (B2466) - the text the player saw. Omitted without one.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("thought")]
+        public Thought? Thought { get; set; } = default!;
+
+    }
+
+    /// <summary>
+    /// A3206 builder v5: the occasion of an invention as its invention job gave it.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class BuildOccasion
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("trigger")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<BuildOccasionTrigger>))]
+        public BuildOccasionTrigger Trigger { get; set; } = default!;
+
+        /// <summary>
+        /// Need or action the inhabitant had no solution for (vocabulary need or action).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("want")]
+        public string Want { get; set; } = default!;
+
+        /// <summary>
+        /// Only with trigger 'idea': the inhabitant's own idea, its short English text.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("idea")]
+        public string? Idea { get; set; } = default!;
+
     }
 
     /// <summary>
@@ -934,6 +974,24 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("max_share")]
         public double MaxShare { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public enum BuildOccasionTrigger
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("need")]
+        Need = 0,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("found")]
+        Found = 1,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("idea")]
+        Idea = 2,
+
 
     }
 

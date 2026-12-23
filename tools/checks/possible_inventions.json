@@ -213,11 +213,11 @@
       "reason": "A3089 (F5768 B): the recorded MOSS prompt of the sound for the action sail ('water lapping against a small wooden boat') - provenance of a generated file, not a type or name; it plays only once someone sails"
     },
     {
-      "path": "prompts/builder/plan.v3.toml",
+      "path": "prompts/builder/plan.v5.toml",
       "word": "lid",
       "status": "open",
-      "owner": "GW2",
-      "reason": "part examples 'a rim, a lid, a foot' - v3 is v2 with neutral keys (A3215, measured as such in L11835) and keeps them; they go with builder v4 (GW1, A3206); released versions are not edited"
+      "owner": "GW1",
+      "reason": "A3206 (GWTL #55957): v5 keeps v3's rules word for word, with the part examples 'a rim, a lid, a foot' - it was measured so in L12021 and L12085 (26/50 vessels against 13/50); a change of the rules would be a new version to measure"
     }
   ],
   "dictionaries": [

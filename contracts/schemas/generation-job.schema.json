@@ -311,6 +311,43 @@
               "maximum": 0.5
             }
           }
+        },
+        "occasion": {
+          "description": "A3206 builder v5 (GWTL #55957): why the inventor made the thing - its trigger, the need or action it wanted and, with trigger 'idea', its own idea's text, as its invention job said them. Omitted when the core does not know it (a plan asked for before).",
+          "$ref": "#/$defs/BuildOccasion"
+        },
+        "thought": {
+          "description": "A3206 builder v5 (GWTL #55957): the inventor's own thought about its invention as the invention answer gave it, only when it passed the content guard (B2466) - the text the player saw. Omitted without one.",
+          "$ref": "common.schema.json#/$defs/Thought"
+        }
+      }
+    },
+    "BuildOccasion": {
+      "description": "A3206 builder v5: the occasion of an invention as its invention job gave it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "trigger",
+        "want"
+      ],
+      "properties": {
+        "trigger": {
+          "type": "string",
+          "enum": [
+            "need",
+            "found",
+            "idea"
+          ]
+        },
+        "want": {
+          "description": "Need or action the inhabitant had no solution for (vocabulary need or action).",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "idea": {
+          "description": "Only with trigger 'idea': the inhabitant's own idea, its short English text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
         }
       }
     },

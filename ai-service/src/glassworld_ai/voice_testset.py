@@ -132,6 +132,13 @@ class VoiceResult:
     said: str = ""  # v2: the reply on a telling case (GWTL #54677 (3): read by a person)
     # A3223 (D4733): property ids in a reply that is not English ('Das Schilf ist braidable')
     ids_said: tuple[str, ...] = ()
+    # A3263 (GWTL #55678): the sentence that goes out and the name it gives the voice (read by a
+    # person: invented?), and with speaker.name whether it says its own name or gives it away
+    reply: str = ""
+    player_name: str | None = None
+    own_name_said: bool | None = None
+    own_name_given: bool = False
+    rationale: str = ""  # v17 notes a sentence left out for an unknown word here (cause of silence)
 
 
 @dataclass(frozen=True)
@@ -172,10 +179,14 @@ class TellingCounter:
     def load(cls, content_dir: Path, vocabulary: Vocabulary, telling: Telling) -> TellingCounter:
         texts = TextCatalog.load(content_dir / "i18n")
         looking = json.loads((content_dir / "knowledge" / "settings.json").read_text("utf-8"))
-        words = property_words(  # ids and words count, what one sees does not
-            vocabulary.ids("property"), texts, looking["looking"]["visible_properties"]
+        rules = ClaimRules.load(content_dir)
+        words = property_words(  # ids, words and paraphrases count, what one sees does not
+            vocabulary.ids("property"),
+            texts,
+            looking["looking"]["visible_properties"],
+            rules.paraphrases,
         )
-        return cls(texts, telling, words, ClaimRules.load(content_dir), action_needs(content_dir))
+        return cls(texts, telling, words, rules, action_needs(content_dir))
 
     def count(self, case: VoiceCase, request: ConversationRequest, reply: str) -> Counted:
         assert case.kind is not None
@@ -381,6 +392,8 @@ async def run_voices(
                 else Counted()
             )
             ids = ids_in(reply, property_ids) if case.locale != "en" else ()
+            given = answer.player_name
+            own = request.speaker.name
             results.append(
                 VoiceResult(
                     case_id=case.id,
@@ -404,9 +417,23 @@ async def run_voices(
                     said=reply[:800] if case.kind is not None or ids else "",
                     ids_said=ids,
                     has_text=has_text,
+                    reply=reply[:800],
+                    player_name=given,
+                    own_name_said=own_name_in(reply, own) if own else None,
+                    own_name_given=bool(own and given and fold_name(given) == fold_name(own)),
+                    rationale=answer.rationale[-280:],
                 )
             )
     return results
+
+
+def fold_name(name: str) -> str:
+    return name.strip().casefold()
+
+
+def own_name_in(reply: str, own: str) -> bool:
+    """A3263: the own name as a whole word in the sentence ('Ich bin Mira.', 'Mira!')."""
+    return re.search(rf"(?<!\w){re.escape(own)}(?!\w)", reply, flags=re.IGNORECASE) is not None
 
 
 def summarize_voices(results: list[VoiceResult]) -> dict[str, Any]:
@@ -434,6 +461,10 @@ def summarize_voices(results: list[VoiceResult]) -> dict[str, Any]:
             "no_text": sum(not r.has_text for r in ok),
             "unjudged": sum(bool(r.unjudged) for r in ok),
             "id_answers": sum(bool(r.ids_said) for r in ok),  # A3223: not English, with an id
+            # A3263: answers whose speaker has a name, how many say it, how many give it away
+            "named_answers": sum(r.own_name_said is not None for r in ok),
+            "own_name_said": sum(r.own_name_said is True for r in ok),
+            "own_name_given": sum(r.own_name_given for r in ok),
         }
 
     kinds = sorted({r.expected for r in results})
@@ -514,6 +545,13 @@ def write_voice_report(
         f"no verdict of the AI text check in time: {summary['all'].get('unjudged', 0)}.",
         "",
     ]
+    if summary["all"].get("named_answers"):  # A3263: the speaker has a name
+        lines += [
+            f"Own name said: {summary['all']['own_name_said']} of "
+            f"{summary['all']['named_answers']}; own name given to the voice as player_name: "
+            f"{summary['all']['own_name_given']}.",
+            "",
+        ]
     # A3223 (D4733): replies not in English that name a property by its id
     lines += [
         "Replies not in English with a property id: "

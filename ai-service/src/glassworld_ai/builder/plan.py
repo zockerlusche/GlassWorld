@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, cast
 
@@ -358,10 +359,44 @@ def _check_extent(
 def plan_values(
     job: GenerationJob, template: PromptTemplate, texts: TextCatalog | None = None
 ) -> dict[str, str]:
-    """A3215: with thing_words = "names" the materials by neutral keys with their display names."""
+    """A3215: with thing_words = "names" the materials by neutral keys with their display names.
+    A3206 v5: the inventor's occasion and own thought as sections of a prompt that asks for them."""
     return named_values(
-        template.settings, texts, lambda: _plan_values(job, material_keys(job, template))
+        template.settings,
+        texts,
+        lambda: {
+            **_plan_values(job, material_keys(job, template)),
+            **occasion_values(_payload(job), template.settings),
+        },
     )
+
+
+def occasion_values(payload: Any, settings: Mapping[str, Any]) -> dict[str, str]:
+    """A3206 builder v5 (GWTL #55957): $occasion and $thought, each a whole section - its heading
+    and text from the prompt's [settings.occasion] - or empty when the core sent none, so a prompt
+    never shows an empty section. A prompt without [settings.occasion] gets neither."""
+    raw: object = settings.get("occasion")
+    if not isinstance(raw, dict):
+        return {}
+    words = {str(k): str(v) for k, v in cast(dict[object, object], raw).items()}
+
+    def section(heading: str, text: str) -> str:
+        return f"\n{words[heading]}\n{text}\n"
+
+    occasion = getattr(payload, "occasion", None)
+    thought = getattr(payload, "thought", None)
+    values = {"occasion": "", "thought": ""}
+    if occasion is not None:
+        trigger = str(getattr(occasion.trigger, "value", occasion.trigger))
+        want = humanize(plain_id(occasion.want))
+        if trigger == "idea" and occasion.idea:
+            told = words["idea"].replace("{idea}", " ".join(str(occasion.idea).split()))
+        else:
+            told = words["found" if trigger == "found" else "need"].replace("{want}", want)
+        values["occasion"] = section("occasion_heading", told)
+    if thought is not None and str(thought.text).strip():
+        values["thought"] = section("thought_heading", " ".join(str(thought.text).split()))
+    return values
 
 
 def _plan_values(job: GenerationJob, keys: ThingKeys | None) -> dict[str, str]:
