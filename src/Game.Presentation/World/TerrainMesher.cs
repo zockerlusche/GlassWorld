@@ -612,10 +612,13 @@ public static partial class TerrainMesher
     /// lies within half the tolerance of the fan over the block's four corners and its centre. The two
     /// triangles over one diagonal are allowed where they meet the same test. Base vertices added on
     /// detailed edges change the surface by at most that half again, so the drawn block stays within the
-    /// tolerance.
+    /// tolerance. A1544 (GWTL #55033): the colour test reads the ground without its patches - a patch is a colour on the
+    /// ground, no shape, and must not keep a far block from merging (L11953: +4 to +6 % triangles at step 2); the merged
+    /// block is still drawn with the patch colours of its corners (<see cref="Fan"/>).
     /// </summary>
     private static Shape Mergeable(WorldMap map, TerrainLook look, int x0, int z0, int step, float maxErrorM, float maxColorDelta, float seaFloorMarginM)
     {
+        var plain = look.PatchShare > 0 ? look with { PatchShare = 0f } : look;
         int dry = 0, salt = 0, all = 0, surface = int.MaxValue;
         for (var z = z0 - 1; z <= z0 + step; z++)
         {
@@ -642,7 +645,7 @@ public static partial class TerrainMesher
         {
             for (var i = 0; i <= step; i++)
             {
-                if (!PlainCorner(map, look, x0 + i, z0 + j, out corners[i, j].H, out corners[i, j].C))
+                if (!PlainCorner(map, plain, x0 + i, z0 + j, out corners[i, j].H, out corners[i, j].C))
                 {
                     return Shape.None;
                 }
