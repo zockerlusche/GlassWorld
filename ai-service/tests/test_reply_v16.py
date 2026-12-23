@@ -26,7 +26,7 @@ def test_v16_says_what_v15_says_only_the_two_lists_named_honestly() -> None:
     v16 = load_prompt(PROMPTS, "conversation/reply", 16)
     back = {PROPS: "Properties you know", ACTS: "Actions you know"}
     for part in ("system", "user"):
-        text = getattr(v16, part)
+        text = _flat(getattr(v16, part))  # the new names wrap across lines in the rules
         for new, old in back.items():
             text = text.replace(new, old)
         assert _flat(text) == _flat(getattr(v15, part))
