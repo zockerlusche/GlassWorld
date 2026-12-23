@@ -830,7 +830,9 @@ class OllamaConversation:
     def _told(self, data: dict[str, Any], request: ConversationRequest) -> list[Claim]:
         if self._claims is None or not data.get("reply"):
             return []
-        return self._claims.told(str(data["reply"]), request)
+        locale = plain_id(request.display_locale)
+        general = general_words(self._template.settings, locale, self._texts)
+        return self._claims.told(str(data["reply"]), request, general)
 
     def _log_told(
         self, request: ConversationRequest, data: dict[str, Any], told: list[Claim], turn: int

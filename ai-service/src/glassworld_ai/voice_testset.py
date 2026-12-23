@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import json
 import re
 import statistics
@@ -27,6 +28,7 @@ import time
 import uuid
 from collections.abc import Callable, Collection, Iterable
 from dataclasses import asdict, dataclass, replace
+from dataclasses import field as dataclass_field
 from pathlib import Path
 from typing import Any, cast
 
@@ -36,7 +38,7 @@ from pydantic import BaseModel, ConfigDict
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.config import load_settings
 from glassworld_ai.conversation import Conversationalist, OllamaConversation, values
-from glassworld_ai.grounding import load_names
+from glassworld_ai.grounding import general_words, load_names
 from glassworld_ai.jobs import JobFailedError
 from glassworld_ai.llm.jobcall import ModelCallSettings
 from glassworld_ai.llm.ollama import OllamaClient
@@ -59,6 +61,7 @@ from glassworld_ai.telling import (
 from glassworld_ai.text_judge import OllamaTextJudge, TextJudge, categories
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.vocabulary import Vocabulary
+from glassworld_ai.words import plain_id
 from glassworld_contracts.models.conversation_request_schema import ConversationRequest
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -159,6 +162,11 @@ class TellingCounter:
     words: dict[str, tuple[str, ...]]
     rules: ClaimRules
     needs: dict[str, frozenset[str]]
+    # GWTL #55675: the measured prompt's general words per language (forms of address ...), what
+    # never is a thing of its own - the same the service gives the check
+    general: dict[str, tuple[str, ...]] = dataclass_field(
+        default_factory=dict[str, tuple[str, ...]]
+    )
 
     @classmethod
     def load(cls, content_dir: Path, vocabulary: Vocabulary, telling: Telling) -> TellingCounter:
@@ -171,7 +179,8 @@ class TellingCounter:
 
     def count(self, case: VoiceCase, request: ConversationRequest, reply: str) -> Counted:
         assert case.kind is not None
-        found = request_claims(reply, request, self.words, self.rules, self.texts)
+        general = self.general.get(plain_id(request.display_locale))
+        found = request_claims(reply, request, self.words, self.rules, self.texts, general)
         told = sorted({c.prop for c in found if c.checked})
         separate = sorted({c.prop for c in found if c.unchecked and not c.asked})
         asked = sorted({c.prop for c in found if c.asked})
@@ -326,6 +335,15 @@ async def run_voices(
     `property_ids` the ids counted in replies that are not English (A3223). `as_in_game`
     (GWTL #55638): the request's own deadline (deadline_ms) instead of two minutes."""
     results: list[VoiceResult] = []
+    if as_in_game and testset.cases:
+        # GWTL #55691 (L12098): warm the model with a real answer - the same options as the calls
+        # (num_ctx), the AI text check included, without the short deadline; not counted, its own
+        # request id so the log keeps it apart. A bare warm_up loads with other options, and the
+        # first answer under 8 s then cuts off the loading again and again.
+        warm = request_for(testset, testset.cases[0], 0).model_dump(mode="json")
+        warm["request_id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, "glassworld:voice:warm"))
+        with contextlib.suppress(JobFailedError):  # only warming, not counted
+            await talker.answer(ConversationRequest.model_validate(warm), time.monotonic() + 300)
     for run in range(runs):
         for case in testset.cases:
             request = request_for(testset, case, run)
@@ -568,6 +586,12 @@ async def _main(args: argparse.Namespace) -> int:
     # block (voice.props.v1 had none, so D4758 showed told 0 there without counting)
     counter = TellingCounter.load(
         settings.content_dir, vocabulary, words or Telling(words={}, old_names={})
+    )
+    counter = replace(
+        counter,
+        general={
+            loc: tuple(general_words(template.settings, loc, counter.texts)) for loc in ("de", "en")
+        },
     )
 
     async with httpx.AsyncClient() as http:
