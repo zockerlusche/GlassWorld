@@ -183,6 +183,92 @@ public sealed class CombineOfferTests
     }
 
     [Fact]
+    public void OverTwoThousandQuestionsInARowEachKindIsOfferedItsEvenShare()
+    {
+        // GWTL #56386: following questions have similar seeds (OrderSeed from the question number, then *31+3272). A subject
+        // with 12 partner kinds within reach (11 others and its own), the seeds of 2000 questions in a row as in a run: each
+        // kind must come within +-25 % of its even share (places / 12 of the questions).
+        var (host, _) = World();
+        string[] others = ["apple", "blue_berry", "red_berry", "flint", "pyrite", "dry_grass", "hazelnut", "resin", "bark", "fieldstone", "slate"];
+        var asker = host.Inhabitants.Get(Actor);
+        Believe(asker, others);
+        var subject = host.Objects.Spawn("dry_wood", new Position(3, 0));
+        string[] partners = [.. others, "dry_wood"];
+        for (var i = 0; i < partners.Length; i++)
+        {
+            var angle = 2 * Math.PI * i / partners.Length;
+            host.Objects.Spawn(partners[i], new Position(3 + Math.Cos(angle), Math.Sin(angle)));
+        }
+
+        var counts = partners.ToDictionary(k => k, _ => 0, StringComparer.Ordinal);
+        foreach (var seed in RunSeeds(host, 2000))
+        {
+            foreach (var kind in KindsOf(host, host.Decisions.PairsFor(Combine, asker, subject, seed, host.World.Tick)))
+            {
+                counts[kind]++;
+            }
+        }
+
+        var places = Content.Value.Actions.Timing(Combine).PartnerOptions;
+        AssertEven(counts, 2000.0 * places / partners.Length);
+    }
+
+    [Fact]
+    public void OverTwoThousandFreeMomentsInARowEachPairOfKindsIsOfferedItsEvenShare()
+    {
+        // The same for a free moment: one piece each of 8 kinds within reach of each other, 28 pairs of kinds, 4 places. With
+        // 12 kinds (66 pairs) the +-25 % band would be under 3 standard deviations of a fair draw for 2000 questions, so one
+        // pair in a fair mix could fall out of it; with 28 pairs it is over 4.
+        var (host, _) = World();
+        string[] kinds = ["apple", "blue_berry", "flint", "pyrite", "dry_grass", "dry_wood", "hazelnut", "slate"];
+        var asker = host.Inhabitants.Get(Actor);
+        Believe(asker, kinds);
+        for (var i = 0; i < kinds.Length; i++)
+        {
+            var angle = 2 * Math.PI * i / kinds.Length;
+            host.Objects.Spawn(kinds[i], new Position(3 + (0.9 * Math.Cos(angle)), 0.9 * Math.Sin(angle)));
+        }
+
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var a = 0; a < kinds.Length; a++)
+        {
+            for (var b = a + 1; b < kinds.Length; b++)
+            {
+                counts[TriedInVain.KindsOf([kinds[a], kinds[b]])] = 0;
+            }
+        }
+
+        foreach (var seed in RunSeeds(host, 2000))
+        {
+            foreach (var (subjectId, partnerId) in host.Decisions.PairsFor(Combine, asker, null, seed, host.World.Tick))
+            {
+                counts[TriedInVain.KindsOf([TypeOf(host, subjectId), TypeOf(host, partnerId)])]++;
+            }
+        }
+
+        var places = Content.Value.Actions.Timing(Combine).PartnerOptions;
+        AssertEven(counts, 2000.0 * places / counts.Count);
+    }
+
+    /// <summary>The option-order seeds of questions in a row, made as the core makes them (q-000001, q-000002, ...).</summary>
+    private static IEnumerable<int> RunSeeds(SimulationHost host, int count) =>
+        Enumerable.Range(1, count).Select(n => DecisionsSystem.OrderSeed(host.World.Seed, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"q-{n:000000}")));
+
+    private static void AssertEven(Dictionary<string, int> counts, double even)
+    {
+        var off = counts.Where(c => Math.Abs(c.Value - even) > 0.25 * even).Select(c => $"{c.Key} {c.Value}").ToList();
+        Assert.True(off.Count == 0, $"even share {even:0.0}, outside +-25 %: {string.Join(", ", off)}");
+    }
+
+    private static void Believe(Inhabitant asker, IEnumerable<string> kinds)
+    {
+        foreach (var kind in kinds)
+        {
+            asker.Beliefs.Set(kind, "hard", true, 0.8);
+        }
+    }
+
+    [Fact]
     public void ATryCarriedOutInVainIsRememberedACancelledOneIsNot()
     {
         var (host, _) = World();
