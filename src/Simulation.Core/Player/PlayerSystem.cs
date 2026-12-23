@@ -636,7 +636,7 @@ public sealed class PlayerSystem : IWorldSystem
     {
         var seen = _inhabitants.InAim(inhabitant);
         return _weights.Considerations
-            .Where(c => c.Need == need && c.TargetProperty is not null)
+            .Where(c => c.Need == need && c.TargetProperty is not null && c.SleepPlace is null)
             .Any(c => seen.Any(o => _brain.BeliefFactor(inhabitant, o.TypeId, c.TargetProperty!) > 0));
     }
 
@@ -645,7 +645,7 @@ public sealed class PlayerSystem : IWorldSystem
     {
         var radius = _rules.MissingRadiusM;
         return !_weights.Considerations
-            .Where(c => c.Need == need && c.TargetProperty is not null)
+            .Where(c => c.Need == need && c.TargetProperty is not null && c.SleepPlace is null)
             .Any(c => _objects.All.Any(o =>
                 DistanceSquared(inhabitant.Position, o.Position) <= radius * radius
                 && _objects.Catalog.HasProperty(o.TypeId, c.TargetProperty!)

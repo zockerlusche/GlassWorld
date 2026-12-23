@@ -289,6 +289,24 @@ class Togetherness(BaseModel):
         gt=0.0,
         le=64.0,
     )
+    leave_ahead_factor: float | None = Field(
+        None,
+        description='A3231 (GWTL #55954): a place to sleep (utility when_before_bedtime) is offered only when it is time for this inhabitant to set off - the time left until bedtime at most its way time (the air line at its own pace) times this factor plus leave_ahead_minutes: who is near goes late, who is far goes earlier. Omitted = 1.5.',
+        ge=1.0,
+        le=10.0,
+    )
+    leave_ahead_minutes: float | None = Field(
+        None,
+        description='A3231 (GWTL #55954): game minutes added to the way time for setting off to a place to sleep (see leave_ahead_factor). Omitted = 10.',
+        ge=0.0,
+        le=120.0,
+    )
+    sleep_place_options: int | None = Field(
+        None,
+        description='A3231 (GWTL #55717): how many places to sleep (with a target) the decider is offered at most - the best by the air line whose way is looked for in turn until that many fit. The routine looks only until one fits. Omitted = 3.',
+        ge=1,
+        le=16,
+    )
     sleep_through_night: bool | None = Field(
         None,
         description="B2778 (A1711): a sleep that would end while it is still night (before sunrise) lasts until the morning - one who lay down at bedtime wakes with the day, not at 3 a.m., and does not get tired again by noon. A pressing need still wakes it. Omitted = false (the action's duration).",

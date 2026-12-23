@@ -90,6 +90,34 @@ class RepetitionLimit(BaseModel):
     )
 
 
+class SleepPlace(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    arrive_m: float = Field(
+        ...,
+        description="How near the target (m) it lies down; dry ground as every sleep (togetherness.dry_ground_within_m). Below body.others_warmth's reach so lying beside someone warms.",
+        gt=0.0,
+        le=10.0,
+    )
+    keep_from_heat_m: float | None = Field(
+        None,
+        description="With a target that warms: lies at least this far from it (m) - never in the fire or at the edge of pain; larger than the thing's obstacle radius and the fire's spread radius. Only a thing that warms now counts (a fire that has gone out does not).",
+        gt=0.0,
+        le=20.0,
+    )
+    here: bool | None = Field(
+        None,
+        description='GWTL #56021: the place is where the inhabitant stands - lying down here, weighed against walking to a place only in the choice WHERE to sleep of one who goes to sleep anyway (no target, no way; arrive_m unused). Never a reason to go to sleep. Omitted or false = a place to walk to.',
+    )
+    felt: list[common_schema.VocabId] | None = Field(
+        None,
+        description='Without a target: the places the inhabitant remembers having felt this at (body.felt_places, its own experience, e.g. slept_well) - the middle of the remembered place. Omitted = none.',
+        max_length=8,
+        min_length=1,
+    )
+
+
 class Relation(StrEnum):
     familiar = 'familiar'
     own_child = 'own_child'
@@ -293,6 +321,14 @@ class Consideration(BaseModel):
         None,
         description="A3158 (B9 R28): offered only while the inhabitant itself expects a child born within the family data's retreat_hours (it was told: child_expected) - never from what others do not know. Omitted or false = always.",
     )
+    when_before_bedtime: bool | None = Field(
+        None,
+        description='A3231 (GWTL #55389): offered only between nightfall and bedtime (togetherness.bedtime_after_nightfall_hours) in a night that began in this world. Omitted or false = always.',
+    )
+    sleep_place: SleepPlace | None = Field(
+        None,
+        description='A3231: the action is going to sleep at a place (see SleepPlace). GWTL #56021/#56023: the routine offers it to one not yet tired only between nightfall and bedtime when it is time to set off (togetherness.leave_ahead_*); whenever the plain sleep wins, at any hour, the place is chosen in a second step (WHERE, against sleep_place.here); the decider sees the places wherever the plain sleep is offered. No other rule reads such lines (gaits and player hints ignore them); the target comes from target_inhabitant, target_property (with known_only: only what it believes) or sleep_place.felt. Omitted or null = none.',
+    )
     need: common_schema.VocabId | None = Field(
         ..., description='Need whose value is the curve input; null = constant input 1.'
     )
@@ -370,6 +406,12 @@ class UtilityWeights(BaseModel):
         description='Score factor lost at the edge of the perception radius (linear with distance; 0 = distance does not matter).',
         ge=0.0,
         le=1.0,
+    )
+    sleep_place_half_m: float | None = Field(
+        None,
+        description="A3231 (GWTL #56159): how far a place to sleep may be and still tempt - at this distance (m) a place is half as tempting as one right here, at twice the distance a third, and so on (factor 1 / (1 + distance / this)); nothing is cut off, so a strong reason (an own child) can still carry farther. With 40: at 20 m two thirds, at 40 m half, at 80 m a third, at 140 m a fifth. For the sleep_place lines only (the routine's walk, the choice WHERE, the decider's order). Omitted = the general distance factor (distance_falloff).",
+        gt=0.0,
+        le=1000.0,
     )
     learning_step: float = Field(
         ...,

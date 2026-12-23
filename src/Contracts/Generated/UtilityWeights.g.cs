@@ -110,6 +110,42 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
+    /// A3231 (GWTL #55389): the consideration offers going to a place to sleep there - near its target (an own child, a familiar one, a thing it believes shelters or warms) or at a place it remembers how it felt (felt). The walk must end before bedtime (B2680); whoever is still on the way at bedtime lies down where it is. The place is fixed when it sets off - a moving target is not followed.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class SleepPlace
+    {
+
+        /// <summary>
+        /// How near the target (m) it lies down; dry ground as every sleep (togetherness.dry_ground_within_m). Below body.others_warmth's reach so lying beside someone warms.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("arrive_m")]
+        public double ArriveM { get; set; } = default!;
+
+        /// <summary>
+        /// With a target that warms: lies at least this far from it (m) - never in the fire or at the edge of pain; larger than the thing's obstacle radius and the fire's spread radius. Only a thing that warms now counts (a fire that has gone out does not).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("keep_from_heat_m")]
+        public double? KeepFromHeatM { get; set; } = default!;
+
+        /// <summary>
+        /// GWTL #56021: the place is where the inhabitant stands - lying down here, weighed against walking to a place only in the choice WHERE to sleep of one who goes to sleep anyway (no target, no way; arrive_m unused). Never a reason to go to sleep. Omitted or false = a place to walk to.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("here")]
+        public bool? Here { get; set; } = default!;
+
+        /// <summary>
+        /// Without a target: the places the inhabitant remembers having felt this at (body.felt_places, its own experience, e.g. slept_well) - the middle of the remembered place. Omitted = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("felt")]
+        public System.Collections.Generic.ICollection<string>? Felt { get; set; } = default!;
+
+    }
+
+    /// <summary>
     /// Which other inhabitants a consideration aims at.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -251,6 +287,20 @@ namespace GlassWorld.Contracts
         public bool? WhenExpecting { get; set; } = default!;
 
         /// <summary>
+        /// A3231 (GWTL #55389): offered only between nightfall and bedtime (togetherness.bedtime_after_nightfall_hours) in a night that began in this world. Omitted or false = always.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("when_before_bedtime")]
+        public bool? WhenBeforeBedtime { get; set; } = default!;
+
+        /// <summary>
+        /// A3231: the action is going to sleep at a place (see SleepPlace). GWTL #56021/#56023: the routine offers it to one not yet tired only between nightfall and bedtime when it is time to set off (togetherness.leave_ahead_*); whenever the plain sleep wins, at any hour, the place is chosen in a second step (WHERE, against sleep_place.here); the decider sees the places wherever the plain sleep is offered. No other rule reads such lines (gaits and player hints ignore them); the target comes from target_inhabitant, target_property (with known_only: only what it believes) or sleep_place.felt. Omitted or null = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("sleep_place")]
+        public SleepPlace? SleepPlace { get; set; } = default!;
+
+        /// <summary>
         /// Need whose value is the curve input; null = constant input 1.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("need")]
@@ -362,6 +412,13 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("distance_falloff")]
         public double DistanceFalloff { get; set; } = default!;
+
+        /// <summary>
+        /// A3231 (GWTL #56159): how far a place to sleep may be and still tempt - at this distance (m) a place is half as tempting as one right here, at twice the distance a third, and so on (factor 1 / (1 + distance / this)); nothing is cut off, so a strong reason (an own child) can still carry farther. With 40: at 20 m two thirds, at 40 m half, at 80 m a third, at 140 m a fifth. For the sleep_place lines only (the routine's walk, the choice WHERE, the decider's order). Omitted = the general distance factor (distance_falloff).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("sleep_place_half_m")]
+        public double? SleepPlaceHalfM { get; set; } = default!;
 
         /// <summary>
         /// Confidence added per experience (frame for learning; B4a extends it).

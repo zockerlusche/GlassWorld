@@ -21,10 +21,13 @@ public sealed class FixtureCommandTests : IDisposable
     // A3251: who knows of the grandmother's death is saved (and hashed), and grief begins only for one awake who sees it -
     // the family asleep at her death learns of it when it wakes, so its grief begins later: a new hash, also a changed
     // world (L12303, head ca2d5be1).
+    // A3231 PR 1: places to sleep - the routine's walk when it is time to set off, the choice WHERE whenever sleep wins, the
+    // grandmother's bed kept each minute in the evening - new hash (CI of #895 after merging main with #910, head e02effce).
     // A3276: an option is offered only when its request can describe the target - the fixture's questions about a thing
-    // another holds in its hand (eat, inspect, pick_up, put_on, wash; 29 options in 6 requests, diagnosis L12318) are no
-    // longer offered, so the mock no longer picks them: a new hash and a changed world (CI of #911).
-    private const string Golden = "2b64d402265bbc4250ba4ad15071d88f5a8cb518a9077a7d8fbe742a4d0371a9";
+    // another holds in its hand (eat, inspect, pick_up, put_on, wash; 29 options in 6 requests before #895, diagnosis
+    // L12318) are no longer offered, so the mock no longer picks them: a new hash and a changed world (CI of #911 after
+    // merging main with #895).
+    private const string Golden = "3651b8a642fcc637f14934c7e18edf77842de6054769ba956a756a74224e1be4";
 
     private static readonly string Content = ContentFolder.Find();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "gw-fixture-" + Guid.NewGuid().ToString("N"));

@@ -217,7 +217,7 @@ public sealed class InhabitantTests
         var objectAction = Clone(Content.Brain.Weights);
         objectAction.Considerations.Single(c => c.Action == "drink").SearchAction = "inspect";
         var noTarget = Clone(Content.Brain.Weights);
-        noTarget.Considerations.Single(c => c.Action == "sleep").SearchAction = "wander";
+        noTarget.Considerations.Single(c => c.Action == "sleep" && c.SleepPlace is null).SearchAction = "wander";
         foreach (var weights in new[] { targeted, objectAction, noTarget })
         {
             Assert.Throws<InvalidDataException>(() => new UtilityBrain(weights, Content.Actions, needs, Content.Objects.PropertyVocabulary, targetless));
