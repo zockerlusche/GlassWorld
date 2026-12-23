@@ -129,7 +129,6 @@ public sealed class GriefTests : IDisposable
         Assert.Equal(2, loaded.LifeEnd!.FirstFarewell.Count);
     }
 
-    // Runs on with the one left behind kept fed and rested (its needs met): only grief acts on its will.
     [Theory]
     [InlineData("name")]
     [InlineData("nickname")]
@@ -191,6 +190,7 @@ public sealed class GriefTests : IDisposable
         Assert.Equal("Mara", Assert.Single(host.Decisions.Remembered(host.World, partner, [])!, r => r.Id == dead).Called?.Name);
     }
 
+    // Runs on with the one left behind kept fed and rested (its needs met): only grief acts on its will.
     private static void Live(SimulationHost host, Inhabitant who, long ticks)
     {
         for (var t = 0; t < ticks; t++)
