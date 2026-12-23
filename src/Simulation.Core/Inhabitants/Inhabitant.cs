@@ -49,6 +49,34 @@ public sealed record RestingAction(string Action, string? TargetId, Position Pla
 /// <param name="Until">Tick at which it is forgotten.</param>
 public sealed record FruitlessTarget(string Action, string TargetId, long Until);
 
+/// <summary>
+/// A3272 (GWTL #56186, D4787): kinds of things the inhabitant itself put together and nothing came of it - its own
+/// experience, kept until <paramref name="Until"/> (data: repetition.fruitless.forget_hours). Never what the world knows.
+/// </summary>
+/// <param name="Action">The action of the try (combine).</param>
+/// <param name="Kinds">The kinds of the things, sorted and joined by '+' (a pair counts the same either way round).</param>
+/// <param name="Until">Tick at which it is forgotten.</param>
+public sealed record TriedInVain(string Action, string Kinds, long Until)
+{
+    /// <summary>The key of things of these kinds put together: the kinds sorted (ordinal) and joined by '+'.</summary>
+    public static string KindsOf(IEnumerable<string> kinds) => string.Join('+', kinds.Order(StringComparer.Ordinal));
+
+    /// <summary>Whether the inhabitant remembers at <paramref name="tick"/> that these kinds brought nothing with this action.</summary>
+    public static bool Remembers(Inhabitant inhabitant, string action, string kinds, long tick)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        foreach (var t in inhabitant.TriedInVain)
+        {
+            if (t.Until > tick && t.Action == action && t.Kinds == kinds)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
 /// <summary>A remembered place (TL #19921): a thing of a type stood here when the inhabitant looked at it.</summary>
 /// <param name="TypeId">Object type.</param>
 /// <param name="Position">Where it stood.</param>
@@ -205,6 +233,9 @@ public sealed class Inhabitant
 
     /// <summary>Targets on which an action brought nothing (A3121, data: repetition.fruitless), in the order they were found.</summary>
     public List<FruitlessTarget> Fruitless { get; } = [];
+
+    /// <summary>Kinds put together in vain (A3272), in the order they were tried; the offer puts them behind the untried.</summary>
+    public List<TriedInVain> TriedInVain { get; } = [];
 
     /// <summary>
     /// A1393 PR3 (B9 R24): where it came from across the water (e.g. region/2) - the group of a reached neighbour island and the
@@ -504,6 +535,16 @@ public sealed class Inhabitant
             foreach (var f in Fruitless)
             {
                 hasher.Write(f.Action).Write(f.TargetId).Write(f.Until);
+            }
+        }
+
+        // A3272: kinds tried in vain only while there are any, so states without them keep their hashes.
+        if (TriedInVain.Count > 0)
+        {
+            hasher.Write("tried_in_vain").Write(TriedInVain.Count);
+            foreach (var t in TriedInVain)
+            {
+                hasher.Write(t.Action).Write(t.Kinds).Write(t.Until);
             }
         }
 
