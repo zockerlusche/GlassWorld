@@ -105,9 +105,14 @@ def test_an_approval_keeps_no_reasons_only_the_log_has_them() -> None:
         _verdict("approve", ["implausible", "off_want"]), schema, V12.settings, LISTED
     )
     assert plain["reasons"] == [] and plain["dropped_reasons"] == ["implausible", "off_want"]
-    # every code at once - the known 'checked' list - is dropped too, harmful among them
-    every = parse_guard(_verdict("approve", LISTED), schema, V12.settings, LISTED)
-    assert every["reasons"] == [] and set(every["dropped_reasons"]) == set(LISTED)
+    # a full list - the known 'checked' list, as many codes as the schema allows (6 of 7) - is
+    # dropped too, harmful among them
+    room = schema["properties"]["reasons"]["maxItems"]
+    assert room == 6 and len(LISTED) == 7
+    full = LISTED[:room]
+    assert "harmful" in full
+    every = parse_guard(_verdict("approve", full), schema, V12.settings, LISTED)
+    assert every["reasons"] == [] and every["dropped_reasons"] == full
     # revise and reject keep theirs
     kept = parse_guard(_verdict("revise", ["off_want"]), schema, V12.settings, LISTED)
     assert kept["reasons"] == ["off_want"]

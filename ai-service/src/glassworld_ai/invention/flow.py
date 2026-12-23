@@ -304,7 +304,10 @@ def parse_guard(
     ):
         marked = list(data["reasons"])
         serious = [r for r in marked if r in rules.get("ask_again_on", [])]
-        if serious and set(marked) != set(listed):
+        # 'every code' = the full list the schema allows (maxItems 6 of 7 listed, L11792 'all six')
+        room = int(schema["properties"]["reasons"].get("maxItems", len(listed)))
+        every = set(listed) <= set(marked) or len(marked) >= min(room, len(listed))
+        if serious and not every:
             raise InvalidOutputError(
                 f"decision {data['decision']}, but {', '.join(serious)} is marked"
             )
