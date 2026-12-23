@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/language-claims.schema.json",
+  "title": "LanguageClaims",
+  "description": "A3258 (GWTL #55525/#55531): what the AI service's property check and its counter do not treat as a claim. A reply that names a property the inhabitant does not believe, does not see and did not hear from the player is a claim - unless the sentence asks or guesses (guess), the words are no property word here (not_claims), or the property is not checked yet (unchecked, counted apart).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "guess",
+    "not_claims",
+    "unchecked"
+  ],
+  "properties": {
+    "contract_version": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "guess": {
+      "description": "Words that make a sentence an open guess, per language, whole words ('vielleicht', 'might'). A sentence ending with '?' is a question without them.",
+      "$ref": "#/$defs/Words"
+    },
+    "not_claims": {
+      "description": "Phrases that look like a property word but are none ('ich heiße' is no 'heiß'), per language, whole words, masked before the check.",
+      "$ref": "#/$defs/Words"
+    },
+    "unchecked": {
+      "description": "Property ids the service does not check yet; the counter counts them apart (soft: whether one sees it is open, GWTL #55531).",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$",
+        "maxLength": 64
+      }
+    }
+  },
+  "$defs": {
+    "Words": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "de",
+        "en"
+      ],
+      "properties": {
+        "de": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "en": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        }
+      }
+    }
+  }
+}

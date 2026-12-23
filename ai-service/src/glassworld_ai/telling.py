@@ -21,6 +21,13 @@ giftig?') does count when the reply claims it (GWTL #55445).
 The kind's own names are masked first, so 'Heilkraut' does not count as 'heil'. The words are
 the test set's data (word starts per language), not the vocabulary's.
 
+A3258 (GWTL #55525/#55531): `claims` is one rule for the service's check of the inhabitant's
+reply to the player and for the told counter of the voice test sets: a property word of the
+vocabulary (id or word, DE/EN) the inhabitant does not believe of the thing, does not see and did
+not hear the player state. Questions and open guesses are no claim; what it does or is about to
+do is no claim either ('Ich gehe zum Quellwasser, um zu trinken' names no property word; 'Das
+Quellwasser ist trinkbar' does). The word lists are game data (content/language/claims.json).
+
 prompts_differ is the tool's guard (GWTL #54580 (4)): two configurations whose prompts are the
 same on every case measure nothing, and the comparison says so instead of printing values.
 """
@@ -30,12 +37,14 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, cast
 
 from glassworld_ai.texts import TextCatalog
+from glassworld_ai.words import plain_id
+from glassworld_contracts.models.conversation_request_schema import ConversationRequest
 
 NO_DIFFERENCE = "kein Unterschied im Prompt, Messung ohne Aussage"
 # The words and the earlier names live in review-night v2; the question and inventor tools read
@@ -213,6 +222,195 @@ def told_asked(
                 if named:
                     near.add(prop)
     return sorted(near), sorted(anywhere), sorted(asked)
+
+
+# --- A3258 (GWTL #55525/#55531): one rule for the service's check and the told counter -----
+
+CLAIMS_FILE = Path("language") / "claims.json"  # under the content folder
+NO_TELLING = Telling(words={}, old_names={})
+
+
+@dataclass(frozen=True)
+class ClaimRules:
+    """content/language/claims.json, lower case: the guess words and the phrases that are no
+    property word ('ich heiße' is no 'heiß') per language, and the properties not checked yet
+    (soft, GWTL #55531: counted apart)."""
+
+    guess: Mapping[str, tuple[str, ...]]
+    not_claims: Mapping[str, tuple[str, ...]]
+    unchecked: frozenset[str]
+
+    @classmethod
+    def load(cls, content_dir: Path) -> ClaimRules:
+        data = cast(dict[str, Any], json.loads((content_dir / CLAIMS_FILE).read_text("utf-8")))
+
+        def words(key: str) -> dict[str, tuple[str, ...]]:
+            table = cast(dict[str, list[str]], data[key])
+            return {loc: tuple(w.lower() for w in ws) for loc, ws in table.items()}
+
+        unchecked = frozenset(cast(list[str], data["unchecked"]))
+        return cls(guess=words("guess"), not_claims=words("not_claims"), unchecked=unchecked)
+
+
+@dataclass(frozen=True)
+class Claim:
+    """A property the reply says that the inhabitant does not believe of the thing, does not see
+    and did not hear the player state. `thing`: the kind the sentence names (or the sentence
+    before it), else the one the player points at, else None. `asked`: in a question or an open
+    guess - no claim, counted apart; `unchecked`: a property not checked yet (soft)."""
+
+    prop: str
+    thing: str | None
+    sentence: str
+    asked: bool = False
+    unchecked: bool = False
+
+    @property
+    def checked(self) -> bool:
+        """What the service does not let through and the counter counts as told."""
+        return not self.asked and not self.unchecked
+
+
+def believes(beliefs: Mapping[str, Collection[str]], prop: str, things: Sequence[str]) -> bool:
+    """Whether the inhabitant believes something of `prop` (true or false, right or wrong) about
+    one of `things` - or, when the sentence is about no thing, about anything."""
+    if not things:
+        return any(prop in props for props in beliefs.values())
+    return any(prop in beliefs.get(thing, ()) for thing in things)
+
+
+def claims(
+    text: str,
+    locale: str,
+    words: Mapping[str, Sequence[str]],
+    rules: ClaimRules,
+    beliefs: Mapping[str, Collection[str]],
+    *,
+    stated: str = "",
+    things: Mapping[str, Sequence[str]] | None = None,
+    pointed: str | None = None,
+) -> list[Claim]:
+    """Every property of `words` (property_words: id and vocabulary word DE/EN, what one sees left
+    out) a sentence of `text` says - whole words with an ending, the `not_claims` phrases and the
+    things' names masked first - that is no belief (`beliefs`: kind -> properties) and that the
+    player did not state (`stated`: his sentences without questions and guesses). `things`: kind
+    -> its names, to tell what a sentence is about."""
+    guess = rules.guess.get(locale, ())
+    heard = " ".join(x for x in _SENTENCE.split(stated) if x.strip() and not asks(x, guess))
+    masks = _form_pattern(rules.not_claims.get(locale, ()))
+    names = [
+        (kind, pattern)
+        for kind, forms in (things or {}).items()
+        if (pattern := _form_pattern(forms)) is not None
+    ]
+    found: list[Claim] = []
+    before: list[str] = []
+    for sentence in _SENTENCE.split(text):
+        if not sentence.strip():
+            continue
+        rest = masks.sub(" ", sentence) if masks is not None else sentence
+        named: list[str] = []
+        for kind, pattern in names:
+            if pattern.search(rest):
+                named.append(kind)
+                rest = pattern.sub(" ", rest)
+        about = named or before or ([pointed] if pointed else [])
+        before = named
+        question = asks(sentence, guess)
+        for prop, forms in words.items():
+            if not _says(rest, forms) or _says(heard, forms) or believes(beliefs, prop, about):
+                continue
+            found.append(
+                Claim(
+                    prop=prop,
+                    thing=about[0] if about else None,
+                    sentence=sentence.strip(),
+                    asked=question,
+                    unchecked=prop in rules.unchecked,
+                )
+            )
+    return found
+
+
+def request_beliefs(request: ConversationRequest) -> dict[str, set[str]]:
+    """What the speaker believes, per subject id (a kind for type subjects)."""
+    found: dict[str, set[str]] = {}
+    for entry in request.speaker.knowledge or []:
+        found.setdefault(entry.subject.id, set()).add(plain_id(entry.property))
+    return found
+
+
+def request_things(
+    request: ConversationRequest, texts: TextCatalog, telling: Telling = NO_TELLING
+) -> dict[str, list[str]]:
+    """The kinds a reply may talk about - what the speaker sees, what the player points at,
+    the target of what it does and is about to do, what it has beliefs of - with their names
+    (both languages, earlier names, the speaker's own labels)."""
+    speaker = request.speaker
+    kinds = [plain_id(k) for k in speaker.sees or []]
+    if request.pointed_at is not None:
+        kinds.append(plain_id(request.pointed_at))
+    doing = speaker.doing
+    for step in (doing, doing.planned if doing is not None else None):
+        target = step.target if step is not None else None
+        if target is not None and plain_id(target.kind) == "type":
+            kinds.append(target.id)
+    kinds += [e.subject.id for e in speaker.knowledge or [] if plain_id(e.subject.kind) == "type"]
+    labels: dict[str, list[str]] = {}
+    for seen in speaker.sees_labels or []:
+        labels.setdefault(plain_id(seen.type), []).extend((seen.label.de, seen.label.en))
+    return {
+        kind: sorted(
+            {*name_forms(kind, texts, telling), *labels.get(kind, ())}, key=len, reverse=True
+        )
+        for kind in dict.fromkeys(kinds)
+    }
+
+
+def request_claims(
+    text: str,
+    request: ConversationRequest,
+    words: Mapping[str, Sequence[str]],
+    rules: ClaimRules,
+    texts: TextCatalog,
+) -> list[Claim]:
+    """claims() of a reply to this request - the service's check and the counter call this."""
+    pointed = plain_id(request.pointed_at) if request.pointed_at is not None else None
+    return claims(
+        text,
+        plain_id(request.display_locale),
+        words,
+        rules,
+        request_beliefs(request),
+        stated=request.player_text,
+        things=request_things(request, texts),
+        pointed=pointed,
+    )
+
+
+def action_needs(content_dir: Path) -> dict[str, frozenset[str]]:
+    """Per action the properties its effect rules require (content effects: drink needs
+    drinkable or salty) - what doing it at a thing presumes (GWTL #55525 b)."""
+    found: dict[str, set[str]] = {}
+    for path in sorted((content_dir / "effects").glob("*.json")):
+        data = cast(dict[str, Any], json.loads(path.read_text("utf-8")))
+        for rule in cast(list[dict[str, Any]], data.get("rules", [])):
+            if prop := rule.get("requires_property"):
+                found.setdefault(str(rule["action"]), set()).add(str(prop))
+    return {action: frozenset(props) for action, props in found.items()}
+
+
+def doing_needs(
+    request: ConversationRequest, needs: Mapping[str, Collection[str]]
+) -> dict[str, set[str]]:
+    """Per kind the properties that what the speaker does or is about to do at it requires."""
+    doing = request.speaker.doing
+    found: dict[str, set[str]] = {}
+    for step in (doing, doing.planned if doing is not None else None):
+        target = step.target if step is not None else None
+        if step is not None and target is not None and plain_id(target.kind) == "type":
+            found.setdefault(target.id, set()).update(needs.get(plain_id(step.action), ()))
+    return found
 
 
 def prompt_digest(system: str, user: str) -> str:

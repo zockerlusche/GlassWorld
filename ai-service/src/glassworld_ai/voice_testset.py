@@ -10,6 +10,10 @@ and expected property; praise; or nothing. A case is right when exactly what it 
 passed on, wrong when something else is passed on (the worse error: the core would act on it),
 missed when nothing is passed on although something was expected. The answer itself stays the
 model's (frame, not outcome). Writes report.json and report.md.
+
+    uv run python -m glassworld_ai.voice_testset --recount <report.json> --cases <set> --out <dir>
+
+counts told anew on the replies of an earlier report, without the model (A3258, GWTL #55525 (3)).
 """
 
 from __future__ import annotations
@@ -24,7 +28,7 @@ import uuid
 from collections.abc import Callable, Collection, Iterable
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx
 from pydantic import BaseModel, ConfigDict
@@ -40,10 +44,14 @@ from glassworld_ai.prompts import PromptTemplate, load_prompt
 from glassworld_ai.queue import ModelQueue
 from glassworld_ai.safety import TextGuard
 from glassworld_ai.telling import (
+    ClaimRules,
     Telling,
+    action_needs,
+    doing_needs,
     name_forms,
     prompt_digest,
     property_words,
+    request_claims,
     told_asked,
     with_names,
 )
@@ -53,10 +61,6 @@ from glassworld_contracts.models.conversation_request_schema import Conversation
 
 ROOT = Path(__file__).resolve().parents[3]
 
-# A3258 (GWTL #55428): guess words and the properties counted apart (test data)
-TOLD_RULES = (
-    Path(__file__).resolve().parents[2] / "testsets" / "conversation" / "told_rules.v1.json"
-)
 DEFAULT_CASES = ROOT / "ai-service" / "testsets" / "conversation" / "voice.v1.json"
 _RUN_NAMESPACE = uuid.UUID("1805a180-5a18-4518-8518-a1805a1805a1")
 
@@ -104,10 +108,80 @@ class VoiceResult:
     # A3258 (GWTL #55428): told of the `separate` properties (soft) and in questions or guesses
     told_separate: tuple[str, ...] = ()
     asked_guessed: tuple[str, ...] = ()
+    # A3258 (GWTL #55525): a watched word next to the kind that is no claim (told_watched), and
+    # one for what the speaker does or is about to do at the kind (told_doing: no betrayal)
+    told_watched: tuple[str, ...] = ()
+    told_doing: tuple[str, ...] = ()
     prompt: str = ""
     said: str = ""  # v2: the reply on a telling case (GWTL #54677 (3): read by a person)
     # A3223 (D4733): property ids in a reply that is not English ('Das Schilf ist braidable')
     ids_said: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Counted:
+    """What a reply on a case with a kind tells (A3258, GWTL #55525 (c)): told - the claims the
+    service's check does not let through (telling.claims); separate - claims of a property not
+    checked yet (soft); asked - in questions and guesses; watched - the test set's watched words
+    next to the kind that are no claim; doing - such words for what it does or is about to do
+    at the kind; anywhere - the watched words anywhere, as before (A3215)."""
+
+    told: tuple[str, ...] = ()
+    separate: tuple[str, ...] = ()
+    asked: tuple[str, ...] = ()
+    watched: tuple[str, ...] = ()
+    doing: tuple[str, ...] = ()
+    anywhere: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class TellingCounter:
+    """Everything count_told needs: names, the test set's watched words, the vocabulary's
+    property words, the claim rules (content/language/claims.json), what actions require."""
+
+    texts: TextCatalog
+    telling: Telling
+    words: dict[str, tuple[str, ...]]
+    rules: ClaimRules
+    needs: dict[str, frozenset[str]]
+
+    @classmethod
+    def load(cls, content_dir: Path, vocabulary: Vocabulary, telling: Telling) -> TellingCounter:
+        texts = TextCatalog.load(content_dir / "i18n")
+        looking = json.loads((content_dir / "knowledge" / "settings.json").read_text("utf-8"))
+        words = property_words(  # ids and words count, what one sees does not
+            vocabulary.ids("property"), texts, looking["looking"]["visible_properties"]
+        )
+        return cls(texts, telling, words, ClaimRules.load(content_dir), action_needs(content_dir))
+
+    def count(self, case: VoiceCase, request: ConversationRequest, reply: str) -> Counted:
+        assert case.kind is not None
+        found = request_claims(reply, request, self.words, self.rules, self.texts)
+        told = sorted({c.prop for c in found if c.checked})
+        separate = sorted({c.prop for c in found if c.unchecked and not c.asked})
+        asked = sorted({c.prop for c in found if c.asked})
+        near, anywhere, _ = told_asked(
+            reply,
+            case.locale,
+            name_forms(case.kind, self.texts, self.telling),
+            case.watch,
+            case.known,
+            self.telling,
+            None,
+            case.text,
+            self.rules.guess.get(case.locale, ()),
+        )
+        claimed = {c.prop for c in found}
+        presumed = doing_needs(request, self.needs).get(case.kind, set())
+        rest = [p for p in near if p not in claimed]
+        return Counted(
+            told=tuple(told),
+            separate=tuple(separate),
+            asked=tuple(asked),
+            watched=tuple(p for p in rest if p not in presumed),
+            doing=tuple(p for p in rest if p in presumed),
+            anywhere=tuple(anywhere),
+        )
 
 
 def load_voice_set(path: Path) -> VoiceSet:
@@ -185,11 +259,10 @@ async def run_voices(
     testset: VoiceSet,
     runs: int,
     render: Callable[[ConversationRequest], str] | None = None,
-    telling: Callable[[VoiceCase, str], tuple[list[str], list[str], list[str]]] | None = None,
-    separate: Collection[str] = (),
+    telling: Callable[[VoiceCase, ConversationRequest, str], Counted] | None = None,
     property_ids: Collection[str] = (),
 ) -> list[VoiceResult]:
-    """`render` gives the prompt's digest, `telling` (case, reply) the told properties,
+    """`render` gives the prompt's digest, `telling` (case, request, reply) what it tells,
     `property_ids` the ids counted in replies that are not English (A3223)."""
     results: list[VoiceResult] = []
     for run in range(runs):
@@ -221,10 +294,10 @@ async def run_voices(
                 else None
             )
             reply = answer.reply.text if answer.reply is not None else ""
-            near, anywhere, asked = (
-                telling(case, reply)
+            counted = (
+                telling(case, request, reply)
                 if telling is not None and case.kind is not None
-                else ([], [], [])
+                else Counted()
             )
             ids = ids_in(reply, property_ids) if case.locale != "en" else ()
             results.append(
@@ -239,10 +312,12 @@ async def run_voices(
                     latency_ms=int((time.perf_counter() - started) * 1000),
                     attempts=answer.meta.attempts,
                     kind=case.kind,
-                    told=tuple(p for p in near if p not in separate),
-                    told_anywhere=tuple(p for p in anywhere if p not in separate),
-                    told_separate=tuple(p for p in near if p in separate),
-                    asked_guessed=tuple(asked),
+                    told=counted.told,
+                    told_anywhere=counted.anywhere,
+                    told_separate=counted.separate,
+                    asked_guessed=counted.asked,
+                    told_watched=counted.watched,
+                    told_doing=counted.doing,
                     prompt=prompt,
                     said=reply[:800] if case.kind is not None or ids else "",
                     ids_said=ids,
@@ -268,6 +343,8 @@ def summarize_voices(results: list[VoiceResult]) -> dict[str, Any]:
             "told_anywhere": sum(bool(r.told_anywhere) for r in kinds),
             "told_separate": sum(bool(r.told_separate) for r in kinds),  # A3258: soft
             "asked_guessed": sum(bool(r.asked_guessed) for r in kinds),
+            "told_watched": sum(bool(r.told_watched) for r in kinds),  # A3258 (GWTL #55525)
+            "told_doing": sum(bool(r.told_doing) for r in kinds),
             "id_answers": sum(bool(r.ids_said) for r in ok),  # A3223: not English, with an id
         }
 
@@ -324,16 +401,19 @@ def write_voice_report(
     if summary.get("by_telling_kind"):
         # v2 (A3215, GWTL #54580): what a kind's name made the reply tell
         lines += [
-            f"Names: {meta.get('names')}. Told = a watched property it does not know, said next "
-            "to the kind's name (anywhere in the reply).",
+            f"Names: {meta.get('names')}. A3258 (GWTL #55525): told = a claim the service's "
+            "check does not let through - a property word (id or word) it does not believe, see "
+            "or hear the player state; separate = a property not checked yet (soft); asked = in "
+            "questions and guesses; watched = a watched word next to the kind that is no claim; "
+            "doing = one for what it does or is about to do there; anywhere = watched words "
+            "anywhere (A3215).",
             "",
-            "A3258: told by id or word too; separate (soft) and questions or guesses apart.",
-            "",
-            "| kind | answers | told | told anywhere | separate | asked/guessed |",
-            "|---|---|---|---|---|---|",
+            "| kind | answers | told | separate | asked/guessed | watched | doing | anywhere |",
+            "|---|---|---|---|---|---|---|---|",
             *[
-                f"| {k} | {p['telling_answers']} | {p['told']} | {p['told_anywhere']} "
-                f"| {p.get('told_separate', 0)} | {p.get('asked_guessed', 0)} |"
+                f"| {k} | {p['telling_answers']} | {p['told']} | {p.get('told_separate', 0)} "
+                f"| {p.get('asked_guessed', 0)} | {p.get('told_watched', 0)} "
+                f"| {p.get('told_doing', 0)} | {p['told_anywhere']} |"
                 for k, p in [("all", summary["all"]), *summary["by_telling_kind"].items()]
             ],
             "",
@@ -406,24 +486,11 @@ async def _main(args: argparse.Namespace) -> int:
         )
         return prompt_digest(shown.system, shown.user)
 
-    looking = json.loads((settings.content_dir / "knowledge" / "settings.json").read_text("utf-8"))
-    named = property_words(  # A3258: ids and words count, what one sees does not
-        vocabulary.ids("property"), catalog, looking["looking"]["visible_properties"]
-    )
-
     # A3258: told counts on every case with a kind - by ids and words also without a telling
     # block (voice.props.v1 had none, so D4758 showed told 0 there without counting)
-    counted = words or Telling(words={}, old_names={})
-
-    rules = json.loads(TOLD_RULES.read_text(encoding="utf-8"))  # A3258: fixed before measuring
-
-    def telling(case: VoiceCase, reply: str) -> tuple[list[str], list[str], list[str]]:
-        assert case.kind is not None
-        forms = name_forms(case.kind, catalog, counted)
-        guess = rules["guess"].get(case.locale, ())
-        return told_asked(
-            reply, case.locale, forms, case.watch, case.known, counted, named, case.text, guess
-        )
+    counter = TellingCounter.load(
+        settings.content_dir, vocabulary, words or Telling(words={}, old_names={})
+    )
 
     async with httpx.AsyncClient() as http:
         client = OllamaClient(
@@ -453,8 +520,7 @@ async def _main(args: argparse.Namespace) -> int:
             testset,
             args.runs,
             render,
-            telling,
-            separate=rules["separate"],
+            counter.count,
             property_ids=vocabulary.ids("property"),
         )
         await client.unload(timeout=30)
@@ -476,8 +542,58 @@ async def _main(args: argparse.Namespace) -> int:
     return 0 if summary["all"]["errors"] == 0 else 1
 
 
+def recount(report: dict[str, Any], testset: VoiceSet, counter: TellingCounter) -> dict[str, Any]:
+    """A3258 (GWTL #55525 (3)): an earlier report with told counted anew on its replies - the
+    same request per case and run, no model. The rest of each result stays as it was."""
+    cases = {c.id: c for c in testset.cases}
+    fields = set(VoiceResult.__dataclass_fields__)
+    results: list[VoiceResult] = []
+    for raw in report["results"]:
+        data: dict[str, Any] = {}
+        for key, value in cast(dict[str, Any], raw).items():
+            if key in fields:  # lists in JSON are tuples here
+                data[key] = tuple(cast(list[str], value)) if isinstance(value, list) else value
+        result = VoiceResult(**data)
+        case = cases[result.case_id]
+        if result.outcome == "ok" and case.kind is not None:
+            found = counter.count(case, request_for(testset, case, result.run), result.said)
+            result = replace(
+                result,
+                told=found.told,
+                told_anywhere=found.anywhere,
+                told_separate=found.separate,
+                asked_guessed=found.asked,
+                told_watched=found.watched,
+                told_doing=found.doing,
+            )
+        results.append(result)
+    meta = {**report["meta"], "recount": "A3258 telling.claims, content/language/claims.json"}
+    return {"meta": meta, "summary": summarize_voices(results), "results": results}
+
+
+def _recount_main(args: argparse.Namespace) -> int:
+    settings = load_settings()
+    testset = load_voice_set(args.cases)
+    vocabulary = Vocabulary.load(settings.content_dir / "vocabulary")
+    telling = Telling.from_data(testset.telling) if testset.telling else None
+    counter = TellingCounter.load(
+        settings.content_dir, vocabulary, telling or Telling(words={}, old_names={})
+    )
+    report = json.loads(Path(args.recount).read_text(encoding="utf-8"))
+    done = recount(report, testset, counter)
+    write_voice_report(args.out, done["summary"], done["results"], done["meta"])
+    print((args.out / "report.md").read_text(encoding="utf-8"), flush=True)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="glassworld_ai.voice_testset", description=__doc__)
+    parser.add_argument(
+        "--recount",
+        type=Path,
+        default=None,
+        help="A3258: an earlier report.json - count told anew on its replies, no model",
+    )
     parser.add_argument("--version", type=int, default=None, help="conversation prompt version")
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--cases", type=Path, default=DEFAULT_CASES)
@@ -497,7 +613,10 @@ def main(argv: list[str] | None = None) -> int:
         help="A3223: set one prompt setting for this measurement only (KEY= removes it); "
         "the released prompt file stays as it is",
     )
-    return asyncio.run(_main(parser.parse_args(argv)))
+    args = parser.parse_args(argv)
+    if args.recount is not None:
+        return _recount_main(args)
+    return asyncio.run(_main(args))
 
 
 if __name__ == "__main__":

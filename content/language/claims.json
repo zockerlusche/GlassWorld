@@ -1,0 +1,47 @@
+{
+  "contract_version": "0.2",
+  "description": "A3258 (GWTL #55525/#55531): the property check of the inhabitant's reply to the player and the told counter of the voice test sets read this file (one place). guess moved here from the test data told_rules.v1 (fixed before L12035, GWTL #55428/#55445: 'glaube' is no guess). not_claims: 'Ich heiße' was counted as hot in L12035 (GWTL #55520); 'Fest' as firm in the talk logs (D4764).",
+  "guess": {
+    "de": [
+      "vielleicht",
+      "ob",
+      "weiß nicht",
+      "weiss nicht",
+      "könnte",
+      "wohl",
+      "kann sein"
+    ],
+    "en": [
+      "maybe",
+      "perhaps",
+      "might",
+      "whether",
+      "wonder",
+      "not sure",
+      "don't know",
+      "do not know",
+      "could be"
+    ]
+  },
+  "not_claims": {
+    "de": [
+      "ich heiße",
+      "heiße ich",
+      "ich heisse",
+      "heisse ich",
+      "wir heißen",
+      "heißen wir",
+      "wir heissen",
+      "heissen wir",
+      "ein fest",
+      "das fest",
+      "zum fest",
+      "kleines fest",
+      "großes fest"
+    ],
+    "en": []
+  },
+  "unchecked": [
+    "soft"
+  ]
+}
