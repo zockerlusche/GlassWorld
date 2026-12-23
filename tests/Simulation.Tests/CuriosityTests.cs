@@ -263,6 +263,26 @@ public sealed class CuriosityTests : IDisposable
         Assert.Contains("visible property 'poisonous' is an effect", error.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void WhatOneFeelsWhileMakingMustBeAPropertyOfTheVocabulary()
+    {
+        // A3208 PR B (D4694 Nr. 9): every felt property is checked at load, like the visible ones.
+        var copy = Path.Combine(_directory, "content");
+        foreach (var file in Directory.GetFiles(ContentDirectory, "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Combine(copy, Path.GetRelativePath(ContentDirectory, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target);
+        }
+
+        var path = Path.Combine(copy, "knowledge", "settings.json");
+        var json = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        json["making"]!["felt_properties"]!.AsArray().Add("velvety");
+        File.WriteAllText(path, json.ToJsonString());
+        var error = Assert.Throws<InvalidDataException>(() => ContentSet.Load(copy));
+        Assert.Contains("unknown felt property 'velvety' (making)", error.Message, StringComparison.Ordinal);
+    }
+
     private static Inhabitant Sated(Inhabitant inhabitant, double curiosity)
     {
         foreach (var need in inhabitant.Needs.Keys.ToList())

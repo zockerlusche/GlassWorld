@@ -25,6 +25,9 @@ public sealed class ProcessTests
     private static readonly string ContentDirectory = Path.Combine(TestData.Root, "content");
     private static readonly Lazy<ContentSet> Content = new(() => ContentSet.Load(ContentDirectory));
 
+    // A3208 PR B: of hard, waterproof, edible, cooked and burnable one notices while making only these (sorted).
+    private static readonly string[] NoticedOfFive = ["cooked", "hard"];
+
     [Fact]
     public void TheSignatureMatchesTheContractsTestVectors()
     {
@@ -66,6 +69,52 @@ public sealed class ProcessTests
         RunCombine(host, other, hammer);
         Assert.True(host.Objects.TryGet(other.Id, out var second));
         Assert.Equal(changed.TypeId, second.TypeId);
+    }
+
+    [Fact]
+    public void WhoWorksAThingLearnsWhatItSeesAndFeelsOfItNotWhatItIsGoodFor()
+    {
+        // A3208 PR B (D4694 Nr. 9, B2649): of a struck stone one notices the edge, that it is hard and made - not that it sparks.
+        var (host, _, _) = World(port: null);
+        var stone = host.Objects.Spawn("pyrite", new Position(1, 0));
+        var hammer = host.Objects.Spawn("pyrite", new Position(1.5, 0));
+        RunCombine(host, stone, hammer);
+        Assert.True(host.Objects.TryGet(stone.Id, out var changed));
+        var beliefs = host.Inhabitants.Get(Actor).Beliefs;
+        foreach (var property in new[] { "sharp", "hard", "crafted" })
+        {
+            Assert.True(beliefs.TryGet(changed.TypeId, property, out var belief) && belief.Value, property);
+        }
+
+        Assert.Contains("sparks", (IReadOnlySet<string>)host.Types.TrueProperties(changed.TypeId));
+        Assert.False(beliefs.TryGet(changed.TypeId, "sparks", out _), "sparks is learned by trying, not by striking the edge");
+
+        // One rule for every place that makes a thing (data: looking's visible and making's felt properties).
+        Assert.Equal(NoticedOfFive, host.Inhabitants.NoticedWhileMaking(["hard", "waterproof", "edible", "cooked", "burnable"]).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void AStepComesToMindOnlyByWhatTheInventorBelievesOfItsStartingMaterials()
+    {
+        // A3208 PR B (D4746, GWTL #55287/#55288): braiding needs fibres one believes braidable - belief, not the truth.
+        var rules = Content.Value.Processes!;
+        static BelievedMaterial Believed(string[] yes, string[] no) => new(yes.ToFrozenSet(StringComparer.Ordinal), no.ToFrozenSet(StringComparer.Ordinal));
+        IReadOnlyList<BeliefFit> Plan(BelievedMaterial grass, params (string Process, string[] Materials)[] steps) =>
+            rules.BelievedPossible([.. steps.Select(s => (s.Process, (IReadOnlyList<string>)s.Materials))], m => m == "dry_grass" ? grass : BelievedMaterial.Nothing, ProcessRuleSet.AnyTech);
+
+        Assert.Equal(new[] { BeliefFit.Possible }, Plan(Believed(["fibrous", "braidable"], []), ("braid", ["dry_grass"])));
+        Assert.Equal(new[] { BeliefFit.NotKnown }, Plan(BelievedMaterial.Nothing, ("braid", ["dry_grass"])));
+        Assert.Equal(new[] { BeliefFit.BelievedNot }, Plan(Believed(["fibrous"], ["braidable"]), ("braid", ["dry_grass"])));
+
+        // What an earlier step of the same plan makes is not missing: dried fibres burn (dry_fibres), so they can be burnt to ash.
+        var fibres = Believed(["fibrous"], []);
+        Assert.Equal(new[] { BeliefFit.Possible, BeliefFit.Possible }, Plan(fibres, ("dry", ["dry_grass"]), ("fire", ["dry_grass"])));
+        Assert.Equal(new[] { BeliefFit.NotKnown }, Plan(fibres, ("fire", ["dry_grass"])));
+
+        // A process without a rule in the data has nothing to check against: it counts as possible and is named.
+        var processes = Content.Value.Vocabularies[VocabularyKind.Process].Entries.Select(e => e.Id).ToList();
+        var ruleless = processes.First(p => !rules.RuleIds.Any(id => rules.ProcessOf(id) == p));
+        Assert.Equal(new[] { BeliefFit.NoRule }, Plan(fibres, (ruleless, ["dry_grass"])));
     }
 
     [Fact]

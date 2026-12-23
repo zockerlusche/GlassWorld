@@ -688,6 +688,9 @@ public sealed class ContentSet
             problems.AddRange(LookingProblems(looking, data, actions, objects, effects, made));
         }
 
+        // A3208 (D4694 Nr. 9): what one feels while making is a property of the vocabulary.
+        problems.AddRange((data.Making?.FeltProperties ?? []).Where(p => !objects.PropertyVocabulary.Contains(p)).Select(p => $"unknown felt property '{p}' (making)"));
+
         problems.AddRange(SocialProblems(data, actions, effects, model));
         problems.AddRange(MemoryProblems(data, actions, Ids(vocabularies, VocabularyKind.Event), model));
         if (data.Review?.IdeaGrowByTrait is { } ideaCurve && !model.Start.Traits.Any(t => t.Id == ideaCurve.Trait))

@@ -12,6 +12,7 @@ namespace GlassWorld.Simulation.Tests;
 /// repository with test materials: wood (light, burnable), stone (heavy, hard), sealed stone (heavy, hard, waterproof),
 /// grass (light, soft, fibrous), flax (fibrous, neither soft nor burnable) and one without a density.
 /// </summary>
+[Collection(MeasuringTime.Name)]
 public sealed class PlanGeometryTests
 {
     private static readonly Lazy<ContentSet> Content = new(() => ContentSet.Load(Path.Combine(TestData.Root, "content")));
@@ -479,4 +480,15 @@ public sealed class PlanGeometryTests
 
         return new BuildPlan { Parts = parts };
     }
+}
+
+/// <summary>
+/// Tests that measure time run alone, after the parallel ones, so they measure the code and not the machine (A3208 PR B: the
+/// largest plan took 9.2 s under the whole local suite and a GPU run, limit 5 s).
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class MeasuringTime
+{
+    /// <summary>The collection's name.</summary>
+    public const string Name = "timing";
 }

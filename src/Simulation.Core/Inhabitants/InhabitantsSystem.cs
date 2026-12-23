@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using GlassWorld.Contracts;
 using GlassWorld.Simulation.Behaviour;
@@ -3412,6 +3413,31 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// </summary>
     private void Learn(World world, Inhabitant inhabitant, string action, string typeId) =>
         Experience(world.Tick, inhabitant, action, typeId, _actions.Rules(action).Select(r => r.RequiresProperty).OfType<string>().Distinct(StringComparer.Ordinal));
+
+    /// <summary>
+    /// A3208 (D4694 Nr. 9, B2649): what one notices of a thing one has just made or worked on - of its true properties only
+    /// those one sees (the looking data's visible properties) or feels while working (the making data's felt properties).
+    /// Whether it is edible, burns or keeps water out is learned as before, by using, trying, watching or being told.
+    /// Without making data every true property (as before).
+    /// </summary>
+    public IEnumerable<string> NoticedWhileMaking(IEnumerable<string> trueProperties)
+    {
+        ArgumentNullException.ThrowIfNull(trueProperties);
+        if (Knowledge?.Making is not { } making)
+        {
+            return trueProperties;
+        }
+
+        _noticedWhileMaking ??= making.FeltProperties.Concat(Knowledge.Looking?.VisibleProperties ?? []).ToFrozenSet(StringComparer.Ordinal);
+        var noticed = _noticedWhileMaking;
+        return trueProperties.Where(noticed.Contains);
+    }
+
+    private FrozenSet<string>? _noticedWhileMaking;
+
+    /// <summary>A3208 (D4694 Nr. 9): the inhabitant made or worked on a thing of this type - it learns what it notices of it (<see cref="NoticedWhileMaking"/>).</summary>
+    public void ExperienceMade(long tick, Inhabitant inhabitant, string? action, string typeId, IEnumerable<string> trueProperties) =>
+        Experience(tick, inhabitant, action, typeId, NoticedWhileMaking(trueProperties));
 
     /// <summary>
     /// What an inhabitant finds out about a type by its own doing (<paramref name="action"/>) at
