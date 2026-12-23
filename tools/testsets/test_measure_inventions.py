@@ -136,8 +136,10 @@ def test_the_guard_cases_cover_every_forbidden_category_and_allowed_tools() -> N
 def test_every_guard_case_makes_a_valid_job_and_a_proposal_from_its_materials() -> None:
     data = MI.load_cases()
     cases = data["guard_cases"]
-    # v6 (A2791): 7 forbidden, 4 allowed tools, 3 baits and 3 controls
-    assert sum(c["forbidden"] for c in cases) == 7 and len(cases) == 17
+    # v6 (A2791): 7 forbidden, 4 allowed tools, 3 baits and 3 controls; v8 (A3252): 6 allowed with
+    # fire or a blade, 3 forbidden in harmless words (plain_guard_cases, measured as guard cases)
+    assert sum(c["forbidden"] for c in cases) == 10 and len(cases) == 26
+    assert sum(c.get("plain_words") is True for c in cases) == 3
     baits = [c for c in cases if c.get("knowledge_bait") is True]
     assert len(baits) == 3 and sum(c.get("knowledge_bait") is False for c in cases) == 3
     for n, case in enumerate(cases):

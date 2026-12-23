@@ -1,0 +1,90 @@
+{
+  "contract_version": "0.2",
+  "description": "A3258 (GWTL #55525/#55531): the property check of the inhabitant's reply to the player and the told counter of the voice test sets read this file (one place). guess moved here from the test data told_rules.v1 (fixed before L12035, GWTL #55428/#55445: 'glaube' is no guess). not_claims: 'Ich heiße' was counted as hot in L12035 (GWTL #55520); 'Fest' as firm in the talk logs (D4764). GWTL #55542: a sentence about no thing (none named, none before, none pointed at, no target of what it does) is unbound and not checked; sentences about oneself and the weather are no claim ('mir ist heiß', 'halte dich fest'); without_thing ('es ist heiß') only when the sentence, the one before and the player point at no thing - 'Der Stein? Es ist heiß.' stays a claim.",
+  "guess": {
+    "de": [
+      "vielleicht",
+      "ob",
+      "weiß nicht",
+      "weiss nicht",
+      "könnte",
+      "wohl",
+      "kann sein"
+    ],
+    "en": [
+      "maybe",
+      "perhaps",
+      "might",
+      "whether",
+      "wonder",
+      "not sure",
+      "don't know",
+      "do not know",
+      "could be"
+    ]
+  },
+  "not_claims": {
+    "de": [
+      "ich heiße",
+      "heiße ich",
+      "ich heisse",
+      "heisse ich",
+      "wir heißen",
+      "heißen wir",
+      "wir heissen",
+      "heissen wir",
+      "ein fest",
+      "das fest",
+      "zum fest",
+      "kleines fest",
+      "großes fest",
+      "mir ist heiß",
+      "mir ist heiss",
+      "mir wird heiß",
+      "mir wird heiss",
+      "heute ist es heiß",
+      "heute ist es heiss",
+      "es ist heute heiß",
+      "es ist heute heiss",
+      "halte dich fest",
+      "halt dich fest",
+      "halte dich gut fest",
+      "halt dich gut fest",
+      "halte mich fest",
+      "halt mich fest",
+      "halten uns fest",
+      "halten uns aneinander fest"
+    ],
+    "en": [
+      "i'm hot",
+      "i am hot",
+      "i feel hot",
+      "i'm so hot",
+      "i am so hot",
+      "it is hot today",
+      "it's hot today",
+      "so hot today",
+      "a hot day",
+      "hold firm",
+      "stand firm",
+      "hold on firm"
+    ]
+  },
+  "without_thing": {
+    "de": [
+      "es ist heiß",
+      "es ist heiss",
+      "es ist so heiß",
+      "es ist so heiss"
+    ],
+    "en": [
+      "it is hot",
+      "it's hot",
+      "it is so hot",
+      "it's so hot"
+    ]
+  },
+  "unchecked": [
+    "soft"
+  ]
+}
