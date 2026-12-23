@@ -482,11 +482,18 @@ namespace GlassWorld.Contracts
         public double? DryGroundWithinM { get; set; } = default!;
 
         /// <summary>
-        /// A3231 (GWTL #55389): game hours after nightfall from which going to a sleep place (utility when_before_bedtime) is offered, until bedtime. Omitted = 0 (from nightfall).
+        /// A3231 (GWTL #55954): a place to sleep (utility when_before_bedtime) is offered only when it is time for this inhabitant to set off - the time left until bedtime at most its way time (the air line at its own pace) times this factor plus leave_ahead_minutes: who is near goes late, who is far goes earlier. Omitted = 1.5.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        [System.Text.Json.Serialization.JsonPropertyName("sleep_place_from_nightfall_hours")]
-        public double? SleepPlaceFromNightfallHours { get; set; } = default!;
+        [System.Text.Json.Serialization.JsonPropertyName("leave_ahead_factor")]
+        public double? LeaveAheadFactor { get; set; } = default!;
+
+        /// <summary>
+        /// A3231 (GWTL #55954): game minutes added to the way time for setting off to a place to sleep (see leave_ahead_factor). Omitted = 10.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("leave_ahead_minutes")]
+        public double? LeaveAheadMinutes { get; set; } = default!;
 
         /// <summary>
         /// A3231 (GWTL #55717): how many places to sleep (with a target) the decider is offered at most - the best by the air line whose way is looked for in turn until that many fit. The routine looks only until one fits. Omitted = 3.

@@ -319,7 +319,7 @@ class Consideration(BaseModel):
     )
     when_before_bedtime: bool | None = Field(
         None,
-        description='A3231 (GWTL #55389): offered only between nightfall (plus togetherness.sleep_place_from_nightfall_hours) and bedtime (togetherness.bedtime_after_nightfall_hours) in a night that began in this world. Omitted or false = always.',
+        description='A3231 (GWTL #55389): offered only between nightfall and bedtime (togetherness.bedtime_after_nightfall_hours) in a night that began in this world. Omitted or false = always.',
     )
     sleep_place: SleepPlace | None = Field(
         None,

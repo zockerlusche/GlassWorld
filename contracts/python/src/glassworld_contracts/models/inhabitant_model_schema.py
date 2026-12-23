@@ -289,11 +289,17 @@ class Togetherness(BaseModel):
         gt=0.0,
         le=64.0,
     )
-    sleep_place_from_nightfall_hours: float | None = Field(
+    leave_ahead_factor: float | None = Field(
         None,
-        description='A3231 (GWTL #55389): game hours after nightfall from which going to a sleep place (utility when_before_bedtime) is offered, until bedtime. Omitted = 0 (from nightfall).',
+        description='A3231 (GWTL #55954): a place to sleep (utility when_before_bedtime) is offered only when it is time for this inhabitant to set off - the time left until bedtime at most its way time (the air line at its own pace) times this factor plus leave_ahead_minutes: who is near goes late, who is far goes earlier. Omitted = 1.5.',
+        ge=1.0,
+        le=10.0,
+    )
+    leave_ahead_minutes: float | None = Field(
+        None,
+        description='A3231 (GWTL #55954): game minutes added to the way time for setting off to a place to sleep (see leave_ahead_factor). Omitted = 10.',
         ge=0.0,
-        le=12.0,
+        le=120.0,
     )
     sleep_place_options: int | None = Field(
         None,

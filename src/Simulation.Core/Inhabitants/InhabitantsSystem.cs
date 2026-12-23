@@ -1536,20 +1536,22 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     }
 
     /// <summary>
-    /// A3231 (GWTL #55389): whether it is between nightfall (plus the data's sleep_place_from_nightfall_hours) and bedtime, in a night
+    /// A3231 (GWTL #55389): whether it is between nightfall and bedtime, in a night
     /// that began in this world - the time a place to sleep may be gone to.
     /// </summary>
     public bool BeforeBedtime(World world)
     {
         ArgumentNullException.ThrowIfNull(world);
         return _model.Togetherness is { BedtimeAfterNightfallHours: { } hours } together && world.Calendar.MinutesSinceNightfall(world.Tick) is { } since
-            && since >= (together.SleepPlaceFromNightfallHours ?? 0) * 60 && since < hours * 60 && world.Calendar.NightBeganInWorld(world.Tick);
+            && since >= 0 && since < hours * 60 && world.Calendar.NightBeganInWorld(world.Tick);
     }
 
     /// <summary>
     /// A3231 (GWTL #55389): where the inhabitant would lie down to sleep near a place - within arrive_m of it on its own side (where
     /// it already is when it is that near), never nearer than keep_from_heat_m to a thing that warms, on dry ground as every sleep -
     /// or null when it cannot get there on foot before bedtime (the way, not the air line, at its own pace) or cannot stand there.
+    /// GWTL #55954: null too while it is not yet time to set off - the time left until bedtime more than the way time by the air line
+    /// times leave_ahead_factor plus leave_ahead_minutes (who is near goes late, who is far goes earlier; checked before any way search).
     /// </summary>
     internal Position? SleepSpot(World world, Inhabitant inhabitant, Position at, double arriveM, double? keepM)
     {
@@ -1578,6 +1580,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         {
             var lie = Math.Max(keep, Math.Min(arriveM, apart));
             spot = apart > 1e-9 ? new Position(at.X + (dx / apart * lie), at.Z + (dz / apart * lie)) : new Position(at.X + lie, at.Z);
+        }
+
+        var aheadTicks = (Distance(inhabitant.Position, spot) / step * (together.LeaveAheadFactor ?? 1.5)) + ((together.LeaveAheadMinutes ?? 10) * _ticksPerHour / 60.0);
+        if (ticksLeft > aheadTicks)
+        {
+            return null; // not yet time to set off for this one
         }
 
         if (together.DryGroundWithinM is { } within && DryGroundNear?.Invoke(spot, within) is { } dry)

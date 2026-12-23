@@ -19,6 +19,9 @@ public sealed class SleepPlaceTests
     private static readonly ContentSet Content = ContentSet.Load(ContentDirectory);
     private static readonly double Bedtime = Content.InhabitantModel.Togetherness!.BedtimeAfterNightfallHours!.Value;
 
+    // GWTL #55954: a few minutes before bedtime it is time to set off for a place a few metres away (way x factor + minutes).
+    private static readonly int Evening = (int)(Bedtime * 60) - 10;
+
     [Fact]
     public void APlaceToSleepIsOfferedOnlyBetweenNightfallAndBedtime()
     {
@@ -26,7 +29,7 @@ public sealed class SleepPlaceTests
         At(host, -30, a, b);
         Assert.Empty(host.Inhabitants.SleepPlaceTargets(host.World, a));
 
-        At(host, 30, a, b);
+        At(host, Evening, a, b);
         Assert.Contains(host.Inhabitants.SleepPlaceTargets(host.World, a), p => p.TargetId == b.Id);
 
         At(host, (int)(Bedtime * 60), a, b);
@@ -34,10 +37,27 @@ public sealed class SleepPlaceTests
     }
 
     [Fact]
+    public void WhoIsNearSetsOffLateWhoIsFarEarlier()
+    {
+        // GWTL #55954: a place only when it is time to set off - time left <= way time x leave_ahead_factor + leave_ahead_minutes.
+        // 20 minutes before bedtime: 15 m away (9 min on foot x 1.5 + 10) it is time to go, 6 m away (3 min) not yet; 10 min before,
+        // it is (15 m and not farther: the other must be in sight in any weather of the night).
+        var (far, a, b) = Pair(apartM: 15);
+        At(far, (int)(Bedtime * 60) - 20, a, b);
+        Assert.Contains(far.Inhabitants.SleepPlaceTargets(far.World, b), p => p.TargetId == a.Id);
+
+        var (near, c, d) = Pair(apartM: 6);
+        At(near, (int)(Bedtime * 60) - 20, c, d);
+        Assert.DoesNotContain(near.Inhabitants.SleepPlaceTargets(near.World, d), p => p.TargetId == c.Id);
+        At(near, Evening, c, d);
+        Assert.Contains(near.Inhabitants.SleepPlaceTargets(near.World, d), p => p.TargetId == c.Id);
+    }
+
+    [Fact]
     public void ThePlaceIsBesideTheOtherFixedWhenItSetsOffAndTheOtherIsNotFollowed()
     {
         var (host, a, b) = Pair();
-        At(host, 30, a, b);
+        At(host, Evening, a, b);
         var (options, chosen) = Choice(host, a);
         var bed = Assert.Single(host.Inhabitants.SleepPlaceTargets(host.World, a), p => p.TargetId == b.Id);
         Assert.InRange(Distance(bed.Spot, b.Position), 0, 1.5 + 1e-6);
@@ -57,7 +77,7 @@ public sealed class SleepPlaceTests
     public void TwoWhoChooseEachOtherDoNotSwapPlaces()
     {
         var (host, a, b) = Pair();
-        At(host, 30, a, b);
+        At(host, Evening, a, b);
         var toB = Assert.Single(host.Inhabitants.SleepPlaceTargets(host.World, a), p => p.TargetId == b.Id);
         Assert.Contains(host.Inhabitants.SleepPlaceTargets(host.World, b), p => p.TargetId == a.Id);
 
@@ -69,9 +89,9 @@ public sealed class SleepPlaceTests
     [Fact]
     public void AWayThatWouldEndAfterBedtimeIsNoPlace()
     {
-        // The same evening (the world only runs forward): an hour before bedtime B is a place, three minutes before it is none.
+        // The same evening (the world only runs forward): 20 minutes before bedtime B is a place, three minutes before it is none.
         var (host, a, b) = Pair(apartM: 12);
-        At(host, (int)(Bedtime * 60) - 60, a, b);
+        At(host, (int)(Bedtime * 60) - 20, a, b);
         Assert.Contains(host.Inhabitants.SleepPlaceTargets(host.World, a), p => p.TargetId == b.Id);
 
         At(host, (int)(Bedtime * 60) - 3, a, b);
@@ -104,7 +124,7 @@ public sealed class SleepPlaceTests
     public void AFireIsAPlaceToSleepOnlyForOneWhoKnowsItWarmsAndNeverInIt()
     {
         var (host, a, b) = Pair();
-        At(host, 30, a, b);
+        At(host, Evening, a, b);
         var fire = host.Objects.Spawn("fire", new Position(a.Position.X - 8, a.Position.Z));
 
         // Never felt a fire's warmth: the core knows it is hot, the inhabitant does not - no place to sleep.
@@ -125,7 +145,7 @@ public sealed class SleepPlaceTests
     public void APlaceItSleptWellAtIsAPlaceToSleepFromItsOwnExperience()
     {
         var (host, a, b) = Pair();
-        At(host, 30, a, b);
+        At(host, Evening, a, b);
         b.Position = new Position(a.Position.X - 200, a.Position.Z); // nobody beside: the routine takes only its best place (GWTL #55717)
         var middle = new Position(a.Position.X + 12, a.Position.Z + 4);
         var (before, _) = Choice(host, a);
@@ -142,7 +162,7 @@ public sealed class SleepPlaceTests
     {
         var host = SimulationHost.CreateEmpty(ContentDirectory, 5, new SilentPort(), "de");
         var (mother, father, baby) = Family(host);
-        At(host, 30, mother, father);
+        At(host, Evening, mother, father);
         baby.Position = new Position(mother.Position.X + 6, mother.Position.Z);
         var bed = Assert.Single(host.Inhabitants.SleepPlaceTargets(host.World, mother), p => p.TargetId == baby.Id);
         Assert.InRange(Distance(bed.Spot, baby.Position), 0, 1.5 + 1e-6);
@@ -162,7 +182,7 @@ public sealed class SleepPlaceTests
             Assert.True(File.ReadAllLines(path).Length - lines.Count >= 4, "the shipped data has the sleep place lines");
             File.WriteAllLines(path, lines);
             var (host, a, b) = Pair(directory: copy);
-            At(host, 30, a, b);
+            At(host, Evening, a, b);
             Assert.Empty(host.Inhabitants.SleepPlaceTargets(host.World, a));
             var (options, _) = Choice(host, a);
             Assert.DoesNotContain(options, o => o.Action == "sleep" && o.Destination is not null);
@@ -191,7 +211,7 @@ public sealed class SleepPlaceTests
         }
 
         var where = others.ToDictionary(o => o.Id, o => o.Position);
-        At(host, 30, a, b);
+        At(host, Evening, a, b);
         foreach (var other in others.Skip(1))
         {
             other.Position = where[other.Id]; // the world ran to the evening: everyone back, awake and busy where they stood
@@ -214,7 +234,7 @@ public sealed class SleepPlaceTests
     {
         var (host, a, b) = Pair();
         Assert.NotNull(host.Decisions.SleepPlacesFor);
-        At(host, 30, a, b);
+        At(host, Evening, a, b);
         Assert.Equal(
             host.Inhabitants.SleepPlaceTargets(host.World, a).Select(p => p.TargetId),
             host.Decisions.SleepPlacesFor!(a).Select(p => p.TargetId));
