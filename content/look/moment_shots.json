@@ -2,116 +2,6 @@
   "contract_version": "0.2",
   "moments": [
     {
-      "id": "animal_by_day",
-      "subject": "creature",
-      "hour": 11,
-      "distance_m": 8,
-      "pitch_deg": 35,
-      "wait_s": 1.5,
-      "within_s": 300
-    },
-    {
-      "id": "tame_farm_animal",
-      "subject": "kept_creature",
-      "hour": 9,
-      "distance_m": 12,
-      "pitch_deg": 55,
-      "wait_s": 30,
-      "within_s": 400,
-      "species": [
-        "chicken",
-        "goat",
-        "sheep",
-        "pig",
-        "cow",
-        "horse"
-      ],
-      "feedings": 10,
-      "settle_s": 6
-    },
-    {
-      "id": "gift_falls",
-      "subject": "gift",
-      "distance_m": 18,
-      "pitch_deg": 12,
-      "settle_s": 3,
-      "pictures_s": [
-        0.3,
-        1.0,
-        1.8,
-        3.5
-      ]
-    },
-    {
-      "id": "ouch_limp",
-      "subject": "hurt",
-      "hour": 15,
-      "distance_m": 13,
-      "pitch_deg": 28,
-      "settle_s": 4,
-      "event": "bumped_by_animal",
-      "pictures_s": [
-        0.3,
-        0.9,
-        1.5,
-        6.0
-      ]
-    },
-    {
-      "id": "animal_lineup",
-      "subject": "lineup",
-      "distance_m": 8,
-      "pitch_deg": 35,
-      "yaw_deg": 0,
-      "wait_s": 2,
-      "hour": 11
-    },
-    {
-      "id": "crossing",
-      "subject": "voyage",
-      "hour": 10,
-      "distance_m": 14,
-      "pitch_deg": 30,
-      "settle_s": 3,
-      "look_as": "driftwood",
-      "with_child": true,
-      "craft_plan": [
-        {"shape": "box", "size_m": {"x": 2.2, "y": 0.22, "z": 0.26}, "position_m": {"x": 0, "y": 0.11, "z": -0.56}, "rotation_y_deg": 0, "material": "driftwood", "color": "bark_brown", "step": 1},
-        {"shape": "box", "size_m": {"x": 2.2, "y": 0.22, "z": 0.26}, "position_m": {"x": 0, "y": 0.11, "z": -0.28}, "rotation_y_deg": 0, "material": "driftwood", "color": "wood_dark", "step": 1},
-        {"shape": "box", "size_m": {"x": 2.2, "y": 0.22, "z": 0.26}, "position_m": {"x": 0, "y": 0.11, "z": 0.0}, "rotation_y_deg": 0, "material": "driftwood", "color": "bark_brown", "step": 1},
-        {"shape": "box", "size_m": {"x": 2.2, "y": 0.22, "z": 0.26}, "position_m": {"x": 0, "y": 0.11, "z": 0.28}, "rotation_y_deg": 0, "material": "driftwood", "color": "wood_dark", "step": 1},
-        {"shape": "box", "size_m": {"x": 2.2, "y": 0.22, "z": 0.26}, "position_m": {"x": 0, "y": 0.11, "z": 0.56}, "rotation_y_deg": 0, "material": "driftwood", "color": "bark_brown", "step": 1},
-        {"shape": "plank", "size_m": {"x": 0.14, "y": 0.05, "z": 1.5}, "position_m": {"x": -0.75, "y": 0.245, "z": 0}, "rotation_y_deg": 0, "material": "driftwood", "color": "wood_light", "step": 2},
-        {"shape": "plank", "size_m": {"x": 0.14, "y": 0.05, "z": 1.5}, "position_m": {"x": 0.75, "y": 0.245, "z": 0}, "rotation_y_deg": 0, "material": "driftwood", "color": "wood_light", "step": 2}
-      ],
-      "pictures_s": [
-        12,
-        36,
-        58
-      ]
-    },
-    {
-      "id": "growing_up",
-      "subject": "growing",
-      "distance_m": 12,
-      "pitch_deg": 25,
-      "yaw_deg": 0,
-      "wait_s": 2,
-      "hour": 11
-    },
-    {
-      "id": "newborn_meadow",
-      "subject": "newborn",
-      "biome": "meadow",
-      "distance_m": 4,
-      "pitch_deg": 35,
-      "yaw_deg": 20,
-      "wait_s": 3,
-      "hour": 6,
-      "night_hour": 22,
-      "within_s": 900
-    },
-    {
       "id": "newborn_beach",
       "subject": "newborn",
       "biome": "beach_sea",
@@ -122,24 +12,6 @@
       "hour": 6,
       "night_hour": 22,
       "within_s": 900
-    },
-    {
-      "id": "courtship",
-      "subject": "courtship",
-      "distance_m": 11,
-      "pitch_deg": 30,
-      "yaw_deg": 0,
-      "wait_s": 3,
-      "hour": 10
-    },
-    {
-      "id": "birth",
-      "subject": "birth",
-      "distance_m": 7,
-      "pitch_deg": 25,
-      "yaw_deg": 25,
-      "wait_s": 3,
-      "hour": 6
     },
     {
       "id": "dying",
@@ -168,15 +40,6 @@
       "yaw_deg": 0,
       "wait_s": 3,
       "hour": 16
-    },
-    {
-      "id": "marks",
-      "subject": "marks",
-      "distance_m": 6,
-      "pitch_deg": 45,
-      "yaw_deg": 0,
-      "wait_s": 3,
-      "hour": 12
     }
   ]
 }

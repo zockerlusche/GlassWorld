@@ -511,12 +511,6 @@ public partial class FigureView : Node3D
     }
 
     /// <summary>
-    /// Pause and speed 0 (W1688): a frozen figure stops everything that moves it, clips, cross-fades, the
-    /// procedural wave, look and face, its walk and the thought dots; unfrozen it goes on where it stopped.
-    /// A3098: a frozen figure still settles once (see <see cref="_Process"/>), so one frozen before its first frame shows
-    /// its pose, not the rig's rest pose.
-    /// </summary>
-    /// <summary>
     /// A3239 (B2472): one who died lies still - its eyes closed as the data says, its mouth at rest without a smile, set at
     /// once because the frozen figure's face no longer eases. Called before <see cref="SetFrozen"/>.
     /// </summary>
@@ -528,6 +522,12 @@ public partial class FigureView : Node3D
         _face.Still();
     }
 
+    /// <summary>
+    /// Pause and speed 0 (W1688): a frozen figure stops everything that moves it, clips, cross-fades, the
+    /// procedural wave, look and face, its walk and the thought dots; unfrozen it goes on where it stopped.
+    /// A3098: a frozen figure still settles once (see <see cref="_Process"/>), so one frozen before its first frame shows
+    /// its pose, not the rig's rest pose.
+    /// </summary>
     public void SetFrozen(bool frozen)
     {
         _frozen = frozen;

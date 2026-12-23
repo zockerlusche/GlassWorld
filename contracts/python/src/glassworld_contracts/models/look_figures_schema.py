@@ -17,7 +17,7 @@ class FigureClosedEyes(BaseModel):
     )
     asleep: bool = Field(
         ...,
-        description='The eyes stay closed while the figure lies asleep; they open as it wakes.',
+        description='The eyes stay closed while the core says the figure sleeps; they open as it wakes (a baby lying awake has open eyes).',
     )
     departed: bool = Field(
         ...,
@@ -929,7 +929,7 @@ class LookFigures(BaseModel):
     )
     closed_eyes: FigureClosedEyes | None = Field(
         None,
-        description="A3239 (GWTL #54975, B2472): when a figure's eyes stay closed - asleep (its lying clip) and once it has died (its body still lies). Omitted = the eyes only blink.",
+        description="A3239 (GWTL #54975, B2472): when a figure's eyes stay closed - while the core says it sleeps (not by the clip it lies in) and once it has died (its body still lies). Omitted = the eyes only blink.",
     )
     rest_light: FigureRestLight | None = Field(
         None,

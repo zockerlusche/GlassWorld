@@ -17,7 +17,7 @@ namespace GlassWorld.Contracts
     {
 
         /// <summary>
-        /// The eyes stay closed while the figure lies asleep; they open as it wakes.
+        /// The eyes stay closed while the core says the figure sleeps; they open as it wakes (a baby lying awake has open eyes).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("asleep")]
         public bool Asleep { get; set; } = default!;
@@ -1045,7 +1045,7 @@ namespace GlassWorld.Contracts
         public double? InsideShelterM { get; set; } = default!;
 
         /// <summary>
-        /// A3239 (GWTL #54975, B2472): when a figure's eyes stay closed - asleep (its lying clip) and once it has died (its body still lies). Omitted = the eyes only blink.
+        /// A3239 (GWTL #54975, B2472): when a figure's eyes stay closed - while the core says it sleeps (not by the clip it lies in) and once it has died (its body still lies). Omitted = the eyes only blink.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("closed_eyes")]
