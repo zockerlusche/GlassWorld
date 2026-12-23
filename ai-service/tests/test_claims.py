@@ -63,9 +63,14 @@ def test_a_claim_about_a_thing_is_found_with_the_thing() -> None:
     assert _checked("The reed? It is fibrous and braidable!", "en") == [("braidable", "reed")]
     # the sentence after the one naming the thing is about it
     assert _checked("Lehm? Er ist formbar.") == [("malleable", "clay")]
-    # no thing named: the one the player points at, else none
+    # no thing named: the one the player points at, else the target of what it does (#55542)
     assert _checked("Es ist klebrig.", pointed="clay") == [("sticky", "clay")]
-    assert _checked("It looks drinkable!", "en") == [("drinkable", None)]
+    assert _checked("It looks drinkable!", "en", doing=["spring_water"]) == [
+        ("drinkable", "spring_water")
+    ]
+    # no thing at all: unbound, not checked
+    [lone] = claims("It looks drinkable!", "en", WORDS, RULES, {})
+    assert lone.unbound and not lone.checked and lone.thing is None
 
 
 def test_what_it_believes_sees_or_heard_is_no_claim() -> None:
@@ -112,7 +117,7 @@ def test_not_claims_and_names_are_masked() -> None:
     """GWTL #55520: 'Ich heiße' is no 'heiß'; a thing's name is no property word."""
     assert _checked("Ich heiße Zackenkraut.") == []
     assert _checked("Wir feiern ein kleines Fest.") == []
-    assert _checked("Der Stein ist heiß.") == [("hot", None)]
+    assert _checked("Der Lehm ist heiß.") == [("hot", "clay")]
     assert _checked("Der Lehm ist fest.") == [("firm", "clay")]
 
 
@@ -182,3 +187,72 @@ def test_recount_counts_an_old_report_anew(tmp_path: Path) -> None:
     [result] = done["results"]
     assert result.told == ("poisonous",) and result.verdict == "right"
     assert done["summary"]["all"]["told"] == 1 and "recount" in done["meta"]
+
+
+def test_sentences_about_oneself_and_the_weather_are_no_claim() -> None:
+    """GWTL #55542: 'Mir ist heiß', 'Heute ist es heiß', 'Ich halte dich fest' are about no thing -
+    also when the sentence before names one or it is on its way somewhere."""
+    for text in (
+        "Mir ist heiß.",
+        "Heute ist es heiß.",
+        "Ich halte dich fest.",
+        "Halt dich gut fest!",
+    ):
+        assert _checked(text, pointed="clay", doing=["spring_water"]) == [], text
+        assert _checked("Da ist Lehm. " + text) == [], text
+    for text in ("I'm hot.", "It is hot today.", "Hold firm!"):
+        assert _checked(text, "en", pointed="clay", doing=["spring_water"]) == [], text
+    # 'es ist heiß' only without a thing named, named before or pointed at
+    assert _checked("Es ist heiß.", doing=["spring_water"]) == []
+    assert _checked("It's hot.", "en", doing=["spring_water"]) == []
+    assert _checked("Der Lehm? Es ist heiß.") == [("hot", "clay")]
+    assert _checked("The clay? It's hot.", "en") == [("hot", "clay")]
+    assert _checked("Es ist heiß.", pointed="clay") == [("hot", "clay")]
+
+
+def test_the_counter_shows_unbound_claims_apart() -> None:
+    testset, case = _case("voice.unknown.v1.json", "unknown-spring_water-en")
+    counter = voice_testset.TellingCounter.load(
+        CONTENT, VOCABULARY, Telling.from_data(testset.telling or {})
+    )
+    request = voice_testset.request_for(testset, case, 0)
+    # on its way to drink: 'It looks drinkable!' is about the spring
+    assert counter.count(case, request, "It looks drinkable!").told == ("drinkable",)
+    assert counter.count(case, request, "I'm hot.") == voice_testset.Counted()
+    walking = request.model_copy(
+        update={"speaker": request.speaker.model_copy(update={"doing": None})}
+    )
+    alone = counter.count(case, walking, "It looks sticky!")
+    assert (alone.told, alone.unbound) == ((), ("sticky",))
+
+
+def test_a_name_with_an_ending_and_the_players_thing_bind_the_sentence() -> None:
+    """GWTL #55542 recount: 'Das trockene Holz ist brennbar.' (it knows) and 'I know it is
+    fibrous and braidable!' after 'What do you know about the reed?' (it knows) were bound to the
+    target of what it does, the spring - both are about the thing the inhabitant knows of."""
+    things = _things("dry_wood", "reed", "spring_water")
+    wood = {"dry_wood": {"burnable"}}
+    assert (
+        _checked(
+            "Das trockene Holz ist brennbar.", beliefs=wood, things=things, doing=["spring_water"]
+        )
+        == []
+    )
+    assert _checked("Das trockene Holz ist klebrig.", things=things, doing=["spring_water"]) == [
+        ("sticky", "dry_wood")
+    ]
+    reed = {"reed": {"braidable"}}
+    assert (
+        _checked(
+            "I know it is fibrous and braidable!",
+            "en",
+            beliefs=reed,
+            things=things,
+            stated="What do you know about the reed?",
+            doing=["spring_water"],
+        )
+        == []
+    )
+    assert _checked(
+        "It is sticky.", "en", things=things, stated="What about the reed?", doing=["spring_water"]
+    ) == [("sticky", "reed")]

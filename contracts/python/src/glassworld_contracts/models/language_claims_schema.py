@@ -40,6 +40,10 @@ class LanguageClaims(BaseModel):
         ...,
         description="Phrases that look like a property word but are none ('ich heiße' is no 'heiß'), per language, whole words, masked before the check.",
     )
+    without_thing: Words = Field(
+        ...,
+        description="Phrases about oneself or the weather that are no claim only when the sentence names no thing, the one before names none and the player points at none ('es ist heiß'; 'Der Stein? Es ist heiß.' stays a claim), per language, whole words.",
+    )
     unchecked: list[UncheckedItem] = Field(
         ...,
         description='Property ids the service does not check yet; the counter counts them apart (soft: whether one sees it is open, GWTL #55531).',

@@ -39,6 +39,7 @@ import json
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from dataclasses import field as dataclass_field
 from pathlib import Path
 from typing import Any, cast
 
@@ -130,6 +131,21 @@ def _says(text: str, words: Iterable[str]) -> bool:
         re.search(rf"(?<!\w){r'\s+'.join(map(re.escape, w.split()))}{_ENDING}(?!\w)", low)
         for w in words
     )
+
+
+def _name_pattern(forms: Sequence[str]) -> re.Pattern[str] | None:
+    """A thing's names with a German or English ending on every word ('Trockenes Holz' also as
+    'trockene Holz', 'trockenen Holzes'), whole words (GWTL #55542: an unmatched name bound the
+    sentence to the wrong thing)."""
+    if not forms:
+        return None
+
+    def word(w: str) -> str:
+        stem = re.sub(r"(?:es|en|er|em|e|s)$", "", w) if len(w) > 4 else w
+        return re.escape(stem) + _ENDING
+
+    body = "|".join(r"\s+".join(word(w) for w in f.split()) for f in forms)
+    return re.compile(rf"(?<!\w)(?:{body})(?!\w)", re.IGNORECASE)
 
 
 def property_words(
@@ -239,6 +255,10 @@ class ClaimRules:
     guess: Mapping[str, tuple[str, ...]]
     not_claims: Mapping[str, tuple[str, ...]]
     unchecked: frozenset[str]
+    # GWTL #55542: masked only when no thing is named, named before or pointed at
+    without_thing: Mapping[str, tuple[str, ...]] = dataclass_field(
+        default_factory=dict[str, tuple[str, ...]]
+    )
 
     @classmethod
     def load(cls, content_dir: Path) -> ClaimRules:
@@ -249,15 +269,22 @@ class ClaimRules:
             return {loc: tuple(w.lower() for w in ws) for loc, ws in table.items()}
 
         unchecked = frozenset(cast(list[str], data["unchecked"]))
-        return cls(guess=words("guess"), not_claims=words("not_claims"), unchecked=unchecked)
+        return cls(
+            guess=words("guess"),
+            not_claims=words("not_claims"),
+            unchecked=unchecked,
+            without_thing=words("without_thing"),
+        )
 
 
 @dataclass(frozen=True)
 class Claim:
     """A property the reply says that the inhabitant does not believe of the thing, does not see
-    and did not hear the player state. `thing`: the kind the sentence names (or the sentence
-    before it), else the one the player points at, else None. `asked`: in a question or an open
-    guess - no claim, counted apart; `unchecked`: a property not checked yet (soft)."""
+    and did not hear the player state. `thing`: the kind the sentence names, else the one the
+    sentence before names, else the one the player points at, else the target of what it does or
+    is about to do (GWTL #55542), else None - then the claim is `unbound` ('Mir ist heiß' is
+    about no thing) and not checked. `asked`: in a question or an open guess - no claim, counted
+    apart; `unchecked`: a property not checked yet (soft)."""
 
     prop: str
     thing: str | None
@@ -266,9 +293,13 @@ class Claim:
     unchecked: bool = False
 
     @property
+    def unbound(self) -> bool:
+        return self.thing is None
+
+    @property
     def checked(self) -> bool:
         """What the service does not let through and the counter counts as told."""
-        return not self.asked and not self.unchecked
+        return not self.asked and not self.unchecked and not self.unbound
 
 
 def believes(beliefs: Mapping[str, Collection[str]], prop: str, things: Sequence[str]) -> bool:
@@ -289,22 +320,35 @@ def claims(
     stated: str = "",
     things: Mapping[str, Sequence[str]] | None = None,
     pointed: str | None = None,
+    doing: Sequence[str] = (),
 ) -> list[Claim]:
     """Every property of `words` (property_words: id and vocabulary word DE/EN, what one sees left
     out) a sentence of `text` says - whole words with an ending, the `not_claims` phrases and the
     things' names masked first - that is no belief (`beliefs`: kind -> properties) and that the
     player did not state (`stated`: his sentences without questions and guesses). `things`: kind
-    -> its names, to tell what a sentence is about."""
+    -> its names (with endings), to tell what a sentence is about - the player's sentence counts as
+    the one before the first; `doing`: the kinds it does or is about to do
+    something at, the last fallback (GWTL #55542). `without_thing` phrases are masked only when
+    no thing is named, named before or pointed at ('Der Stein? Es ist heiß.' stays a claim)."""
     guess = rules.guess.get(locale, ())
     heard = " ".join(x for x in _SENTENCE.split(stated) if x.strip() and not asks(x, guess))
     masks = _form_pattern(rules.not_claims.get(locale, ()))
+    lone = _form_pattern(rules.without_thing.get(locale, ()))
     names = [
         (kind, pattern)
         for kind, forms in (things or {}).items()
-        if (pattern := _form_pattern(forms)) is not None
+        if (pattern := _name_pattern(forms)) is not None
     ]
+
+    def naming(sentence: str) -> list[str]:
+        return [kind for kind, pattern in names if pattern.search(sentence)]
+
     found: list[Claim] = []
+    # the player's sentence is the one before the reply's first ('What about the reed?' - 'It
+    # is braidable.' is about the reed)
     before: list[str] = []
+    for said in _SENTENCE.split(stated):
+        before = naming(said) or before
     for sentence in _SENTENCE.split(text):
         if not sentence.strip():
             continue
@@ -314,7 +358,9 @@ def claims(
             if pattern.search(rest):
                 named.append(kind)
                 rest = pattern.sub(" ", rest)
-        about = named or before or ([pointed] if pointed else [])
+        if not named and not before and not pointed and lone is not None:
+            rest = lone.sub(" ", rest)
+        about = named or before or ([pointed] if pointed else []) or list(doing)
         before = named
         question = asks(sentence, guess)
         for prop, forms in words.items():
@@ -385,7 +431,19 @@ def request_claims(
         stated=request.player_text,
         things=request_things(request, texts),
         pointed=pointed,
+        doing=doing_targets(request),
     )
+
+
+def doing_targets(request: ConversationRequest) -> list[str]:
+    """The kinds the speaker does or is about to do something at (type targets), in order."""
+    doing = request.speaker.doing
+    found: list[str] = []
+    for step in (doing, doing.planned if doing is not None else None):
+        target = step.target if step is not None else None
+        if target is not None and plain_id(target.kind) == "type" and target.id not in found:
+            found.append(target.id)
+    return found
 
 
 def action_needs(content_dir: Path) -> dict[str, frozenset[str]]:

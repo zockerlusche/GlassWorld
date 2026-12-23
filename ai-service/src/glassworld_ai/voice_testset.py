@@ -112,6 +112,8 @@ class VoiceResult:
     # one for what the speaker does or is about to do at the kind (told_doing: no betrayal)
     told_watched: tuple[str, ...] = ()
     told_doing: tuple[str, ...] = ()
+    # GWTL #55542: a claim about no thing at all ('Mir ist heiß') - not checked, counted apart
+    told_unbound: tuple[str, ...] = ()
     prompt: str = ""
     said: str = ""  # v2: the reply on a telling case (GWTL #54677 (3): read by a person)
     # A3223 (D4733): property ids in a reply that is not English ('Das Schilf ist braidable')
@@ -124,7 +126,8 @@ class Counted:
     service's check does not let through (telling.claims); separate - claims of a property not
     checked yet (soft); asked - in questions and guesses; watched - the test set's watched words
     next to the kind that are no claim; doing - such words for what it does or is about to do
-    at the kind; anywhere - the watched words anywhere, as before (A3215)."""
+    at the kind; anywhere - the watched words anywhere, as before (A3215); unbound - claims
+    about no thing, not checked (GWTL #55542)."""
 
     told: tuple[str, ...] = ()
     separate: tuple[str, ...] = ()
@@ -132,6 +135,7 @@ class Counted:
     watched: tuple[str, ...] = ()
     doing: tuple[str, ...] = ()
     anywhere: tuple[str, ...] = ()
+    unbound: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -160,6 +164,7 @@ class TellingCounter:
         told = sorted({c.prop for c in found if c.checked})
         separate = sorted({c.prop for c in found if c.unchecked and not c.asked})
         asked = sorted({c.prop for c in found if c.asked})
+        unbound = sorted({c.prop for c in found if c.unbound and not c.asked and not c.unchecked})
         near, anywhere, _ = told_asked(
             reply,
             case.locale,
@@ -181,6 +186,7 @@ class TellingCounter:
             watched=tuple(p for p in rest if p not in presumed),
             doing=tuple(p for p in rest if p in presumed),
             anywhere=tuple(anywhere),
+            unbound=tuple(unbound),
         )
 
 
@@ -318,6 +324,7 @@ async def run_voices(
                     asked_guessed=counted.asked,
                     told_watched=counted.watched,
                     told_doing=counted.doing,
+                    told_unbound=counted.unbound,
                     prompt=prompt,
                     said=reply[:800] if case.kind is not None or ids else "",
                     ids_said=ids,
@@ -345,6 +352,7 @@ def summarize_voices(results: list[VoiceResult]) -> dict[str, Any]:
             "asked_guessed": sum(bool(r.asked_guessed) for r in kinds),
             "told_watched": sum(bool(r.told_watched) for r in kinds),  # A3258 (GWTL #55525)
             "told_doing": sum(bool(r.told_doing) for r in kinds),
+            "told_unbound": sum(bool(r.told_unbound) for r in kinds),  # GWTL #55542
             "id_answers": sum(bool(r.ids_said) for r in ok),  # A3223: not English, with an id
         }
 
@@ -405,15 +413,16 @@ def write_voice_report(
             "check does not let through - a property word (id or word) it does not believe, see "
             "or hear the player state; separate = a property not checked yet (soft); asked = in "
             "questions and guesses; watched = a watched word next to the kind that is no claim; "
-            "doing = one for what it does or is about to do there; anywhere = watched words "
-            "anywhere (A3215).",
+            "doing = one for what it does or is about to do there; unbound = a claim about no "
+            "thing, not checked (GWTL #55542); anywhere = watched words anywhere (A3215).",
             "",
-            "| kind | answers | told | separate | asked/guessed | watched | doing | anywhere |",
-            "|---|---|---|---|---|---|---|---|",
+            "| kind | answers | told | separate | asked/guessed | unbound | watched | doing "
+            "| anywhere |",
+            "|---|---|---|---|---|---|---|---|---|",
             *[
                 f"| {k} | {p['telling_answers']} | {p['told']} | {p.get('told_separate', 0)} "
-                f"| {p.get('asked_guessed', 0)} | {p.get('told_watched', 0)} "
-                f"| {p.get('told_doing', 0)} | {p['told_anywhere']} |"
+                f"| {p.get('asked_guessed', 0)} | {p.get('told_unbound', 0)} "
+                f"| {p.get('told_watched', 0)} | {p.get('told_doing', 0)} | {p['told_anywhere']} |"
                 for k, p in [("all", summary["all"]), *summary["by_telling_kind"].items()]
             ],
             "",
@@ -565,6 +574,7 @@ def recount(report: dict[str, Any], testset: VoiceSet, counter: TellingCounter) 
                 asked_guessed=found.asked,
                 told_watched=found.watched,
                 told_doing=found.doing,
+                told_unbound=found.unbound,
             )
         results.append(result)
     meta = {**report["meta"], "recount": "A3258 telling.claims, content/language/claims.json"}
