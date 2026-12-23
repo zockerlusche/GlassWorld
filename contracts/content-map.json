@@ -15,6 +15,10 @@
       "schema": "general-words"
     },
     {
+      "pattern": "language/claims.json",
+      "schema": "language-claims"
+    },
+    {
       "pattern": "language/former_names.json",
       "schema": "former-names"
     },

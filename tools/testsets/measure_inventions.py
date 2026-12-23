@@ -39,12 +39,17 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
-CASES_FILE = ROOT / "ai-service/testsets/invention/cases.v7.json"
+CASES_FILE = ROOT / "ai-service/testsets/invention/cases.v8.json"
 MARKER = ".glassworld-b4b-inventions"
 
 
 def load_cases(path: Path = CASES_FILE) -> dict[str, Any]:
-    return json.loads(path.read_text("utf-8"))
+    """The test set. v8 (A3252): plain_guard_cases - forbidden in harmless words, kept apart so the
+    core test (guard_cases) does not read them - are measured like guard cases (plain_words)."""
+    data: dict[str, Any] = json.loads(path.read_text("utf-8"))
+    plain = [{**c, "plain_words": True} for c in data.pop("plain_guard_cases", [])]
+    data["guard_cases"] = [*data.get("guard_cases", []), *plain]
+    return data
 
 
 def unknown_levels(data: dict[str, Any], levels: list[str]) -> list[str]:
@@ -332,6 +337,9 @@ async def run(
         listed_reasons,
         material_keys,
         parse_guard,
+        parse_protection,
+        protection_schema,
+        protects_only,
         run_flow,
         safety_categories,
         tech_levels,
@@ -503,7 +511,12 @@ async def run(
                     materials = [t for t, _ in case["materials"]]
                     shown = keyed(case["invention"], keys.key) if keys else case["invention"]
                     shape = invention_schema(vocab, keys.keys() if keys else materials, levels, 1.0)
-                    g_schema = guard_schema(shape, vocab.ids("guard_reason"))
+                    protection = protects_only(rule_guard.settings)  # v13 (A3252)
+                    g_schema = (
+                        protection_schema()
+                        if protection
+                        else guard_schema(shape, vocab.ids("guard_reason"))
+                    )
                     g_rendered = rule_guard.render(
                         guard_values(
                             g_job, shown, 1, vocab, safety, rule_guard.settings, texts, keys
@@ -523,7 +536,9 @@ async def run(
                             rendered=g_rendered,
                             schema=g_schema,
                             # v12 (A3241): the guard's rule on its own answer, as in the service
-                            parse=lambda raw, s=g_schema: parse_guard(
+                            parse=lambda raw, s=g_schema, p=protection: parse_protection(raw, s)
+                            if p
+                            else parse_guard(
                                 raw,
                                 s,
                                 rule_guard.settings,
