@@ -186,9 +186,12 @@ public sealed class ProcessTests
             Assert.False(made?.Contains("smoulders") == true, process);
         }
 
-        Assert.Contains("alkaline", rules.StepResult("fire", [bundle], ProcessRuleSet.AnyTech)!.Value.Made);
-        Assert.Contains("hard", rules.StepResult("fire", [objects.TrueProperties("dry_wood")], ProcessRuleSet.AnyTech)!.Value.Made);
-        Assert.Contains("smoulders", rules.StepResult("char", [objects.TrueProperties("dry_wood")], ProcessRuleSet.AnyTech)!.Value.Made);
+        IReadOnlySet<string> ash = rules.StepResult("fire", [bundle], ProcessRuleSet.AnyTech)!.Value.Made;
+        IReadOnlySet<string> fired = rules.StepResult("fire", [objects.TrueProperties("dry_wood")], ProcessRuleSet.AnyTech)!.Value.Made;
+        IReadOnlySet<string> charred = rules.StepResult("char", [objects.TrueProperties("dry_wood")], ProcessRuleSet.AnyTech)!.Value.Made;
+        Assert.Contains("alkaline", ash);
+        Assert.Contains("hard", fired);
+        Assert.Contains("smoulders", charred);
     }
 
     [Fact]
