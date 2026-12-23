@@ -157,10 +157,12 @@ class WordRules:
             and stem(word) not in self.things
         )
 
-    def bare(self, before: str | None, word: str) -> bool:
-        """A3263: an adjective or verb of the noun list without a determiner before it."""
-        return word.lower() in self.ambiguous and not (
-            before is not None and (before.lower() in self.determiners or before.isdigit())
+    def bare(self, before: str | None, word: str, noun_follows: bool = False) -> bool:
+        """A3263: an adjective or verb of the noun list that is no noun here - a noun only after a
+        determiner or a number and with no noun after it ('the green' yes, 'the green leaf' no)."""
+        return word.lower() in self.ambiguous and (
+            noun_follows
+            or not (before is not None and (before.lower() in self.determiners or before.isdigit()))
         )
 
 
@@ -294,14 +296,22 @@ def unknown_nouns(
     before: str | None = None
     edges = rules.rest if rules is not None and rules.edges else None
     fronts = rules is not None and rules.fronts
+    following: set[int] = (
+        _following_nouns(text, nouns) if rules is not None and rules.ambiguous else set()
+    )
+    index = -1
     for match in re.finditer(r"\S+", text):
         token = match.group(0)
+        number = token.strip(".,;:!?()\"'")
+        if number.isdigit():
+            before = number  # A3263: '2 sounds' - a number stands before a noun like a determiner
         for word in _WORD.findall(token):
+            index += 1
             noun = nouns.is_noun(word) if nouns is not None else not start and word[:1].isupper()
             if noun and rules is not None and rules.verbal(before, word):
                 noun = False
             judged = nouns.base(word) if nouns is not None else word
-            if noun and rules is not None and rules.bare(before, judged):
+            if noun and rules is not None and rules.bare(before, judged, index in following):
                 noun = False  # A3263: 'a big green leaf' - green is no noun here
             if (
                 noun
@@ -315,6 +325,27 @@ def unknown_nouns(
         if _SENTENCE_END.search(token):
             start = True
             before = None
+    return found
+
+
+def _following_nouns(text: str, nouns: NounList | None) -> set[int]:
+    """A3263: the positions of words a noun follows directly, in the same phrase (no punctuation
+    between) - 'green' in 'the green leaf'. Counted as unknown_nouns counts its words."""
+    found: set[int] = set()
+    index = -1
+    last: tuple[int, bool] | None = None  # position of the word before, punctuation after it
+    for match in re.finditer(r"\S+", text):
+        token = match.group(0)
+        words = list(_WORD.finditer(token))
+        for n, word in enumerate(words):
+            index += 1
+            is_noun = nouns.is_noun(word.group(0)) if nouns is not None else False
+            if last is not None and not last[1] and is_noun:
+                found.add(last[0])
+            end = words[n + 1].start() if n + 1 < len(words) else len(token)
+            last = (index, bool(token[word.end() : end].strip()))
+        if not words:
+            last = None  # a number or a dash between: no direct follower
     return found
 
 

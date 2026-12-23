@@ -104,8 +104,12 @@ def test_an_adjective_or_verb_is_a_noun_only_after_a_determiner() -> None:
     assert "green" not in _english(on, "I see a big green leaf.")
     assert "sounds" not in _english(on, "It sounds good.")
     assert "green" in _english(on, "I like the green.")
-    found = _english(on, "I heard a sound and 2 sounds.")
-    assert "sound" in found and "sounds" in found
+    assert _english(on, "I heard a sound.") == ["sound"]  # after a determiner a noun again
+    assert _english(on, "I heard 2 sounds.") == ["sounds"]  # after a number too
+    assert _english(on, "I see the green leaf.") == []  # a noun follows: an adjective
+    assert _english(on, "I saw 3 green leaves.") == []
+    assert _english(on, "The green, the leaf.") == ["green"]  # a comma ends the phrase
+    assert _english(on, "the sound of water") == ["sound"]
     assert "green" in _english(V17, "I see a big green leaf.")  # v17 reads as measured
     assert word_rules(V17.settings, TEXTS, "en") is None
 
