@@ -146,16 +146,20 @@ public partial class Main
 
         await FrameBothAsync();
         // A3239 (GWTL #54985 (3)): the first picture holds the grave too - else the scene is missed, the run red.
+        // GWTL #55313 (3): without a free view no first picture - a log line, not red (the second picture shows what is needed).
+        var taken = 0;
         if (blockedBy is not null)
         {
-            Missed($"MOMENT_MISSED {moment.Id} reason=no_free_view picture=arrives blocked={blockedBy} {Look()}");
+            GD.Print($"MOMENT_SKIPPED {moment.Id} picture=arrives reason=no_free_view blocked={blockedBy} {Look()}");
         }
         else if (!_world.GroundOnScreen(grave.Position.X, grave.Position.Z))
         {
             Missed($"MOMENT_MISSED {moment.Id} reason=grave_not_in_picture {Look()}");
         }
-
-        var taken = await MomentPictureAsync(moment, "arrives", Look(), 1, mourner.Id);
+        else
+        {
+            taken += await MomentPictureAsync(moment, "arrives", Look(), 1, mourner.Id);
+        }
 
         while (lifeEnd.GriefOf(mourner.Id, dead.Id) <= 0 && !late())
         {

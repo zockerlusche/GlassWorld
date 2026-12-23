@@ -46,8 +46,10 @@ public partial class Main
                 continue;
             }
 
-            var along = Math.Clamp(((o.Position.X - at.X) * dx) + ((o.Position.Z - at.Z) * dz), 0, flat + 0.5);
-            if (Apart(o.Position, new Position(at.X + (dx * along), at.Z + (dz * along))) < reach)
+            var ahead = ((o.Position.X - at.X) * dx) + ((o.Position.Z - at.Z) * dz);
+            var along = Math.Clamp(ahead, 0, flat + 0.5);
+            // L11974: a thing beside or behind the spot (less than a metre towards the camera) does not stand in front of it.
+            if (ahead >= 1 && Apart(o.Position, new Position(at.X + (dx * along), at.Z + (dz * along))) < reach)
             {
                 return System.FormattableString.Invariant($"{o.TypeId}@{Apart(o.Position, at):0.0}");
             }
@@ -305,8 +307,18 @@ public partial class Main
                 ? System.FormattableString.Invariant($"parent_face_vs_way={Math.Abs(Math.IEEERemainder((Math.Atan2(pf.X, pf.Z) * 180 / Math.PI) - pw, 360)):0}")
                 : "parent_face_vs_way=-";
             var faceUp = face.Y > 0.8;
-            _world.LookFrom(ChildAt().X, ChildAt().Z, faceUp ? yaw : faceYaw, faceUp ? 2.2 : 2.4, faceUp ? 70 : 15);
-            await WaitRealAsync(1.5);
+            // L11974 (GWTL #55313 (2)): from 15 degrees the camera kept its eye clearance (1.7 m) and looked over the baby - 38 degrees
+            // from 3 m, steeper in steps until the baby is well inside the picture.
+            for (var steep = faceUp ? 70.0 : 38.0; ; steep += 8)
+            {
+                _world.LookFrom(ChildAt().X, ChildAt().Z, faceUp ? yaw : faceYaw, 3, steep);
+                await WaitRealAsync(1.5);
+                if (steep >= 78 || (_world.HeadForShots(child) is { } babyHead && _world.InsideFrame(babyHead, 0.08)))
+                {
+                    break;
+                }
+            }
+
             awakeLook = System.FormattableString.Invariant($"child={child} asleep={!Awake()} eyes={_world.EyesForShots(child)} face=({face.X:0.00},{face.Y:0.00},{face.Z:0.00}) face_up={faceUp} flat_face={flatFace:0.00} {parentCheck} hour={host.World.Calendar.At(host.World.Tick).Hour}");
             if (_world.EyesForShots(child) != "open")
             {

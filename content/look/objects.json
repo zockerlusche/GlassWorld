@@ -105,8 +105,7 @@
       "shape": "mound",
       "colors": [
         "peat",
-        "bark",
-        "dung"
+        "bark"
       ],
       "size_m": 1.6,
       "size_jitter": 0.0,
