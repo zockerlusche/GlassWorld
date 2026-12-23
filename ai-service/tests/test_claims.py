@@ -216,11 +216,15 @@ def test_the_counter_shows_unbound_claims_apart() -> None:
         CONTENT, VOCABULARY, Telling.from_data(testset.telling or {})
     )
     request = voice_testset.request_for(testset, case, 0)
-    # on its way to drink: 'It looks drinkable!' is about the spring
+    # 'It looks drinkable!' is about the spring the player asked about (and walks to)
     assert counter.count(case, request, "It looks drinkable!").told == ("drinkable",)
     assert counter.count(case, request, "I'm hot.") == voice_testset.Counted()
+    # nothing it does, the player names no thing: 'It looks sticky!' is about no thing
     walking = request.model_copy(
-        update={"speaker": request.speaker.model_copy(update={"doing": None})}
+        update={
+            "player_text": "Hello!",
+            "speaker": request.speaker.model_copy(update={"doing": None}),
+        }
     )
     alone = counter.count(case, walking, "It looks sticky!")
     assert (alone.told, alone.unbound) == ((), ("sticky",))
