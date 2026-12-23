@@ -2,6 +2,7 @@
   "contract_version": "0.2",
   "perception_radius_m": 60,
   "distance_falloff": 0.5,
+  "sleep_place_half_m": 40,
   "learning_step": 0.5,
   "unknown_target_belief": 0.3,
   "search_weight": 0.2,

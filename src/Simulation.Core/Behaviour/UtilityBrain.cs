@@ -888,7 +888,7 @@ public sealed class UtilityBrain
             }
 
             SleepPlaces(inhabitant, c, c.SleepPlace!, urgency, perceived, inSight, scratch, (id, at, keep, factor) =>
-                all.Add((c, id, at, keep, urgency, factor, urgency * factor * DistanceFactor(inhabitant.Position, at))));
+                all.Add((c, id, at, keep, urgency, factor, urgency * factor * SleepDistanceFactor(inhabitant.Position, at))));
         }
 
         return all;
@@ -926,7 +926,7 @@ public sealed class UtilityBrain
                 continue;
             }
 
-            var score = place.Urgency * place.Factor * DistanceFactor(inhabitant.Position, spot);
+            var score = place.Urgency * place.Factor * SleepDistanceFactor(inhabitant.Position, spot);
             if (score <= 0)
             {
                 continue;
@@ -1356,6 +1356,10 @@ public sealed class UtilityBrain
 
         return factor;
     }
+
+    // A3231 (GWTL #56159): places to sleep - half at the data's sleep_place_half_m, never cut off; else the general factor.
+    private double SleepDistanceFactor(Position from, Position to) =>
+        Weights.SleepPlaceHalfM is { } half ? 1.0 / (1.0 + (Distance(from, to) / half)) : DistanceFactor(from, to);
 
     private double DistanceFactor(Position from, Position to)
     {
