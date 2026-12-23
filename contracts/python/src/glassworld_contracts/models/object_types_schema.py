@@ -147,6 +147,10 @@ class ObjectParams(BaseModel):
         ge=0,
         le=20000,
     )
+    fluid: bool | None = Field(
+        None,
+        description='The material flows (A3206 2b, GWTL #54915): a part of it in a building plan is no wall and bears nothing - it is left out when the core measures what the thing can do. An invented material flows only when all it is made of flows. A physical value, not a property: inhabitants learn it by trying. Omitted = false.',
+    )
     load_kg: int | None = Field(
         None,
         description='What it carries before it gives way, in kilograms (D1105 S1: stacking, stepping on it).',
