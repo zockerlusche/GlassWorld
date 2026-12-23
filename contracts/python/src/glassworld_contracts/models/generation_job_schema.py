@@ -44,6 +44,25 @@ class OpenWallM(BaseModel):
     max_share: float = Field(..., gt=0.0, le=0.5)
 
 
+class BuildOccasion(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    trigger: Trigger
+    want: str = Field(
+        ...,
+        description='Need or action the inhabitant had no solution for (vocabulary need or action).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    idea: str | None = Field(
+        None,
+        description="Only with trigger 'idea': the inhabitant's own idea, its short English text.",
+        max_length=160,
+        min_length=1,
+    )
+
+
 class MemoryFact(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -341,6 +360,14 @@ class BuildPlanPayload(BaseModel):
     open_wall_m: OpenWallM | None = Field(
         None,
         description="A3206: limits for an open shape's wall (from build/kit.json): at least min metres, at most max_share of the part's smallest edge.",
+    )
+    occasion: BuildOccasion | None = Field(
+        None,
+        description="A3206 builder v5 (GWTL #55957): why the inventor made the thing - its trigger, the need or action it wanted and, with trigger 'idea', its own idea's text, as its invention job said them. Omitted when the core does not know it (a plan asked for before).",
+    )
+    thought: common_schema.Thought | None = Field(
+        None,
+        description="A3206 builder v5 (GWTL #55957): the inventor's own thought about its invention as the invention answer gave it, only when it passed the content guard (B2466) - the text the player saw. Omitted without one.",
     )
 
 

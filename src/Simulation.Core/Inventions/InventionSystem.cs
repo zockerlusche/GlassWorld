@@ -837,9 +837,10 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         // The inventor's thought is text of the AI that the player sees: it passes the same content guard
         // as every other visible AI text (youth protection, B2466; the invention's names pass it in
         // InventionCheck). A thought the guard does not allow is not shown - nothing replaces it.
-        if (result.Thought is { } thought && _rules.Guard.Check(thought.Text).Allowed)
+        var shown = result.Thought is { } thought && _rules.Guard.Check(thought.Text).Allowed ? thought : null;
+        if (shown is not null)
         {
-            _inhabitants.Report(new WorldEvent("thought", world.Tick, want.InhabitantId, null, null) { Text = thought.Text });
+            _inhabitants.Report(new WorldEvent("thought", world.Tick, want.InhabitantId, null, null) { Text = shown.Text });
         }
 
         if (reasons.Count > 0)
@@ -850,6 +851,7 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         }
 
         var invention = result.Invention!;
+        var occasion = OccasionOf(want, shown);
         _types.Register(typeId, _rules.PropertiesOf(invention, TruthOf, TechGated));
         _inventions[typeId] = new InventionRecord(
             typeId,
@@ -861,10 +863,22 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         VoiceTried(world, want, proven: true);
         Close(world, want, null);
         _inhabitants.Report(new WorldEvent(Invented, world.Tick, want.InhabitantId, invention.Purpose, typeId));
-        StartBuild(world, typeId, want.InhabitantId);
+        StartBuild(world, typeId, want.InhabitantId, occasion);
 
         // A1564: its picture is painted in the compute night (an icon; the kit's colours until then or without it).
         SubmitImage(world, typeId);
+    }
+
+    /// <summary>
+    /// A3206 builder v5 (GWTL #55957): why the inventor made the thing and its own thought, for the planner - the trigger and
+    /// want its invention job named (an idea by its text, while the inhabitant still has it) and the thought the player saw.
+    /// </summary>
+    private PlanOccasion OccasionOf(OpenWant want, Thought? shown)
+    {
+        var idea = want.IdeaId is { } ideaId && _inhabitants.TryGet(want.InhabitantId, out var inhabitant)
+            ? inhabitant.Ideas.Ideas.FirstOrDefault(i => i.Id == ideaId)?.Text
+            : null;
+        return new PlanOccasion(want.IdeaId is null ? "need" : "idea", want.Want, idea, shown?.Text, shown?.Locale.ToString());
     }
 
     /// <summary>B2487: a retryable failure keeps the wish and sends it again later with a new id; otherwise it closes.</summary>
