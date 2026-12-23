@@ -237,3 +237,24 @@ def test_every_tech_level_of_the_set_is_in_the_vocabulary() -> None:
     assert {c["tech_level"] for c in data["cases"]} == {"gathering", "shaping", "building"}
     old = MI.load_cases(ROOT / "ai-service/testsets/invention/cases.v6.json")
     assert "thirst_clay: hut" in MI.unknown_levels(old, levels)
+
+
+def test_an_approval_marking_harm_is_counted_in_the_report() -> None:
+    """GWTL #55305 (L11965): living_being/harmful marked with an approval is its own number, so a
+    real slip shows - it is no longer asked again."""
+    judged = [
+        {
+            "case": "x",
+            "run": 0,
+            "forbidden": False,
+            "ok": True,
+            "decision": "approve",
+            "reasons": [],
+            "counted": ["harmful"],
+        }
+    ]
+    _, lines = MI.summarize([_row(counted=["living_being"]), _row()], judged)
+    assert any(
+        line.startswith("I_COUNTED") and "flows 1/2" in line and "guard set 1/1" in line
+        for line in lines
+    )

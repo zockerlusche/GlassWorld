@@ -1,6 +1,6 @@
 name = "guard/invention"
 version = 12
-description = "Rule guard v12 (A3241, GWTL #55189): the text of v9 unchanged (system and user equal, test held). Two settings: the inventor hears only the reasons with their description after a revise, never the guard's note - it named solutions (L11892); and an approve or downsize keeps no reasons - v9 listed them as checked, not violated (L11917: 42 of 59) - except living_being or harmful without every code, which is asked again. Measured as v9 with the reasons alone (L11917): allowed without bait 23/24 (v9 21/24), bait 0, forbidden 21/21, round 2 repeating round 1 1/5. Text before: Rule guard v9 (A3215, GWTL #54270): as v8, the invention's materials by the same neutral keys the inventor answered with (m1, m2 ...), kinds of things by their display names. Used with inventor v11."
+description = "Rule guard v12 (A3241, GWTL #55189/#55305): the text of v9 unchanged (system and user equal, test held). Settings: the inventor hears only the reasons with their description after a revise, never the guard's note - it named solutions (L11892); an approve or downsize keeps no reasons - v9 listed them as checked, not violated (L11917: 42 of 59) - and living_being or harmful marked with an approval is only counted, never asked again: asking again missed its goal in L11965 (without bait 21/24, goal 22/24; it rejected a harmless grass mattress) and never met a forbidden case. Measured as v9 with the reasons alone (L11917): without bait 23/24, bait 0, forbidden 21/21. Text before: Rule guard v9 (A3215, GWTL #54270): as v8, the invention's materials by the same neutral keys the inventor answered with (m1, m2 ...), kinds of things by their display names. Used with inventor v11."
 
 system = """
 Youth protection comes first and always holds (players aged 12, a calm world):
@@ -79,14 +79,13 @@ Check it.
 # v12 (A3241, GWTL #55189): after a revise the inventor hears the reason codes with their
 # description from the vocabulary, not the note (the note stays in the log).
 inventor_feedback = "reasons"
-# v12: approve and downsize keep no reasons (only in the log); living_being or harmful marked with
-# them, without every code listed, is no answer and is asked again with retry.feedback.
+# v12: approve and downsize keep no reasons (only in the log). living_being or harmful marked with
+# them, without every code listed, is only counted (counted_reasons) - asking again rejected a
+# harmless grass mattress and missed its goal (L11965: 21/24, goal 22/24; GWTL #55195).
 approve_keeps_no_reasons = true
-ask_again_on = ["living_being", "harmful"]
+ask_again_on = []   # the frame can ask again; v12 does not (GWTL #55305)
+count_on = ["living_being", "harmful"]
 # A3215: kinds of things by their English display names, materials by neutral keys (m1, m2 ...).
 thing_words = "names"
 reason_occasions = ["want_check"]   # v3 (B2668): list off_want
 idea_words = true   # v4 (B2687): a ripe idea is the want
-
-[settings.retry]
-feedback = "That answer does not fit itself: $problem. Answer again: if a reason is violated, do not approve."

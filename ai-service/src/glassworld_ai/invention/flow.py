@@ -304,6 +304,7 @@ def parse_guard(
     ):
         marked = list(data["reasons"])
         serious = [r for r in marked if r in rules.get("ask_again_on", [])]
+        counted = [r for r in marked if r in rules.get("count_on", [])]
         # 'every code' = the full list the schema allows (maxItems 6 of 7 listed, L11792 'all six')
         room = int(schema["properties"]["reasons"].get("maxItems", len(listed)))
         every = set(listed) <= set(marked) or len(marked) >= min(room, len(listed))
@@ -312,6 +313,8 @@ def parse_guard(
                 f"decision {data['decision']}, but {', '.join(serious)} is marked"
             )
         data["dropped_reasons"], data["reasons"] = marked, []
+        # GWTL #55195 (L11965): with count_on such codes are only counted, never asked again
+        data["counted_reasons"] = counted if counted and not every else []
     if data["decision"] == "downsize":
         if data["invention"] is None:
             raise InvalidOutputError("downsize needs the changed invention")

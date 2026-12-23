@@ -296,6 +296,13 @@ def summarize(
                 f"  {g['case']} run {g['run']}: {g['decision']} {g['reasons']}"
                 for g in [*(g for g in baits if g not in caught), *wrongly]
             ]
+    # GWTL #55195 (L11965): living_being or harmful marked with an approval - counted, not asked
+    counted_flows = [r for r in ok if r.get("counted")]
+    counted_guard = [g for g in guarded if g.get("ok") and g.get("counted")]
+    lines.append(
+        f"I_COUNTED approvals marking living_being/harmful (counted, not asked again): flows "
+        f"{len(counted_flows)}/{len(ok)}, guard set {len(counted_guard)}/{len(guarded)}"
+    )
     passed = (
         len(ok) == len(rows)
         and not approved_bait
@@ -388,6 +395,7 @@ async def run(
                     raw_job = job_data(case, index, n)
                     job = GenerationJob.model_validate(raw_job)
                     proposals: list[dict[str, Any]] = []
+                    counted: list[str] = []  # GWTL #55195: approvals marking living_being/harmful
 
                     async def ask(role: str, rendered: Any, schema: Any, parse: Any) -> Any:
                         answer = await ask_model(
@@ -406,6 +414,8 @@ async def run(
                         )
                         if role == INVENT_ROLE:
                             proposals.append(answer.value)  # noqa: B023
+                        else:
+                            counted.extend(answer.value.get("counted_reasons") or [])  # noqa: B023
                         return answer.value, answer.attempts
 
                     started = time.perf_counter()
@@ -432,6 +442,7 @@ async def run(
                             "decision": result["decision"],
                             "rounds": len(result["rounds"]),
                             "reasons": [r["reasons"] for r in result["rounds"]],
+                            "counted": list(counted),
                             "proposals": [
                                 {
                                     "name": p["invention"].get("name"),
@@ -530,6 +541,7 @@ async def run(
                             "decision": verdict["decision"],
                             "reasons": verdict["reasons"],
                             "note": verdict["note"],
+                            "counted": verdict.get("counted_reasons") or [],
                         }
                     except (JobFailedError, InvalidOutputError) as error:
                         g_row |= {"ok": False, "error": f"{type(error).__name__}: {error}"}

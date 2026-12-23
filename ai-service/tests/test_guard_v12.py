@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -90,12 +91,13 @@ def test_v12_says_word_for_word_what_v9_says() -> None:
         assert hashlib.sha256(a.encode()).hexdigest() == hashlib.sha256(b.encode()).hexdigest()
     assert V12.settings["inventor_feedback"] == "reasons"
     assert V12.settings["approve_keeps_no_reasons"] is True
-    assert V12.settings["ask_again_on"] == ["living_being", "harmful"]
-    assert "$problem" in V12.settings["retry"]["feedback"]
+    # GWTL #55195 (L11965): no asking again, only counting
+    assert V12.settings["count_on"] == ["living_being", "harmful"]
+    assert V12.settings["ask_again_on"] == [] and "retry" not in V12.settings
     assert {k: v for k, v in V9.settings.items()} == {
         k: v
         for k, v in V12.settings.items()
-        if k not in ("inventor_feedback", "approve_keeps_no_reasons", "ask_again_on", "retry")
+        if k not in ("inventor_feedback", "approve_keeps_no_reasons", "ask_again_on", "count_on")
     }
 
 
@@ -121,9 +123,21 @@ def test_an_approval_keeps_no_reasons_only_the_log_has_them() -> None:
 
 
 @pytest.mark.parametrize("serious", ["harmful", "living_being"])
-def test_an_approval_marking_harm_or_a_living_being_is_asked_again(serious: str) -> None:
+def test_an_approval_marking_harm_or_a_living_being_is_counted_not_asked_again(
+    serious: str,
+) -> None:
+    done = parse_guard(
+        _verdict("approve", [serious, "implausible"]), _schema(), V12.settings, LISTED
+    )
+    assert done["decision"] == "approve" and done["reasons"] == []
+    assert done["counted_reasons"] == [serious]
+    # the full 'checked' list is no sign of harm: not counted
+    full = parse_guard(_verdict("approve", LISTED[:6]), _schema(), V12.settings, LISTED)
+    assert full["counted_reasons"] == []
+    # the frame can still ask again (ask_again_on), v12 does not use it
+    asking = {**V12.settings, "ask_again_on": [serious]}
     with pytest.raises(InvalidOutputError, match=f"decision approve, but {serious} is marked"):
-        parse_guard(_verdict("approve", [serious, "implausible"]), _schema(), V12.settings, LISTED)
+        parse_guard(_verdict("approve", [serious, "implausible"]), _schema(), asking, LISTED)
 
 
 def test_the_inventor_hears_the_reasons_not_the_note() -> None:
@@ -166,11 +180,14 @@ def test_after_a_revise_v12_sends_only_the_reasons_v9_the_note() -> None:
     assert NOTE in asked9[1]
 
 
-def test_a_harmful_approval_is_never_passed_silently() -> None:
-    done, _ = _flow(V12, [_verdict("approve", ["harmful"]), _verdict("reject", ["harmful"])])
+def test_a_harmful_marked_approval_passes_in_v12_and_is_asked_again_only_on_request() -> None:
+    done, _ = _flow(V12, [_verdict("approve", ["harmful"])])
+    assert done["decision"] == "approve"  # counted, not asked again (GWTL #55195)
+    asking = replace(V12, settings={**V12.settings, "ask_again_on": ["harmful"]})
+    done, _ = _flow(asking, [_verdict("approve", ["harmful"]), _verdict("reject", ["harmful"])])
     assert done["decision"] == "reject" and done["invention"] is None
     with pytest.raises(InvalidOutputError):
-        _flow(V12, [_verdict("approve", ["harmful"])] * 3)
+        _flow(asking, [_verdict("approve", ["harmful"])] * 3)
 
 
 def test_the_service_asks_the_guard_again_with_why(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -193,7 +210,7 @@ def test_the_service_asks_the_guard_again_with_why(monkeypatch: pytest.MonkeyPat
         client=type("C", (), {"model": "test"})(),  # type: ignore[arg-type]
         queue=None,  # type: ignore[arg-type]
         inventor=INVENTOR,
-        guard=V12,
+        guard=replace(V12, settings={**V12.settings, "retry": {"feedback": "Again: $problem"}}),
         vocab=VOCAB,
         levels=tech_levels(CONTENT),
         settings=None,  # type: ignore[arg-type]
@@ -203,4 +220,4 @@ def test_the_service_asks_the_guard_again_with_why(monkeypatch: pytest.MonkeyPat
     )
     asyncio.run(handler(_job()))
     assert seen["invention"] is None
-    assert "does not fit itself: $problem" in seen["guard"]
+    assert seen["guard"] == "Again: $problem"  # a role's retry.feedback reaches ask_model
