@@ -132,6 +132,12 @@ public sealed partial class InventionSystem
     /// <summary>No acceptable plan after the allowed attempts, or no material after waiting too long - detail <see cref="NoMaterial"/> (target = runtime type).</summary>
     public const string BuildFailed = "build_failed";
 
+    /// <summary>
+    /// A3265: detail of <see cref="BuildFailed"/> when a building step could not take its material (the data's rules of the
+    /// step fit nothing of it, a spring): the builder learned that by trying, and the building ends here.
+    /// </summary>
+    public const string NotTaken = "not_taken";
+
     /// <summary>Detail of <see cref="BuildFailed"/> when the builder waited too long without material in sight.</summary>
     public const string NoMaterial = "no_material";
 
@@ -1028,7 +1034,28 @@ public sealed partial class InventionSystem
 
         if (e.Action == Build.Settings.StepAction)
         {
-            var task = _builds.Values.FirstOrDefault(b => b.PendingObjectId == e.TargetId && b.InhabitantId == e.InhabitantId);
+            var task = _builds.Values.FirstOrDefault(b => b.PendingObjectId == e.TargetId && b.InhabitantId == e.InhabitantId)
+                ?? _builds.Values.FirstOrDefault(b => b.HelperPendingObjectId == e.TargetId && b.Helper == e.InhabitantId);
+            if (task is not null && _objects.TryGet(e.TargetId, out var untaken) && !_inhabitants.Fits(e.Action, untaken.TypeId))
+            {
+                // A3265 (GWTL #55629): what nobody can carry off into a building (a spring) stayed where it was - the try
+                // taught the builder so, and the building ends with this reason instead of waiting for days.
+                _builds[task.TypeId] = task with
+                {
+                    GaveUp = true,
+                    PendingObjectId = null,
+                    PendingType = null,
+                    HelperPendingObjectId = null,
+                    HelperPendingType = null,
+                    WaitingSinceTick = null,
+                    NeedsHelp = false,
+                    LookedTicks = 0,
+                };
+                _inhabitants.Report(new WorldEvent(BuildFailed, e.Tick, task.InhabitantId, null, task.TypeId) { Detail = NotTaken });
+                return;
+            }
+
+            task = _builds.Values.FirstOrDefault(b => b.PendingObjectId == e.TargetId && b.InhabitantId == e.InhabitantId);
             if (task is not null)
             {
                 WorkIn(e, task with { PendingObjectId = null, PendingType = null }, task.PendingType!);

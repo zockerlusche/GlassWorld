@@ -176,6 +176,7 @@ def create_app(
                 client,
                 settings.keep_alive,
                 seed_offset=settings.sampling_seed_offset,
+                num_ctx=settings.num_ctx,
             )
             app.state.ollama = ollama
             setup: OllamaSetup = app.state.ollama_setup
@@ -191,7 +192,10 @@ def create_app(
                 _set_hardware(app, await asyncio.to_thread(detect_hardware))
             residency: Residency = app.state.residency  # exists once the hardware is known
             residency.register_driver(
-                "ollama", OllamaDriver(str(settings.ollama_url), client, settings.keep_alive)
+                "ollama",
+                OllamaDriver(
+                    str(settings.ollama_url), client, settings.keep_alive, settings.num_ctx
+                ),
             )
             comfy_driver = ComfyUIDriver(str(settings.comfyui_url), client)
             app.state.comfyui_driver = comfy_driver

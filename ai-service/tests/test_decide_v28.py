@@ -155,6 +155,7 @@ def test_an_open_word_is_not_asked_again_in_the_same_sentence(tmp_path: Path) ->
 
     class Rounds:
         model = "qwen-test"
+        num_ctx: int | None = None  # A3268
 
         def __init__(self) -> None:
             self.calls = 0

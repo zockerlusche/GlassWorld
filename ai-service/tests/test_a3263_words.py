@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_told_check import Model, _request, _talk
+from test_told_check import Model, _request, _talk  # pyright: ignore[reportPrivateUsage]
 
 from glassworld_ai.conversation import grounding_check
 from glassworld_ai.grounding import everyday_words, fold, stem, unknown_nouns, word_rules
@@ -142,7 +142,9 @@ def _naming(name: str) -> str:
     )
 
 
-@pytest.mark.parametrize(("proposed", "kept"), [("Tavi", None), ("tavi", None), ("Klopfer", "Klopfer")])
+@pytest.mark.parametrize(
+    ("proposed", "kept"), [("Tavi", None), ("tavi", None), ("Klopfer", "Klopfer")]
+)
 def test_its_own_name_is_never_the_voices_name(
     tmp_path: Path, proposed: str, kept: str | None
 ) -> None:

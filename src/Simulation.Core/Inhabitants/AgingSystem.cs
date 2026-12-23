@@ -98,6 +98,13 @@ public sealed class AgingSystem : IWorldSystem
             || phase.Actions.Contains(action, StringComparer.Ordinal);
     }
 
+    /// <summary>A3220 (GWTL #55393): whether the inhabitant's life phase takes knowledge from words (data: learns_from_words; true without one).</summary>
+    public bool LearnsFromWords(Inhabitant inhabitant)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        return inhabitant.LifeStage is not { } stage || _phases.FirstOrDefault(p => p.Id == stage)?.LearnsFromWords != false;
+    }
+
     /// <summary>A1390 PR4 (B9 R9): whether the decider is asked for the inhabitant in its life phase (data: decides; true without one).</summary>
     public bool Decides(Inhabitant inhabitant)
     {

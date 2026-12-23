@@ -117,6 +117,8 @@ public sealed class ActionRules
             Require(actions.Entries.First(e => e.Id == rule.Action).Target != VocabularyEntryTarget.Creature, $"effect rule for action '{rule.Action}', which takes an animal as its target");
             Require(rule.RequiresProperty is null || catalog.PropertyVocabulary.Contains(rule.RequiresProperty), $"effect rule uses unknown property '{rule.RequiresProperty}'");
             Require(rule.RequiresAlso is null || (rule.RequiresProperty is not null && catalog.PropertyVocabulary.Contains(rule.RequiresAlso)), $"effect rule for '{rule.Action}': requires_also '{rule.RequiresAlso}' needs a requires_property and a known property");
+            // A3265: one of several properties (portable or building_material), on a rule without requires_property.
+            Require(rule.RequiresAny is null || (rule.RequiresProperty is null && rule.RequiresAny.All(catalog.PropertyVocabulary.Contains)), $"effect rule for '{rule.Action}': requires_any needs known properties and no requires_property");
             // A3161: a mark is of the mark vocabulary (never a property of the type), left on a thing - so the action takes an object.
             Require(rule.Marks is null || (marks?.Contains(rule.Marks) != false && actions.Entries.First(e => e.Id == rule.Action).Target == VocabularyEntryTarget.Object),
                 $"effect rule for '{rule.Action}': marks '{rule.Marks}' needs a known mark (vocabulary mark) and an action with an object target");
@@ -197,7 +199,8 @@ public sealed class ActionRules
     public IReadOnlyList<EffectRule> Applying(string action, string? targetTypeId) =>
         [.. Rules(action).Where(r => (r.RequiresProperty is null
             || (targetTypeId is not null && _catalog.HasProperty(targetTypeId, r.RequiresProperty)))
-            && (r.RequiresAlso is null || (targetTypeId is not null && _catalog.HasProperty(targetTypeId, r.RequiresAlso))))];
+            && (r.RequiresAlso is null || (targetTypeId is not null && _catalog.HasProperty(targetTypeId, r.RequiresAlso)))
+            && (r.RequiresAny is not { Count: > 0 } any || (targetTypeId is not null && any.Any(p => _catalog.HasProperty(targetTypeId, p)))))];
 
     /// <summary>
     /// The effects a reported core event has on the inhabitant it is about (data: <c>event_effects</c>, W1744),

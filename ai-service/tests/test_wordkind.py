@@ -40,6 +40,8 @@ ANSWERS = {
 class FakeClient:
     """Answers with fixed kinds by word (in the order the words were numbered)."""
 
+    num_ctx: int | None = None  # A3268: no context size of its own, the prompt's
+
     def __init__(self, kinds: dict[str, str], model: str = "qwen-test", fail: bool = False) -> None:
         self._kinds = kinds
         self._model = model

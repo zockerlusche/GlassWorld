@@ -276,17 +276,26 @@ class Residency:
 
 
 class OllamaDriver:
-    """Loads with an empty generate call, unloads with keep_alive 0 (Ollama API)."""
+    """Loads with an empty generate call, unloads with keep_alive 0 (Ollama API). `num_ctx`
+    (A3268): the context size the calls use - loading with another one loads twice."""
 
-    def __init__(self, base_url: str, client: httpx.AsyncClient, keep_alive: str) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        client: httpx.AsyncClient,
+        keep_alive: str,
+        num_ctx: int | None = None,
+    ) -> None:
         self._base = base_url.rstrip("/")
         self._client = client
         self._keep_alive = keep_alive
+        self._num_ctx = num_ctx
 
     async def load(self, model_id: str) -> None:
-        await self._post(
-            {"model": model_id, "prompt": "", "keep_alive": self._keep_alive}, timeout=300
-        )
+        body: dict[str, object] = {"model": model_id, "prompt": "", "keep_alive": self._keep_alive}
+        if self._num_ctx is not None:
+            body["options"] = {"num_ctx": self._num_ctx}
+        await self._post(body, timeout=300)
 
     async def unload(self, model_id: str) -> None:
         await self._post({"model": model_id, "keep_alive": 0}, timeout=30)
