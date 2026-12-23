@@ -115,7 +115,15 @@ public sealed class FetchPartnerTests
         }
 
         var (target, partner) = port.Chosen ?? throw new InvalidOperationException("no question offered the far pair");
-        var fetching = asker.Activity ?? asker.Planned;
+
+        // The answer comes in with the next tick - as the activity, or planned behind one that runs (idle).
+        Activity? fetching = null;
+        for (var i = 0; i < 5 && fetching is null; i++)
+        {
+            host.World.Run(1);
+            fetching = new[] { asker.Activity, asker.Planned }.FirstOrDefault(a => a?.Then is not null);
+        }
+
         Assert.NotNull(fetching);
         Assert.Equal(PickUp, fetching.Action);
         Assert.Equal(partner, fetching.TargetId);

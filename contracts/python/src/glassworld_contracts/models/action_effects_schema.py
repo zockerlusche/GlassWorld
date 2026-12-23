@@ -32,6 +32,25 @@ class Destination(StrEnum):
     frontier = 'frontier'
 
 
+class Kind(StrEnum):
+    need = 'need'
+    mood = 'mood'
+    will_to_live = 'will_to_live'
+    trait = 'trait'
+
+
+class Gives(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    receive_stages: list[common_schema.VocabId] = Field(
+        ...,
+        description='Life stages (vocabulary life_stage) that can be handed a thing.',
+        max_length=8,
+        min_length=1,
+    )
+
+
 class ActionPartners(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -64,21 +83,53 @@ class ActionPartners(BaseModel):
     )
 
 
-class Kind(StrEnum):
-    need = 'need'
-    mood = 'mood'
-    will_to_live = 'will_to_live'
-    trait = 'trait'
-
-
-class Gives(BaseModel):
+class Effect(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    receive_stages: list[common_schema.VocabId] = Field(
+    kind: Kind = Field(
         ...,
-        description='Life stages (vocabulary life_stage) that can be handed a thing.',
-        max_length=8,
+        description="trait (D1086, B2728): a trait of the inhabitant, at most its start range's max - used by event_effects (success strengthens).",
+    )
+    id: str = Field(
+        ...,
+        description='Need, mood or trait id; ignored for will_to_live.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    delta: float = Field(..., ge=-1.0, le=1.0)
+    listener_share: float | None = Field(
+        None,
+        description='Share of the delta the other participant of an action aimed at an inhabitant (the listener) gets as well, 0..1 (TL #20190); omitted = 0, only the actor.',
+        ge=0.0,
+        le=1.0,
+    )
+    listener_only: bool | None = Field(
+        None,
+        description='A1390 PR4 (B9 R9): the whole delta reaches only the other participant (the listener), not the actor - e.g. care feeds the baby, not the one who feeds it; listener_share is then not used. Omitted = false.',
+    )
+
+
+class EventEffect(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    event: str = Field(
+        ...,
+        description='Event kind (event vocabulary).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    detail_ends_with: str | None = Field(
+        None,
+        description="Only events whose language-neutral detail ends with this text (e.g. '/experienced' for knowledge_gained, whose detail is property/source). Omitted = every event of the kind.",
+        max_length=64,
+        min_length=1,
+    )
+    effects: list[Effect] = Field(
+        ...,
+        description="Effects on the event's inhabitant; listener_share has no meaning here and is refused at load.",
+        max_length=16,
         min_length=1,
     )
 
@@ -171,57 +222,6 @@ class ActionTiming(BaseModel):
     partners: ActionPartners | None = Field(
         None,
         description='Only for actions on an object that use further things together with it (combine, B2687): how the core offers them. Omitted = the action uses its target alone.',
-    )
-
-
-class Effect(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    kind: Kind = Field(
-        ...,
-        description="trait (D1086, B2728): a trait of the inhabitant, at most its start range's max - used by event_effects (success strengthens).",
-    )
-    id: str = Field(
-        ...,
-        description='Need, mood or trait id; ignored for will_to_live.',
-        max_length=64,
-        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
-    )
-    delta: float = Field(..., ge=-1.0, le=1.0)
-    listener_share: float | None = Field(
-        None,
-        description='Share of the delta the other participant of an action aimed at an inhabitant (the listener) gets as well, 0..1 (TL #20190); omitted = 0, only the actor.',
-        ge=0.0,
-        le=1.0,
-    )
-    listener_only: bool | None = Field(
-        None,
-        description='A1390 PR4 (B9 R9): the whole delta reaches only the other participant (the listener), not the actor - e.g. care feeds the baby, not the one who feeds it; listener_share is then not used. Omitted = false.',
-    )
-
-
-class EventEffect(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    event: str = Field(
-        ...,
-        description='Event kind (event vocabulary).',
-        max_length=64,
-        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
-    )
-    detail_ends_with: str | None = Field(
-        None,
-        description="Only events whose language-neutral detail ends with this text (e.g. '/experienced' for knowledge_gained, whose detail is property/source). Omitted = every event of the kind.",
-        max_length=64,
-        min_length=1,
-    )
-    effects: list[Effect] = Field(
-        ...,
-        description="Effects on the event's inhabitant; listener_share has no meaning here and is refused at load.",
-        max_length=16,
-        min_length=1,
     )
 
 
