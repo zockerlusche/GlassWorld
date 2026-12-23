@@ -269,6 +269,24 @@ public sealed class CombineOfferTests
     }
 
     [Fact]
+    public void InAFreeMomentAPieceThatRestsLeavesTheNextPieceOfItsKindAsSubject()
+    {
+        // GWTL #56409: the nearest piece of a kind rests after repeats without effect - the next piece of that kind is the subject,
+        // the kind is not shut out (as before A3272, when the loop went on to the next thing).
+        var (host, _) = World();
+        var restingFlint = host.Objects.Spawn("flint", new Position(1, 0));
+        var otherFlint = host.Objects.Spawn("flint", new Position(4, 0));
+        host.Objects.Spawn("pyrite", new Position(4.5, 0));
+        var asker = host.Inhabitants.Get(Actor);
+        asker.Resting.Add(new RestingAction(Combine, restingFlint.Id, restingFlint.Position, host.World.Tick + 1000));
+
+        var pairs = host.Decisions.PairsFor(Combine, asker, null, 1, host.World.Tick);
+        Assert.DoesNotContain(pairs, p => p.Subject == restingFlint.Id);
+        Assert.Contains(pairs, p => p.Subject == otherFlint.Id || p.Partner == otherFlint.Id);
+        Assert.Contains(pairs, p => TriedInVain.KindsOf([TypeOf(host, p.Subject), TypeOf(host, p.Partner)]) == "flint+pyrite");
+    }
+
+    [Fact]
     public void ATryCarriedOutInVainIsRememberedACancelledOneIsNot()
     {
         var (host, _) = World();

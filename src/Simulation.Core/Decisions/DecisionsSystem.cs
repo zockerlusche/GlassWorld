@@ -2298,11 +2298,12 @@ public sealed partial class DecisionsSystem : IWorldSystem
         }
         else
         {
-            // Things come nearest to the asker first: the first piece of a kind is its nearest.
+            // Things come nearest to the asker first: the first piece of a kind that does not rest is its subject - a piece that
+            // rests after repeats without effect never shuts out its kind (GWTL #56409).
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var thing in things)
             {
-                if (Knows(thing.TypeId) && seen.Add(thing.TypeId) && !Rests(asker, action, thing.Id, tick))
+                if (Knows(thing.TypeId) && !Rests(asker, action, thing.Id, tick) && seen.Add(thing.TypeId))
                 {
                     subjects.Add(thing);
                 }
