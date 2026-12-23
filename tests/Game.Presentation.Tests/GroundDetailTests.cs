@@ -233,16 +233,17 @@ public sealed class GroundDetailTests
     }
 
     [Fact]
-    public void SmallPlantsDrawNoOutlineAndLeavesAndPebblesGoUnderAClosedSnowCover()
+    public void LeavesAndPebblesDrawNoOutlineAndGoUnderAClosedSnowCover()
     {
-        // GWTL #56304: the grass view's small plants carry no ink outline (each would be drawn twice); fallen leaves and pebbles
-        // sink under a closed cover (snowfall), not under the thin winter cover without it.
+        // GWTL #56304/#56307: the new small pieces (fallen leaves, pebbles) carry no ink outline (each would be drawn twice), the
+        // plants main already had keep theirs; leaves and pebbles sink under a closed cover (snowfall), not under the thin winter cover.
         var data = Read<LookObjects>("look", "objects.json");
         var palette = Read<LookPalette>("look", "palette.json").Colors.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
         var looks = new ObjectLooks(data, palette);
-        var grass = Read<LookNature>("look", "nature.json").Grass.Types;
-        Assert.All(grass, t => Assert.False(looks.For(t).OutlinedFrom(0), t));
-        Assert.True(looks.For("decor_shrub").OutlinedFrom(0));
+        Assert.False(looks.For("decor_leaves").OutlinedFrom(0));
+        Assert.False(looks.For("decor_pebbles").OutlinedFrom(0));
+        Assert.True(looks.For("decor_grass").OutlinedFrom(0));
+        Assert.True(looks.For("decor_flower").OutlinedFrom(500));
         var winter = Read<LookPalette>("look", "palette.json").Seasons.Single(s => s.Season == "winter").SnowCover;
         string[] sinking = ["decor_leaves", "decor_pebbles"];
         foreach (var type in sinking)
