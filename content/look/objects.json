@@ -1220,7 +1220,7 @@
       ],
       "shape": "stone",
       "colors": [
-        "rock"
+        "rock_dark"
       ],
       "size_m": 0.28,
       "size_jitter": 0.35,
