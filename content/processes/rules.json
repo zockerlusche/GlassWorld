@@ -1110,6 +1110,109 @@
         "produces": null,
         "consumes": []
       }
+    },
+    {
+      "id": "cut_fibres_to_strips",
+      "process": "cut",
+      "inputs": [
+        {
+          "properties_all": [
+            "fibrous",
+            "portable"
+          ],
+          "properties_none": [
+            "braidable"
+          ]
+        }
+      ],
+      "tool": {
+        "properties_all": [
+          "hard",
+          "sharp"
+        ],
+        "properties_none": []
+      },
+      "heat_min": null,
+      "duration_ticks": 30,
+      "tech_level": "shaping",
+      "result": {
+        "add_properties": [
+          "braidable"
+        ],
+        "remove_properties": [],
+        "produces": null,
+        "consumes": []
+      }
+    },
+    {
+      "id": "bind_fibres_into_bundle",
+      "process": "bind",
+      "inputs": [
+        {
+          "properties_all": [
+            "fibrous",
+            "portable"
+          ],
+          "properties_none": [
+            "building_material",
+            "long_lasting"
+          ]
+        },
+        {
+          "properties_all": [
+            "fibrous",
+            "long_lasting"
+          ],
+          "properties_none": []
+        }
+      ],
+      "tool": null,
+      "heat_min": null,
+      "duration_ticks": 40,
+      "tech_level": "shaping",
+      "result": {
+        "add_properties": [
+          "building_material"
+        ],
+        "remove_properties": [],
+        "produces": null,
+        "consumes": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "soak_fibres_in_water",
+      "process": "soak",
+      "inputs": [
+        {
+          "properties_all": [
+            "fibrous",
+            "portable"
+          ],
+          "properties_none": [
+            "braidable"
+          ]
+        },
+        {
+          "properties_all": [
+            "water"
+          ],
+          "properties_none": []
+        }
+      ],
+      "tool": null,
+      "heat_min": null,
+      "duration_ticks": 240,
+      "tech_level": "gathering",
+      "result": {
+        "add_properties": [
+          "braidable"
+        ],
+        "remove_properties": [],
+        "produces": null,
+        "consumes": []
+      }
     }
   ]
 }

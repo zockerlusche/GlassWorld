@@ -152,6 +152,23 @@ public sealed class ProcessTests
         }
     }
 
+    [Theory]
+    [InlineData("cut_fibres_to_strips")]
+    [InlineData("bind_fibres_into_bundle")]
+    [InlineData("soak_fibres_in_water")]
+    public void CuttingBindingAndSoakingHaveRulesOfTheData(string id)
+    {
+        // A3253 (GWTL #55287 (7), D4746): bind, cut and soak had no rule - a plan step with them could only be counted as
+        // 'no rule'. Each now has one, and things with what it asks become what it makes, by the same combining as all.
+        var rules = JsonNode.Parse(File.ReadAllText(Path.Combine(ContentDirectory, "processes", "rules.json")))!["rules"]!.AsArray();
+        var rule = rules.Single(r => r!["id"]!.GetValue<string>() == id)!;
+        var ran = RunRuleOnce(ContentDirectory, rule, combination: false);
+        Assert.NotNull(ran);
+        Assert.Equal(id, ran.Value.Made);
+        var added = rule["result"]!["add_properties"]!.AsArray().Select(a => a!.GetValue<string>());
+        Assert.All(added, a => Assert.Contains(a, ran.Value.Truth));
+    }
+
     [Fact]
     public void AHungryCookWhoKnowsOnlyThatItsFoodIsCookedTriesItAndLearnsItIsEdible()
     {
