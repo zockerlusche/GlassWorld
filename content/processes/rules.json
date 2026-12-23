@@ -512,7 +512,9 @@
             "burnable",
             "building_material"
           ],
-          "properties_none": []
+          "properties_none": [
+            "fibrous"
+          ]
         }
       ],
       "tool": null,
@@ -1001,7 +1003,8 @@
             "portable"
           ],
           "properties_none": [
-            "hard"
+            "hard",
+            "fibrous"
           ]
         }
       ],
@@ -1105,39 +1108,6 @@
       "result": {
         "add_properties": [
           "hot"
-        ],
-        "remove_properties": [],
-        "produces": null,
-        "consumes": []
-      }
-    },
-    {
-      "id": "cut_fibres_to_strips",
-      "process": "cut",
-      "inputs": [
-        {
-          "properties_all": [
-            "fibrous",
-            "portable"
-          ],
-          "properties_none": [
-            "braidable"
-          ]
-        }
-      ],
-      "tool": {
-        "properties_all": [
-          "hard",
-          "sharp"
-        ],
-        "properties_none": []
-      },
-      "heat_min": null,
-      "duration_ticks": 30,
-      "tech_level": "shaping",
-      "result": {
-        "add_properties": [
-          "braidable"
         ],
         "remove_properties": [],
         "produces": null,

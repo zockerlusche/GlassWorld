@@ -153,13 +153,13 @@ public sealed class ProcessTests
     }
 
     [Theory]
-    [InlineData("cut_fibres_to_strips")]
     [InlineData("bind_fibres_into_bundle")]
     [InlineData("soak_fibres_in_water")]
-    public void CuttingBindingAndSoakingHaveRulesOfTheData(string id)
+    public void BindingAndSoakingHaveRulesOfTheData(string id)
     {
-        // A3253 (GWTL #55287 (7), D4746): bind, cut and soak had no rule - a plan step with them could only be counted as
+        // A3253 (GWTL #55287 (7), #55660, D4746): bind and soak had no rule - a plan step with them could only be counted as
         // 'no rule'. Each now has one, and things with what it asks become what it makes, by the same combining as all.
+        // Cutting stays with the process judge: cutting dry grass does not make it braidable.
         var rules = JsonNode.Parse(File.ReadAllText(Path.Combine(ContentDirectory, "processes", "rules.json")))!["rules"]!.AsArray();
         var rule = rules.Single(r => r!["id"]!.GetValue<string>() == id)!;
         var ran = RunRuleOnce(ContentDirectory, rule, combination: false);
@@ -167,6 +167,28 @@ public sealed class ProcessTests
         Assert.Equal(id, ran.Value.Made);
         var added = rule["result"]!["add_properties"]!.AsArray().Select(a => a!.GetValue<string>());
         Assert.All(added, a => Assert.Contains(a, ran.Value.Truth));
+    }
+
+    private static readonly string[] WoodFireProcesses = ["fire", "char"];
+
+    [Fact]
+    public void ABundleOfBoundGrassOverTheFireBecomesNeitherHardNorCharcoal()
+    {
+        // GWTL #55660: a bound grass bundle is burnable, portable and building material like wood - but the fire rules for
+        // wood (fire_harden_wood, char_wood) mean wood, not fibres. It burns to ash like grass.
+        var objects = Content.Value.Objects;
+        var rules = Content.Value.Processes!;
+        var bundle = objects.TrueProperties("dry_grass").Append("building_material").ToFrozenSet(StringComparer.Ordinal);
+        foreach (var process in WoodFireProcesses)
+        {
+            var made = rules.StepResult(process, [bundle], ProcessRuleSet.AnyTech)?.Made;
+            Assert.False(made?.Contains("hard") == true, process);
+            Assert.False(made?.Contains("smoulders") == true, process);
+        }
+
+        Assert.Contains("alkaline", rules.StepResult("fire", [bundle], ProcessRuleSet.AnyTech)!.Value.Made);
+        Assert.Contains("hard", rules.StepResult("fire", [objects.TrueProperties("dry_wood")], ProcessRuleSet.AnyTech)!.Value.Made);
+        Assert.Contains("smoulders", rules.StepResult("char", [objects.TrueProperties("dry_wood")], ProcessRuleSet.AnyTech)!.Value.Made);
     }
 
     [Fact]
