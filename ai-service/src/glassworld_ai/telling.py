@@ -45,7 +45,10 @@ from typing import Any, cast
 
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.words import plain_id
-from glassworld_contracts.models.conversation_request_schema import ConversationRequest
+from glassworld_contracts.models.conversation_request_schema import (
+    ConversationRequest,
+    Speaker,
+)
 
 NO_DIFFERENCE = "kein Unterschied im Prompt, Messung ohne Aussage"
 # The words and the earlier names live in review-night v2; the question and inventor tools read
@@ -291,6 +294,8 @@ class Claim:
     sentence: str
     asked: bool = False
     unchecked: bool = False
+    # GWTL #55542 (2): the request's beliefs about the thing may be cut off (a full list)
+    cut: bool = False
 
     @property
     def unbound(self) -> bool:
@@ -299,7 +304,7 @@ class Claim:
     @property
     def checked(self) -> bool:
         """What the service does not let through and the counter counts as told."""
-        return not self.asked and not self.unchecked and not self.unbound
+        return not self.asked and not self.unchecked and not self.unbound and not self.cut
 
 
 def believes(beliefs: Mapping[str, Collection[str]], prop: str, things: Sequence[str]) -> bool:
@@ -318,6 +323,7 @@ def claims(
     beliefs: Mapping[str, Collection[str]],
     *,
     stated: str = "",
+    earlier: Sequence[str] = (),
     things: Mapping[str, Sequence[str]] | None = None,
     pointed: str | None = None,
     doing: Sequence[str] = (),
@@ -327,11 +333,19 @@ def claims(
     things' names masked first - that is no belief (`beliefs`: kind -> properties) and that the
     player did not state (`stated`: his sentences without questions and guesses). `things`: kind
     -> its names (with endings), to tell what a sentence is about - the player's sentence counts as
-    the one before the first; `doing`: the kinds it does or is about to do
-    something at, the last fallback (GWTL #55542). `without_thing` phrases are masked only when
-    no thing is named, named before or pointed at ('Der Stein? Es ist heiß.' stays a claim)."""
+    the one before the first (only the last one: an earlier topic binds nothing); `earlier`: the
+    player's earlier lines of the conversation - what he stated there counts as heard too, his
+    questions and guesses not, the inhabitant's own lines never (GWTL #55590). `doing`: the kinds
+    it does or is about to do something at, the last fallback (GWTL #55542). `without_thing`
+    phrases are masked only when no thing is named, named before or pointed at ('Der Stein? Es
+    ist heiß.' stays a claim)."""
     guess = rules.guess.get(locale, ())
-    heard = " ".join(x for x in _SENTENCE.split(stated) if x.strip() and not asks(x, guess))
+    heard = " ".join(
+        x
+        for said in (*earlier, stated)
+        for x in _SENTENCE.split(said)
+        if x.strip() and not asks(x, guess)
+    )
     masks = _form_pattern(rules.not_claims.get(locale, ()))
     lone = _form_pattern(rules.without_thing.get(locale, ()))
     names = [
@@ -413,6 +427,36 @@ def request_things(
     }
 
 
+def knowledge_cap() -> int | None:
+    """The most beliefs a conversation request carries (the contract's maxItems, 24)."""
+    for item in Speaker.model_fields["knowledge"].metadata:
+        if (cap := getattr(item, "max_length", None)) is not None:
+            return int(cap)
+    return None
+
+
+def complete_kinds(request: ConversationRequest, cap: int | None = None) -> set[str] | None:
+    """GWTL #55542 (2): the kinds whose beliefs the request surely carries all of - None when the
+    list is not full (then it carries every belief that can be checked). The core
+    (ConversationSystem.Known, InhabitantStates.Of) lists first every belief about each kind in
+    sight, kind after kind, then the newest about other kinds, and cuts at the cap. So in a full
+    list only a kind of `sees` whose block another kind follows is complete; the last block may
+    be cut, a kind in sight without beliefs may not have had its turn, other kinds are the newest
+    only. (What a thing is not by its look is left out by the core - one sees it, it is never
+    checked.)"""
+    entries = request.speaker.knowledge or []
+    cap = knowledge_cap() if cap is None else cap
+    if cap is None or len(entries) < cap:
+        return None
+    sees = {plain_id(k) for k in request.speaker.sees or []}
+    order = [e.subject.id for e in entries]
+    return {
+        kind
+        for i, kind in enumerate(order)
+        if kind in sees and any(other != kind for other in order[i + 1 :])
+    }
+
+
 def request_claims(
     text: str,
     request: ConversationRequest,
@@ -420,19 +464,53 @@ def request_claims(
     rules: ClaimRules,
     texts: TextCatalog,
 ) -> list[Claim]:
-    """claims() of a reply to this request - the service's check and the counter call this."""
+    """claims() of a reply to this request - the service's check and the counter call this. A
+    claim about a kind whose beliefs a full list may have cut is `cut` (not checked)."""
     pointed = plain_id(request.pointed_at) if request.pointed_at is not None else None
-    return claims(
+    complete = complete_kinds(request)
+    found = claims(
         text,
         plain_id(request.display_locale),
         words,
         rules,
         request_beliefs(request),
         stated=request.player_text,
+        earlier=[
+            line.text.text
+            for line in request.recent_lines or []
+            if plain_id(line.author) == "player"
+        ],
         things=request_things(request, texts),
         pointed=pointed,
         doing=doing_targets(request),
     )
+    if complete is None:
+        return found
+    return [replace(c, cut=c.thing is not None and c.thing not in complete) for c in found]
+
+
+@dataclass(frozen=True)
+class ClaimCheck:
+    """What the service's check of a reply needs (A3258 part 2): the property words (what one
+    sees left out), the claim rules and the names."""
+
+    words: dict[str, tuple[str, ...]]
+    rules: ClaimRules
+    texts: TextCatalog
+
+    @classmethod
+    def load(cls, content_dir: Path, property_ids: Iterable[str], texts: TextCatalog) -> ClaimCheck:
+        looking = json.loads((content_dir / "knowledge" / "settings.json").read_text("utf-8"))
+        seen = cast(list[str], looking["looking"]["visible_properties"])
+        return cls(property_words(property_ids, texts, seen), ClaimRules.load(content_dir), texts)
+
+    def told(self, text: str, request: ConversationRequest) -> list[Claim]:
+        """The claims of `text` the service does not let through."""
+        return [
+            c
+            for c in request_claims(text, request, self.words, self.rules, self.texts)
+            if c.checked
+        ]
 
 
 def doing_targets(request: ConversationRequest) -> list[str]:
