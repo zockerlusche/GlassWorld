@@ -3418,8 +3418,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     public bool Fits(string action, string typeId) => _actions.Applying(action, typeId).Count > 0;
 
     /// <summary>
-    /// A3265: the properties of which the action's rule asks one (requires_any, in the data's order: the first is what is
-    /// learned missing); null when the action has no such rule.
+    /// A3265: the properties of which the action's rule asks one (requires_any, in the data's order); null when the action
+    /// has no such rule.
     /// </summary>
     public IReadOnlyList<string>? AskedBy(string action) =>
         _actions.Rules(action).FirstOrDefault(r => r.RequiresAny is { Count: > 0 })?.RequiresAny?.ToList();
@@ -3429,10 +3429,11 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         Experience(world.Tick, inhabitant, action, typeId, _actions.Rules(action).Select(r => r.RequiresProperty).OfType<string>().Distinct(StringComparer.Ordinal));
         if (AskedBy(action) is { Count: > 0 } any)
         {
-            // A3265 (GWTL #55649): what made it possible, if it worked (the listed properties the thing has); if it took
-            // nothing, the first listed as missing ('not portable') - never that a thing one built with is no material.
+            // A3265 (GWTL #55649/#55659): if it worked, only what made it possible (the listed properties the thing has -
+            // building with grass never teaches 'no building material'); if it took nothing, all of them as missing, which
+            // is then the truth (a spring: neither portable nor building material).
             var has = any.Where(p => _objects.Catalog.HasProperty(typeId, p)).ToList();
-            Experience(world.Tick, inhabitant, action, typeId, has.Count > 0 ? has : [any[0]]);
+            Experience(world.Tick, inhabitant, action, typeId, has.Count > 0 ? has : any);
         }
     }
 

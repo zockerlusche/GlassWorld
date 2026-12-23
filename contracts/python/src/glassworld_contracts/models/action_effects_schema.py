@@ -239,7 +239,7 @@ class EffectRule(BaseModel):
     )
     requires_any: list[common_schema.VocabId] | None = Field(
         None,
-        description='A3265: the target must have at least one of these true properties (e.g. portable or building_material: what one can carry off or build with); omitted = none. A try where it has none teaches the first as missing; a try that works teaches those of them it has.',
+        description='A3265: the target must have at least one of these true properties (e.g. portable or building_material: what one can carry off or build with); omitted = none. A try where it has none teaches all of them as missing; a try that works teaches only those of them it has.',
         max_length=4,
         min_length=2,
     )

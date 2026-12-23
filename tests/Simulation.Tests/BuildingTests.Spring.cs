@@ -62,23 +62,26 @@ public sealed partial class BuildingTests
         var planned = Assert.Single(events, e => e.Kind == InventionSystem.BuildPlanned).Tick;
         Assert.True(tried.Tick - planned < (Content.Value.Inventions.Build.Settings.HelpAfterHours ?? 1) * host.World.Calendar.Settings.TicksPerHour);
 
-        // By trying it learned that it cannot carry the spring off - not that it is no building material - and so no longer
-        // thinks of it as a material.
+        // By trying it learned that the spring is neither portable nor building material (only then does the step take
+        // nothing), and so no longer thinks of it as a material.
         var builder = host.Inhabitants.Get("inh-000001");
         var asks = host.Inhabitants.AskedBy(Content.Value.Inventions.Build.Settings.StepAction)!;
         Assert.Equal(StepAsks, asks);
         Assert.True(builder.Beliefs.TryGet("spring_water", "portable", out var portable) && !portable.Value);
-        Assert.False(builder.Beliefs.TryGet("spring_water", "building_material", out _));
+        Assert.True(builder.Beliefs.TryGet("spring_water", "building_material", out var material) && !material.Value);
         Assert.True(InventionSystem.BelievedNeverBuilt(builder, "spring_water", asks));
 
         // The flint it did build with: it learned what made that possible (it can carry it), never 'no building material'.
         Assert.True(builder.Beliefs.TryGet(NearbyTypes[0], "portable", out var carried) && carried.Value);
         Assert.False(builder.Beliefs.TryGet(NearbyTypes[0], "building_material", out _), "building with it never teaches it is no material");
         Assert.False(InventionSystem.BelievedNeverBuilt(builder, "dry_grass", asks), "what it holds no belief about stays a material");
-        builder.Beliefs.Set("dry_grass", "portable", false, 0.9, KnowledgeSources.Heard, null, host.World.Tick);
-        Assert.True(InventionSystem.BelievedNeverBuilt(builder, "dry_grass", asks));
-        builder.Beliefs.Set("dry_grass", "building_material", true, 0.9, KnowledgeSources.Heard, null, host.World.Tick);
-        Assert.False(InventionSystem.BelievedNeverBuilt(builder, "dry_grass", asks), "believed building material stays a material");
+        // A felled trunk it once wanted to pick up (believed not portable) stays: what it does not know never leaves it out.
+        builder.Beliefs.Set("felled_trunk", "portable", false, 0.9, KnowledgeSources.Experienced, null, host.World.Tick);
+        Assert.False(InventionSystem.BelievedNeverBuilt(builder, "felled_trunk", asks), "unknown building material never leaves it out");
+        builder.Beliefs.Set("felled_trunk", "building_material", true, 0.9, KnowledgeSources.Heard, null, host.World.Tick);
+        Assert.False(InventionSystem.BelievedNeverBuilt(builder, "felled_trunk", asks));
+        builder.Beliefs.Set("felled_trunk", "building_material", false, 0.9, KnowledgeSources.Heard, null, host.World.Tick);
+        Assert.True(InventionSystem.BelievedNeverBuilt(builder, "felled_trunk", asks), "only all believed missing leaves it out");
 
         // One rule: a step with what is portable and building material (wood) does what one with grass does - not twice.
         var stepAction = Content.Value.Inventions.Build.Settings.StepAction;
