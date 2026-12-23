@@ -157,11 +157,43 @@ public sealed class GroundDetailTests
         var forest = island.Map.BiomeIds.ToList().IndexOf("forest");
         var basis = look.BiomeColors[forest];
         Assert.True(basis.Tint.Sum > 0, "the forest floor changes with the season");
-        for (var x = 0; x < 200; x++)
+
+        // GWTL #55388: where a patch lies, every seasonal share is blended exactly like the colour - the floor's share gives way
+        // to the patch colour's own shares by the patch weight (foliage_dark and ground have none, so the floor turns less there).
+        var patches = look.Patches[forest];
+        var leaning = 0;
+        for (var x = 0; x < 400; x++)
         {
-            var shown = look.Patched(basis, forest, x * 0.7, 3.1);
-            Assert.InRange(shown.Tint.Sum, 0f, 1.0001f);
+            var (gx, gz) = (x * 0.7, 3.1 + (x * 0.37));
+            var shown = look.Patched(basis, forest, gx, gz);
+            var expected = new float[8];
+            for (var slot = 0; slot < 8; slot++)
+            {
+                expected[slot] = basis.Tint[slot];
+            }
+
+            foreach (var patch in patches)
+            {
+                var w = patch.Weight(gx, gz) * look.PatchShare;
+                for (var slot = 0; slot < 8; slot++)
+                {
+                    expected[slot] = (expected[slot] * (1 - w)) + (patch.Color.Tint[slot] * w);
+                }
+            }
+
+            for (var slot = 0; slot < 8; slot++)
+            {
+                Assert.True(Math.Abs(shown.Tint[slot] - expected[slot]) < 1e-5f, $"({gx:0.0}, {gz:0.0}) slot {slot}: share {shown.Tint[slot]:0.0000}, blended {expected[slot]:0.0000}");
+            }
+
+            if (Math.Abs(shown.Tint.Sum - basis.Tint.Sum) > 0.01f)
+            {
+                leaning++;
+                Assert.NotEqual(basis with { Tint = default }, shown with { Tint = default });
+            }
         }
+
+        Assert.True(leaning >= 20, $"only {leaning} of 400 points lie in a patch whose seasonal share differs from the floor's");
     }
 
     [Theory]
