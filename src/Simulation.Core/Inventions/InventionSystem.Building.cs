@@ -658,7 +658,7 @@ public sealed partial class InventionSystem
         if (!task.NeedsHelp && Build.Settings.HelpAfterHours is { } help && waited >= (long)(help * ticksPerHour))
         {
             task = task with { NeedsHelp = true };
-            var properties = missing.SelectMany(m => _types.Contains(m) ? _types.TrueProperties(m) : []).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
+            var properties = MissingProperties(_inhabitants.Get(task.InhabitantId), missing);
             var elsewhere = _objects.All.Any(o => missing.Contains(o.TypeId) && MayBeMaterial(o));
             _inhabitants.Report(new WorldEvent(NeedsHelpEvent, world.Tick, task.InhabitantId, null, task.TypeId)
             {
@@ -688,8 +688,15 @@ public sealed partial class InventionSystem
         return standsFor;
     }
 
-    /// <summary>The properties the missing plan materials truly have (what the step lacks; sorted).</summary>
-    private List<string> MissingProperties(IEnumerable<string> missing) =>
+    /// <summary>
+    /// The properties the builder BELIEVES the missing plan materials have (what it thinks the step lacks; sorted) - what it
+    /// looks for, asks for and names (D4694 Nr. 10): the world's truth stays with the world.
+    /// </summary>
+    private static List<string> MissingProperties(Inhabitant builder, IEnumerable<string> missing) =>
+        [.. missing.SelectMany(m => builder.Beliefs.About(m).Where(b => b.Belief.Value).Select(b => b.PropertyId)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
+    /// <summary>The properties the missing plan materials truly have: what a thing taken instead must have to do (sorted).</summary>
+    private List<string> TrulyMissingProperties(IEnumerable<string> missing) =>
         [.. missing.SelectMany(m => _types.Contains(m) ? _types.TrueProperties(m) : []).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
     /// <summary>
@@ -702,7 +709,7 @@ public sealed partial class InventionSystem
         var escalation = Build.Settings.Escalation!;
         var options = new List<(string Action, string? TargetId)>();
         var inhabitant = _inhabitants.Get(task.InhabitantId);
-        var needed = MissingProperties(missing);
+        var needed = MissingProperties(inhabitant, missing);
         if (needed.Count > 0)
         {
             var radius = _inhabitants.Sight.Metres(_perceptionRadiusM);
@@ -796,9 +803,10 @@ public sealed partial class InventionSystem
         // Taking a thing instead: the world judges by the TRUE properties (the builder only believed them), and the
         // builder learns them by trying either way.
         var missing = StepMaterials(ParsePlan(task), task.StepsDone + 1).Except(task.Gathered, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
-        var needed = MissingProperties(missing);
-        _inhabitants.Experience(e.Tick, _inhabitants.Get(task.InhabitantId), e.Action!, thing.TypeId, needed);
-        if (needed.Count == 0 || !needed.All(p => _types.HasProperty(thing.TypeId, p)))
+        var builder = _inhabitants.Get(task.InhabitantId);
+        var truly = TrulyMissingProperties(missing);
+        _inhabitants.Experience(e.Tick, builder, e.Action!, thing.TypeId, MissingProperties(builder, missing).Union(truly, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList());
+        if (truly.Count == 0 || !truly.All(p => _types.HasProperty(thing.TypeId, p)))
         {
             _inhabitants.Report(new WorldEvent(SubstituteFailed, e.Tick, task.InhabitantId, e.Action, task.TypeId) { Detail = thing.TypeId });
             return;
@@ -948,7 +956,7 @@ public sealed partial class InventionSystem
         var builder = _inhabitants.Get(task.InhabitantId);
         var missing = StepMaterials(ParsePlan(task), task.StepsDone + 1).Except(task.Gathered, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
         var standsFor = StandsFor(task, missing);
-        _inhabitants.Report(new WorldEvent(AskedForHelp, e.Tick, builder.Id, e.Action, helper.Id) { Detail = string.Join(',', MissingProperties(missing)) });
+        _inhabitants.Report(new WorldEvent(AskedForHelp, e.Tick, builder.Id, e.Action, helper.Id) { Detail = string.Join(',', MissingProperties(builder, missing)) });
         var max = _inhabitants.Knowledge?.Looking?.PlaceMemoryMax ?? 0;
         if (max > 0)
         {
@@ -978,7 +986,7 @@ public sealed partial class InventionSystem
         return new StuckBuilding
         {
             Name = Parse(record).Name,
-            MissingProperties = MissingProperties(missing),
+            MissingProperties = MissingProperties(_inhabitants.Get(inhabitantId), missing),
             Escalation = Math.Clamp(task.Escalations, 1, escalation.Max),
             MaxEscalations = escalation.Max,
         };

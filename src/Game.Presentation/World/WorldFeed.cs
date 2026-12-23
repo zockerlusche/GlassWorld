@@ -142,6 +142,16 @@ public sealed record MailRow(string Id, string? InhabitantId, int Number, string
     public IReadOnlyList<string> PropertyKeys => AboutBuilding && Detail is { Length: > 0 } detail
         ? [.. detail.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(p => "vocab.property." + p)]
         : [];
+
+    /// <summary>
+    /// The text key to show (A3208, GWTL #55052): a builder's knock names what the builder believes the missing material
+    /// has; when it believes nothing about it, the list would be empty, so the text says it is not sure
+    /// (<see cref="UnsureSuffix"/>). Every other message shows <see cref="TextKey"/>.
+    /// </summary>
+    public string ShownTextKey => AboutBuilding && PropertyKeys.Count == 0 ? TextKey + UnsureSuffix : TextKey;
+
+    /// <summary>Suffix of a builder's knock text for a builder that believes nothing about what it misses (A3208).</summary>
+    public const string UnsureSuffix = "_unsure";
 }
 
 /// <summary>An open call for help as the screen shows it.</summary>

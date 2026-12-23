@@ -377,7 +377,7 @@ public sealed class ProcessTests
     }
 
     [Fact]
-    public void NothingHappensIsWorldTruthTooAndAnAnswerThatDoesNotFitIsRefused()
+    public void AnAnswerThatDoesNotFitIsRefusedAndTheSameTryAsksAgain()
     {
         var port = new ScriptedJobPort();
         var (host, _, _) = World(port);
@@ -388,15 +388,47 @@ public sealed class ProcessTests
         var job = Assert.Single(port.Submitted);
         var id = Assert.Single(host.Processes!.Pending).Id;
 
-        // A candidate the core did not offer: refused, kept as 'nothing happens', never asked again.
+        // A candidate the core did not offer: refused, and no world rule - not even 'nothing happens' (D4694 Nr. 11).
         port.Answer(job, Feasible(job, id, "melt", Props(host, grass), Props(host, flint), add: "building_material"));
         host.World.Run(2);
-        Assert.False(Assert.Single(host.Processes.Rules).Feasible);
+        Assert.Empty(host.Processes.Rules);
         Assert.Contains(host.Inventions.Log.Entries, e => e.Kind == DecisionLogKind.JobResult && e.Note!.Contains("not_a_candidate", StringComparison.Ordinal));
-        RunCombine(host, grass, flint);
-        Assert.Single(port.Submitted);
         Assert.True(host.Objects.TryGet(grass.Id, out var same));
         Assert.Equal("dry_grass", same.TypeId);
+
+        // Not at once (GWTL #54675): an answer that keeps not fitting must not ask at every try. The wait is saved and
+        // in the hash, so a loaded world keeps it.
+        RunCombine(host, grass, flint);
+        Assert.Single(port.Submitted);
+        Assert.Equal(id, Assert.Single(host.Processes.Capture().Refused!).Id);
+        var path = Path.Combine(Path.GetTempPath(), "gw-refused-" + Guid.NewGuid().ToString("N") + ".sqlite");
+        try
+        {
+            SaveGameStore.Save(path, StateCodec.Capture(host));
+            var loaded = StateCodec.Restore(Factory(new ReplayJobPort(host.Inventions.Log)), SaveGameStore.Load(path));
+            Assert.Equal(id, Assert.Single(loaded.Processes!.Capture().Refused!).Id);
+            Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        // After the data's hours the same try asks again; a 'nothing happens' then is world truth and is kept.
+        var hours = Content.Value.Processes!.RefusedAskAgainHours!.Value;
+        host.World.Run((long)Math.Ceiling(hours * host.World.Calendar.Settings.TicksPerHour));
+        // (The world goes on meanwhile and may try things of its own: only this try's job counts.)
+        RunCombine(host, grass, flint);
+        Assert.Null(host.Processes.Capture().Refused);
+        var asked = Assert.Single(host.Processes.Pending, p => p.Id == id);
+        var again = Assert.Single(port.Submitted, j => j.RequestId == asked.RequestId);
+        Assert.NotEqual(job.RequestId, again.RequestId);
+        port.Answer(again, NotFeasible(again));
+        host.World.Run(2);
+        Assert.False(Assert.Single(host.Processes.Rules, r => r.Id == id).Feasible);
+        var sent = port.Submitted.Count;
+        RunCombine(host, grass, flint);
+        Assert.Equal(sent, port.Submitted.Count);
     }
 
     [Fact]
@@ -657,6 +689,17 @@ public sealed class ProcessTests
         var loaded = JobsAfterLoad.Reload(host, ContentDirectory, again, new MockDecisionPort());
         JobsAfterLoad.SentOnceAsBefore(port, again, job.RequestId);
         Assert.Equal(job.RequestId, Assert.Single(loaded.Processes!.Pending).RequestId);
+    }
+
+    /// <summary>A judge's 'nothing happens' in the contract's form, built from the valid example.</summary>
+    private static JobStatus NotFeasible(GenerationJob job)
+    {
+        var node = JsonNode.Parse(File.ReadAllText(Path.Combine(TestData.Root, "contracts", "examples", "valid", "job-status.process-feasible.json")))!;
+        node["job_id"] = job.RequestId;
+        node["tick"] = job.Tick;
+        node["result"]!["process"]!["feasible"] = false;
+        node["result"]!["process"]!["rule"] = null;
+        return ContractSerializer.Deserialize<JobStatus>(node.ToJsonString());
     }
 
     private static (SimulationHost Host, List<WorldEvent> Events, IJobPort? Port) World(IJobPort? port, bool silent = false)

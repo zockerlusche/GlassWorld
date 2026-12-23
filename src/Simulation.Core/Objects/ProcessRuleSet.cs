@@ -37,6 +37,9 @@ public sealed class ProcessRuleSet
     /// <summary>A2403: how what a process made hot cools down (data cooling); null = nothing cools.</summary>
     public Cooling? Cooling { get; private init; }
 
+    /// <summary>A3208 (D4694 Nr. 11): game hours before a try whose answer was refused asks again; null = at the next try.</summary>
+    public double? RefusedAskAgainHours { get; private init; }
+
     private ProcessRuleSet(IReadOnlyList<ProcessRule> rules, IReadOnlyList<string> techLevels, string worldTechLevel, IReadOnlyList<string> heatLevels)
     {
         HeatLevels = heatLevels;
@@ -172,6 +175,7 @@ public sealed class ProcessRuleSet
         {
             HeatRaise = [.. data.HeatRaise ?? []],
             Cooling = data.Cooling,
+            RefusedAskAgainHours = data.RefusedAskAgainHours,
             _processes = [.. processes.Order(StringComparer.Ordinal)],
             _physics = data.Physics,
         };

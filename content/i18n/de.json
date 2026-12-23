@@ -2500,11 +2500,19 @@
     },
     {
       "key": "msg.mail.build_missing",
-      "text": "{name} klopft an die Scheibe: kommt beim Bauen von {thing} nicht weiter und sucht etwas – {properties}. So etwas liegt nirgends auf der Insel – vielleicht kannst du es schenken."
+      "text": "{name} klopft an die Scheibe: kommt beim Bauen von {thing} nicht weiter und sucht etwas, das so sein soll: {properties}. Das passende Material liegt nirgends auf der Insel – vielleicht kannst du es schenken."
+    },
+    {
+      "key": "msg.mail.build_missing_unsure",
+      "text": "{name} klopft an die Scheibe: kommt beim Bauen von {thing} nicht weiter und weiß selbst nicht genau, wie das Fehlende sein muss. Das passende Material liegt nirgends auf der Insel – vielleicht kannst du es schenken."
     },
     {
       "key": "msg.mail.build_stuck",
-      "text": "{name} klopft an die Scheibe: kommt beim Bauen von {thing} nicht weiter und sucht etwas – {properties}. So etwas gibt es auf der Insel; mit etwas Suchen findet es sich."
+      "text": "{name} klopft an die Scheibe: kommt beim Bauen von {thing} nicht weiter und sucht etwas, das so sein soll: {properties}. Das passende Material gibt es auf der Insel; mit etwas Suchen findet es sich."
+    },
+    {
+      "key": "msg.mail.build_stuck_unsure",
+      "text": "{name} klopft an die Scheibe: kommt beim Bauen von {thing} nicht weiter und weiß selbst nicht genau, wie das Fehlende sein muss. Das passende Material gibt es auf der Insel; mit etwas Suchen findet es sich."
     },
     {
       "key": "msg.mail.knock",

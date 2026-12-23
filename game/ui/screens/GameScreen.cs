@@ -2087,7 +2087,7 @@ public partial class GameScreen : CanvasLayer
         }
     }
 
-    private string MailText(MailRow message) => TextFill.Fill(Tr(message.TextKey), new Dictionary<string, string>
+    private string MailText(MailRow message) => TextFill.Fill(Tr(message.ShownTextKey), new Dictionary<string, string>
     {
         ["number"] = Number(message.Number),
         ["name"] = message.InhabitantId is { } sender ? NameOfId(sender) : string.Empty,
