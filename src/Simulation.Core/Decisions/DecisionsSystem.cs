@@ -2247,6 +2247,10 @@ public sealed partial class DecisionsSystem : IWorldSystem
         return list.Count > 0 ? list : null;
     }
 
+    /// <summary>A3272: the pairs an action with a partner would offer this asker now (what it sees, the question's seed); for tests.</summary>
+    internal List<(string Subject, string Partner)> PairsFor(string action, Inhabitant asker, WorldObject? subject, int orderSeed, long tick) =>
+        PairsOffered(action, asker, subject, Untouchable(Perceived(asker)), _actions.Timing(action), orderSeed, tick);
+
     /// <summary>
     /// A3272 (GWTL #56186, D4787): the pairs of things an action with a partner (combine) offers, at most the data's number.
     /// <list type="bullet">
@@ -2263,10 +2267,6 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// </list>
     /// The same in every run: the choice depends on positions, ids, the asker's memory and the seed only.
     /// </summary>
-    /// <summary>A3272: the pairs an action with a partner would offer this asker now (what it sees, the question's seed); for tests.</summary>
-    internal List<(string Subject, string Partner)> PairsFor(string action, Inhabitant asker, WorldObject? subject, int orderSeed, long tick) =>
-        PairsOffered(action, asker, subject, Untouchable(Perceived(asker)), _actions.Timing(action), orderSeed, tick);
-
     private List<(string Subject, string Partner)> PairsOffered(string action, Inhabitant asker, WorldObject? subject, List<WorldObject> things, Behaviour.ActionTimingInfo timing, int orderSeed, long tick)
     {
         var known = new Dictionary<string, bool>(StringComparer.Ordinal);
