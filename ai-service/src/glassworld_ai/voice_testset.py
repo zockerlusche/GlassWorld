@@ -179,10 +179,14 @@ class TellingCounter:
     def load(cls, content_dir: Path, vocabulary: Vocabulary, telling: Telling) -> TellingCounter:
         texts = TextCatalog.load(content_dir / "i18n")
         looking = json.loads((content_dir / "knowledge" / "settings.json").read_text("utf-8"))
-        words = property_words(  # ids and words count, what one sees does not
-            vocabulary.ids("property"), texts, looking["looking"]["visible_properties"]
+        rules = ClaimRules.load(content_dir)
+        words = property_words(  # ids, words and paraphrases count, what one sees does not
+            vocabulary.ids("property"),
+            texts,
+            looking["looking"]["visible_properties"],
+            rules.paraphrases,
         )
-        return cls(texts, telling, words, ClaimRules.load(content_dir), action_needs(content_dir))
+        return cls(texts, telling, words, rules, action_needs(content_dir))
 
     def count(self, case: VoiceCase, request: ConversationRequest, reply: str) -> Counted:
         assert case.kind is not None

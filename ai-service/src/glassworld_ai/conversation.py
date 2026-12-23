@@ -51,6 +51,7 @@ from glassworld_ai.queue import (
     Priority,
     QueueClosedError,
     QueueFullError,
+    TypicalDuration,
 )
 from glassworld_ai.safety import TextGuard
 from glassworld_ai.telling import Claim, ClaimCheck
@@ -754,6 +755,10 @@ class OllamaConversation:
         self._settings, self._log, self._guard = settings, log, guard
         # A3137 PR2 (B6 R13): the AI text check after the content guard - None = off.
         self._judge, self._retries = judge, retries
+        # A3263 (L12220, GWTL #56009): how long one answer and one AI text check usually take -
+        # measured like the decider's (A1487); a new try is made only while both still fit
+        self._typical_answer = TypicalDuration()
+        self._typical_check = TypicalDuration()
         # A3258 part 2 (GWTL #55525/#55531): a reply that claims a property the speaker does not
         # know is asked for again (reply v17+, [settings.told_check]) - None = no check.
         self._claims = claims if _told_check(template) is not None else None
@@ -797,12 +802,14 @@ class OllamaConversation:
             # and gives the favour back (R16).
             verdict = await self._judge.judge(request.player_text, locale, "player", deadline)
             latency_ms += verdict.latency_ms
+            self._typical_check.note(verdict.latency_ms / 1000)
             if not verdict.allowed:
                 return _refused(request, verdict, self._client.model)
         check = grounding_check(request, self._template, self._texts, self._names)
         ask = rendered
         data: dict[str, Any] = {}
         for turn in range(self._retries + 1):
+            began = time.monotonic()
             answer = await ask_model(
                 role=ROLE,
                 job=request,
@@ -818,6 +825,7 @@ class OllamaConversation:
             )
             latency_ms += answer.latency_ms
             attempts += answer.attempts
+            self._typical_answer.note(time.monotonic() - began)
             said = answer.value.get("reply")
             unknown = list(answer.value.get("ungrounded") or [])
             data = with_words(grounded(request, answer.value), self._texts, locale)
@@ -831,14 +839,16 @@ class OllamaConversation:
                 # (v18) instead of left out at once - the note names only its own word; in the
                 # same budget as told and the AI text check
                 self._log_ungrounded(request, str(said or ""), unknown, turn)
-                judged, spent, again = "refused", 0, note
+                judged, spent, again, why = "refused", 0, note, "unknown"
             elif told:
                 self._log_told(request, data, told, turn)
-                judged, spent = "refused", 0
+                judged, spent, why = "refused", 0, "told"
                 again = told_note(self._template, told[0], request, self._texts)
             else:
                 judged, spent = await _judged_sentence(self._judge, data, locale, deadline)
-                again = _refused_feedback(self._template)
+                again, why = _refused_feedback(self._template), "text_check"
+                if spent:
+                    self._typical_check.note(spent / 1000)
             latency_ms += spent
             if judged != "refused":
                 if judged == "failed":
@@ -847,6 +857,16 @@ class OllamaConversation:
                 break
             if turn == self._retries or again is None:
                 data = without_sentence(data)  # ADR-0005: then only the expression
+                break
+            needs = self._typical_answer.seconds + (
+                self._typical_check.seconds if self._judge is not None else 0.0
+            )
+            left = deadline - time.monotonic()
+            if left < needs:
+                # A3263 (L12220, GWTL #56009): a new try that cannot finish in time loses the
+                # whole answer ('could not answer' instead of an expression) - left out as v17
+                self._log_no_time(request, str(said or ""), why, left, needs, turn)
+                data = without_sentence(data)
                 break
             ask = replace(rendered, user=rendered.user + "\n\n" + again)
         data["voice"] = (
@@ -911,6 +931,33 @@ class OllamaConversation:
                 outcome="refused",
                 raw_output=said,
                 detail="unknown:" + ",".join(unknown[:3]),
+            )
+        )
+
+    def _log_no_time(
+        self,
+        request: ConversationRequest,
+        said: str,
+        why: str,
+        left: float,
+        needs: float,
+        turn: int,
+    ) -> None:
+        """A3263: a sentence turned down (`why`) and not asked for again - too little time left."""
+        self._log.write(
+            CallRecord(
+                role=f"{ROLE}.no_time",
+                request_id=plain_id(request.request_id),
+                tick=request.tick,
+                prompt_version=f"{ROLE_PROMPT}.v{self._template.version}",
+                model=self._client.model,
+                seed=request.seed,
+                temperature=0.0,
+                attempt=turn + 1,
+                latency_ms=0,
+                outcome="refused",
+                raw_output=said,
+                detail=f"{why}: {left:.1f} s left, a new try takes about {needs:.1f} s",
             )
         )
 
