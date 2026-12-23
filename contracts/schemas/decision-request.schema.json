@@ -45,6 +45,14 @@
     "inhabitant": {
       "$ref": "common.schema.json#/$defs/InhabitantState"
     },
+    "departed": {
+      "description": "A3251 (GWTL #56240/#56244): others this inhabitant was close to - not family (that is in inhabitant.family), a bond above the grief threshold - whose death it knows of; the closest first, at most the data's grief.departed_max. Only that they died, never how. Optional; absent = none.",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/KnownDeparted"
+      }
+    },
     "environment": {
       "$ref": "#/$defs/EnvironmentState"
     },
@@ -546,6 +554,29 @@
         "direction": { "description": "An id of the vocabulary 'direction': where the place lies, seen from here.", "$ref": "common.schema.json#/$defs/VocabId" },
         "distance_m": { "description": "Distance to the place's middle, rounded (the body data's round_to_m).", "type": "number", "minimum": 0, "maximum": 100000 },
         "hours_ago": { "description": "Whole game hours since it felt that way there.", "type": "integer", "minimum": 0, "maximum": 1000000 }
+      }
+    },
+    "KnownDeparted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/EntityId"
+        },
+        "called": {
+          "description": "How THIS inhabitant called the one who died - as for one in sight or remembered (A3223): a proper name it knew, else a feature label, else absent. Never a name it did not know (B2462). Optional.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CalledAs"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
       }
     },
     "RememberedInhabitant": {

@@ -1267,6 +1267,7 @@
           "$ref": "#/$defs/VocabId"
         },
         "deceased": {
+          "description": "A3251: as this inhabitant knows it - true only once it saw the death, the body or the grave (or tended them); never how.",
           "type": "boolean"
         }
       }

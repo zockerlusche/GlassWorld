@@ -413,7 +413,10 @@ class FamilyTie(BaseModel):
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
-    deceased: bool
+    deceased: bool = Field(
+        ...,
+        description='A3251: as this inhabitant knows it - true only once it saw the death, the body or the grave (or tended them); never how.',
+    )
 
 
 class SettlementContext(BaseModel):

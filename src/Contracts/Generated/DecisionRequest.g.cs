@@ -438,6 +438,22 @@ namespace GlassWorld.Contracts
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class KnownDeparted
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("id")]
+        public string Id { get; set; } = default!;
+
+        /// <summary>
+        /// How THIS inhabitant called the one who died - as for one in sight or remembered (A3223): a proper name it knew, else a feature label, else absent. Never a name it did not know (B2462). Optional.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("called")]
+        public CalledAs? Called { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class RememberedInhabitant
     {
 
@@ -585,6 +601,13 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("inhabitant")]
         public InhabitantState Inhabitant { get; set; } = new InhabitantState();
+
+        /// <summary>
+        /// A3251 (GWTL #56240/#56244): others this inhabitant was close to - not family (that is in inhabitant.family), a bond above the grief threshold - whose death it knows of; the closest first, at most the data's grief.departed_max. Only that they died, never how. Optional; absent = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("departed")]
+        public System.Collections.Generic.ICollection<KnownDeparted>? Departed { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("environment")]
         public EnvironmentState Environment { get; set; } = new EnvironmentState();

@@ -18,9 +18,12 @@ public sealed class FixtureCommandTests : IDisposable
     // A3265: a building step teaches portable/building material by what the thing has, the materials follow belief - new
     // hash (CI of #896 after merging main with #894).
     // A3206: every build task keeps why the inventor made it (occasion) in the saved builds - new hash (L12224, head a96332d5).
+    // A3251: who knows of the grandmother's death is saved (and hashed), and grief begins only for one awake who sees it -
+    // the family asleep at her death learns of it when it wakes, so its grief begins later: a new hash, also a changed
+    // world (L12303, head ca2d5be1).
     // A3231 PR 1: places to sleep - the routine's walk when it is time to set off, the choice WHERE whenever sleep wins, the
     // grandmother's bed kept each minute in the evening - new hash (set last, from the CI after merging main).
-    private const string Golden = "99931bb18cdc7fe0df393c3fc4befa0f9da613efde73aef63a55ccb3532a690b";
+    private const string Golden = "89168e0cd3ece30ea0b62999abd1eb503f297b06073346e343eb5671cd3264b9";
 
     private static readonly string Content = ContentFolder.Find();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "gw-fixture-" + Guid.NewGuid().ToString("N"));

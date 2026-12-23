@@ -205,5 +205,11 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("ends_below")]
         public double EndsBelow { get; set; } = default!;
 
+        /// <summary>
+        /// A3251 (GWTL #56244): the most known dead who were no family, but close (a bond of at least ends_below), a decision request names - the closest first. Omitted = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("departed_max")]
+        public int? DepartedMax { get; set; } = default!;
+
     }
 }

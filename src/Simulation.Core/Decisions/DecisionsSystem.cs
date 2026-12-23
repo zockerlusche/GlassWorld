@@ -874,13 +874,42 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>A2405: an inhabitant's callings and life record (set by the host); null = nothing counted.</summary>
     public Func<string, (IReadOnlyList<string> Callings, IReadOnlyList<Inhabitants.LifeDay> Life)>? LifeOf { get; set; }
 
+    /// <summary>
+    /// A1391 PR2 (B9 R4) / A3251 (GWTL #56240): the family the request names - a relative has died only as far as the asker
+    /// knows; else still a living tie. A partner who died stays its partner until it knows (the world ended the partnership
+    /// at the death). Null while it has none.
+    /// </summary>
+    internal List<FamilyTie>? FamilyFor(string inhabitantId)
+    {
+        var family = (FamilyOf?.Invoke(inhabitantId) ?? [])
+            .Select(t => t.Deceased && KnowsDeath?.Invoke(inhabitantId, t.Other) == false
+                ? new FamilyTie { Other = t.Other, Relation = t.Relation, Deceased = false }
+                : t)
+            .ToList();
+        var partners = family.Count(t => t.Relation == Family.FamilyTreeView.Partner);
+        foreach (var lost in PartnersLost?.Invoke(inhabitantId) ?? [])
+        {
+            if (!family.Exists(t => t.Other == lost))
+            {
+                family.Insert(partners++, new FamilyTie
+                {
+                    Other = lost,
+                    Relation = Family.FamilyTreeView.Partner,
+                    Deceased = KnowsDeath?.Invoke(inhabitantId, lost) != false,
+                });
+            }
+        }
+
+        return family.Count > 0 ? family : null;
+    }
+
     private InhabitantState WithLife(InhabitantState state, string inhabitantId)
     {
         // A1391 PR2 (B9 R4, R10): its family as it knows it (parents, children, siblings, partners) - for a child its
         // people to turn to; absent while it has none.
-        if (FamilyOf?.Invoke(inhabitantId) is { Count: > 0 } family)
+        if (FamilyFor(inhabitantId) is { } family)
         {
-            state.Family = [.. family];
+            state.Family = family;
         }
 
         // A1393 PR4 (B9 R21): the settlement it lives in; its sayings come with the culture entries (A3103) - absent while none.
@@ -2084,6 +2113,38 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>A3223 PR A2: the record of a dead inhabitant (LifeEndSystem), or null; set by the host. Null: nobody dies.</summary>
     public Func<string, SavedDeath?>? DeathOf { get; set; }
 
+    /// <summary>
+    /// A3251 (GWTL #56240, D4791): whether one knows that another died (LifeEndSystem.KnowsDeath); set by the host. Only what
+    /// the request tells: a relative "has died" and the remembered ones. The world's rules keep the truth - also, openly, the
+    /// two that touch what one would believe: missing and searching for a child out of sight, and a new partnership (else one
+    /// would search for a dead child forever, long after its body faded). Null: every death counts as known (as before).
+    /// </summary>
+    public Func<string, string, bool>? KnowsDeath { get; set; }
+
+    /// <summary>A3251: the dead whose partner one was (LifeEndSystem.PartnersLost); set by the host. Null: none.</summary>
+    public Func<string, IEnumerable<string>>? PartnersLost { get; set; }
+
+    /// <summary>A3251 (GWTL #56244): the known dead one was close to beyond its family (LifeEndSystem.Departed); set by the host. Null: none.</summary>
+    public Func<Inhabitant, IReadOnlySet<string>, IReadOnlyList<string>>? DepartedOf { get; set; }
+
+    /// <summary>
+    /// A3251 (GWTL #56240/#56244): the known dead the asker was close to who are not its family - each as it called them
+    /// (the rule for the remembered ones, never an id). Null while none.
+    /// </summary>
+    internal List<KnownDeparted>? DepartedFor(Inhabitant inhabitant, IEnumerable<FamilyTie>? family)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        var ties = new HashSet<string>((family ?? []).Select(t => t.Other), StringComparer.Ordinal);
+        var list = (DepartedOf?.Invoke(inhabitant, ties) ?? [])
+            .Select(id => new KnownDeparted
+            {
+                Id = id,
+                Called = DeathOf?.Invoke(id) is { } dead ? CalledOf(inhabitant, dead.Id, dead.Name, dead.Sex) : null,
+            })
+            .ToList();
+        return list.Count > 0 ? list : null;
+    }
+
     private static IEnumerable<string> PartnersNear(WorldObject target, List<WorldObject> things, Behaviour.ActionTimingInfo timing, Inhabitant? knower = null) =>
         things.Where(o => o.Id != target.Id && (knower is null || knower.Beliefs.About(o.TypeId).Any()))
             .Select(o => (o.Id, Distance: Distance(target.Position, o.Position)))
@@ -2099,6 +2160,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
     private DecisionRequest BuildRequest(World world, Inhabitant inhabitant, string requestId, List<(string OptionId, string Action, string? TargetId)> options, List<Inhabitant> others, List<WorldObject> things, IReadOnlyDictionary<string, IReadOnlyList<string>>? partners = null)
     {
         var seed = world.Random.Get("decisions/seed").NextInt(0, int.MaxValue);
+        var state = WithLife(WithFelt(InhabitantStates.Of(inhabitant, Knowledge, things.Select(o => o.TypeId), others.Select(i => i.Id), _inhabitants.LabelOf, _inhabitants.TypeLabelOf, _inhabitants.NeedLabelOf, _inhabitants.UnsureOf), inhabitant.Id), inhabitant.Id);
         return new DecisionRequest
         {
             ContractVersion = ContractInfo.Version,
@@ -2107,7 +2169,8 @@ public sealed partial class DecisionsSystem : IWorldSystem
             Seed = seed,
             DeadlineMs = Budget?.DeadlineMs(_settings.DeadlineMs) ?? _settings.DeadlineMs,
             DisplayLocale = Enum.Parse<Locale>(_displayLocale, ignoreCase: true),
-            Inhabitant = WithLife(WithFelt(InhabitantStates.Of(inhabitant, Knowledge, things.Select(o => o.TypeId), others.Select(i => i.Id), _inhabitants.LabelOf, _inhabitants.TypeLabelOf, _inhabitants.NeedLabelOf, _inhabitants.UnsureOf), inhabitant.Id), inhabitant.Id),
+            Inhabitant = state,
+            Departed = DepartedFor(inhabitant, state.Family), // A3251: close ones who died, as far as it knows
             Environment = new EnvironmentState
             {
                 TimeOfDay = world.Now.Phase.ToString().ToLowerInvariant(),
@@ -2360,6 +2423,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
         var ticksPerHour = Math.Max(1, world.Calendar.Settings.TicksPerHour);
         var list = inhabitant.LastSeen
             .Where(s => !inSight.Any(i => i.Id == s.Key))
+            .Where(s => KnowsDeath?.Invoke(inhabitant.Id, s.Key) != true || _inhabitants.TryGet(s.Key, out _)) // A3251: a known death is said in the family, not as 'seen there'
             .OrderBy(s => s.Key, StringComparer.Ordinal)
             .Take(32)
             .Select(s => new RememberedInhabitant

@@ -1080,6 +1080,9 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("relation")]
         public string Relation { get; set; } = default!;
 
+        /// <summary>
+        /// A3251: as this inhabitant knows it - true only once it saw the death, the body or the grave (or tended them); never how.
+        /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("deceased")]
         public bool Deceased { get; set; } = default!;
 

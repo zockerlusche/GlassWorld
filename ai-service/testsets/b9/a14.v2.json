@@ -1,7 +1,7 @@
 {
   "id": "a14",
   "version": 2,
-  "purpose": "B9 A14: life, family, death, names, culture; >= 95 % valid (schema and content) v2 (A3235, GWTL #56146): the situations of v1 with kinds the game has - apple_tree -> apple, red_berry_bush -> red_berry; v1 named kinds that occur nowhere in content/ and stays unchanged for comparability.",
+  "purpose": "B9 A14: life, family, death, names, culture; >= 95 % valid (schema and content) v2 (A3235, GWTL #56146): the situations of v1 with kinds the game has - apple_tree -> apple, red_berry_bush -> red_berry; v1 named kinds that occur nowhere in content/ and stays unchanged for comparability. B9 acceptance set since A3235 (GWTL #56214); v1 stays only for comparisons.",
   "cases": [
     {
       "id": "court_someone_liked",

@@ -494,7 +494,10 @@ def general_words(settings: dict[str, Any], locale: str, texts: TextCatalog | No
     with grounding.abstract_words also the shared directions and abstract words. A3139: with
     grounding.soil_words also the names of the ground's soils (vocab.soil: Sand, Ton, Fels) -
     every inhabitant walks on them."""
-    own = settings_words(settings, "general_words", locale)
+    # A3235 (v31/v32): colours are general words - a separate list so it is seen as such
+    own = settings_words(settings, "general_words", locale) + settings_words(
+        settings, "colour_words", locale
+    )
     raw: object = settings.get("grounding", {})
     table = cast(dict[str, Any], raw) if isinstance(raw, dict) else {}
     if table.get("general_words_shared") is not True:
