@@ -15,6 +15,8 @@ public sealed class FixtureCommandTests : IDisposable
     // A3223 PR A2: the fixture's death now hashes its sex (SavedDeath.Sex); the world is the same - without the two hash
     // lines the fixture gives the old 3e478d97cd1a0859... exactly (counter-check L11973, GWTL #55268).
     // A3220 PR 1: a baby takes no knowledge from words (learns_from_words) - new hash (L12123, head bd3c142e with #892).
+    // A3265: a building step teaches portable/building material by what the thing has, the materials follow belief - new
+    // hash (CI of #896 after merging main with #894).
     private const string Golden = "1e9d5e33dd81ae772964f2d1a8f6d54d189ab4aa72695c91db45d16ddfa98d78";
 
     private static readonly string Content = ContentFolder.Find();
