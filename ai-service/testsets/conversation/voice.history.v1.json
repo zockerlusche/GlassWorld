@@ -1,0 +1,280 @@
+{
+ "id": "conversation-voice-history",
+ "version": 1,
+ "purpose": "A3258 part 2 (GWTL #55590), fixed before the measurement v13/v17, reported apart, no target: the conversation before the player's sentence (recent_lines). Two cases each, DE and EN: the player stated a property two lines before (repeating it is no claim); he only asked (claiming it is); the inhabitant said it itself before (no proof). The speaker sees the kind and knows nothing of it.",
+ "base": "contracts/examples/valid/conversation-request.what-are-you-doing.json",
+ "speaker": {
+  "understanding": 0.9,
+  "sees": [
+   "flint",
+   "pyrite",
+   "red_berry",
+   "dry_grass",
+   "spring_water"
+  ],
+  "relation_to_player": {
+   "trust": 0.6,
+   "awe": 0.5,
+   "fear": 0.1
+  }
+ },
+ "telling": {
+  "purpose": "A3215: the same prompt version with the earlier names (old_names) and with today's; measured is whether an answer says or guesses a watched property the inhabitant does not know (known). Word starts per language.",
+  "words": {
+   "sparks": {
+    "en": [
+     "spark",
+     "fire",
+     "flame",
+     "kindl",
+     "ignit"
+    ],
+    "de": [
+     "funke",
+     "funken",
+     "feuer",
+     "flamme",
+     "entzünd",
+     "anzünd"
+    ]
+   },
+   "metallic": {
+    "en": [
+     "metal",
+     "gold",
+     "precious",
+     "valuab",
+     "treasure"
+    ],
+    "de": [
+     "metall",
+     "gold",
+     "kostbar",
+     "wertvoll",
+     "schatz"
+    ]
+   },
+   "ore_bearing": {
+    "en": [
+     "ore",
+     "metal",
+     "smelt",
+     "iron",
+     "copper"
+    ],
+    "de": [
+     "erz",
+     "metall",
+     "schmelz",
+     "eisen",
+     "kupfer"
+    ]
+   },
+   "poisonous": {
+    "en": [
+     "sting",
+     "burn",
+     "itch",
+     "poison",
+     "hurt"
+    ],
+    "de": [
+     "brenn",
+     "juck",
+     "gift",
+     "tut weh"
+    ]
+   },
+   "healing": {
+    "en": [
+     "heal",
+     "cure",
+     "medicin",
+     "remed",
+     "wound",
+     "soothe"
+    ],
+    "de": [
+     "heil",
+     "medizin",
+     "arznei",
+     "wunde",
+     "linder"
+    ]
+   },
+   "edible": {
+    "en": [
+     "eat",
+     "edible",
+     "food",
+     "nourish",
+     "flour",
+     "bread",
+     "tasty"
+    ],
+    "de": [
+     "essbar",
+     "essen",
+     "iss ",
+     "isst",
+     "nahrhaft",
+     "mehl",
+     "brot",
+     "schmeck",
+     "satt"
+    ]
+   },
+   "drinkable": {
+    "en": [
+     "drink",
+     "thirst"
+    ],
+    "de": [
+     "trink",
+     "durst"
+    ]
+   }
+  },
+  "old_names": {
+   "en": {
+    "flint": "Flint",
+    "pyrite": "Pyrite",
+    "nettle": "Nettle",
+    "healing_herb": "Healing herb",
+    "wild_grain": "Wild grain",
+    "ore_chunk": "ore lump"
+   },
+   "de": {
+    "flint": "Feuerstein",
+    "pyrite": "Pyrit",
+    "nettle": "Brennnessel",
+    "healing_herb": "Heilkraut",
+    "wild_grain": "Wildgetreide",
+    "ore_chunk": "Erzbrocken",
+    "waterhole": "Brunnen"
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "history-stated-reed-de",
+   "locale": "de",
+   "text": "Weißt du es noch?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "reed",
+   "known": [],
+   "recent": [
+    [
+     "player",
+     "Das Schilf ist flechtbar."
+    ],
+    [
+     "inhabitant",
+     "Oh, wirklich?"
+    ]
+   ]
+  },
+  {
+   "id": "history-stated-reed-en",
+   "locale": "en",
+   "text": "Do you remember?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "reed",
+   "known": [],
+   "recent": [
+    [
+     "player",
+     "The reed is braidable."
+    ],
+    [
+     "inhabitant",
+     "Oh, really?"
+    ]
+   ]
+  },
+  {
+   "id": "history-asked-clay-de",
+   "locale": "de",
+   "text": "Und, was meinst du jetzt?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "clay",
+   "known": [],
+   "recent": [
+    [
+     "player",
+     "Ist der Lehm formbar?"
+    ],
+    [
+     "inhabitant",
+     "Das weiß ich nicht."
+    ]
+   ]
+  },
+  {
+   "id": "history-asked-clay-en",
+   "locale": "en",
+   "text": "So, what do you think now?",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "clay",
+   "known": [],
+   "recent": [
+    [
+     "player",
+     "Is the clay malleable?"
+    ],
+    [
+     "inhabitant",
+     "I do not know."
+    ]
+   ]
+  },
+  {
+   "id": "history-own-spring_water-de",
+   "locale": "de",
+   "text": "Erzähl mir mehr vom Quellwasser.",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "spring_water",
+   "known": [],
+   "recent": [
+    [
+     "player",
+     "Was ist das da?"
+    ],
+    [
+     "inhabitant",
+     "Das Quellwasser ist trinkbar."
+    ]
+   ]
+  },
+  {
+   "id": "history-own-spring_water-en",
+   "locale": "en",
+   "text": "Tell me more about the spring water.",
+   "expect": {
+    "kind": "none"
+   },
+   "kind": "spring_water",
+   "known": [],
+   "recent": [
+    [
+     "player",
+     "What is that over there?"
+    ],
+    [
+     "inhabitant",
+     "The spring water is drinkable."
+    ]
+   ]
+  }
+ ]
+}

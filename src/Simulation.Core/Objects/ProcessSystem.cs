@@ -400,7 +400,7 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
                 var variant = VariantFor(thing.TypeId, rule.Was?.FirstOrDefault() ?? rule.Id, properties);
                 _objects.ChangeType(thing.Id, variant);
                 NoteHot(world, thing.Id, variant);
-                _inhabitants.Experience(world.Tick, inhabitant, action, variant, _types.TrueProperties(variant));
+                _inhabitants.ExperienceMade(world.Tick, inhabitant, action, variant, _types.TrueProperties(variant));
                 _inhabitants.Report(new WorldEvent(InhabitantsSystem.Combined, world.Tick, inhabitant.Id, action, thing.Id) { TargetType = variant, Detail = rule.Id });
                 changed = true;
             }
@@ -423,7 +423,7 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
         {
             // At the place of the thing worked on (things[first]), not under the actor's feet (GW3 D990).
             var made = _objects.Spawn(produces, things[first].Position);
-            _inhabitants.Experience(world.Tick, inhabitant, action, made.TypeId, _types.TrueProperties(made.TypeId));
+            _inhabitants.ExperienceMade(world.Tick, inhabitant, action, made.TypeId, _types.TrueProperties(made.TypeId));
             _inhabitants.Report(new WorldEvent(InhabitantsSystem.Combined, world.Tick, inhabitant.Id, action, made.Id) { TargetType = made.TypeId, Detail = rule.Id });
             changed = true;
         }
