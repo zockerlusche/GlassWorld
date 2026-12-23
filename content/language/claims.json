@@ -1,6 +1,6 @@
 {
   "contract_version": "0.2",
-  "description": "A3258 (GWTL #55525/#55531): the property check of the inhabitant's reply to the player and the told counter of the voice test sets read this file (one place). guess moved here from the test data told_rules.v1 (fixed before L12035, GWTL #55428/#55445: 'glaube' is no guess). not_claims: 'Ich heiße' was counted as hot in L12035 (GWTL #55520); 'Fest' as firm in the talk logs (D4764). GWTL #55542: a sentence about no thing (none named, none before, none pointed at, no target of what it does) is unbound and not checked; sentences about oneself and the weather are no claim ('mir ist heiß', 'halte dich fest'); without_thing ('es ist heiß') only when the sentence, the one before and the player point at no thing - 'Der Stein? Es ist heiß.' stays a claim.",
+  "description": "A3258 (GWTL #55525/#55531): the property check of the inhabitant's reply to the player and the told counter of the voice test sets read this file (one place). guess moved here from the test data told_rules.v1 (fixed before L12035, GWTL #55428/#55445: 'glaube' is no guess). not_claims: 'Ich heiße' was counted as hot in L12035 (GWTL #55520); 'Fest' as firm in the talk logs (D4764). GWTL #55542: a sentence about no thing (none named, none before, none pointed at, no target of what it does) is unbound and not checked; sentences about oneself and the weather are no claim ('mir ist heiß', 'halte dich fest'); without_thing ('es ist heiß') only when the sentence, the one before and the player point at no thing - 'Der Stein? Es ist heiß.' stays a claim. A3263 (L12220/L12226, GWTL #56009/#56015): paraphrases - words that already claim a property without the vocabulary word ('kann man formen', 'makes fire'), per property and language; the third person or impersonal only, so that a wish, an intent or the inhabitant's own action ('Ich mache Feuer') is none.",
   "guess": {
     "de": [
       "vielleicht",
@@ -86,5 +86,435 @@
   },
   "unchecked": [
     "soft"
-  ]
+  ],
+  "paraphrases": {
+    "alkaline": {
+      "de": [
+        "wie Lauge",
+        "ist ätzend"
+      ],
+      "en": [
+        "like lye",
+        "is caustic"
+      ]
+    },
+    "braidable": {
+      "de": [
+        "kann man flechten",
+        "lässt sich flechten",
+        "geflochten werden kann",
+        "gut zum Flechten"
+      ],
+      "en": [
+        "can be braided",
+        "can be woven",
+        "good for weaving"
+      ]
+    },
+    "building_material": {
+      "de": [
+        "gut zum Bauen",
+        "kann man bauen",
+        "zum Hausbau"
+      ],
+      "en": [
+        "good for building",
+        "build with it",
+        "can build with"
+      ]
+    },
+    "burnable": {
+      "de": [
+        "brennt gut",
+        "brennt leicht",
+        "fängt Feuer",
+        "lässt sich anzünden"
+      ],
+      "en": [
+        "burns well",
+        "burns easily",
+        "catches fire"
+      ]
+    },
+    "carries": {
+      "de": [
+        "trägt mich auf dem Wasser",
+        "trägt auf dem Wasser"
+      ],
+      "en": [
+        "carries me on the water",
+        "keeps me afloat"
+      ]
+    },
+    "cooked": {
+      "de": [
+        "ist gar",
+        "gar gekocht"
+      ],
+      "en": [
+        "is done cooking",
+        "fully cooked"
+      ]
+    },
+    "cooling": {
+      "de": [
+        "kühlt die Haut",
+        "macht kühl",
+        "kühlt ab"
+      ],
+      "en": [
+        "cools you down",
+        "cools the skin",
+        "keeps you cool"
+      ]
+    },
+    "digs": {
+      "de": [
+        "gräbt gut",
+        "gut zum Graben"
+      ],
+      "en": [
+        "digs well",
+        "good for digging"
+      ]
+    },
+    "draws_air": {
+      "de": [
+        "zieht Luft",
+        "lässt Luft durch"
+      ],
+      "en": [
+        "draws air",
+        "lets air through"
+      ]
+    },
+    "drinkable": {
+      "de": [
+        "kann man trinken",
+        "löscht den Durst",
+        "gut zum Trinken",
+        "durstlöschend"
+      ],
+      "en": [
+        "safe to drink",
+        "good to drink",
+        "quenches thirst",
+        "can be drunk"
+      ]
+    },
+    "dug": {
+      "de": [
+        "ausgehoben",
+        "ausgegraben"
+      ],
+      "en": [
+        "dug out",
+        "was dug"
+      ]
+    },
+    "edible": {
+      "de": [
+        "kann man essen",
+        "gut zum Essen",
+        "macht satt"
+      ],
+      "en": [
+        "safe to eat",
+        "good to eat",
+        "can be eaten",
+        "fills the belly"
+      ]
+    },
+    "encloses_fire": {
+      "de": [
+        "hält das Feuer",
+        "umschließt das Feuer"
+      ],
+      "en": [
+        "holds the fire",
+        "keeps the fire in"
+      ]
+    },
+    "fatty": {
+      "de": [
+        "voller Fett",
+        "ölig"
+      ],
+      "en": [
+        "full of fat",
+        "greasy",
+        "oily"
+      ]
+    },
+    "fine_grained": {
+      "de": [
+        "fein wie Staub",
+        "sehr feine Körner"
+      ],
+      "en": [
+        "fine as dust",
+        "very fine grains"
+      ]
+    },
+    "firm": {
+      "de": [
+        "ist stabil",
+        "hält fest zusammen"
+      ],
+      "en": [
+        "is sturdy",
+        "holds firm"
+      ]
+    },
+    "floats": {
+      "de": [
+        "treibt auf dem Wasser",
+        "geht nicht unter"
+      ],
+      "en": [
+        "stays on top of the water",
+        "does not sink"
+      ]
+    },
+    "hardens_in_fire": {
+      "de": [
+        "wird im Feuer hart",
+        "brennt man hart"
+      ],
+      "en": [
+        "gets hard in the fire",
+        "hardens in the fire",
+        "bakes hard"
+      ]
+    },
+    "healing": {
+      "de": [
+        "hilft gegen Schmerzen",
+        "macht gesund",
+        "heilt Wunden"
+      ],
+      "en": [
+        "helps against pain",
+        "makes you well",
+        "heals wounds"
+      ]
+    },
+    "hot": {
+      "de": [
+        "glühend",
+        "brennt auf der Haut"
+      ],
+      "en": [
+        "burns the skin",
+        "scalding"
+      ]
+    },
+    "insulating": {
+      "de": [
+        "hält warm",
+        "hält die Wärme"
+      ],
+      "en": [
+        "keeps you warm",
+        "keeps the warmth in"
+      ]
+    },
+    "long_lasting": {
+      "de": [
+        "hält lange",
+        "verdirbt nicht",
+        "bleibt lange gut"
+      ],
+      "en": [
+        "keeps for a long time",
+        "does not spoil",
+        "lasts long"
+      ]
+    },
+    "malleable": {
+      "de": [
+        "kann man formen",
+        "lässt sich formen",
+        "kann man kneten",
+        "geformt werden kann"
+      ],
+      "en": [
+        "can be shaped",
+        "can be moulded",
+        "can be molded",
+        "can shape",
+        "easy to shape"
+      ]
+    },
+    "metallic": {
+      "de": [
+        "aus Metall",
+        "wie Metall"
+      ],
+      "en": [
+        "made of metal",
+        "like metal"
+      ]
+    },
+    "milky": {
+      "de": [
+        "wie Milch",
+        "weiß wie Milch"
+      ],
+      "en": [
+        "like milk",
+        "white as milk"
+      ]
+    },
+    "ore_bearing": {
+      "de": [
+        "enthält Erz",
+        "voller Erz"
+      ],
+      "en": [
+        "contains ore",
+        "full of ore",
+        "has metal in it"
+      ]
+    },
+    "poisonous": {
+      "de": [
+        "macht krank",
+        "tödlich"
+      ],
+      "en": [
+        "makes you sick",
+        "makes you ill",
+        "deadly"
+      ]
+    },
+    "portable": {
+      "de": [
+        "leicht zu tragen",
+        "kann man tragen"
+      ],
+      "en": [
+        "easy to carry",
+        "can be carried"
+      ]
+    },
+    "portion": {
+      "de": [
+        "reicht für eine Mahlzeit"
+      ],
+      "en": [
+        "enough for a meal"
+      ]
+    },
+    "rooted": {
+      "de": [
+        "hat Wurzeln",
+        "fest im Boden verwurzelt"
+      ],
+      "en": [
+        "has roots",
+        "roots in the ground"
+      ]
+    },
+    "salty": {
+      "de": [
+        "schmeckt salzig",
+        "voller Salz",
+        "macht durstig"
+      ],
+      "en": [
+        "tastes of salt",
+        "full of salt",
+        "makes you thirsty"
+      ]
+    },
+    "scratchable": {
+      "de": [
+        "kann man ritzen",
+        "lässt sich ritzen"
+      ],
+      "en": [
+        "can be scratched",
+        "easy to scratch"
+      ]
+    },
+    "sheltering": {
+      "de": [
+        "schützt vor Regen",
+        "gibt Schutz",
+        "hält den Regen ab"
+      ],
+      "en": [
+        "keeps the rain off",
+        "gives shelter"
+      ]
+    },
+    "smoulders": {
+      "de": [
+        "glimmt",
+        "glüht weiter"
+      ],
+      "en": [
+        "glows for a long time",
+        "keeps glowing"
+      ]
+    },
+    "sparks": {
+      "de": [
+        "macht Feuer",
+        "Feuer macht",
+        "gibt Funken",
+        "macht Funken"
+      ],
+      "en": [
+        "makes fire",
+        "strikes sparks",
+        "gives sparks"
+      ]
+    },
+    "splittable": {
+      "de": [
+        "kann man spalten",
+        "lässt sich spalten",
+        "bricht in Platten"
+      ],
+      "en": [
+        "can be split",
+        "splits easily",
+        "splits into"
+      ]
+    },
+    "sticky": {
+      "de": [
+        "klebt",
+        "bleibt kleben"
+      ],
+      "en": [
+        "sticks to",
+        "sticks to your"
+      ]
+    },
+    "waterproof": {
+      "de": [
+        "lässt kein Wasser durch",
+        "hält das Wasser ab",
+        "bleibt trocken"
+      ],
+      "en": [
+        "keeps water out",
+        "lets no water through",
+        "keeps dry"
+      ]
+    },
+    "wearable": {
+      "de": [
+        "kann man anziehen",
+        "zum Anziehen"
+      ],
+      "en": [
+        "can be worn",
+        "can wear it"
+      ]
+    }
+  }
 }
