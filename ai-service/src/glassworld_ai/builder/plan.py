@@ -318,10 +318,12 @@ def _check_extent(
 ) -> None:
     """The same rule as the core's BuildPlanCheck (review GW1 #70, A3267): the box around all parts,
     each reaching exactly as far as reach_mm says, within size x tolerance. A refusal names, on each
-    side, the part that reaches out farthest in that axis - facts only, never what to change."""
+    side, the part that reaches out farthest in that axis - facts only, never what to change - and
+    every axis that is too large, not only the first (GWTL #55680)."""
     if not parts:
         return
     reaches = [reach_mm(part) for part in parts]
+    axes: list[str] = []
     for axis, name in enumerate("xyz"):
         low = min(range(len(parts)), key=lambda i: reaches[i][0][axis] - reaches[i][1][axis])
         high = max(range(len(parts)), key=lambda i: reaches[i][0][axis] + reaches[i][1][axis])
@@ -344,11 +346,13 @@ def _check_extent(
                         f"{_metres(2 * half)} m)"
                     )
                 told.append(fact)
-            raise InvalidOutputError(
+            axes.append(
                 f"the parts reach {name} beyond the invention's size: together they span "
                 f"{(hi - lo) / 1000:.2f} m in {name}, the room is {box[axis]:g} m; "
                 + "; ".join(told)
             )
+    if axes:
+        raise InvalidOutputError(". ".join(axes))
 
 
 def plan_values(

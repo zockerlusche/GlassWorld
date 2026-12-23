@@ -300,6 +300,35 @@ def test_a_refused_round_part_is_told_with_its_diameter() -> None:
     assert "(a cylinder is round: its diameter is the larger of x and z, 0.26 m)" in text
 
 
+def test_a_refusal_names_every_axis_that_is_too_large() -> None:
+    """GWTL #55680: L12085's warm hut was too large in x and in z; naming only x would cost the
+    second of three tries. Each axis with its parts."""
+    schema = plan_schema(PAYLOAD)
+    parts = [
+        _part(
+            shape="box",
+            size_m={"x": 0.26, "y": 0.1, "z": 0.1},
+            position_m={"x": -0.07, "y": 0.05, "z": 0},
+        ),
+        _part(
+            shape="box",
+            step=2,
+            size_m={"x": 0.1, "y": 0.1, "z": 0.26},
+            position_m={"x": 0.2, "y": 0.05, "z": 0.22},
+        ),
+    ]
+    with pytest.raises(InvalidOutputError) as error:
+        parse_plan(json.dumps({"parts": parts}), schema, PAYLOAD, TOLERANCE)
+    text = str(error.value)
+    assert "together they span 0.45 m in x" in text
+    assert "together they span 0.40 m in z" in text
+    assert (
+        "part 2 (box) is 0.26 m long in z with its centre at z 0.22: it reaches from 0.09 to 0.35"
+        in text
+    )
+    assert "in y" not in text
+
+
 def test_a_turn_beyond_180_degrees_is_turned_back_before_the_check() -> None:
     """A3267 (c): 270 degrees is -90 (L12085: 4 refusals for that); the plan keeps the range."""
     schema = plan_schema(PAYLOAD)
