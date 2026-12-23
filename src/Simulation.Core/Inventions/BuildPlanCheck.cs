@@ -87,22 +87,21 @@ public static class BuildPlanCheck
 
         if (parts.Count > 0)
         {
-            // Box around all parts; a part turned about y may reach out to half its horizontal diagonal.
-            double minX = double.MaxValue, maxX = double.MinValue, minY = double.MaxValue, maxY = double.MinValue, minZ = double.MaxValue, maxZ = double.MinValue;
+            // Box around all parts, each reaching exactly as far as it is drawn (A3267, GWTL #55667: a turned part no longer
+            // gets half its diagonal on both sides - turning a long part across is a repair that fits).
+            long minX = long.MaxValue, maxX = long.MinValue, minY = long.MaxValue, maxY = long.MinValue, minZ = long.MaxValue, maxZ = long.MinValue;
             foreach (var part in parts)
             {
-                var reach = part.RotationYDeg % 180 == 0
-                    ? (X: part.SizeM.X / 2, Z: part.SizeM.Z / 2)
-                    : (X: Math.Sqrt((part.SizeM.X * part.SizeM.X) + (part.SizeM.Z * part.SizeM.Z)) / 2, Z: Math.Sqrt((part.SizeM.X * part.SizeM.X) + (part.SizeM.Z * part.SizeM.Z)) / 2);
-                minX = Math.Min(minX, part.PositionM.X - reach.X);
-                maxX = Math.Max(maxX, part.PositionM.X + reach.X);
-                minZ = Math.Min(minZ, part.PositionM.Z - reach.Z);
-                maxZ = Math.Max(maxZ, part.PositionM.Z + reach.Z);
-                minY = Math.Min(minY, part.PositionM.Y - (part.SizeM.Y / 2));
-                maxY = Math.Max(maxY, part.PositionM.Y + (part.SizeM.Y / 2));
+                var r = PlanGeometry.ReachMm(part);
+                minX = Math.Min(minX, r.X - r.ReachX);
+                maxX = Math.Max(maxX, r.X + r.ReachX);
+                minY = Math.Min(minY, r.Y - r.ReachY);
+                maxY = Math.Max(maxY, r.Y + r.ReachY);
+                minZ = Math.Min(minZ, r.Z - r.ReachZ);
+                maxZ = Math.Max(maxZ, r.Z + r.ReachZ);
             }
 
-            var f = settings.BoundsTolerance;
+            var f = settings.BoundsTolerance * 1000;
             var size = invention.SizeM;
             if (maxX - minX > size.X * f || maxY - minY > size.Y * f || maxZ - minZ > size.Z * f)
             {

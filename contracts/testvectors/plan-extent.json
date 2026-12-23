@@ -1,0 +1,263 @@
+{
+  "description": "A3267 (GWTL #55667): how far the parts of a building plan reach together, in whole millimetres. The core (PlanGeometry.ReachMm, BuildPlanCheck) and the AI service (builder/plan.py reach_mm, _check_extent) must give exactly these spans: half sizes rounded down, the turn about y rounded to whole degrees and taken from the fixed sine table, a turned part reaching |cos|*x/2 + |sin|*z/2, round shapes (cylinder, cone, ring) the larger of x and z as diameter.",
+  "vectors": [
+    {
+      "description": "box not turned: half its sizes",
+      "parts": [
+        {
+          "shape": "box",
+          "size_m": {
+            "x": 1.0,
+            "y": 0.5,
+            "z": 0.2
+          },
+          "position_m": {
+            "x": 0,
+            "y": 0.25,
+            "z": 0
+          },
+          "rotation_y_deg": 0
+        }
+      ],
+      "span_mm": {
+        "x": 1000,
+        "y": 500,
+        "z": 200
+      }
+    },
+    {
+      "description": "box turned 90: x and z swap (before: half the diagonal both ways)",
+      "parts": [
+        {
+          "shape": "box",
+          "size_m": {
+            "x": 1.0,
+            "y": 0.5,
+            "z": 0.2
+          },
+          "position_m": {
+            "x": 0,
+            "y": 0.25,
+            "z": 0
+          },
+          "rotation_y_deg": 90
+        }
+      ],
+      "span_mm": {
+        "x": 200,
+        "y": 500,
+        "z": 1000
+      }
+    },
+    {
+      "description": "turned -90 is the same as 90",
+      "parts": [
+        {
+          "shape": "box",
+          "size_m": {
+            "x": 1.0,
+            "y": 0.5,
+            "z": 0.2
+          },
+          "position_m": {
+            "x": 0,
+            "y": 0.25,
+            "z": 0
+          },
+          "rotation_y_deg": -90
+        }
+      ],
+      "span_mm": {
+        "x": 200,
+        "y": 500,
+        "z": 1000
+      }
+    },
+    {
+      "description": "turned 45: |cos|*x/2 + |sin|*z/2 = 0.707107*600 = 424.26, up to 425 mm",
+      "parts": [
+        {
+          "shape": "plank",
+          "size_m": {
+            "x": 1.0,
+            "y": 0.02,
+            "z": 0.2
+          },
+          "position_m": {
+            "x": 0,
+            "y": 0.01,
+            "z": 0
+          },
+          "rotation_y_deg": 45
+        }
+      ],
+      "span_mm": {
+        "x": 850,
+        "y": 20,
+        "z": 850
+      }
+    },
+    {
+      "description": "a turn is rounded to whole degrees: 89.6 is 90",
+      "parts": [
+        {
+          "shape": "box",
+          "size_m": {
+            "x": 1.0,
+            "y": 0.5,
+            "z": 0.2
+          },
+          "position_m": {
+            "x": 0,
+            "y": 0.25,
+            "z": 0
+          },
+          "rotation_y_deg": 89.6
+        }
+      ],
+      "span_mm": {
+        "x": 200,
+        "y": 500,
+        "z": 1000
+      }
+    },
+    {
+      "description": "round shapes: the larger of x and z is the diameter, turned or not",
+      "parts": [
+        {
+          "shape": "cylinder",
+          "size_m": {
+            "x": 0.2,
+            "y": 0.5,
+            "z": 0.6
+          },
+          "position_m": {
+            "x": 0,
+            "y": 0.25,
+            "z": 0
+          },
+          "rotation_y_deg": 0
+        },
+        {
+          "shape": "cone",
+          "size_m": {
+            "x": 0.4,
+            "y": 0.3,
+            "z": 0.1
+          },
+          "position_m": {
+            "x": 1.0,
+            "y": 0.15,
+            "z": 0
+          },
+          "rotation_y_deg": 30
+        }
+      ],
+      "span_mm": {
+        "x": 1500,
+        "y": 500,
+        "z": 600
+      }
+    },
+    {
+      "description": "half sizes in whole millimetres, rounded down: 0.315 m reaches 157 mm each way",
+      "parts": [
+        {
+          "shape": "box",
+          "size_m": {
+            "x": 0.315,
+            "y": 0.1,
+            "z": 0.315
+          },
+          "position_m": {
+            "x": 0,
+            "y": 0.05,
+            "z": 0
+          },
+          "rotation_y_deg": 0
+        }
+      ],
+      "span_mm": {
+        "x": 314,
+        "y": 100,
+        "z": 314
+      }
+    },
+    {
+      "description": "L12085 warm hut, try 1: edge planks 2.9 m long at x -1.45 and 1.45",
+      "parts": [
+        {
+          "shape": "plank",
+          "size_m": {
+            "x": 2.9,
+            "y": 0.08,
+            "z": 0.1
+          },
+          "position_m": {
+            "x": -1.45,
+            "y": 2.36,
+            "z": 0
+          },
+          "rotation_y_deg": 0
+        },
+        {
+          "shape": "plank",
+          "size_m": {
+            "x": 2.9,
+            "y": 0.08,
+            "z": 0.1
+          },
+          "position_m": {
+            "x": 1.45,
+            "y": 2.36,
+            "z": 0
+          },
+          "rotation_y_deg": 0
+        }
+      ],
+      "span_mm": {
+        "x": 5800,
+        "y": 80,
+        "z": 100
+      }
+    },
+    {
+      "description": "the same planks turned across: the repair fits",
+      "parts": [
+        {
+          "shape": "plank",
+          "size_m": {
+            "x": 2.9,
+            "y": 0.08,
+            "z": 0.1
+          },
+          "position_m": {
+            "x": -1.45,
+            "y": 2.36,
+            "z": 0
+          },
+          "rotation_y_deg": 90
+        },
+        {
+          "shape": "plank",
+          "size_m": {
+            "x": 2.9,
+            "y": 0.08,
+            "z": 0.1
+          },
+          "position_m": {
+            "x": 1.45,
+            "y": 2.36,
+            "z": 0
+          },
+          "rotation_y_deg": 90
+        }
+      ],
+      "span_mm": {
+        "x": 3000,
+        "y": 80,
+        "z": 2900
+      }
+    }
+  ]
+}

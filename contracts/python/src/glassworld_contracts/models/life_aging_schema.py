@@ -32,6 +32,10 @@ class LifePhase(BaseModel):
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
     from_years: int = Field(..., ge=0, le=200)
+    learns_from_words: bool | None = Field(
+        None,
+        description='A3220 (GWTL #55393): whether an inhabitant in this phase takes knowledge from words - what another passes on by warn, show or teach (knowledge passing, kept as heard). false = such actions bring it nothing and are not offered towards it; its own looking and experience stay. Default true.',
+    )
     decides: bool | None = Field(
         None,
         description="A1390 PR4 (B9 R9): whether the decider is asked for an inhabitant in this phase; false = the routine alone within the phase's actions (a baby). Default true.",

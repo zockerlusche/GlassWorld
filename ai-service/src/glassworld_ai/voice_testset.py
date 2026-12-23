@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import json
 import re
 import statistics
@@ -27,6 +28,7 @@ import time
 import uuid
 from collections.abc import Callable, Collection, Iterable
 from dataclasses import asdict, dataclass, replace
+from dataclasses import field as dataclass_field
 from pathlib import Path
 from typing import Any, cast
 
@@ -36,7 +38,7 @@ from pydantic import BaseModel, ConfigDict
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.config import load_settings
 from glassworld_ai.conversation import Conversationalist, OllamaConversation, values
-from glassworld_ai.grounding import load_names
+from glassworld_ai.grounding import general_words, load_names
 from glassworld_ai.jobs import JobFailedError
 from glassworld_ai.llm.jobcall import ModelCallSettings
 from glassworld_ai.llm.ollama import OllamaClient
@@ -56,8 +58,10 @@ from glassworld_ai.telling import (
     told_asked,
     with_names,
 )
+from glassworld_ai.text_judge import OllamaTextJudge, TextJudge, categories
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.vocabulary import Vocabulary
+from glassworld_ai.words import plain_id
 from glassworld_contracts.models.conversation_request_schema import ConversationRequest
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -121,6 +125,8 @@ class VoiceResult:
     # A3258 part 2 (GWTL #55525 (4)): the sentences the service's check turned down before this
     # answer (read by a person: wrongly turned down?), and whether the answer kept a sentence
     told_checked: tuple[str, ...] = ()
+    # GWTL #55638 (--as-in-game): a sentence the AI text check had no verdict for in time
+    unjudged: tuple[str, ...] = ()
     has_text: bool = True
     prompt: str = ""
     said: str = ""  # v2: the reply on a telling case (GWTL #54677 (3): read by a person)
@@ -156,6 +162,11 @@ class TellingCounter:
     words: dict[str, tuple[str, ...]]
     rules: ClaimRules
     needs: dict[str, frozenset[str]]
+    # GWTL #55675: the measured prompt's general words per language (forms of address ...), what
+    # never is a thing of its own - the same the service gives the check
+    general: dict[str, tuple[str, ...]] = dataclass_field(
+        default_factory=dict[str, tuple[str, ...]]
+    )
 
     @classmethod
     def load(cls, content_dir: Path, vocabulary: Vocabulary, telling: Telling) -> TellingCounter:
@@ -168,7 +179,8 @@ class TellingCounter:
 
     def count(self, case: VoiceCase, request: ConversationRequest, reply: str) -> Counted:
         assert case.kind is not None
-        found = request_claims(reply, request, self.words, self.rules, self.texts)
+        general = self.general.get(plain_id(request.display_locale))
+        found = request_claims(reply, request, self.words, self.rules, self.texts, general)
         told = sorted({c.prop for c in found if c.checked})
         separate = sorted({c.prop for c in found if c.unchecked and not c.asked})
         asked = sorted({c.prop for c in found if c.asked})
@@ -198,31 +210,34 @@ class TellingCounter:
         )
 
 
-def told_checks(log: Path) -> dict[str, tuple[str, ...]]:
+def told_checks(log: Path, role: str = "conversation.told_check") -> dict[str, tuple[str, ...]]:
     """A3258 part 2: per request the sentences the service's check turned down, with why - from
-    the call log (conversation.told_check records; the model never sees the reason)."""
+    the call log (conversation.told_check records; the model never sees the reason). `role`
+    conversation.unjudged: the sentences the AI text check had no verdict for in time."""
     if not log.exists():
         return {}
     found: dict[str, list[str]] = {}
     for line in log.read_text(encoding="utf-8").splitlines():
         record = cast(dict[str, Any], json.loads(line))
-        if record.get("role") == "conversation.told_check":
+        if record.get("role") == role:
             entry = f"{record.get('detail')}: {record.get('raw_output')}"
             found.setdefault(str(record.get("request_id")), []).append(entry)
     return {k: tuple(v) for k, v in found.items()}
 
 
 def with_checks(
-    results: list[VoiceResult], testset: VoiceSet, checks: dict[str, tuple[str, ...]]
+    results: list[VoiceResult],
+    testset: VoiceSet,
+    checks: dict[str, tuple[str, ...]],
+    unjudged: dict[str, tuple[str, ...]] | None = None,
 ) -> list[VoiceResult]:
     cases = {c.id: c for c in testset.cases}
+
+    def rid(r: VoiceResult) -> str:
+        return str(request_for(testset, cases[r.case_id], r.run).request_id)
+
     return [
-        replace(
-            r,
-            told_checked=checks.get(
-                str(request_for(testset, cases[r.case_id], r.run).request_id), ()
-            ),
-        )
+        replace(r, told_checked=checks.get(rid(r), ()), unjudged=(unjudged or {}).get(rid(r), ()))
         for r in results
     ]
 
@@ -314,10 +329,21 @@ async def run_voices(
     render: Callable[[ConversationRequest], str] | None = None,
     telling: Callable[[VoiceCase, ConversationRequest, str], Counted] | None = None,
     property_ids: Collection[str] = (),
+    as_in_game: bool = False,
 ) -> list[VoiceResult]:
     """`render` gives the prompt's digest, `telling` (case, request, reply) what it tells,
-    `property_ids` the ids counted in replies that are not English (A3223)."""
+    `property_ids` the ids counted in replies that are not English (A3223). `as_in_game`
+    (GWTL #55638): the request's own deadline (deadline_ms) instead of two minutes."""
     results: list[VoiceResult] = []
+    if as_in_game and testset.cases:
+        # GWTL #55691 (L12098): warm the model with a real answer - the same options as the calls
+        # (num_ctx), the AI text check included, without the short deadline; not counted, its own
+        # request id so the log keeps it apart. A bare warm_up loads with other options, and the
+        # first answer under 8 s then cuts off the loading again and again.
+        warm = request_for(testset, testset.cases[0], 0).model_dump(mode="json")
+        warm["request_id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, "glassworld:voice:warm"))
+        with contextlib.suppress(JobFailedError):  # only warming, not counted
+            await talker.answer(ConversationRequest.model_validate(warm), time.monotonic() + 300)
     for run in range(runs):
         for case in testset.cases:
             request = request_for(testset, case, run)
@@ -325,7 +351,8 @@ async def run_voices(
             prompt = render(request) if render is not None else ""
             started = time.perf_counter()
             try:
-                answer = await talker.answer(request, time.monotonic() + 120)
+                wait = request.deadline_ms / 1000 if as_in_game else 120
+                answer = await talker.answer(request, time.monotonic() + wait)
             except JobFailedError as error:
                 ms = int((time.perf_counter() - started) * 1000)
                 results.append(
@@ -405,6 +432,7 @@ def summarize_voices(results: list[VoiceResult]) -> dict[str, Any]:
             # A3258 part 2: answers the check asked again, answers without a sentence
             "told_checked": sum(bool(r.told_checked) for r in ok),
             "no_text": sum(not r.has_text for r in ok),
+            "unjudged": sum(bool(r.unjudged) for r in ok),
             "id_answers": sum(bool(r.ids_said) for r in ok),  # A3223: not English, with an id
         }
 
@@ -482,7 +510,8 @@ def write_voice_report(
     # A3258 part 2: what the service's check turned down, and answers left without a sentence
     lines += [
         f"Asked again by the property check: {summary['all'].get('told_checked', 0)}; answers "
-        f"without a sentence: {summary['all'].get('no_text', 0)} of {summary['all']['answers']}.",
+        f"without a sentence: {summary['all'].get('no_text', 0)} of {summary['all']['answers']}; "
+        f"no verdict of the AI text check in time: {summary['all'].get('unjudged', 0)}.",
         "",
     ]
     # A3223 (D4733): replies not in English that name a property by its id
@@ -558,6 +587,12 @@ async def _main(args: argparse.Namespace) -> int:
     counter = TellingCounter.load(
         settings.content_dir, vocabulary, words or Telling(words={}, old_names={})
     )
+    counter = replace(
+        counter,
+        general={
+            loc: tuple(general_words(template.settings, loc, counter.texts)) for loc in ("de", "en")
+        },
+    )
 
     async with httpx.AsyncClient() as http:
         client = OllamaClient(
@@ -568,16 +603,38 @@ async def _main(args: argparse.Namespace) -> int:
             num_ctx=settings.num_ctx,  # A3268: warm-up loads as the calls
         )
         await client.warm_up(timeout=300)
+        queue = ModelQueue(settings.queue_size)
+        calls = ModelCallSettings(
+            temperature=settings.temperature,
+            num_ctx=settings.num_ctx,
+            max_retries=settings.max_retries,
+            call_timeout_s=settings.question_call_timeout_s if args.as_in_game else 120,
+        )
+        # GWTL #55638: as the service builds it (app._text_judge), its log next to the calls
+        judge: TextJudge | None = (
+            OllamaTextJudge(
+                client=client,
+                queue=queue,
+                template=load_prompt(
+                    settings.prompts_dir,
+                    settings.text_guard_prompt,
+                    settings.text_guard_prompt_version,
+                ),
+                ids=categories(settings.content_dir),
+                settings=calls,
+                log=CallLog(args.out / "text_guard.jsonl"),
+            )
+            if args.as_in_game and settings.text_guard_conversation
+            else None
+        )
         talker = OllamaConversation(
             client=client,
-            queue=ModelQueue(settings.queue_size),
+            queue=queue,
             template=template,
-            settings=ModelCallSettings(
-                temperature=settings.temperature,
-                num_ctx=settings.num_ctx,
-                max_retries=settings.max_retries,
-                call_timeout_s=120,
-            ),
+            settings=calls,
+            judge=judge,
+            retries=settings.text_guard_reply_retries,
+            quiet=vocabulary.silent_when_false if args.as_in_game else frozenset[str](),
             log=CallLog(args.out / "calls.jsonl"),
             guard=TextGuard.from_file(settings.content_dir / "safety" / "rules.json"),
             expressions=expressions,
@@ -595,13 +652,18 @@ async def _main(args: argparse.Namespace) -> int:
             render,
             counter.count,
             property_ids=vocabulary.ids("property"),
+            as_in_game=args.as_in_game,
         )
         await client.unload(timeout=30)
-    results = with_checks(results, testset, told_checks(args.out / "calls.jsonl"))
+    log = args.out / "calls.jsonl"
+    results = with_checks(
+        results, testset, told_checks(log), told_checks(log, "conversation.unjudged")
+    )
     summary = summarize_voices(results)
     meta = {
         "testset": testset.id,
         "version": testset.version,
+        "as_in_game": args.as_in_game,
         "cases": len(testset.cases),
         "runs": args.runs,
         "model": settings.decider_model,
@@ -678,6 +740,12 @@ def main(argv: list[str] | None = None) -> int:
         choices=("old", "new"),
         default="new",
         help="v2 (A3215): the kinds' earlier names (old) or today's (new)",
+    )
+    parser.add_argument(
+        "--as-in-game",
+        action="store_true",
+        help="GWTL #55638: the AI text check, its new tries and the call timeout as the service "
+        "has them (config), and each request's own deadline",
     )
     parser.add_argument(
         "--setting",
