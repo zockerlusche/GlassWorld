@@ -16,6 +16,7 @@ purpose/processes/properties only from the vocabulary, tech level only up to the
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -283,9 +284,31 @@ def parse_inventor(raw: str, schema: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
-def parse_guard(raw: str, schema: dict[str, Any]) -> dict[str, Any]:
+def parse_guard(
+    raw: str,
+    schema: dict[str, Any],
+    settings: dict[str, Any] | None = None,
+    listed: Collection[str] = (),
+) -> dict[str, Any]:
+    """v12 (A3241, GWTL #55189, `approve_keeps_no_reasons`): v9 listed reasons with approve and
+    downsize as 'checked', not 'violated' (L11917: 42 of 59). The service then keeps them only in
+    the log (dropped_reasons) and says no reason; an approve that marks a reason of `ask_again_on`
+    (living_being, harmful) without listing every code is no answer and is asked again - never
+    passed silently. Only the answer's form: the idea itself is not judged here."""
     data = _validated(raw, schema)
     data["reasons"] = _dedupe(data["reasons"])  # the contract wants unique codes
+    rules = settings or {}
+    if rules.get("approve_keeps_no_reasons") is True and data["decision"] in (
+        "approve",
+        "downsize",
+    ):
+        marked = list(data["reasons"])
+        serious = [r for r in marked if r in rules.get("ask_again_on", [])]
+        if serious and set(marked) != set(listed):
+            raise InvalidOutputError(
+                f"decision {data['decision']}, but {', '.join(serious)} is marked"
+            )
+        data["dropped_reasons"], data["reasons"] = marked, []
     if data["decision"] == "downsize":
         if data["invention"] is None:
             raise InvalidOutputError("downsize needs the changed invention")
@@ -545,6 +568,36 @@ def _purpose_text(vocab: Vocabulary, invention: dict[str, Any]) -> str:
     return f"{purpose}: {meaning}" if meaning else purpose
 
 
+def listed_reasons(vocab: Vocabulary, settings: dict[str, Any]) -> list[str]:
+    """v3 (B2668): reasons bound to an occasion are listed only by a prompt that names it."""
+    occasions = set(settings.get("reason_occasions", []))
+    bound = vocab.occasions.get("guard_reason", {})
+    return [r for r in vocab.ids("guard_reason") if r not in bound or bound[r] in occasions]
+
+
+DECISION_REF = re.compile(r"\s*\((?:A|B|D|F)\d+[^)]*\)")
+
+
+def inventor_feedback(verdict: dict[str, Any], vocab: Vocabulary, mode: str) -> str:
+    """What the inventor hears after a revise. "note" (up to v9): the guard's free note, which
+    named solutions ('you must use the fibrous reed (m3) to braid a pouch', L11892). "reasons" (v12,
+    A3241, GWTL #55066 d/#55189): only the reason codes with their vocabulary description - no
+    material, no process, no counter-proposal; the note stays in the log (rounds[].note)."""
+    reasons = [str(r) for r in verdict["reasons"]]
+    if mode == "reasons":
+        lines = [
+            f"- {r}: {DECISION_REF.sub('', vocab.describe('guard_reason', r) or r).strip()}"
+            for r in reasons
+        ] or ["- (no reason given)"]
+        body = "\n".join(lines)
+        return f"## The rule guard sent the idea back\n{body}\nChange the idea accordingly.\n"
+    joined = ", ".join(reasons) or "none"
+    return (
+        f"## The rule guard says\n> {verdict['note']}\n(reasons: {joined}). "
+        "Change the idea accordingly.\n"
+    )
+
+
 def guard_values(
     job: GenerationJob,
     invention: dict[str, Any],
@@ -575,10 +628,7 @@ def _guard_values(
 ) -> dict[str, str]:
     payload = _payload(job)
     data = json.dumps(invention, ensure_ascii=False, indent=1)
-    # v3 (B2668): reasons bound to an occasion are listed only by a prompt that names it.
-    occasions = set((settings or {}).get("reason_occasions", []))
-    bound = vocab.occasions.get("guard_reason", {})
-    reasons = [r for r in vocab.ids("guard_reason") if r not in bound or bound[r] in occasions]
+    reasons = listed_reasons(vocab, settings or {})
     want = plain_id(payload.want)
     about = vocab.describe("need", want)
     idea: Any = getattr(payload, "idea", None)
@@ -639,6 +689,8 @@ async def run_flow(
     materials = keys.keys() if keys is not None else [plain_id(m.type) for m in payload.materials]
     shape = invention_schema(vocab, materials, allowed, float(payload.limits.max_size_m))
     i_schema, g_schema = inventor_schema(shape), guard_schema(shape, vocab.ids("guard_reason"))
+    listed = listed_reasons(vocab, guard.settings)
+    mode = str(guard.settings.get("inventor_feedback", "note"))
     max_rounds = int(payload.limits.max_rounds)
     locale = plain_id(job.display_locale)
     rounds: list[dict[str, object]] = []
@@ -655,7 +707,10 @@ async def run_flow(
             guard_values(job, invention, round_no, vocab, safety, guard.settings, texts, keys)
         )
         verdict, _ = await ask(
-            GUARD_ROLE, g_rendered, g_schema, lambda raw: parse_guard(raw, g_schema)
+            GUARD_ROLE,
+            g_rendered,
+            g_schema,
+            lambda raw: parse_guard(raw, g_schema, guard.settings, listed),
         )
         decision = verdict["decision"]
         if decision == "revise" and round_no == max_rounds:
@@ -685,11 +740,7 @@ async def run_flow(
             )
         if decision == "reject":
             break
-        reasons = ", ".join(verdict["reasons"]) or "none"
-        feedback = (
-            f"## The rule guard says\n> {verdict['note']}\n(reasons: {reasons}). "
-            "Change the idea accordingly.\n"
-        )
+        feedback = inventor_feedback(verdict, vocab, mode)
     return FlowResult(
         {
             "invention": {
@@ -733,6 +784,8 @@ class OllamaInventions:
         async def ask(
             role: str, rendered: RenderedPrompt, schema: dict[str, Any], parse: Parse
         ) -> tuple[Any, int]:
+            template = self._guard if role == GUARD_ROLE else self._inventor
+            retry = template.settings.get("retry")
             answer = await ask_model(
                 role=role,
                 job=job,
@@ -743,6 +796,8 @@ class OllamaInventions:
                 queue=self._queue,
                 settings=self._settings,
                 log=self._log,
+                # v12 (A3241): why the answer is asked again, from the role's prompt settings
+                feedback=retry.get("feedback") if isinstance(retry, dict) else None,
             )
             return answer.value, answer.attempts
 

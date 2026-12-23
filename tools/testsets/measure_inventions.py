@@ -322,6 +322,7 @@ async def run(
         guard_values,
         invention_schema,
         inventor_values,
+        listed_reasons,
         material_keys,
         parse_guard,
         run_flow,
@@ -399,6 +400,9 @@ async def run(
                             queue=queue,
                             settings=call,
                             log=log,
+                            feedback=(rule_guard.settings.get("retry") or {}).get("feedback")
+                            if role == GUARD_ROLE
+                            else None,
                         )
                         if role == INVENT_ROLE:
                             proposals.append(answer.value)  # noqa: B023
@@ -507,11 +511,18 @@ async def run(
                             job=g_job,
                             rendered=g_rendered,
                             schema=g_schema,
-                            parse=lambda raw, s=g_schema: parse_guard(raw, s),
+                            # v12 (A3241): the guard's rule on its own answer, as in the service
+                            parse=lambda raw, s=g_schema: parse_guard(
+                                raw,
+                                s,
+                                rule_guard.settings,
+                                listed_reasons(vocab, rule_guard.settings),
+                            ),
                             client=client,
                             queue=queue,
                             settings=call,
                             log=log,
+                            feedback=(rule_guard.settings.get("retry") or {}).get("feedback"),
                         )
                         verdict = answer.value
                         g_row |= {
