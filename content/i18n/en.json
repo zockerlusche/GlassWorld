@@ -2775,6 +2775,10 @@
       "text": "Building plan measured"
     },
     {
+      "key": "vocab.event.steps_believed",
+      "text": "Steps measured against own knowledge"
+    },
+    {
       "key": "vocab.event.build_plan_rejected",
       "text": "Building plan refused"
     },
