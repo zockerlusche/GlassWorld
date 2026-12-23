@@ -13,6 +13,8 @@ namespace GlassWorld.Simulation.Tests;
 /// </summary>
 public sealed partial class BuildingTests
 {
+    private static readonly string[] StepAsks = ["portable", "building_material"];
+
     [Fact]
     public void ASpringIsNoBuildingMaterialTheBuilderLearnsItByTryingAndTheBuildingEnds()
     {
@@ -60,18 +62,30 @@ public sealed partial class BuildingTests
         var planned = Assert.Single(events, e => e.Kind == InventionSystem.BuildPlanned).Tick;
         Assert.True(tried.Tick - planned < (Content.Value.Inventions.Build.Settings.HelpAfterHours ?? 1) * host.World.Calendar.Settings.TicksPerHour);
 
-        // By trying it learned what the step asks and the spring lacks; so it no longer thinks of it as a material.
+        // By trying it learned that it cannot carry the spring off - not that it is no building material - and so no longer
+        // thinks of it as a material.
         var builder = host.Inhabitants.Get("inh-000001");
-        foreach (var asked in host.Inhabitants.AskedBy(Content.Value.Inventions.Build.Settings.StepAction)!)
-        {
-            Assert.True(builder.Beliefs.TryGet("spring_water", asked, out var belief) && !belief.Value, asked);
-        }
-
-        var asks = host.Inhabitants.AskedBy(Content.Value.Inventions.Build.Settings.StepAction);
+        var asks = host.Inhabitants.AskedBy(Content.Value.Inventions.Build.Settings.StepAction)!;
+        Assert.Equal(StepAsks, asks);
+        Assert.True(builder.Beliefs.TryGet("spring_water", "portable", out var portable) && !portable.Value);
+        Assert.False(builder.Beliefs.TryGet("spring_water", "building_material", out _));
         Assert.True(InventionSystem.BelievedNeverBuilt(builder, "spring_water", asks));
-        Assert.False(InventionSystem.BelievedNeverBuilt(builder, "dry_grass", asks), "what it holds no such belief about stays a material");
+
+        // The flint it did build with: it learned what made that possible (it can carry it), never 'no building material'.
+        Assert.True(builder.Beliefs.TryGet(NearbyTypes[0], "portable", out var carried) && carried.Value);
+        Assert.False(builder.Beliefs.TryGet(NearbyTypes[0], "building_material", out _), "building with it never teaches it is no material");
+        Assert.False(InventionSystem.BelievedNeverBuilt(builder, "dry_grass", asks), "what it holds no belief about stays a material");
         builder.Beliefs.Set("dry_grass", "portable", false, 0.9, KnowledgeSources.Heard, null, host.World.Tick);
-        Assert.False(InventionSystem.BelievedNeverBuilt(builder, "dry_grass", asks), "one property believed missing is not all");
+        Assert.True(InventionSystem.BelievedNeverBuilt(builder, "dry_grass", asks));
+        builder.Beliefs.Set("dry_grass", "building_material", true, 0.9, KnowledgeSources.Heard, null, host.World.Tick);
+        Assert.False(InventionSystem.BelievedNeverBuilt(builder, "dry_grass", asks), "believed building material stays a material");
+
+        // One rule: a step with what is portable and building material (wood) does what one with grass does - not twice.
+        var stepAction = Content.Value.Inventions.Build.Settings.StepAction;
+        Assert.Single(Content.Value.Actions.WithTruth(host.Types).Applying(stepAction, "dry_wood"));
+        Assert.Single(Content.Value.Actions.WithTruth(host.Types).Applying(stepAction, "dry_grass"));
+        Assert.Single(Content.Value.Actions.WithTruth(host.Types).Applying(stepAction, "felled_trunk"));
+        Assert.Empty(Content.Value.Actions.WithTruth(host.Types).Applying(stepAction, "spring_water"));
 
         // Water scooped into a vessel is carried, and stays a material.
         Assert.True(host.Inhabitants.Fits(Content.Value.Inventions.Build.Settings.StepAction, "scooped_water"));

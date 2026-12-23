@@ -582,11 +582,14 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
     private static double Square(double value) => value * value;
 
     /// <summary>
-    /// A3265 (GWTL #55629): a material the inhabitant believes lacks every property a building step asks (not portable, no
-    /// building material - learned by trying a spring) is not one it thinks of for an invention. Its own belief, never the truth.
+    /// A3265 (GWTL #55629/#55649): a material the inhabitant believes it cannot carry off (the first property a building step
+    /// asks one of, believed false - learned by trying a spring) and does not believe to be building material either is not
+    /// one it thinks of for an invention. Its own belief, never the truth.
     /// </summary>
     internal static bool BelievedNeverBuilt(Inhabitant inhabitant, string type, IReadOnlyList<string>? asked) =>
-        asked is { Count: > 0 } && asked.All(p => inhabitant.Beliefs.TryGet(type, p, out var belief) && !belief.Value);
+        asked is { Count: > 0 }
+        && inhabitant.Beliefs.TryGet(type, asked[0], out var first) && !first.Value
+        && !asked.Skip(1).Any(p => inhabitant.Beliefs.TryGet(type, p, out var other) && other.Value);
 
     private OpenWant Submit(World world, Inhabitant inhabitant, string want, List<ObservedThing> materials, Idea? idea = null)
     {

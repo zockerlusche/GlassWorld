@@ -3418,19 +3418,23 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     public bool Fits(string action, string typeId) => _actions.Applying(action, typeId).Count > 0;
 
     /// <summary>
-    /// A3265: the properties the action's rules ask of their target - one of them is enough; null when a rule asks nothing
-    /// (then the action fits every thing).
+    /// A3265: the properties of which the action's rule asks one (requires_any, in the data's order: the first is what is
+    /// learned missing); null when the action has no such rule.
     /// </summary>
-    public IReadOnlyList<string>? AskedBy(string action)
-    {
-        var rules = _actions.Rules(action);
-        return rules.Count == 0 || rules.Any(r => r.RequiresProperty is null)
-            ? null
-            : [.. rules.Select(r => r.RequiresProperty!).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
-    }
+    public IReadOnlyList<string>? AskedBy(string action) =>
+        _actions.Rules(action).FirstOrDefault(r => r.RequiresAny is { Count: > 0 })?.RequiresAny?.ToList();
 
-    private void Learn(World world, Inhabitant inhabitant, string action, string typeId) =>
+    private void Learn(World world, Inhabitant inhabitant, string action, string typeId)
+    {
         Experience(world.Tick, inhabitant, action, typeId, _actions.Rules(action).Select(r => r.RequiresProperty).OfType<string>().Distinct(StringComparer.Ordinal));
+        if (AskedBy(action) is { Count: > 0 } any)
+        {
+            // A3265 (GWTL #55649): what made it possible, if it worked (the listed properties the thing has); if it took
+            // nothing, the first listed as missing ('not portable') - never that a thing one built with is no material.
+            var has = any.Where(p => _objects.Catalog.HasProperty(typeId, p)).ToList();
+            Experience(world.Tick, inhabitant, action, typeId, has.Count > 0 ? has : [any[0]]);
+        }
+    }
 
     /// <summary>
     /// A3208 (D4694 Nr. 9, B2649): what one notices of a thing one has just made or worked on - of its true properties only

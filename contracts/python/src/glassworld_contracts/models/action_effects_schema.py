@@ -237,6 +237,12 @@ class EffectRule(BaseModel):
         None,
         description='B2668: a second true property the target must have as well (e.g. crafted: only made things); omitted or null = none.',
     )
+    requires_any: list[common_schema.VocabId] | None = Field(
+        None,
+        description='A3265: the target must have at least one of these true properties (e.g. portable or building_material: what one can carry off or build with); omitted = none. A try where it has none teaches the first as missing; a try that works teaches those of them it has.',
+        max_length=4,
+        min_length=2,
+    )
     consumes_target: bool
     marks: str | None = Field(
         None,
