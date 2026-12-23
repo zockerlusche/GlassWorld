@@ -418,3 +418,11 @@ def test_quotes_and_things_of_their_own_are_narrow() -> None:
         _props("Ich habe noch nie nachgedacht, was 'formbar' ist. Kannst du es mir zeigen?", clay)
         == []
     )
+
+
+def test_v17_is_active() -> None:
+    """GWTL #55675: switched on after L12113 met every target (told 0, right 73 = 73, wrongly
+    turned down 0 of 81, without a sentence +0, time +4 %, lost to the deadline 0)."""
+    from glassworld_ai.config import load_settings
+
+    assert load_settings(REPO / "ai-service/config.toml").conversation_prompt_version == 17
