@@ -42,6 +42,10 @@ JOB_DATA: dict[str, Any] = json.loads(
 )
 JOB = GenerationJob.model_validate(JOB_DATA)
 PAYLOAD = JOB.payload.build_plan
+# The bowl's kit has only round shapes, which do not turn; A3267's tests turn planks (L12099).
+_BOX_JOB: dict[str, Any] = copy.deepcopy(JOB_DATA)
+_BOX_JOB["payload"]["build_plan"]["shapes"].append("box")
+BOXES = GenerationJob.model_validate(_BOX_JOB).payload.build_plan
 GOOD: dict[str, Any] = json.loads(
     (REPO / "contracts/examples/valid/job-status.build-plan-bowl.json").read_text("utf-8")
 )["result"]["build_plan"]
@@ -244,17 +248,17 @@ def _plank(x: float, step: int, turn: float) -> dict[str, Any]:
 def test_a_long_part_turned_across_fits_as_drawn() -> None:
     """A3267: edge planks long in x at the edges reach out (L12085, warm hut); turned across they
     fit - before, a turned part got half its diagonal both ways and the repair was refused too."""
-    schema = plan_schema(PAYLOAD)
+    schema = plan_schema(BOXES)
     along = [_plank(-0.11, 1, 0), _plank(0.11, 2, 0)]  # x from -0.24 to 0.24 > 0.25 x 1.5
     with pytest.raises(InvalidOutputError, match="beyond"):
-        parse_plan(json.dumps({"parts": along}), schema, PAYLOAD, TOLERANCE)
+        parse_plan(json.dumps({"parts": along}), schema, BOXES, TOLERANCE)
     across = [_plank(-0.11, 1, 90), _plank(0.11, 2, 90)]  # x 0.24, z 0.26
-    parse_plan(json.dumps({"parts": across}), schema, PAYLOAD, TOLERANCE)
+    parse_plan(json.dumps({"parts": across}), schema, BOXES, TOLERANCE)
 
 
 def test_a_refusal_names_the_part_that_reaches_out_on_each_side() -> None:
     """A3267 (b): facts, no solution - on each side the part reaching out farthest in that axis."""
-    schema = plan_schema(PAYLOAD)
+    schema = plan_schema(BOXES)
     parts = [
         _part(
             shape="box",
@@ -269,7 +273,7 @@ def test_a_refusal_names_the_part_that_reaches_out_on_each_side() -> None:
         ),
     ]
     with pytest.raises(InvalidOutputError) as error:
-        parse_plan(json.dumps({"parts": parts}), schema, PAYLOAD, TOLERANCE)
+        parse_plan(json.dumps({"parts": parts}), schema, BOXES, TOLERANCE)
     text = str(error.value)
     assert "together they span 0.45 m in x" in text
     assert (
@@ -286,14 +290,14 @@ def test_a_refusal_names_the_part_that_reaches_out_on_each_side() -> None:
 def test_a_refused_round_part_is_told_with_its_diameter() -> None:
     """GWTL #55676: a cylinder 0.26 m in x and 0.1 m in z is drawn round, 0.26 m across in z too;
     the refusal says so as a fact."""
-    schema = plan_schema(PAYLOAD)
+    schema = plan_schema(BOXES)
     disc = {"x": 0.26, "y": 0.02, "z": 0.1}
     parts = [
         _part(shape="cylinder", size_m=disc, position_m={"x": 0, "y": 0.01, "z": -0.06}),
         _part(shape="box", step=2, size_m=disc, position_m={"x": 0, "y": 0.03, "z": 0.15}),
     ]
     with pytest.raises(InvalidOutputError) as error:
-        parse_plan(json.dumps({"parts": parts}), schema, PAYLOAD, TOLERANCE)
+        parse_plan(json.dumps({"parts": parts}), schema, BOXES, TOLERANCE)
     text = str(error.value)
     assert "in z" in text
     assert "part 1 (cylinder) is 0.26 m long in z" in text
@@ -303,7 +307,7 @@ def test_a_refused_round_part_is_told_with_its_diameter() -> None:
 def test_a_refusal_names_every_axis_that_is_too_large() -> None:
     """GWTL #55680: L12085's warm hut was too large in x and in z; naming only x would cost the
     second of three tries. Each axis with its parts."""
-    schema = plan_schema(PAYLOAD)
+    schema = plan_schema(BOXES)
     parts = [
         _part(
             shape="box",
@@ -318,7 +322,7 @@ def test_a_refusal_names_every_axis_that_is_too_large() -> None:
         ),
     ]
     with pytest.raises(InvalidOutputError) as error:
-        parse_plan(json.dumps({"parts": parts}), schema, PAYLOAD, TOLERANCE)
+        parse_plan(json.dumps({"parts": parts}), schema, BOXES, TOLERANCE)
     text = str(error.value)
     assert "together they span 0.45 m in x" in text
     assert "together they span 0.40 m in z" in text
