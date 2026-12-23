@@ -18,7 +18,8 @@
     "will_per_day": 0.03,
     "will_margin": 0.1,
     "visit_relief": 0.1,
-    "ends_below": 0.05
+    "ends_below": 0.05,
+    "departed_max": 8
   },
   "body_fades_after_days": 3,
   "body_type": "departed",

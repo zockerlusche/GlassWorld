@@ -109,6 +109,12 @@ class Grief(BaseModel):
         ge=0.0,
         le=1.0,
     )
+    departed_max: int | None = Field(
+        None,
+        description='A3251 (GWTL #56244): the most known dead who were no family, but close (a bond of at least ends_below), a decision request names - the closest first. Omitted = none.',
+        ge=0,
+        le=16,
+    )
 
 
 class LifeDeath(BaseModel):

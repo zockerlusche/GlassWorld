@@ -270,6 +270,22 @@ class FeltPlaceRemembered(BaseModel):
     )
 
 
+class KnownDeparted(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(
+        ...,
+        description='Id of an object or inhabitant instance in the world, assigned by the core.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_-]*$',
+    )
+    called: CalledAs | None = Field(
+        None,
+        description='How THIS inhabitant called the one who died - as for one in sight or remembered (A3223): a proper name it knew, else a feature label, else absent. Never a name it did not know (B2462). Optional.',
+    )
+
+
 class RememberedInhabitant(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -480,6 +496,11 @@ class DecisionRequest(BaseModel):
     )
     display_locale: common_schema.Locale
     inhabitant: common_schema.InhabitantState
+    departed: list[KnownDeparted] | None = Field(
+        None,
+        description="A3251 (GWTL #56240/#56244): others this inhabitant was close to - not family (that is in inhabitant.family), a bond above the grief threshold - whose death it knows of; the closest first, at most the data's grief.departed_max. Only that they died, never how. Optional; absent = none.",
+        max_length=16,
+    )
     environment: EnvironmentState
     perception: Perception
     options: list[Option] = Field(

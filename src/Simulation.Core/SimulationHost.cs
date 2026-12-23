@@ -1100,6 +1100,11 @@ public sealed class SimulationHost
             var deaths = lifeEnd;
             decisions.DeathOf = id => deaths.DeathOf(id);
 
+            // A3251 (GWTL #56240): the request says a death only as far as one knows of it; the world's rules keep the truth.
+            decisions.KnowsDeath = deaths.KnowsDeath;
+            decisions.PartnersLost = deaths.PartnersLost;
+            decisions.DepartedOf = deaths.Departed;
+
             // A1392 PR3: grief - who knew the dead, the family relation, the line it never crosses.
             lifeEnd.FadingBelow = content.InhabitantModel.WillToLive.FadingBelow;
             lifeEnd.Lookup = id => objects.TryGet(id, out var thing) ? thing : null;

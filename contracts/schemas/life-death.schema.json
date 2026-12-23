@@ -82,7 +82,8 @@
         "will_per_day": { "description": "How much grief lowers the will to live per day, at strength 1.", "type": "number", "minimum": 0, "maximum": 1 },
         "will_margin": { "description": "Grief never lowers the will to live below the model's fading_below plus this (B2472: no death from grief).", "type": "number", "minimum": 0, "maximum": 1 },
         "visit_relief": { "description": "How much a visit to the grave eases the grief for the one who lies there.", "type": "number", "minimum": 0, "maximum": 1 },
-        "ends_below": { "description": "Below this strength the grief has eased (grief_eased).", "type": "number", "minimum": 0, "maximum": 1 }
+        "ends_below": { "description": "Below this strength the grief has eased (grief_eased).", "type": "number", "minimum": 0, "maximum": 1 },
+        "departed_max": { "description": "A3251 (GWTL #56244): the most known dead who were no family, but close (a bond of at least ends_below), a decision request names - the closest first. Omitted = none.", "type": "integer", "minimum": 0, "maximum": 16 }
       }
     },
     "body_fades_after_days": {
