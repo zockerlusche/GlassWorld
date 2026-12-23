@@ -2342,6 +2342,9 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 Id = s.Key,
                 HoursAgo = (int)Math.Min(1_000_000, (world.Tick - s.Value.Tick) / ticksPerHour),
                 Direction = DirectionOf(inhabitant.Position, s.Value.Position),
+
+                // A3223: what it calls the remembered one, the same rule as for one in sight (CalledOf) - not only 'someone'.
+                Called = _inhabitants.TryGet(s.Key, out var other) ? CalledOf(inhabitant, other) : null,
             })
             .ToList();
         return list.Count > 0 ? list : null;
