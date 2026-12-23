@@ -505,7 +505,7 @@ public sealed partial class BuildingTests : IDisposable
 
     // ------------------------------------------------------------------ helpers (test data only)
 
-    private static (SimulationHost Host, ScriptedJobPort Port, string TypeId) Invented(ulong seed, bool needsSound = true, IDecisionPort? decisions = null)
+    private static (SimulationHost Host, ScriptedJobPort Port, string TypeId) Invented(ulong seed, bool needsSound = true, IDecisionPort? decisions = null, Thought? thought = null)
     {
         var port = new ScriptedJobPort();
         var host = World(port, seed, decisions);
@@ -519,6 +519,11 @@ public sealed partial class BuildingTests : IDisposable
         var job = Assert.Single(port.Submitted, j => j.Kind == JobKind.Invention);
         var approved = Approved(job);
         approved.Result!.Invention!.Sound!.Needed = needsSound;
+        if (thought is not null)
+        {
+            approved.Result.Invention.Thought = thought;
+        }
+
         port.Answer(job, approved);
         host.World.Step();
         var typeId = InventionSystem.TypeIdFor(job.RequestId);
