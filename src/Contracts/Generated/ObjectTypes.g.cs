@@ -199,6 +199,13 @@ namespace GlassWorld.Contracts
         public int? DensityPermille { get; set; } = default!;
 
         /// <summary>
+        /// The material flows (A3206 2b, GWTL #54915): a part of it in a building plan is no wall and bears nothing - it is left out when the core measures what the thing can do. An invented material flows only when all it is made of flows. A physical value, not a property: inhabitants learn it by trying. Omitted = false.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("fluid")]
+        public bool? Fluid { get; set; } = default!;
+
+        /// <summary>
         /// What it carries before it gives way, in kilograms (D1105 S1: stacking, stepping on it).
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

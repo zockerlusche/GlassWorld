@@ -27,14 +27,19 @@ public sealed class PlanGeometry
     ];
 
     private readonly short[] _owner;
+    private readonly long[] _alone;
+    private readonly long[] _volumes;
 
-    private PlanGeometry(int cellMm, int nx, int ny, int nz, short[] owner, long[] alone, long[] volumes)
+    private PlanGeometry(int cellMm, int nx, int ny, int nz, short[] owner, long[] alone, long[] volumes, long minYMm = 0)
     {
         CellMm = cellMm;
+        MinYMm = minYMm;
         Nx = nx;
         Ny = ny;
         Nz = nz;
         _owner = owner;
+        _alone = alone;
+        _volumes = volumes;
         var cells = new long[alone.Length];
         foreach (var o in owner)
         {
@@ -61,6 +66,9 @@ public sealed class PlanGeometry
 
     /// <summary>Edge of one cell in millimetres.</summary>
     public int CellMm { get; }
+
+    /// <summary>Height of the raster's bottom against the plan's ground (y = 0), in millimetres.</summary>
+    public long MinYMm { get; }
 
     /// <summary>Cells along x.</summary>
     public int Nx { get; }
@@ -135,7 +143,160 @@ public sealed class PlanGeometry
             }
         }
 
-        return new PlanGeometry(cell, nx, ny, nz, owner, alone, [.. parts.Select(p => p.VolumeMm3(settings.OpenWallMm))]);
+        return new PlanGeometry(cell, nx, ny, nz, owner, alone, [.. parts.Select(p => p.VolumeMm3(settings.OpenWallMm))], minY);
+    }
+
+    /// <summary>
+    /// A3206 2b (GWTL #54907 Nr. 3, #54910, #54915): the raster with only the parts that bear - those that do not flow and
+    /// that touching parts join to the ground. The ground is the plan's own (y = 0, where the builder is told the thing
+    /// stands) - or, where everything in the plan, flowing parts too, lies higher (a flat ring drawn with a thinner band,
+    /// a thing planned above the ground), its lowest cell: the thing rests on it. Two parts touch where at most
+    /// <paramref name="contactMm"/> of empty space (or flowing stuff) lies between their cells along an axis; a part
+    /// touches the ground when its lowest cell starts at most that high above it. Where the cell is coarser, one cell is
+    /// bridged - the raster cannot tell a smaller gap. A part hanging in the air and a flowing part are left out (their
+    /// cells empty, no mass); the plan itself stays as it is.
+    /// </summary>
+    /// <param name="fluid">Whether a part (plan index) is of a flowing material.</param>
+    /// <param name="contactMm">The largest gap that still counts as touching, in millimetres.</param>
+    /// <returns>
+    /// The bearing raster, the number of solid parts left hanging, the number of flowing parts left out, and per part
+    /// (plan index) whether it was left out - a part inside another one (no cell of its own) is not.
+    /// </returns>
+    public (PlanGeometry Bearing, int Loose, int Fluid, IReadOnlyList<bool> LeftOut) Bearing(Func<int, bool> fluid, int contactMm)
+    {
+        ArgumentNullException.ThrowIfNull(fluid);
+        var count = _alone.Length;
+        var bears = new bool[count];
+        var left = new bool[count];
+        int fluids = 0, open = 0;
+        for (var i = 0; i < count; i++)
+        {
+            var flows = fluid(i);
+            left[i] = flows;
+            bears[i] = !flows && PartCells[i] > 0;
+            fluids += flows ? 1 : 0;
+            open += bears[i] ? 1 : 0;
+        }
+
+        // Union of touching parts; index count is the ground. 'open' counts bearing parts not yet joined to the ground,
+        // so the scan stops as soon as all are.
+        var parent = Enumerable.Range(0, count + 1).ToArray();
+        int Find(int a)
+        {
+            while (parent[a] != a)
+            {
+                a = parent[a] = parent[parent[a]];
+            }
+
+            return a;
+        }
+
+        var grounded = new bool[count];
+        void Join(int a, int b)
+        {
+            int ra = Find(a), rb = Find(b);
+            if (ra == rb)
+            {
+                return;
+            }
+
+            parent[ra] = rb;
+            if (Find(count) == rb)
+            {
+                for (var i = 0; i < count; i++)
+                {
+                    if (bears[i] && !grounded[i] && Find(i) == rb)
+                    {
+                        grounded[i] = true;
+                        open--;
+                    }
+                }
+            }
+        }
+
+        var gap = contactMm <= 0 ? 0 : Math.Max(1, (contactMm + CellMm - 1) / CellMm);
+        long strideZ = Nx, strideY = (long)Nx * Nz;
+        var lowest = 0;
+        while (lowest < Ny - 1 && Array.FindIndex(_owner, (int)(lowest * strideY), (int)strideY, o => o > 0) < 0)
+        {
+            lowest++;
+        }
+
+        var reach = Math.Max(0, MinYMm + ((long)lowest * CellMm)) + ((long)gap * CellMm);
+        for (var y = 0; y < Ny && open > 0; y++)
+        {
+            var onGround = MinYMm + ((long)y * CellMm) <= reach;
+            for (var z = 0; z < Nz; z++)
+            {
+                for (var x = 0; x < Nx; x++)
+                {
+                    var at = (y * strideY) + (z * strideZ) + x;
+                    var part = _owner[at] - 1;
+                    if (part < 0 || !bears[part])
+                    {
+                        continue;
+                    }
+
+                    if (onGround)
+                    {
+                        Join(part, count);
+                    }
+
+                    for (var step = 1; step <= gap + 1 && x + step < Nx; step++)
+                    {
+                        var other = _owner[at + step] - 1;
+                        if (other >= 0 && bears[other])
+                        {
+                            Join(part, other);
+                            break;
+                        }
+                    }
+
+                    for (var step = 1; step <= gap + 1 && z + step < Nz; step++)
+                    {
+                        var other = _owner[at + (step * strideZ)] - 1;
+                        if (other >= 0 && bears[other])
+                        {
+                            Join(part, other);
+                            break;
+                        }
+                    }
+
+                    for (var step = 1; step <= gap + 1 && y + step < Ny; step++)
+                    {
+                        var other = _owner[at + (step * strideY)] - 1;
+                        if (other >= 0 && bears[other])
+                        {
+                            Join(part, other);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        var loose = 0;
+        for (var i = 0; i < count; i++)
+        {
+            if (bears[i] && !grounded[i])
+            {
+                loose++;
+                left[i] = true;
+            }
+        }
+
+        if (loose == 0 && fluids == 0)
+        {
+            return (this, 0, 0, left);
+        }
+
+        var owner = new short[_owner.Length];
+        for (var c = 0; c < owner.Length; c++)
+        {
+            owner[c] = _owner[c] > 0 && grounded[_owner[c] - 1] ? _owner[c] : (short)0;
+        }
+
+        return (new PlanGeometry(CellMm, Nx, Ny, Nz, owner, _alone, _volumes, MinYMm), loose, fluids, left);
     }
 
     /// <summary>The part (plan index) that fills a cell, or -1 when it is empty or outside the raster.</summary>
