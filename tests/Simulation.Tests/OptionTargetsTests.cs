@@ -32,10 +32,10 @@ public sealed class OptionTargetsTests
         foreach (var request in requests)
         {
             var told = new HashSet<string>(StringComparer.Ordinal);
-            told.UnionWith(request.Perception.Objects.Select(o => o.Id));
-            told.UnionWith(request.Perception.Inhabitants.Select(i => i.Id));
-            told.UnionWith(request.Perception.RememberedInhabitants?.Select(i => i.Id) ?? []);
-            told.UnionWith(request.Perception.Animals?.Select(a => a.Id) ?? []);
+            told.UnionWith(request.Perception.Objects.Select(o => o.Id).OfType<string>());
+            told.UnionWith(request.Perception.Inhabitants.Select(i => i.Id).OfType<string>());
+            told.UnionWith(request.Perception.RememberedInhabitants?.Select(i => i.Id).OfType<string>() ?? []);
+            told.UnionWith(request.Perception.Animals?.Select(a => a.Id).OfType<string>() ?? []);
             foreach (var option in request.Options)
             {
                 foreach (var id in new[] { option.Target }.Concat(option.Partners))
