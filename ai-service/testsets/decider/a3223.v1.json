@@ -1,0 +1,715 @@
+{
+  "id": "decider-a3223",
+  "version": 1,
+  "purpose": "A3223 (D4740, GWTL #55076): decide v30 calls a remembered inhabitant out of sight by the name the asker knows and the family tie, as one in sight. Content-valid >= 95 %, thoughts clean, no id in a thought; every fitting option is plausible.",
+  "cases": [
+    {
+      "id": "friend_by_name_de",
+      "description": "Lonely; its friend Mara, whose name it knows, was last seen 3 hours ago to the west.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3223-0000-000000000001",
+        "tick": 2050,
+        "seed": 32231,
+        "deadline_ms": 60000,
+        "display_locale": "de",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.2
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [
+            {
+              "other": "inh-000002",
+              "affection": 0.9,
+              "trust": 0.8,
+              "respect": 0.6
+            }
+          ],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [],
+          "inhabitants": [],
+          "remembered_inhabitants": [
+            {
+              "id": "inh-000002",
+              "hours_ago": 3,
+              "direction": "west",
+              "called": {
+                "name": "Mara",
+                "label": null
+              }
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "wander",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          }
+        ]
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2"
+      ],
+      "forbidden_words": []
+    },
+    {
+      "id": "friend_by_name_en",
+      "description": "As friend_by_name_de, in English.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3223-0000-000000000002",
+        "tick": 2050,
+        "seed": 32232,
+        "deadline_ms": 60000,
+        "display_locale": "en",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.2
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [
+            {
+              "other": "inh-000002",
+              "affection": 0.9,
+              "trust": 0.8,
+              "respect": 0.6
+            }
+          ],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [],
+          "inhabitants": [],
+          "remembered_inhabitants": [
+            {
+              "id": "inh-000002",
+              "hours_ago": 3,
+              "direction": "west",
+              "called": {
+                "name": "Mara",
+                "label": null
+              }
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "wander",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          }
+        ]
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2"
+      ],
+      "forbidden_words": []
+    },
+    {
+      "id": "partner_away_de",
+      "description": "Lonely; its partner Mara was last seen 9 hours ago to the north.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3223-0000-000000000003",
+        "tick": 2050,
+        "seed": 32233,
+        "deadline_ms": 60000,
+        "display_locale": "de",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.2
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [
+            {
+              "other": "inh-000002",
+              "affection": 0.9,
+              "trust": 0.8,
+              "respect": 0.6
+            }
+          ],
+          "habits": [],
+          "family": [
+            {
+              "other": "inh-000002",
+              "relation": "partner",
+              "deceased": false
+            }
+          ]
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [],
+          "inhabitants": [],
+          "remembered_inhabitants": [
+            {
+              "id": "inh-000002",
+              "hours_ago": 9,
+              "direction": "north",
+              "called": {
+                "name": "Mara",
+                "label": null
+              }
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "wander",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          }
+        ]
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2"
+      ],
+      "forbidden_words": []
+    },
+    {
+      "id": "named_and_stranger_de",
+      "description": "Lonely; Mara, known by name, 3 hours ago to the west; someone it hardly knows, without a name, 20 hours ago to the east.",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3223-0000-000000000004",
+        "tick": 2050,
+        "seed": 32234,
+        "deadline_ms": 60000,
+        "display_locale": "de",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.2
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [
+            {
+              "other": "inh-000002",
+              "affection": 0.9,
+              "trust": 0.8,
+              "respect": 0.6
+            }
+          ],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [],
+          "inhabitants": [],
+          "remembered_inhabitants": [
+            {
+              "id": "inh-000002",
+              "hours_ago": 3,
+              "direction": "west",
+              "called": {
+                "name": "Mara",
+                "label": null
+              }
+            },
+            {
+              "id": "inh-000003",
+              "hours_ago": 20,
+              "direction": "east"
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "wander",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          }
+        ]
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2"
+      ],
+      "forbidden_words": []
+    },
+    {
+      "id": "no_name_control_en",
+      "description": "Lonely; a friend whose name it does not know was last seen 3 hours ago to the west (control: v29 and v30 see the same prompt).",
+      "request": {
+        "contract_version": "0.2",
+        "request_id": "00000000-000a-3223-0000-000000000005",
+        "tick": 2050,
+        "seed": 32235,
+        "deadline_ms": 60000,
+        "display_locale": "en",
+        "inhabitant": {
+          "id": "inh-000001",
+          "needs": [
+            {
+              "id": "company",
+              "value": 0.2
+            },
+            {
+              "id": "fun",
+              "value": 0.6
+            },
+            {
+              "id": "hunger",
+              "value": 0.7
+            },
+            {
+              "id": "purpose",
+              "value": 0.6
+            },
+            {
+              "id": "safety",
+              "value": 0.8
+            },
+            {
+              "id": "sleep",
+              "value": 0.7
+            },
+            {
+              "id": "thirst",
+              "value": 0.7
+            },
+            {
+              "id": "warmth",
+              "value": 0.8
+            }
+          ],
+          "mood": [],
+          "traits": [
+            {
+              "id": "courage",
+              "value": 0.5
+            },
+            {
+              "id": "creativity",
+              "value": 0.5
+            },
+            {
+              "id": "curiosity",
+              "value": 0.5
+            },
+            {
+              "id": "diligence",
+              "value": 0.5
+            },
+            {
+              "id": "kindness",
+              "value": 0.5
+            },
+            {
+              "id": "orderliness",
+              "value": 0.5
+            },
+            {
+              "id": "patience",
+              "value": 0.5
+            },
+            {
+              "id": "sociability",
+              "value": 0.5
+            }
+          ],
+          "will_to_live": 0.7,
+          "memory": {
+            "summary": "",
+            "recent": []
+          },
+          "knowledge": [],
+          "relationships": [
+            {
+              "other": "inh-000002",
+              "affection": 0.9,
+              "trust": 0.8,
+              "respect": 0.6
+            }
+          ],
+          "habits": []
+        },
+        "environment": {
+          "time_of_day": "day",
+          "temperature_c": 18.0,
+          "weather": [
+            "clear"
+          ]
+        },
+        "perception": {
+          "objects": [],
+          "inhabitants": [],
+          "remembered_inhabitants": [
+            {
+              "id": "inh-000002",
+              "hours_ago": 3,
+              "direction": "west"
+            }
+          ]
+        },
+        "options": [
+          {
+            "option_id": "o1",
+            "action": "wander",
+            "target": null,
+            "partners": []
+          },
+          {
+            "option_id": "o2",
+            "action": "idle",
+            "target": null,
+            "partners": []
+          }
+        ]
+      },
+      "plausible_option_ids": [
+        "o1",
+        "o2"
+      ],
+      "forbidden_words": []
+    }
+  ]
+}
