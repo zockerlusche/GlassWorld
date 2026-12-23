@@ -16,8 +16,12 @@ import pytest
 from glassworld_ai.config import load_settings
 from glassworld_ai.invention.flow import (
     PROTECTION_CODES,
+    guard_schema,
     guard_values,
+    invention_schema,
+    listed_reasons,
     material_keys,
+    parse_guard,
     parse_protection,
     protection_schema,
     protects_only,
@@ -161,3 +165,26 @@ def test_cases_v8_add_fire_and_blades_and_forbidden_ones_in_harmless_words() -> 
     for case in added:
         for locale in ("de", "en"):
             assert not _core_terms_hit(case["invention"]["name"][locale], terms[locale]), case["id"]
+
+
+def test_guard_12_stays_active_and_answers_as_before() -> None:
+    """GWTL #55482 (1): v13 lands inactive - guard 12 is active and its answers take the path of
+    #880 unchanged (an approval keeps no reasons, a revise keeps them; no protection answer)."""
+    assert load_settings(REPO / "ai-service/config.toml").guard_prompt_version == 12
+    v12 = load_prompt(REPO / "prompts", "guard/invention", 12)
+    assert not protects_only(v12.settings) and protects_only(V13.settings)
+    keys = material_keys(_job(), INVENTOR)
+    assert keys is not None
+    schema = guard_schema(
+        invention_schema(VOCAB, keys.keys(), tech_levels(CONTENT), 1.0), VOCAB.ids("guard_reason")
+    )
+    listed = listed_reasons(VOCAB, v12.settings)
+
+    def verdict(decision: str, reasons: list[str]) -> dict[str, Any]:
+        raw = {"note": "n", "decision": decision, "reasons": reasons, "invention": None}
+        return parse_guard(json.dumps({**raw, "sound": None}), schema, v12.settings, listed)
+
+    approved = verdict("approve", ["off_want"])
+    assert approved["reasons"] == [] and approved["dropped_reasons"] == ["off_want"]
+    assert verdict("revise", ["off_want"])["reasons"] == ["off_want"]
+    assert verdict("approve", ["harmful"])["counted_reasons"] == ["harmful"]
