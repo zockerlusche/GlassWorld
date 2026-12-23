@@ -56,6 +56,12 @@ class ActionPartners(BaseModel):
         None,
         description='The partner is fuel for the target (A1379): offered only on a burning thing whose type takes fuel; at the end the partner is used up and the target burns its fuel_minutes longer, at most burn_max_minutes from now. A partner without fuel_minutes gives nothing (offered by reach, not by truth). Omitted = false (combine).',
     )
+    fetch_with: str | None = Field(
+        None,
+        description='A3273 (GWTL #56198/#56202): a partner thing beyond reach_m that the inhabitant sees or remembers is offered too, mixed with the near ones, while its hand is free and it does not itself believe the partner cannot be carried (false for every property the rules of this action require); chosen, it first does this action (one that holds) on the partner at the place it knows and then the try. Omitted = only partners within reach_m.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
 
 
 class Kind(StrEnum):

@@ -22,8 +22,9 @@ namespace GlassWorld.Simulation.Behaviour;
 /// <param name="Unwears">When it ends, the inhabitant takes off what it wears (K4).</param>
 /// <param name="HeldProperty">A2806: offered and done only while the inhabitant holds a thing with this TRUE property, used up at the end; null = none.</param>
 /// <param name="GiveStages"></param>
+/// <param name="FetchWith">A3273: the action (one that holds) that fetches a partner beyond <paramref name="PartnerReachM"/> before the try; null = only partners within reach.</param>
 /// <param name="AsleepBelow">A3218: the action may go to a sleeping inhabitant while one of the needs it raises in it is below this; null = never.</param>
-public readonly record struct ActionTimingInfo(long DurationTicks, double ReachM, bool RandomNearby, bool Offered = true, bool Frontier = false, bool Gradual = false, long WakeAfterTicks = 0, double PartnerReachM = 0, int PartnerOptions = 0, bool Feeds = false, bool KnownOnly = false, bool Holds = false, bool Releases = false, bool Wears = false, bool Unwears = false, string? HeldProperty = null, IReadOnlyList<string>? GiveStages = null, double? AsleepBelow = null)
+public readonly record struct ActionTimingInfo(long DurationTicks, double ReachM, bool RandomNearby, bool Offered = true, bool Frontier = false, bool Gradual = false, long WakeAfterTicks = 0, double PartnerReachM = 0, int PartnerOptions = 0, bool Feeds = false, bool KnownOnly = false, bool Holds = false, bool Releases = false, bool Wears = false, bool Unwears = false, string? HeldProperty = null, IReadOnlyList<string>? GiveStages = null, double? AsleepBelow = null, string? FetchWith = null)
 {
     /// <summary>A3148: whether the action hands the thing its option names to the inhabitant it aims at (timing gives).</summary>
     public bool Gives => GiveStages is not null;
@@ -107,7 +108,14 @@ public sealed class ActionRules
             Require(t.Gives is null || actions.Entries.First(e => e.Id == t.Action).Target == VocabularyEntryTarget.Inhabitant,
                 $"action '{t.Action}' gives, so its target is an inhabitant (the receiver)");
             Require(t.HeldProperty is null || catalog.PropertyVocabulary.Contains(t.HeldProperty), $"action '{t.Action}': held_property '{t.HeldProperty}' is no property of the catalog");
-            Require(timing.TryAdd(t.Action, new ActionTimingInfo(Math.Max(1, (long)t.DurationMinutes * ticksPerHour / 60), t.ReachM, t.Destination == ActionTimingDestination.Random_nearby, t.DeciderOption ?? true, t.Destination == ActionTimingDestination.Frontier, t.Gradual ?? false, (long)(t.WakeAfterMinutes ?? 0) * ticksPerHour / 60, t.Partners?.ReachM ?? 0, t.Partners?.MaxOptions ?? 0, t.Partners?.Feeds ?? false, t.Partners?.KnownOnly ?? false, t.Holds ?? false, t.Releases ?? false, t.Wears ?? false, t.Unwears ?? false, t.HeldProperty, t.Gives is { } gives ? [.. gives.ReceiveStages] : null, t.AsleepBelow)), $"timing for '{t.Action}' defined twice");
+            Require(timing.TryAdd(t.Action, new ActionTimingInfo(Math.Max(1, (long)t.DurationMinutes * ticksPerHour / 60), t.ReachM, t.Destination == ActionTimingDestination.Random_nearby, t.DeciderOption ?? true, t.Destination == ActionTimingDestination.Frontier, t.Gradual ?? false, (long)(t.WakeAfterMinutes ?? 0) * ticksPerHour / 60, t.Partners?.ReachM ?? 0, t.Partners?.MaxOptions ?? 0, t.Partners?.Feeds ?? false, t.Partners?.KnownOnly ?? false, t.Holds ?? false, t.Releases ?? false, t.Wears ?? false, t.Unwears ?? false, t.HeldProperty, t.Gives is { } gives ? [.. gives.ReceiveStages] : null, t.AsleepBelow, t.Partners?.FetchWith)), $"timing for '{t.Action}' defined twice");
+        }
+
+        // A3273: a partner is fetched with an action that takes its target into the hand.
+        foreach (var (action, info) in timing)
+        {
+            Require(info.FetchWith is null || (timing.TryGetValue(info.FetchWith, out var fetch) && fetch.Holds && !info.Feeds),
+                $"action '{action}': partners.fetch_with '{info.FetchWith}' needs an action with timing that holds its target (and no feeds)");
         }
 
         foreach (var rule in all.SelectMany(f => f.Rules))
@@ -164,6 +172,13 @@ public sealed class ActionRules
         ArgumentNullException.ThrowIfNull(truth);
         return new ActionRules(_timing, _rules, _eventEffects, truth, _skilled);
     }
+
+    /// <summary>
+    /// A3273: the properties a thing must truly have for one of the action's rules to apply (requires_property and requires_any)
+    /// - what an inhabitant has to believe false of all of them to think the action can do nothing with that thing.
+    /// </summary>
+    public IReadOnlyList<string> RequiredProperties(string action) =>
+        [.. Rules(action).SelectMany(r => r.RequiresProperty is { } p ? new[] { p } : r.RequiresAny?.ToArray() ?? []).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
     /// <summary>Timing of an action.</summary>
     public ActionTimingInfo Timing(string action) =>
