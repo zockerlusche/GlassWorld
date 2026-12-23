@@ -247,27 +247,27 @@ namespace GlassWorld.Contracts
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("litter")]
-        Litter = 17,
+        Litter = 18,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("reeds")]
-        Reeds = 18,
+        Reeds = 19,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("flame")]
-        Flame = 19,
+        Flame = 20,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("cradle")]
-        Cradle = 20,
+        Cradle = 21,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("marker")]
-        Marker = 21,
+        Marker = 22,
 
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("none")]
-        None = 22,
+        None = 23,
 
 
     }
