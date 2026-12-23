@@ -128,6 +128,31 @@ public sealed class CombineOfferTests
     }
 
     [Fact]
+    public void WhatItPutsDownOnTheWayStaysBehindAndTheTryIsCancelled()
+    {
+        // GWTL #56341, the other way round: it lets go of the flint after setting off; the flint stays where it fell, 20 m from
+        // the wood, and the try ends as before - the partner gone, nothing remembered as tried in vain.
+        var (host, events) = World();
+        var asker = host.Inhabitants.Get(Actor);
+        var flint = host.Objects.Spawn("flint", asker.Position);
+        asker.Held = flint.Id;
+        host.Objects.SetHeld(flint.Id, asker.Id);
+        var wood = host.Objects.Spawn("dry_wood", new Position(20, 0));
+        Start(host, wood, flint);
+        host.World.Run(1);
+        asker.Held = null;
+        host.Objects.SetHeld(flint.Id, null);
+        for (var i = 0; i < 2000 && asker.Activity is { Action: Combine }; i++)
+        {
+            host.World.Run(1);
+        }
+
+        Assert.Contains(events, e => e.Kind == InhabitantsSystem.ActionCancelled && e.Action == Combine);
+        Assert.DoesNotContain(events, e => e.Kind == InhabitantsSystem.ActionFinished && e.Action == Combine);
+        Assert.Empty(asker.TriedInVain);
+    }
+
+    [Fact]
     public void AFreeMomentOffersEachPairOfKindsOnce()
     {
         // Under the tree: many apples around the asker, one flint and one piece of wood among them.
