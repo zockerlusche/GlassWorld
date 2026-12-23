@@ -225,15 +225,19 @@ public sealed class PerfTests
             // A3255: the memory beside it - the same steps and parts; the parts allocate no more than the step (one decimal each).
             var kb = File.ReadAllLines(path + ".kb.csv");
             Assert.Equal(rows.Length, kb.Length);
-            Assert.Equal(["tick", "step_kb", .. header.Skip(3)], kb[0].Split(','));
+            // GWTL #56106: and per step the GC pause (ms) and the highest generation collected in it (-1 none).
+            Assert.Equal(["tick", "step_kb", "gc_pause_ms", "gc_gen", .. header.Skip(3)], kb[0].Split(','));
             Assert.Equal(rows.Skip(1).Select(r => r.Split(',')[0]), kb.Skip(1).Select(r => r.Split(',')[0]));
             Assert.All(kb.Skip(1), row =>
             {
                 var values = row.Split(',').Skip(1).Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToList();
-                Assert.All(values, v => Assert.True(v >= 0));
-                Assert.True(values.Skip(1).Sum() <= values[0] + (0.05 * values.Count));
+                Assert.True(values[0] >= 0 && values[1] >= 0);
+                Assert.InRange(values[2], -1, 2);
+                var parts = values.Skip(3).ToList();
+                Assert.All(parts, v => Assert.True(v >= 0));
+                Assert.True(parts.Sum() <= values[0] + (0.05 * (parts.Count + 1)));
             });
-            Assert.Contains(kb.Skip(1), row => row.Split(',').Skip(2).Any(v => double.Parse(v, CultureInfo.InvariantCulture) > 0));
+            Assert.Contains(kb.Skip(1), row => row.Split(',').Skip(4).Any(v => double.Parse(v, CultureInfo.InvariantCulture) > 0));
         }
         finally
         {

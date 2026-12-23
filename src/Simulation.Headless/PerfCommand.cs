@@ -358,6 +358,7 @@ internal static class PerfCommand
         var perStep = options.CsvPath is null ? null : new List<double[]>(measured);
         var perStepKb = options.CsvPath is null ? null : new List<double[]>(measured);
         var stepKb = options.CsvPath is null ? null : new double[measured];
+        var stepGc = options.CsvPath is null ? null : new (double PauseMs, int Gen)[measured]; // A3255 (GWTL #56106)
         var (sent, received) = (port.Sent, port.Received);
         var gen = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2));
         using var process = Process.GetCurrentProcess();
@@ -366,12 +367,16 @@ internal static class PerfCommand
         for (var t = 0; t < measured; t++)
         {
             var bytesBefore = GC.GetAllocatedBytesForCurrentThread();
+            var pauseBefore = GC.GetTotalPauseDuration();
+            var gensBefore = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2));
             var started = Stopwatch.GetTimestamp();
             world.Step();
             var whole = Stopwatch.GetTimestamp() - started;
             if (stepKb is not null)
             {
                 stepKb[t] = (GC.GetAllocatedBytesForCurrentThread() - bytesBefore) / 1024.0;
+                var collected = GC.CollectionCount(2) > gensBefore.Item3 ? 2 : GC.CollectionCount(1) > gensBefore.Item2 ? 1 : GC.CollectionCount(0) > gensBefore.Item1 ? 0 : -1;
+                stepGc![t] = ((GC.GetTotalPauseDuration() - pauseBefore).TotalMilliseconds, collected);
             }
 
             // The step and its parts in one time base: stopwatch ticks, turned into milliseconds by the timer.
@@ -393,7 +398,7 @@ internal static class PerfCommand
         if (perStep is not null)
         {
             WriteCsv(options.CsvPath!, firstTick, step, withPort, timer.Parts, perStep);
-            WriteKbCsv(options.CsvPath! + ".kb.csv", firstTick, stepKb!, timer.Parts, perStepKb!);
+            WriteKbCsv(options.CsvPath! + ".kb.csv", firstTick, stepKb!, stepGc!, timer.Parts, perStepKb!);
         }
 
         var stats = StepStats.Of(step, firstTick);
@@ -598,10 +603,10 @@ internal static class PerfCommand
     /// A3255: the memory beside the times - per measured step the kilobytes the step allocated and those every part
     /// allocated alone (the parts never overlap, as in the times file).
     /// </summary>
-    private static void WriteKbCsv(string path, long firstTick, double[] step, IReadOnlyList<string> parts, List<double[]> perStep)
+    private static void WriteKbCsv(string path, long firstTick, double[] step, (double PauseMs, int Gen)[] gc, IReadOnlyList<string> parts, List<double[]> perStep)
     {
         using var csv = new StreamWriter(path, append: false, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-        csv.Write("tick,step_kb");
+        csv.Write("tick,step_kb,gc_pause_ms,gc_gen");
         foreach (var part in parts)
         {
             csv.Write(',');
@@ -611,7 +616,7 @@ internal static class PerfCommand
         csv.Write('\n');
         for (var t = 0; t < perStep.Count; t++)
         {
-            csv.Write(string.Create(CultureInfo.InvariantCulture, $"{firstTick + t},{step[t]:F1}"));
+            csv.Write(string.Create(CultureInfo.InvariantCulture, $"{firstTick + t},{step[t]:F1},{gc[t].PauseMs:F2},{gc[t].Gen}"));
             for (var p = 0; p < parts.Count; p++)
             {
                 csv.Write(string.Create(CultureInfo.InvariantCulture, $",{(p < perStep[t].Length ? perStep[t][p] : 0):F1}"));
