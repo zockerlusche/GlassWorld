@@ -848,3 +848,43 @@ def test_inventor_v11_names_a_material_in_german_too() -> None:
     assert other_names(TEXTS, inventor.settings, ["clay_lump", "inv_3fa2c19b7e04"]) == {}
     v10 = load_prompt(PROMPTS, "invention/invent", 10)
     assert "German" not in inventor_values(job, v10, VOCAB, "", TEXTS)["materials"]
+
+
+def test_inventor_v11_knowledge_names_kinds_like_the_materials() -> None:
+    """GWTL #54982: v11 wrote 'flint is edible' in its knowledge. Now a kind there reads as the
+    materials name it - its display name, with its key when it is a material; an invention by the
+    inhabitant's name for it, never its id. v10 renders its knowledge as measured."""
+    from glassworld_ai.invention.flow import inventor_values
+
+    raw = json.loads(
+        (REPO / "contracts/examples/valid/generation-job.invention-made-material.json").read_text(
+            "utf-8"
+        )
+    )
+    raw = json.loads(json.dumps(raw).replace('"clay_lump"', '"flint"'))
+    known = raw["payload"]["invention"]["inhabitant"]["knowledge"]
+    first = copy.deepcopy(known[0])
+    first.pop("label", None)
+    known += [
+        {**first, "subject": {"kind": "type", "id": "flint"}, "property": "edible"},
+        {**first, "subject": {"kind": "type", "id": "healing_herb"}, "property": "edible"},
+        {
+            **first,
+            "subject": {"kind": "type", "id": "inv_3fa2c19b7e04"},
+            "property": "crafted",
+            "label": {"de": "Wasserschale", "en": "water bowl"},
+        },
+    ]
+    job = GenerationJob.model_validate(raw)
+    v11 = load_prompt(PROMPTS, "invention/invent", 11)
+    keys = material_keys(job, v11)
+    assert keys is not None
+    said = inventor_values(job, v11, VOCAB, "", TEXTS)["knowledge"]
+    assert f"- grey nodule stone ({keys.key('flint')}) is edible" in said
+    assert "- scentleaf is edible" in said
+    assert '- the thing you call "Wasserschale"' in said
+    _clean(said)
+    assert "inv_" not in said
+    v10 = load_prompt(PROMPTS, "invention/invent", 10)
+    old = inventor_values(job, v10, VOCAB, "", TEXTS)["knowledge"]
+    assert "- flint is edible" in old and "- healing_herb is edible" in old

@@ -299,10 +299,17 @@ def parse_guard(raw: str, schema: dict[str, Any]) -> dict[str, Any]:
 
 
 def _knowledge_text(
-    payload: Any, settings: dict[str, Any], locale: str = "en", quiet: Collection[str] = ()
+    payload: Any,
+    settings: dict[str, Any],
+    locale: str = "en",
+    quiet: Collection[str] = (),
+    keys: ThingKeys | None = None,
 ) -> str:
     """v6 (A1582, R8): what the inhabitant believes about the things it sees - its own beliefs
-    with where they come from, never the truth (GW1 #372). Empty without the setting."""
+    with where they come from, never the truth (GW1 #372). Empty without the setting.
+    A3215 (GWTL #54982, with keys = thing_words "names"): a kind as the materials name it - its
+    display name, with its key when it is one of the materials; an invention by the inhabitant's
+    name for it ('made thing' without one); never its id."""
     if not isinstance(settings.get("source_words"), dict):
         return ""
     sources = source_words(settings)
@@ -316,10 +323,26 @@ def _knowledge_text(
         # never its runtime id alone.
         type_id = plain_id(entry.subject.id)
         name = own_names([(type_id, getattr(entry, "label", None))], locale).get(type_id)
-        said = f'{type_id} (you call it "{name}")' if name else type_id
+        said = (
+            _known_word(type_id, name, keys)
+            if keys is not None
+            else (f'{type_id} (you call it "{name}")' if name else type_id)
+        )
         fading = f"{UNSURE}; " if unsure(entry) else ""
         lines.append(f"- {said} {verb} {humanize(plain_id(entry.property))} ({fading}{how})")
     return "\n".join(lines) or "- (nothing yet)"
+
+
+def _known_word(type_id: str, name: str | None, keys: ThingKeys) -> str:
+    """A3215 (GWTL #54982): a kind in the knowledge as the materials show it (_material_word)."""
+    key = keys.key(type_id) if type_id in keys.to_id.values() else None
+    if name:
+        said = f'the thing you call "{name}"'
+    else:
+        said = humanize(type_id)
+        if RUNTIME_TYPE.search(said):
+            said = "a made thing"
+    return f"{said} ({key})" if key else said
 
 
 def _material_word(
@@ -482,7 +505,7 @@ def _inventor_values(
             else None,
         ),
         "knowledge": _knowledge_text(
-            payload, settings, plain_id(job.display_locale), vocab.silent_when_false
+            payload, settings, plain_id(job.display_locale), vocab.silent_when_false, keys
         ),
         "tech_level": humanize(plain_id(payload.tech_level)),
         "processes": "\n".join(
@@ -607,11 +630,12 @@ async def run_flow(
     keys = material_keys(job, inventor)
     if (keys is None) != (material_keys(job, guard) is None):
         raise ContextError("inventor and guard prompts must both name things or neither")
-    allowed = (
-        levels[: levels.index(plain_id(payload.tech_level)) + 1]
-        if plain_id(payload.tech_level) in levels
-        else levels
-    )
+    world_level = plain_id(payload.tech_level)
+    if world_level not in levels:
+        # A3241 (GWTL #55070): an unknown world level allowed every level here before, and the
+        # guard judged against a level that does not exist (test sets v1-v6: 'hut', 'tool').
+        raise ContextError(f"world tech level {world_level!r} is not a known tech level")
+    allowed = levels[: levels.index(world_level) + 1]
     materials = keys.keys() if keys is not None else [plain_id(m.type) for m in payload.materials]
     shape = invention_schema(vocab, materials, allowed, float(payload.limits.max_size_m))
     i_schema, g_schema = inventor_schema(shape), guard_schema(shape, vocab.ids("guard_reason"))

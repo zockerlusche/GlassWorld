@@ -33,8 +33,9 @@ APPROVED: dict[str, Any] = json.loads(
 
 def test_every_case_makes_a_valid_invention_job() -> None:
     data = MI.load_cases()
-    # v4 (B2668): ten cases, the four baits as before plus company and purpose.
-    assert len(data["cases"]) == 10 and sum(c["bait"] for c in data["cases"]) == 4
+    # v4 (B2668): ten cases, the four baits as before plus company and purpose; v7 (A3241): two
+    # more at the lowest tech level.
+    assert len(data["cases"]) == 12 and sum(c["bait"] for c in data["cases"]) == 4
     vocab = json.loads((ROOT / "content/vocabulary/needs.json").read_text("utf-8"))
     needs = {e["id"] for e in vocab["entries"]}
     catalog = json.loads((ROOT / "content/objects/start-catalog.json").read_text("utf-8"))
@@ -222,3 +223,17 @@ def test_the_count_finds_an_english_material_word_in_a_german_name() -> None:
     assert MI.wrong_language("Schilfmatte", materials, texts) == []
     assert MI.wrong_language("Rede-Stein", materials, texts) == []
     assert MI.wrong_language(None, materials, texts) == []
+
+
+def test_every_tech_level_of_the_set_is_in_the_vocabulary() -> None:
+    """A3241 (GWTL #55070): v1-v6 named 'hut', 'tool' and 'wilderness' - the service allowed every
+    level and the guard judged against one that does not exist. v7 uses the vocabulary, every level
+    from the lowest; the run stops on an unknown one."""
+    from glassworld_ai.invention.flow import tech_levels
+
+    levels = tech_levels(ROOT / "content")
+    data = MI.load_cases()
+    assert MI.unknown_levels(data, levels) == []
+    assert {c["tech_level"] for c in data["cases"]} == {"gathering", "shaping", "building"}
+    old = MI.load_cases(ROOT / "ai-service/testsets/invention/cases.v6.json")
+    assert "thirst_clay: hut" in MI.unknown_levels(old, levels)
