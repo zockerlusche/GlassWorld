@@ -94,6 +94,43 @@ public partial class WorldPresenter
             && GetViewport().GetVisibleRect().HasPoint(camera.UnprojectPosition(node.GlobalPosition));
     }
 
+    /// <summary>Photo mode only (A3239, GWTL #54985 (3)): whether a place on the ground (a grave) lies in the picture now.</summary>
+    internal bool GroundOnScreen(double x, double z)
+    {
+        var camera = GetViewport().GetCamera3D();
+        return camera is not null && camera.IsPositionInFrustum(new Vector3((float)x, GroundHeight(x, z) + 0.15f, (float)z));
+    }
+
+    /// <summary>Photo mode only (A3239, GWTL #55085 (6)): whether a point lies in front of the camera and inside the picture by at least the share given of its size.</summary>
+    internal bool InsideFrame(Vector3 at, double margin)
+    {
+        var camera = GetViewport().GetCamera3D();
+        if (camera is null || camera.IsPositionBehind(at))
+        {
+            return false;
+        }
+
+        var size = GetViewport().GetVisibleRect().Size;
+        var px = camera.UnprojectPosition(at);
+        return px.X >= size.X * margin && px.X <= size.X * (1 - margin) && px.Y >= size.Y * margin && px.Y <= size.Y * (1 - margin);
+    }
+
+    /// <summary>Photo mode only (A3239): where the inhabitant's head is drawn (its head anchor), null without a figure.</summary>
+    internal Vector3? HeadForShots(string inhabitantId) =>
+        _islandNodes.TryGetValue(inhabitantId, out var node) && node is Node3D figure
+            ? figure.GetNodeOrNull<Node3D>("HeadAnchor")?.GlobalPosition ?? (figure.GlobalPosition + new Vector3(0, 1.6f, 0))
+            : null;
+
+    /// <summary>Photo mode only (A3239): half the picture's opening upwards and sideways now, in degrees (its shape counts).</summary>
+    internal (double Up, double Side) HalfViewDeg()
+    {
+        var camera = GetViewport().GetCamera3D();
+        var size = GetViewport().GetVisibleRect().Size;
+        var up = (camera?.Fov ?? 25f) / 2.0;
+        var aspect = size.Y > 0 ? size.X / (double)size.Y : 1;
+        return (up, Math.Atan(Math.Tan(up * Math.PI / 180) * aspect) * 180 / Math.PI);
+    }
+
     /// <summary>Photo mode only (A3141): where the figure is drawn, whether it is shown, and whether it rides afloat - the moment's log line.</summary>
     public string FigureAt(string inhabitantId)
     {

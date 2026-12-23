@@ -80,7 +80,7 @@ public partial class Main
         _world.LookFrom(old.Position.X, old.Position.Z, moment.YawDeg ?? 0, moment.DistanceM, moment.PitchDeg ?? 35);
         await WaitRealAsync(moment.WaitS ?? 3);
         string Look() => System.FormattableString.Invariant(
-            $"who={who.Id} old={lifeEnd.IsOld(old, host.World.Tick)} will={old.WillToLive:0.000} below={below:0.00} lies={_world.LiesNow(who.Id)} dead={lifeEnd.IsDead(who.Id)} light={_world.RestLook(who.Id).Light:0.00} departed={_world.RestLook(who.Id).Departed} bodies={lifeEnd.Remains.Count(r => r.Who == who.Id && !r.Covered)}");
+            $"who={who.Id} old={lifeEnd.IsOld(old, host.World.Tick)} will={old.WillToLive:0.000} below={below:0.00} lies={_world.LiesNow(who.Id)} dead={lifeEnd.IsDead(who.Id)} light={_world.RestLook(who.Id).Light:0.00} departed={_world.RestLook(who.Id).Departed} eyes={_world.EyesForShots(who.Id)} bodies={lifeEnd.Remains.Count(r => r.Who == who.Id && !r.Covered)}");
         var taken = await MomentPictureAsync(moment, "fading", Look(), 1);
 
         while (!lifeEnd.IsDead(who.Id) && !late())
@@ -99,18 +99,43 @@ public partial class Main
         await WaitRealAsync(1.5);
         taken += await MomentPictureAsync(moment, "died", Look(), 2);
         await WaitRealAsync((_world.RestLightFadeS ?? 8) + 1.5);
+        // A3239: one who died lies with closed eyes - open ones are a miss.
+        if (_world.RestLook(who.Id).Departed && _world.EyesForShots(who.Id) != "closed")
+        {
+            Missed($"MOMENT_MISSED {moment.Id} reason=departed_eyes_open {Look()}");
+        }
+
         taken += await MomentPictureAsync(moment, "after", Look(), 3);
         _world.CoverForShots(true);
         return taken;
+    }
+
+    /// <summary>A3239 (GWTL #55085 (5)): how far a grave of the picture run lies from any body and any other grave (metres).</summary>
+    private const double GraveApartM = 10;
+
+    /// <summary>A3239 (GWTL #55085 (5)): where bodies and graves lie now - a new grave of the picture run keeps away from them.</summary>
+    private static List<Simulation.Objects.Position> BodiesAndGraves(SimulationHost host) =>
+        [.. host.Objects.All.Where(o => o.TypeId == host.Content.Death?.GraveType || o.TypeId == host.Content.Death?.BodyType).Select(o => o.Position)];
+
+    /// <summary>A3239: the log of a grave's place - the nearest body and other grave, whose and how far.</summary>
+    private static string GraveNeighbours(SimulationHost host, Simulation.Objects.WorldObject grave)
+    {
+        string Nearest(string? type) => host.Objects.All.Where(o => o.TypeId == type && o.Id != grave.Id)
+            .Select(o => (o.Id, M: Math.Sqrt(Math.Pow(o.Position.X - grave.Position.X, 2) + Math.Pow(o.Position.Z - grave.Position.Z, 2))))
+            .OrderBy(t => t.M).Select(t => System.FormattableString.Invariant($"{t.Id}@{t.M:0.0}m")).FirstOrDefault() ?? "none";
+        var whose = host.LifeEnd?.Capture().Remains?.Where(r => host.Objects.TryGet(r.Thing, out var t) && t.TypeId == host.Content.Death?.BodyType)
+            .Select(r => $"{r.Thing}:{r.Who}:covered={r.Covered}") ?? [];
+        return $"nearest_body={Nearest(host.Content.Death?.BodyType)} nearest_grave={Nearest(host.Content.Death?.GraveType)} bodies={string.Join(';', whose)}";
     }
 
     /// <summary>
     /// GWTL #53160: a level, dry place near (x, z) for the last sleep - no water within 5 m, the ground within 2 m varying
     /// least (the third value, metres; null: none found, then (x, z)), no tree or bush within 3 m, and the ground towards the
     /// camera (+z, 8 m) below a line rising at 20 degrees. Searched in rings of 3 m out to 120 m; the levellest of the
-    /// first ring with one within 0.25 m wins (near the inhabitants, not on a snowy height).
+    /// first ring with one within 0.25 m wins (near the inhabitants, not on a snowy height). A3239 (GWTL #55085 (5)): no spot
+    /// within <see cref="GraveApartM"/> of the places to avoid (bodies, graves).
     /// </summary>
-    private static (double X, double Z, double? Level) CalmPlace(SimulationHost host, double x, double z)
+    private static (double X, double Z, double? Level) CalmPlace(SimulationHost host, double x, double z, IReadOnlyList<Simulation.Objects.Position>? avoid = null)
     {
         if (host.Map is not { } map)
         {
@@ -135,7 +160,8 @@ public partial class Main
             for (var n = 0; n < steps; n++)
             {
                 var (cx, cz) = (x + (ring * Math.Cos(2 * Math.PI * n / steps)), z + (ring * Math.Sin(2 * Math.PI * n / steps)));
-                if (Ground(cx, cz) is not { Wet: false } here || tall.Any(o => Math.Abs(o.X - cx) < 3 && Math.Abs(o.Z - cz) < 3))
+                if (Ground(cx, cz) is not { Wet: false } here || tall.Any(o => Math.Abs(o.X - cx) < 3 && Math.Abs(o.Z - cz) < 3)
+                    || (avoid?.Any(o => Math.Sqrt(Math.Pow(o.X - cx, 2) + Math.Pow(o.Z - cz, 2)) < GraveApartM) ?? false))
                 {
                     continue;
                 }

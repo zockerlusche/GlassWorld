@@ -102,17 +102,19 @@
       "types": [
         "grave"
       ],
-      "shape": "stone",
+      "shape": "mound",
       "colors": [
-        "ground",
-        "clay"
+        "peat",
+        "bark",
+        "dung"
       ],
-      "size_m": 3.6,
+      "size_m": 1.6,
       "size_jitter": 0.0,
-      "lift_m": -0.35,
+      "lift_m": 0.0,
       "rest": "centre",
       "align": "ground",
-      "footprint_m": 1.6
+      "footprint_m": 0.5,
+      "footprint_width_m": 0.22
     },
     {
       "id": "cradle", "reach": "low",

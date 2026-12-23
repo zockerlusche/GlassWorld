@@ -22,8 +22,10 @@ public partial class Main
 
         // L11256: near the one on the lowest ground - the levellest place near another lay on a snowy height.
         var near = host.Inhabitants.All.OrderBy(i => _world!.GroundHeight(i.Position.X, i.Position.Z)).ThenBy(i => i.Id, StringComparer.Ordinal).First();
-        var (x, z, level) = CalmPlace(host, near.Position.X, near.Position.Z);
+        // L11904 (GWTL #55085 (5)): it lay 2.4 m from the body the dying moment left - away from bodies and graves now.
+        var (x, z, level) = CalmPlace(host, near.Position.X, near.Position.Z, BodiesAndGraves(host));
         var grave = host.Objects.Spawn(graveType, new Simulation.Objects.Position(x, z));
+        Godot.GD.Print($"MOMENT_GRAVE_PLACE {moment.Id} grave={grave.Id} {GraveNeighbours(host, grave)}");
         _world!.Speed = 1;
         _world.CoverForShots(false); // L11253: the calm place may lie under the cloud cover over unexplored land
         _world.ShowCoverForShots(1000); // L11255: unexplored land drew neither ground nor things - all of it as seen

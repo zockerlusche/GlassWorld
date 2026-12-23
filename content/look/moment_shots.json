@@ -154,8 +154,8 @@
     {
       "id": "grave",
       "subject": "grave",
-      "distance_m": 2.4,
-      "pitch_deg": 50,
+      "distance_m": 5,
+      "pitch_deg": 30,
       "yaw_deg": 0,
       "wait_s": 3,
       "hour": 11
@@ -164,7 +164,7 @@
       "id": "mourning",
       "subject": "mourning",
       "distance_m": 5,
-      "pitch_deg": 30,
+      "pitch_deg": 18,
       "yaw_deg": 0,
       "wait_s": 3,
       "hour": 16

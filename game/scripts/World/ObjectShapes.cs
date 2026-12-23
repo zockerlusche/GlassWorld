@@ -108,6 +108,20 @@ public static class ObjectShapes
             case ObjectLookShape.Stone:
                 parts.Add(IslandPiece.Rock(13, new Vector3(0.38f, 0.24f, 0.32f), Colors.White), Transform3D.Identity, color(0), closedHull: true);
                 break;
+            case ObjectLookShape.Mound:
+                // A3239 (GWTL #54985 (2)): a low mound of earth - an ellipsoid whose centre lies on the ground, so its upper half
+                // shows (1 x 0.19 x 0.44 of the size; the grave's 1.6 m: 1.6 m long, 0.3 m high, 0.7 m wide - inside the ring of its
+                // stones, grave_stones ring_m 0.8). Drawing only. GWTL #55085/#55206 (B2640): dark earth (role 0) turning softly
+                // lighter towards the top (role 1) and a few dark clods (role 2) without an outline of their own - calm, not rich.
+                parts.Add(Ball(0.5f, 10, 5), At(0, 0, 0, 1f, 0.38f, 0.44f), color(0), closedHull: true, towardsTop: color(1));
+                foreach (var (cx, cz, seed) in new[] { (-0.26f, 0.05f, 3), (-0.04f, -0.08f, 5), (0.15f, 0.06f, 8), (0.3f, -0.03f, 11) })
+                {
+                    // Each clod sits on the mound's surface (the ellipsoid 0.5 x 0.19 x 0.22 above the ground).
+                    var cy = 0.19f * MathF.Sqrt(Math.Max(0f, 1f - (cx * cx / 0.25f) - (cz * cz / 0.0484f)));
+                    parts.Add(IslandPiece.Rock(seed, new Vector3(0.08f, 0.04f, 0.07f), Colors.White), At(cx, cy, cz), color(2), closedHull: true, ink: false);
+                }
+
+                break;
             case ObjectLookShape.Tuft:
                 Blades(parts, 0.32f, color(0));
                 break;
@@ -363,9 +377,11 @@ public static class ObjectShapes
         /// <summary>
         /// Appends a mesh. With <paramref name="closedHull"/> (a flat-shaded stone) the outline directions
         /// are the common ones of all corners at a place, so the ink hull does not fall apart into loose
-        /// faces; otherwise every vertex is pushed out along its own normal.
+        /// faces; otherwise every vertex is pushed out along its own normal. A3239: without <paramref name="ink"/> the mesh gets
+        /// no outline of its own (its hull lies on its skin); with <paramref name="towardsTop"/> its colour turns softly into
+        /// that role's from its lowest to its highest point (the season's weights stay the first role's).
         /// </summary>
-        public void Add(Mesh mesh, Transform3D transform, Color role, bool closedHull = false)
+        public void Add(Mesh mesh, Transform3D transform, Color role, bool closedHull = false, bool ink = true, Color? towardsTop = null)
         {
             var (color, weights) = Role(role);
             var arrays = mesh.SurfaceGetArrays(0);
@@ -386,9 +402,12 @@ public static class ObjectShapes
             var hull = closedHull
                 ? OutlineHull.Directions([.. placed.Select(ToPoint)], [.. turned.Select(ToPoint)], outlineMitreLimit)
                 : null;
+            var (low, high) = placed.Length == 0 ? (0f, 0f) : (placed.Min(p => p.Y), placed.Max(p => p.Y));
+            var top = towardsTop is { } t ? Role(t).Color : color;
             for (var k = 0; k < indices.Length; k++)
             {
-                Vertex(placed[k], turned[k], hull is null ? turned[k] : ToVector(hull[k]), color, weights);
+                var share = high > low ? Mathf.SmoothStep(0f, 1f, (placed[k].Y - low) / (high - low)) : 0f;
+                Vertex(placed[k], turned[k], !ink ? Vector3.Zero : hull is null ? turned[k] : ToVector(hull[k]), color.Lerp(top, share), weights);
             }
         }
 

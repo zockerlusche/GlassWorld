@@ -147,6 +147,7 @@ class ObjectLookShape(StrEnum):
     rock = 'rock'
     rock_niche = 'rock_niche'
     stone = 'stone'
+    mound = 'mound'
     tuft = 'tuft'
     flower = 'flower'
     mushroom = 'mushroom'

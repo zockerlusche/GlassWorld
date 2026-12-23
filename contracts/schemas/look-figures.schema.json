@@ -170,6 +170,10 @@
       "exclusiveMinimum": 0,
       "maximum": 20
     },
+    "closed_eyes": {
+      "description": "A3239 (GWTL #54975, B2472): when a figure's eyes stay closed - asleep (its lying clip) and once it has died (its body still lies). Omitted = the eyes only blink.",
+      "$ref": "#/$defs/FigureClosedEyes"
+    },
     "rest_light": {
       "description": "A1394 part 4 (B9 R28, A3159, B2466): a soft warm light on the ground under one who is fading and lies asleep; it grows weaker as the will to live sinks, and after the death it fades out while the figure stays lying. Omitted = none.",
       "$ref": "#/$defs/FigureRestLight"
@@ -180,6 +184,15 @@
     }
   },
   "$defs": {
+    "FigureClosedEyes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asleep", "departed"],
+      "properties": {
+        "asleep": { "description": "The eyes stay closed while the figure lies asleep; they open as it wakes.", "type": "boolean" },
+        "departed": { "description": "The eyes of one who died stay closed and its mouth rests without a smile, while its body still lies.", "type": "boolean" }
+      }
+    },
     "FigureRestLight": {
       "type": "object",
       "additionalProperties": false,

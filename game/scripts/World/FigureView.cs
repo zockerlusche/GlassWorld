@@ -98,6 +98,27 @@ public partial class FigureView : Node3D
     /// <summary>Whether the figure lies now (asleep): it shows no speech, thought or thinking (D1112 #8).</summary>
     public bool Lying => _lying;
 
+    /// <summary>A3239: whether the core says it sleeps now (from the last view).</summary>
+    private bool _asleep;
+
+    /// <summary>Check runs only (A3239): whether its eyes are held closed now (asleep, departed).</summary>
+    public bool EyesClosed => _face.EyesClosed;
+
+    /// <summary>
+    /// Check runs only (A3239, GWTL #55206 (3)): where the face points - the head bone's forward axis (+z of the rig, as the
+    /// figure walks), in world space; null without a skeleton or head bone.
+    /// </summary>
+    public Vector3? FaceDirection =>
+        _skeleton is { } skeleton && skeleton.FindBone(FaceBone) is var head and >= 0
+            ? (skeleton.GlobalTransform.Basis * skeleton.GetBoneGlobalPose(head).Basis).Z.Normalized()
+            : null;
+
+    /// <summary>A3239: the bone whose forward axis says where the face points.</summary>
+    private const string FaceBone = "DEF-head";
+
+    /// <summary>Check runs only (A3239): where the figure faces, degrees like the camera's yaw (0 = +z).</summary>
+    public double FacingDeg => _motion.Yaw * 180 / Math.PI;
+
     /// <summary>
     /// A1394 part 4: the middle of the given bones in the world (a lying body reaches away from the figure's place); the
     /// figure's place when none of them is found.
@@ -297,6 +318,7 @@ public partial class FigureView : Node3D
         _settled = false; // A3098: a frozen figure shows what it was given
         var figures = _shared.Figures;
         _lifeStage = inhabitant.LifeStage; // A2784: expressions by age
+        _asleep = inhabitant.Asleep; // A3239: the eyes follow the core's sleep
         // A1385 (D1105 H3b): up in a tree the figure is drawn at the height it climbed (the core's ClimbedCm).
         var up = (inhabitant.ClimbedCm ?? 0) / 100.0;
         var to = new Point3(inhabitant.Position.X, _ground(inhabitant.Position.X, inhabitant.Position.Z) + up, inhabitant.Position.Z);
@@ -494,6 +516,18 @@ public partial class FigureView : Node3D
     /// A3098: a frozen figure still settles once (see <see cref="_Process"/>), so one frozen before its first frame shows
     /// its pose, not the rig's rest pose.
     /// </summary>
+    /// <summary>
+    /// A3239 (B2472): one who died lies still - its eyes closed as the data says, its mouth at rest without a smile, set at
+    /// once because the frozen figure's face no longer eases. Called before <see cref="SetFrozen"/>.
+    /// </summary>
+    public void LayStill()
+    {
+        _face.Expression = "neutral";
+        (_face.Rest, _face.RestWeight, _face.RestBrow) = (null, 0f, null);
+        _face.EyesClosed = ClosedEyes.Shut(_shared.Figures.ClosedEyes, _asleep, departed: true);
+        _face.Still();
+    }
+
     public void SetFrozen(bool frozen)
     {
         _frozen = frozen;
@@ -817,6 +851,9 @@ public partial class FigureView : Node3D
         _face.Expression = _talkLeft > 0 ? "talk" : _expressionShown?.Face ?? "neutral";
         // A1802: the face rests by the strongest mood; neutral while it lies asleep.
         (_face.Rest, _face.RestWeight, _face.RestBrow) = _lieSeconds > 0 || _moodFace is not { } rest ? (null, 0f, null) : (rest.Face, (float)rest.Weight, rest.Brow);
+        // A3239 (GWTL #55085 b): asleep in the core the eyes stay closed as the data says; waking, they open again - a baby
+        // lying awake has open eyes, whatever clip it lies in.
+        _face.EyesClosed = ClosedEyes.Shut(_shared.Figures.ClosedEyes, _asleep, departed: false);
     }
 
     /// <summary>A1785: the shape of an object type and its size factor (from the object view), set by the presenter.</summary>

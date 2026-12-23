@@ -150,6 +150,22 @@ public sealed class BedtimeTests
     }
 
     [Fact]
+    public void TheViewSaysWhoSleepsNotHowItLies()
+    {
+        // A3239 (GWTL #55085 b): the eyes follow the core's sleep - the view carries it for the one asleep, not for the one awake.
+        var host = SimulationHost.CreateEmpty(ContentDirectory, 9, new MockDecisionPort(), "de");
+        var sleeper = Person("inh-000001", new Position(0, 0));
+        var awake = Person("inh-000002", new Position(3, 0));
+        host.Inhabitants.Add(sleeper);
+        host.Inhabitants.Add(awake);
+        sleeper.Activity = new Activity(Content.InhabitantModel.Togetherness!.SleepAction, null, sleeper.Position, 100);
+        var shown = host.Snapshot().Inhabitants;
+        Assert.True(host.Inhabitants.IsAsleep(sleeper));
+        Assert.True(shown.Single(i => i.Id == sleeper.Id).Asleep);
+        Assert.False(shown.Single(i => i.Id == awake.Id).Asleep);
+    }
+
+    [Fact]
     public void ByDayANapEndsAfterTheDataHoursEvenIfNotRested()
     {
         // A1498 (B2828, Marcel 15a: Kira slept six hours of the afternoon): a nap by day ends after max_nap_hours.

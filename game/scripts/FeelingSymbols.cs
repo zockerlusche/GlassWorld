@@ -112,6 +112,11 @@ public partial class FeelingSymbols : Node3D
     public string ShownForShots() =>
         _sprites.Count == 0 ? "none" : string.Join(',', _sprites.Select(s => $"{s.Key.Symbol}@{s.Key.InhabitantId}{(InView(s.Value) ? string.Empty : "(out)")}").Order(StringComparer.Ordinal));
 
+    /// <summary>Check runs only (A3239): where a symbol above an inhabitant is drawn now (its first billboard), null when none shows.</summary>
+    public Vector3? PositionForShots(string symbol, string inhabitantId) =>
+        _sprites.Where(s => s.Key.Symbol == symbol && s.Key.InhabitantId == inhabitantId).SelectMany(s => s.Value).Where(IsInstanceValid)
+            .Select(p => (Vector3?)p.GlobalPosition).FirstOrDefault();
+
     /// <summary>Check runs only (A1394 A19): how many symbols of this kind above these inhabitants lie outside the picture now.</summary>
     public int OutOfViewForShots(string symbol, IReadOnlyCollection<string> over) =>
         _sprites.Count(s => s.Key.Symbol == symbol && over.Contains(s.Key.InhabitantId) && !InView(s.Value));
