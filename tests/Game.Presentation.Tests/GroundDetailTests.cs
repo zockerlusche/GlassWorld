@@ -114,6 +114,41 @@ public sealed class GroundDetailTests
         Assert.True(leaned > 0, "the beach has patches at all");
     }
 
+    [Theory]
+    [InlineData(7UL)]
+    [InlineData(1UL)]
+    [InlineData(42UL)]
+    public void ThePatchesCostTheFarTerrainAtMostTwoPercentMoreTriangles(ulong seed)
+    {
+        // GWTL #55033 (L11883: the day p95 cost sat only in the far view): a patch is a colour on the ground, no shape - a
+        // merged block of a far level must stay merged with its patches. Per level the ground triangles of the whole island
+        // with the level's patches against the same level without them. The season only moves the tint shares in the
+        // shader (SeasonSlots), the mesh is the same in every season, so the count holds for day and winter alike.
+        var (island, look) = Island(seed);
+        var levels = TerrainLevel.From(Read<LookTerrain>("look", "terrain.json").Detail, island.Map, look);
+        var map = island.Map;
+        var chunks = Enumerable.Range(0, map.ChunksZ).SelectMany(z => Enumerable.Range(0, map.ChunksX).Select(x => (X: x, Z: z))).ToList();
+        // GWTL #55286: every level in one table (with, without, percent, absolute), the check after all of them; with
+        // GLASSWORLD_TRIANGLE_REPORT set the table is also appended to that file.
+        var rows = new List<(string Line, bool Ok)>();
+        foreach (var level in levels)
+        {
+            var plain = level with { Look = level.Look with { PatchShare = 0f } };
+            var with = chunks.Sum(c => TerrainMesher.Ground(level, c.X, c.Z).TriangleCount);
+            var without = chunks.Sum(c => TerrainMesher.Ground(plain, c.X, c.Z).TriangleCount);
+            rows.Add(($"| {seed} | {level.CellStep} | {level.Look.PatchShare:P0} | {with} | {without} | {(with - without) * 100.0 / without:+0.0;-0.0;0.0} % | {with - without:+0;-0;0} |", with <= without * 1.02));
+        }
+
+        var table = string.Join(Environment.NewLine, ["| seed | step | patches | with | without | percent | absolute |", .. rows.Select(r => r.Line)]);
+        TestContext.Current.TestOutputHelper?.WriteLine(table);
+        if (Environment.GetEnvironmentVariable("GLASSWORLD_TRIANGLE_REPORT") is { Length: > 0 } report)
+        {
+            File.AppendAllText(report, table + Environment.NewLine);
+        }
+
+        Assert.True(rows.All(r => r.Ok), $"the patches cost a level more than 2 % triangles:{Environment.NewLine}{table}");
+    }
+
     [Fact]
     public void APatchColourWithASeasonChangesWithTheSeason()
     {
