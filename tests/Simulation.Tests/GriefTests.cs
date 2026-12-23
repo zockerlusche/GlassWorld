@@ -130,6 +130,67 @@ public sealed class GriefTests : IDisposable
     }
 
     // Runs on with the one left behind kept fed and rested (its needs met): only grief acts on its will.
+    [Theory]
+    [InlineData("name")]
+    [InlineData("nickname")]
+    [InlineData("none")]
+    public void WhoKnewTheDeadOnesNameKeepsCallingItSoAlsoAfterLoading(string known)
+    {
+        // A3223 PR A2 (GWTL #55133): out of the register after death, but who knew the name (or gave a nickname) keeps it.
+        var (host, dead, partner, _) = Died(partners: true, far: false, name: "Mara");
+        if (known == "name")
+        {
+            partner.KnownNames.Add(dead);
+        }
+        else if (known == "nickname")
+        {
+            partner.Nicknames[dead] = new HeldNickname("top_blue", false, 0);
+        }
+
+        var death = Assert.Single(host.LifeEnd!.Dead);
+        Assert.Equal(("Mara", "female"), (death.Name, death.Sex));
+        var called = Assert.Single(host.Decisions.Remembered(host.World, partner, [])!, r => r.Id == dead).Called;
+        Check(known, called);
+
+        // Saved and loaded: the same, the same hash.
+        var path = Path.Combine(_directory, "dead.db");
+        SaveGameStore.Save(path, StateCodec.Capture(host));
+        var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(Content.Value, "decider", "settings.json")));
+        var loaded = StateCodec.Restore(new SimulationHostFactory(host.Content, settings, new MockDecisionPort(), "de"), SaveGameStore.Load(path));
+        Assert.Equal("female", Assert.Single(loaded.LifeEnd!.Dead).Sex);
+        Check(known, Assert.Single(loaded.Decisions.Remembered(loaded.World, loaded.Inhabitants.Get(partner.Id), [])!, r => r.Id == dead).Called);
+        Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+
+        static void Check(string known, CalledAs? called)
+        {
+            switch (known)
+            {
+                case "name":
+                    Assert.Equal("Mara", called?.Name);
+                    break;
+                case "nickname":
+                    Assert.Equal(("top_blue", "female"), (called?.Label, called?.Sex));
+                    Assert.Null(called?.Name);
+                    break;
+                default:
+                    Assert.Null(called); // never a name it does not know (B2462)
+                    break;
+            }
+        }
+    }
+
+    [Fact]
+    public void ADeathFromAnOldSaveWithoutSexKeepsTheNameButNoNickname()
+    {
+        // A3223 PR A2: saves from before have no sex in SavedDeath - the nickname is left out, never guessed.
+        var (host, dead, partner, _) = Died(partners: true, far: false, name: "Mara");
+        partner.Nicknames[dead] = new HeldNickname("top_blue", false, 0);
+        host.Decisions.DeathOf = id => new SavedDeath(id, "Mara", 0, LifeEndSystem.Age);
+        Assert.Null(Assert.Single(host.Decisions.Remembered(host.World, partner, [])!, r => r.Id == dead).Called);
+        partner.KnownNames.Add(dead);
+        Assert.Equal("Mara", Assert.Single(host.Decisions.Remembered(host.World, partner, [])!, r => r.Id == dead).Called?.Name);
+    }
+
     private static void Live(SimulationHost host, Inhabitant who, long ticks)
     {
         for (var t = 0; t < ticks; t++)
@@ -153,7 +214,7 @@ public sealed class GriefTests : IDisposable
 
     // Three adults: the first, old, fades until it dies of age (F5767 = B: the shipped data end no life by neglect); the second
     // knew it (as partner, or as a friend far away); the third is a stranger.
-    private static (SimulationHost Host, string DeadId, Inhabitant Left, WorldObject Body) Died(bool partners, bool far)
+    private static (SimulationHost Host, string DeadId, Inhabitant Left, WorldObject Body) Died(bool partners, bool far, string? name = null)
     {
         var host = SimulationHost.CreateEmpty(Content.Value, 5, new SilentPort(), "de");
         var model = host.Content.InhabitantModel;
@@ -166,6 +227,7 @@ public sealed class GriefTests : IDisposable
 
         var a = host.Inhabitants.All.First();
         var b = host.Inhabitants.All.Single(i => i.Id == "inh-000002");
+        a.Name = name;
         foreach (var who in host.Inhabitants.All)
         {
             who.LifeStage = "adult";

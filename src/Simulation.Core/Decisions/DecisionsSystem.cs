@@ -2059,6 +2059,9 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>B5 R30: whether an inhabitant is wet (environment.wet); null = not stated. Set by the host.</summary>
     public Func<Inhabitant, bool>? IsWet { get; set; }
 
+    /// <summary>A3223 PR A2: the record of a dead inhabitant (LifeEndSystem), or null; set by the host. Null: nobody dies.</summary>
+    public Func<string, SavedDeath?>? DeathOf { get; set; }
+
     private static IEnumerable<string> PartnersNear(WorldObject target, List<WorldObject> things, Behaviour.ActionTimingInfo timing, Inhabitant? knower = null) =>
         things.Where(o => o.Id != target.Id && (knower is null || knower.Beliefs.About(o.TypeId).Any()))
             .Select(o => (o.Id, Distance: Distance(target.Position, o.Position)))
@@ -2325,7 +2328,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// A1691 (B5 R35): the other inhabitants out of sight that the asker saw before - how many whole hours ago and in which
     /// direction from here. Null without data or when there is none.
     /// </summary>
-    private List<RememberedInhabitant>? Remembered(World world, Inhabitant inhabitant, IReadOnlyList<Inhabitant> inSight)
+    internal List<RememberedInhabitant>? Remembered(World world, Inhabitant inhabitant, IReadOnlyList<Inhabitant> inSight)
     {
         if (Perception is null || inhabitant.LastSeen.Count == 0)
         {
@@ -2344,7 +2347,10 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 Direction = DirectionOf(inhabitant.Position, s.Value.Position),
 
                 // A3223: what it calls the remembered one, the same rule as for one in sight (CalledOf) - not only 'someone'.
-                Called = _inhabitants.TryGet(s.Key, out var other) ? CalledOf(inhabitant, other) : null,
+                // PR A2 (GWTL #55133): one who died is out of the register; who knew its name keeps it (SavedDeath).
+                Called = _inhabitants.TryGet(s.Key, out var other) ? CalledOf(inhabitant, other)
+                    : DeathOf?.Invoke(s.Key) is { } dead ? CalledOf(inhabitant, dead.Id, dead.Name, dead.Sex)
+                    : null,
             })
             .ToList();
         return list.Count > 0 ? list : null;
@@ -2766,9 +2772,15 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// W1698: how the asker calls the other - its own name once the asker knows it; A3176 (B2572, R11.3): else the feature
     /// nickname it gave (or heard), with the sex for the words' grammatical form; else nothing.
     /// </summary>
-    private static CalledAs? CalledOf(Inhabitant asker, Inhabitant other) =>
-        other.Name is { } name && asker.KnownNames.Contains(other.Id) ? new CalledAs { Name = name, Label = null }
-        : asker.Nicknames.TryGetValue(other.Id, out var nickname) ? new CalledAs { Name = null, Label = nickname.Feature, Sex = other.Sex }
+    private static CalledAs? CalledOf(Inhabitant asker, Inhabitant other) => CalledOf(asker, other.Id, other.Name, other.Sex);
+
+    /// <summary>
+    /// How the asker calls another - living (the register) or dead (SavedDeath, A3223 PR A2), one rule: a proper name it
+    /// knows, else the feature label it gave (with the sex for the German article; without a known sex no label), else none.
+    /// </summary>
+    private static CalledAs? CalledOf(Inhabitant asker, string otherId, string? otherName, string? otherSex) =>
+        otherName is { } name && asker.KnownNames.Contains(otherId) ? new CalledAs { Name = name, Label = null }
+        : asker.Nicknames.TryGetValue(otherId, out var nickname) && otherSex is { } sex ? new CalledAs { Name = null, Label = nickname.Feature, Sex = sex }
         : null;
 
     private static double Distance(Position a, Position b)
