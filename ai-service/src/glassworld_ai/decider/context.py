@@ -810,8 +810,9 @@ def _proper(value: object) -> str | None:
 
 
 def _kin(request: DecisionRequest, settings: dict[str, Any]) -> dict[str, str]:
-    """v27 (A3204, GWTL #54209): id -> the tie in words for each living family member. A3251: 'deceased'
-    is what the inhabitant knows (the core), so a relative whose death it does not know keeps its tie."""
+    """v27 (A3204, GWTL #54209): id -> the tie in words for each living family member.
+    A3251: 'deceased' is what the inhabitant knows (the core), so a relative whose death it
+    does not know of keeps its tie."""
     words = _table_of(settings, "kin_words")
     return {
         _id(t.other): words.get(_id(t.relation), _humanize(_id(t.relation)))
