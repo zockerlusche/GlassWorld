@@ -245,7 +245,14 @@ public sealed class PlanGeometryTests
         var lines = new List<string> { "| Welt | Ding (Zweck) | Teile | Formen | Stoffe | gegeben | Dichte ‰ | Hinweis | ms |", "|---|---|---|---|---|---|---|---|---|" };
         foreach (var entry in System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(files[0]))!.AsArray())
         {
-            var plan = System.Text.Json.JsonSerializer.Deserialize<BuildPlan>(entry!["plan"]!.ToJsonString())!;
+            // A failed answer (no valid plan after its tries, L12085, GWTL #55661): a row 'kein Plan' - it counts as not met.
+            if (entry!["plan"] is not { } given)
+            {
+                lines.Add($"| {entry["world"]} | {entry["name"]} ({entry["purpose"]}) | – | – | – | kein Plan | – | {entry["error"]} | – |");
+                continue;
+            }
+
+            var plan = System.Text.Json.JsonSerializer.Deserialize<BuildPlan>(given.ToJsonString())!;
             var watch = Stopwatch.StartNew();
             var derived = Derivation.Derive(
                 plan,
