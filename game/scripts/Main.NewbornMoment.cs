@@ -309,11 +309,11 @@ public partial class Main
             var faceUp = face.Y > 0.8;
             // L11974 (GWTL #55313 (2)): from 15 degrees the camera kept its eye clearance (1.7 m) and looked over the baby - 38 degrees
             // from 3 m, steeper in steps until the baby is well inside the picture.
-            for (var steep = faceUp ? 70.0 : 38.0; ; steep += 8)
+            for (var tilt = faceUp ? 70.0 : 38.0; ; tilt += 8)
             {
-                _world.LookFrom(ChildAt().X, ChildAt().Z, faceUp ? yaw : faceYaw, 3, steep);
+                _world.LookFrom(ChildAt().X, ChildAt().Z, faceUp ? yaw : faceYaw, 3, tilt);
                 await WaitRealAsync(1.5);
-                if (steep >= 78 || (_world.HeadForShots(child) is { } babyHead && _world.InsideFrame(babyHead, 0.08)))
+                if (tilt >= 78 || (_world.HeadForShots(child) is { } babyHead && _world.InsideFrame(babyHead, 0.08)))
                 {
                     break;
                 }

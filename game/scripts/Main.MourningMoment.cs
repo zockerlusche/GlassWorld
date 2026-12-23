@@ -27,6 +27,9 @@ public partial class Main
     /// <summary>A3239 (GWTL #55085 (6)): the least share of the picture between the tear or face and its edge.</summary>
     private const double MournFrameMargin = 0.04;
 
+    /// <summary>A3239 (L11974, GWTL #55314): no tree or bush this near the mourning grave (metres), so the camera finds a free side.</summary>
+    private const double MournOpenM = 8;
+
     /// <summary>The feeling symbol of the tear (content/look/feeling_symbols.json) the tear's picture waits for.</summary>
     private const string MourningTear = "tear";
 
@@ -55,7 +58,8 @@ public partial class Main
         var near = host.Inhabitants.All.OrderBy(i => _world.GroundHeight(i.Position.X, i.Position.Z)).ThenBy(i => i.Id, StringComparer.Ordinal).First();
         // L11462/L11904 (GWTL #55085 (5)): the body the dying moment left and the grave moment's grave lay on the same calm
         // place (two mounds in one, the body beside them) - the grave goes where no body and no grave lies within 10 m.
-        var (x, z, level) = CalmPlace(host, near.Position.X, near.Position.Z, BodiesAndGraves(host));
+        // L11974 (GWTL #55314): a conifer 2.9 m from the grave stood in front from every side - the mourning grave lies in the open.
+        var (x, z, level) = CalmPlace(host, near.Position.X, near.Position.Z, BodiesAndGraves(host), MournOpenM);
         var grave = host.Objects.Spawn(graveType, new Position(x, z));
         GD.Print($"MOMENT_GRAVE_PLACE {moment.Id} grave={grave.Id} dead={dead.Id} {GraveNeighbours(host, grave)}");
         var mourner = host.Inhabitants.AddNewcomer(host.World, "inh-009921", "female", near.Group, new Position(x + 1.2, z + 0.5));

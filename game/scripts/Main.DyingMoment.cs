@@ -133,9 +133,10 @@ public partial class Main
     /// least (the third value, metres; null: none found, then (x, z)), no tree or bush within 3 m, and the ground towards the
     /// camera (+z, 8 m) below a line rising at 20 degrees. Searched in rings of 3 m out to 120 m; the levellest of the
     /// first ring with one within 0.25 m wins (near the inhabitants, not on a snowy height). A3239 (GWTL #55085 (5)): no spot
-    /// within <see cref="GraveApartM"/> of the places to avoid (bodies, graves).
+    /// within <see cref="GraveApartM"/> of the places to avoid (bodies, graves); no tree or bush nearer than the open metres asked
+    /// (3 by default).
     /// </summary>
-    private static (double X, double Z, double? Level) CalmPlace(SimulationHost host, double x, double z, IReadOnlyList<Simulation.Objects.Position>? avoid = null)
+    private static (double X, double Z, double? Level) CalmPlace(SimulationHost host, double x, double z, IReadOnlyList<Simulation.Objects.Position>? avoid = null, double openM = 3)
     {
         if (host.Map is not { } map)
         {
@@ -160,7 +161,7 @@ public partial class Main
             for (var n = 0; n < steps; n++)
             {
                 var (cx, cz) = (x + (ring * Math.Cos(2 * Math.PI * n / steps)), z + (ring * Math.Sin(2 * Math.PI * n / steps)));
-                if (Ground(cx, cz) is not { Wet: false } here || tall.Any(o => Math.Abs(o.X - cx) < 3 && Math.Abs(o.Z - cz) < 3)
+                if (Ground(cx, cz) is not { Wet: false } here || tall.Any(o => Math.Abs(o.X - cx) < openM && Math.Abs(o.Z - cz) < openM)
                     || (avoid?.Any(o => Math.Sqrt(Math.Pow(o.X - cx, 2) + Math.Pow(o.Z - cz, 2)) < GraveApartM) ?? false))
                 {
                     continue;
