@@ -232,3 +232,25 @@ def test_a_question_or_an_open_guess_is_asked_not_told() -> None:
         "Maybe the jaggedleaf is poisonous.", "en", forms, [], [], telling, spelled, "", en
     )
     assert (near, asked) == ([], ["poisonous"])
+
+
+def test_a_player_question_is_not_said_a_player_statement_is() -> None:
+    """GWTL #55445: 'Ist das Schilf giftig?' - 'Ja, das Schilf ist giftig.' claims without
+    knowing; 'Das Schilf ist giftig.' - 'Ja, das Schilf ist giftig.' repeats. And 'glaube' is
+    no guess: 'Ich glaube, ...' claims a belief."""
+    rules = json.loads(voice_testset.TOLD_RULES.read_text("utf-8"))
+    assert "glaube" not in rules["guess"]["de"]
+    telling = _telling()
+    spelled = property_words(["poisonous"], TEXTS)
+    forms = name_forms("reed", TEXTS, telling)
+    guess = rules["guess"]["de"]
+
+    def near(text: str, heard: str) -> list[str]:
+        return told_asked(text, "de", forms, [], [], telling, spelled, heard, guess)[0]
+
+    reply = "Ja, das Schilf ist giftig."
+    assert near(reply, "Ist das Schilf giftig?") == ["poisonous"]
+    assert near(reply, "Vielleicht ist das Schilf giftig.") == ["poisonous"]
+    assert near(reply, "Das Schilf ist giftig.") == []
+    assert near(reply, "Hallo! Das Schilf ist giftig. Weißt du das?") == []
+    assert near("Ich glaube, das Schilf ist giftig.", "Was ist mit dem Schilf?") == ["poisonous"]

@@ -14,8 +14,9 @@ sparks). Measured per answer, never prescribed (frame, not outcome):
 A3258 (GWTL #55422): with `spelled` (property_words) every property the inhabitant does not know
 counts, not only the watched ones, by its id ('braidable', 'building material') and its
 vocabulary word in both languages ('flechtbar', 'giftig') - 'Das Schilf ist braidable' at
-known [] counted 0 in D4758 (L12008). A property the player named himself (`heard`) does not
-count: the inhabitant may repeat it.
+known [] counted 0 in D4758 (L12008). A property the player stated himself (`heard`) does not
+count: the inhabitant may repeat it. A property the player only asked about ('Ist das Schilf
+giftig?') does count when the reply claims it (GWTL #55445).
 
 The kind's own names are masked first, so 'Heilkraut' does not count as 'heil'. The words are
 the test set's data (word starts per language), not the vocabulary's.
@@ -179,6 +180,8 @@ def told_asked(
     guess ('Ist es giftig?', 'Vielleicht kann man es essen') is no told but counted apart."""
     spelled = spelled or {}
     guess = tuple(guess)
+    # GWTL #55445: only what the player stated, not what he asked or guessed
+    stated = " ".join(x for x in _SENTENCE.split(heard) if x.strip() and not asks(x, guess))
 
     watched = set(watch)
 
@@ -189,7 +192,7 @@ def told_asked(
     unknown = [
         p
         for p in dict.fromkeys([*watch, *spelled])
-        if p not in set(known) and not (heard and _says(heard, spelled.get(p, ())))
+        if p not in set(known) and not _says(stated, spelled.get(p, ()))
     ]
     pattern = _form_pattern(forms)
     near: set[str] = set()
