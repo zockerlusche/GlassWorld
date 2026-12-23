@@ -37,6 +37,16 @@ _SENTENCE_END = re.compile(r"[.!?…:]+[\"'»«)]*\s*$")
 
 
 _UMLAUTS = str.maketrans({"ä": "a", "ö": "o", "ü": "u", "ß": "ss"})
+# ae/oe/ue typed for ä/ö/ü - not after a, e or q, where it is au/eu/qu ("blaue", "Feuer", "Quelle")
+_TYPED_UMLAUTS = re.compile(r"(?<![aeq])([aou])e")
+
+
+def fold(text: str, typed_umlauts: bool = False) -> str:
+    """Lower case, ä/ö/ü as a/o/u and ß as ss - the one folding of words for comparing them, both
+    sides the same. `typed_umlauts` (German only, A3258 GWTL #55637): also 'ae', 'oe', 'ue' as
+    typed for ä, ö, ü ('Toepfe' meets 'Töpfe')."""
+    low = text.lower().translate(_UMLAUTS)
+    return _TYPED_UMLAUTS.sub(r"\1", low) if typed_umlauts else low
 
 
 def stem(word: str) -> str:
@@ -45,7 +55,7 @@ def stem(word: str) -> str:
     measurements A1735/A1582: inflected forms of known things were taken for unknown ones). Both
     sides of a comparison go through here, so folding the same way keeps them equal. At least four
     letters stay ('Gras' and 'Gräser' both 'gras')."""
-    low = word.lower().translate(_UMLAUTS)
+    low = fold(word)
     for endings in (("en", "er", "em", "es", "n", "e", "s"), ("en", "er", "em", "n", "e")):
         # The second round takes no genitive -s: 'Feuers' meets 'Feuer', and
         # 'Feldstein-Vase' keeps its 's' like 'Vasen'.
