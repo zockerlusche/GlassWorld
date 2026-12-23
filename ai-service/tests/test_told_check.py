@@ -260,3 +260,51 @@ def test_the_voice_tool_reads_the_turned_down_sentences(tmp_path: Path) -> None:
     assert done.told_checked == ("told:braidable@reed: Das Schilf ist flechtbar.",)
     summary = voice_testset.summarize_voices([done])["all"]
     assert (summary["told_checked"], summary["no_text"]) == (1, 1)
+
+
+def _with_lines(
+    *pairs: tuple[str, str], said: str | None = None, **speaker: Any
+) -> ConversationRequest:
+    """The default request with recent_lines (oldest first), if given another player text."""
+    data = _request(**speaker).model_dump(mode="json", exclude_none=True)
+    tick = int(data["tick"])
+    data["recent_lines"] = [
+        {"author": a, "tick": tick - len(pairs) + i, "text": {"locale": "de", "text": t}}
+        for i, (a, t) in enumerate(pairs)
+    ]
+    if said is not None:
+        data["player_text"] = said
+    return ConversationRequest.model_validate(data)
+
+
+def test_what_the_player_stated_earlier_counts_his_questions_and_own_lines_not() -> None:
+    """GWTL #55590: 'Lehm ist formbar.' - 'Oh!' - 'Weißt du es noch?' - 'Ja, Lehm ist formbar.'
+    must not be turned down; a question two lines before and the inhabitant's own line are no
+    proof. What a sentence is about still comes only from the player's last sentence."""
+    reply = "Ja, das Quellwasser ist trinkbar."
+    assert [c.prop for c in CHECK.told(reply, _request())] == ["drinkable"]
+    stated = _with_lines(("player", "Das Quellwasser ist trinkbar."), ("inhabitant", "Oh!"))
+    assert CHECK.told(reply, stated) == []
+    asked = _with_lines(("player", "Ist das Quellwasser trinkbar?"), ("inhabitant", "Hm."))
+    assert [c.prop for c in CHECK.told(reply, asked)] == ["drinkable"]
+    own = _with_lines(("player", "Hallo!"), ("inhabitant", "Das Quellwasser ist trinkbar."))
+    assert [c.prop for c in CHECK.told(reply, own)] == ["drinkable"]
+    # an earlier topic binds nothing: after 'Was ist mit dem Schilf?' two lines before, 'Es ist
+    # flechtbar.' to 'Und sonst?' is about what it is doing (the spring water), not the reed
+    topic = _with_lines(
+        ("player", "Was ist mit dem Schilf?"), ("inhabitant", "Hm."), said="Und sonst?"
+    )
+    assert [(c.prop, c.thing) for c in CHECK.told("Es ist flechtbar.", topic)] == [
+        ("braidable", "spring_water")
+    ]
+
+
+def test_the_history_set_is_fixed_and_builds_requests() -> None:
+    """GWTL #55590 (3): 4-6 cases with recent_lines, DE and EN, a file of its own."""
+    path = REPO / "ai-service/testsets/conversation/voice.history.v1.json"
+    testset = voice_testset.load_voice_set(path)
+    assert 4 <= len(testset.cases) <= 6 and {c.locale for c in testset.cases} == {"de", "en"}
+    for case in testset.cases:
+        request = voice_testset.request_for(testset, case, 0)
+        assert request.recent_lines and len(request.recent_lines) == len(case.recent)
+        assert request.recent_lines[-1].tick < request.tick

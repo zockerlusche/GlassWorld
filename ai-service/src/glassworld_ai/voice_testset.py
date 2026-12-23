@@ -77,6 +77,9 @@ class VoiceCase(BaseModel):
     kind: str | None = None
     watch: list[str] = []
     known: list[str] = []
+    # A3258 part 2 (GWTL #55590): the conversation before the player's sentence, oldest first -
+    # (author, text) as recent_lines
+    recent: list[tuple[str, str]] = []
 
 
 class VoiceSet(BaseModel):
@@ -251,6 +254,16 @@ def request_for(testset: VoiceSet, case: VoiceCase, run: int) -> ConversationReq
                 "tick": int(data["tick"]) - 1,
             }
             for prop in case.known
+        ]
+    if case.recent:
+        tick = int(data["tick"])
+        data["recent_lines"] = [
+            {
+                "author": author,
+                "tick": tick - len(case.recent) + i,
+                "text": {"locale": case.locale, "text": text},
+            }
+            for i, (author, text) in enumerate(case.recent)
         ]
     return ConversationRequest.model_validate(data)
 

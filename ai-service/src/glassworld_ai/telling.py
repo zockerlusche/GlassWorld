@@ -323,6 +323,7 @@ def claims(
     beliefs: Mapping[str, Collection[str]],
     *,
     stated: str = "",
+    earlier: Sequence[str] = (),
     things: Mapping[str, Sequence[str]] | None = None,
     pointed: str | None = None,
     doing: Sequence[str] = (),
@@ -332,11 +333,19 @@ def claims(
     things' names masked first - that is no belief (`beliefs`: kind -> properties) and that the
     player did not state (`stated`: his sentences without questions and guesses). `things`: kind
     -> its names (with endings), to tell what a sentence is about - the player's sentence counts as
-    the one before the first; `doing`: the kinds it does or is about to do
-    something at, the last fallback (GWTL #55542). `without_thing` phrases are masked only when
-    no thing is named, named before or pointed at ('Der Stein? Es ist heiß.' stays a claim)."""
+    the one before the first (only the last one: an earlier topic binds nothing); `earlier`: the
+    player's earlier lines of the conversation - what he stated there counts as heard too, his
+    questions and guesses not, the inhabitant's own lines never (GWTL #55590). `doing`: the kinds
+    it does or is about to do something at, the last fallback (GWTL #55542). `without_thing`
+    phrases are masked only when no thing is named, named before or pointed at ('Der Stein? Es
+    ist heiß.' stays a claim)."""
     guess = rules.guess.get(locale, ())
-    heard = " ".join(x for x in _SENTENCE.split(stated) if x.strip() and not asks(x, guess))
+    heard = " ".join(
+        x
+        for said in (*earlier, stated)
+        for x in _SENTENCE.split(said)
+        if x.strip() and not asks(x, guess)
+    )
     masks = _form_pattern(rules.not_claims.get(locale, ()))
     lone = _form_pattern(rules.without_thing.get(locale, ()))
     names = [
@@ -466,6 +475,11 @@ def request_claims(
         rules,
         request_beliefs(request),
         stated=request.player_text,
+        earlier=[
+            line.text.text
+            for line in request.recent_lines or []
+            if plain_id(line.author) == "player"
+        ],
         things=request_things(request, texts),
         pointed=pointed,
         doing=doing_targets(request),
