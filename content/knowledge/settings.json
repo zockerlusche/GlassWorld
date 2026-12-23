@@ -64,6 +64,9 @@
     "place_memory_max_by_trait": { "trait": "orderliness", "curve": [[0.0, 0.7], [1.0, 1.3]] },
     "put_down_remembered": { "chance": 0.7, "by_trait": { "trait": "orderliness", "curve": [[0.0, 0.7], [1.0, 1.3]] } }
   },
+  "making": {
+    "felt_properties": ["soft", "firm", "sticky", "hot", "fine_grained", "fatty", "milky", "metallic", "cooked", "dug", "portable", "malleable"]
+  },
   "naming": {
     "action": "introduce",
     "busy_need_below": 0.2

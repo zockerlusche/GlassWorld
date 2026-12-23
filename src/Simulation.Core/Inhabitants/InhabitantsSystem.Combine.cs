@@ -144,7 +144,7 @@ public sealed partial class InhabitantsSystem
         {
             // Where the things were put together (the target's place), not under the actor's feet (GW3 D990).
             var made = _objects.Spawn(typeId, target.Position);
-            Experience(world.Tick, inhabitant, activity.Action, made.TypeId, _objects.Catalog.TrueProperties(made.TypeId));
+            ExperienceMade(world.Tick, inhabitant, activity.Action, made.TypeId, _objects.Catalog.TrueProperties(made.TypeId));
             Report(new WorldEvent(Combined, world.Tick, inhabitant.Id, activity.Action, made.Id) { TargetType = made.TypeId, Detail = rule.Id });
         }
 

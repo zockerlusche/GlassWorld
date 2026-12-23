@@ -204,6 +204,18 @@ class KnowledgeRelationship(BaseModel):
     respect: float = Field(..., ge=0.0, le=1.0)
 
 
+class KnowledgeMaking(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    felt_properties: list[common_schema.VocabId] = Field(
+        ...,
+        description='Properties one feels or notices while working a thing (soft, sticky, hot, cooked ...); each a property of the vocabulary (checked at load). Not inner or later properties such as edible or waterproof.',
+        max_length=32,
+        min_length=1,
+    )
+
+
 class KnowledgeNaming(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -727,6 +739,7 @@ class KnowledgeSettings(BaseModel):
         le=32,
     )
     looking: KnowledgeLooking | None = None
+    making: KnowledgeMaking | None = None
     naming: KnowledgeNaming | None = None
     start_relationships: KnowledgeStartRelationships | None = None
     relationship_changes: KnowledgeRelationshipChanges | None = None

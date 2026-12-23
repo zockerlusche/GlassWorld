@@ -10,6 +10,32 @@ namespace GlassWorld.Simulation.Objects;
 public sealed record ProcessMatch(ProcessRule Rule, IReadOnlyList<int> Inputs, int? Tool);
 
 /// <summary>
+/// A3208 PR B (D4746): what one believes of a material - the properties one holds true and those one holds false.
+/// What one has no belief about is in neither.
+/// </summary>
+public sealed record BelievedMaterial(FrozenSet<string> True, FrozenSet<string> False)
+{
+    /// <summary>Nothing believed either way.</summary>
+    public static BelievedMaterial Nothing { get; } = new(FrozenSet<string>.Empty, FrozenSet<string>.Empty);
+}
+
+/// <summary>A3208 PR B (D4746): how a step of a plan stands by what the inventor believes (<see cref="ProcessRuleSet.BelievedPossible"/>).</summary>
+public enum BeliefFit
+{
+    /// <summary>A rule of the step's process fits what is believed true.</summary>
+    Possible,
+
+    /// <summary>No rule of the process can apply here (none in the data, as for bind, cut and soak today): nothing to check against - it counts as possible, and the caller counts it.</summary>
+    NoRule,
+
+    /// <summary>A rule would fit if what is not known were so - no belief is in the way, something is just not known ('weiss nichts darueber').</summary>
+    NotKnown,
+
+    /// <summary>Every rule is ruled out by a belief: a needed property believed false or a forbidden one believed true ('glaubt, dass es nicht so ist').</summary>
+    BelievedNot,
+}
+
+/// <summary>
 /// The basic processing rules of the data (content/processes/rules.json, B2537) as the core applies them
 /// to a combine trial (B2687 K2, D932): two things put together, the target first. Inputs and tool match by
 /// TRUE properties, never by type names. Of several fitting rules the most specific wins (schema: more
@@ -71,6 +97,20 @@ public sealed class ProcessRuleSet
     public (FrozenSet<string> Made, IReadOnlyList<int> Worked)? StepResult(string process, IReadOnlyList<FrozenSet<string>> materials, int? worldTech)
     {
         ArgumentNullException.ThrowIfNull(materials);
+        if (StepFit(process, materials, worldTech) is not { } fit)
+        {
+            return null;
+        }
+
+        var (rule, inputs) = fit;
+
+        var worked = rule.Result.Consumes.Where(i => i < inputs.Count).Select(i => inputs[i]).Append(inputs[0]).Distinct().ToList();
+        return (Made(rule, materials[inputs[0]]), worked);
+    }
+
+    /// <summary>The most specific rule of a step's process that fits its materials (as <see cref="StepResult"/> takes them) and which material is which input, or null.</summary>
+    private (ProcessRule Rule, IReadOnlyList<int> Inputs)? StepFit(string process, IReadOnlyList<FrozenSet<string>> materials, int? worldTech)
+    {
         var hottest = HeatLevels.Count - 1;
         foreach (var rule in _rules)
         {
@@ -79,26 +119,97 @@ public sealed class ProcessRuleSet
                 continue;
             }
 
-            IReadOnlyList<int>? inputs = null;
             if (materials.Count >= 2 && Fit(rule, [materials[0], materials[1]]) is { } pair)
             {
-                inputs = pair.Inputs;
-            }
-            else if (materials.Count >= 1 && rule.Inputs.Count == 1 && rule.Tool is null && FitsOne(rule, materials[0]))
-            {
-                inputs = [0];
+                return (rule, pair.Inputs);
             }
 
-            if (inputs is not null)
+            if (materials.Count >= 1 && rule.Inputs.Count == 1 && rule.Tool is null && FitsOne(rule, materials[0]))
             {
-                var made = materials[inputs[0]].Union(rule.Result.AddProperties, StringComparer.Ordinal).Except(rule.Result.RemoveProperties, StringComparer.Ordinal)
-                    .ToFrozenSet(StringComparer.Ordinal);
-                var worked = rule.Result.Consumes.Where(i => i < inputs.Count).Select(i => inputs[i]).Append(inputs[0]).Distinct().ToList();
-                return (made, worked);
+                return (rule, [0]);
             }
         }
 
         return null;
+    }
+
+    private static FrozenSet<string> Made(ProcessRule rule, FrozenSet<string> target) =>
+        target.Union(rule.Result.AddProperties, StringComparer.Ordinal).Except(rule.Result.RemoveProperties, StringComparer.Ordinal).ToFrozenSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// A3208 PR B (D4746, GWTL #55287/#55288, B2578 'kann er darauf kommen'): how each step of a plan stands by what the
+    /// inventor believes of its starting materials. A step is judged as <see cref="StepResult"/> judges it by the truth, but
+    /// on beliefs (<see cref="BeliefFit"/>). A material a fitting earlier step worked on carries what that step made of it,
+    /// so a property the plan itself makes (shaped, dried) is never missing: beliefs are asked of starting materials only,
+    /// each once. Only the reason may go back to the inventor, never which property or material is missing (D4746 Nr. 6).
+    /// </summary>
+    /// <param name="steps">The plan's steps in order: each its process and its materials (target first).</param>
+    /// <param name="belief">What the inventor believes of a starting material.</param>
+    /// <param name="worldTech">The tech level as for <see cref="StepResult"/>.</param>
+    public IReadOnlyList<BeliefFit> BelievedPossible(IReadOnlyList<(string Process, IReadOnlyList<string> Materials)> steps, Func<string, BelievedMaterial> belief, int? worldTech)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+        ArgumentNullException.ThrowIfNull(belief);
+        var current = new Dictionary<string, BelievedMaterial>(StringComparer.Ordinal);
+        BelievedMaterial Of(string material)
+        {
+            if (!current.TryGetValue(material, out var believed))
+            {
+                believed = belief(material);
+                current[material] = believed;
+            }
+
+            return believed;
+        }
+
+        var hottest = HeatLevels.Count - 1;
+        var fits = new List<BeliefFit>(steps.Count);
+        foreach (var (process, materials) in steps)
+        {
+            var rules = _rules.Where(r => string.Equals(r.Process, process, StringComparison.Ordinal) && Applies(r, worldTech, hottest)).ToList();
+            var believed = materials.Select(Of).ToList();
+            if (rules.Count == 0)
+            {
+                fits.Add(BeliefFit.NoRule);
+            }
+            else if (StepFit(process, [.. believed.Select(b => b.True)], worldTech) is { } fit)
+            {
+                var (rule, inputs) = fit;
+                // What the step makes of its target is now what the inventor expects of it - not a belief to be asked for.
+                var target = believed[inputs[0]];
+                var made = Made(rule, target.True);
+                current[materials[inputs[0]]] = new BelievedMaterial(made, target.False.Union(target.True.Except(made)).Except(made).ToFrozenSet(StringComparer.Ordinal));
+                fits.Add(BeliefFit.Possible);
+            }
+            else
+            {
+                fits.Add(rules.Any(r => Open(r, believed)) ? BeliefFit.NotKnown : BeliefFit.BelievedNot);
+            }
+        }
+
+        return fits;
+    }
+
+    /// <summary>Whether a rule would fit the materials if what is not known were so: no needed property believed false, no forbidden one believed true.</summary>
+    private static bool Open(ProcessRule rule, List<BelievedMaterial> materials)
+    {
+        static bool Fits(PropertyCondition condition, BelievedMaterial material) =>
+            !condition.PropertiesAll.Any(material.False.Contains) && !condition.PropertiesNone.Any(material.True.Contains);
+
+        var first = rule.Inputs.ElementAt(0);
+        if (materials.Count >= 2)
+        {
+            foreach (var (a, b) in new[] { (0, 1), (1, 0) })
+            {
+                if ((rule.Inputs.Count == 2 && rule.Tool is null && Fits(first, materials[a]) && Fits(rule.Inputs.ElementAt(1), materials[b]))
+                    || (rule.Inputs.Count == 1 && rule.Tool is { } tool && Fits(first, materials[a]) && Fits(tool, materials[b])))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return materials.Count >= 1 && rule.Inputs.Count == 1 && rule.Tool is null && Fits(first, materials[0]);
     }
 
     /// <summary>Rule ids in specificity order.</summary>
