@@ -241,12 +241,15 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
     /// <summary>
     /// A3251 (GWTL #56240, D4791): whether one knows that another died - only what it saw or did itself (being told comes with
     /// R6). The world's own rules ask <see cref="IsDead"/> instead; this is for what the AI hears. A death from a save before
-    /// A3251 counts as known, unless its grief there had not begun yet (then it had not learned of it).
+    /// A3251 counts as known, unless its grief there had not begun yet (then it had not learned of it). GWTL #56312: a death
+    /// before one's own birth counts as known - one grows up with it (no entry, no grief); else a child born after its
+    /// father died would hear of him as living all its life.
     /// </summary>
     public bool KnowsDeath(string who, string dead) =>
         _known.ContainsKey((who, dead))
-        || (_knownBefore is { } before && DeathOf(dead) is { } d && d.Tick < before
-            && !(_grief.TryGetValue((who, dead), out var g) && g.Since is null));
+        || (DeathOf(dead) is { } d
+            && ((_inhabitants.TryGet(who, out var asker) && asker.BornTick is { } born && d.Tick <= born)
+                || (_knownBefore is { } before && d.Tick < before && !(_grief.TryGetValue((who, dead), out var g) && g.Since is null))));
 
     /// <summary>
     /// A3251 (GWTL #56240/#56244): the dead one was close to who are not its family (<paramref name="family"/>) and whose death

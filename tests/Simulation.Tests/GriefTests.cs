@@ -282,6 +282,45 @@ public sealed class GriefTests : IDisposable
     }
 
     [Fact]
+    public void AChildBornAfterItsFatherDiedHearsThatHeHasDiedWithoutGriefAndOneBornBeforeAndFarAwayDoesNot()
+    {
+        // GWTL #56312: a death before one's own birth counts as known (one grows up with it) - no entry, no grief, also after
+        // loading; a child already born and far away does not know, as everyone else.
+        var (host, dead, mother, _) = Died(partners: true, far: true);
+        var deathTick = Assert.Single(host.LifeEnd!.Dead).Tick;
+        var after = Child(host, "inh-000004", mother.Position, host.World.Tick);
+        var before = Child(host, "inh-000005", new Position(-500, 0), deathTick - 1);
+        host.Family!.Restore(new GlassWorld.Simulation.Family.FamilyState([], [], Births:
+            [new GlassWorld.Simulation.Family.SavedBirth(before.Id, dead, mother.Id, deathTick - 1), new GlassWorld.Simulation.Family.SavedBirth(after.Id, dead, mother.Id, host.World.Tick)]));
+
+        var tie = Assert.Single(host.Decisions.FamilyFor(after.Id)!, t => t.Other == dead);
+        Assert.Equal(("parent", true), (tie.Relation, tie.Deceased));
+        Assert.DoesNotContain(host.LifeEnd.Grief, g => g.Who == after.Id);
+        Assert.DoesNotContain(host.LifeEnd.Known, k => k.Who == after.Id);
+        Assert.False(Assert.Single(host.Decisions.FamilyFor(before.Id)!, t => t.Other == dead).Deceased);
+        Assert.False(host.LifeEnd.KnowsDeath(mother.Id, dead)); // the mother far away does not know yet either
+
+        var loaded = Reload(host, "born-after.db");
+        Assert.True(Assert.Single(loaded.Decisions.FamilyFor(after.Id)!, t => t.Other == dead).Deceased);
+        Assert.False(Assert.Single(loaded.Decisions.FamilyFor(before.Id)!, t => t.Other == dead).Deceased);
+        Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+    }
+
+    private static Inhabitant Child(SimulationHost host, string id, Position at, long born)
+    {
+        var model = host.Content.InhabitantModel;
+        var child = new Inhabitant(id, "female", 0, at, model.Needs.ToDictionary(n => n.Id, _ => 1.0, StringComparer.Ordinal),
+            model.Moods.ToDictionary(m => m.Id, m => m.Baseline, StringComparer.Ordinal),
+            model.Start.Traits.ToDictionary(t => t.Id, t => (t.Min + t.Max) / 2, StringComparer.Ordinal), 1.0)
+        {
+            LifeStage = "baby",
+            BornTick = born,
+        };
+        host.Inhabitants.Add(child);
+        return child;
+    }
+
+    [Fact]
     public void WhoTendsTheBodyOfOneItKnewKnowsOfTheDeath()
     {
         var (host, dead, far, body) = Died(partners: false, far: true);
