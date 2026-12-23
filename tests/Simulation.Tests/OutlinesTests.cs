@@ -73,6 +73,49 @@ public sealed class OutlinesTests : IDisposable
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
     }
 
+    [Theory]
+    [InlineData("name")]
+    [InlineData("nickname")]
+    [InlineData("none")]
+    public void ARememberedOneIsCalledAsTheAskerKnowsItLikeOneInSight(string known)
+    {
+        // A3223: before, a remembered inhabitant had only an id - the AI read 'someone' even when the asker knew its name.
+        var (host, port) = World();
+        var asker = host.Inhabitants.All.First();
+        var other = host.Inhabitants.All.Last();
+        other.Name = "Mara";
+        if (known == "name")
+        {
+            asker.KnownNames.Add(other.Id);
+        }
+        else if (known == "nickname")
+        {
+            asker.Nicknames[other.Id] = new HeldNickname("top_blue", false, 0);
+        }
+
+        other.Position = new Position(asker.Position.X + 3, asker.Position.Z);
+        host.World.Run(2);
+        other.Activity = null;
+        other.Position = new Position(asker.Position.X - 400, asker.Position.Z);
+        host.World.Run(host.World.Calendar.Settings.TicksPerHour);
+
+        var remembered = Assert.Single(Ask(host, port, asker).Perception.RememberedInhabitants!, r => r.Id == other.Id);
+        switch (known)
+        {
+            case "name":
+                Assert.Equal("Mara", remembered.Called?.Name);
+                Assert.Null(remembered.Called?.Label);
+                break;
+            case "nickname":
+                Assert.Null(remembered.Called?.Name);
+                Assert.Equal("top_blue", remembered.Called?.Label);
+                break;
+            default:
+                Assert.Null(remembered.Called); // never a name it does not know (B2462)
+                break;
+        }
+    }
+
     [Fact]
     public void AVoiceBeyondSightIsHeardFromItsDirectionAndAQuietOneIsNot()
     {

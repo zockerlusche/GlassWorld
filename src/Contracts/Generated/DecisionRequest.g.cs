@@ -456,6 +456,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("direction")]
         public string Direction { get; set; } = default!;
 
+        /// <summary>
+        /// A3223: how THIS inhabitant calls the remembered one - the same as for an inhabitant in sight (B9 R11): a proper name it knows, else a feature label, else absent. Never a name it does not know (B2462). Optional.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("called")]
+        public CalledAs? Called { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]

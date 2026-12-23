@@ -292,6 +292,10 @@ class RememberedInhabitant(BaseModel):
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
+    called: CalledAs | None = Field(
+        None,
+        description='A3223: how THIS inhabitant calls the remembered one - the same as for an inhabitant in sight (B9 R11): a proper name it knows, else a feature label, else absent. Never a name it does not know (B2462). Optional.',
+    )
 
 
 class UnknownFeeling(BaseModel):
