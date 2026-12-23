@@ -68,7 +68,8 @@ def test_guard_v8_lets_knowledge_purposes_pass_only_for_a_thing_made_for_them(
     assert g8.system[:rule] + g8.system[end:] == g7.system
 
 
-def test_the_service_uses_v11_and_guard_v12(settings: Settings) -> None:
+def test_the_service_uses_v12_and_guard_v12(settings: Settings) -> None:
     # A3215 (GWTL #54812): inventor v11 - neutral keys, names instead of ids. A3241 (GWTL #55189):
     # guard v12 = the text of v9, the inventor hears only the reasons, approve keeps none.
-    assert (settings.invention_prompt_version, settings.guard_prompt_version) == (11, 12)
+    # A3259 (GWTL #55574, L12069 D4765): inventor v12 - the process list named as what it is.
+    assert (settings.invention_prompt_version, settings.guard_prompt_version) == (12, 12)
