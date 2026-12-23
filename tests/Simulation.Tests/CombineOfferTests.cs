@@ -118,10 +118,11 @@ public sealed class CombineOfferTests
         // process was ever asked. What it holds comes along: the try is carried out.
         var (host, events) = World();
         var asker = host.Inhabitants.Get(Actor);
+        host.World.Run(2); // the question of the first free moment is answered first, so it does not replace the try
         var flint = host.Objects.Spawn("flint", asker.Position);
         asker.Held = flint.Id;
         host.Objects.SetHeld(flint.Id, asker.Id);
-        var wood = host.Objects.Spawn("dry_wood", new Position(20, 0));
+        var wood = host.Objects.Spawn("dry_wood", new Position(asker.Position.X + 20, asker.Position.Z));
         Run(host, wood, flint);
         Assert.DoesNotContain(events, e => e.Kind == InhabitantsSystem.ActionCancelled && e.Action == Combine);
         Assert.Contains(events, e => e.Kind == InhabitantsSystem.ActionFinished && e.Action == Combine);
@@ -134,10 +135,11 @@ public sealed class CombineOfferTests
         // the wood, and the try ends as before - the partner gone, nothing remembered as tried in vain.
         var (host, events) = World();
         var asker = host.Inhabitants.Get(Actor);
+        host.World.Run(2); // the question of the first free moment is answered first, so it does not replace the try
         var flint = host.Objects.Spawn("flint", asker.Position);
         asker.Held = flint.Id;
         host.Objects.SetHeld(flint.Id, asker.Id);
-        var wood = host.Objects.Spawn("dry_wood", new Position(20, 0));
+        var wood = host.Objects.Spawn("dry_wood", new Position(asker.Position.X + 20, asker.Position.Z));
         Start(host, wood, flint);
         host.World.Run(1);
         asker.Held = null;
