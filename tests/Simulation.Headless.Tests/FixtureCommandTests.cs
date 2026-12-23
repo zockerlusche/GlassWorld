@@ -12,7 +12,9 @@ namespace GlassWorld.Simulation.Headless.Tests;
 public sealed class FixtureCommandTests : IDisposable
 {
     // The fixture's state hash: a change of the core that changes the fixture shows here (then GW3's smoke numbers too).
-    private const string Golden = "3e478d97cd1a0859098f59951d417c176ca14ff0fb1ab54f5ec905f90a4384b9";
+    // A3223 PR A2: the fixture's death now hashes its sex (SavedDeath.Sex); the world is the same - without the two hash
+    // lines the fixture gives the old 3e478d97cd1a0859... exactly (counter-check L11973, GWTL #55268).
+    private const string Golden = "11fcf851da0cb593251ada1c9b7b87b86f2699fdbe27d3ca8f33d37e1fd79254";
 
     private static readonly string Content = ContentFolder.Find();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "gw-fixture-" + Guid.NewGuid().ToString("N"));

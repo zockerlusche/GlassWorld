@@ -1095,6 +1095,10 @@ public sealed class SimulationHost
                 },
             };
 
+            // A3223 PR A2: who knew a dead one's name keeps calling it so (remembered inhabitants).
+            var deaths = lifeEnd;
+            decisions.DeathOf = id => deaths.DeathOf(id);
+
             // A1392 PR3: grief - who knew the dead, the family relation, the line it never crosses.
             lifeEnd.FadingBelow = content.InhabitantModel.WillToLive.FadingBelow;
             lifeEnd.Lookup = id => objects.TryGet(id, out var thing) ? thing : null;

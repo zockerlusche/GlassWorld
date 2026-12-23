@@ -5,7 +5,14 @@ using GlassWorld.Simulation.State;
 namespace GlassWorld.Simulation.Inhabitants;
 
 /// <summary>A1392 PR1: an inhabitant that died - its id, name, when and why (neglect or age). Ids are never given again.</summary>
-public sealed record SavedDeath(string Id, string? Name, long Tick, string Cause);
+public sealed record SavedDeath(string Id, string? Name, long Tick, string Cause)
+{
+    /// <summary>
+    /// A3223 PR A2 (GWTL #55133): its sex at the end - only the grammatical form of a nickname others gave it (the German
+    /// article). Saves from before have none: then the nickname is left out, never guessed.
+    /// </summary>
+    public string? Sex { get; init; }
+}
 
 /// <summary>A1392 PR1: the life end system's saved state - since when each one has been fading without a break, and the dead.</summary>
 public sealed record LifeEndState(IReadOnlyDictionary<string, long> FadingSince, IReadOnlyList<SavedDeath> Dead)
@@ -189,6 +196,9 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
     /// <summary>Whether an id is one of the dead.</summary>
     public bool IsDead(string id) => _dead.Exists(d => d.Id == id);
 
+    /// <summary>A3223 PR A2: the record of a dead inhabitant, or null.</summary>
+    public SavedDeath? DeathOf(string id) => _dead.Find(d => d.Id == id);
+
     /// <summary>Since when an inhabitant has been fading without a break, or null.</summary>
     public long? FadingSince(string id) => _fadingSince.TryGetValue(id, out var since) ? since : null;
 
@@ -282,6 +292,10 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
         foreach (var d in _dead)
         {
             hasher.Write(d.Id).Write(d.Name ?? string.Empty).Write(d.Tick).Write(d.Cause);
+            if (d.Sex is { } sex)
+            {
+                hasher.Write("sex").Write(sex); // A3223 PR A2: only when known - saves from before hash as they did
+            }
         }
 
         hasher.Write(_grief.Count);
@@ -340,7 +354,7 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
             Detail = cause,
             Causes = new EventCauses([], cause == Age ? "age_fading_days" : "fading_days", FromEvent: $"fading:{who.Id}@{since}"),
         });
-        _dead.Add(new SavedDeath(who.Id, who.Name, world.Tick, cause));
+        _dead.Add(new SavedDeath(who.Id, who.Name, world.Tick, cause) { Sex = who.Sex });
         Bereave(world, who);
         _fadingSince.Remove(who.Id);
         if (_data.BodyType is { } body && LayDown?.Invoke(body, who.Position) is { } laid)
