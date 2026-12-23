@@ -24,7 +24,11 @@ public sealed class PlanGeometryTests
         ["grass"] = (["soft", "fibrous", "burnable"], 300),
         ["flax"] = (["fibrous", "braidable"], 500),
         ["mystery"] = (["hard"], null),
+        ["water"] = (["water", "drinkable"], null),
     };
+
+    // A3206 2b: of the test materials only water flows.
+    private static bool Flowing(string material) => material == "water";
 
     private static FunctionDerivation Derivation => Content.Value.Inventions.Derivation!;
 
@@ -228,7 +232,8 @@ public sealed class PlanGeometryTests
             var derived = Derivation.Derive(
                 plan,
                 t => objects.Contains(t) ? objects.TrueProperties(t) : FrozenSet<string>.Empty,
-                t => objects.Contains(t) ? objects.Params(t).DensityPermille : null);
+                t => objects.Contains(t) ? objects.Params(t).DensityPermille : null,
+                t => objects.Contains(t) && objects.Params(t).Fluid == true);
             watch.Stop();
             var shapes = string.Join(" ", plan.Parts.Select(p => p.Shape).Distinct().Order(StringComparer.Ordinal));
             var stuff = string.Join(" ", plan.Parts.Select(p => p.Material).Distinct().Order(StringComparer.Ordinal));
@@ -270,6 +275,113 @@ public sealed class PlanGeometryTests
         Assert.True(PlanGeometry.Of(new BuildPlan { Parts = [thick] }, Derivation.Settings).SolidMm3 > geometry.SolidMm3);
     }
 
+    [Fact]
+    public void ARoofHangingAboveTheWallsDoesNothingOneTouchingThemWithinTheGapShelters()
+    {
+        // A3206 2b (GWTL #54907 Nr. 3): a part counts only where touching parts join it to the ground - the roof rests on
+        // the walls, the walls on the ground. The plan stays valid; the thing just has no roof.
+        var hanging = Derive(Hut(doorM: 0.7, roofGapM: 0.3));
+        Assert.DoesNotContain("sheltering", hanging.Granted);
+        Assert.Contains("parts:loose=1", hanging.Notes);
+        var resting = Derive(Hut(doorM: 0.7, roofGapM: 0.01));
+        Assert.Contains("sheltering", resting.Granted);
+        Assert.DoesNotContain(resting.Notes, n => n.StartsWith("parts:", StringComparison.Ordinal));
+
+        // A whole hut planned half a metre above the ground rests on its lowest part: nothing hangs.
+        var lifted = Hut(doorM: 0.7);
+        foreach (var part in lifted.Parts)
+        {
+            part.PositionM = new PositionM { X = part.PositionM.X, Y = part.PositionM.Y + 0.5, Z = part.PositionM.Z };
+        }
+
+        Assert.Contains("sheltering", Give(lifted));
+    }
+
+    [Fact]
+    public void AStickHeldInTheAirBesideABlockIsLeftOutOneLeaningOnTheBlockCounts()
+    {
+        // A pole half a metre above the ground and away from the block touches nothing; the same pole against the block's
+        // side, off the ground, rests on it.
+        static BuildPlan Plan(double poleX, double poleBottomM) => new()
+        {
+            Parts = [Part("box", "stone", 0.4, 0.4, 0.4, 0, 0.2, 0), Part("cylinder", "wood", 0.03, 1.2, 0.03, poleX, poleBottomM + 0.6, 0)],
+        };
+        Assert.Contains("parts:loose=1", Derive(Plan(1.0, 0.5)).Notes);
+        Assert.DoesNotContain(Derive(Plan(0.215, 0.1)).Notes, n => n.StartsWith("parts:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void APartInsideAnotherStillCountsWithItsMaterial()
+    {
+        // A stone wrapped in grass has no cell of its own (the grass, first in the plan, owns them) - it is not left out,
+        // so the bundle is not all soft and not worn.
+        Assert.Contains("wearable", Give(new BuildPlan { Parts = [Part("box", "grass", 0.3, 0.05, 0.3, 0, 0.025, 0), Part("box", "grass", 0.1, 0.02, 0.1, 0, 0.025, 0)] }));
+        Assert.DoesNotContain("wearable", Give(new BuildPlan { Parts = [Part("box", "grass", 0.3, 0.05, 0.3, 0, 0.025, 0), Part("box", "stone", 0.1, 0.02, 0.1, 0, 0.025, 0)] }));
+    }
+
+    [Fact]
+    public void WaterInAPlanBearsNothingABowlOfWaterHoldsNothingAWoodenBowlWithWaterInItStillHoldsAndFloats()
+    {
+        // A3206 2b (GWTL #54910, #54915): a flowing part is no wall and bears nothing - it is left out, mass included.
+        var water = Derive(new BuildPlan { Parts = [Part("box_open", "water", 0.3, 0.2, 0.3, 0, 0.1, 0)] });
+        Assert.Empty(water.Granted);
+        Assert.Contains("parts:fluid=1", water.Notes);
+
+        // The water inside a wooden bowl: the bowl still holds, and the water (no density) no longer hides its floating.
+        var filled = Derive(new BuildPlan { Parts = [Part("box_open", "wood", 0.3, 0.2, 0.3, 0, 0.1, 0), Part("box", "water", 0.2, 0.1, 0.2, 0, 0.1, 0)] });
+        Assert.Contains("container", filled.Granted);
+        Assert.Contains("floats", filled.Granted);
+        Assert.Contains("parts:fluid=1", filled.Notes);
+        Assert.DoesNotContain(filled.Notes, n => n.EndsWith(":no_density", StringComparison.Ordinal));
+
+        // A roof on walls of water hangs once the water is left out.
+        var watery = Hut(doorM: 0.7);
+        foreach (var wall in watery.Parts.Take(watery.Parts.Count - 1))
+        {
+            wall.Material = "water";
+        }
+
+        var hut = Derive(watery);
+        Assert.DoesNotContain("sheltering", hut.Granted);
+        Assert.Contains("parts:fluid=5", hut.Notes);
+    }
+
+    [Fact]
+    public void AMaterialFlowsByItsDataAChangedThingLikeWhatItWasMadeFromAnInventedOneOnlyWhenAllItIsMadeOfFlows()
+    {
+        // GWTL #54915: a physical value next to the density, never a property in the vocabulary.
+        var data = new Dictionary<string, bool>(StringComparer.Ordinal) { ["spring_water"] = true, ["milk"] = true, ["clay"] = false };
+        var made = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["broth"] = ["spring_water", "milk"],
+            ["mud"] = ["spring_water", "clay"],
+            ["soup"] = ["broth", "milk"],
+        };
+        var roots = new Dictionary<string, string>(StringComparer.Ordinal) { ["warm_water"] = "spring_water" };
+        bool Flows(string type) => FunctionDerivation.Flows(
+            type,
+            t => made.TryGetValue(t, out var m) ? m : null,
+            t => data.TryGetValue(t, out var f) ? f : null,
+            t => roots.GetValueOrDefault(t));
+        Assert.True(Flows("spring_water"));
+        Assert.False(Flows("clay"));
+        Assert.True(Flows("warm_water"));
+        Assert.True(Flows("broth"));
+        Assert.False(Flows("mud"));
+        Assert.True(Flows("soup"));
+        Assert.False(Flows("unknown"));
+
+        // The repository's water and milk flow; what is scooped into a container still does; clay and stone do not.
+        var objects = Content.Value.Objects;
+        foreach (var type in new[] { "spring_water", "waterhole", "sea_water", "milk", "scooped_water", "scooped_sea_water" })
+        {
+            Assert.True(objects.Params(type).Fluid == true, type);
+        }
+
+        Assert.NotEqual(true, objects.Params("clay").Fluid);
+        Assert.NotEqual(true, objects.Params("flint").Fluid);
+    }
+
     private static BuildPart Opened(BuildPart part, BuildPartOpenTo side)
     {
         part.OpenTo = side;
@@ -277,7 +389,7 @@ public sealed class PlanGeometryTests
     }
 
     private static Derived Derive(BuildPlan plan) =>
-        Derivation.Derive(plan, t => Materials[t].Properties.ToFrozenSet(StringComparer.Ordinal), t => Materials[t].Density);
+        Derivation.Derive(plan, t => Materials[t].Properties.ToFrozenSet(StringComparer.Ordinal), t => Materials[t].Density, Flowing);
 
     private static IReadOnlyList<string> Give(BuildPlan plan) => Derive(plan).Granted;
 
@@ -315,8 +427,11 @@ public sealed class PlanGeometryTests
         return new BuildPlan { Parts = parts };
     }
 
-    /// <summary>A hut 2 x 1.4 x 2 m of wooden planks: four walls and a roof, a door of <paramref name="doorM"/> in the front.</summary>
-    private static BuildPlan Hut(double doorM)
+    /// <summary>
+    /// A hut 2 x 1.4 x 2 m of wooden planks: four walls and a roof, a door of <paramref name="doorM"/> in the front; the roof
+    /// <paramref name="roofGapM"/> above the walls.
+    /// </summary>
+    private static BuildPlan Hut(double doorM, double roofGapM = 0)
     {
         const double X = 2, Y = 1.4, Z = 2, W = 0.06;
         var front = doorM <= 0
@@ -334,7 +449,7 @@ public sealed class PlanGeometryTests
                 Part("plank", "wood", X, Y, W, 0, Y / 2, (Z / 2) - (W / 2)),
                 Part("plank", "wood", W, Y, Z, (-X / 2) + (W / 2), Y / 2, 0),
                 Part("plank", "wood", W, Y, Z, (X / 2) - (W / 2), Y / 2, 0),
-                Part("plank", "wood", X, W, Z, 0, Y + (W / 2), 0),
+                Part("plank", "wood", X, W, Z, 0, Y + roofGapM + (W / 2), 0),
             ],
         };
     }
