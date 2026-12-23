@@ -96,7 +96,7 @@ def test_an_adjective_or_verb_is_a_noun_only_after_a_determiner() -> None:
 
 
 def test_no_prompt_but_reply_v18_switches_the_new_rules_on() -> None:
-    """Inactive (GWTL #55678 PR A); reply v18 (PR B) switches them on, measured before it is used."""
+    """Inactive (GWTL #55678 PR A); reply v18 (PR B) switches them on, measured first."""
     for path in PROMPTS.rglob("*.toml"):
         if path.name == "reply.v18.toml":
             continue

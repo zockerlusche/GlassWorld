@@ -9,7 +9,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from test_told_check import Judge, Model, _answer, _request, _talk
+from test_told_check import Judge, Model
+from test_told_check import _answer as answer  # pyright: ignore[reportPrivateUsage]
+from test_told_check import _request as request  # pyright: ignore[reportPrivateUsage]
+from test_told_check import _talk as talk  # pyright: ignore[reportPrivateUsage]
 
 from glassworld_ai import voice_testset
 from glassworld_ai.calllog import CallLog
@@ -51,10 +54,10 @@ def test_v18_stays_off_until_measured() -> None:
 
 
 def test_the_prompt_says_its_own_name_and_nothing_without_one() -> None:
-    named = values(_request(name="Mira"), V18, {}, TEXTS, ({}, {}))["own_name"]
+    named = values(request(name="Mira"), V18, {}, TEXTS, ({}, {}))["own_name"]
     assert named == "Your own name is Mira."
-    assert values(_request(), V18, {}, TEXTS, ({}, {}))["own_name"] == ""
-    assert values(_request(name="Mira"), V17, {}, TEXTS, ({}, {}))["own_name"] == ""
+    assert values(request(), V18, {}, TEXTS, ({}, {}))["own_name"] == ""
+    assert values(request(name="Mira"), V17, {}, TEXTS, ({}, {}))["own_name"] == ""
 
 
 def test_the_note_names_only_its_own_words() -> None:
@@ -66,8 +69,8 @@ def test_the_note_names_only_its_own_words() -> None:
 def test_an_unknown_noun_is_asked_for_again_once_then_the_new_answer_counts(
     tmp_path: Path,
 ) -> None:
-    model = Model([_answer("Ich koche in den Töpfen."), _answer("Ich gehe zum Quellwasser.")])
-    dumped = _talk(tmp_path, model, version=18)
+    model = Model([answer("Ich koche in den Töpfen."), answer("Ich gehe zum Quellwasser.")])
+    dumped = talk(tmp_path, model, version=18)
     assert dumped["reply"]["text"] == "Ich gehe zum Quellwasser."
     note = model.prompts[1].removeprefix(model.prompts[0])
     assert '"Töpfen"' in note and "Quellwasser" not in note
@@ -85,19 +88,19 @@ def test_the_new_tries_are_shared_with_the_text_check_then_only_the_expression(
     together; then no sentence, as before (B2644)."""
     model = Model(
         [
-            _answer("Ich koche in den Töpfen."),
-            _answer("Ich gehe zum Quellwasser."),
-            _answer("Ich koche in den Schalen."),
+            answer("Ich koche in den Töpfen."),
+            answer("Ich gehe zum Quellwasser."),
+            answer("Ich koche in den Schalen."),
         ]
     )
     # the player's text passes, the second answer is refused by the AI text check
-    dumped = _talk(tmp_path, model, judge=Judge([True, False]), version=18)
+    dumped = talk(tmp_path, model, judge=Judge([True, False]), version=18)
     assert dumped["reply"] is None and len(model.prompts) == 3
 
 
 def test_v17_still_leaves_the_sentence_out_at_once(tmp_path: Path) -> None:
-    model = Model([_answer("Ich koche in den Töpfen.")])
-    dumped = _talk(tmp_path, model, version=17)
+    model = Model([answer("Ich koche in den Töpfen.")])
+    dumped = talk(tmp_path, model, version=17)
     assert dumped["reply"] is None and len(model.prompts) == 1
 
 
