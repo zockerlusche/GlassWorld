@@ -50,6 +50,9 @@ public sealed class OptionTargetsTests
         }
 
         Assert.True(blind.Count == 0, $"{blind.Count} option targets not described, e.g.\n{string.Join('\n', blind.Take(8))}");
+
+        // GWTL #56368: leaving options out must not be how the guard turns green - at most one left out per hundred requests.
+        Assert.True(host.Decisions.UndescribedOptions * 100 <= requests.Count, $"{host.Decisions.UndescribedOptions} options left out in {requests.Count} requests");
     }
 
     private sealed class RecordingPort(IDecisionPort inner) : IDecisionPort

@@ -2020,9 +2020,9 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 || FamilyFor(asker.Id)?.Exists(t => t.Other == targetId) == true;
         }
 
-        // A thing is told while in sight (what it holds or carries is in sight with it); an animal or another kind of target (a
-        // place) is not checked here.
-        return !_objects.TryGet(targetId, out _) || things.Exists(t => t.Id == targetId);
+        // A thing is told while in sight or in its own hand or carried container (GWTL #56368: it knows it; told at distance 0,
+        // see InHand); an animal or another kind of target (a place) is not checked here.
+        return !_objects.TryGet(targetId, out _) || asker.Held == targetId || asker.Carried.Contains(targetId) || things.Exists(t => t.Id == targetId);
     }
 
     /// <summary>
@@ -2065,6 +2065,29 @@ public sealed partial class DecisionsSystem : IWorldSystem
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// A3276 (GWTL #56368): what it holds and what is in the container it carries, first (distance 0), then the things in sight -
+    /// it knows them, so it can give or use them; one already in sight is not told twice.
+    /// </summary>
+    private List<WorldObject> InHand(Inhabitant inhabitant, List<WorldObject> things)
+    {
+        if (inhabitant.Held is null && inhabitant.Carried.Count == 0)
+        {
+            return things;
+        }
+
+        var own = new List<WorldObject>();
+        foreach (var id in inhabitant.Held is { } held ? inhabitant.Carried.Prepend(held) : inhabitant.Carried)
+        {
+            if (_objects.TryGet(id, out var thing) && !own.Contains(thing))
+            {
+                own.Add(thing);
+            }
+        }
+
+        return own.Count == 0 ? things : [.. own, .. things.Where(t => !own.Contains(t))];
     }
 
     /// <summary>A3276: every target and partner the options name.</summary>
@@ -2269,7 +2292,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
             },
             Perception = new Perception
             {
-                Objects = PerceivedObjects(inhabitant, NamedFirst(things, named, MaxPerceivedObjects, t => t.Id)),
+                Objects = PerceivedObjects(inhabitant, NamedFirst(InHand(inhabitant, things), named, MaxPerceivedObjects, t => t.Id)),
 
                 // Contract 0.2 (B4a-S5): other inhabitants in sight, nearest first.
                 // W1698: how the asker calls the other - its own name once the asker knows it.
@@ -2604,7 +2627,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
             {
                 Id = thing.Id,
                 Type = thing.TypeId,
-                DistanceM = Distance(inhabitant.Position, thing.Position),
+                DistanceM = inhabitant.Held == thing.Id || inhabitant.Carried.Contains(thing.Id) ? 0 : Distance(inhabitant.Position, thing.Position), // A3276: in its hand
                 KnownProperties = type.Known,
                 Label = type.Label,
                 AboveM = AboveCm?.Invoke(thing.Id) is > 0 and var above ? Math.Round(above / 100.0, 1) : null,
