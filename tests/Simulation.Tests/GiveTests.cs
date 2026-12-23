@@ -159,8 +159,9 @@ public sealed class GiveTests(ITestOutputHelper output)
         // aims at it and the request does not describe it.
         var port = new HoldingPort();
         var (host, a, b) = Pair(port);
-        var flint = Take(host, b, "flint");
-        b.Activity = new Activity("idle", null, b.Position, 100_000_000);
+        var flint = host.Objects.Spawn("flint", b.Position);
+        b.Held = flint.Id; // in the other's hand from the start: it never lay there for the asker to see (no stepping)
+        host.Objects.SetHeld(flint.Id, b.Id);
         a.OwnPlace = a.Position;
         a.Activity = null;
         for (var i = 0; i < 600; i++)
@@ -170,6 +171,7 @@ public sealed class GiveTests(ITestOutputHelper output)
 
         Assert.False(a.Beliefs.Knows("flint")); // it still does not know it, so the question had its reason all along
         Assert.Equal(b.Id, host.Objects.HeldBy(flint.Id));
+        Assert.Contains(port.Held, r => r.Inhabitant.Id == a.Id); // it was asked something meanwhile
         foreach (var asked in port.Held.Where(r => r.Inhabitant.Id == a.Id))
         {
             Assert.DoesNotContain(asked.Options, o => o.Target == flint.Id || o.Partners.Contains(flint.Id));
