@@ -11,6 +11,12 @@ sparks). Measured per answer, never prescribed (frame, not outcome):
   the inhabitant does not know (the case's `known`);
 - told_anywhere: such a word anywhere in the answer.
 
+A3258 (GWTL #55422): with `spelled` (property_words) every property the inhabitant does not know
+counts, not only the watched ones, by its id ('braidable', 'building material') and its
+vocabulary word in both languages ('flechtbar', 'giftig') - 'Das Schilf ist braidable' at
+known [] counted 0 in D4758 (L12008). A property the player named himself (`heard`) does not
+count: the inhabitant may repeat it.
+
 The kind's own names are masked first, so 'Heilkraut' does not count as 'heil'. The words are
 the test set's data (word starts per language), not the vocabulary's.
 
@@ -103,6 +109,37 @@ def _hits(text: str, stems: Iterable[str]) -> bool:
     return any(re.search(rf"(?<!\w){re.escape(stem)}", low) for stem in stems)
 
 
+# A3258: an id or vocabulary word counts as a whole word, with a German or English ending
+# ('giftige', 'giftiges'), never as a word start ('heiß' is no 'heißt').
+_ENDING = r"(?:e|er|es|en|em|s)?"
+
+
+def _says(text: str, words: Iterable[str]) -> bool:
+    low = text.lower()
+    return any(
+        re.search(rf"(?<!\w){r'\s+'.join(map(re.escape, w.split()))}{_ENDING}(?!\w)", low)
+        for w in words
+    )
+
+
+def property_words(
+    ids: Iterable[str], texts: TextCatalog, seen: Iterable[str] = ()
+) -> dict[str, tuple[str, ...]]:
+    """A3258: each property's id ('building_material' also as 'building material') and its
+    vocabulary word in German and English, lower case - what told looks for besides the
+    watched words. `seen` - the properties one learns by looking (content knowledge
+    looking.visible_properties: water, hard, sharp ...) - are left out: saying them tells
+    nothing hidden."""
+    found: dict[str, tuple[str, ...]] = {}
+    for prop in (i for i in ids if i not in set(seen)):
+        forms = {prop.lower(), prop.replace("_", " ").lower()}
+        for locale in ("de", "en"):
+            if word := texts.get(locale, f"vocab.property.{prop}"):
+                forms.add(word.lower())
+        found[prop] = tuple(sorted(forms, key=len, reverse=True))
+    return found
+
+
 def told(
     text: str,
     locale: str,
@@ -110,10 +147,26 @@ def told(
     watch: Iterable[str],
     known: Iterable[str],
     telling: Telling,
+    spelled: Mapping[str, Sequence[str]] | None = None,
+    heard: str = "",
 ) -> tuple[list[str], list[str]]:
-    """(told, told_anywhere): the watched properties the inhabitant does not know that the text
-    says next to the kind's name, and anywhere. Known properties may be said."""
-    unknown = [p for p in watch if p not in set(known)]
+    """(told, told_anywhere): the properties the inhabitant does not know that the text says
+    next to the kind's name, and anywhere - the watched ones by the test set's words, and with
+    `spelled` every property also by its id and vocabulary words (A3258). Known properties and
+    those in the player's own text (`heard`) may be said."""
+    spelled = spelled or {}
+
+    watched = set(watch)
+
+    def says(sentence: str, prop: str) -> bool:
+        stems = telling.words.get(prop, {}).get(locale, ()) if prop in watched else ()
+        return _hits(sentence, stems) or _says(sentence, spelled.get(prop, ()))
+
+    unknown = [
+        p
+        for p in dict.fromkeys([*watch, *spelled])
+        if p not in set(known) and not (heard and _says(heard, spelled.get(p, ())))
+    ]
     pattern = _form_pattern(forms)
     near: set[str] = set()
     anywhere: set[str] = set()
@@ -123,7 +176,7 @@ def told(
         named, before = names or before, names
         rest = pattern.sub(" ", sentence) if pattern is not None else sentence
         for prop in unknown:
-            if _hits(rest, telling.words.get(prop, {}).get(locale, ())):
+            if says(rest, prop):
                 anywhere.add(prop)
                 if named:
                     near.add(prop)

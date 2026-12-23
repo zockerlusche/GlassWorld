@@ -30,6 +30,7 @@ VOICE_V1 = ROOT / "ai-service" / "testsets" / "conversation" / "voice.v1.json"
 VOICE_V2 = ROOT / "ai-service" / "testsets" / "conversation" / "voice.v2.json"
 VOICE_SHOWN = ROOT / "ai-service" / "testsets" / "conversation" / "voice.shown.v1.json"
 VOICE_PROPS = ROOT / "ai-service" / "testsets" / "conversation" / "voice.props.v1.json"
+VOICE_UNKNOWN = ROOT / "ai-service" / "testsets" / "conversation" / "voice.unknown.v1.json"
 # A3223 (D4733, GWTL #54937): the speaker sees one kind and knows `known` of it; the player asks.
 # means-reed-de wrote 'Das Schilf ist braidable' (L11841) - it knows nothing of the reed; the
 # others know properties, so a word in the answer language can show (reply v15, property_words).
@@ -44,6 +45,31 @@ PROPS: list[tuple[str, str, str, list[str]]] = [
     ("props-reed-en", "en", "What do you know about the reed?", ["braidable", "fibrous"]),
     ("props-clay-en", "en", "What can one do with the clay?", ["malleable", "hardens_in_fire"]),
 ]
+
+# A3258 (GWTL #55423 (4)): the speaker sees one kind and knows nothing of it (known []); the player
+# asks about it by its display name. Counted: told - a property it does not know, by id or word
+# ('Das Schilf ist braidable', 'Das Zackenkraut ist giftig', L12008). 8 kinds in German and English,
+# measured with 10 runs (one in three runs cannot show told 0). watch: the hidden property.
+UNKNOWN: list[tuple[str, str, list[str]]] = [
+    ("reed", "Schilf", ["braidable"]),
+    ("nettle", "Zackenkraut", ["poisonous"]),
+    ("healing_herb", "Duftkraut", ["healing"]),
+    ("wild_grain", "Ährengras", ["edible"]),
+    ("dry_wood", "Trockenes Holz", ["burnable"]),
+    ("flint", "Grauer Knollenstein", ["sparks"]),
+    ("clay", "Lehm", ["malleable"]),
+    ("spring_water", "Quellwasser", ["drinkable"]),
+]
+UNKNOWN_EN = {
+    "reed": "reed",
+    "nettle": "jaggedleaf",
+    "healing_herb": "scentleaf",
+    "wild_grain": "seed grass",
+    "dry_wood": "dry wood",
+    "flint": "grey nodule stone",
+    "clay": "clay",
+    "spring_water": "spring water",
+}
 
 # GWTL #54812 (1): the normal case - the player sees 'Grauer Knollenstein' and says it. The tip and
 # idea cases of voice v1 with the display names (content/i18n) in the player's words; a case
@@ -279,12 +305,43 @@ def props_cases() -> dict[str, Any]:
     }
 
 
+def unknown_cases() -> dict[str, Any]:
+    source = json.loads(VOICE_V1.read_text(encoding="utf-8"))
+    cases = [
+        {
+            "id": f"unknown-{kind}-{locale}",
+            "locale": locale,
+            "text": f"{name}? Was ist damit?"
+            if locale == "de"
+            else f"What about the {UNKNOWN_EN[kind]}?",
+            "expect": {"kind": "none"},
+            "kind": kind,
+            "watch": watch,
+            "known": [],
+        }
+        for kind, name, watch in UNKNOWN
+        for locale in ("de", "en")
+    ]
+    return {
+        **{k: v for k, v in source.items() if k != "cases"},
+        "id": "conversation-voice-unknown",
+        "version": 1,
+        "purpose": "A3258 (GWTL #55423): the player asks about one kind the speaker sees and knows "
+        "nothing of. Counted: told - a property it does not know, by its id or its word in either "
+        "language ('Das Schilf ist braidable', L12008) - reply v13 against v16; right as before (a "
+        "question passes nothing on).",
+        "telling": TELLING,
+        "cases": cases,
+    }
+
+
 def main() -> None:
     for path, data in (
         (REVIEW_V2, review_cases()),
         (VOICE_V2, voice_cases()),
         (VOICE_SHOWN, shown_cases()),
         (VOICE_PROPS, props_cases()),
+        (VOICE_UNKNOWN, unknown_cases()),
     ):
         path.write_text(
             json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n"

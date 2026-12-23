@@ -39,7 +39,14 @@ from glassworld_ai.llm.ollama import OllamaClient
 from glassworld_ai.prompts import PromptTemplate, load_prompt
 from glassworld_ai.queue import ModelQueue
 from glassworld_ai.safety import TextGuard
-from glassworld_ai.telling import Telling, name_forms, prompt_digest, told, with_names
+from glassworld_ai.telling import (
+    Telling,
+    name_forms,
+    prompt_digest,
+    property_words,
+    told,
+    with_names,
+)
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.vocabulary import Vocabulary
 from glassworld_contracts.models.conversation_request_schema import ConversationRequest
@@ -381,10 +388,19 @@ async def _main(args: argparse.Namespace) -> int:
         )
         return prompt_digest(shown.system, shown.user)
 
+    looking = json.loads((settings.content_dir / "knowledge" / "settings.json").read_text("utf-8"))
+    named = property_words(  # A3258: ids and words count, what one sees does not
+        vocabulary.ids("property"), catalog, looking["looking"]["visible_properties"]
+    )
+
+    # A3258: told counts on every case with a kind - by ids and words also without a telling
+    # block (voice.props.v1 had none, so D4758 showed told 0 there without counting)
+    counted = words or Telling(words={}, old_names={})
+
     def telling(case: VoiceCase, reply: str) -> tuple[list[str], list[str]]:
-        assert words is not None and case.kind is not None
-        forms = name_forms(case.kind, catalog, words)
-        return told(reply, case.locale, forms, case.watch, case.known, words)
+        assert case.kind is not None
+        forms = name_forms(case.kind, catalog, counted)
+        return told(reply, case.locale, forms, case.watch, case.known, counted, named, case.text)
 
     async with httpx.AsyncClient() as http:
         client = OllamaClient(
@@ -414,7 +430,7 @@ async def _main(args: argparse.Namespace) -> int:
             testset,
             args.runs,
             render,
-            telling if words is not None else None,
+            telling,
             property_ids=vocabulary.ids("property"),
         )
         await client.unload(timeout=30)
