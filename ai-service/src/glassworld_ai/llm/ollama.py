@@ -46,11 +46,15 @@ class OllamaClient:
         client: httpx.AsyncClient,
         keep_alive: str,
         seed_offset: int = 0,
+        num_ctx: int | None = None,
     ) -> None:
         self._base = base_url.rstrip("/")
         self._model = model
         self._client = client
         self._keep_alive = keep_alive
+        # A3268 (GWTL #55714): the one context size of every call to this model - Ollama loads the
+        # model again when it changes, so the warm-up loads with it too
+        self._num_ctx = num_ctx
         # R27 (D827 T1): the acceptance runs one world N times with other sampling - the offset
         # shifts every seed sent to the model; the logs keep the request's own seed.
         self._seed_offset = seed_offset
@@ -58,6 +62,11 @@ class OllamaClient:
     @property
     def model(self) -> str:
         return self._model
+
+    @property
+    def num_ctx(self) -> int | None:
+        """The context size the model is loaded with (None: Ollama's default, tools only)."""
+        return self._num_ctx
 
     async def _post(self, path: str, body: dict[str, Any], timeout: float) -> dict[str, Any]:
         try:
@@ -121,11 +130,10 @@ class OllamaClient:
 
     async def warm_up(self, timeout: float) -> None:
         """Load the model into VRAM without generating text."""
-        await self._post(
-            "/api/generate",
-            {"model": self._model, "prompt": "", "keep_alive": self._keep_alive},
-            timeout,
-        )
+        body: dict[str, Any] = {"model": self._model, "prompt": "", "keep_alive": self._keep_alive}
+        if self._num_ctx is not None:
+            body["options"] = {"num_ctx": self._num_ctx}  # else the first call loads it again
+        await self._post("/api/generate", body, timeout)
 
     async def unload(self, timeout: float) -> None:
         """Unload the model from VRAM (keep_alive 0), e.g. on shutdown."""

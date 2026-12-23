@@ -561,7 +561,11 @@ async def _main(args: argparse.Namespace) -> int:
 
     async with httpx.AsyncClient() as http:
         client = OllamaClient(
-            str(settings.ollama_url), settings.decider_model, http, settings.keep_alive
+            str(settings.ollama_url),
+            settings.decider_model,
+            http,
+            settings.keep_alive,
+            num_ctx=settings.num_ctx,  # A3268: warm-up loads as the calls
         )
         await client.warm_up(timeout=300)
         talker = OllamaConversation(
