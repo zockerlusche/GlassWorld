@@ -630,11 +630,12 @@ async def run_flow(
     keys = material_keys(job, inventor)
     if (keys is None) != (material_keys(job, guard) is None):
         raise ContextError("inventor and guard prompts must both name things or neither")
-    allowed = (
-        levels[: levels.index(plain_id(payload.tech_level)) + 1]
-        if plain_id(payload.tech_level) in levels
-        else levels
-    )
+    world_level = plain_id(payload.tech_level)
+    if world_level not in levels:
+        # A3241 (GWTL #55070): an unknown world level allowed every level here before, and the
+        # guard judged against a level that does not exist (test sets v1-v6: 'hut', 'tool').
+        raise ContextError(f"world tech level {world_level!r} is not a known tech level")
+    allowed = levels[: levels.index(world_level) + 1]
     materials = keys.keys() if keys is not None else [plain_id(m.type) for m in payload.materials]
     shape = invention_schema(vocab, materials, allowed, float(payload.limits.max_size_m))
     i_schema, g_schema = inventor_schema(shape), guard_schema(shape, vocab.ids("guard_reason"))
