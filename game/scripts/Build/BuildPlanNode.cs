@@ -47,12 +47,12 @@ public partial class BuildPlanNode : Node3D
             var size = new Vector3((float)part.SizeM.X, (float)part.SizeM.Y, (float)part.SizeM.Z);
             // A3206: an open shape is drawn open at the top and then turned to its open side (down: half a turn about x;
             // side: a quarter turn, so its top looks along the part's own +z) - the same swap of axes as the core's raster.
-            var openTo = part.OpenTo.ToString() is { Length: > 0 } side ? char.ToLowerInvariant(side[0]) : 'u';
+            var openTo = part.OpenTo ?? BuildPartOpenTo.Up;
             var open = part.Shape is "hemisphere_open" or "tube_open" or "box_open";
-            var (mesh, turn) = MeshFor(part.Shape, open && openTo == 's' ? new Vector3(size.X, size.Z, size.Y) : size);
+            var (mesh, turn) = MeshFor(part.Shape, open && openTo == BuildPartOpenTo.Side ? new Vector3(size.X, size.Z, size.Y) : size);
             if (open)
             {
-                turn += openTo switch { 'd' => Mathf.Pi, 's' => Mathf.Pi / 2f, _ => 0f };
+                turn += openTo switch { BuildPartOpenTo.Down => Mathf.Pi, BuildPartOpenTo.Side => Mathf.Pi / 2f, _ => 0f };
             }
 
             if (!Materials.TryGetValue(color, out var material))
@@ -109,7 +109,7 @@ public partial class BuildPlanNode : Node3D
     /// shapes use the larger of x and z as diameter; a ring lies flat, its band is y thick (at most half
     /// the radius, so a tall ring stays a ring).
     /// </summary>
-    private static (Mesh Mesh, float TurnX) MeshFor(string shape, Vector3 size)
+    internal static (Mesh Mesh, float TurnX) MeshFor(string shape, Vector3 size)
     {
         var radius = Mathf.Max(size.X, size.Z) / 2f;
         return shape switch
@@ -129,7 +129,11 @@ public partial class BuildPlanNode : Node3D
         };
     }
 
-    /// <summary>Four walls and a floor of the given size, centred, open at the top; each face seen from both sides.</summary>
+    /// <summary>
+    /// Four walls and a floor of the given size, centred, open at the top; each face seen from both sides. Godot takes a
+    /// clockwise triangle as its front (GWTL #55082): the quad as listed is clockwise seen against its cross product, so
+    /// that side gets the negated normal and the reversed quad the normal - light and front agree (checked in BuildPlanCheck).
+    /// </summary>
     private static ArrayMesh OpenBox(Vector3 size)
     {
         var h = size / 2f;
@@ -146,7 +150,7 @@ public partial class BuildPlanNode : Node3D
         foreach (var f in faces)
         {
             var normal = (f[1] - f[0]).Cross(f[2] - f[0]).Normalized();
-            foreach (var (quad, n) in new[] { (f, normal), (f.Reverse().ToArray(), -normal) })
+            foreach (var (quad, n) in new[] { (f, -normal), (f.Reverse().ToArray(), normal) })
             {
                 foreach (var i in new[] { 0, 1, 2, 0, 2, 3 })
                 {

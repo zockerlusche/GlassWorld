@@ -532,7 +532,7 @@ public sealed class PlanGeometry
     }
 
     /// <summary>One part in integer millimetres, with its turn from the table and how far it reaches at the sides.</summary>
-    private readonly record struct Part(string Shape, long X, long Y, long Z, long Hx, long Hy, long Hz, long Sin, long Cos, long ReachX, long ReachZ, long? WallMm = null, char OpenTo = 'u')
+    private readonly record struct Part(string Shape, long X, long Y, long Z, long Hx, long Hy, long Hz, long Sin, long Cos, long ReachX, long ReachZ, long? WallMm = null, BuildPartOpenTo OpenTo = BuildPartOpenTo.Up)
     {
         /// <summary>The open shapes (A3206): a shell with a wall, open on one side.</summary>
         public bool Open => Shape is "hemisphere_open" or "tube_open" or "box_open";
@@ -547,9 +547,9 @@ public sealed class PlanGeometry
             var r = Math.Max(hx, hz);
             long reachX = round ? r : ((Math.Abs(cos) * hx) + (Math.Abs(sin) * hz) + Micro - 1) / Micro;
             long reachZ = round ? r : ((Math.Abs(sin) * hx) + (Math.Abs(cos) * hz) + Micro - 1) / Micro;
-            // A3206: an open shape's own wall and open side; the generated types may be nullable or not.
+            // A3206: an open shape's own wall and open side (no side given = open at the top).
             long? wallMm = (double?)part.WallM is { } w && w > 0 ? Math.Max(1, Mm(w)) : null;
-            var openTo = part.OpenTo.ToString() is { Length: > 0 } side ? char.ToLowerInvariant(side[0]) : 'u';
+            var openTo = part.OpenTo ?? BuildPartOpenTo.Up;
             return new Part(part.Shape, Mm(part.PositionM.X), Mm(part.PositionM.Y), Mm(part.PositionM.Z), hx, hy, hz, sin, cos, reachX, reachZ, wallMm, openTo);
         }
 
@@ -563,7 +563,7 @@ public sealed class PlanGeometry
             wallMm = WallMm ?? wallMm;
             var r = (Int128)Math.Max(Hx, Hz);
             // The open frame (A3206): open to the side turns the part's own z into its up.
-            long ax = Hx, ay = OpenTo == 's' ? Hz : Hy, az = OpenTo == 's' ? Hy : Hz;
+            long ax = Hx, ay = OpenTo == BuildPartOpenTo.Side ? Hz : Hy, az = OpenTo == BuildPartOpenTo.Side ? Hy : Hz;
             Int128 v = Shape switch
             {
                 "cylinder" => PiN * r * r * 2 * Hy / PiD,
@@ -613,13 +613,13 @@ public sealed class PlanGeometry
             if (Open)
             {
                 // A3206: the open side - down mirrors the part, side turns its own z into up (only a swap of axes).
-                (ly, lz) = OpenTo switch { 'd' => (-ly, lz), 's' => (lz, ly), _ => (ly, lz) };
+                (ly, lz) = OpenTo switch { BuildPartOpenTo.Down => (-ly, lz), BuildPartOpenTo.Side => (lz, ly), _ => (ly, lz) };
                 wall = WallMm is { } own ? (int)Math.Max(own, 2L * cell) : wall;
             }
 
             long half = cell / 2;
             long hx = Math.Max(Hx, half), hy = Math.Max(Hy, half), hz = Math.Max(Hz, half);
-            if (Open && OpenTo == 's')
+            if (Open && OpenTo == BuildPartOpenTo.Side)
             {
                 (hy, hz) = (hz, hy);
             }
