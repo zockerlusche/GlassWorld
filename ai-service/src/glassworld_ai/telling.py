@@ -164,19 +164,26 @@ def _name_pattern(forms: Sequence[str]) -> re.Pattern[str] | None:
 
 
 def property_words(
-    ids: Iterable[str], texts: TextCatalog, seen: Iterable[str] = ()
+    ids: Iterable[str],
+    texts: TextCatalog,
+    seen: Iterable[str] = (),
+    paraphrases: Mapping[str, Mapping[str, Sequence[str]]] | None = None,
 ) -> dict[str, tuple[str, ...]]:
     """A3258: each property's id ('building_material' also as 'building material') and its
     vocabulary word in German and English, lower case - what told looks for besides the
     watched words. `seen` - the properties one learns by looking (content knowledge
     looking.visible_properties: water, hard, sharp ...) - are left out: saying them tells
-    nothing hidden."""
+    nothing hidden. `paraphrases` (A3263, GWTL #56015): words that already claim the property
+    without its vocabulary word ('kann man formen'), from content/language/claims.json."""
     found: dict[str, tuple[str, ...]] = {}
     for prop in (i for i in ids if i not in set(seen)):
         forms = {prop.lower(), prop.replace("_", " ").lower()}
         for locale in ("de", "en"):
             if word := texts.get(locale, f"vocab.property.{prop}"):
                 forms.add(word.lower())
+            by_locale = paraphrases.get(prop) if paraphrases is not None else None
+            if by_locale is not None:
+                forms.update(w.lower() for w in by_locale.get(locale, ()))
         found[prop] = tuple(sorted(forms, key=len, reverse=True))
     return found
 
@@ -274,6 +281,11 @@ class ClaimRules:
     without_thing: Mapping[str, tuple[str, ...]] = dataclass_field(
         default_factory=dict[str, tuple[str, ...]]
     )
+    # A3263 (GWTL #56015): per property and language the words that claim it without its
+    # vocabulary word - property_words adds them
+    paraphrases: Mapping[str, Mapping[str, tuple[str, ...]]] = dataclass_field(
+        default_factory=dict[str, Mapping[str, tuple[str, ...]]]
+    )
 
     @classmethod
     def load(cls, content_dir: Path) -> ClaimRules:
@@ -284,11 +296,16 @@ class ClaimRules:
             return {loc: tuple(w.lower() for w in ws) for loc, ws in table.items()}
 
         unchecked = frozenset(cast(list[str], data["unchecked"]))
+        table = cast(dict[str, dict[str, list[str]]], data.get("paraphrases", {}))
         return cls(
             guess=words("guess"),
             not_claims=words("not_claims"),
             unchecked=unchecked,
             without_thing=words("without_thing"),
+            paraphrases={
+                prop: {loc: tuple(ws) for loc, ws in by_locale.items()}
+                for prop, by_locale in table.items()
+            },
         )
 
 
@@ -631,7 +648,8 @@ class ClaimCheck:
     def load(cls, content_dir: Path, property_ids: Iterable[str], texts: TextCatalog) -> ClaimCheck:
         looking = json.loads((content_dir / "knowledge" / "settings.json").read_text("utf-8"))
         seen = cast(list[str], looking["looking"]["visible_properties"])
-        return cls(property_words(property_ids, texts, seen), ClaimRules.load(content_dir), texts)
+        rules = ClaimRules.load(content_dir)
+        return cls(property_words(property_ids, texts, seen, rules.paraphrases), rules, texts)
 
     def told(
         self, text: str, request: ConversationRequest, general: Collection[str] | None = None
