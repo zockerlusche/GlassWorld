@@ -3417,8 +3417,31 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// what really happened (the property was there or not). With knowledge data the belief is
     /// "experienced" and certain (B4a R3); without it confidence grows with repeated experience (B1).
     /// </summary>
-    private void Learn(World world, Inhabitant inhabitant, string action, string typeId) =>
+    /// <summary>
+    /// A3265: whether an action of the data brings anything on a thing of this type by its truth (a rule fits): a spring
+    /// is neither carried nor building material, so a building step on it takes nothing.
+    /// </summary>
+    public bool Fits(string action, string typeId) => _actions.Applying(action, typeId).Count > 0;
+
+    /// <summary>
+    /// A3265: the properties of which the action's rule asks one (requires_any, in the data's order); null when the action
+    /// has no such rule.
+    /// </summary>
+    public IReadOnlyList<string>? AskedBy(string action) =>
+        _actions.Rules(action).FirstOrDefault(r => r.RequiresAny is { Count: > 0 })?.RequiresAny?.ToList();
+
+    private void Learn(World world, Inhabitant inhabitant, string action, string typeId)
+    {
         Experience(world.Tick, inhabitant, action, typeId, _actions.Rules(action).Select(r => r.RequiresProperty).OfType<string>().Distinct(StringComparer.Ordinal));
+        if (AskedBy(action) is { Count: > 0 } any)
+        {
+            // A3265 (GWTL #55649/#55659): if it worked, only what made it possible (the listed properties the thing has -
+            // building with grass never teaches 'no building material'); if it took nothing, all of them as missing, which
+            // is then the truth (a spring: neither portable nor building material).
+            var has = any.Where(p => _objects.Catalog.HasProperty(typeId, p)).ToList();
+            Experience(world.Tick, inhabitant, action, typeId, has.Count > 0 ? has : any);
+        }
+    }
 
     /// <summary>
     /// A3208 (D4694 Nr. 9, B2649): what one notices of a thing one has just made or worked on - of its true properties only
