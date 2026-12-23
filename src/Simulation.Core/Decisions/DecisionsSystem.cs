@@ -2102,6 +2102,27 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>A3251: the dead whose partner one was (LifeEndSystem.PartnersLost); set by the host. Null: none.</summary>
     public Func<string, IEnumerable<string>>? PartnersLost { get; set; }
 
+    /// <summary>A3251 (GWTL #56244): the known dead one was close to beyond its family (LifeEndSystem.Departed); set by the host. Null: none.</summary>
+    public Func<Inhabitant, IReadOnlySet<string>, IReadOnlyList<string>>? DepartedOf { get; set; }
+
+    /// <summary>
+    /// A3251 (GWTL #56240/#56244): the known dead the asker was close to who are not its family - each as it called them
+    /// (the rule for the remembered ones, never an id). Null while none.
+    /// </summary>
+    internal List<KnownDeparted>? DepartedFor(Inhabitant inhabitant, IEnumerable<FamilyTie>? family)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        var ties = new HashSet<string>((family ?? []).Select(t => t.Other), StringComparer.Ordinal);
+        var list = (DepartedOf?.Invoke(inhabitant, ties) ?? [])
+            .Select(id => new KnownDeparted
+            {
+                Id = id,
+                Called = DeathOf?.Invoke(id) is { } dead ? CalledOf(inhabitant, dead.Id, dead.Name, dead.Sex) : null,
+            })
+            .ToList();
+        return list.Count > 0 ? list : null;
+    }
+
     private static IEnumerable<string> PartnersNear(WorldObject target, List<WorldObject> things, Behaviour.ActionTimingInfo timing, Inhabitant? knower = null) =>
         things.Where(o => o.Id != target.Id && (knower is null || knower.Beliefs.About(o.TypeId).Any()))
             .Select(o => (o.Id, Distance: Distance(target.Position, o.Position)))
@@ -2117,6 +2138,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
     private DecisionRequest BuildRequest(World world, Inhabitant inhabitant, string requestId, List<(string OptionId, string Action, string? TargetId)> options, List<Inhabitant> others, List<WorldObject> things, IReadOnlyDictionary<string, IReadOnlyList<string>>? partners = null)
     {
         var seed = world.Random.Get("decisions/seed").NextInt(0, int.MaxValue);
+        var state = WithLife(WithFelt(InhabitantStates.Of(inhabitant, Knowledge, things.Select(o => o.TypeId), others.Select(i => i.Id), _inhabitants.LabelOf, _inhabitants.TypeLabelOf, _inhabitants.NeedLabelOf, _inhabitants.UnsureOf), inhabitant.Id), inhabitant.Id);
         return new DecisionRequest
         {
             ContractVersion = ContractInfo.Version,
@@ -2125,7 +2147,8 @@ public sealed partial class DecisionsSystem : IWorldSystem
             Seed = seed,
             DeadlineMs = Budget?.DeadlineMs(_settings.DeadlineMs) ?? _settings.DeadlineMs,
             DisplayLocale = Enum.Parse<Locale>(_displayLocale, ignoreCase: true),
-            Inhabitant = WithLife(WithFelt(InhabitantStates.Of(inhabitant, Knowledge, things.Select(o => o.TypeId), others.Select(i => i.Id), _inhabitants.LabelOf, _inhabitants.TypeLabelOf, _inhabitants.NeedLabelOf, _inhabitants.UnsureOf), inhabitant.Id), inhabitant.Id),
+            Inhabitant = state,
+            Departed = DepartedFor(inhabitant, state.Family), // A3251: close ones who died, as far as it knows
             Environment = new EnvironmentState
             {
                 TimeOfDay = world.Now.Phase.ToString().ToLowerInvariant(),

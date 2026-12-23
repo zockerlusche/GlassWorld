@@ -248,6 +248,30 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
         || (_knownBefore is { } before && DeathOf(dead) is { } d && d.Tick < before
             && !(_grief.TryGetValue((who, dead), out var g) && g.Since is null));
 
+    /// <summary>
+    /// A3251 (GWTL #56240/#56244): the dead one was close to who are not its family (<paramref name="family"/>) and whose death
+    /// it knows of - a bond (affection x the grief's by_affection, as the grief reckons it) of at least the grief's ends_below;
+    /// the closest first, ties by id, at most the grief's departed_max. Empty without grief data or that value.
+    /// </summary>
+    public IReadOnlyList<string> Departed(Inhabitant who, IReadOnlySet<string> family)
+    {
+        ArgumentNullException.ThrowIfNull(who);
+        ArgumentNullException.ThrowIfNull(family);
+        if (_data.Grief is not { DepartedMax: { } max } grief || max <= 0)
+        {
+            return [];
+        }
+
+        return [.. _dead
+            .Where(d => d.Id != who.Id && !family.Contains(d.Id) && Knew(who, d.Id) && KnowsDeath(who.Id, d.Id))
+            .Select(d => (d.Id, Bond: who.Relationships.Get(d.Id, default).Affection * grief.ByAffection))
+            .Where(x => x.Bond >= grief.EndsBelow)
+            .OrderByDescending(x => x.Bond)
+            .ThenBy(x => x.Id, StringComparer.Ordinal)
+            .Take(max)
+            .Select(x => x.Id)];
+    }
+
     /// <summary>A3251: the dead whose partner one was when they died (in order of death).</summary>
     public IEnumerable<string> PartnersLost(string who) => _dead.Where(d => d.Partners?.Contains(who, StringComparer.Ordinal) == true).Select(d => d.Id);
 

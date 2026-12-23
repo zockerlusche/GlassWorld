@@ -294,6 +294,52 @@ public sealed class GriefTests : IDisposable
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
     }
 
+    [Fact]
+    public void AFriendWhoSawItDieNamesTheDeadAmongTheDepartedAndNeverOneItDoesNotKnowOfOrFamily()
+    {
+        // A3251 (GWTL #56240 point 2, #56244): a known dead one who was no family stays in the request - as it called it.
+        var (host, dead, friend, _) = Died(partners: false, far: false, name: "Mara");
+        friend.KnownNames.Add(dead);
+        var departed = Assert.Single(host.Decisions.DepartedFor(friend, host.Decisions.FamilyFor(friend.Id))!);
+        Assert.Equal((dead, "Mara"), (departed.Id, departed.Called?.Name));
+        friend.KnownNames.Remove(dead);
+        friend.Nicknames.Remove(dead);
+        Assert.Null(Assert.Single(host.Decisions.DepartedFor(friend, null)!).Called); // never the id as a name
+
+        var (partnerHost, partnerDead, partner, _) = Died(partners: true, far: false);
+        Assert.Null(partnerHost.Decisions.DepartedFor(partner, partnerHost.Decisions.FamilyFor(partner.Id))); // in the family
+        Assert.Contains(partnerHost.Decisions.FamilyFor(partner.Id)!, t => t.Other == partnerDead);
+
+        var (farHost, _, far, _) = Died(partners: false, far: true);
+        Assert.Null(farHost.Decisions.DepartedFor(far, null)); // it does not know of the death
+    }
+
+    [Fact]
+    public void TheDepartedAreTheClosestFirstUpToTheDataValueAndOnlyAboveTheGriefThreshold()
+    {
+        var (host, _, friend, _) = Died(partners: false, far: false);
+        var grief = host.Content.Death!.Grief!;
+        var max = grief.DepartedMax!.Value;
+        var dead = Enumerable.Range(1, max + 3).Select(n => $"inh-0009{n:00}").ToList();
+        host.LifeEnd!.Restore(host.LifeEnd.Capture() with
+        {
+            Dead = [.. dead.Select(d => new SavedDeath(d, null, 1, LifeEndSystem.Age))],
+            Known = [.. dead.Select(d => new SavedKnownDeath(friend.Id, d, 2, LifeEndSystem.SawDeath))],
+        });
+        foreach (var (d, n) in dead.Select((d, n) => (d, n)))
+        {
+            // Two share the same bond (ties by id), the last is below the grief threshold.
+            var affection = n == dead.Count - 1 ? (grief.EndsBelow / grief.ByAffection) * 0.5 : 0.9 - (Math.Max(n, 1) * 0.05);
+            friend.Relationships.Set(d, new Relation(affection, 0.5, 0.5));
+        }
+
+        var names = host.LifeEnd.Departed(friend, new HashSet<string>(StringComparer.Ordinal));
+        Assert.Equal(max, names.Count);
+        Assert.Equal(dead.Take(max).ToList(), names.ToList()); // closest first; the first two have the same bond, then by id
+        Assert.DoesNotContain(dead[^1], names);
+        Assert.Empty(host.LifeEnd.Departed(friend, new HashSet<string>(dead, StringComparer.Ordinal)));
+    }
+
     // A3251 (GWTL #56240 point 1): grief and knowing never part - a begun grief only with knowing, a waiting one only without.
     private static void AssertGriefAndKnowingAgree(SimulationHost host)
     {
