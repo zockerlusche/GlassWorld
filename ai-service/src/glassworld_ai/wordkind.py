@@ -419,7 +419,9 @@ class WordKinds:
                 schema=output_schema([w.word for w in words]),
                 seed=int(settings.get("seed", 0)) + round_no,
                 temperature=float(settings.get("temperature", 0.0)),
-                num_ctx=int(settings.get("num_ctx", 2048)),
+                # A3268 (GWTL #55714): the context size of every call to this model, never the
+                # prompt's own (kind.v1 says 2048) - another size makes Ollama load it again
+                num_ctx=self._client.num_ctx or int(settings.get("num_ctx", 2048)),
                 timeout=timeout,
             )
         except Exception as error:
