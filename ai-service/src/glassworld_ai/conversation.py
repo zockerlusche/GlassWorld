@@ -791,18 +791,21 @@ class OllamaConversation:
         )
         locale = plain_id(request.display_locale)
         latency_ms, attempts = 0, 0
+        judge_s = 0.0  # how long one AI text check took in this request (A3263, L12220)
         if self._judge is not None:
             # A3137 PR2: the player's text first (the queue runs one call at a time, ADR-0006) -
             # a refused text needs no answer. A failed check raises: the core hears no answer
             # and gives the favour back (R16).
             verdict = await self._judge.judge(request.player_text, locale, "player", deadline)
             latency_ms += verdict.latency_ms
+            judge_s = verdict.latency_ms / 1000
             if not verdict.allowed:
                 return _refused(request, verdict, self._client.model)
         check = grounding_check(request, self._template, self._texts, self._names)
         ask = rendered
         data: dict[str, Any] = {}
         for turn in range(self._retries + 1):
+            began = time.monotonic()
             answer = await ask_model(
                 role=ROLE,
                 job=request,
@@ -830,7 +833,13 @@ class OllamaConversation:
                 # A3263 (GWTL #55678): a sentence with a noun it cannot know is asked for again
                 # (v18) instead of left out at once - the note names only its own word; in the
                 # same budget as told and the AI text check
-                self._log_ungrounded(request, str(said or ""), unknown, turn)
+                # A3263 (L12220): only while a new answer and its AI text check still fit the
+                # deadline - else the sentence stays left out as in v17. Every new try under the
+                # 8-s deadline of the game ran into it, and 'no answer' replaced a wordless one.
+                fits = deadline - time.monotonic() >= time.monotonic() - began + judge_s
+                self._log_ungrounded(request, str(said or ""), unknown, turn, fits)
+                if not fits:
+                    break  # `data` is already without the sentence (grounded)
                 judged, spent, again = "refused", 0, note
             elif told:
                 self._log_told(request, data, told, turn)
@@ -894,9 +903,15 @@ class OllamaConversation:
         )
 
     def _log_ungrounded(
-        self, request: ConversationRequest, said: str, unknown: list[str], turn: int
+        self,
+        request: ConversationRequest,
+        said: str,
+        unknown: list[str],
+        turn: int,
+        asked: bool = True,
     ) -> None:
-        """A3263: the sentence the noun check asked for again and its unknown words - log only."""
+        """A3263: the sentence the noun check turned down and its unknown words - log only;
+        `asked` False: no time left for a new try, the sentence is left out."""
         self._log.write(
             CallRecord(
                 role=f"{ROLE}.ungrounded",
@@ -910,7 +925,9 @@ class OllamaConversation:
                 latency_ms=0,
                 outcome="refused",
                 raw_output=said,
-                detail="unknown:" + ",".join(unknown[:3]),
+                detail="unknown:"
+                + ",".join(unknown[:3])
+                + ("" if asked else ";no time to ask again"),
             )
         )
 

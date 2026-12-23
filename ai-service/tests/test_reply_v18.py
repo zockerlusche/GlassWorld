@@ -6,10 +6,14 @@ the AI text check. Inactive until measured (config stays at 17)."""
 
 from __future__ import annotations
 
+import asyncio
 import json
+import time
 from pathlib import Path
+from typing import Any
 
-from test_told_check import Judge, Model
+import httpx
+from test_told_check import CHECK, EXPRESSIONS, Judge, Model
 from test_told_check import _answer as answer  # pyright: ignore[reportPrivateUsage]
 from test_told_check import _request as request  # pyright: ignore[reportPrivateUsage]
 from test_told_check import _talk as talk  # pyright: ignore[reportPrivateUsage]
@@ -17,8 +21,12 @@ from test_told_check import _talk as talk  # pyright: ignore[reportPrivateUsage]
 from glassworld_ai import voice_testset
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.config import load_settings
-from glassworld_ai.conversation import grounding_note, values
+from glassworld_ai.conversation import OllamaConversation, grounding_note, values
+from glassworld_ai.llm.jobcall import ModelCallSettings
+from glassworld_ai.llm.ollama import OllamaClient
 from glassworld_ai.prompts import load_prompt
+from glassworld_ai.queue import ModelQueue
+from glassworld_ai.safety import TextGuard
 from glassworld_ai.texts import TextCatalog
 
 REPO = Path(__file__).resolve().parents[2]
@@ -112,3 +120,61 @@ def test_the_name_set_asks_who_it_is_with_a_name_and_none_for_the_voice() -> Non
     assert request.speaker.name == "Mira"
     assert request.speaker.relation_to_player.called is None
     assert json.loads(NAME_SET.read_text(encoding="utf-8"))["version"] == 1
+
+
+class SlowModel(Model):
+    """The fake Ollama, `seconds` per answer (the game's model takes 3-4 s)."""
+
+    def __init__(self, answers: list[str], seconds: float) -> None:
+        super().__init__(answers)
+        self.seconds = seconds
+
+    def client(self) -> OllamaClient:
+        async def fake(request: httpx.Request) -> httpx.Response:
+            await asyncio.sleep(self.seconds)
+            self.prompts.append(json.loads(request.content)["messages"][-1]["content"])
+            return httpx.Response(
+                200, json={"message": {"role": "assistant", "content": next(self.answers)}}
+            )
+
+        return OllamaClient(
+            "http://ollama.test",
+            "qwen3.5:9b",
+            httpx.AsyncClient(transport=httpx.MockTransport(fake)),
+            keep_alive="5m",
+        )
+
+
+def _talk_until(tmp_path: Path, model: Model, within_s: float) -> dict[str, Any]:
+    talker = OllamaConversation(
+        client=model.client(),
+        queue=ModelQueue(8),
+        template=V18,
+        settings=ModelCallSettings(temperature=0.7, num_ctx=8192, max_retries=0, call_timeout_s=30),
+        log=CallLog(tmp_path / "conversation.jsonl"),
+        guard=TextGuard.from_file(REPO / "content/safety/rules.json"),
+        expressions=EXPRESSIONS,
+        texts=TEXTS,
+        judge=Judge([True, True, True]),
+        claims=CHECK,
+    )
+    answer = asyncio.run(talker.answer(request(), time.monotonic() + within_s))
+    return answer.model_dump(mode="json")
+
+
+def test_no_new_try_when_it_no_longer_fits_the_deadline(tmp_path: Path) -> None:
+    """L12220: every new try for an unknown noun ran into the game's 8-s deadline - the answer
+    was lost instead of wordless. A new try only while another answer of the same length still
+    fits; else the sentence is left out as in v17."""
+    model = SlowModel([answer("Ich koche in den Töpfen."), answer("Ich gehe zum Wasser.")], 0.4)
+    dumped = _talk_until(tmp_path, model, 0.7)
+    assert dumped["reply"] is None and len(model.prompts) == 1
+    log = CallLog(tmp_path / "conversation.jsonl").read()
+    asked = [r["detail"] for r in log if r.get("role") == "conversation.ungrounded"]
+    assert asked == ["unknown:Töpfen;no time to ask again"]
+
+
+def test_a_new_try_that_fits_is_still_made(tmp_path: Path) -> None:
+    model = SlowModel([answer("Ich koche in den Töpfen."), answer("Ich gehe zum Wasser.")], 0.1)
+    dumped = _talk_until(tmp_path, model, 5)
+    assert dumped["reply"]["text"] == "Ich gehe zum Wasser." and len(model.prompts) == 2
