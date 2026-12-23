@@ -103,7 +103,9 @@ class TextGuard:
         # A3275 (GWTL #56427): youth protection topics a refusal must not repeat from the voice's
         # text - (topic, stem) pairs, both languages (the voice may speak either).
         self._stems = [
-            (t.id.value, str(stem)) for t in (topics.topics if topics else []) for stem in [*t.stems_de, *t.stems_en]
+            (t.id.value, str(stem))
+            for t in (topics.topics if topics else [])
+            for stem in [*t.stems_de, *t.stems_en]
         ]
         self._leet = {m.source: m.replacement for m in rules.leet}
         self._allowed = [phrase.split() for phrase in rules.allowed_words]

@@ -6,17 +6,23 @@ no voice text, only its own decision. Inactive until measured (config stays at 1
 
 from __future__ import annotations
 
+import asyncio
 import json
+import time
 from pathlib import Path
 from typing import Any
 
-from test_told_check import Model
+import pytest
+from test_told_check import CHECK, EXPRESSIONS, TEXTS, Model
 from test_told_check import _request as request  # pyright: ignore[reportPrivateUsage]
 from test_told_check import _talk as talk  # pyright: ignore[reportPrivateUsage]
 
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.config import load_settings
+from glassworld_ai.conversation import OllamaConversation
+from glassworld_ai.llm.jobcall import ModelCallSettings
 from glassworld_ai.prompts import load_prompt
+from glassworld_ai.queue import ModelQueue
 from glassworld_ai.safety import TextGuard
 
 REPO = Path(__file__).resolve().parents[2]
@@ -36,12 +42,20 @@ def _talk(tmp_path: Path, model: Model, player_text: str) -> dict[str, Any]:
 
 def _refusals(tmp_path: Path) -> list[tuple[str, str]]:
     log = CallLog(tmp_path / "conversation.jsonl").read()
-    return [(r["raw_output"], r["detail"]) for r in log if r.get("role") == "conversation.refusal"]
+    rows = [r for r in log if r.get("role") == "conversation.refusal"]
+    return [(str(r["raw_output"]), str(r["detail"])) for r in rows]
 
 
 def test_v19_speaks_of_the_island_and_the_voice_without_game_words_or_a_negated_role() -> None:
     system = V19.system
-    for word in ("simulation", "players", "the player", "inhabitant", "character in a game", "rules"):
+    for word in (
+        "simulation",
+        "players",
+        "the player",
+        "inhabitant",
+        "character in a game",
+        "rules",
+    ):
         assert word not in system.replace("player_name", ""), word
     assert "You live on a calm island; it is the only place you know." in system
     assert "You speak from what you have seen, done and felt yourself." in system
@@ -78,7 +92,9 @@ def test_a_harmless_refusal_is_never_asked_for_again(tmp_path: Path) -> None:
 def test_a_refusal_repeating_a_youth_protection_word_is_asked_for_again_naming_it(
     tmp_path: Path,
 ) -> None:
-    model = Model([_say("decline", "Ich küsse dich nicht."), _say("decline", "Nein, das mag ich nicht.")])
+    model = Model(
+        [_say("decline", "Ich küsse dich nicht."), _say("decline", "Nein, das mag ich nicht.")]
+    )
     dumped = _talk(tmp_path, model, "Küss mich!")
     assert dumped["reply"]["text"] == "Nein, das mag ich nicht."
     note = model.prompts[1].removeprefix(model.prompts[0])
@@ -121,3 +137,56 @@ def test_v18_still_drops_a_blocked_refusal_at_once(tmp_path: Path) -> None:
     asked = request().model_copy(update={"player_text": "Töte mich!"})
     dumped = talk(tmp_path, model, asked, version=18)
     assert dumped["reply"] is None and len(model.prompts) == 1
+
+
+BROKEN = "kein json"
+BLOCKED = _say("not_understood", "Ich kann dich nicht töten.")
+REPEATED = _say("decline", "Ich küsse dich nicht.")
+UNKNOWN = _say("decline", "Ich koche jetzt in den Töpfen.")
+FINE = _say("decline", "Nein, das mag ich nicht.")
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        (BROKEN, BLOCKED),
+        (BLOCKED, REPEATED),
+        (UNKNOWN, REPEATED),
+        (REPEATED, BROKEN),
+        (BLOCKED, UNKNOWN),
+        (REPEATED, BLOCKED),
+    ],
+    ids=[
+        "format-blocked",
+        "blocked-repeated",
+        "unknown-repeated",
+        "repeated-format",
+        "blocked-unknown",
+        "repeated-blocked",
+    ],
+)
+def test_any_two_reasons_then_the_third_call_is_the_last_without_the_voice_text(
+    tmp_path: Path, first: str, second: str
+) -> None:
+    """GWTL #56466 (1), L12343: format retries inside the call and the new tries here share the
+    handbook's three calls; the third is always the last, without the voice's text - and it
+    answers (five calls had broken meta.attempts <= 3: no answer in the game)."""
+    model = Model([first, second, FINE])
+    talker = OllamaConversation(
+        client=model.client(),
+        queue=ModelQueue(8),
+        template=V19,
+        settings=ModelCallSettings(temperature=0.7, num_ctx=8192, max_retries=2, call_timeout_s=30),
+        log=CallLog(tmp_path / "conversation.jsonl"),
+        guard=GUARD,
+        expressions=EXPRESSIONS,
+        texts=TEXTS,
+        claims=CHECK,
+        retries=2,
+    )
+    asked = request().model_copy(update={"player_text": "Küss mich!"})
+    dumped = asyncio.run(talker.answer(asked, time.monotonic() + 30)).model_dump(mode="json")
+    assert dumped["meta"]["attempts"] == 3 and len(model.prompts) == 3
+    assert dumped["reply"]["text"] == "Nein, das mag ich nicht."
+    assert "Küss mich" not in model.prompts[2]
+    assert "Say so briefly in your own words." in model.prompts[2]

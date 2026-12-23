@@ -36,6 +36,7 @@ from glassworld_ai.grounding import (
     unknown_nouns,
     word_rules,
 )
+from glassworld_ai.jobs import JobFailedError
 from glassworld_ai.llm.jobcall import (
     InvalidOutputError,
     ModelCallSettings,
@@ -809,21 +810,32 @@ class OllamaConversation:
         check = grounding_check(request, self._template, self._texts, self._names)
         ask = rendered
         data: dict[str, Any] = {}
+        # A3275 (L12343): the handbook's 1 + 2 model calls per answer (meta.attempts <= 3) hold for
+        # the format retries inside ask_model and the new tries here TOGETHER - 5 calls broke the
+        # response contract once refusals were asked for again.
+        budget = 1 + max(self._settings.max_retries, self._retries)  # each at most 2
+        final_ask = False
         for turn in range(self._retries + 1):
             began = time.monotonic()
-            answer = await ask_model(
-                role=ROLE,
-                job=request,
-                rendered=ask,
-                schema=schema,
-                parse=lambda raw: parse(raw, schema, self._guard, self._texts is not None, check),
-                client=self._client,
-                queue=self._queue,
-                settings=self._settings,
-                log=self._log,
-                priority=Priority.PLAYER,
-                deadline=deadline,
-            )
+            # v19: in a new try of a refusal the last call stays free for the try without the
+            # voice's text - a format retry inside a middle try must not take it.
+            again_refusal = refusal is not None and turn > 0 and decided in REFUSING
+            reserve = 1 if again_refusal and not final_ask and turn < self._retries else 0
+            inner = min(self._settings.max_retries, max(0, budget - attempts - 1 - reserve))
+            try:
+                answer = await self._ask(request, ask, schema, check, inner, deadline)
+            except JobFailedError as error:
+                if not (again_refusal and error.code == "invalid_model_output"):
+                    raise
+                # the earlier answer (its sentence already left out) stays; the last try follows
+                attempts += 1 + inner
+                self._log_refusal(request, "", "invalid", turn)
+                last = refusal.get(f"last_{decided}") if refusal is not None else None
+                if final_ask or attempts >= budget or not isinstance(last, str) or not last:
+                    data = without_sentence(data)
+                    break
+                ask, final_ask = self._template.render({**base, "player_text": last}), True
+                continue
             latency_ms += answer.latency_ms
             attempts += answer.attempts
             self._typical_answer.note(time.monotonic() - began)
@@ -839,8 +851,9 @@ class OllamaConversation:
             if turn == 0:
                 decided = outcome  # v19: what it decided first - the last try keeps it
             refusing = refusal is not None and outcome in REFUSING
-            # v19 (A3275, GWTL #56427): a refusal the content guard blocked was left out at once (B2644)
-            # - now asked for again; one repeating a youth protection word of the voice's text too.
+            # v19 (A3275, GWTL #56427): a refusal the content guard blocked was left out at once
+            # (B2644) - now asked for again; one repeating a youth protection word of the voice's
+            # text too.
             blocked = refusing and answer.value.get("left_out") is True
             repeated = (
                 self._guard.repeated(request.player_text, str(said)) if refusing and said else []
@@ -853,7 +866,9 @@ class OllamaConversation:
                 self._log_refusal(request, str(said), "repeated:" + ",".join(repeated[:3]), turn)
                 judged, spent, why = "refused", 0, "repeated"
                 words = ", ".join(f'"{w}"' for w in repeated[:3])
-                again = Template(str(refusal.get("topic_feedback", ""))).safe_substitute(words=words)
+                again = Template(str(refusal.get("topic_feedback", ""))).safe_substitute(
+                    words=words
+                )
             elif note is not None:
                 # A3263 (GWTL #55678): a sentence with a noun it cannot know is asked for again
                 # (v18) instead of left out at once - the note names only its own word; in the
@@ -875,7 +890,7 @@ class OllamaConversation:
                     self._log_unjudged(request, data, turn)  # GWTL #55638: the deadline
                     data = without_sentence(data)  # A3137: unchecked = not shown (#52263)
                 break
-            if turn == self._retries or again is None:
+            if turn == self._retries or again is None or attempts >= budget:
                 data = without_sentence(data)  # ADR-0005: then only the expression
                 break
             needs = self._typical_answer.seconds + (
@@ -889,10 +904,11 @@ class OllamaConversation:
                 data = without_sentence(data)
                 break
             last = refusal.get(f"last_{decided}") if refusal is not None else None
-            if turn + 1 == self._retries and decided in REFUSING and isinstance(last, str) and last:
+            final = turn + 1 == self._retries or attempts + 1 == budget  # one call left
+            if final and decided in REFUSING and isinstance(last, str) and last:
                 # v19 (GWTL #56427 (3)): the LAST try of a refusal or not-understood answer gets no
                 # voice text - only its own decision; what is not there cannot be repeated.
-                ask = self._template.render({**base, "player_text": last})
+                ask, final_ask = self._template.render({**base, "player_text": last}), True
             else:
                 ask = replace(rendered, user=rendered.user + "\n\n" + again)
         data["voice"] = (
@@ -939,9 +955,31 @@ class OllamaConversation:
             )
         )
 
-    def _log_refusal(
-        self, request: ConversationRequest, said: str, detail: str, turn: int
-    ) -> None:
+    async def _ask(
+        self,
+        request: ConversationRequest,
+        ask: Any,
+        schema: dict[str, Any],
+        check: Any,
+        retries: int,
+        deadline: float,
+    ) -> Any:
+        """One model call with at most `retries` format retries (A3275: in the shared budget)."""
+        return await ask_model(
+            role=ROLE,
+            job=request,
+            rendered=ask,
+            schema=schema,
+            parse=lambda raw: parse(raw, schema, self._guard, self._texts is not None, check),
+            client=self._client,
+            queue=self._queue,
+            settings=replace(self._settings, max_retries=retries),
+            log=self._log,
+            priority=Priority.PLAYER,
+            deadline=deadline,
+        )
+
+    def _log_refusal(self, request: ConversationRequest, said: str, detail: str, turn: int) -> None:
         """A3275 (v19): a refusal asked for again - blocked by the content guard, or repeating a
         youth protection word of the voice's text - log only."""
         self._log.write(
