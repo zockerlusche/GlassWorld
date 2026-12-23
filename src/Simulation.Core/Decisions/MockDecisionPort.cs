@@ -1,3 +1,4 @@
+using System.Text.Json;
 using GlassWorld.Contracts;
 using GlassWorld.Contracts.Validation;
 
@@ -10,31 +11,45 @@ namespace GlassWorld.Simulation.Decisions;
 /// action come from <c>content/ai/mock-weights.json</c>. Deterministic and independent of the world's
 /// streams: the only randomness is the request's own seed. It knows nothing about the world and never
 /// invents options.
+/// <para>A3255 (GWTL #56139, D4783): it reads of a request only what its answer needs (contract version, request id,
+/// tick, seed, every option's id and action), not the whole contract. The schema check of the request is on unless a
+/// caller turns it off by name (the game without AI, the perf bench): there it cost 3-40 ms in the tick, on the main
+/// thread. Without it a request that lacks one of these fields still fails, naming the field.</para>
 /// </summary>
 public sealed class MockDecisionPort : IDecisionPort
 {
     /// <summary>The weights file below the content folder.</summary>
     public const string WeightsFile = "ai/mock-weights.json";
 
+    private const string RequestSchema = "decision-request";
+
     private readonly Queue<PortMessage> _ready = new();
-    private readonly MockWeights _weights;
+    private readonly Dictionary<string, long> _permille;
+    private readonly long _defaultPermille;
+    private readonly bool _validateRequests;
 
     /// <summary>Every action weighs 1000 permille (tests without a content folder).</summary>
-    public MockDecisionPort()
-        : this(new MockWeights { DefaultPermille = 1000 })
+    /// <param name="validateRequests">Check every request against its schema (default); off only where a caller says so.</param>
+    public MockDecisionPort(bool validateRequests = true)
+        : this(new MockWeights { DefaultPermille = 1000 }, validateRequests)
     {
     }
 
     /// <summary>Picks by the given weights.</summary>
-    public MockDecisionPort(MockWeights weights)
+    /// <param name="weights">The weight of each action (permille).</param>
+    /// <param name="validateRequests">Check every request against its schema (default); off only where a caller says so.</param>
+    public MockDecisionPort(MockWeights weights, bool validateRequests = true)
     {
         ArgumentNullException.ThrowIfNull(weights);
-        _weights = weights;
+        (_permille, _defaultPermille) = Table(weights);
+        _validateRequests = validateRequests;
     }
 
     /// <summary>The mock with the weights from <c>content/ai/mock-weights.json</c>.</summary>
-    public static MockDecisionPort FromContent(string contentDirectory) =>
-        new(ContractSerializer.Deserialize<MockWeights>(File.ReadAllText(Path.Combine(contentDirectory, WeightsFile))));
+    /// <param name="contentDirectory">The content folder.</param>
+    /// <param name="validateRequests">Check every request against its schema (default); off only where a caller says so.</param>
+    public static MockDecisionPort FromContent(string contentDirectory, bool validateRequests = true) =>
+        new(ContractSerializer.Deserialize<MockWeights>(File.ReadAllText(Path.Combine(contentDirectory, WeightsFile))), validateRequests);
 
     /// <summary>
     /// The shared rule: options sorted by option id (ordinal); total = sum of their weights; total 0 gives
@@ -45,6 +60,15 @@ public sealed class MockDecisionPort : IDecisionPort
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(weights);
+        var (permille, defaultPermille) = Table(weights);
+        return Pick(options, seed, permille, defaultPermille);
+    }
+
+    private static (Dictionary<string, long> Permille, long Default) Table(MockWeights weights) =>
+        (weights.Weights.ToDictionary(w => w.Action, w => (long)w.Permille, StringComparer.Ordinal), weights.DefaultPermille);
+
+    private static string Pick(IEnumerable<(string OptionId, string Action)> options, long seed, Dictionary<string, long> permille, long defaultPermille)
+    {
         ArgumentOutOfRangeException.ThrowIfNegative(seed);
         var ordered = options.OrderBy(o => o.OptionId, StringComparer.Ordinal).ToList();
         if (ordered.Count == 0)
@@ -52,8 +76,7 @@ public sealed class MockDecisionPort : IDecisionPort
             throw new ArgumentException("No options to choose from.", nameof(options));
         }
 
-        var permille = weights.Weights.ToDictionary(w => w.Action, w => (long)w.Permille, StringComparer.Ordinal);
-        long Of(string action) => permille.TryGetValue(action, out var p) ? p : weights.DefaultPermille;
+        long Of(string action) => permille.TryGetValue(action, out var p) ? p : defaultPermille;
         var total = ordered.Sum(o => Of(o.Action));
         if (total == 0)
         {
@@ -77,8 +100,14 @@ public sealed class MockDecisionPort : IDecisionPort
     /// <inheritdoc/>
     public void Send(string requestId, string requestJson)
     {
-        var request = ContractSerializer.Deserialize<DecisionRequest>(requestJson);
-        var chosen = Pick(request.Options.Select(o => (o.OptionId, o.Action)), request.Seed, _weights);
+        ArgumentNullException.ThrowIfNull(requestJson);
+        if (_validateRequests && ContractValidator.Validate(RequestSchema, requestJson) is { Count: > 0 } errors)
+        {
+            throw new ContractViolationException(RequestSchema, errors);
+        }
+
+        var request = Read(requestJson);
+        var chosen = Pick(request.Options, request.Seed, _permille, _defaultPermille);
         var response = new DecisionResponse
         {
             ContractVersion = request.ContractVersion,
@@ -92,6 +121,45 @@ public sealed class MockDecisionPort : IDecisionPort
         };
         _ready.Enqueue(new PortMessage(requestId, ContractSerializer.Serialize(response), IsError: false));
     }
+
+    /// <summary>
+    /// What the answer needs of a request, read without the whole contract (A3255). A missing or mistyped field fails
+    /// with its name - never a quiet first option.
+    /// </summary>
+    private static (string ContractVersion, string RequestId, long Tick, long Seed, List<(string OptionId, string Action)> Options) Read(string requestJson)
+    {
+        using var document = JsonDocument.Parse(requestJson);
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            throw Broken("the request is not a JSON object");
+        }
+
+        var options = new List<(string OptionId, string Action)>();
+        foreach (var option in Field(root, "options", JsonValueKind.Array).EnumerateArray())
+        {
+            if (option.ValueKind != JsonValueKind.Object)
+            {
+                throw Broken("an entry of 'options' is not an object");
+            }
+
+            options.Add((Text(option, "option_id", "options[].option_id"), Text(option, "action", "options[].action")));
+        }
+
+        return (Text(root, "contract_version"), Text(root, "request_id"), Whole(root, "tick"), Whole(root, "seed"), options);
+    }
+
+    private static JsonElement Field(JsonElement parent, string name, JsonValueKind kind, string? shown = null) =>
+        parent.TryGetProperty(name, out var value) && value.ValueKind == kind
+            ? value
+            : throw Broken($"the field '{shown ?? name}' is missing or not {kind.ToString().ToLowerInvariant()}");
+
+    private static string Text(JsonElement parent, string name, string? shown = null) => Field(parent, name, JsonValueKind.String, shown).GetString()!;
+
+    private static long Whole(JsonElement parent, string name) =>
+        Field(parent, name, JsonValueKind.Number).TryGetInt64(out var value) ? value : throw Broken($"the field '{name}' is not a whole number");
+
+    private static ContractViolationException Broken(string why) => new(RequestSchema, [why]);
 
     /// <inheritdoc/>
     public IReadOnlyList<PortMessage> Receive(long tick)

@@ -617,7 +617,9 @@ public partial class WorldPresenter : Node3D
         var package = OS.HasFeature("editor") ? null : LocalAiService.PackagedService(Path.GetDirectoryName(OS.GetExecutablePath()) ?? string.Empty);
         if (package is null ? !string.Equals(mode, "live", StringComparison.Ordinal) : string.Equals(mode, "mock", StringComparison.Ordinal))
         {
-            return MockDecisionPort.FromContent(contentDirectory);
+            // A3255 (GWTL #56139, D4783): the game without AI does not check each request against the schema in the tick
+            // (3-40 ms on the main thread); the core's requests are checked by the tests.
+            return MockDecisionPort.FromContent(contentDirectory, validateRequests: false);
         }
 
         // The AI service runs from the repository (uv project). An exported build sits elsewhere, so

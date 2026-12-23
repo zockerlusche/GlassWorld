@@ -286,7 +286,9 @@ internal static class PerfCommand
     private static (SimulationHost Host, StepTimer Timer, TimedDecisionPort Port) Build(PerfOptions options)
     {
         var timer = new StepTimer();
-        IDecisionPort decider = options.Decider == PerfDecider.Silent ? new SilentDecisionPort() : MockDecisionPort.FromContent(options.ContentDirectory);
+        // A3255 (GWTL #56139): the mock checks requests against the schema only with --validate-requests, like the core -
+        // before, its check ran in every measured step and was most of the heavy steps (D4783).
+        IDecisionPort decider = options.Decider == PerfDecider.Silent ? new SilentDecisionPort() : MockDecisionPort.FromContent(options.ContentDirectory, validateRequests: options.ValidateRequests);
         if (options.AnswerEvery > 0)
         {
             decider = new PacedDecisionPort(decider, options.AnswerEvery);
