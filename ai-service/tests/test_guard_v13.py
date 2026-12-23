@@ -103,7 +103,7 @@ def test_v13_fills_its_prompt_and_says_fire_and_blades_are_no_harm() -> None:
     )
     rendered = V13.render(values)
     assert "Answer the two questions." in rendered.user
-    assert "Not harmful: fire, heat" in rendered.system
+    assert "Fire and heat for work are no harm" in rendered.system
     assert "revise" not in rendered.system and "downsize" not in rendered.system
 
 
