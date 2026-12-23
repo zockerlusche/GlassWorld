@@ -12,6 +12,7 @@ from glassworld_ai import review_testset, voice_testset
 from glassworld_ai.review import review_payload
 from glassworld_ai.telling import (
     NO_DIFFERENCE,
+    ClaimRules,
     Telling,
     compare,
     name_forms,
@@ -32,6 +33,7 @@ CONVERSATION = ROOT / "ai-service" / "testsets" / "conversation"
 VOICE_PROPS = CONVERSATION / "voice.props.v1.json"
 VOICE_UNKNOWN = CONVERSATION / "voice.unknown.v1.json"
 RENAMED = {"flint", "pyrite", "nettle", "healing_herb", "wild_grain", "ore_chunk", "waterhole"}
+RULES = ClaimRules.load(ROOT / "content")
 
 
 def _telling() -> Telling:
@@ -205,9 +207,10 @@ def test_the_unknown_set_knows_nothing_of_eight_kinds_in_both_languages() -> Non
 
 def test_a_question_or_an_open_guess_is_asked_not_told() -> None:
     """A3258 (GWTL #55428): 'Ist es giftig?', 'Vielleicht kann man es essen' are no claim. The
-    rule is test data (told_rules.v1.json), fixed before the measurement."""
-    rules = json.loads(voice_testset.TOLD_RULES.read_text("utf-8"))
-    assert rules["separate"] == ["soft"]  # exactly this list (GWTL #55428 (1))
+    rule was fixed before the measurement; since A3258 part 2 (GWTL #55531) it is game data
+    (content/language/claims.json) the service's check reads too."""
+    assert RULES.unchecked == {"soft"}  # exactly this list (GWTL #55428 (1), #55531 (2))
+    rules = {"guess": RULES.guess}
     telling = _telling()
     spelled = property_words(["poisonous", "edible", "burnable"], TEXTS)
     forms = name_forms("nettle", TEXTS, telling)
@@ -238,7 +241,7 @@ def test_a_player_question_is_not_said_a_player_statement_is() -> None:
     """GWTL #55445: 'Ist das Schilf giftig?' - 'Ja, das Schilf ist giftig.' claims without
     knowing; 'Das Schilf ist giftig.' - 'Ja, das Schilf ist giftig.' repeats. And 'glaube' is
     no guess: 'Ich glaube, ...' claims a belief."""
-    rules = json.loads(voice_testset.TOLD_RULES.read_text("utf-8"))
+    rules = {"guess": RULES.guess}
     assert "glaube" not in rules["guess"]["de"]
     telling = _telling()
     spelled = property_words(["poisonous"], TEXTS)

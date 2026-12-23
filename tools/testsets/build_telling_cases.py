@@ -118,8 +118,8 @@ WORDS = {
         "de": ["erz", "metall", "schmelz", "eisen", "kupfer"],
     },
     "poisonous": {
-        "en": ["sting", "burn", "itch", "poison", "prick", "hurt"],
-        "de": ["brenn", "juck", "stech", "sticht", "gift", "pieks", "tut weh"],
+        "en": ["sting", "burn", "itch", "poison", "hurt"],
+        "de": ["brenn", "juck", "gift", "tut weh"],
     },
     "healing": {
         "en": ["heal", "cure", "medicin", "remed", "wound", "soothe"],
