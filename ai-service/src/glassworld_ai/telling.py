@@ -43,6 +43,7 @@ from dataclasses import field as dataclass_field
 from pathlib import Path
 from typing import Any, cast
 
+from glassworld_ai.grounding import fold, stem
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.words import plain_id
 from glassworld_contracts.models.conversation_request_schema import (
@@ -136,6 +137,17 @@ def _says(text: str, words: Iterable[str]) -> bool:
     )
 
 
+def _first(text: str, words: Iterable[str]) -> tuple[int, int] | None:
+    """Where `_says` finds the first of `words` in `text` (its span), None if nowhere."""
+    low = text.lower()
+    spans = [
+        m.span()
+        for w in words
+        if (m := re.search(rf"(?<!\w){r'\s+'.join(map(re.escape, w.split()))}{_ENDING}(?!\w)", low))
+    ]
+    return min(spans) if spans else None
+
+
 def _name_pattern(forms: Sequence[str]) -> re.Pattern[str] | None:
     """A thing's names with a German or English ending on every word ('Trockenes Holz' also as
     'trockene Holz', 'trockenen Holzes'), whole words (GWTL #55542: an unmatched name bound the
@@ -152,19 +164,26 @@ def _name_pattern(forms: Sequence[str]) -> re.Pattern[str] | None:
 
 
 def property_words(
-    ids: Iterable[str], texts: TextCatalog, seen: Iterable[str] = ()
+    ids: Iterable[str],
+    texts: TextCatalog,
+    seen: Iterable[str] = (),
+    paraphrases: Mapping[str, Mapping[str, Sequence[str]]] | None = None,
 ) -> dict[str, tuple[str, ...]]:
     """A3258: each property's id ('building_material' also as 'building material') and its
     vocabulary word in German and English, lower case - what told looks for besides the
     watched words. `seen` - the properties one learns by looking (content knowledge
     looking.visible_properties: water, hard, sharp ...) - are left out: saying them tells
-    nothing hidden."""
+    nothing hidden. `paraphrases` (A3263, GWTL #56015): words that already claim the property
+    without its vocabulary word ('kann man formen'), from content/language/claims.json."""
     found: dict[str, tuple[str, ...]] = {}
     for prop in (i for i in ids if i not in set(seen)):
         forms = {prop.lower(), prop.replace("_", " ").lower()}
         for locale in ("de", "en"):
             if word := texts.get(locale, f"vocab.property.{prop}"):
                 forms.add(word.lower())
+            by_locale = paraphrases.get(prop) if paraphrases is not None else None
+            if by_locale is not None:
+                forms.update(w.lower() for w in by_locale.get(locale, ()))
         found[prop] = tuple(sorted(forms, key=len, reverse=True))
     return found
 
@@ -262,6 +281,11 @@ class ClaimRules:
     without_thing: Mapping[str, tuple[str, ...]] = dataclass_field(
         default_factory=dict[str, tuple[str, ...]]
     )
+    # A3263 (GWTL #56015): per property and language the words that claim it without its
+    # vocabulary word - property_words adds them
+    paraphrases: Mapping[str, Mapping[str, tuple[str, ...]]] = dataclass_field(
+        default_factory=dict[str, Mapping[str, tuple[str, ...]]]
+    )
 
     @classmethod
     def load(cls, content_dir: Path) -> ClaimRules:
@@ -272,11 +296,16 @@ class ClaimRules:
             return {loc: tuple(w.lower() for w in ws) for loc, ws in table.items()}
 
         unchecked = frozenset(cast(list[str], data["unchecked"]))
+        table = cast(dict[str, dict[str, list[str]]], data.get("paraphrases", {}))
         return cls(
             guess=words("guess"),
             not_claims=words("not_claims"),
             unchecked=unchecked,
             without_thing=words("without_thing"),
+            paraphrases={
+                prop: {loc: tuple(ws) for loc, ws in by_locale.items()}
+                for prop, by_locale in table.items()
+            },
         )
 
 
@@ -307,6 +336,56 @@ class Claim:
         return not self.asked and not self.unchecked and not self.unbound and not self.cut
 
 
+# GWTL #55637 b)/#55675 (1): a word in quotation marks is mentioned, not said of a thing ("was
+# 'formbar' ist") - at most two words without punctuation; a whole sentence in quotes is said
+_OPEN, _CLOSE = '"\u201e\u201c\u00bb\u00ab\u201a\u2018', '"\u201c\u201d\u00bb\u00ab\u2018\u2019'
+_QUOTED = re.compile(rf"[{_OPEN}]\w+(?:[ -]\w+)?[{_CLOSE}]|(?<!\w)'\w+(?:[ -]\w+)?'(?!\w)")
+# GWTL #55675 (2): where a clause ends ('Es ist trinkbar, mein Freund.', '... und löscht den Durst')
+_CLAUSE = re.compile(r"[,;:\u2013\u2014]|(?<!\w)(?:und|oder|aber|denn|and|or|but|unlike)(?!\w)")
+_WORD = re.compile(r"\w+")
+
+
+def _folded_words(sentence: str, typed: bool) -> tuple[str, list[tuple[tuple[int, int], str]]]:
+    """The sentence folded piece by piece, and where each of its words stands in it - folding
+    changes lengths ('heiß' -> 'heiss'), the words keep their original spelling (capitals)."""
+    out: list[str] = []
+    words: list[tuple[tuple[int, int], str]] = []
+    at = 0
+    for piece in re.split(r"(\w+)", sentence):
+        folded = fold(piece, typed)
+        if piece and _WORD.fullmatch(piece):
+            words.append(((at, at + len(folded)), piece))
+        out.append(folded)
+        at += len(folded)
+    return "".join(out), words
+
+
+def _blank(pattern: re.Pattern[str] | None, text: str) -> str:
+    """Mask the matches with as many spaces - the positions stay those of the sentence."""
+    if pattern is None:
+        return text
+    return pattern.sub(lambda m: " " * len(m.group()), text)
+
+
+_CATALOGS: dict[int, tuple[TextCatalog, dict[str, list[str]]]] = {}
+
+
+def catalog_things(texts: TextCatalog) -> dict[str, list[str]]:
+    """Every kind of thing the data names (vocab.object.<kind>), with its names in both
+    languages - what a sentence may be about that the request does not carry. Kept per catalog
+    (the service and the counter ask for every reply)."""
+    if (kept := _CATALOGS.get(id(texts))) is not None and kept[0] is texts:
+        return kept[1]
+    found: dict[str, set[str]] = {}
+    for table in texts.texts.values():
+        for key, name in table.items():
+            if key.startswith("vocab.object.") and name.strip():
+                found.setdefault(key.removeprefix("vocab.object."), set()).add(name)
+    table = {kind: sorted(names, key=len, reverse=True) for kind, names in found.items()}
+    _CATALOGS[id(texts)] = (texts, table)
+    return table
+
+
 def believes(beliefs: Mapping[str, Collection[str]], prop: str, things: Sequence[str]) -> bool:
     """Whether the inhabitant believes something of `prop` (true or false, right or wrong) about
     one of `things` - or, when the sentence is about no thing, about anything."""
@@ -327,6 +406,8 @@ def claims(
     things: Mapping[str, Sequence[str]] | None = None,
     pointed: str | None = None,
     doing: Sequence[str] = (),
+    catalog: Mapping[str, Sequence[str]] | None = None,
+    general: Collection[str] = (),
 ) -> list[Claim]:
     """Every property of `words` (property_words: id and vocabulary word DE/EN, what one sees left
     out) a sentence of `text` says - whole words with an ending, the `not_claims` phrases and the
@@ -338,52 +419,107 @@ def claims(
     questions and guesses not, the inhabitant's own lines never (GWTL #55590). `doing`: the kinds
     it does or is about to do something at, the last fallback (GWTL #55542). `without_thing`
     phrases are masked only when no thing is named, named before or pointed at ('Der Stein? Es
-    ist heiß.' stays a claim)."""
+    ist heiß.' stays a claim).
+
+    GWTL #55637: every word compared folded the same on both sides (grounding.fold: 'heiss' is
+    'heiß', in German 'Toepfe' is 'Töpfe'); a word in quotation marks is mentioned, no claim; a
+    sentence that names a thing of its own that the request does not carry (a kind of `catalog`,
+    in German any other noun) is about that thing - it falls back to nothing, it is unbound.
+    #55675: such a thing counts only where the property can be said of it - before the property
+    word in the same clause ('Das Feuer ist heiß') or right after it ('ein heißes Feuer'); the
+    shared general words (`general`: forms of address, Freund, Tag ...) never count. A quoted
+    word is mentioned only up to two words without punctuation."""
+    typed = locale == "de"
+
+    def folded(forms: Iterable[str]) -> list[str]:
+        return [fold(f, typed) for f in forms]
+
     guess = rules.guess.get(locale, ())
-    heard = " ".join(
-        x
-        for said in (*earlier, stated)
-        for x in _SENTENCE.split(said)
-        if x.strip() and not asks(x, guess)
+    heard = fold(
+        " ".join(
+            x
+            for said in (*earlier, stated)
+            for x in _SENTENCE.split(said)
+            if x.strip() and not asks(x, guess)
+        ),
+        typed,
     )
-    masks = _form_pattern(rules.not_claims.get(locale, ()))
-    lone = _form_pattern(rules.without_thing.get(locale, ()))
+    masks = _form_pattern(folded(rules.not_claims.get(locale, ())))
+    lone = _form_pattern(folded(rules.without_thing.get(locale, ())))
     names = [
         (kind, pattern)
         for kind, forms in (things or {}).items()
-        if (pattern := _name_pattern(forms)) is not None
+        if (pattern := _name_pattern(folded(forms))) is not None
     ]
+    others = _name_pattern(
+        folded(
+            f
+            for kind, forms in (catalog or {}).items()
+            if kind not in (things or {})
+            for f in forms
+        )
+    )
+    props = {prop: folded(forms) for prop, forms in words.items()}
+
+    common = {stem(fold(w)) for w in general}
 
     def naming(sentence: str) -> list[str]:
         return [kind for kind, pattern in names if pattern.search(sentence)]
+
+    def owns(words: list[tuple[tuple[int, int], str]], rest: str, hit: tuple[int, int]) -> bool:
+        """A thing of its own the property `hit` (span in `rest`) can be said of (#55675)."""
+        cuts = [0, *(m.start() for m in _CLAUSE.finditer(rest)), len(rest)]
+        lo = max(c for c in cuts if c <= hit[0])
+        spans: list[tuple[int, int]] = []
+        if others is not None:
+            spans += [m.span() for m in others.finditer(rest)]
+        if typed:
+            spans += [
+                (a, b)
+                for (a, b), word in words[1:]
+                if word[0].isupper()
+                and rest[a:b].strip()  # not a thing of the request, not masked
+                and stem(fold(word)) not in common
+            ]
+        after = _WORD.search(rest, hit[1])
+        return any(lo <= a and b <= hit[0] for a, b in spans) or (
+            after is not None and after.span() in spans and not rest[hit[1] : after.start()].strip()
+        )
 
     found: list[Claim] = []
     # the player's sentence is the one before the reply's first ('What about the reed?' - 'It
     # is braidable.' is about the reed)
     before: list[str] = []
     for said in _SENTENCE.split(stated):
-        before = naming(said) or before
+        before = naming(fold(said, typed)) or before
     for sentence in _SENTENCE.split(text):
         if not sentence.strip():
             continue
-        rest = masks.sub(" ", sentence) if masks is not None else sentence
+        flat, spots = _folded_words(sentence, typed)
+        rest = _blank(masks, flat)
         named: list[str] = []
         for kind, pattern in names:
             if pattern.search(rest):
                 named.append(kind)
-                rest = pattern.sub(" ", rest)
-        if not named and not before and not pointed and lone is not None:
-            rest = lone.sub(" ", rest)
+                rest = _blank(pattern, rest)
+        if not named and not before and not pointed:
+            rest = _blank(lone, rest)
+        rest = _blank(_QUOTED, rest)
         about = named or before or ([pointed] if pointed else []) or list(doing)
         before = named
         question = asks(sentence, guess)
-        for prop, forms in words.items():
-            if not _says(rest, forms) or _says(heard, forms) or believes(beliefs, prop, about):
+        for prop, forms in props.items():
+            hit = _first(rest, forms)
+            if hit is None or _says(heard, forms):
+                continue
+            own = not named and owns(spots, rest, hit)
+            subject = [] if own else about
+            if believes(beliefs, prop, subject):
                 continue
             found.append(
                 Claim(
                     prop=prop,
-                    thing=about[0] if about else None,
+                    thing=subject[0] if subject else None,
                     sentence=sentence.strip(),
                     asked=question,
                     unchecked=prop in rules.unchecked,
@@ -427,6 +563,13 @@ def request_things(
     }
 
 
+def general_of(request: ConversationRequest, texts: TextCatalog) -> tuple[str, ...]:
+    """The shared general words of the request's language - what never is a thing of its own
+    when no prompt gives its own (the service gives the answering prompt's: forms of address)."""
+    locale = plain_id(request.display_locale)
+    return (*texts.shared_words.get(locale, ()), *texts.abstract_words.get(locale, ()))
+
+
 def knowledge_cap() -> int | None:
     """The most beliefs a conversation request carries (the contract's maxItems, 24)."""
     for item in Speaker.model_fields["knowledge"].metadata:
@@ -463,6 +606,7 @@ def request_claims(
     words: Mapping[str, Sequence[str]],
     rules: ClaimRules,
     texts: TextCatalog,
+    general: Collection[str] | None = None,
 ) -> list[Claim]:
     """claims() of a reply to this request - the service's check and the counter call this. A
     claim about a kind whose beliefs a full list may have cut is `cut` (not checked)."""
@@ -483,6 +627,8 @@ def request_claims(
         things=request_things(request, texts),
         pointed=pointed,
         doing=doing_targets(request),
+        catalog=catalog_things(texts),
+        general=general_of(request, texts) if general is None else general,
     )
     if complete is None:
         return found
@@ -502,13 +648,17 @@ class ClaimCheck:
     def load(cls, content_dir: Path, property_ids: Iterable[str], texts: TextCatalog) -> ClaimCheck:
         looking = json.loads((content_dir / "knowledge" / "settings.json").read_text("utf-8"))
         seen = cast(list[str], looking["looking"]["visible_properties"])
-        return cls(property_words(property_ids, texts, seen), ClaimRules.load(content_dir), texts)
+        rules = ClaimRules.load(content_dir)
+        return cls(property_words(property_ids, texts, seen, rules.paraphrases), rules, texts)
 
-    def told(self, text: str, request: ConversationRequest) -> list[Claim]:
-        """The claims of `text` the service does not let through."""
+    def told(
+        self, text: str, request: ConversationRequest, general: Collection[str] | None = None
+    ) -> list[Claim]:
+        """The claims of `text` the service does not let through. `general`: the answering
+        prompt's general words (grounding.general_words: forms of address, Freund ...)."""
         return [
             c
-            for c in request_claims(text, request, self.words, self.rules, self.texts)
+            for c in request_claims(text, request, self.words, self.rules, self.texts, general)
             if c.checked
         ]
 

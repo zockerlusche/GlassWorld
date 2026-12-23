@@ -22,6 +22,7 @@ from glassworld_ai.builder.plan import (
     parse_plan,
     plan_schema,
     plan_values,
+    reach_mm,
 )
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.config import Settings
@@ -31,6 +32,7 @@ from glassworld_ai.llm.jobcall import InvalidOutputError, ModelCallSettings
 from glassworld_ai.llm.ollama import OllamaClient
 from glassworld_ai.prompts import load_prompt
 from glassworld_ai.queue import ModelQueue
+from glassworld_ai.texts import TextCatalog
 from glassworld_ai.validation import ContractValidator
 from glassworld_contracts import GenerationJob
 
@@ -41,6 +43,10 @@ JOB_DATA: dict[str, Any] = json.loads(
 )
 JOB = GenerationJob.model_validate(JOB_DATA)
 PAYLOAD = JOB.payload.build_plan
+# The bowl's kit has only round shapes, which do not turn; A3267's tests turn planks (L12099).
+_BOX_JOB: dict[str, Any] = copy.deepcopy(JOB_DATA)
+_BOX_JOB["payload"]["build_plan"]["shapes"].append("box")
+BOXES = GenerationJob.model_validate(_BOX_JOB).payload.build_plan
 GOOD: dict[str, Any] = json.loads(
     (REPO / "contracts/examples/valid/job-status.build-plan-bowl.json").read_text("utf-8")
 )["result"]["build_plan"]
@@ -198,8 +204,8 @@ def test_build_plan_job_over_jobs_with_the_mock_backend(settings: Settings) -> N
 
 
 def test_the_extent_rule_matches_the_core_including_rotation() -> None:
-    """Review GW1 #70: box around all parts within size x tolerance; a turned part reaches half
-    its horizontal diagonal (as BuildPlanCheck)."""
+    """Review GW1 #70, A3267: box around all parts within size x tolerance; a square part turned
+    45 degrees reaches half its diagonal, as drawn (as BuildPlanCheck)."""
     schema = plan_schema(PAYLOAD)
     wide = {"x": 0.26, "y": 0.05, "z": 0.26}
 
@@ -213,6 +219,127 @@ def test_the_extent_rule_matches_the_core_including_rotation() -> None:
     turned = [at(-0.05, 1, 45), at(0.05, 2, 45)]  # half diagonal 0.18 each side: 0.47 > 0.375
     with pytest.raises(InvalidOutputError, match="beyond"):
         parse_plan(json.dumps({"parts": turned}), schema, PAYLOAD, TOLERANCE)
+
+
+VECTORS = json.loads((REPO / "contracts/testvectors/plan-extent.json").read_text("utf-8"))[
+    "vectors"
+]
+
+
+@pytest.mark.parametrize("vector", VECTORS, ids=[v["description"][:40] for v in VECTORS])
+def test_the_reach_matches_the_contracts_test_vectors(vector: dict[str, Any]) -> None:
+    """A3267 (GWTL #55667): the same spans as the core's PlanGeometry.ReachMm, to the millimetre."""
+    reaches = [reach_mm(part) for part in vector["parts"]]
+    for axis, name in enumerate("xyz"):
+        low = min(centre[axis] - reach[axis] for centre, reach in reaches)
+        high = max(centre[axis] + reach[axis] for centre, reach in reaches)
+        assert high - low == vector["span_mm"][name], name
+
+
+def _plank(x: float, step: int, turn: float) -> dict[str, Any]:
+    return _part(
+        shape="box",
+        size_m={"x": 0.26, "y": 0.02, "z": 0.02},
+        position_m={"x": x, "y": 0.01, "z": 0},
+        rotation_y_deg=turn,
+        step=step,
+    )
+
+
+def test_a_long_part_turned_across_fits_as_drawn() -> None:
+    """A3267: edge planks long in x at the edges reach out (L12085, warm hut); turned across they
+    fit - before, a turned part got half its diagonal both ways and the repair was refused too."""
+    schema = plan_schema(BOXES)
+    along = [_plank(-0.11, 1, 0), _plank(0.11, 2, 0)]  # x from -0.24 to 0.24 > 0.25 x 1.5
+    with pytest.raises(InvalidOutputError, match="beyond"):
+        parse_plan(json.dumps({"parts": along}), schema, BOXES, TOLERANCE)
+    across = [_plank(-0.11, 1, 90), _plank(0.11, 2, 90)]  # x 0.24, z 0.26
+    parse_plan(json.dumps({"parts": across}), schema, BOXES, TOLERANCE)
+
+
+def test_a_refusal_names_the_part_that_reaches_out_on_each_side() -> None:
+    """A3267 (b): facts, no solution - on each side the part reaching out farthest in that axis."""
+    schema = plan_schema(BOXES)
+    parts = [
+        _part(
+            shape="box",
+            size_m={"x": 0.26, "y": 0.1, "z": 0.2},
+            position_m={"x": -0.07, "y": 0.05, "z": 0},
+        ),
+        _part(
+            shape="box",
+            step=2,
+            size_m={"x": 0.1, "y": 0.1, "z": 0.1},
+            position_m={"x": 0.2, "y": 0.05, "z": 0},
+        ),
+    ]
+    with pytest.raises(InvalidOutputError) as error:
+        parse_plan(json.dumps({"parts": parts}), schema, BOXES, TOLERANCE)
+    text = str(error.value)
+    assert "together they span 0.45 m in x" in text
+    assert (
+        "part 1 (box) is 0.26 m long in x with its centre at x -0.07: it reaches from -0.2 to 0.06"
+        in text
+    )
+    assert (
+        "part 2 (box) is 0.1 m long in x with its centre at x 0.2: it reaches from 0.15 to 0.25"
+        in text
+    )
+    assert "turn" not in text and "rotat" not in text
+
+
+def test_a_refused_round_part_is_told_with_its_diameter() -> None:
+    """GWTL #55676: a cylinder 0.26 m in x and 0.1 m in z is drawn round, 0.26 m across in z too;
+    the refusal says so as a fact."""
+    schema = plan_schema(BOXES)
+    disc = {"x": 0.26, "y": 0.02, "z": 0.1}
+    parts = [
+        _part(shape="cylinder", size_m=disc, position_m={"x": 0, "y": 0.01, "z": -0.06}),
+        _part(shape="box", step=2, size_m=disc, position_m={"x": 0, "y": 0.03, "z": 0.15}),
+    ]
+    with pytest.raises(InvalidOutputError) as error:
+        parse_plan(json.dumps({"parts": parts}), schema, BOXES, TOLERANCE)
+    text = str(error.value)
+    assert "in z" in text
+    assert "part 1 (cylinder) is 0.26 m long in z" in text
+    assert "(a cylinder is round: its diameter is the larger of x and z, 0.26 m)" in text
+
+
+def test_a_refusal_names_every_axis_that_is_too_large() -> None:
+    """GWTL #55680: L12085's warm hut was too large in x and in z; naming only x would cost the
+    second of three tries. Each axis with its parts."""
+    schema = plan_schema(BOXES)
+    parts = [
+        _part(
+            shape="box",
+            size_m={"x": 0.26, "y": 0.1, "z": 0.1},
+            position_m={"x": -0.07, "y": 0.05, "z": 0},
+        ),
+        _part(
+            shape="box",
+            step=2,
+            size_m={"x": 0.1, "y": 0.1, "z": 0.26},
+            position_m={"x": 0.2, "y": 0.05, "z": 0.22},
+        ),
+    ]
+    with pytest.raises(InvalidOutputError) as error:
+        parse_plan(json.dumps({"parts": parts}), schema, BOXES, TOLERANCE)
+    text = str(error.value)
+    assert "together they span 0.45 m in x" in text
+    assert "together they span 0.40 m in z" in text
+    assert (
+        "part 2 (box) is 0.26 m long in z with its centre at z 0.22: it reaches from 0.09 to 0.35"
+        in text
+    )
+    assert "in y" not in text
+
+
+def test_a_turn_beyond_180_degrees_is_turned_back_before_the_check() -> None:
+    """A3267 (c): 270 degrees is -90 (L12085: 4 refusals for that); the plan keeps the range."""
+    schema = plan_schema(PAYLOAD)
+    parts = [_part(rotation_y_deg=270), _part(step=2, rotation_y_deg=-200)]
+    plan = parse_plan(json.dumps({"parts": parts}), schema, PAYLOAD, TOLERANCE)
+    assert [p["rotation_y_deg"] for p in plan["parts"]] == [-90, 160]
 
 
 def test_more_steps_than_parts_fails_at_once(settings: Settings) -> None:
@@ -280,3 +407,105 @@ def test_the_refusal_says_how_far_the_parts_reach() -> None:
         InvalidOutputError, match=r"together they span \d+\.\d\d m in x, the room is"
     ):
         parse_plan(json.dumps({"parts": parts}), schema, PAYLOAD, TOLERANCE)
+
+
+TEXTS = TextCatalog.load(REPO / "content/i18n")  # v3 and v5 name materials by their display names
+
+
+def _told(occasion: dict[str, Any] | None, thought: dict[str, Any] | None) -> GenerationJob:
+    data: dict[str, Any] = copy.deepcopy(JOB_DATA)
+    plan = data["payload"]["build_plan"]
+    if occasion is not None:
+        plan["occasion"] = occasion
+    if thought is not None:
+        plan["thought"] = thought
+    return GenerationJob.model_validate(data)
+
+
+def _v5_text(job: GenerationJob, settings: Settings) -> str:
+    template = load_prompt(settings.prompts_dir, "builder/plan", 5)
+    rendered = template.render(plan_values(job, template, TEXTS))
+    return f"=== SYSTEM ===\n{rendered.system}\n\n=== USER ===\n{rendered.user}\n"
+
+
+@pytest.mark.parametrize(
+    ("name", "occasion", "thought"),
+    [
+        (
+            "de",
+            {"trigger": "need", "want": "thirst"},
+            {"locale": "de", "text": "Eine Schale aus Lehm, damit trage ich Wasser!"},
+        ),
+        (
+            "en",
+            {"trigger": "idea", "want": "rest", "idea": "a soft place to lie on"},
+            {"locale": "en", "text": "If I bind dry grass together, it might be soft."},
+        ),
+    ],
+)
+def test_v5_tells_the_inventors_occasion_and_thought_as_their_own_sections(
+    settings: Settings, name: str, occasion: dict[str, Any], thought: dict[str, Any]
+) -> None:
+    """A3206 builder v5 (GWTL #55957): one request word for word, with a German and an English
+    thought - the thought in the player's language as the inventor said it."""
+    text = _v5_text(_told(occasion, thought), settings)
+    assert "## Why the inventor made it\n" in text
+    assert f"## The inventor's own words about the idea\n{thought['text']}\n" in text
+    snapshot = Path(__file__).resolve().parent / "snapshots" / f"builder-plan.v5.bowl.{name}.txt"
+    if os.environ.get("GW_UPDATE_SNAPSHOTS") == "1":
+        snapshot.write_text(text, encoding="utf-8", newline="\n")
+    assert snapshot.exists(), f"missing snapshot {snapshot.name}; run with GW_UPDATE_SNAPSHOTS=1"
+    assert text == snapshot.read_text(encoding="utf-8")
+
+
+def test_v5_without_occasion_or_thought_leaves_their_sections_out(settings: Settings) -> None:
+    """GWTL #55957: no empty section - without both the request reads as v3's; with one only its own
+    section."""
+    v3 = load_prompt(settings.prompts_dir, "builder/plan", 3)
+    v5 = load_prompt(settings.prompts_dir, "builder/plan", 5)
+    bare = v5.render(plan_values(JOB, v5, TEXTS)).user
+    assert bare == v3.render(plan_values(JOB, v3, TEXTS)).user
+    assert "## Why the inventor made it" not in bare
+    assert "\n\n\n" not in bare
+
+    need = {"trigger": "need", "want": "thirst"}
+    only_occasion = v5.render(plan_values(_told(need, None), v5, TEXTS)).user
+    assert "## Why the inventor made it\nIt needed something: thirst. Nothing it had helped.\n" in (
+        only_occasion
+    )
+    assert "## The inventor's own words" not in only_occasion
+    assert "\n\n\n" not in only_occasion
+
+    said = {"locale": "de", "text": "Damit trage ich Wasser."}
+    only_thought = v5.render(plan_values(_told(None, said), v5, TEXTS)).user
+    assert "## Why the inventor made it" not in only_thought
+    assert "## The inventor's own words about the idea\nDamit trage ich Wasser.\n" in only_thought
+
+
+def test_v5_tells_a_found_thing_and_an_idea_without_its_text_as_a_need(settings: Settings) -> None:
+    v5 = load_prompt(settings.prompts_dir, "builder/plan", 5)
+    found = v5.render(
+        plan_values(_told({"trigger": "found", "want": "explore"}, None), v5, TEXTS)
+    ).user
+    assert "wondered what to make of it: explore." in found
+    bare_idea = v5.render(
+        plan_values(_told({"trigger": "idea", "want": "rest"}, None), v5, TEXTS)
+    ).user
+    assert "It needed something: rest. Nothing it had helped." in bare_idea
+
+
+def test_v3_does_not_change_when_the_core_sends_an_occasion(settings: Settings) -> None:
+    v3 = load_prompt(settings.prompts_dir, "builder/plan", 3)
+    told = _told({"trigger": "need", "want": "thirst"}, {"locale": "en", "text": "A bowl."})
+    assert (
+        v3.render(plan_values(told, v3, TEXTS)).user == v3.render(plan_values(JOB, v3, TEXTS)).user
+    )
+
+
+def test_the_service_plans_with_v5() -> None:
+    """GWTL #55957: v5 is the version the service uses (ai-service/config.toml)."""
+    import tomllib
+
+    config = tomllib.loads((REPO / "ai-service/config.toml").read_text("utf-8"))
+    assert config["builder_prompt"] == "builder/plan"
+    assert config["builder_prompt_version"] == 5

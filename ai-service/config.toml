@@ -52,7 +52,7 @@ text_guard_prompt_version = 4   # A3145 (L11057): + kind word for the player's n
 # A3137 PR2 (B6 R13, GWTL #52571): the check runs in the game - the player's text before the
 # answer (refused: favour back, line forgotten), every shown sentence of the answer after it.
 text_guard_conversation = true
-text_guard_reply_retries = 2   # ADR-0005: at most two new tries, then only the expression
+text_guard_reply_retries = 1   # ADR-0005: at most two new tries, then only the expression; one since L12220 (GWTL #56009): a second never fit the 8-s deadline
 process_prompt = "process/judge"        # B2537 P2 judge of unknown tries
 process_prompt_version = 5   # A3215 (F5830 = B, GWTL #54270): kinds of things by their names, never by their ids; v4 D1025: candidates in a neutral order, neutral examples
 milestone_prompt = "milestone/sentence"   # R35 (A1583, D962): the chronicle's sentence for a milestone
@@ -66,9 +66,9 @@ dialogue_prompt_version = 9   # A3215 (F5830 = B, GWTL #54270): kinds of things 
 help_prompt = "help/suggest"            # B6 R8/R10 help suggestions for the player (F5238)
 help_prompt_version = 2   # A3215 (F5830 = B, GWTL #54270): kinds of things by their names, never by their ids, the gifts by neutral keys; v1
 conversation_prompt = "conversation/reply"  # B6 R13 talking with an inhabitant (A1342)
-conversation_prompt_version = 13  # A3137 PR2: a refused sentence asked for again (ADR-0005); v12 A2816 (L10646): what it calls the voice, a name of its own while it has none; v11 A1805 tips and suggestions
+conversation_prompt_version = 18  # A3263 (GWTL #56127, L12249): its own name, a sentence with a noun it cannot know asked for again instead of left out - v2 v17/v18 alternating: right 73 = 73, without a sentence 20 -> 4 of 81, lost to the deadline 0, told 0, time +4 %; unknown set without a sentence 8/48 vs 8/45 (taken as it is, GWTL #56056); v17 A3258 (GWTL #55525/#55675, L12113): the text of v13, the service asks again when a reply claims a property the inhabitant does not know - told 0, right 73 = 73, wrongly turned down 0/81, without a sentence +0, time +4 %, lost to the deadline 0; v13 A3137 PR2: a refused sentence asked for again (ADR-0005); v12 A2816 (L10646): what it calls the voice, a name of its own while it has none; v11 A1805 tips and suggestions
 builder_prompt = "builder/plan"     # D471 D3: building plan from kit parts
-builder_prompt_version = 3   # A3215 (F5830 = B, GWTL #54270): kinds of things by their names, never by their ids, materials by neutral keys - L11835 198/207 valid (as v2, GWTL #54919); v2
+builder_prompt_version = 5   # A3206 (GWTL #55957): v3 plus the inventor's occasion and own thought - L12021 8/15 and L12085 18/35 vessels hold water (v3 2/15, 11/35), 80/80 valid; v6 not on main; v3 (A3215) before
 question_call_timeout_s = 60.0     # one model call (blocks the model like a decision, so <= the
                                    # core's decision deadline); WAITING in the queue has no limit (B2487)
 job_capacity = 256         # generation jobs held in memory (B7); the core resubmits after a restart

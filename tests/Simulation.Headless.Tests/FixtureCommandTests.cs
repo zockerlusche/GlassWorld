@@ -14,8 +14,13 @@ public sealed class FixtureCommandTests : IDisposable
     // The fixture's state hash: a change of the core that changes the fixture shows here (then GW3's smoke numbers too).
     // A3223 PR A2: the fixture's death now hashes its sex (SavedDeath.Sex); the world is the same - without the two hash
     // lines the fixture gives the old 3e478d97cd1a0859... exactly (counter-check L11973, GWTL #55268).
-    // A3231 PR 1: places to sleep in the evening, the grandmother's bed kept each minute then - new hash (L12110).
-    private const string Golden = "8b2d54df6acdfccf04af20776b53d7f126eeff6173da9d9a7c89a6a7188962b8";
+    // A3220 PR 1: a baby takes no knowledge from words (learns_from_words) - new hash (L12123, head bd3c142e with #892).
+    // A3265: a building step teaches portable/building material by what the thing has, the materials follow belief - new
+    // hash (CI of #896 after merging main with #894).
+    // A3206: every build task keeps why the inventor made it (occasion) in the saved builds - new hash (L12224, head a96332d5).
+    // A3231 PR 1: places to sleep - the routine's walk when it is time to set off, the choice WHERE whenever sleep wins, the
+    // grandmother's bed kept each minute in the evening - new hash (set last, from the CI after merging main).
+    private const string Golden = "99931bb18cdc7fe0df393c3fc4befa0f9da613efde73aef63a55ccb3532a690b";
 
     private static readonly string Content = ContentFolder.Find();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "gw-fixture-" + Guid.NewGuid().ToString("N"));

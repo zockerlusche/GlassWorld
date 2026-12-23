@@ -48,3 +48,7 @@ class LanguageClaims(BaseModel):
         ...,
         description='Property ids the service does not check yet; the counter counts them apart (soft: whether one sees it is open, GWTL #55531).',
     )
+    paraphrases: dict[str, Words] | None = Field(
+        None,
+        description="A3263 (GWTL #56015): words that already claim a property without its vocabulary word, per property id (of the vocabulary, a content test checks it) and language, whole words (the last with an ending) - the third person or impersonal only ('kann man formen', 'makes fire'), never a wish, an intent or the inhabitant's own action. Optional; checked like the vocabulary word.",
+    )

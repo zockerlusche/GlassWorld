@@ -1860,7 +1860,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                     {
                         var family = familyAction && FamilyOffers?.Invoke(asker, action, other) == true;
                         (string TypeId, string PropertyId, Belief Belief)? carried = null;
-                        var purpose = familyAction ? family : InhabitantsSystem.HasPurpose(knowledge, asker, other, action, meetingOption, out carried);
+                        var purpose = familyAction ? family : InhabitantsSystem.HasPurpose(knowledge, asker, other, action, meetingOption, out carried, _inhabitants.ListensToWords(other)); // A3220
                         if (carried is { } passing)
                         {
                             _passable[(action, other.Id)] = passing;
@@ -2480,7 +2480,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
             || targetId is null
             || _actionTargets.GetValueOrDefault(action, VocabularyEntryTarget.None) != VocabularyEntryTarget.Inhabitant
             || _inhabitants.ResolveTarget(targetId)?.Inhabitant is not { } listener
-            || (_passable.TryGetValue((action, listener.Id), out var kept) ? kept : InhabitantsSystem.PassableBelief(knowledge, asker, listener, action)) is not { } belief)
+            || (_passable.TryGetValue((action, listener.Id), out var kept) ? kept : InhabitantsSystem.PassableBelief(knowledge, asker, listener, action, _inhabitants.ListensToWords(listener))) is not { } belief)
         {
             return null;
         }
@@ -2635,7 +2635,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
             }
         }
         else if (sleepSpot is null && question.Kind != BuildStuck && resolved?.Inhabitant is { } listener && !_actions.Timing(action).Gives
-            && (Knowledge is not { } knowledge || !InhabitantsSystem.HasPurpose(knowledge, inhabitant, listener, action)))
+            && (Knowledge is not { } knowledge || !InhabitantsSystem.HasPurpose(knowledge, inhabitant, listener, action, _inhabitants.ListensToWords(listener))))
         {
             // Between offer and answer the listener may have learned it themselves (or the asker the name):
             // no walk over for nothing.

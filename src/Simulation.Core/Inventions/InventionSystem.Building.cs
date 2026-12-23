@@ -84,6 +84,8 @@ public sealed record SoundTask(string TypeId, string RequestId, string? ResultJs
 /// action), while it is away; null while it builds or waits for material.</param>
 /// <param name="SiteOptions">A1373 (D827 R15): the places offered for the site while the decider has not chosen yet (nearest
 /// first, the site stands on the first); null once chosen, or when there was only one.</param>
+/// <param name="Occasion">A3206 builder v5 (GWTL #55957): why the inventor made the thing and its thought, sent with every plan
+/// job; null for a building started before.</param>
 public sealed record BuildTask(
     string TypeId,
     string InhabitantId,
@@ -112,7 +114,19 @@ public sealed record BuildTask(
     string? HelperPendingType = null,
     long? HelpSinceTick = null,
     string? InterruptedBy = null,
-    IReadOnlyList<Position>? SiteOptions = null);
+    IReadOnlyList<Position>? SiteOptions = null,
+    PlanOccasion? Occasion = null);
+
+/// <summary>
+/// A3206 builder v5 (GWTL #55957): why the inventor made the thing, sent with every plan job of it - the trigger and want of its
+/// invention job, the idea's text with trigger idea, and the inventor's thought as the player saw it (it passed the content guard).
+/// </summary>
+/// <param name="Trigger">need or idea, as the invention job said.</param>
+/// <param name="Want">The need or action it had no solution for.</param>
+/// <param name="Idea">The idea's text with trigger idea, if the inhabitant still had it at the answer.</param>
+/// <param name="Thought">The inventor's thought, or null.</param>
+/// <param name="ThoughtLocale">The thought's language as the contract names it (De, En), or null.</param>
+public sealed record PlanOccasion(string Trigger, string Want, string? Idea, string? Thought, string? ThoughtLocale);
 
 /// <content>Building inventions from a plan and their first use (D471 D5, part 2).</content>
 public sealed partial class InventionSystem
@@ -131,6 +145,12 @@ public sealed partial class InventionSystem
 
     /// <summary>No acceptable plan after the allowed attempts, or no material after waiting too long - detail <see cref="NoMaterial"/> (target = runtime type).</summary>
     public const string BuildFailed = "build_failed";
+
+    /// <summary>
+    /// A3265: detail of <see cref="BuildFailed"/> when a building step could not take its material (the data's rules of the
+    /// step fit nothing of it, a spring): the builder learned that by trying, and the building ends here.
+    /// </summary>
+    public const string NotTaken = "not_taken";
 
     /// <summary>Detail of <see cref="BuildFailed"/> when the builder waited too long without material in sight.</summary>
     public const string NoMaterial = "no_material";
@@ -288,9 +308,9 @@ public sealed partial class InventionSystem
     }
 
     /// <summary>Starts building a just approved invention: the first plan job goes out right away.</summary>
-    private void StartBuild(World world, string typeId, string inhabitantId)
+    private void StartBuild(World world, string typeId, string inhabitantId, PlanOccasion? occasion = null)
     {
-        var task = new BuildTask(typeId, inhabitantId, 0, null, null, null, 0, 0, 0, [], null, null, null, false);
+        var task = new BuildTask(typeId, inhabitantId, 0, null, null, null, 0, 0, 0, [], null, null, null, false) { Occasion = occasion };
         _builds[typeId] = SubmitPlan(world, task);
     }
 
@@ -319,6 +339,17 @@ public sealed partial class InventionSystem
                     Colors = [.. kit.Colors.Select(c => c.Id)],
                     MaxParts = Math.Min(kit.MaxParts, _rules.Settings.Limits.MaxParts),
                     OpenWallM = kit.OpenWallM is { } wall ? new OpenWallM { Min = wall.Min, MaxShare = wall.MaxShare } : null,
+                    Occasion = task.Occasion is { } occasion
+                        ? new BuildOccasion
+                        {
+                            Trigger = Enum.Parse<BuildOccasionTrigger>(occasion.Trigger, ignoreCase: true),
+                            Want = occasion.Want,
+                            Idea = occasion.Idea,
+                        }
+                        : null,
+                    Thought = task.Occasion is { Thought: { } text, ThoughtLocale: { } locale }
+                        ? new Thought { Locale = Enum.Parse<Locale>(locale, ignoreCase: true), Text = text }
+                        : null,
                 },
             },
         };
@@ -1028,7 +1059,28 @@ public sealed partial class InventionSystem
 
         if (e.Action == Build.Settings.StepAction)
         {
-            var task = _builds.Values.FirstOrDefault(b => b.PendingObjectId == e.TargetId && b.InhabitantId == e.InhabitantId);
+            var task = _builds.Values.FirstOrDefault(b => b.PendingObjectId == e.TargetId && b.InhabitantId == e.InhabitantId)
+                ?? _builds.Values.FirstOrDefault(b => b.HelperPendingObjectId == e.TargetId && b.Helper == e.InhabitantId);
+            if (task is not null && _objects.TryGet(e.TargetId, out var untaken) && !_inhabitants.Fits(e.Action, untaken.TypeId))
+            {
+                // A3265 (GWTL #55629): what nobody can carry off into a building (a spring) stayed where it was - the try
+                // taught the builder so, and the building ends with this reason instead of waiting for days.
+                _builds[task.TypeId] = task with
+                {
+                    GaveUp = true,
+                    PendingObjectId = null,
+                    PendingType = null,
+                    HelperPendingObjectId = null,
+                    HelperPendingType = null,
+                    WaitingSinceTick = null,
+                    NeedsHelp = false,
+                    LookedTicks = 0,
+                };
+                _inhabitants.Report(new WorldEvent(BuildFailed, e.Tick, task.InhabitantId, null, task.TypeId) { Detail = NotTaken });
+                return;
+            }
+
+            task = _builds.Values.FirstOrDefault(b => b.PendingObjectId == e.TargetId && b.InhabitantId == e.InhabitantId);
             if (task is not null)
             {
                 WorkIn(e, task with { PendingObjectId = null, PendingType = null }, task.PendingType!);
@@ -1407,6 +1459,13 @@ public sealed partial class InventionSystem
 
             hasher.Write(b.PendingObjectId ?? string.Empty).Write(b.PendingType ?? string.Empty).Write(b.BuiltObjectId ?? string.Empty).Write(b.GaveUp)
                 .Write(b.WaitingSinceTick ?? -1).Write(b.NeedsHelp).Write(b.LookedTicks);
+
+            // A3206 builder v5: the occasion only when kept, so plans asked for before keep their hashes.
+            if (b.Occasion is { } occasion)
+            {
+                hasher.Write("occasion").Write(occasion.Trigger).Write(occasion.Want).Write(occasion.Idea ?? string.Empty)
+                    .Write(occasion.Thought ?? string.Empty).Write(occasion.ThoughtLocale ?? string.Empty);
+            }
 
             // The offered places only while the decider has not chosen, so buildings without keep their hashes (A1373).
             if (b.SiteOptions is { } offered)

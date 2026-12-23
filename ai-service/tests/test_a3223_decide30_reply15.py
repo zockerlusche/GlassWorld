@@ -100,7 +100,8 @@ def test_reply_v15_says_what_v14_says_with_one_setting_more() -> None:
     assert (v15.system, v15.user) == (v14.system, v14.user)
     assert {k: v for k, v in v15.settings.items() if k != "property_words"} == v14.settings
     assert v15.settings["property_words"] == "names"
-    assert SETTINGS.conversation_prompt_version == 13  # inactive until measured (GWTL #55076)
+    # inactive until measured (GWTL #55076); active is v18 (A3263, GWTL #56127)
+    assert SETTINGS.conversation_prompt_version == 18
 
 
 def test_reply_v15_gives_a_known_property_its_german_phrase() -> None:

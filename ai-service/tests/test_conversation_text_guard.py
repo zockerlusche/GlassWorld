@@ -215,5 +215,5 @@ def test_the_shipped_config_runs_the_check_in_the_game() -> None:
     shipped = tomllib.loads((REPO / "ai-service/config.toml").read_text("utf-8"))
     flat = {k: v for k, v in shipped.items() if not isinstance(v, dict)}
     assert flat["text_guard_conversation"] is True
-    assert flat["text_guard_reply_retries"] == 2
+    assert flat["text_guard_reply_retries"] == 1  # A3263 (L12220, GWTL #56009): one new try
     assert Settings.model_fields["text_guard_conversation"].default is False

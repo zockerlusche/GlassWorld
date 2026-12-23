@@ -166,6 +166,14 @@ class Residency:
             )
         self._loaded[model_id] = self._clock()
 
+    def lost(self, model_id: str) -> None:
+        """A3268 c) (GWTL #55898): Ollama no longer has the model loaded (keep_alive after a long
+        pause, a restart, another context size) while it still counts as resident here - forget
+        it, so the next `ensure` loads it. Not while a load runs (the lock is held): that load is
+        about to make it resident, and forgetting it then would load it twice."""
+        if not self._lock.locked():
+            self._loaded.pop(model_id, None)
+
     async def ensure(self, model_id: str) -> None:
         """Make `model_id` resident; unloads conflicting and least recently used models first.
 
@@ -276,17 +284,26 @@ class Residency:
 
 
 class OllamaDriver:
-    """Loads with an empty generate call, unloads with keep_alive 0 (Ollama API)."""
+    """Loads with an empty generate call, unloads with keep_alive 0 (Ollama API). `num_ctx`
+    (A3268): the context size the calls use - loading with another one loads twice."""
 
-    def __init__(self, base_url: str, client: httpx.AsyncClient, keep_alive: str) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        client: httpx.AsyncClient,
+        keep_alive: str,
+        num_ctx: int | None = None,
+    ) -> None:
         self._base = base_url.rstrip("/")
         self._client = client
         self._keep_alive = keep_alive
+        self._num_ctx = num_ctx
 
     async def load(self, model_id: str) -> None:
-        await self._post(
-            {"model": model_id, "prompt": "", "keep_alive": self._keep_alive}, timeout=300
-        )
+        body: dict[str, object] = {"model": model_id, "prompt": "", "keep_alive": self._keep_alive}
+        if self._num_ctx is not None:
+            body["options"] = {"num_ctx": self._num_ctx}
+        await self._post(body, timeout=300)
 
     async def unload(self, model_id: str) -> None:
         await self._post({"model": model_id, "keep_alive": 0}, timeout=30)

@@ -294,12 +294,20 @@ class OllamaLanguageProbe:
     """One fixed answer of `tokens` tokens; Ollama reports eval_count and eval_duration."""
 
     def __init__(
-        self, base_url: str, client: httpx.AsyncClient, model: str, keep_alive: str
+        self,
+        base_url: str,
+        client: httpx.AsyncClient,
+        model: str,
+        keep_alive: str,
+        num_ctx: int | None = None,
     ) -> None:
         self.model = model
         self._base = base_url.rstrip("/")
         self._client = client
         self._keep_alive = keep_alive
+        # A3268 (GWTL #55884): the context size of every call - else the first start's measurement
+        # loads the model again with Ollama's 4096 and the first real call a third time
+        self._num_ctx = num_ctx
 
     async def generate(self, tokens: int) -> Generated:
         response = await self._client.post(
@@ -309,7 +317,8 @@ class OllamaLanguageProbe:
                 "prompt": BENCH_PROMPT,
                 "stream": False,
                 "keep_alive": self._keep_alive,
-                "options": {"num_predict": tokens, "seed": 1, "temperature": 0},
+                "options": {"num_predict": tokens, "seed": 1, "temperature": 0}
+                | ({"num_ctx": self._num_ctx} if self._num_ctx is not None else {}),
             },
             timeout=600,
         )

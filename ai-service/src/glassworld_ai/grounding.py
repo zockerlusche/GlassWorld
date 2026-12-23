@@ -37,6 +37,16 @@ _SENTENCE_END = re.compile(r"[.!?…:]+[\"'»«)]*\s*$")
 
 
 _UMLAUTS = str.maketrans({"ä": "a", "ö": "o", "ü": "u", "ß": "ss"})
+# ae/oe/ue typed for ä/ö/ü - not after a, e or q, where it is au/eu/qu ("blaue", "Feuer", "Quelle")
+_TYPED_UMLAUTS = re.compile(r"(?<![aeq])([aou])e")
+
+
+def fold(text: str, typed_umlauts: bool = False) -> str:
+    """Lower case, ä/ö/ü as a/o/u and ß as ss - the one folding of words for comparing them, both
+    sides the same. `typed_umlauts` (German only, A3258 GWTL #55637): also 'ae', 'oe', 'ue' as
+    typed for ä, ö, ü ('Toepfe' meets 'Töpfe')."""
+    low = text.lower().translate(_UMLAUTS)
+    return _TYPED_UMLAUTS.sub(r"\1", low) if typed_umlauts else low
 
 
 def stem(word: str) -> str:
@@ -45,7 +55,7 @@ def stem(word: str) -> str:
     measurements A1735/A1582: inflected forms of known things were taken for unknown ones). Both
     sides of a comparison go through here, so folding the same way keeps them equal. At least four
     letters stay ('Gras' and 'Gräser' both 'gras')."""
-    low = word.lower().translate(_UMLAUTS)
+    low = fold(word)
     for endings in (("en", "er", "em", "es", "n", "e", "s"), ("en", "er", "em", "n", "e")):
         # The second round takes no genitive -s: 'Feuers' meets 'Feuer', and
         # 'Feldstein-Vase' keeps its 's' like 'Vasen'.
@@ -125,7 +135,10 @@ class WordRules:
     only when the other part has at least compound_rest letters, a word of its own ('lach' from
     'Lachen' makes neither 'Flachs' nor 'flach' known). compound_fronts (A3139, L10995): the
     first part of a known compound is known too, with the same rest ('Beeren' of the known
-    'Beerenstrauch', 'Nadel' of 'Nadelbaum') - who knows a berry bush has seen its berries."""
+    'Beerenstrauch', 'Nadel' of 'Nadelbaum') - who knows a berry bush has seen its berries.
+    determiner_nouns (A3263, GWTL #55678): an English word of the noun list that is also an
+    adjective or a verb ('a big green leaf', 'it sounds good') is a noun only right after a
+    determiner or a number ('the green', 'a sound')."""
 
     after: frozenset[str] = frozenset()
     endings: tuple[str, ...] = ()
@@ -133,6 +146,8 @@ class WordRules:
     edges: bool = False
     rest: int = 0
     fronts: bool = False
+    determiners: frozenset[str] = frozenset()
+    ambiguous: frozenset[str] = frozenset()
 
     def verbal(self, before: str | None, word: str) -> bool:
         return (
@@ -140,6 +155,14 @@ class WordRules:
             and before.lower() in self.after
             and word.lower().endswith(self.endings)
             and stem(word) not in self.things
+        )
+
+    def bare(self, before: str | None, word: str, noun_follows: bool = False) -> bool:
+        """A3263: an adjective or verb of the noun list that is no noun here - a noun only after a
+        determiner or a number and with no noun after it ('the green' yes, 'the green leaf' no)."""
+        return word.lower() in self.ambiguous and (
+            noun_follows
+            or not (before is not None and (before.lower() in self.determiners or before.isdigit()))
         )
 
 
@@ -210,10 +233,20 @@ def word_rules(
     edges = table.get("compounds") == "edges"
     rest = int(table.get("compound_rest", 0))
     fronts = edges and table.get("compound_fronts") is True
-    if rule is None and not edges:
+    bare = (
+        texts.determiner_rules.get(locale)
+        if table.get("determiner_nouns") is True and texts is not None
+        else None
+    )
+    if rule is None and not edges and bare is None:
         return None
+    pair = bare or ((), ())
+    determiners = frozenset(w.lower() for w in pair[0])
+    ambiguous = frozenset(w.lower() for w in pair[1])
     if rule is None:
-        return WordRules(edges=edges, rest=rest, fronts=fronts)
+        return WordRules(
+            edges=edges, rest=rest, fronts=fronts, determiners=determiners, ambiguous=ambiguous
+        )
     after, endings = rule
     return WordRules(
         frozenset(w.lower() for w in after),
@@ -222,7 +255,25 @@ def word_rules(
         edges,
         rest,
         fronts,
+        determiners,
+        ambiguous,
     )
+
+
+def everyday_words(
+    settings: dict[str, Any], texts: TextCatalog | None, locale: str
+) -> frozenset[str]:
+    """A3263 (GWTL #55678): the shared everyday and nature words (general_words.json 'everyday')
+    for a prompt with grounding.everyday_words, as stems that count only as the whole word -
+    'Blatt' never makes 'Blattsuppe' known, 'Boden' never 'Bodenplatte'. Empty for every other
+    version."""
+    raw: object = settings.get("grounding", {})
+    table = cast(dict[str, Any], raw) if isinstance(raw, dict) else {}
+    if table.get("everyday_words") is not True or texts is None:
+        return frozenset()
+    words = texts.everyday_words.get(locale, ())
+    nouns = noun_list(texts, locale)
+    return frozenset(stem(nouns.base(w) if nouns is not None else w) for w in words)
 
 
 def unknown_nouns(
@@ -232,27 +283,40 @@ def unknown_nouns(
     only: set[str] | None = None,
     nouns: NounList | None = None,
     rules: WordRules | None = None,
+    exact: frozenset[str] = frozenset(),
 ) -> list[str]:
     """Capitalised words inside a sentence that name nothing the inhabitant may name. With
     `heads` a word counts as known only as itself, as a compound containing a known word, or as
     the head of a known compound ('Stein' for 'Feuerstein') - never as its first part ('Feuer'
     for 'Feuerstein', W1937). With `nouns` (English, A1818): every word the noun list knows is
-    judged, wherever it stands, by its base form ('baskets' as 'basket'). `rules`: A3140."""
+    judged, wherever it stands, by its base form ('baskets' as 'basket'). `rules`: A3140. `exact`
+    (A3263): stems known only as the whole word (everyday_words)."""
     found: list[str] = []
     start = True
     before: str | None = None
     edges = rules.rest if rules is not None and rules.edges else None
     fronts = rules is not None and rules.fronts
+    following: set[int] = (
+        _following_nouns(text, nouns) if rules is not None and rules.ambiguous else set()
+    )
+    index = -1
     for match in re.finditer(r"\S+", text):
         token = match.group(0)
+        number = token.strip(".,;:!?()\"'")
+        if number.isdigit():
+            before = number  # A3263: '2 sounds' - a number stands before a noun like a determiner
         for word in _WORD.findall(token):
+            index += 1
             noun = nouns.is_noun(word) if nouns is not None else not start and word[:1].isupper()
             if noun and rules is not None and rules.verbal(before, word):
                 noun = False
             judged = nouns.base(word) if nouns is not None else word
+            if noun and rules is not None and rules.bare(before, judged, index in following):
+                noun = False  # A3263: 'a big green leaf' - green is no noun here
             if (
                 noun
                 and (only is None or stem(judged) in only)
+                and stem(judged) not in exact
                 and not _known(judged, words, heads, edges, fronts)
             ):
                 found.append(word)
@@ -261,6 +325,27 @@ def unknown_nouns(
         if _SENTENCE_END.search(token):
             start = True
             before = None
+    return found
+
+
+def _following_nouns(text: str, nouns: NounList | None) -> set[int]:
+    """A3263: the positions of words a noun follows directly, in the same phrase (no punctuation
+    between) - 'green' in 'the green leaf'. Counted as unknown_nouns counts its words."""
+    found: set[int] = set()
+    index = -1
+    last: tuple[int, bool] | None = None  # position of the word before, punctuation after it
+    for match in re.finditer(r"\S+", text):
+        token = match.group(0)
+        words = list(_WORD.finditer(token))
+        for n, word in enumerate(words):
+            index += 1
+            is_noun = nouns.is_noun(word.group(0)) if nouns is not None else False
+            if last is not None and not last[1] and is_noun:
+                found.add(last[0])
+            end = words[n + 1].start() if n + 1 < len(words) else len(token)
+            last = (index, bool(token[word.end() : end].strip()))
+        if not words:
+            last = None  # a number or a dash between: no direct follower
     return found
 
 

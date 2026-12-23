@@ -1050,6 +1050,7 @@ public sealed class SimulationHost
             agingSystem = aging;
             decisions.ActionAllowed = aging.Allows;
             inhabitants.PhaseAllows = aging.Allows; // A1390 PR4: the routine keeps to the life phase as well (a baby sleeps and rests)
+            inhabitants.LearnsFromWords = aging.LearnsFromWords; // A3220: no knowledge from words in the phases the data say so
             decisions.Decides = aging.Decides; // A1390 PR4: nobody asks the decider for a baby
         }
 
