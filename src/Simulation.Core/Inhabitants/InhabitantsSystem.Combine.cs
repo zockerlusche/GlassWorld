@@ -83,9 +83,11 @@ public sealed partial class InhabitantsSystem
 
     /// <summary>
     /// Whether every partner thing of the activity is still there, is not the target itself, appears once
-    /// and lies within the action's partner reach of the target. True for activities without partners.
+    /// and lies within the action's partner reach of the target - or is in the actor's hand or held container: what it holds
+    /// comes along (B2578, A3272). Its place follows the actor only after the walk step of the tick, so on arrival it would
+    /// still lie where the actor was a minute ago. True for activities without partners.
     /// </summary>
-    private bool PartnersReady(Activity activity, WorldObject? target)
+    private bool PartnersReady(Inhabitant actor, Activity activity, WorldObject? target)
     {
         if (activity.Partners is not { Count: > 0 } partners)
         {
@@ -100,7 +102,12 @@ public sealed partial class InhabitantsSystem
         var reach = _actions.HasTiming(activity.Action) ? _actions.Timing(activity.Action).PartnerReachM : 0;
         foreach (var id in partners)
         {
-            if (id == target.Id || !_objects.TryGet(id, out var partner) || Distance(target.Position, partner.Position) > reach)
+            if (id == target.Id || !_objects.TryGet(id, out var partner))
+            {
+                return false;
+            }
+
+            if (actor.Held != id && !actor.Carried.Contains(id) && Distance(target.Position, partner.Position) > reach)
             {
                 return false;
             }

@@ -2140,7 +2140,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 return;
             }
 
-            if (!_actions.Timing(activity.Action).Gives && !PartnersReady(activity, target))
+            if (!_actions.Timing(activity.Action).Gives && !PartnersReady(inhabitant, activity, target))
             {
                 // B2687: the rule checker at the start - the partner thing must still lie within reach.
                 Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = PartnerGone });
@@ -2317,7 +2317,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             return;
         }
 
-        if (!timingNow.Gives && !PartnersReady(activity, target))
+        if (!timingNow.Gives && !PartnersReady(inhabitant, activity, target))
         {
             // B2687: and again at the end - someone may have taken or eaten the partner meanwhile; then
             // nothing is used up and nothing comes of it.

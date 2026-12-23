@@ -34,7 +34,8 @@ public sealed class CombineOfferTests
 
         var pairs = host.Decisions.PairsFor(Combine, host.Inhabitants.Get(Actor), pyrite, 1, host.World.Tick);
         Assert.All(pairs, p => Assert.Equal(pyrite.Id, p.Subject));
-        Assert.Equal(new[] { flint.Id, nearApple.Id, otherPyrite.Id }.Order(StringComparer.Ordinal), pairs.Select(p => p.Partner).Order(StringComparer.Ordinal));
+        string[] expected = [flint.Id, nearApple.Id, otherPyrite.Id];
+        Assert.Equal(expected.Order(StringComparer.Ordinal), pairs.Select(p => p.Partner).Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -107,6 +108,23 @@ public sealed class CombineOfferTests
         var pairs = host.Decisions.PairsFor(Combine, asker, wood, 1, host.World.Tick);
         Assert.Contains((wood.Id, flint.Id), pairs);
         Assert.DoesNotContain(pairs, p => p.Partner == farFlint.Id);
+    }
+
+    [Fact]
+    public void WhatItHoldsArrivesWithItAndTheTryIsCarriedOut()
+    {
+        // L12310 (EffectsTests): the flint in the hand was offered with wood 20 m away, but on arrival the flint still lay where
+        // the inhabitant had been a minute before (the hand follows only after the walk step) - the try was cancelled, no
+        // process was ever asked. What it holds comes along: the try is carried out.
+        var (host, events) = World();
+        var asker = host.Inhabitants.Get(Actor);
+        var flint = host.Objects.Spawn("flint", asker.Position);
+        asker.Held = flint.Id;
+        host.Objects.SetHeld(flint.Id, asker.Id);
+        var wood = host.Objects.Spawn("dry_wood", new Position(20, 0));
+        Run(host, wood, flint);
+        Assert.DoesNotContain(events, e => e.Kind == InhabitantsSystem.ActionCancelled && e.Action == Combine);
+        Assert.Contains(events, e => e.Kind == InhabitantsSystem.ActionFinished && e.Action == Combine);
     }
 
     [Fact]
