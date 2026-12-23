@@ -137,6 +137,9 @@ public sealed class GriefTests : IDisposable
     {
         // A3223 PR A2 (GWTL #55133): out of the register after death, but who knew the name (or gave a nickname) keeps it.
         var (host, dead, partner, _) = Died(partners: true, far: false, name: "Mara");
+        // Over the years it may have learned her name or called the old one 'elder' itself (CI #881): start from nothing.
+        partner.KnownNames.Remove(dead);
+        partner.Nicknames.Remove(dead);
         if (known == "name")
         {
             partner.KnownNames.Add(dead);
