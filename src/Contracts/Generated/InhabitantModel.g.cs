@@ -489,6 +489,13 @@ namespace GlassWorld.Contracts
         public double? SleepPlaceFromNightfallHours { get; set; } = default!;
 
         /// <summary>
+        /// A3231 (GWTL #55717): how many places to sleep (with a target) the decider is offered at most - the best by the air line whose way is looked for in turn until that many fit. The routine looks only until one fits. Omitted = 3.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("sleep_place_options")]
+        public int? SleepPlaceOptions { get; set; } = default!;
+
+        /// <summary>
         /// B2778 (A1711): a sleep that would end while it is still night (before sunrise) lasts until the morning - one who lay down at bedtime wakes with the day, not at 3 a.m., and does not get tired again by noon. A pressing need still wakes it. Omitted = false (the action's duration).
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

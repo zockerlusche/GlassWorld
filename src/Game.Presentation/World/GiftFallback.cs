@@ -15,7 +15,7 @@ public static class GiftFallback
     {
         ArgumentNullException.ThrowIfNull(weights);
         ArgumentNullException.ThrowIfNull(catalog);
-        var helps = weights.Considerations.Where(c => c.Need == need && c.TargetProperty is not null).ToList();
+        var helps = weights.Considerations.Where(c => c.Need == need && c.TargetProperty is not null && c.SleepPlace is null).ToList(); // A3231: a place to sleep is no gift
         return [.. catalog.TypeIds
             .Where(type => helps.Any(c => catalog.HasProperty(type, c.TargetProperty!) && !c.AvoidProperties.Any(p => catalog.HasProperty(type, p))))
             .Take(max)];

@@ -614,18 +614,11 @@ public sealed class UtilityBrain
         // A3231 (GWTL #55389): going to a place to sleep there, between nightfall and bedtime - a possibility, never a script; only
         // places of its own knowledge, reached before bedtime. Kept apart from the other lines: they suggest nothing else (the decider's
         // sleep, the gait, the player's hints stay as they were).
+        // GWTL #55717: the way is looked for only for the best place by the air line, then the next, until one fits - the routine
+        // takes the best place it can reach, one candidate.
         if (_sleepPlaces.Length > 0 && scratch.BeforeBedtime?.Invoke() == true)
         {
-            foreach (var (c, curve) in _sleepPlaces)
-            {
-                var urgency = c.Weight * curve.At(c.Need is null ? 1.0 : inhabitant.Needs.GetValueOrDefault(c.Need, 1.0)) * TraitFactor(inhabitant, c);
-                if (c.YieldsToNeeds ?? false)
-                {
-                    urgency *= Calm(inhabitant);
-                }
-
-                SleepPlaces(inhabitant, c, c.SleepPlace!, urgency, perceived, inSight ?? [], scratch, (_, spot, score) => options.Add(new Candidate(c.Action, null, score, Destination: spot)));
-            }
+            SleepPlaces(inhabitant, perceived, inSight ?? [], scratch, 1, false, (c, _, spot, score) => options.Add(new Candidate(c.Action, null, score, Destination: spot)));
         }
 
         // A3218 (GWTL #54626): a child in sight missed since the inhabitant was last near it - where the same action on it is also
@@ -817,17 +810,25 @@ public sealed class UtilityBrain
     /// <summary>
     /// A3231 (GWTL #55389): the sleep places the routine would offer now that have a target (an own child, a familiar one, a thing) -
     /// the action, the target and the spot it would lie down at; for the decider's options and its answer (felt places have no target).
+    /// GWTL #55717: at most <paramref name="wanted"/>, the best by the air line whose way fits.
     /// </summary>
-    public List<(string Action, string TargetId, Position Spot)> SleepPlaceTargets(Inhabitant inhabitant, IReadOnlyList<WorldObject> perceived, IReadOnlyList<Inhabitant> inSight, Scratch scratch)
+    public List<(string Action, string TargetId, Position Spot)> SleepPlaceTargets(Inhabitant inhabitant, IReadOnlyList<WorldObject> perceived, IReadOnlyList<Inhabitant> inSight, Scratch scratch, int wanted)
     {
         ArgumentNullException.ThrowIfNull(inhabitant);
         ArgumentNullException.ThrowIfNull(scratch);
         var found = new List<(string Action, string TargetId, Position Spot)>();
-        if (_sleepPlaces.Length == 0 || scratch.BeforeBedtime?.Invoke() != true)
+        if (_sleepPlaces.Length > 0 && scratch.BeforeBedtime?.Invoke() == true)
         {
-            return found;
+            SleepPlaces(inhabitant, perceived, inSight, scratch, wanted, true, (c, id, spot, _) => found.Add((c.Action, id!, spot)));
         }
 
+        return found;
+    }
+
+    // GWTL #55717: every sleep line's places, rated by the air line (no way looked for yet).
+    private List<(Consideration Line, string? Id, Position At, double? Keep, double Urgency, double Factor, double Air)> SleepPlacesByAir(Inhabitant inhabitant, IReadOnlyList<WorldObject> perceived, IReadOnlyList<Inhabitant> inSight, Scratch scratch)
+    {
+        var all = new List<(Consideration Line, string? Id, Position At, double? Keep, double Urgency, double Factor, double Air)>();
         foreach (var (c, curve) in _sleepPlaces)
         {
             var urgency = c.Weight * curve.At(c.Need is null ? 1.0 : inhabitant.Needs.GetValueOrDefault(c.Need, 1.0)) * TraitFactor(inhabitant, c);
@@ -836,16 +837,53 @@ public sealed class UtilityBrain
                 urgency *= Calm(inhabitant);
             }
 
-            SleepPlaces(inhabitant, c, c.SleepPlace!, urgency, perceived, inSight, scratch, (id, spot, _) =>
-            {
-                if (id is not null && !found.Exists(f => f.TargetId == id))
-                {
-                    found.Add((c.Action, id, spot));
-                }
-            });
+            SleepPlaces(inhabitant, c, c.SleepPlace!, urgency, perceived, inSight, scratch, (id, at, keep, factor) =>
+                all.Add((c, id, at, keep, urgency, factor, urgency * factor * DistanceFactor(inhabitant.Position, at))));
         }
 
-        return found;
+        return all;
+    }
+
+    // GWTL #55717: the places best by the air line first (in the data's order on a tie), the way looked for one after the other until
+    // wanted fit; with targets only, one per target.
+    private void SleepPlaces(Inhabitant inhabitant, IReadOnlyList<WorldObject> perceived, IReadOnlyList<Inhabitant> inSight, Scratch scratch, int wanted, bool targetsOnly, Action<Consideration, string?, Position, double> add)
+    {
+        if (scratch.SleepSpot is not { } spotOf || wanted <= 0)
+        {
+            return;
+        }
+
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+        var fit = 0;
+        foreach (var place in SleepPlacesByAir(inhabitant, perceived, inSight, scratch).OrderByDescending(p => p.Air))
+        {
+            if (place.Air <= 0 || (targetsOnly && (place.Id is null || taken.Contains(place.Id))))
+            {
+                continue;
+            }
+
+            if (spotOf(inhabitant, place.At, place.Line.SleepPlace!.ArriveM, place.Keep) is not { } spot)
+            {
+                continue;
+            }
+
+            var score = place.Urgency * place.Factor * DistanceFactor(inhabitant.Position, spot);
+            if (score <= 0)
+            {
+                continue;
+            }
+
+            if (place.Id is not null)
+            {
+                taken.Add(place.Id);
+            }
+
+            add(place.Line, place.Id, spot, score);
+            if (++fit >= wanted)
+            {
+                return;
+            }
+        }
     }
 
     /// <summary>
@@ -853,20 +891,21 @@ public sealed class UtilityBrain
     /// beside an own child (where it sees it, else where it saw it last, as A3218), beside a familiar one in sight who is not on
     /// its own way to sleep (two who choose each other do not swap places), at a thing it believes has the target property -
     /// with keep_from_heat_m only one that warms now, and never nearer than that - or at a place it remembers having felt one of
-    /// the data's feelings at. Nothing it does not know counts; the spot must be reached before bedtime (Scratch.SleepSpot).
+    /// the data's feelings at. Nothing it does not know counts; the spot must be reached before bedtime (Scratch.SleepSpot, looked for
+    /// by the caller for the best places only). Gives each place with where it is, the heat distance and its factor.
     /// </summary>
-    private void SleepPlaces(Inhabitant inhabitant, Consideration c, SleepPlace place, double urgency, IReadOnlyList<WorldObject> perceived, IReadOnlyList<Inhabitant> inSight, Scratch scratch, Action<string?, Position, double> add)
+    private void SleepPlaces(Inhabitant inhabitant, Consideration c, SleepPlace place, double urgency, IReadOnlyList<WorldObject> perceived, IReadOnlyList<Inhabitant> inSight, Scratch scratch, Action<string?, Position, double?, double> add)
     {
-        if (urgency <= 0 || scratch.SleepSpot is not { } spotOf)
+        if (urgency <= 0)
         {
             return;
         }
 
         void Offer(string? id, Position at, double factor, double? keep)
         {
-            if (factor > 0 && spotOf(inhabitant, at, place.ArriveM, keep) is { } spot && urgency * factor * DistanceFactor(inhabitant.Position, spot) is var score && score > 0)
+            if (factor > 0)
             {
-                add(id, spot, score);
+                add(id, at, keep, factor);
             }
         }
 

@@ -1524,6 +1524,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             && world.Calendar.NightBeganInWorld(world.Tick);
     }
 
+    /// <summary>A3231 (GWTL #55717): how many ways were looked for to a place to sleep so far (a measurement, not part of the state).</summary>
+    public long SleepSpotRoutes { get; private set; }
+
     /// <summary>A3231: whether bedtime begins at this tick - past bedtime now (<see cref="AtBedtime"/>), not yet a tick before.</summary>
     public bool BedtimeBegins(World world)
     {
@@ -1595,7 +1598,13 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         if (Routes is { } routes && way > 0)
         {
-            if (!routes.Connected(inhabitant.Position, spot) || routes.Find(inhabitant.Position, spot) is not { Status: Map.PathStatus.Found } route)
+            if (!routes.Connected(inhabitant.Position, spot))
+            {
+                return null;
+            }
+
+            SleepSpotRoutes++;
+            if (routes.Find(inhabitant.Position, spot) is not { Status: Map.PathStatus.Found } route)
             {
                 return null;
             }
@@ -2720,7 +2729,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         ScratchForMissed(world.Tick);
         ScratchForSleep(world);
-        return _brain.SleepPlaceTargets(inhabitant, perceived, InSight(inhabitant), _scoring);
+        return _brain.SleepPlaceTargets(inhabitant, perceived, InSight(inhabitant), _scoring, _model.Togetherness?.SleepPlaceOptions is { } most ? (int)most : 3);
     }
 
     private void ScratchForMissed(long tick)

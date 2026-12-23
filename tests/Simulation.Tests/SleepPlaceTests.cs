@@ -126,6 +126,7 @@ public sealed class SleepPlaceTests
     {
         var (host, a, b) = Pair();
         At(host, 30, a, b);
+        b.Position = new Position(a.Position.X - 200, a.Position.Z); // nobody beside: the routine takes only its best place (GWTL #55717)
         var middle = new Position(a.Position.X + 12, a.Position.Z + 4);
         var (before, _) = Choice(host, a);
         Assert.DoesNotContain(before, o => o.Action == "sleep" && o.Destination is { } d && Distance(d, middle) <= 2.0 + 1e-6);
@@ -173,6 +174,39 @@ public sealed class SleepPlaceTests
                 Directory.Delete(copy, recursive: true);
             }
         }
+    }
+
+    [Fact]
+    public void OnlyTheBestPlacesCountTheRoutineOneAndTheDeciderAtMostTheDatasNumber()
+    {
+        // GWTL #55717: rated by the air line first, the way looked for only until enough fit - five familiar ones in sight.
+        var (host, a, b) = Pair(apartM: 3);
+        var others = new List<Inhabitant> { b };
+        for (var i = 3; i <= 6; i++)
+        {
+            var other = Person(host, $"inh-00000{i}", new Position(3 + (2 * i), 0));
+            host.Inhabitants.Add(other);
+            TestData.Acquaint(a, other);
+            others.Add(other);
+        }
+
+        var where = others.ToDictionary(o => o.Id, o => o.Position);
+        At(host, 30, a, b);
+        foreach (var other in others.Skip(1))
+        {
+            other.Position = where[other.Id]; // the world ran to the evening: everyone back, awake and busy where they stood
+            other.Activity = new Activity("idle", null, other.Position, 1000);
+        }
+
+        var most = (int)host.Content.InhabitantModel.Togetherness!.SleepPlaceOptions!.Value;
+        Assert.True(most < others.Count, "the data offer fewer than there are here");
+        var offered = host.Inhabitants.SleepPlaceTargets(host.World, a);
+        Assert.Equal(most, offered.Count);
+        Assert.Equal(offered.Count, offered.Select(p => p.TargetId).Distinct().Count());
+        Assert.Contains(offered, p => p.TargetId == b.Id); // the nearest is among them
+
+        var (options, _) = Choice(host, a);
+        Assert.Single(options, o => o.Action == "sleep" && o.Destination is not null);
     }
 
     [Fact]

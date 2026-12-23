@@ -43,7 +43,7 @@ public sealed class FixtureCommandTests : IDisposable
         var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         Assert.True(code == ExitCodes.Ok, string.Join('\n', lines.TakeLast(12)));
         var saved = Assert.Single(lines, l => l.StartsWith("FIXTURE_SAVE ", StringComparison.Ordinal));
-        Assert.Contains(Golden, saved, StringComparison.Ordinal);
+        Assert.True(saved.Contains(Golden, StringComparison.Ordinal), saved); // GWTL #55720: the whole line with the hash, not cut
 
         // The save is a world like any other: the load check takes it, and it holds what the smoke draws.
         var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(Content, "decider", "settings.json")));

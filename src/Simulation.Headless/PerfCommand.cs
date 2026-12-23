@@ -356,6 +356,8 @@ internal static class PerfCommand
         long onTheWay = 0;
         long acting = 0;
         var perStep = options.CsvPath is null ? null : new List<double[]>(measured);
+        var evening = new bool[measured]; // A3231 (GWTL #55717): the tick lies between nightfall and bedtime
+        var sleepRoutes = new long[measured]; // and the ways looked for to a place to sleep in it
         var (sent, received) = (port.Sent, port.Received);
         var gen = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2));
         using var process = Process.GetCurrentProcess();
@@ -363,8 +365,11 @@ internal static class PerfCommand
         var allocated = GC.GetAllocatedBytesForCurrentThread();
         for (var t = 0; t < measured; t++)
         {
+            evening[t] = host.Inhabitants.BeforeBedtime(world);
+            var routesBefore = host.Inhabitants.SleepSpotRoutes;
             var started = Stopwatch.GetTimestamp();
             world.Step();
+            sleepRoutes[t] = host.Inhabitants.SleepSpotRoutes - routesBefore;
             var whole = Stopwatch.GetTimestamp() - started;
             // The step and its parts in one time base: stopwatch ticks, turned into milliseconds by the timer.
             withPort[t] = timer.Ms(whole);
@@ -383,7 +388,7 @@ internal static class PerfCommand
         cpu = process.TotalProcessorTime - cpu;
         if (perStep is not null)
         {
-            WriteCsv(options.CsvPath!, firstTick, step, withPort, timer.Parts, perStep);
+            WriteCsv(options.CsvPath!, firstTick, step, withPort, timer.Parts, perStep, evening, sleepRoutes);
         }
 
         var stats = StepStats.Of(step, firstTick);
@@ -560,7 +565,7 @@ internal static class PerfCommand
     /// One line per measured step: the world tick it advanced, the step without and with the decider port,
     /// then every part alone (the columns add up to the step with the port, but for the loop around them).
     /// </summary>
-    private static void WriteCsv(string path, long firstTick, double[] step, double[] withPort, IReadOnlyList<string> parts, List<double[]> perStep)
+    private static void WriteCsv(string path, long firstTick, double[] step, double[] withPort, IReadOnlyList<string> parts, List<double[]> perStep, bool[] evening, long[] sleepRoutes)
     {
         using var csv = new StreamWriter(path, append: false, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         csv.Write("tick,step_ms,step_with_port_ms");
@@ -570,6 +575,7 @@ internal static class PerfCommand
             csv.Write(part);
         }
 
+        csv.Write(",evening,sleep_routes");
         csv.Write('\n');
         for (var t = 0; t < perStep.Count; t++)
         {
@@ -579,6 +585,8 @@ internal static class PerfCommand
                 // A part that first ran in a later step has no value in the earlier ones.
                 csv.Write(string.Create(CultureInfo.InvariantCulture, $",{(p < perStep[t].Length ? perStep[t][p] : 0):F4}"));
             }
+
+            csv.Write(string.Create(CultureInfo.InvariantCulture, $",{(evening[t] ? 1 : 0)},{sleepRoutes[t]}"));
 
             csv.Write('\n');
         }
