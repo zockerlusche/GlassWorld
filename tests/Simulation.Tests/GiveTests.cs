@@ -152,6 +152,53 @@ public sealed class GiveTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void AThingInAnothersHandIsOfferedToNobodyElseAndTheOwnOneIsDescribedAtDistanceZero()
+    {
+        // A3276 (GWTL #56384, diagnosis L12318): the question about a thing it does not know may pick one another holds
+        // (NearestUnknown looks at every thing in sight) - but what another holds is no thing for it (AK1a), so no option
+        // aims at it and the request does not describe it.
+        var port = new HoldingPort();
+        var (host, a, b) = Pair(port);
+        var flint = host.Objects.Spawn("flint", b.Position);
+        b.Held = flint.Id; // in the other's hand from the start: it never lay there for the asker to see (no stepping)
+        host.Objects.SetHeld(flint.Id, b.Id);
+        a.OwnPlace = a.Position;
+        a.Activity = null;
+        for (var i = 0; i < 600; i++)
+        {
+            host.World.Step();
+        }
+
+        Assert.False(a.Beliefs.Knows("flint")); // it still does not know it, so the question had its reason all along
+        Assert.Equal(b.Id, host.Objects.HeldBy(flint.Id));
+        Assert.Contains(port.Held, r => r.Inhabitant.Id == a.Id); // it was asked something meanwhile
+        foreach (var asked in port.Held.Where(r => r.Inhabitant.Id == a.Id))
+        {
+            Assert.DoesNotContain(asked.Options, o => o.Target == flint.Id || o.Partners.Contains(flint.Id));
+            Assert.DoesNotContain(asked.Perception.Objects, o => o.Id == flint.Id);
+        }
+
+        // The same kind of thing in its OWN hand: told at distance 0 and offered (here: to give it to the other).
+        var (host2, c, d) = Pair(port);
+        var own = Take(host2, c, "flint");
+        c.OwnPlace = c.Position;
+        c.Activity = null;
+        var before = port.Held.Count;
+        host2.Decisions.Submit(new PlayerCommand(DecisionsSystem.InhabitantClicked, c.Id));
+        DecisionRequest? request = null;
+        for (var i = 0; i < 200 && request is null; i++)
+        {
+            host2.World.Step();
+            request = port.Held.Skip(before).FirstOrDefault(r => r.Inhabitant.Id == c.Id);
+        }
+
+        Assert.NotNull(request);
+        var told = Assert.Single(request!.Perception.Objects, o => o.Id == own.Id);
+        Assert.Equal(0, told.DistanceM);
+        Assert.Contains(request.Options, o => o.Action == Give && o.Target == d.Id && o.Partners.Contains(own.Id));
+    }
+
+    [Fact]
     public void WhatWasGivenSurvivesSavingAndLoadingWithTheSameHash()
     {
         var (host, a, b) = Pair();

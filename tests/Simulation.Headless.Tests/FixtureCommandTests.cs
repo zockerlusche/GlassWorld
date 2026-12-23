@@ -23,7 +23,11 @@ public sealed class FixtureCommandTests : IDisposable
     // world (L12303, head ca2d5be1).
     // A3231 PR 1: places to sleep - the routine's walk when it is time to set off, the choice WHERE whenever sleep wins, the
     // grandmother's bed kept each minute in the evening - new hash (CI of #895 after merging main with #910, head e02effce).
-    private const string Golden = "3651b8a642fcc637f14934c7e18edf77842de6054769ba956a756a74224e1be4";
+    // A3276: an option is offered only when its request can describe the target - the fixture's questions about a thing
+    // another holds in its hand (eat, inspect, pick_up, put_on, wash; 29 options in 6 requests before #895, diagnosis
+    // L12318) are no longer offered, so the mock no longer picks them: a new hash and a changed world (CI of #911 after
+    // merging main with #895, head e41f3363).
+    private const string Golden = "5aa04eca2c02d81699641ebc6ae8ea587bcb12aa5f421f94e570dc186d16ff69";
 
     private static readonly string Content = ContentFolder.Find();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "gw-fixture-" + Guid.NewGuid().ToString("N"));
