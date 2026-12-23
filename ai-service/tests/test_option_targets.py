@@ -72,10 +72,12 @@ def test_a_remembered_one_an_option_aims_at_stays_beyond_max_people() -> None:
     data["perception"]["remembered_inhabitants"] = [
         {"id": f"inh-00{n + 10}", "hours_ago": n, "direction": "west"} for n in range(9)
     ]
-    data["options"].append({"option_id": "o9", "action": "talk_to", "target": "inh-0018", "partners": []})
+    data["options"].append(
+        {"option_id": "o9", "action": "talk_to", "target": "inh-0018", "partners": []}
+    )
     block = _user(data).split("## Further away")[1].split("## Options")[0]
     assert "[inh-0018]" in block
-    # max_people (6) stays: the one aimed at first, then the five most recent - the sixth most recent gives way
+    # max_people (6) stays: the one aimed at first, then the five most recent
     assert block.count("last seen") == 6
     assert "[inh-0015]" not in block
 
