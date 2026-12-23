@@ -200,6 +200,7 @@ public partial class WorldAudio : Node3D
     /// <summary>A3144: the work of <see cref="_Process"/>, timed in the benchmark's profile (<see cref="FrameProbe"/>).</summary>
     private void FrameWork(double delta)
     {
+        TakeLoaded();
         if (_silenced || _feed is null || _director is null || _mixer is null)
         {
             // Review GW2 #587: the extra sources are taken anyway, so they do not pile up while nothing is heard.
@@ -856,6 +857,33 @@ public partial class WorldAudio : Node3D
         var synthOnly = synth.UsedSoundIds().Where(id => _baseSounds?.File(id, 0) is null)
             .SelectMany(id => Enumerable.Range(0, Math.Max(1, synth.Recipe(id).Variants)).Select(v => (id, v)));
         _ = RetroAudio.Prewarm(synthOnly, _worldSeed);
+    }
+
+    /// <summary>
+    /// A3256: the loads started at setup are taken into the cache as soon as they are done, a few per frame (asking costs
+    /// nothing), so none is left in the loader - a load never taken leaks at exit.
+    /// </summary>
+    private void TakeLoaded()
+    {
+        if (_loading.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var path in _loading.Take(8).ToList())
+        {
+            var status = ResourceLoader.LoadThreadedGetStatus(path);
+            if (status == ResourceLoader.ThreadLoadStatus.InProgress)
+            {
+                continue;
+            }
+
+            _loading.Remove(path);
+            if (status == ResourceLoader.ThreadLoadStatus.Loaded)
+            {
+                _fileStreams[path[BaseFolder.Length..]] = ResourceLoader.LoadThreadedGet(path) as AudioStreamWav;
+            }
+        }
     }
 
     /// <summary>Smoke run only: every sound of the base library plays from its file, not from the synth.</summary>
