@@ -17,6 +17,25 @@ public sealed class PlanGeometryTests
 {
     private static readonly Lazy<ContentSet> Content = new(() => ContentSet.Load(Path.Combine(TestData.Root, "content")));
 
+    [Fact]
+    public void TheReachMatchesTheContractsTestVectors()
+    {
+        // A3267 (GWTL #55667): the plan check measures what is rastered and drawn; the AI service gives the same spans.
+        using var file = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(TestData.Root, "contracts", "testvectors", "plan-extent.json")));
+        var vectors = file.RootElement.GetProperty("vectors").EnumerateArray().ToList();
+        Assert.NotEmpty(vectors);
+        foreach (var vector in vectors)
+        {
+            var reaches = vector.GetProperty("parts").EnumerateArray()
+                .Select(p => PlanGeometry.ReachMm(System.Text.Json.JsonSerializer.Deserialize<BuildPart>(p.GetRawText())!)).ToList();
+            var span = vector.GetProperty("span_mm");
+            var description = vector.GetProperty("description").GetString();
+            Assert.True(span.GetProperty("x").GetInt64() == reaches.Max(r => r.X + r.ReachX) - reaches.Min(r => r.X - r.ReachX), description);
+            Assert.True(span.GetProperty("y").GetInt64() == reaches.Max(r => r.Y + r.ReachY) - reaches.Min(r => r.Y - r.ReachY), description);
+            Assert.True(span.GetProperty("z").GetInt64() == reaches.Max(r => r.Z + r.ReachZ) - reaches.Min(r => r.Z - r.ReachZ), description);
+        }
+    }
+
     private static readonly Dictionary<string, (string[] Properties, int? Density)> Materials = new(StringComparer.Ordinal)
     {
         ["wood"] = (["burnable", "building_material"], 600),
@@ -226,7 +245,14 @@ public sealed class PlanGeometryTests
         var lines = new List<string> { "| Welt | Ding (Zweck) | Teile | Formen | Stoffe | gegeben | Dichte ‰ | Hinweis | ms |", "|---|---|---|---|---|---|---|---|---|" };
         foreach (var entry in System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(files[0]))!.AsArray())
         {
-            var plan = System.Text.Json.JsonSerializer.Deserialize<BuildPlan>(entry!["plan"]!.ToJsonString())!;
+            // A failed answer (no valid plan after its tries, L12085, GWTL #55661): a row 'kein Plan' - it counts as not met.
+            if (entry!["plan"] is not { } given)
+            {
+                lines.Add($"| {entry["world"]} | {entry["name"]} ({entry["purpose"]}) | – | – | – | kein Plan | – | {entry["error"]} | – |");
+                continue;
+            }
+
+            var plan = System.Text.Json.JsonSerializer.Deserialize<BuildPlan>(given.ToJsonString())!;
             var watch = Stopwatch.StartNew();
             var derived = Derivation.Derive(
                 plan,

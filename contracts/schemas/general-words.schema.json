@@ -159,6 +159,68 @@
           }
         }
       }
+    },
+    "everyday": {
+      "description": "A3263 (GWTL #55678): everyday and nature words that name no thing one could take, eat or use (Wort, Pflanze, Mond). A prompt adds them with grounding.everyday_words; they count only as a whole word, never as part of a compound. No word is the name of a kind of thing of this world.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "de": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "en": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        }
+      }
+    },
+    "after_determiner": {
+      "description": "A3263 (GWTL #55678): English words of the noun list that are also an adjective or verb ('green', 'sound') count as a noun only right after one of 'determiners' or a number (grounding.determiner_nouns).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "en": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "determiners",
+            "words"
+          ],
+          "properties": {
+            "determiners": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "minItems": 1
+            },
+            "words": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "minItems": 1
+            }
+          }
+        }
+      }
     }
   }
 }

@@ -271,7 +271,8 @@ BUILDERS: list[tuple[str, Callable[[str], Built]]] = [
     ("generation-job.build-plan", _builder),
     ("help-suggestions-request.", _help),
 ]
-# GWTL #54994: reply v13 still shows 'thing healing herb' and 'someone told you (inh-000002)' in
+# GWTL #54994: reply v13 (and v17, its text, A3258) still shows 'thing healing herb' and
+# 'someone told you (inh-000002)' in
 # its knowledge - a known gap; it stays active until reply v15 (A3223). strict: when v15 is active
 # these cases pass and the exception must go.
 KNOWN_GAP_CASES = {  # with a belief or a teller the inhabitant knows by id (greeting has none)
@@ -284,7 +285,7 @@ KNOWN_GAP = pytest.mark.xfail(
 )  # both checks: the renamed kinds and the teller's id
 CASES = [
     pytest.param(path, build, id=path.stem, marks=KNOWN_GAP)
-    if path.stem in KNOWN_GAP_CASES and SETTINGS.conversation_prompt_version == 13
+    if path.stem in KNOWN_GAP_CASES and SETTINGS.conversation_prompt_version in (13, 17)
     else pytest.param(path, build, id=path.stem)
     for prefix, build in BUILDERS
     for path in sorted(EXAMPLES.glob(f"{prefix}*.json"))

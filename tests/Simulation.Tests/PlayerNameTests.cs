@@ -156,6 +156,14 @@ public sealed class PlayerNameTests
     }
 
     [Fact]
+    public void TheConversationRequestCarriesTheSpeakersOwnNameAndNoneWithoutOne()
+    {
+        // A3263 (GWTL #55678): asked who it is, it knows its name - and never takes it for the player's.
+        Assert.Equal("Tavi", AskedName("Tavi"));
+        Assert.Null(AskedName(null));
+    }
+
+    [Fact]
     public void WhatItThoughtWhenItNoticedThePlayerStaysAsABelief()
     {
         var host = SimulationHost.CreatePlaceholderWorld(ContentDirectory, 1, new ThinkingPort("Was ist das hinter dem Glas?"), "de");
@@ -185,6 +193,18 @@ public sealed class PlayerNameTests
         {
             File.Delete(path);
         }
+    }
+
+    private static string? AskedName(string? name)
+    {
+        var (host, id) = Host();
+        host.Inhabitants.Get(id).Name = name;
+        host.World.Step();
+        var port = new CapturePort();
+        host.Conversation.Port = port;
+        Say(host, id, "Wie heißt du?", null);
+        host.World.Run(1);
+        return ContractSerializer.Deserialize<ConversationRequest>(Assert.Single(port.Requests)).Speaker.Name;
     }
 
     private static void Talk(SimulationHost host, Inhabitant from, Inhabitant to) =>

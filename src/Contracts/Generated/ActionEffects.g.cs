@@ -215,6 +215,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("requires_also")]
         public string? RequiresAlso { get; set; } = default!;
 
+        /// <summary>
+        /// A3265: the target must have at least one of these true properties (e.g. portable or building_material: what one can carry off or build with); omitted = none. A try where it has none teaches all of them as missing; a try that works teaches only those of them it has.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("requires_any")]
+        public System.Collections.Generic.ICollection<string>? RequiresAny { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("consumes_target")]
         public bool ConsumesTarget { get; set; } = default!;
 

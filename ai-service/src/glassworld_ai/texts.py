@@ -57,6 +57,12 @@ class TextCatalog:
     former_names: dict[str, dict[str, tuple[tuple[str, str], ...]]] = field(
         default_factory=lambda: {}
     )
+    # A3263 (GWTL #55678): everyday and nature words, whole words only (grounding.everyday_words).
+    everyday_words: dict[str, tuple[str, ...]] = field(default_factory=lambda: {})
+    # A3263: words that are a noun only after a determiner, with the determiners, per language.
+    determiner_rules: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = field(
+        default_factory=lambda: {}
+    )
 
     @classmethod
     def load(cls, i18n_dir: Path) -> TextCatalog:
@@ -75,6 +81,8 @@ class TextCatalog:
         abstract: dict[str, tuple[str, ...]] = {}
         verbal: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {}
         aliases: dict[str, dict[str, tuple[str, ...]]] = {}
+        everyday: dict[str, tuple[str, ...]] = {}
+        determiners: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {}
         general = i18n_dir.parent / "language" / "general_words.json"
         if general.exists():
             data = json.loads(general.read_text(encoding="utf-8"))
@@ -90,6 +98,13 @@ class TextCatalog:
                 aliases[str(lang)] = {
                     str(k): tuple(str(w) for w in v) for k, v in dict(table).items()
                 }
+            daily = dict(data.get("everyday", {}))
+            everyday = {lang: tuple(str(w) for w in daily.get(lang, [])) for lang in ("de", "en")}
+            for lang, rule in dict(data.get("after_determiner", {})).items():
+                determiners[str(lang)] = (
+                    tuple(str(w) for w in rule["determiners"]),
+                    tuple(str(w) for w in rule["words"]),
+                )
         former: dict[str, dict[str, tuple[tuple[str, str], ...]]] = {}
         renamed = i18n_dir.parent / "language" / "former_names.json"
         if renamed.exists():
@@ -102,7 +117,17 @@ class TextCatalog:
                 for lang in ("de", "en")
                 if lang in data
             }
-        return cls(texts, lists, shared, abstract, verbal, aliases, former)
+        return cls(
+            texts,
+            lists,
+            shared,
+            abstract,
+            verbal,
+            aliases,
+            former,
+            everyday_words=everyday,
+            determiner_rules=determiners,
+        )
 
     def nouns(self, locale: str) -> NounList | None:
         """The noun list of a language without capitalised nouns, None for German (capitals)."""

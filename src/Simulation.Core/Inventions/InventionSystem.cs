@@ -19,7 +19,17 @@ namespace GlassWorld.Simulation.Inventions;
 /// <param name="Materials">Types sent as perceived materials with the current job (the final check uses them).</param>
 /// <param name="RetryAtTick">Set after a retryable error: the wish is sent again at this tick.</param>
 /// <param name="IdeaId">The inhabitant's own ripe idea the wish came from (B2687, trigger idea), or null.</param>
-public sealed record OpenWant(string InhabitantId, string Want, string RequestId, long SinceTick, IReadOnlyList<string> Materials, long? RetryAtTick, string? IdeaId = null);
+/// <param name="Believed">
+/// A3262: what the inventor believed of the materials when the job was sent (true and false properties per type), to count
+/// at the answer which steps it could come to by its own beliefs; null in saves from before and without process rules.
+/// </param>
+public sealed record OpenWant(string InhabitantId, string Want, string RequestId, long SinceTick, IReadOnlyList<string> Materials, long? RetryAtTick, string? IdeaId = null, IReadOnlyList<WantBelief>? Believed = null);
+
+/// <summary>A3262: what an inventor believed of one material when its wish was sent - the properties held true and false.</summary>
+/// <param name="Type">The material's type.</param>
+/// <param name="True">Properties believed true, in ordinal order.</param>
+/// <param name="False">Properties believed false, in ordinal order.</param>
+public sealed record WantBelief(string Type, IReadOnlyList<string> True, IReadOnlyList<string> False);
 
 /// <summary>An invention that passed the final check and is now a runtime type of the world.</summary>
 /// <param name="TypeId">Runtime type id (deterministic from the request id).</param>
@@ -108,6 +118,13 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
 
     /// <summary>Event: the core measured an accepted plan (A3206; target = type, detail = given properties or '-', then notes).</summary>
     public const string FunctionsDerived = "functions_derived";
+
+    /// <summary>
+    /// Event (A3262, count only): how the steps of an answered invention stand by what the inventor believed of its materials
+    /// when it asked (target = the type it became or would have become, detail = possible, no_rule, not_known, believed_not
+    /// as counts, then 'rejected' if the core refused it). Nothing is refused for it.
+    /// </summary>
+    public const string StepsBelieved = "steps_believed";
 
     /// <summary>
     /// Whether a thing is someone who died or a grave (A3217, B2472): never a material - not offered to the inventor or the
@@ -299,6 +316,20 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
             foreach (var m in w.Materials)
             {
                 hasher.Write(m);
+            }
+
+            if (w.Believed is { Count: > 0 } believed)
+            {
+                // A3262: written only when kept (with process rules), so worlds without them keep their hashes.
+                hasher.Write("believed").Write(believed.Count);
+                foreach (var b in believed)
+                {
+                    hasher.Write(b.Type).Write(b.True.Count).Write(b.False.Count);
+                    foreach (var p in b.True.Concat(b.False))
+                    {
+                        hasher.Write(p);
+                    }
+                }
             }
         }
 
@@ -558,6 +589,7 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
     {
         var radius = _inhabitants.Sight.Metres(_perceptionRadiusM);
         var radiusSquared = radius * radius;
+        var asked = _inhabitants.AskedBy(Build.Settings.StepAction);
         return [.. _objects.All
             .Where(MayBeMaterial)
             .Select(o => (o, d: Square(o.Position.X - inhabitant.Position.X) + Square(o.Position.Z - inhabitant.Position.Z)))
@@ -566,6 +598,7 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
             .ThenBy(x => x.o.Id, StringComparer.Ordinal)
             .Select(x => x.o.TypeId)
             .Distinct(StringComparer.Ordinal)
+            .Where(type => !BelievedNeverBuilt(inhabitant, type, asked))
             .Take(_rules.Settings.MaxMaterials)
             .Select(type => new ObservedThing
             {
@@ -578,6 +611,14 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
     }
 
     private static double Square(double value) => value * value;
+
+    /// <summary>
+    /// A3265 (GWTL #55629/#55659): a material the inhabitant believes lacks every property a building step asks one of (not
+    /// portable and no building material - learned by trying a spring) is not one it thinks of for an invention. What it
+    /// does not know never leaves a material out (B2578: a felled trunk believed not portable stays). Its own belief.
+    /// </summary>
+    internal static bool BelievedNeverBuilt(Inhabitant inhabitant, string type, IReadOnlyList<string>? asked) =>
+        asked is { Count: > 0 } && asked.All(p => inhabitant.Beliefs.TryGet(type, p, out var belief) && !belief.Value);
 
     private OpenWant Submit(World world, Inhabitant inhabitant, string want, List<ObservedThing> materials, Idea? idea = null)
     {
@@ -618,7 +659,53 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         var json = ContractSerializer.Serialize(job, ValidateRequests);
         Log.Add(new DecisionLogEntry(DecisionLogKind.JobRequest, requestId, world.Tick, json, null));
         _port!.Submit(requestId, json);
-        return new OpenWant(inhabitant.Id, want, requestId, world.Tick, [.. materials.Select(m => m.Type)], null, idea?.Id);
+        return new OpenWant(inhabitant.Id, want, requestId, world.Tick, [.. materials.Select(m => m.Type)], null, idea?.Id, BelievedOf(inhabitant, materials));
+    }
+
+    /// <summary>
+    /// A3262: what the inhabitant believes now of each material it sends (distinct types, ordinal order); null without
+    /// process rules - then nothing is counted and the wish is kept as before.
+    /// </summary>
+    private List<WantBelief>? BelievedOf(Inhabitant inhabitant, List<ObservedThing> materials)
+    {
+        if (_rules.StepRules is null)
+        {
+            return null;
+        }
+
+        var believed = new List<WantBelief>();
+        foreach (var type in materials.Select(m => m.Type).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
+        {
+            var about = inhabitant.Beliefs.About(type).ToList();
+            believed.Add(new WantBelief(
+                type,
+                [.. about.Where(b => b.Belief.Value).Select(b => b.PropertyId).Order(StringComparer.Ordinal)],
+                [.. about.Where(b => !b.Belief.Value).Select(b => b.PropertyId).Order(StringComparer.Ordinal)]));
+        }
+
+        return believed;
+    }
+
+    /// <summary>
+    /// A3262 (count only, GWTL #55594): how each step of the answer stands by what the inventor believed of its materials
+    /// when it asked (<see cref="ProcessRuleSet.BelievedPossible"/>); reported, never used to refuse.
+    /// </summary>
+    private void CountBelieved(World world, OpenWant want, Invention invention, string typeId, bool rejected)
+    {
+        if (want.Believed is not { } believed || _rules.StepRules is not { } rules || invention.Steps.Count == 0)
+        {
+            return;
+        }
+
+        var byType = believed.ToDictionary(b => b.Type, b => new BelievedMaterial(b.True.ToFrozenSet(StringComparer.Ordinal), b.False.ToFrozenSet(StringComparer.Ordinal)), StringComparer.Ordinal);
+        var tech = _rules.TechLevels.ToList().IndexOf(invention.TechLevel);
+        int? level = TechGated ? (tech < 0 ? null : tech) : ProcessRuleSet.AnyTech;
+        var fits = rules.BelievedPossible(
+            [.. invention.Steps.Select(s => (s.Process, (IReadOnlyList<string>)[.. s.Materials]))],
+            type => byType.TryGetValue(type, out var material) ? material : BelievedMaterial.Nothing,
+            level);
+        var detail = string.Join(';', Enum.GetValues<BeliefFit>().Select(f => fits.Count(x => x == f).ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        _inhabitants.Report(new WorldEvent(StepsBelieved, world.Tick, want.InhabitantId, null, typeId) { Detail = rejected ? detail + ";rejected" : detail });
     }
 
     private void Apply(World world, PortMessage message)
@@ -742,6 +829,11 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         }
 
         Log.Add(new DecisionLogEntry(DecisionLogKind.JobResult, want.RequestId, world.Tick, json, reasons.Count == 0 ? null : "rejected:" + string.Join(',', reasons)));
+        if (result.Invention is { } answered)
+        {
+            CountBelieved(world, want, answered, typeId, reasons.Count > 0);
+        }
+
         // The inventor's thought is text of the AI that the player sees: it passes the same content guard
         // as every other visible AI text (youth protection, B2466; the invention's names pass it in
         // InventionCheck). A thought the guard does not allow is not shown - nothing replaces it.
