@@ -244,10 +244,16 @@ def test_the_service_loads_only_through_the_residency() -> None:
     source = (SRC / "app.py").read_text(encoding="utf-8")
     start = source.index("ollama.load_with(")
     call = source[start : source.index("\n            )", start)]
-    assert "residency.ensure(ollama.model)" in call
+    assert "_load_language_model(residency, ollama.model)" in call
     assert "language_model_blocked()" in call
     assert "warm_up" not in call
     assert source.count("load_with(") == 1
+    start = source.index("async def _load_language_model(")
+    loader = source[start : source.index("\n\n\n", start)]
+    body = loader[loader.index('"""', loader.index('"""') + 3) :]  # after the docstring
+    assert "await residency.ensure(model)" in body
+    for other in ("warm_up", "post(", "load(", "_client"):
+        assert other not in body
 
 
 class Driver:
