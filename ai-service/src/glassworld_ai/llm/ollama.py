@@ -6,6 +6,7 @@ Only HTTP on localhost. The service detects Ollama but never starts it (ADR-0006
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -60,6 +61,7 @@ class OllamaClient:
         # A3268 c) (L12132): a call cut off while the model loads stops the loading - with a
         # loader the model is loaded in the background, never under a call's deadline
         self._loader: Callable[[], Awaitable[None]] | None = None
+        self._may_load: Callable[[], bool] = lambda: True
         self._loading: asyncio.Task[None] | None = None
         # R27 (D827 T1): the acceptance runs one world N times with other sampling - the offset
         # shifts every seed sent to the model; the logs keep the request's own seed.
@@ -74,38 +76,44 @@ class OllamaClient:
         """The context size the model is loaded with (None: Ollama's default, tools only)."""
         return self._num_ctx
 
-    def load_with(self, loader: Callable[[], Awaitable[None]]) -> None:
-        """A3268 c): how the service loads this model (through the residency); from now on a call
-        that finds the model not loaded waits for one shared load that no deadline cuts off."""
-        self._loader = loader
+    def load_with(
+        self, loader: Callable[[], Awaitable[None]], may_load: Callable[[], bool] = lambda: True
+    ) -> None:
+        """A3268 c) (GWTL #55817): how the service loads this model - only through the residency
+        (its budget, never-together models). From now on a call that finds the model not loaded
+        waits for one shared load per model that no deadline cuts off. `may_load` False (the night
+        keeps the language model unloaded for images or sound): no load is started, the call goes
+        on as before (into its deadline)."""
+        self._loader, self._may_load = loader, may_load
 
-    async def load_now(self) -> None:
-        """The shared load, awaited to its end (the warm-up at the start); a load already running
-        is joined, never started twice."""
-        await self._shared_load()
+    async def close(self) -> None:
+        """Service end (GWTL #55817 (4)): a background load still running is cancelled."""
+        loading, self._loading = self._loading, None
+        if loading is not None and not loading.done():
+            loading.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await loading
 
-    def _shared_load(self) -> asyncio.Future[None]:
-        loader = self._loader if self._loader is not None else self._warm_up_long
+    def _shared_load(self, loader: Callable[[], Awaitable[None]]) -> asyncio.Future[None]:
+        """GWTL #55817 (3): one load per model, however many calls wait for it."""
         if self._loading is None or self._loading.done():
             self._loading = asyncio.ensure_future(loader())
             self._loading.add_done_callback(_seen)
         return asyncio.shield(self._loading)
 
-    async def _warm_up_long(self) -> None:
-        await self.warm_up(timeout=300)
-
     async def _ready_within(self, timeout: float) -> float:
         """With a loader: wait at most `timeout` for the model to be loaded with this client's
         context size and return the time left for the call. A load is never cut off: the caller
         gives up (as a call that ran out of time), the load goes on for the next one."""
-        if self._loader is None:
+        loader = self._loader
+        if loader is None or not self._may_load():
             return timeout
         started = time.monotonic()
         if await self._is_loaded(min(2.0, timeout)):
             return max(0.1, timeout - (time.monotonic() - started))
         try:
             await asyncio.wait_for(
-                self._shared_load(), max(0.0, timeout - (time.monotonic() - started))
+                self._shared_load(loader), max(0.0, timeout - (time.monotonic() - started))
             )
         except TimeoutError as error:
             raise httpx.ReadTimeout("the model is still loading") from error

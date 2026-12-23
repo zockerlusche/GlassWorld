@@ -7,12 +7,15 @@ from __future__ import annotations
 
 import asyncio
 import json
+from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 
 from glassworld_ai.llm.ollama import ChatMessage, OllamaClient
+
+SRC = Path(__file__).resolve().parents[1] / "src" / "glassworld_ai"
 
 ANSWER = {"message": {"role": "assistant", "content": "{}"}}
 
@@ -162,7 +165,8 @@ def test_a_failed_load_is_tried_again_by_the_next_call() -> None:
     assert loads == [1, 1]
 
 
-def test_the_warm_up_joins_the_same_load() -> None:
+def test_many_waiting_calls_share_one_load() -> None:
+    """GWTL #55817 (3): exactly one load per model, also with several calls at once."""
     ollama = Ollama(None)
     loads: list[int] = []
 
@@ -176,7 +180,65 @@ def test_the_warm_up_joins_the_same_load() -> None:
                 ollama.loaded_ctx = 5120
 
             client.load_with(load)
-            await asyncio.gather(client.load_now(), _chat(client, 5))
+            await asyncio.gather(*(_chat(client, 5) for _ in range(4)))
 
     asyncio.run(scenario())
-    assert loads == [1]
+    assert loads == [1] and ollama.paths.count("/api/chat") == 4
+
+
+def test_while_the_night_keeps_the_model_unloaded_no_load_starts() -> None:
+    """GWTL #55817 (2): images or sound have the card - the call goes on as before (no load, no
+    look at Ollama's list), into its own deadline."""
+    ollama = Ollama(None)
+    loads: list[int] = []
+
+    async def scenario() -> None:
+        async with httpx.AsyncClient(transport=ollama.transport()) as http:
+            client = _client(ollama, http)
+
+            async def load() -> None:
+                loads.append(1)
+
+            client.load_with(load, may_load=lambda: False)
+            await _chat(client, 5)
+
+    asyncio.run(scenario())
+    assert (loads, ollama.paths) == ([], ["/api/chat"])
+
+
+def test_the_service_end_cancels_a_load_still_running() -> None:
+    """GWTL #55817 (4)."""
+    ollama = Ollama(None)
+    state: list[str] = []
+
+    async def scenario() -> None:
+        async with httpx.AsyncClient(transport=ollama.transport()) as http:
+            client = _client(ollama, http)
+
+            async def load() -> None:
+                state.append("loading")
+                try:
+                    await asyncio.sleep(30)
+                except asyncio.CancelledError:
+                    state.append("cancelled")
+                    raise
+
+            client.load_with(load)
+            with pytest.raises(httpx.TimeoutException):
+                await _chat(client, 0.05)
+            await client.close()
+
+    asyncio.run(scenario())
+    assert state == ["loading", "cancelled"]
+
+
+def test_the_service_loads_only_through_the_residency() -> None:
+    """GWTL #55817 (1): the background load is residency.ensure - its budget and never-together
+    models -, never a load of its own; and never while the planner blocks the language model."""
+    source = (SRC / "app.py").read_text(encoding="utf-8")
+    start = source.index("ollama.load_with(")
+    call = source[start : source.index("\n            )", start)]
+    assert "residency.ensure(ollama.model)" in call
+    assert "language_model_blocked()" in call
+    assert "warm_up" not in call
+    assert source.count("load_with(") == 1
