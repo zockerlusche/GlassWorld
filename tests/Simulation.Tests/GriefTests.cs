@@ -13,7 +13,8 @@ namespace GlassWorld.Simulation.Tests;
 /// A1392 PR3 (B9 R17, GWTL #51595): grief is a state of its own for each one left behind who knew the dead - as strong as the
 /// relationship was, slower than a mood; it begins by seeing the death, the body or the grave; it keeps sadness up and lowers
 /// the will to live for a while but never into the range that ends a life (no death from grief); visiting the grave eases it.
-/// The first farewell is kept as it happened.
+/// The first farewell is kept as it happened. A3251 (GWTL #56240): grief and knowing of the death come from the one check
+/// (awake, in sight); the request says a death only as far as one knows of it.
 /// </summary>
 public sealed class GriefTests : IDisposable
 {
@@ -137,6 +138,7 @@ public sealed class GriefTests : IDisposable
     {
         // A3223 PR A2 (GWTL #55133): out of the register after death, but who knew the name (or gave a nickname) keeps it.
         var (host, dead, partner, _) = Died(partners: true, far: false, name: "Mara");
+        host.Decisions.KnowsDeath = (_, _) => false; // A3251: remembered as seen there only while it does not know of the death
         // Over the years it may have learned her name or called the old one 'elder' itself (CI #881): start from nothing.
         partner.KnownNames.Remove(dead);
         partner.Nicknames.Remove(dead);
@@ -159,6 +161,7 @@ public sealed class GriefTests : IDisposable
         SaveGameStore.Save(path, StateCodec.Capture(host));
         var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(Content.Value, "decider", "settings.json")));
         var loaded = StateCodec.Restore(new SimulationHostFactory(host.Content, settings, new MockDecisionPort(), "de"), SaveGameStore.Load(path));
+        loaded.Decisions.KnowsDeath = (_, _) => false;
         Assert.Equal("female", Assert.Single(loaded.LifeEnd!.Dead).Sex);
         Check(known, Assert.Single(loaded.Decisions.Remembered(loaded.World, loaded.Inhabitants.Get(partner.Id), [])!, r => r.Id == dead).Called);
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
@@ -188,9 +191,124 @@ public sealed class GriefTests : IDisposable
         var (host, dead, partner, _) = Died(partners: true, far: false, name: "Mara");
         partner.Nicknames[dead] = new HeldNickname("top_blue", false, 0);
         host.Decisions.DeathOf = id => new SavedDeath(id, "Mara", 0, LifeEndSystem.Age);
+        host.Decisions.KnowsDeath = (_, _) => false; // A3251: still remembered as seen there
         Assert.Null(Assert.Single(host.Decisions.Remembered(host.World, partner, [])!, r => r.Id == dead).Called);
         partner.KnownNames.Add(dead);
         Assert.Equal("Mara", Assert.Single(host.Decisions.Remembered(host.World, partner, [])!, r => r.Id == dead).Called?.Name);
+    }
+
+    [Fact]
+    public void WhoSawItDieKnowsItTheRequestSaysItAndItIsNoLongerRememberedAsSeenThere()
+    {
+        // A3251 (GWTL #56240, D4791): seeing the death is the one check for grief and knowing; the partner who died stays a tie
+        // in the request ("has died") though the world ended the partnership.
+        var (host, dead, partner, _) = Died(partners: true, far: false);
+        Assert.True(host.LifeEnd!.KnowsDeath(partner.Id, dead));
+        Assert.Equal(LifeEndSystem.SawDeath, Assert.Single(host.LifeEnd.Known, k => k.Who == partner.Id).How);
+        Assert.DoesNotContain(dead, partner.Partners);
+        var tie = Assert.Single(host.Decisions.FamilyFor(partner.Id)!, t => t.Other == dead);
+        Assert.Equal(("partner", true), (tie.Relation, tie.Deceased));
+        Assert.DoesNotContain(host.Decisions.Remembered(host.World, partner, []) ?? [], r => r.Id == dead);
+        AssertGriefAndKnowingAgree(host);
+    }
+
+    [Fact]
+    public void OneFarAwayKeepsItsPartnerAliveInTheRequestUntilItSeesTheBodyAlsoAfterLoading()
+    {
+        // A3251: far away it does not know - the request names the partner as living, the remembered one stays; a new world
+        // with a death nobody knows of yet stays so when loaded (it is no save from before).
+        var (host, dead, far, body) = Died(partners: true, far: true);
+        Assert.False(host.LifeEnd!.KnowsDeath(far.Id, dead));
+        var tie = Assert.Single(host.Decisions.FamilyFor(far.Id)!, t => t.Other == dead);
+        Assert.Equal(("partner", false), (tie.Relation, tie.Deceased));
+        AssertGriefAndKnowingAgree(host);
+        var loaded = Reload(host, "far.db");
+        Assert.False(loaded.LifeEnd!.KnowsDeath(far.Id, dead));
+        Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+
+        far.Position = new Position(body.Position.X + 1, body.Position.Z);
+        far.Activity = null;
+        Live(host, far, host.World.Calendar.Settings.TicksPerHour + 1);
+        Assert.True(host.LifeEnd.KnowsDeath(far.Id, dead));
+        Assert.Equal(LifeEndSystem.SawRemains, Assert.Single(host.LifeEnd.Known, k => k.Who == far.Id).How);
+        Assert.True(Assert.Single(host.Decisions.FamilyFor(far.Id)!, t => t.Other == dead).Deceased);
+        Assert.True(host.LifeEnd.GriefOf(far.Id, dead) > 0, "it grieves once it knows");
+        AssertGriefAndKnowingAgree(host);
+        Assert.Equal(host.World.StateHash(), Reload(host, "far-known.db").World.StateHash());
+    }
+
+    [Fact]
+    public void AStrangerAtTheBodyLearnsNothingAndOneAsleepThereLearnsOnlyAfterWaking()
+    {
+        // A3251 (GWTL #56240 point 1): asleep it notices nothing - neither grief nor knowing; awake at the body it learns both.
+        var (host, dead, far, body) = Died(partners: false, far: true);
+        var stranger = host.Inhabitants.All.Single(i => i.Id == "inh-000003");
+        var sleep = host.Content.InhabitantModel.Togetherness!.SleepAction;
+        var hour = host.World.Calendar.Settings.TicksPerHour;
+        stranger.Position = new Position(body.Position.X - 1, body.Position.Z);
+        far.Position = new Position(body.Position.X + 1, body.Position.Z);
+        for (var t = 0; t < hour + 1; t++)
+        {
+            far.Activity = new Activity(sleep, null, far.Position, 10 * hour);
+            Live(host, far, 1);
+        }
+
+        Assert.False(host.LifeEnd!.KnowsDeath(far.Id, dead));
+        Assert.Contains(host.LifeEnd.Grief, g => g.Who == far.Id && g.Since is null);
+        AssertGriefAndKnowingAgree(host);
+
+        far.Activity = null;
+        Live(host, far, hour + 1);
+        Assert.True(host.LifeEnd.KnowsDeath(far.Id, dead));
+        Assert.True(host.LifeEnd.GriefOf(far.Id, dead) > 0);
+        Assert.False(host.LifeEnd.KnowsDeath(stranger.Id, dead), "only who knew the dead learns it from the body");
+        AssertGriefAndKnowingAgree(host);
+    }
+
+    [Fact]
+    public void WhoTendsTheBodyOfOneItKnewKnowsOfTheDeath()
+    {
+        var (host, dead, far, body) = Died(partners: false, far: true);
+        Do(host, far, "cover", body);
+        Assert.True(host.LifeEnd!.KnowsDeath(far.Id, dead));
+        Assert.Contains(Assert.Single(host.LifeEnd.Known, k => k.Who == far.Id).How, new[] { LifeEndSystem.HandledRemains, LifeEndSystem.SawRemains });
+        AssertGriefAndKnowingAgree(host);
+    }
+
+    [Fact]
+    public void ADeathFromASaveBeforeA3251CountsAsKnownUnlessItsGriefHadNotBegun()
+    {
+        // A3251 (D4791 point 5): old saves are not rewritten - what the request said before (has died) stays; only who had
+        // not begun to grieve had not learned of it then.
+        var (host, dead, partner, _) = Died(partners: true, far: false);
+        var (farHost, farDead, far, _) = Died(partners: true, far: true);
+        host.LifeEnd!.Restore(host.LifeEnd.Capture() with { Known = null, KnownBefore = null });
+        farHost.LifeEnd!.Restore(farHost.LifeEnd.Capture() with { Known = null, KnownBefore = null });
+        Assert.Empty(host.LifeEnd.Known);
+        Assert.True(host.LifeEnd.KnowsDeath(partner.Id, dead));
+        Assert.False(farHost.LifeEnd.KnowsDeath(far.Id, farDead));
+        AssertGriefAndKnowingAgree(host);
+        AssertGriefAndKnowingAgree(farHost);
+        var loaded = Reload(host, "old.db");
+        Assert.True(loaded.LifeEnd!.KnowsDeath(partner.Id, dead));
+        Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+    }
+
+    // A3251 (GWTL #56240 point 1): grief and knowing never part - a begun grief only with knowing, a waiting one only without.
+    private static void AssertGriefAndKnowingAgree(SimulationHost host)
+    {
+        foreach (var g in host.LifeEnd!.Grief)
+        {
+            Assert.True(host.LifeEnd.KnowsDeath(g.Who, g.For) == g.Since is not null, $"{g.Who} for {g.For}: grief since {g.Since}, knows {host.LifeEnd.KnowsDeath(g.Who, g.For)}");
+        }
+    }
+
+    private SimulationHost Reload(SimulationHost host, string file)
+    {
+        var path = Path.Combine(_directory, file);
+        SaveGameStore.Save(path, StateCodec.Capture(host));
+        var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(Content.Value, "decider", "settings.json")));
+        return StateCodec.Restore(new SimulationHostFactory(host.Content, settings, new MockDecisionPort(), "de"), SaveGameStore.Load(path));
     }
 
     // Runs on with the one left behind kept fed and rested (its needs met): only grief acts on its will.

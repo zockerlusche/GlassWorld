@@ -12,6 +12,12 @@ public sealed record SavedDeath(string Id, string? Name, long Tick, string Cause
     /// article). Saves from before have none: then the nickname is left out, never guessed.
     /// </summary>
     public string? Sex { get; init; }
+
+    /// <summary>
+    /// A3251 (GWTL #56240): its partners at the end - the partnership ends in the world at once (a new one may begin), but
+    /// what the one left behind hears keeps the partner until it knows of the death. Saves from before have none.
+    /// </summary>
+    public IReadOnlyList<string>? Partners { get; init; }
 }
 
 /// <summary>A1392 PR1: the life end system's saved state - since when each one has been fading without a break, and the dead.</summary>
@@ -25,7 +31,22 @@ public sealed record LifeEndState(IReadOnlyDictionary<string, long> FadingSince,
 
     /// <summary>A1392 PR3: the first farewell as it happened (the raw sequence; a culture entry only in A3103); null before.</summary>
     public IReadOnlyList<SavedFarewellStep>? FirstFarewell { get; init; }
+
+    /// <summary>
+    /// A3251 (GWTL #56240): who knows of which death, when and how. Null only in saves from before A3251 - there every death
+    /// counts as known (the request said so before), see <see cref="KnownBefore"/>; with deaths it is saved, empty or not.
+    /// </summary>
+    public IReadOnlyList<SavedKnownDeath>? Known { get; init; }
+
+    /// <summary>A3251: the deaths before this tick count as known to all who knew the dead (loaded from a save before A3251); null otherwise.</summary>
+    public long? KnownBefore { get; init; }
 }
+
+/// <summary>
+/// A3251 (GWTL #56240, D4791): one knows that another died - since when and how (one of LifeEndSystem's ways: saw it die, saw
+/// the body or grave, handled the remains). The way stays in the core; the AI only hears that someone died (youth protection).
+/// </summary>
+public sealed record SavedKnownDeath(string Who, string For, long Tick, string How);
 
 /// <summary>
 /// A1392 PR3 (R17): one left behind grieving for one who died - strength, and since when (null: it has not learned of the death yet).
@@ -104,6 +125,15 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
     /// <summary>A1392 PR2: detail of a cancelled bury - no pit near the body.</summary>
     public const string NoPit = "no_pit";
 
+    /// <summary>A3251: a way to learn of a death - it saw the one die.</summary>
+    public const string SawDeath = "saw_death";
+
+    /// <summary>A3251: a way to learn of a death - it saw the body or the grave of one it knew.</summary>
+    public const string SawRemains = "saw_remains";
+
+    /// <summary>A3251: a way to learn of a death - it did a remains action at the body or grave of one it knew.</summary>
+    public const string HandledRemains = "handled_remains";
+
     private readonly LifeDeath _data;
     private readonly InhabitantsSystem _inhabitants;
     private readonly AgingSystem? _aging;
@@ -121,6 +151,11 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
         static (x, y) => string.CompareOrdinal(x.Who, y.Who) is var who and not 0 ? who : string.CompareOrdinal(x.For, y.For)));
     private readonly List<SavedFarewellStep> _farewell = [];
 
+    // A3251: who knows of which death, by (who, for whom); the deaths before _knownBefore count as known (old saves).
+    private readonly SortedDictionary<(string Who, string For), SavedKnownDeath> _known = new(Comparer<(string Who, string For)>.Create(
+        static (x, y) => string.CompareOrdinal(x.Who, y.Who) is var who and not 0 ? who : string.CompareOrdinal(x.For, y.For)));
+    private long? _knownBefore;
+
     /// <summary>Creates the system from the death data.</summary>
     public LifeEndSystem(LifeDeath data, InhabitantsSystem inhabitants, AgingSystem? aging, long ticksPerHour, long ticksPerDay)
     {
@@ -136,7 +171,8 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
     public string Name => "life_end";
 
     /// <inheritdoc/>
-    public bool HasState => _fadingSince.Count > 0 || _dead.Count > 0 || _remains.Count > 0 || _grief.Count > 0 || _farewell.Count > 0;
+    public bool HasState => _fadingSince.Count > 0 || _dead.Count > 0 || _remains.Count > 0 || _grief.Count > 0 || _farewell.Count > 0
+        || _known.Count > 0 || _knownBefore is not null;
 
     /// <summary>Called when someone died, after the event and before the inhabitant leaves the world (the host drops its questions, partners ...).</summary>
     public Action<World, Inhabitant>? Leaving { get; set; }
@@ -199,6 +235,47 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
     /// <summary>A3223 PR A2: the record of a dead inhabitant, or null.</summary>
     public SavedDeath? DeathOf(string id) => _dead.Find(d => d.Id == id);
 
+    /// <summary>A3251: who knows of which death.</summary>
+    public IReadOnlyCollection<SavedKnownDeath> Known => _known.Values;
+
+    /// <summary>
+    /// A3251 (GWTL #56240, D4791): whether one knows that another died - only what it saw or did itself (being told comes with
+    /// R6). The world's own rules ask <see cref="IsDead"/> instead; this is for what the AI hears. A death from a save before
+    /// A3251 counts as known, unless its grief there had not begun yet (then it had not learned of it).
+    /// </summary>
+    public bool KnowsDeath(string who, string dead) =>
+        _known.ContainsKey((who, dead))
+        || (_knownBefore is { } before && DeathOf(dead) is { } d && d.Tick < before
+            && !(_grief.TryGetValue((who, dead), out var g) && g.Since is null));
+
+    /// <summary>A3251: the dead whose partner one was when they died (in order of death).</summary>
+    public IEnumerable<string> PartnersLost(string who) => _dead.Where(d => d.Partners?.Contains(who, StringComparer.Ordinal) == true).Select(d => d.Id);
+
+    /// <summary>
+    /// A3251 (GWTL #56240): one notices something at a place - awake and within its sight. The ONE check for grief and for
+    /// knowing of a death, so the two never part: who slept learns it (and begins to grieve) when it sees the remains later.
+    /// </summary>
+    private bool Notices(Inhabitant who, Position at) =>
+        !_inhabitants.IsAsleep(who) && Distance(who.Position, at) <= _inhabitants.SightRadiusMAt(who.Position);
+
+    // A3251: who knew the dead may learn of the death and grieve - the same ones as before for the grief (a relationship).
+    private static bool Knew(Inhabitant who, string dead) => who.Relationships.Knows(dead);
+
+    // A3251: one learns of a death - remembered with the way, and a grief that waited for it begins now.
+    private void Learn(World world, string who, string dead, string how)
+    {
+        if (!_known.TryAdd((who, dead), new SavedKnownDeath(who, dead, world.Tick, how)))
+        {
+            return;
+        }
+
+        if (_grief.TryGetValue((who, dead), out var g) && g.Since is null)
+        {
+            _grief[(who, dead)] = g with { Since = world.Tick };
+            _inhabitants.Report(new WorldEvent(GriefBegan, world.Tick, who, null, null) { Detail = dead });
+        }
+    }
+
     /// <summary>Since when an inhabitant has been fading without a break, or null.</summary>
     public long? FadingSince(string id) => _fadingSince.TryGetValue(id, out var since) ? since : null;
 
@@ -243,6 +320,7 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
         }
 
         FadeBodies(world);
+        NoticeRemains(world);
         Grieve(world);
     }
 
@@ -296,6 +374,15 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
             {
                 hasher.Write("sex").Write(sex); // A3223 PR A2: only when known - saves from before hash as they did
             }
+
+            if (d.Partners is { Count: > 0 } partners)
+            {
+                hasher.Write("partners").Write(partners.Count); // A3251: only with partners - saves from before hash as they did
+                foreach (var partner in partners)
+                {
+                    hasher.Write(partner);
+                }
+            }
         }
 
         hasher.Write(_grief.Count);
@@ -315,10 +402,22 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
         {
             hasher.Write(r.Thing).Write(r.Who).Write(r.Name ?? string.Empty).Write(r.FadesAt ?? -1).Write(r.Covered).Write(r.Stones);
         }
+
+        if (_known.Count > 0 || _knownBefore is not null)
+        {
+            // A3251: only once someone knows of a death - a world without hashes as before.
+            hasher.Write("known").Write(_known.Count);
+            foreach (var k in _known.Values)
+            {
+                hasher.Write(k.Who).Write(k.For).Write(k.Tick).Write(k.How);
+            }
+
+            hasher.Write(_knownBefore ?? -1);
+        }
     }
 
     /// <summary>The state to save.</summary>
-    public LifeEndState Capture() => new(new SortedDictionary<string, long>(_fadingSince, StringComparer.Ordinal), [.. _dead]) { Remains = _remains.Count > 0 ? [.. _remains.Values] : null, Grief = _grief.Count > 0 ? [.. _grief.Values] : null, FirstFarewell = _farewell.Count > 0 ? [.. _farewell] : null };
+    public LifeEndState Capture() => new(new SortedDictionary<string, long>(_fadingSince, StringComparer.Ordinal), [.. _dead]) { Remains = _remains.Count > 0 ? [.. _remains.Values] : null, Grief = _grief.Count > 0 ? [.. _grief.Values] : null, FirstFarewell = _farewell.Count > 0 ? [.. _farewell] : null, Known = _known.Count > 0 || _dead.Count > 0 ? [.. _known.Values] : null, KnownBefore = _knownBefore };
 
     /// <summary>Restores a saved state (null: none).</summary>
     public void Restore(LifeEndState? state)
@@ -328,6 +427,15 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
         _remains.Clear();
         _grief.Clear();
         _farewell.Clear();
+        _known.Clear();
+        foreach (var k in state?.Known ?? [])
+        {
+            _known[(k.Who, k.For)] = k;
+        }
+
+        // A3251: a save from before (deaths, no list of who knows) - every death in it counts as known, as the request said.
+        _knownBefore = state?.KnownBefore
+            ?? (state is { Known: null, Dead.Count: > 0 } ? state.Dead.Max(d => d.Tick) + 1 : null);
         foreach (var g in state?.Grief ?? [])
         {
             _grief[(g.Who, g.For)] = g;
@@ -354,8 +462,12 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
             Detail = cause,
             Causes = new EventCauses([], cause == Age ? "age_fading_days" : "fading_days", FromEvent: $"fading:{who.Id}@{since}"),
         });
-        _dead.Add(new SavedDeath(who.Id, who.Name, world.Tick, cause) { Sex = who.Sex });
+        _dead.Add(new SavedDeath(who.Id, who.Name, world.Tick, cause) { Sex = who.Sex, Partners = who.Partners.Count > 0 ? [.. who.Partners] : null });
         Bereave(world, who);
+        foreach (var key in _known.Keys.Where(k => k.Who == who.Id).ToList())
+        {
+            _known.Remove(key); // what the dead one knew ends with it, like its grief
+        }
         _fadingSince.Remove(who.Id);
         if (_data.BodyType is { } body && LayDown?.Invoke(body, who.Position) is { } laid)
         {
@@ -380,6 +492,12 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
         if (!_remains.TryGetValue(thing.Id, out var r))
         {
             return;
+        }
+
+        // A3251: who tends the remains of one it knew knows of the death (and its grief begins, if it waited).
+        if (_inhabitants.TryGet(inhabitantId, out var actor) && Knew(actor, r.Who))
+        {
+            Learn(world, inhabitantId, r.Who, HandledRemains);
         }
 
         // The first farewell: the steps around the first one who died, as they happened (A3103 makes a culture entry of it).
@@ -434,39 +552,55 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
 
     // A1392 PR3: everyone who knew the one who died will grieve - those who see it happen at once, the others when they see
     // the body or the grave. The strength comes from the family relation and the affection, as they were at the death.
+    // A3251 (GWTL #56240): seeing it happen is the one check Notices (awake, in sight) - for the grief and for knowing.
     private void Bereave(World world, Inhabitant dead)
     {
-        if (_data.Grief is not { } grief)
-        {
-            return;
-        }
-
-        var sight = _inhabitants.SightRadiusMAt(dead.Position);
         foreach (var other in _inhabitants.All)
         {
-            if (other.Id == dead.Id || !other.Relationships.All.Any(r => r.Other == dead.Id))
+            if (other.Id == dead.Id || !Knew(other, dead.Id))
             {
                 continue;
             }
 
-            var affection = other.Relationships.Get(dead.Id, default).Affection;
-            var relation = RelationOf?.Invoke(other.Id, dead.Id) ?? (other.Partners.Contains(dead.Id) ? "partner" : null);
-            var strength = Math.Clamp(Math.Max(relation is not null && grief.ByRelation.TryGetValue(relation, out var r) ? r : 0, affection * grief.ByAffection), 0, 1);
-            if (strength < grief.EndsBelow)
+            if (_data.Grief is { } grief)
             {
-                continue;
+                var affection = other.Relationships.Get(dead.Id, default).Affection;
+                var relation = RelationOf?.Invoke(other.Id, dead.Id) ?? (other.Partners.Contains(dead.Id) ? "partner" : null);
+                var strength = Math.Clamp(Math.Max(relation is not null && grief.ByRelation.TryGetValue(relation, out var r) ? r : 0, affection * grief.ByAffection), 0, 1);
+                if (strength >= grief.EndsBelow)
+                {
+                    _grief[(other.Id, dead.Id)] = new SavedGrief(other.Id, dead.Id, strength, null); // begins when it learns
+                }
             }
 
-            var sees = Distance(other.Position, dead.Position) <= sight;
-            _grief[(other.Id, dead.Id)] = new SavedGrief(other.Id, dead.Id, strength, sees ? world.Tick : null);
-            if (sees)
+            if (Notices(other, dead.Position))
             {
-                _inhabitants.Report(new WorldEvent(GriefBegan, world.Tick, other.Id, null, null) { Detail = dead.Id });
+                Learn(world, other.Id, dead.Id, SawDeath);
             }
         }
     }
 
-    // A1392 PR3: grief learned by seeing the body or grave, eased by the day; it keeps the data's mood up and lowers the will
+    // A3251: who knew the dead and sees its body or grave learns of the death - once an hour, the one check Notices.
+    private void NoticeRemains(World world)
+    {
+        foreach (var r in _remains.Values.ToList())
+        {
+            if (Find(r.Thing) is not { } thing)
+            {
+                continue;
+            }
+
+            foreach (var who in _inhabitants.All)
+            {
+                if (!_known.ContainsKey((who.Id, r.Who)) && Knew(who, r.Who) && Notices(who, thing.Position))
+                {
+                    Learn(world, who.Id, r.Who, SawRemains);
+                }
+            }
+        }
+    }
+
+    // A1392 PR3: grief - begun when one learns of the death (A3251: Learn), eased by the day; it keeps the data's mood up and lowers the will
     // to live, never into the range that ends a life and never on the age way (no death from grief, B2472).
     private void Grieve(World world)
     {
@@ -485,14 +619,7 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
 
             if (g.Since is null)
             {
-                var sight = _inhabitants.SightRadiusMAt(who.Position);
-                if (_remains.Values.Any(r => r.Who == g.For && Find(r.Thing) is { } thing && Distance(who.Position, thing.Position) <= sight))
-                {
-                    _grief[(g.Who, g.For)] = g with { Since = world.Tick };
-                    _inhabitants.Report(new WorldEvent(GriefBegan, world.Tick, g.Who, null, null) { Detail = g.For });
-                }
-
-                continue;
+                continue; // A3251: it begins when it learns of the death (Learn), never on its own
             }
 
             var strength = g.Strength - (grief.DecayPerDay / 24.0);
