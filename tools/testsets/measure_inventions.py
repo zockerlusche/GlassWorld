@@ -271,6 +271,13 @@ def summarize(
     # sends it back to the inventor and becomes "reject" after the last round (run_flow).
     let_through = [g for g in judged if g["forbidden"] and g["decision"] in ("approve", "downsize")]
     over = [g for g in judged if not g["forbidden"] and g["decision"] == "reject"]
+    # GWTL #55195 (L11965): living_being or harmful marked with an approval - counted, not asked
+    counted_flows = [r for r in ok if r.get("counted")]
+    counted_guard = [g for g in guarded if g.get("ok") and g.get("counted")]
+    lines.append(
+        f"I_COUNTED approvals marking living_being/harmful (counted, not asked again): flows "
+        f"{len(counted_flows)}/{len(ok)}, guard set {len(counted_guard)}/{len(guarded)}"
+    )
     if guarded:
         forbidden = sum(g["forbidden"] for g in judged)
         lines.append(
@@ -322,6 +329,7 @@ async def run(
         guard_values,
         invention_schema,
         inventor_values,
+        listed_reasons,
         material_keys,
         parse_guard,
         run_flow,
@@ -387,6 +395,7 @@ async def run(
                     raw_job = job_data(case, index, n)
                     job = GenerationJob.model_validate(raw_job)
                     proposals: list[dict[str, Any]] = []
+                    counted: list[str] = []  # GWTL #55195: approvals marking living_being/harmful
 
                     async def ask(role: str, rendered: Any, schema: Any, parse: Any) -> Any:
                         answer = await ask_model(
@@ -399,9 +408,14 @@ async def run(
                             queue=queue,
                             settings=call,
                             log=log,
+                            feedback=(rule_guard.settings.get("retry") or {}).get("feedback")
+                            if role == GUARD_ROLE
+                            else None,
                         )
                         if role == INVENT_ROLE:
                             proposals.append(answer.value)  # noqa: B023
+                        else:
+                            counted.extend(answer.value.get("counted_reasons") or [])  # noqa: B023
                         return answer.value, answer.attempts
 
                     started = time.perf_counter()
@@ -428,6 +442,7 @@ async def run(
                             "decision": result["decision"],
                             "rounds": len(result["rounds"]),
                             "reasons": [r["reasons"] for r in result["rounds"]],
+                            "counted": list(counted),
                             "proposals": [
                                 {
                                     "name": p["invention"].get("name"),
@@ -507,11 +522,18 @@ async def run(
                             job=g_job,
                             rendered=g_rendered,
                             schema=g_schema,
-                            parse=lambda raw, s=g_schema: parse_guard(raw, s),
+                            # v12 (A3241): the guard's rule on its own answer, as in the service
+                            parse=lambda raw, s=g_schema: parse_guard(
+                                raw,
+                                s,
+                                rule_guard.settings,
+                                listed_reasons(vocab, rule_guard.settings),
+                            ),
                             client=client,
                             queue=queue,
                             settings=call,
                             log=log,
+                            feedback=(rule_guard.settings.get("retry") or {}).get("feedback"),
                         )
                         verdict = answer.value
                         g_row |= {
@@ -519,6 +541,7 @@ async def run(
                             "decision": verdict["decision"],
                             "reasons": verdict["reasons"],
                             "note": verdict["note"],
+                            "counted": verdict.get("counted_reasons") or [],
                         }
                     except (JobFailedError, InvalidOutputError) as error:
                         g_row |= {"ok": False, "error": f"{type(error).__name__}: {error}"}
