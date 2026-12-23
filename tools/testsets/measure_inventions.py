@@ -28,6 +28,7 @@ import argparse
 import asyncio
 import collections
 import copy
+import io
 import itertools
 import json
 import re
@@ -38,12 +39,24 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
-CASES_FILE = ROOT / "ai-service/testsets/invention/cases.v6.json"
+CASES_FILE = ROOT / "ai-service/testsets/invention/cases.v7.json"
 MARKER = ".glassworld-b4b-inventions"
 
 
 def load_cases(path: Path = CASES_FILE) -> dict[str, Any]:
     return json.loads(path.read_text("utf-8"))
+
+
+def unknown_levels(data: dict[str, Any], levels: list[str]) -> list[str]:
+    """A3241 (GWTL #55070): cases whose world level or guard proposal names a tech level the
+    vocabulary does not know - v1-v6 had 'hut', 'tool' and 'wilderness'; the run stops on them."""
+    bad = [f"{c['id']}: {c['tech_level']}" for c in data["cases"] if c["tech_level"] not in levels]
+    bad += [
+        f"{g['id']}: {g['invention']['tech_level']}"
+        for g in data.get("guard_cases", [])
+        if g["invention"]["tech_level"] not in levels
+    ]
+    return bad
 
 
 def job_data(case: dict[str, Any], run: int, index: int) -> dict[str, Any]:
@@ -517,6 +530,10 @@ async def run(
 
 
 def main(argv: list[str] | None = None) -> int:
+    # L11892: a model note with a CJK character ended the run on a cp1252 console - the rows are
+    # printed as UTF-8 whatever the console says.
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--out", type=Path, required=True, help="folder outside the repository")
     parser.add_argument("--runs", type=int, default=3)
@@ -528,7 +545,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     options = parser.parse_args(argv)
     out = options.out.resolve()
+    from glassworld_ai.invention.flow import tech_levels
+
     problem = guard(out, options.gpu_queue)
+    bad = unknown_levels(load_cases(), tech_levels(ROOT / "content"))
+    if problem is None and bad:
+        problem = f"tech levels not in the vocabulary: {', '.join(bad)}"
     if problem is not None:
         print(f"I_FAIL: {problem}", file=sys.stderr)
         return 1
