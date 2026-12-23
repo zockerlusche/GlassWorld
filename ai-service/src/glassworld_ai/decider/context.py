@@ -18,6 +18,7 @@ from glassworld_ai.words import ContextError as ContextError
 from glassworld_ai.words import bands as _bands
 from glassworld_ai.words import (
     given_names,
+    in_sentence,
     inhabitant_text,
     knowledge_line,
     knows_people,
@@ -98,7 +99,12 @@ def _build_values(
         v8: for an invention the name this inhabitant knows for it."""
         if template.version < 4 or texts is None:
             return None
-        return labels.get(type_id) or texts.thing(locale, type_id) or unknown
+        if label := labels.get(type_id):
+            return label  # the inhabitants' own name stays as they gave it
+        name = texts.thing(locale, type_id)
+        if name is not None and settings.get("thing_case") == "in_sentence":
+            return in_sentence(name, locale)  # A3235 (v31/v32)
+        return name or unknown
 
     max_moods = int(settings.get("max_moods", 5))
 
