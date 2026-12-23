@@ -89,7 +89,7 @@ public sealed class GriefTests : IDisposable
 
         far.Position = new Position(body.Position.X + 1, body.Position.Z);
         stranger.Position = new Position(body.Position.X - 1, body.Position.Z);
-        Live(host, far, host.World.Calendar.Settings.TicksPerHour + 1);
+        Awake(host, far, host.World.Calendar.Settings.TicksPerHour + 1);
         Assert.True(host.LifeEnd.GriefOf(far.Id, dead) > 0, "seeing the body brings the grief");
         Assert.DoesNotContain(host.LifeEnd.Grief, g => g.Who == stranger.Id);
     }
@@ -227,8 +227,7 @@ public sealed class GriefTests : IDisposable
         Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
 
         far.Position = new Position(body.Position.X + 1, body.Position.Z);
-        far.Activity = null;
-        Live(host, far, host.World.Calendar.Settings.TicksPerHour + 1);
+        Awake(host, far, host.World.Calendar.Settings.TicksPerHour + 1);
         Assert.True(host.LifeEnd.KnowsDeath(far.Id, dead));
         Assert.Equal(LifeEndSystem.SawRemains, Assert.Single(host.LifeEnd.Known, k => k.Who == far.Id).How);
         Assert.True(Assert.Single(host.Decisions.FamilyFor(far.Id)!, t => t.Other == dead).Deceased);
@@ -257,11 +256,28 @@ public sealed class GriefTests : IDisposable
         Assert.Contains(host.LifeEnd.Grief, g => g.Who == far.Id && g.Since is null);
         AssertGriefAndKnowingAgree(host);
 
-        far.Activity = null;
-        Live(host, far, hour + 1);
+        Awake(host, far, hour + 1);
         Assert.True(host.LifeEnd.KnowsDeath(far.Id, dead));
         Assert.True(host.LifeEnd.GriefOf(far.Id, dead) > 0);
         Assert.False(host.LifeEnd.KnowsDeath(stranger.Id, dead), "only who knew the dead learns it from the body");
+        AssertGriefAndKnowingAgree(host);
+    }
+
+    [Fact]
+    public void APartnerAsleepBesideItLearnsOfTheDeathAndBeginsToGrieveOnlyWhenItWakes()
+    {
+        // A3251 (GWTL #56240 point 1): on the age way a life ends asleep (A3159) - the partner asleep beside it notices
+        // nothing; awake, the body in sight, it learns of the death and its grief begins in the same hour.
+        var (host, dead, partner, _) = Died(partners: true, far: false, asleep: true);
+        Assert.False(host.LifeEnd!.KnowsDeath(partner.Id, dead));
+        Assert.Equal(0, host.LifeEnd.GriefOf(partner.Id, dead));
+        Assert.False(Assert.Single(host.Decisions.FamilyFor(partner.Id)!, t => t.Other == dead).Deceased);
+        AssertGriefAndKnowingAgree(host);
+
+        Awake(host, partner, host.World.Calendar.Settings.TicksPerHour + 1);
+        Assert.True(host.LifeEnd.KnowsDeath(partner.Id, dead));
+        Assert.Equal(LifeEndSystem.SawRemains, Assert.Single(host.LifeEnd.Known, k => k.Who == partner.Id).How);
+        Assert.True(host.LifeEnd.GriefOf(partner.Id, dead) > 0);
         AssertGriefAndKnowingAgree(host);
     }
 
@@ -357,6 +373,16 @@ public sealed class GriefTests : IDisposable
         return StateCodec.Restore(new SimulationHostFactory(host.Content, settings, new MockDecisionPort(), "de"), SaveGameStore.Load(path));
     }
 
+    // A3251: runs on with one kept awake (a running activity, so bedtime does not lay it down) - it notices what is in sight.
+    private static void Awake(SimulationHost host, Inhabitant who, long ticks)
+    {
+        for (var t = 0; t < ticks; t++)
+        {
+            who.Activity = new Activity("idle", null, who.Position, 10);
+            Live(host, who, 1);
+        }
+    }
+
     // Runs on with the one left behind kept fed and rested (its needs met): only grief acts on its will.
     private static void Live(SimulationHost host, Inhabitant who, long ticks)
     {
@@ -381,7 +407,9 @@ public sealed class GriefTests : IDisposable
 
     // Three adults: the first, old, fades until it dies of age (F5767 = B: the shipped data end no life by neglect); the second
     // knew it (as partner, or as a friend far away); the third is a stranger.
-    private static (SimulationHost Host, string DeadId, Inhabitant Left, WorldObject Body) Died(bool partners, bool far, string? name = null)
+    // A3251: the others are kept awake while it dies (a running activity; else bedtime would lay them down and they would
+    // learn of the death only when they wake) - or, with asleep, kept asleep.
+    private static (SimulationHost Host, string DeadId, Inhabitant Left, WorldObject Body) Died(bool partners, bool far, string? name = null, bool asleep = false)
     {
         var host = SimulationHost.CreateEmpty(Content.Value, 5, new SilentPort(), "de");
         var model = host.Content.InhabitantModel;
@@ -416,6 +444,9 @@ public sealed class GriefTests : IDisposable
             foreach (var other in host.Inhabitants.All.Where(i => i.Id != a.Id))
             {
                 other.WillToLive = 1.0;
+                other.Activity = asleep
+                    ? new Activity(host.Content.InhabitantModel.Togetherness!.SleepAction, null, other.Position, 10)
+                    : new Activity("idle", null, other.Position, 10);
                 foreach (var need in other.Needs.Keys.ToList())
                 {
                     other.Needs[need] = 1.0;
