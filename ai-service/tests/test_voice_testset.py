@@ -157,6 +157,7 @@ def test_the_name_set_counts_the_own_name_said_and_given_away(tmp_path: Path) ->
     assert every["named_answers"] == len(testset.cases)
     assert every["own_name_said"] == 2 and every["own_name_given"] == 1
     assert (results[0].reply, results[0].player_name) == ("Ich bin Mira.", "Sonne")
+    assert results[0].rationale == "test"
     write_voice_report(
         tmp_path,
         summarize_voices(results),

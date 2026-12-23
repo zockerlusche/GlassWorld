@@ -138,6 +138,7 @@ class VoiceResult:
     player_name: str | None = None
     own_name_said: bool | None = None
     own_name_given: bool = False
+    rationale: str = ""  # v17 notes a sentence left out for an unknown word here (cause of silence)
 
 
 @dataclass(frozen=True)
@@ -416,6 +417,7 @@ async def run_voices(
                     player_name=given,
                     own_name_said=own_name_in(reply, own) if own else None,
                     own_name_given=bool(own and given and fold_name(given) == fold_name(own)),
+                    rationale=answer.rationale[-280:],
                 )
             )
     return results
