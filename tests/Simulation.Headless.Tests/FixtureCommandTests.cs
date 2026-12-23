@@ -14,7 +14,8 @@ public sealed class FixtureCommandTests : IDisposable
     // The fixture's state hash: a change of the core that changes the fixture shows here (then GW3's smoke numbers too).
     // A3223 PR A2: the fixture's death now hashes its sex (SavedDeath.Sex); the world is the same - without the two hash
     // lines the fixture gives the old 3e478d97cd1a0859... exactly (counter-check L11973, GWTL #55268).
-    private const string Golden = "11fcf851da0cb593251ada1c9b7b87b86f2699fdbe27d3ca8f33d37e1fd79254";
+    // A3220 PR 1: a baby takes no knowledge from words (learns_from_words) - new hash (L12110).
+    private const string Golden = "c1d46a531105a0f3f0bac1e1202ca93355da66c5119ff589933788e2d4874417";
 
     private static readonly string Content = ContentFolder.Find();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "gw-fixture-" + Guid.NewGuid().ToString("N"));

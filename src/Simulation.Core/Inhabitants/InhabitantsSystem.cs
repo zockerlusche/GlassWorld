@@ -3697,7 +3697,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         knowledge.Meeting?.Options.Where(o => string.Equals(o.Action, action, StringComparison.Ordinal)).ToList() is { Count: > 0 } of ? of : null;
 
     /// <summary>
-    /// <see cref="HasPurpose(KnowledgeSettings, Inhabitant, Inhabitant, string)"/> for whoever asks about one
+    /// <see cref="HasPurpose(KnowledgeSettings, Inhabitant, Inhabitant, string, bool)"/> for whoever asks about one
     /// action towards several others (the options of a request): the action's meeting option is looked up
     /// once by the caller (<see cref="MeetingOptionsOf"/>), and the belief a passing action would carry is
     /// handed back, so it need not be looked for a second time.
