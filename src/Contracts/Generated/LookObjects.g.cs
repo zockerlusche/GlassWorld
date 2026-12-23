@@ -385,6 +385,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("glow")]
         public ObjectGlow? Glow { get; set; } = default!;
 
+        /// <summary>
+        /// A1544 (GWTL #56304): for a small plant of the grass view, up to which camera distance in metres it gets the ink outline (a level of the grass view draws it when the level begins nearer); 0 = never; absent = at every distance.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("outline_until_m")]
+        public double? OutlineUntilM { get; set; } = default!;
+
     }
 
     /// <summary>

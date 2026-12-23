@@ -44,6 +44,12 @@ public sealed record ObjectLook(
 
     /// <summary>Half width of the footprint across local x at size factor 1.</summary>
     public double HalfWidthM => FootprintWidthM ?? FootprintM;
+
+    /// <summary>A1544 (GWTL #56304): up to which camera distance a grass-view plant gets the ink outline (0 = never, null = always).</summary>
+    public double? OutlineUntilM { get; init; }
+
+    /// <summary>Whether a grass-view level that begins <paramref name="beginM"/> metres from the camera draws this look's outline.</summary>
+    public bool OutlinedFrom(double beginM) => OutlineUntilM is not { } until || beginM < until;
 }
 
 /// <summary>How lying objects meet the ground (<c>content/look/objects.json</c>, D576).</summary>
@@ -191,7 +197,10 @@ public sealed class ObjectLooks
                 visual.Niche is { } niche ? RockNicheShape.From(niche) : null,
                 visual.Niche?.WallProbeM ?? 0,
                 visual.Niche?.WallMinRiseM ?? 0,
-                visual.Reach?.ToString().ToLowerInvariant());
+                visual.Reach?.ToString().ToLowerInvariant())
+            {
+                OutlineUntilM = visual.OutlineUntilM,
+            };
             visuals.Add(look);
             foreach (var type in visual.Types)
             {

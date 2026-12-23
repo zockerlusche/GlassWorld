@@ -437,6 +437,12 @@ class ObjectVisual(BaseModel):
     )
     niche: ObjectNiche | None = None
     glow: ObjectGlow | None = None
+    outline_until_m: float | None = Field(
+        None,
+        description='A1544 (GWTL #56304): for a small plant of the grass view, up to which camera distance in metres it gets the ink outline (a level of the grass view draws it when the level begins nearer); 0 = never; absent = at every distance.',
+        ge=0.0,
+        le=1000.0,
+    )
 
 
 class ObjectDecor(BaseModel):

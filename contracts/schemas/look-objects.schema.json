@@ -321,6 +321,12 @@
         },
         "glow": {
           "$ref": "#/$defs/ObjectGlow"
+        },
+        "outline_until_m": {
+          "description": "A1544 (GWTL #56304): for a small plant of the grass view, up to which camera distance in metres it gets the ink outline (a level of the grass view draws it when the level begins nearer); 0 = never; absent = at every distance.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000
         }
       }
     },

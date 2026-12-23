@@ -22,6 +22,9 @@ public partial class GrassView : Node3D
     /// <summary>MultiMeshes built (looks × chunks × levels with plants).</summary>
     public int Layers { get; private set; }
 
+    // A1544 (GWTL #56304): the grass view's own materials per look and outline choice (the objects view keeps its own).
+    private readonly Dictionary<(string VisualId, bool Outline), Material> _materials = [];
+
     /// <summary>Builds the view from the plants; meshes, materials and ground fit come from the objects view.</summary>
     public static GrassView Create(ObjectsView objects, IReadOnlyList<WorldObject> plants, Func<double, double, double> ground, NatureGrass data, QualityLevel level)
     {
@@ -49,20 +52,42 @@ public partial class GrassView : Node3D
 
         var ranges = GrassPlan.Ranges(data, level);
         var margin = (float)ranges.MarginM;
+        var byVisual = looks.Visuals.ToDictionary(v => v.VisualId, StringComparer.Ordinal);
         foreach (var chunk in GrassPlan.Chunks(layout, data, level))
         {
             var (mesh, material) = objects.LayerOf(chunk.VisualId)!.Value;
+            var look = byVisual[chunk.VisualId];
             view.Plants += chunk.Near.Count;
 
             // Near level: from the camera to the near end; far level: from there to the grass distance.
-            view.Add(chunk, "near", chunk.Near, mesh, material, 0, (float)ranges.NearEndM, margin);
+            view.Add(chunk, "near", chunk.Near, mesh, view.MaterialFor(look, material, 0), 0, (float)ranges.NearEndM, margin);
             if (ranges.HasFar)
             {
-                view.Add(chunk, "far", chunk.Far, mesh, material, (float)ranges.NearEndM, (float)ranges.FarEndM, margin);
+                view.Add(chunk, "far", chunk.Far, mesh, view.MaterialFor(look, material, ranges.NearEndM), (float)ranges.NearEndM, (float)ranges.FarEndM, margin);
             }
         }
 
         return view;
+    }
+
+    // The material of a look on a level beginning beginM from the camera: the objects view's own, or a copy without the ink
+    // outline pass when the look draws no outline there (each plant would otherwise be drawn twice).
+    private Material MaterialFor(ObjectLook look, Material material, double beginM)
+    {
+        var outline = look.OutlinedFrom(beginM);
+        if (outline || material.NextPass is null)
+        {
+            return material;
+        }
+
+        if (!_materials.TryGetValue((look.VisualId, outline), out var made))
+        {
+            made = (Material)material.Duplicate();
+            made.NextPass = null;
+            _materials[(look.VisualId, outline)] = made;
+        }
+
+        return made;
     }
 
     private void Add(GrassChunk chunk, string level, IReadOnlyList<ObjectPlacement> plants, Mesh mesh, Material material, float begin, float end, float margin)
