@@ -806,6 +806,7 @@ class OllamaConversation:
             latency_ms += spent
             if judged != "refused":
                 if judged == "failed":
+                    self._log_unjudged(request, data, turn)  # GWTL #55638: the deadline
                     data = without_sentence(data)  # A3137: unchecked = not shown (#52263)
                 break
             if turn == self._retries or again is None:
@@ -849,6 +850,26 @@ class OllamaConversation:
                 outcome="refused",
                 raw_output=str(data["reply"]),
                 detail="told:" + ",".join(f"{c.prop}@{c.thing}" for c in told),
+            )
+        )
+
+    def _log_unjudged(self, request: ConversationRequest, data: dict[str, Any], turn: int) -> None:
+        """A sentence the AI text check had no verdict for in time - not shown (GWTL #55638:
+        whether a new try still fits the deadline)."""
+        self._log.write(
+            CallRecord(
+                role=f"{ROLE}.unjudged",
+                request_id=plain_id(request.request_id),
+                tick=request.tick,
+                prompt_version=f"{ROLE_PROMPT}.v{self._template.version}",
+                model=self._client.model,
+                seed=request.seed,
+                temperature=0.0,
+                attempt=turn + 1,
+                latency_ms=0,
+                outcome="failed",
+                raw_output=str(data.get("reply") or ""),
+                detail="no verdict in time",
             )
         )
 

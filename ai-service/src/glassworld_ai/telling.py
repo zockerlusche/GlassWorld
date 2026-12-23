@@ -43,6 +43,7 @@ from dataclasses import field as dataclass_field
 from pathlib import Path
 from typing import Any, cast
 
+from glassworld_ai.grounding import fold
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.words import plain_id
 from glassworld_contracts.models.conversation_request_schema import (
@@ -307,6 +308,34 @@ class Claim:
         return not self.asked and not self.unchecked and not self.unbound and not self.cut
 
 
+# GWTL #55637 b): a word in quotation marks is mentioned, not said of a thing ("was 'formbar' ist")
+_QUOTED = re.compile(
+    r"[\"\u201e\u201c\u201d\u00bb\u00ab\u201a\u2018][^\"\u201e\u201c\u201d\u00bb\u00ab\u201a\u2018\u2019]{1,40}"
+    r"[\"\u201c\u201d\u00bb\u00ab\u2018\u2019]|(?<!\w)'[^']{1,40}'(?!\w)"
+)
+# GWTL #55637 c): a German noun - a capitalised word that does not start the sentence
+_NOUN_DE = re.compile(r"(?<=[\w,;\-\u2013]\s)[A-Z\u00c4\u00d6\u00dc][\w\u00df]+")
+
+
+_CATALOGS: dict[int, tuple[TextCatalog, dict[str, list[str]]]] = {}
+
+
+def catalog_things(texts: TextCatalog) -> dict[str, list[str]]:
+    """Every kind of thing the data names (vocab.object.<kind>), with its names in both
+    languages - what a sentence may be about that the request does not carry. Kept per catalog
+    (the service and the counter ask for every reply)."""
+    if (kept := _CATALOGS.get(id(texts))) is not None and kept[0] is texts:
+        return kept[1]
+    found: dict[str, set[str]] = {}
+    for table in texts.texts.values():
+        for key, name in table.items():
+            if key.startswith("vocab.object.") and name.strip():
+                found.setdefault(key.removeprefix("vocab.object."), set()).add(name)
+    table = {kind: sorted(names, key=len, reverse=True) for kind, names in found.items()}
+    _CATALOGS[id(texts)] = (texts, table)
+    return table
+
+
 def believes(beliefs: Mapping[str, Collection[str]], prop: str, things: Sequence[str]) -> bool:
     """Whether the inhabitant believes something of `prop` (true or false, right or wrong) about
     one of `things` - or, when the sentence is about no thing, about anything."""
@@ -327,6 +356,7 @@ def claims(
     things: Mapping[str, Sequence[str]] | None = None,
     pointed: str | None = None,
     doing: Sequence[str] = (),
+    catalog: Mapping[str, Sequence[str]] | None = None,
 ) -> list[Claim]:
     """Every property of `words` (property_words: id and vocabulary word DE/EN, what one sees left
     out) a sentence of `text` says - whole words with an ending, the `not_claims` phrases and the
@@ -338,21 +368,52 @@ def claims(
     questions and guesses not, the inhabitant's own lines never (GWTL #55590). `doing`: the kinds
     it does or is about to do something at, the last fallback (GWTL #55542). `without_thing`
     phrases are masked only when no thing is named, named before or pointed at ('Der Stein? Es
-    ist heiß.' stays a claim)."""
+    ist heiß.' stays a claim).
+
+    GWTL #55637: every word compared folded the same on both sides (grounding.fold: 'heiss' is
+    'heiß', in German 'Toepfe' is 'Töpfe'); a word in quotation marks is mentioned, no claim; a
+    sentence that names a thing of its own that the request does not carry (a kind of `catalog`,
+    in German any other noun) is about that thing - it falls back to nothing, it is unbound."""
+    typed = locale == "de"
+
+    def folded(forms: Iterable[str]) -> list[str]:
+        return [fold(f, typed) for f in forms]
+
     guess = rules.guess.get(locale, ())
-    heard = " ".join(
-        x
-        for said in (*earlier, stated)
-        for x in _SENTENCE.split(said)
-        if x.strip() and not asks(x, guess)
+    heard = fold(
+        " ".join(
+            x
+            for said in (*earlier, stated)
+            for x in _SENTENCE.split(said)
+            if x.strip() and not asks(x, guess)
+        ),
+        typed,
     )
-    masks = _form_pattern(rules.not_claims.get(locale, ()))
-    lone = _form_pattern(rules.without_thing.get(locale, ()))
+    masks = _form_pattern(folded(rules.not_claims.get(locale, ())))
+    lone = _form_pattern(folded(rules.without_thing.get(locale, ())))
     names = [
         (kind, pattern)
         for kind, forms in (things or {}).items()
-        if (pattern := _name_pattern(forms)) is not None
+        if (pattern := _name_pattern(folded(forms))) is not None
     ]
+    others = _name_pattern(
+        folded(
+            f
+            for kind, forms in (catalog or {}).items()
+            if kind not in (things or {})
+            for f in forms
+        )
+    )
+    props = {prop: folded(forms) for prop, forms in words.items()}
+
+    def own_thing(sentence: str, rest: str) -> bool:
+        """The sentence names a thing the request does not carry (#55637 c)."""
+        if others is not None and others.search(rest):
+            return True
+        return typed and any(
+            not any(p.fullmatch(fold(n, typed)) for _, p in names)
+            for n in _NOUN_DE.findall(sentence)
+        )
 
     def naming(sentence: str) -> list[str]:
         return [kind for kind, pattern in names if pattern.search(sentence)]
@@ -362,22 +423,25 @@ def claims(
     # is braidable.' is about the reed)
     before: list[str] = []
     for said in _SENTENCE.split(stated):
-        before = naming(said) or before
+        before = naming(fold(said, typed)) or before
     for sentence in _SENTENCE.split(text):
         if not sentence.strip():
             continue
-        rest = masks.sub(" ", sentence) if masks is not None else sentence
+        rest = fold(sentence, typed)
+        rest = masks.sub(" ", rest) if masks is not None else rest
         named: list[str] = []
         for kind, pattern in names:
             if pattern.search(rest):
                 named.append(kind)
                 rest = pattern.sub(" ", rest)
-        if not named and not before and not pointed and lone is not None:
+        own = not named and own_thing(sentence, rest)
+        if not named and not own and not before and not pointed and lone is not None:
             rest = lone.sub(" ", rest)
-        about = named or before or ([pointed] if pointed else []) or list(doing)
+        rest = _QUOTED.sub(" ", rest)
+        about = [] if own else named or before or ([pointed] if pointed else []) or list(doing)
         before = named
         question = asks(sentence, guess)
-        for prop, forms in words.items():
+        for prop, forms in props.items():
             if not _says(rest, forms) or _says(heard, forms) or believes(beliefs, prop, about):
                 continue
             found.append(
@@ -483,6 +547,7 @@ def request_claims(
         things=request_things(request, texts),
         pointed=pointed,
         doing=doing_targets(request),
+        catalog=catalog_things(texts),
     )
     if complete is None:
         return found
