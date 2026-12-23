@@ -149,10 +149,12 @@ public sealed class PlanGeometry
     /// <summary>
     /// A3206 2b (GWTL #54907 Nr. 3, #54910, #54915): the raster with only the parts that bear - those that do not flow and
     /// that touching parts join to the ground. The ground is the plan's own (y = 0, where the builder is told the thing
-    /// stands). Two parts touch where at most <paramref name="contactMm"/> of empty space (or flowing stuff) lies between
-    /// their cells along an axis; a part touches the ground when its lowest cell starts at most that high. Where the cell is
-    /// coarser, one cell is bridged - the raster cannot tell a smaller gap. A part hanging in the air and a flowing part are
-    /// left out (their cells empty, no mass); the plan itself stays as it is.
+    /// stands) - or, where everything in the plan, flowing parts too, lies higher (a flat ring drawn with a thinner band,
+    /// a thing planned above the ground), its lowest cell: the thing rests on it. Two parts touch where at most
+    /// <paramref name="contactMm"/> of empty space (or flowing stuff) lies between their cells along an axis; a part
+    /// touches the ground when its lowest cell starts at most that high above it. Where the cell is coarser, one cell is
+    /// bridged - the raster cannot tell a smaller gap. A part hanging in the air and a flowing part are left out (their
+    /// cells empty, no mass); the plan itself stays as it is.
     /// </summary>
     /// <param name="fluid">Whether a part (plan index) is of a flowing material.</param>
     /// <param name="contactMm">The largest gap that still counts as touching, in millimetres.</param>
@@ -208,8 +210,14 @@ public sealed class PlanGeometry
         }
 
         var gap = contactMm <= 0 ? 0 : Math.Max(1, (contactMm + CellMm - 1) / CellMm);
-        var reach = (long)gap * CellMm;
         long strideZ = Nx, strideY = (long)Nx * Nz;
+        var lowest = 0;
+        while (lowest < Ny - 1 && Array.FindIndex(_owner, (int)(lowest * strideY), (int)strideY, o => o > 0) < 0)
+        {
+            lowest++;
+        }
+
+        var reach = Math.Max(0, MinYMm + ((long)lowest * CellMm)) + ((long)gap * CellMm);
         for (var y = 0; y < Ny && open > 0; y++)
         {
             var onGround = MinYMm + ((long)y * CellMm) <= reach;

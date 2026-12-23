@@ -286,6 +286,15 @@ public sealed class PlanGeometryTests
         var resting = Derive(Hut(doorM: 0.7, roofGapM: 0.01));
         Assert.Contains("sheltering", resting.Granted);
         Assert.DoesNotContain(resting.Notes, n => n.StartsWith("parts:", StringComparison.Ordinal));
+
+        // A whole hut planned half a metre above the ground rests on its lowest part: nothing hangs.
+        var lifted = Hut(doorM: 0.7);
+        foreach (var part in lifted.Parts)
+        {
+            part.PositionM = new PositionM { X = part.PositionM.X, Y = part.PositionM.Y + 0.5, Z = part.PositionM.Z };
+        }
+
+        Assert.Contains("sheltering", Give(lifted));
     }
 
     [Fact]
