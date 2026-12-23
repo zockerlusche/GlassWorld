@@ -3411,6 +3411,24 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// what really happened (the property was there or not). With knowledge data the belief is
     /// "experienced" and certain (B4a R3); without it confidence grows with repeated experience (B1).
     /// </summary>
+    /// <summary>
+    /// A3265: whether an action of the data brings anything on a thing of this type by its truth (a rule fits): a spring
+    /// is neither carried nor building material, so a building step on it takes nothing.
+    /// </summary>
+    public bool Fits(string action, string typeId) => _actions.Applying(action, typeId).Count > 0;
+
+    /// <summary>
+    /// A3265: the properties the action's rules ask of their target - one of them is enough; null when a rule asks nothing
+    /// (then the action fits every thing).
+    /// </summary>
+    public IReadOnlyList<string>? AskedBy(string action)
+    {
+        var rules = _actions.Rules(action);
+        return rules.Count == 0 || rules.Any(r => r.RequiresProperty is null)
+            ? null
+            : [.. rules.Select(r => r.RequiresProperty!).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+    }
+
     private void Learn(World world, Inhabitant inhabitant, string action, string typeId) =>
         Experience(world.Tick, inhabitant, action, typeId, _actions.Rules(action).Select(r => r.RequiresProperty).OfType<string>().Distinct(StringComparer.Ordinal));
 
