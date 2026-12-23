@@ -84,6 +84,8 @@ public sealed record SoundTask(string TypeId, string RequestId, string? ResultJs
 /// action), while it is away; null while it builds or waits for material.</param>
 /// <param name="SiteOptions">A1373 (D827 R15): the places offered for the site while the decider has not chosen yet (nearest
 /// first, the site stands on the first); null once chosen, or when there was only one.</param>
+/// <param name="Occasion">A3206 builder v5 (GWTL #55957): why the inventor made the thing and its thought, sent with every plan
+/// job; null for a building started before.</param>
 public sealed record BuildTask(
     string TypeId,
     string InhabitantId,

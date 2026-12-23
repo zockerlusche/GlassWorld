@@ -213,13 +213,6 @@
       "reason": "A3089 (F5768 B): the recorded MOSS prompt of the sound for the action sail ('water lapping against a small wooden boat') - provenance of a generated file, not a type or name; it plays only once someone sails"
     },
     {
-      "path": "prompts/builder/plan.v3.toml",
-      "word": "lid",
-      "status": "open",
-      "owner": "GW2",
-      "reason": "part examples 'a rim, a lid, a foot' - v3 is v2 with neutral keys (A3215, measured as such in L11835) and keeps them; they go with builder v4 (GW1, A3206); released versions are not edited"
-    },
-    {
       "path": "prompts/builder/plan.v5.toml",
       "word": "lid",
       "status": "open",
