@@ -106,6 +106,10 @@ class SleepPlace(BaseModel):
         gt=0.0,
         le=20.0,
     )
+    here: bool | None = Field(
+        None,
+        description='GWTL #56021: the place is where the inhabitant stands - lying down here, weighed against walking to a place only in the choice WHERE to sleep of one who goes to sleep anyway (no target, no way; arrive_m unused). Never a reason to go to sleep. Omitted or false = a place to walk to.',
+    )
     felt: list[common_schema.VocabId] | None = Field(
         None,
         description='Without a target: the places the inhabitant remembers having felt this at (body.felt_places, its own experience, e.g. slept_well) - the middle of the remembered place. Omitted = none.',

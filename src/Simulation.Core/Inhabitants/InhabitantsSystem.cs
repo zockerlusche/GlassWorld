@@ -1552,15 +1552,27 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// or null when it cannot get there on foot before bedtime (the way, not the air line, at its own pace) or cannot stand there.
     /// GWTL #55954: null too while it is not yet time to set off - the time left until bedtime more than the way time by the air line
     /// times leave_ahead_factor plus leave_ahead_minutes (who is near goes late, who is far goes earlier; checked before any way search).
+    /// GWTL #56021: not so with <paramref name="leaveAhead"/> false - for one who goes to sleep anyway, and for the decider.
     /// </summary>
-    internal Position? SleepSpot(World world, Inhabitant inhabitant, Position at, double arriveM, double? keepM)
+    internal Position? SleepSpot(World world, Inhabitant inhabitant, Position at, double arriveM, double? keepM, bool leaveAhead = true)
     {
-        if (_model.Togetherness is not { BedtimeAfterNightfallHours: { } hours } together || world.Calendar.MinutesSinceNightfall(world.Tick) is not { } since)
+        if (_model.Togetherness is not { } together)
         {
             return null;
         }
 
-        var ticksLeft = (long)Math.Floor(((hours * 60) - since) * _ticksPerHour / 60.0);
+        // GWTL #56023: in the evening the walk must end before bedtime; at other hours only one who goes to sleep anyway (not
+        // leaveAhead) walks to a place, and how far it goes is the distance factor's matter against lying down here.
+        long? ticksLeft = null;
+        if (BeforeBedtime(world) && together.BedtimeAfterNightfallHours is { } hours && world.Calendar.MinutesSinceNightfall(world.Tick) is { } since)
+        {
+            ticksLeft = (long)Math.Floor(((hours * 60) - since) * _ticksPerHour / 60.0);
+        }
+        else if (leaveAhead)
+        {
+            return null;
+        }
+
         var step = StepOf(inhabitant);
         if (ticksLeft <= 0 || step <= 0)
         {
@@ -1583,7 +1595,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         }
 
         var aheadTicks = (Distance(inhabitant.Position, spot) / step * (together.LeaveAheadFactor ?? 1.5)) + ((together.LeaveAheadMinutes ?? 10) * _ticksPerHour / 60.0);
-        if (ticksLeft > aheadTicks)
+        if (leaveAhead && ticksLeft is { } left && left > aheadTicks)
         {
             return null; // not yet time to set off for this one
         }
@@ -1599,7 +1611,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         }
 
         var way = Distance(inhabitant.Position, spot);
-        if (way / step > ticksLeft)
+        if (ticksLeft is { } before && way / step > before)
         {
             return null;
         }
@@ -1625,7 +1637,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 from = point;
             }
 
-            if (length / step > ticksLeft)
+            if (ticksLeft is { } until && length / step > until)
             {
                 return null;
             }
@@ -2701,7 +2713,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     {
         _scoringWorld = world;
         _scoring.BeforeBedtime ??= () => _scoringWorld is { } now && BeforeBedtime(now);
-        _scoring.SleepSpot ??= (who, at, arrive, keep) => _scoringWorld is { } now ? SleepSpot(now, who, at, arrive, keep) : null;
+        _scoring.SleepSpot ??= (who, at, arrive, keep) => _scoringWorld is { } now ? SleepSpot(now, who, at, arrive, keep, !_scoring.SleepingAnyway) : null;
         _scoring.WarmsNow = WarmsNow;
         _scoring.FeltPlaces = FeltPlacesOf;
     }
@@ -2718,11 +2730,6 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(inhabitant);
-        if (!BeforeBedtime(world))
-        {
-            return [];
-        }
-
         var perceived = new List<WorldObject>();
         AddInAim(inhabitant, perceived);
         if (Routes is { } reachable)
@@ -2944,6 +2951,13 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         ChoiceSeen?.Invoke(inhabitant, options, chosen);
         var best = options[chosen];
+        if (sleepAction is not null && string.Equals(best.Action, sleepAction, StringComparison.Ordinal) && best.TargetId is null && best.Destination is null
+            && best.SearchFor is null && _brain.SleepWhere(inhabitant, perceived, InSight(inhabitant), _scoring) is { } sleepAt)
+        {
+            // GWTL #56021/#56023: it goes to sleep anyway (the plain sleep won, at any hour) - then it chooses WHERE: a place it knows
+            // and reaches, or here.
+            best = best with { Destination = sleepAt };
+        }
         if (best.SearchFor is { } search)
         {
             inhabitant.SearchSince.TryAdd(search, world.Tick);

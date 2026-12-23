@@ -1948,7 +1948,9 @@ public sealed partial class DecisionsSystem : IWorldSystem
         // A3231 (GWTL #55389): between nightfall and bedtime the places the routine would go to sleep at, beside their target (an own
         // child, a familiar one, a thing it believes shelters or warms) - the same places as the routine's, never more; the spot is
         // fixed when the answer comes, and the walk does not follow the one it lies down beside.
-        if (SleepPlacesFor?.Invoke(asker) is { Count: > 0 } beds)
+        // GWTL #56023: wherever the plain sleep is offered, at any hour, and only then.
+        if (raw.Concat(first).Any(r => r.TargetId is null && string.Equals(r.Action, _inhabitants.SleepAction, StringComparison.Ordinal))
+            && SleepPlacesFor?.Invoke(asker) is { Count: > 0 } beds)
         {
             foreach (var (sleep, bedside, _) in beds)
             {

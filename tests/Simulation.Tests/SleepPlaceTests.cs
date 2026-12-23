@@ -23,34 +23,69 @@ public sealed class SleepPlaceTests
     private static readonly int Evening = (int)(Bedtime * 60) - 10;
 
     [Fact]
-    public void APlaceToSleepIsOfferedOnlyBetweenNightfallAndBedtime()
+    public void WhoIsNotTiredIsOfferedAPlaceOnlyBetweenNightfallAndBedtimeTheDeciderAtAnyHour()
     {
+        // GWTL #56023: only setting off by its own way time (not tired yet) is bound to the evening; the decider sees the places
+        // wherever sleep is offered, at any hour.
+        static bool Walks(Candidate o) => o.Action == "sleep" && o.Destination is not null;
         var (host, a, b) = Pair();
         At(host, -30, a, b);
-        Assert.Empty(host.Inhabitants.SleepPlaceTargets(host.World, a));
-
-        At(host, Evening, a, b);
+        Assert.DoesNotContain(Choice(host, a).Options, Walks);
         Assert.Contains(host.Inhabitants.SleepPlaceTargets(host.World, a), p => p.TargetId == b.Id);
 
+        At(host, Evening, a, b);
+        Assert.Contains(Choice(host, a).Options, Walks);
+
         At(host, (int)(Bedtime * 60), a, b);
-        Assert.Empty(host.Inhabitants.SleepPlaceTargets(host.World, a));
+        Assert.DoesNotContain(Choice(host, a).Options, Walks);
+    }
+
+    [Fact]
+    public void WhoIsTiredBeforeNightfallChoosesWhereToo()
+    {
+        // GWTL #56023: the second step WHERE holds whenever the plain sleep won - also before nightfall.
+        var (host, a, b) = Pair(apartM: 6);
+        At(host, -30, a, b);
+        a.Needs["sleep"] = 0.1;
+        var (_, chosen) = Choice(host, a);
+        Assert.Equal("sleep", chosen?.Action);
+        Assert.NotNull(a.Activity);
+        Assert.True(Distance(a.Activity!.Destination, b.Position) <= 2.0, $"it lies down at {a.Activity.Destination}, not beside B at {b.Position}");
     }
 
     [Fact]
     public void WhoIsNearSetsOffLateWhoIsFarEarlier()
     {
-        // GWTL #55954: a place only when it is time to set off - time left <= way time x leave_ahead_factor + leave_ahead_minutes.
-        // 20 minutes before bedtime: 15 m away (9 min on foot x 1.5 + 10) it is time to go, 6 m away (3 min) not yet; 10 min before,
-        // it is (15 m and not farther: the other must be in sight in any weather of the night).
+        // GWTL #55954: one who is not tired is offered a place by the routine only when it is time to set off - time left <= way time
+        // x leave_ahead_factor + leave_ahead_minutes. 20 minutes before bedtime: 15 m away (9 min on foot x 1.5 + 10) it is time to
+        // go, 6 m away (3 min) not yet; 10 min before, it is (15 m and not farther: the other must be in sight in any weather).
         var (far, a, b) = Pair(apartM: 15);
         At(far, (int)(Bedtime * 60) - 20, a, b);
-        Assert.Contains(far.Inhabitants.SleepPlaceTargets(far.World, b), p => p.TargetId == a.Id);
+        Assert.Contains(Choice(far, b).Options, o => o.Action == "sleep" && o.Destination is not null);
 
         var (near, c, d) = Pair(apartM: 6);
         At(near, (int)(Bedtime * 60) - 20, c, d);
-        Assert.DoesNotContain(near.Inhabitants.SleepPlaceTargets(near.World, d), p => p.TargetId == c.Id);
+        Assert.DoesNotContain(Choice(near, d).Options, o => o.Action == "sleep" && o.Destination is not null);
         At(near, Evening, c, d);
-        Assert.Contains(near.Inhabitants.SleepPlaceTargets(near.World, d), p => p.TargetId == c.Id);
+        Assert.Contains(Choice(near, d).Options, o => o.Action == "sleep" && o.Destination is not null);
+    }
+
+    [Fact]
+    public void WhoIsTiredBeforeItsTimeChoosesWhereAndTheDeciderSeesThePlace()
+    {
+        // GWTL #56021: half an hour after nightfall, long before its time to set off. Only a little tired: no place in the routine,
+        // but the decider is offered it. Tired enough that the plain sleep wins: it chooses where - beside the other 6 m away.
+        var (host, a, b) = Pair(apartM: 6);
+        At(host, 30, a, b);
+        Assert.DoesNotContain(Choice(host, a).Options, o => o.Action == "sleep" && o.Destination is not null);
+        Assert.Contains(host.Inhabitants.SleepPlaceTargets(host.World, a), p => p.TargetId == b.Id);
+
+        a.Needs["sleep"] = 0.1;
+        var (_, chosen) = Choice(host, a);
+        Assert.Equal("sleep", chosen?.Action);
+        Assert.Null(chosen?.Destination); // the plain sleep won the first step ...
+        Assert.NotNull(a.Activity);
+        Assert.True(Distance(a.Activity!.Destination, b.Position) <= 2.0, $"it lies down at {a.Activity.Destination}, not beside B at {b.Position}");
     }
 
     [Fact]
@@ -186,6 +221,13 @@ public sealed class SleepPlaceTests
             Assert.Empty(host.Inhabitants.SleepPlaceTargets(host.World, a));
             var (options, _) = Choice(host, a);
             Assert.DoesNotContain(options, o => o.Action == "sleep" && o.Destination is not null);
+
+            // GWTL #56021: tired enough to sleep anyway, without a place it lies down where it stands.
+            var at = a.Position;
+            a.Needs["sleep"] = 0.1;
+            Choice(host, a);
+            Assert.Equal("sleep", a.Activity?.Action);
+            Assert.True(Distance(a.Activity!.Destination, at) < 0.5, "it walked off to sleep without a place");
         }
         finally
         {

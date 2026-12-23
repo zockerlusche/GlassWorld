@@ -202,6 +202,10 @@
           "exclusiveMinimum": 0,
           "maximum": 20
         },
+        "here": {
+          "description": "GWTL #56021: the place is where the inhabitant stands - lying down here, weighed against walking to a place only in the choice WHERE to sleep of one who goes to sleep anyway (no target, no way; arrive_m unused). Never a reason to go to sleep. Omitted or false = a place to walk to.",
+          "type": "boolean"
+        },
         "felt": {
           "description": "Without a target: the places the inhabitant remembers having felt this at (body.felt_places, its own experience, e.g. slept_well) - the middle of the remembered place. Omitted = none.",
           "type": "array",
@@ -379,7 +383,7 @@
           "type": "boolean"
         },
         "sleep_place": {
-          "description": "A3231: the action is going to sleep at a place (see SleepPlace), offered only between nightfall and bedtime (as when_before_bedtime) and by no other rule (the decider's plain sleep, gaits and player hints ignore such lines); the target comes from target_inhabitant, target_property (with known_only: only what it believes) or sleep_place.felt. Omitted or null = none.",
+          "description": "A3231: the action is going to sleep at a place (see SleepPlace). GWTL #56021/#56023: the routine offers it to one not yet tired only between nightfall and bedtime when it is time to set off (togetherness.leave_ahead_*); whenever the plain sleep wins, at any hour, the place is chosen in a second step (WHERE, against sleep_place.here); the decider sees the places wherever the plain sleep is offered. No other rule reads such lines (gaits and player hints ignore them); the target comes from target_inhabitant, target_property (with known_only: only what it believes) or sleep_place.felt. Omitted or null = none.",
           "anyOf": [
             {
               "$ref": "#/$defs/SleepPlace"

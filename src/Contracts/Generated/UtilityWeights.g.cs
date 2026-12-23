@@ -130,6 +130,13 @@ namespace GlassWorld.Contracts
         public double? KeepFromHeatM { get; set; } = default!;
 
         /// <summary>
+        /// GWTL #56021: the place is where the inhabitant stands - lying down here, weighed against walking to a place only in the choice WHERE to sleep of one who goes to sleep anyway (no target, no way; arrive_m unused). Never a reason to go to sleep. Omitted or false = a place to walk to.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("here")]
+        public bool? Here { get; set; } = default!;
+
+        /// <summary>
         /// Without a target: the places the inhabitant remembers having felt this at (body.felt_places, its own experience, e.g. slept_well) - the middle of the remembered place. Omitted = none.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
