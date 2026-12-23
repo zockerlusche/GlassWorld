@@ -94,6 +94,177 @@ public sealed class ProcessTests
     }
 
     [Fact]
+    public void EveryRuleOfTheDataRunOnceTeachesTheMakerOnlyWhatItNotices()
+    {
+        // A3208 PR B (GWTL #55594 point 1): every process rule and combination rule of the data is run once in a world, with
+        // the making data (after) and without them (before = every true property, as on main). What the maker then believes
+        // of the result is compared; with GLASSWORLD_MAKING_REPORT=out.md the table is written.
+        var knowledge = Content.Value.Knowledge!;
+        var noticed = knowledge.Making!.FeltProperties.Concat(knowledge.Looking!.VisibleProperties).ToHashSet(StringComparer.Ordinal);
+        var processRules = JsonNode.Parse(File.ReadAllText(Path.Combine(ContentDirectory, "processes", "rules.json")))!["rules"]!.AsArray();
+        var combinations = JsonNode.Parse(File.ReadAllText(Path.Combine(ContentDirectory, "rules", "combinations.json")))!["rules"]!.AsArray();
+        var rules = processRules.Select(r => (Rule: r!, Combination: false)).Concat(combinations.Select(r => (Rule: r!, Combination: true))).ToList();
+        var table = new List<string>
+        {
+            "| rule | ran as | true properties of the result | believed before | believed after | no longer given |",
+            "|---|---|---|---|---|---|",
+        };
+        var ran = 0;
+        foreach (var (rule, combination) in rules)
+        {
+            var id = rule["id"]!.GetValue<string>();
+            var after = RunRuleOnce(ContentDirectory, rule, combination);
+            var before = RunRuleOnce(ContentWithoutMaking.Value, rule, combination);
+            if (after is null || before is null)
+            {
+                table.Add($"| {id} | not by combining (one thing, no heat: a step of a plan only) | | | | |");
+                continue;
+            }
+
+            if (after.Value.Made is null)
+            {
+                table.Add($"| {id} | nothing came of it | | | | |");
+                continue;
+            }
+
+            ran++;
+            var (detail, truth, believed) = after.Value;
+            Assert.Equal(before.Value.Truth, truth);
+            Assert.Equal(truth, before.Value.Believed); // before: every true property, as on main
+            Assert.All(believed, p => Assert.Contains(p, noticed));
+            Assert.Equal(truth.Where(noticed.Contains), believed);
+            var dropped = truth.Except(believed, StringComparer.Ordinal).ToList();
+            table.Add($"| {id} | {detail} | {string.Join(", ", truth)} | {string.Join(", ", before.Value.Believed)} | {string.Join(", ", believed)} | {string.Join(", ", dropped)} |");
+        }
+
+        Assert.True(ran >= 10, $"only {ran} rules ran");
+        if (Environment.GetEnvironmentVariable("GLASSWORLD_MAKING_REPORT") is { Length: > 0 } path)
+        {
+            File.WriteAllText(path, string.Join("\n", table) + "\n");
+        }
+    }
+
+    [Fact]
+    public void AHungryCookWhoKnowsOnlyThatItsFoodIsCookedTriesItAndLearnsItIsEdible()
+    {
+        // A3208 PR B (GWTL #55594 point 2, B2668): someone cooks something edible and then knows 'cooked', not 'edible'. It is
+        // hungry and there is no other food. It must come to trying it in fair time and learn - red here is a finding for the
+        // TL (one would starve beside one's own food), not a test to bend.
+        var (host, events, _) = World(port: null);
+        host.Types.Register("test_raw_food", ["edible", "portable"]);
+        host.Types.Register("test_pot", ["container", "hard", "waterproof", "portable"]);
+        var food = host.Objects.Spawn("test_raw_food", new Position(1, 0));
+        var pot = host.Objects.Spawn("test_pot", new Position(1.5, 0));
+        host.Objects.Spawn("fire", new Position(1, 0.6));
+        RunCombine(host, food, pot);
+        var cooked = Assert.Single(events, e => e.Kind == InhabitantsSystem.Combined);
+        Assert.Equal("cook_food", cooked.Detail);
+        var type = cooked.TargetType!;
+        var cook = host.Inhabitants.Get(Actor);
+        Assert.True(cook.Beliefs.TryGet(type, "cooked", out var isCooked) && isCooked.Value);
+        Assert.False(cook.Beliefs.TryGet(type, "edible", out _), "being cooked does not tell that it is edible");
+
+        cook.Needs["hunger"] = 0.15;
+        var day = host.World.Calendar.Settings.TicksPerHour * 24;
+        for (var i = 0; i < day && !events.Any(e => e.Kind == InhabitantsSystem.ActionFinished && e.Action == "eat" && e.TargetType == type); i++)
+        {
+            host.World.Step();
+        }
+
+        Assert.Contains(events, e => e.Kind == InhabitantsSystem.ActionFinished && e.Action == "eat" && e.TargetType == type);
+        Assert.True(cook.Beliefs.TryGet(type, "edible", out var edible) && edible.Value, "having eaten it, it knows it is edible");
+    }
+
+    /// <summary>
+    /// A3208 PR B: runs one rule of the data once in a new world - things of test types with exactly the properties the rule
+    /// asks (plus portable), a fire for heat (an oven and drawn air when the rule needs more). Null when combining cannot
+    /// run it (one thing without heat); Made null when nothing came of it.
+    /// </summary>
+    private static (string? Made, List<string> Truth, List<string> Believed)? RunRuleOnce(string content, JsonNode rule, bool combination)
+    {
+        var inputs = rule["inputs"]!.AsArray().Select(i => i![combination ? "properties" : "properties_all"]!.AsArray().Select(p => p!.GetValue<string>()).ToList()).ToList();
+        if (!combination && rule["tool"] is JsonObject tool)
+        {
+            inputs.Add([.. tool["properties_all"]!.AsArray().Select(p => p!.GetValue<string>())]);
+        }
+
+        var heat = combination ? null : rule["heat_min"]?.GetValue<string>();
+        if (inputs.Count == 1 && heat is null)
+        {
+            return null;
+        }
+
+        var host = SimulationHost.CreateEmpty(content, 13, new SilentPort(), "de", null);
+        var model = Content.Value.InhabitantModel;
+        host.Inhabitants.Add(new Inhabitant(Actor, "female", 1, new Position(0, 0), model.Needs.ToDictionary(n => n.Id, _ => 1.0, StringComparer.Ordinal),
+            model.Moods.ToDictionary(m => m.Id, m => m.Baseline, StringComparer.Ordinal), model.Start.Traits.ToDictionary(t => t.Id, t => (t.Min + t.Max) / 2, StringComparer.Ordinal), model.WillToLive.Start));
+        var events = new List<WorldEvent>();
+        host.Inhabitants.Reported += events.Add;
+        var things = new List<WorldObject>();
+        for (var i = 0; i < inputs.Count; i++)
+        {
+            host.Types.Register($"test_input_{i}", inputs[i].Append("portable").Distinct(StringComparer.Ordinal));
+            things.Add(host.Objects.Spawn($"test_input_{i}", new Position(1 + (0.4 * i), 0)));
+        }
+
+        if (heat is not null)
+        {
+            var fire = host.Objects.Spawn("fire", new Position(1, 0.6));
+            var table = Content.Value.Processes!;
+            if (table.HeatIndex(heat) >= table.HeatIndex("strong_heat"))
+            {
+                host.Types.Register("test_oven", ["encloses_fire", "building_material"]);
+                host.Objects.Spawn("test_oven", new Position(1.4, 0.6));
+            }
+
+            if (table.HeatIndex(heat) >= table.HeatIndex("melting_heat"))
+            {
+                host.Types.Register("test_bellows", ["draws_air", "portable"]);
+                host.Objects.Spawn("test_bellows", new Position(0.6, 0.6));
+            }
+
+            if (inputs.Count == 1)
+            {
+                things.Add(fire); // food held to the fire: the fire is the heat, the other thing the input
+            }
+        }
+
+        var maker = host.Inhabitants.Get(Actor);
+        maker.Activity = new Activity(Combine, things[0].Id, things[0].Position, null, Partners: [.. things.Skip(1).Select(t => t.Id)]);
+        for (var i = 0; i < 2000 && maker.Activity is { Action: Combine }; i++)
+        {
+            host.World.Run(1);
+        }
+
+        if (events.LastOrDefault(e => e.Kind == InhabitantsSystem.Combined) is not { TargetType: { } made } done)
+        {
+            return (null, [], []);
+        }
+
+        var truth = host.Types.TrueProperties(made).Order(StringComparer.Ordinal).ToList();
+        var believed = maker.Beliefs.About(made).Where(b => b.Belief.Value).Select(b => b.PropertyId).Order(StringComparer.Ordinal).ToList();
+        return (done.Detail ?? "?", truth, believed);
+    }
+
+    /// <summary>A3208 PR B: a copy of the data without the making list - making then teaches every true property, as on main.</summary>
+    private static readonly Lazy<string> ContentWithoutMaking = new(() =>
+    {
+        var copy = Path.Combine(Path.GetTempPath(), "glassworld-no-making-" + Path.GetRandomFileName());
+        foreach (var file in Directory.EnumerateFiles(ContentDirectory, "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Combine(copy, Path.GetRelativePath(ContentDirectory, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target);
+        }
+
+        var settings = Path.Combine(copy, "knowledge", "settings.json");
+        var json = JsonNode.Parse(File.ReadAllText(settings))!.AsObject();
+        Assert.True(json.Remove("making"));
+        File.WriteAllText(settings, json.ToJsonString());
+        return copy;
+    });
+
+    [Fact]
     public void AStepComesToMindOnlyByWhatTheInventorBelievesOfItsStartingMaterials()
     {
         // A3208 PR B (D4746, GWTL #55287/#55288): braiding needs fibres one believes braidable - belief, not the truth.
