@@ -166,6 +166,14 @@ class Residency:
             )
         self._loaded[model_id] = self._clock()
 
+    def lost(self, model_id: str) -> None:
+        """A3268 c) (GWTL #55898): Ollama no longer has the model loaded (keep_alive after a long
+        pause, a restart, another context size) while it still counts as resident here - forget
+        it, so the next `ensure` loads it. Not while a load runs (the lock is held): that load is
+        about to make it resident, and forgetting it then would load it twice."""
+        if not self._lock.locked():
+            self._loaded.pop(model_id, None)
+
     async def ensure(self, model_id: str) -> None:
         """Make `model_id` resident; unloads conflicting and least recently used models first.
 
