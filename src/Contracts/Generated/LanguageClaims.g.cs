@@ -25,7 +25,7 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
-    /// A3258 (GWTL #55525/#55531): what the AI service's property check and its counter do not treat as a claim. A reply that names a property the inhabitant does not believe, does not see and did not hear from the player is a claim - unless the sentence asks or guesses (guess), the words are no property word here (not_claims), or the property is not checked yet (unchecked, counted apart).
+    /// A3258 (GWTL #55525/#55531): what the AI service's property check and its counter do not treat as a claim. A reply that names a property the inhabitant does not believe, does not see and did not hear from the player is a claim - unless the sentence asks or guesses (guess), the words are no property word here (not_claims, without_thing), or the property is not checked yet (unchecked, counted apart). A sentence about no thing is unbound and not checked (GWTL #55542).
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class LanguageClaims
@@ -49,6 +49,12 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("not_claims")]
         public Words NotClaims { get; set; } = new Words();
+
+        /// <summary>
+        /// Phrases about oneself or the weather that are no claim only when the sentence names no thing, the one before names none and the player points at none ('es ist heiß'; 'Der Stein? Es ist heiß.' stays a claim), per language, whole words.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("without_thing")]
+        public Words WithoutThing { get; set; } = new Words();
 
         /// <summary>
         /// Property ids the service does not check yet; the counter counts them apart (soft: whether one sees it is open, GWTL #55531).
