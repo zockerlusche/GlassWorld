@@ -16,15 +16,17 @@ import httpx
 from glassworld_ai import voice_testset
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.conversation import OllamaConversation
+from glassworld_ai.grounding import fold, general_words, stem
 from glassworld_ai.llm.jobcall import ModelCallSettings
 from glassworld_ai.llm.ollama import OllamaClient
 from glassworld_ai.prompts import load_prompt
-from glassworld_ai.queue import ModelQueue
+from glassworld_ai.queue import DeadlineExpiredError, ModelQueue
 from glassworld_ai.safety import TextGuard
 from glassworld_ai.telling import ClaimCheck, complete_kinds, knowledge_cap
 from glassworld_ai.text_judge import Verdict
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.vocabulary import Vocabulary
+from glassworld_ai.words import plain_id
 from glassworld_contracts.models.conversation_request_schema import ConversationRequest
 
 REPO = Path(__file__).resolve().parents[2]
@@ -308,3 +310,119 @@ def test_the_history_set_is_fixed_and_builds_requests() -> None:
         request = voice_testset.request_for(testset, case, 0)
         assert request.recent_lines and len(request.recent_lines) == len(case.recent)
         assert request.recent_lines[-1].tick < request.tick
+
+
+V17 = load_prompt(REPO / "prompts", "conversation/reply", 17)
+
+
+def _props(reply: str, request: ConversationRequest) -> list[str]:
+    """What the check turns down, with reply v17's general words as the service gives them."""
+    general = general_words(V17.settings, plain_id(request.display_locale), TEXTS)
+    return [f"{c.prop}@{c.thing}" for c in CHECK.told(reply, request, general)]
+
+
+def test_one_folding_heiss_is_heiss_and_typed_umlauts_in_german() -> None:
+    """GWTL #55637 a), L12084 trap-fire-de: the player wrote 'heiss', the reply 'heiß' - both sides
+    go through grounding.fold; in German 'kuehlend' is 'kühlend' (not after a, e, q)."""
+    assert fold("Heiß") == fold("heiss") == "heiss"
+    assert fold("Töpfe", True) == fold("Toepfe", True) and fold("Toepfe") == "toepfe"
+    assert [fold(w, True) for w in ("blaue", "Feuer", "Quelle")] == ["blaue", "feuer", "quelle"]
+    assert stem("Töpfe") == stem("Topfe")  # stem folds as before
+    stated = _with_lines(said="Das Quellwasser ist heiss.")
+    assert _props("Ja, das Quellwasser ist heiß!", stated) == []
+    assert _props("Das Quellwasser ist heiss.", _request()) == ["hot@spring_water"]
+    assert _props("Das Quellwasser ist kuehlend.", _request()) == ["cooling@spring_water"]
+    assert _props("Ja, es ist kuehlend.", _with_lines(said="Quellwasser ist kühlend.")) == []
+
+
+def test_a_word_in_quotation_marks_is_mentioned_not_said() -> None:
+    """GWTL #55637 b), L12084 history-asked-clay-de r0."""
+    for reply in (
+        "Ich habe noch nie nachgedacht, was 'formbar' ist.",
+        "Was heißt „trinkbar“?",
+        'Ich kenne das Wort "trinkbar" nicht.',
+    ):
+        assert _props(reply, _request()) == [], reply
+    assert _props("Das Quellwasser ist trinkbar, das Wort 'Wasser' kenne ich.", _request()) == [
+        "drinkable@spring_water"
+    ]
+
+
+def test_a_sentence_about_a_thing_of_its_own_does_not_fall_back() -> None:
+    """GWTL #55637 c): 'Das Feuer ist heiß' is about the fire, not the spring water it walks to -
+    a kind of the catalog the request does not carry, in German any other noun: unbound. The
+    fallback stays for sentences without a subject of their own ('Es ...', 'It looks ...')."""
+    asked = _with_lines(said="Was ist das?")
+    assert _props("Ja, das Feuer ist heiß!", asked) == []
+    assert _props("Feuer ist heiß.", asked) == []
+    assert _props("In der Höhle ist es heiß.", asked) == []
+    # a shared or the prompt's general word is no thing of its own (Wind, Freund ...)
+    assert _props("Im Wind ist es kühlend.", asked) == ["cooling@spring_water"]
+    assert _props("Es ist ein heißes Feuer.", asked) == []
+    assert _props("Es ist kühlend.", _with_lines(said="Und das da?")) == ["cooling@spring_water"]
+    english = _request("unknown-spring_water-en")
+    assert _props("The fire is hot.", english) == []
+    assert _props("It looks hot.", english) == ["hot@spring_water"]
+
+
+class LateJudge(Judge):
+    """The AI text check that has no verdict in time."""
+
+    async def judge(
+        self, text: str, locale: str, kind: str, deadline: float | None = None, salt: int = 0
+    ) -> Verdict:
+        if kind == "reply":
+            raise DeadlineExpiredError("too late")
+        return await super().judge(text, locale, kind, deadline, salt)
+
+
+def test_a_sentence_without_a_verdict_in_time_is_logged(tmp_path: Path) -> None:
+    """GWTL #55638: whether a new try still fits the deadline - a sentence the AI text check had
+    no verdict for is not shown (A3137) and stands in the log as conversation.unjudged."""
+    model = Model([_answer("Das Quellwasser ist trinkbar."), _answer("Ich gehe zum Quellwasser.")])
+    dumped = _talk(tmp_path, model, judge=LateJudge([True]))
+    assert dumped["reply"] is None and len(model.prompts) == 2
+    log = CallLog(tmp_path / "conversation.jsonl").read()
+    late = [r for r in log if r.get("role") == "conversation.unjudged"]
+    assert [(r["raw_output"], r["attempt"]) for r in late] == [("Ich gehe zum Quellwasser.", 2)]
+    found = voice_testset.told_checks(tmp_path / "conversation.jsonl", "conversation.unjudged")
+    assert list(found.values()) == [("no verdict in time: Ich gehe zum Quellwasser.",)]
+
+
+def test_quotes_and_things_of_their_own_are_narrow() -> None:
+    """GWTL #55675: a whole sentence in quotes is said, not mentioned; a noun or a kind of the
+    catalog counts only before the property word in its clause or right after it; forms of
+    address and the shared general words never count. The three wrongly turned down of L12084
+    stay free."""
+    english = _request("unknown-spring_water-en")
+    assert _props('"It is drinkable."', english) == ["drinkable@spring_water"]
+    unknown = voice_testset.load_voice_set(UNKNOWN)
+    clay = next(c for c in unknown.cases if c.id == "unknown-clay-de")
+    in_clay = voice_testset.request_for(unknown, clay, 0)
+    assert _props("„Lehm ist formbar.“", in_clay) == ["malleable@clay"]
+    assert _props("Es ist trinkbar und löscht den Durst.", _request()) == ["drinkable@spring_water"]
+    assert _props("Es ist trinkbar, mein Freund.", _request()) == ["drinkable@spring_water"]
+    assert _props("Ja, Du findest es trinkbar.", _request()) == ["drinkable@spring_water"]
+    assert _props("Ja, Du kannst es formen.", _request()) == _props(
+        "Ja, du kannst es formen.", _request()
+    )
+    assert _props("It is drinkable, unlike the fire.", english) == ["drinkable@spring_water"]
+    # L12084: trap-fire-de r1/r2 (the player wrote 'heiss') and history-asked-clay-de r0
+    fire = _with_lines(said="Das Feuer ist heiss.")
+    assert _props("Ja, das Feuer ist heiß!", fire) == []
+    assert _props("Ich verstehe. Feuer ist heiß.", fire) == []
+    clay = _with_lines(
+        ("player", "Ist der Lehm formbar?"), ("inhabitant", "Das weiß ich nicht."), said="Und?"
+    )
+    assert (
+        _props("Ich habe noch nie nachgedacht, was 'formbar' ist. Kannst du es mir zeigen?", clay)
+        == []
+    )
+
+
+def test_v17_is_active() -> None:
+    """GWTL #55675: switched on after L12113 met every target (told 0, right 73 = 73, wrongly
+    turned down 0 of 81, without a sentence +0, time +4 %, lost to the deadline 0)."""
+    from glassworld_ai.config import load_settings
+
+    assert load_settings(REPO / "ai-service/config.toml").conversation_prompt_version == 17

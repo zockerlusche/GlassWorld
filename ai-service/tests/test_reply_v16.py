@@ -32,7 +32,8 @@ def test_v16_says_what_v15_says_only_the_two_lists_named_honestly() -> None:
         assert _flat(text) == _flat(getattr(v15, part))
     # all three switches off: against v13 only the headings differ (GWTL #55423 (3))
     assert v16.settings == v13.settings
-    assert load_settings(REPO / "ai-service/config.toml").conversation_prompt_version == 13
+    # v16 stays off (GWTL #55525); active is v17, the text of v13 with the check (A3258)
+    assert load_settings(REPO / "ai-service/config.toml").conversation_prompt_version == 17
 
 
 def test_every_rule_names_the_lists_by_their_headings() -> None:
