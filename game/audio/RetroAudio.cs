@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Reflection;
 using GlassWorld.Presentation.Audio;
 using Godot;
@@ -12,6 +13,7 @@ namespace GlassWorld.Game.Audio;
 public static class RetroAudio
 {
     private static readonly Dictionary<(string Id, int Variant, ulong WorldSeed), AudioStreamWav> Streams = [];
+    private static readonly ConcurrentDictionary<(string Id, int Variant, ulong WorldSeed), short[]> Ready = new();
 
     /// <summary>The loaded library; null if the data was invalid.</summary>
     public static SoundLibrary? Library { get; private set; }
@@ -32,6 +34,29 @@ public static class RetroAudio
         }
     }
 
+    /// <summary>
+    /// A3256 (A1544 D4749: 18-20 ms in the frame a synth-only sound first played): renders the given sounds of a world on a
+    /// worker, beside the game; <see cref="Stream"/> takes a ready render and renders itself only what is not ready yet.
+    /// </summary>
+    /// <returns>The work; a failure leaves the sounds to be rendered when they first play, as before.</returns>
+    public static Task Prewarm(IEnumerable<(string Id, int Variant)> sounds, ulong worldSeed)
+    {
+        ArgumentNullException.ThrowIfNull(sounds);
+        if (Library is not { } library)
+        {
+            return Task.CompletedTask;
+        }
+
+        var wanted = sounds.Where(s => !Streams.ContainsKey((s.Id, s.Variant, worldSeed))).ToList();
+        return Task.Run(() =>
+        {
+            foreach (var (id, variant) in wanted)
+            {
+                Ready.TryAdd((id, variant, worldSeed), library.RenderFresh(id, variant, worldSeed));
+            }
+        });
+    }
+
     /// <summary>A playable stream for one variant of a sound.</summary>
     public static AudioStreamWav Stream(string soundId, int variant, ulong worldSeed)
     {
@@ -45,7 +70,7 @@ public static class RetroAudio
             return stream;
         }
 
-        var pcm = Library.Render(soundId, variant, worldSeed);
+        var pcm = Ready.TryRemove((soundId, variant, worldSeed), out var ready) ? ready : Library.Render(soundId, variant, worldSeed);
         var bytes = new byte[pcm.Length * 2];
         Buffer.BlockCopy(pcm, 0, bytes, 0, bytes.Length);
         if (!BitConverter.IsLittleEndian)
