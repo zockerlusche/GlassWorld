@@ -1505,6 +1505,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
         probe?.Leave(PartRequestLook);
         probe?.Enter(PartRequestOptions);
         _passable.Clear();
+        LastUndescribed = 0;
         IReadOnlyDictionary<string, IReadOnlyList<string>>? partners = null;
         var options = kind == BuildStuck && StuckOptions is { } stuck
             ? Shuffled(stuck(inhabitant.Id, subject), OrderSeed(world.Seed, questionId))
@@ -1603,7 +1604,9 @@ public sealed partial class DecisionsSystem : IWorldSystem
         probe?.Enter(PartRequestJson);
         var json = ContractSerializer.Serialize(request, ValidateRequests);
         probe?.Leave(PartRequestJson);
-        Log.Add(new DecisionLogEntry(DecisionLogKind.Request, requestId, world.Tick, json, null));
+        // A3276: how many options were left out because the request could not describe their target (none = no note).
+        UndescribedOptions += LastUndescribed;
+        Log.Add(new DecisionLogEntry(DecisionLogKind.Request, requestId, world.Tick, json, LastUndescribed > 0 ? string.Create(CultureInfo.InvariantCulture, $"undescribed_options:{LastUndescribed}") : null));
         _port.Send(requestId, json);
         probe?.Leave(PartRequest);
         return new OpenQuestion(questionId, inhabitant.Id, kind, subject, requestId, world.Tick, options, Partners: partners, Json: json);
@@ -1976,6 +1979,11 @@ public sealed partial class DecisionsSystem : IWorldSystem
 
         // Meeting actions (B4a R8) are no knowledge passed on: they follow with the room that is left.
         raw.AddRange(meeting);
+
+        // A3276 (GWTL #56354): an option is only offered when the request can describe what it aims at - a thing in sight
+        // (the subject of a question asked again or held back may be out of sight by now), one in sight or remembered out
+        // of sight. What is left out is counted (UndescribedOptions, the request's log note), never offered blind.
+        LastUndescribed = raw.RemoveAll(o => !Describable(asker, o.TargetId, things, others) || (o.Partner is { } with && !Describable(asker, with, things, others)));
         // D1025: the cut keeps the intended option and the data's order of importance; what is sent is shuffled per
         // question (from the world seed and the question id, the same when it is sent again), so the position in the
         // list says nothing - a model tends to take the first option.
@@ -1986,6 +1994,95 @@ public sealed partial class DecisionsSystem : IWorldSystem
             ? kept.Where(o => o.Partner is not null).ToDictionary(o => o.OptionId, o => (IReadOnlyList<string>)[o.Partner!], StringComparer.Ordinal)
             : null;
         return [.. kept.Select(o => (o.OptionId, o.Action, o.TargetId))];
+    }
+
+    /// <summary>A3276: options left out of the last built request because nothing in it would describe their target.</summary>
+    private int LastUndescribed { get; set; }
+
+    /// <summary>A3276 (GWTL #56354): all options left out so far because the request could not describe their target (not saved).</summary>
+    public long UndescribedOptions { get; private set; }
+
+    /// <summary>
+    /// A3276: whether a request can describe a target - none, a thing in sight, an inhabitant in sight or one it remembers out of
+    /// sight (when the request tells remembered ones), an animal (the animals in sight are told with the option's ones first).
+    /// </summary>
+    private bool Describable(Inhabitant asker, string? targetId, List<WorldObject> things, List<Inhabitant> others)
+    {
+        if (targetId is null)
+        {
+            return true;
+        }
+
+        if (_inhabitants.TryGet(targetId, out _))
+        {
+            return others.Exists(o => o.Id == targetId) || (Perception is not null && asker.LastSeen.ContainsKey(targetId));
+        }
+
+        // A thing is told while in sight (what it holds or carries is in sight with it); an animal or another kind of target (a
+        // place) is not checked here.
+        return !_objects.TryGet(targetId, out _) || things.Exists(t => t.Id == targetId);
+    }
+
+    /// <summary>
+    /// A3276 (GWTL #56354): the ones an option names always, then the nearest up to the limit; the result keeps the list's
+    /// order (nearest first). More named ones than the limit keeps the nearest of them.
+    /// </summary>
+    private static List<T> NamedFirst<T>(List<T> nearestFirst, HashSet<string> named, int max, Func<T, string> id)
+    {
+        if (nearestFirst.Count <= max)
+        {
+            return nearestFirst;
+        }
+
+        var free = max;
+        foreach (var x in nearestFirst)
+        {
+            if (named.Contains(id(x)))
+            {
+                free--;
+            }
+        }
+
+        var result = new List<T>(max);
+        foreach (var x in nearestFirst)
+        {
+            if (result.Count >= max)
+            {
+                break;
+            }
+
+            if (named.Contains(id(x)))
+            {
+                result.Add(x);
+            }
+            else if (free > 0)
+            {
+                result.Add(x);
+                free--;
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>A3276: every target and partner the options name.</summary>
+    private static HashSet<string> NamedBy(List<(string OptionId, string Action, string? TargetId)> options, IReadOnlyDictionary<string, IReadOnlyList<string>>? partners)
+    {
+        var named = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var option in options)
+        {
+            if (option.TargetId is { } target)
+            {
+                named.Add(target);
+            }
+        }
+
+        foreach (var with in partners?.Values ?? [])
+        {
+            named.UnionWith(with);
+        }
+
+        return named;
     }
 
     /// <summary>
@@ -2138,6 +2235,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
     private DecisionRequest BuildRequest(World world, Inhabitant inhabitant, string requestId, List<(string OptionId, string Action, string? TargetId)> options, List<Inhabitant> others, List<WorldObject> things, IReadOnlyDictionary<string, IReadOnlyList<string>>? partners = null)
     {
         var seed = world.Random.Get("decisions/seed").NextInt(0, int.MaxValue);
+        var named = NamedBy(options, partners); // A3276: what the options aim at is always described
         var state = WithLife(WithFelt(InhabitantStates.Of(inhabitant, Knowledge, things.Select(o => o.TypeId), others.Select(i => i.Id), _inhabitants.LabelOf, _inhabitants.TypeLabelOf, _inhabitants.NeedLabelOf, _inhabitants.UnsureOf), inhabitant.Id), inhabitant.Id);
         return new DecisionRequest
         {
@@ -2169,11 +2267,13 @@ public sealed partial class DecisionsSystem : IWorldSystem
             },
             Perception = new Perception
             {
-                Objects = PerceivedObjects(inhabitant, things),
+                Objects = PerceivedObjects(inhabitant, NamedFirst(things, named, MaxPerceivedObjects, t => t.Id)),
 
                 // Contract 0.2 (B4a-S5): other inhabitants in sight, nearest first.
                 // W1698: how the asker calls the other - its own name once the asker knows it.
-                Inhabitants = [.. others.Take(Knowledge?.RequestMaxInhabitants ?? 0)
+                // A3276: one an option aims at always (a sleeper nearer took its place before), then the nearest.
+                Inhabitants = [.. NamedFirst(others, named, Math.Min(MaxPerceivedInhabitants, Math.Max(Knowledge?.RequestMaxInhabitants ?? 0, others.Count(o => named.Contains(o.Id)))), i => i.Id)
+                    .Take(MaxPerceivedInhabitants)
                     .Select(i => new PerceivedInhabitant
                     {
                         Id = i.Id,
@@ -2186,7 +2286,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 Outlines = Outlines(world, inhabitant),
                 RememberedInhabitants = Remembered(world, inhabitant, others),
                 FeltPlaces = FeltPlaces(world, inhabitant), // A2839 (B14): where it remembers how it felt (none = absent)
-                Animals = Animals(inhabitant), // A2805 PR3: the wild animals it sees (none = absent)
+                Animals = Animals(inhabitant, named), // A2805 PR3: the wild animals it sees (none = absent); A3276: the options' first
             },
             Options = [.. options.Select(o => new Option
             {
@@ -2214,12 +2314,18 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>The most animals a request names (the contract's maxItems).</summary>
     internal const int MaxAnimals = 8;
 
+    /// <summary>A3276: the most things a request describes (the contract's maxItems of perception.objects).</summary>
+    internal const int MaxPerceivedObjects = 64;
+
+    /// <summary>A3276: the most inhabitants in sight a request describes (the contract's maxItems).</summary>
+    internal const int MaxPerceivedInhabitants = 16;
+
     /// <summary>
     /// A2805 PR3 (GW2 #51147): the animals the asker sees now - species (data, like an object's type), a rounded distance,
     /// one of eight directions and its state (vocabulary animal_state); nearest first, at most <see cref="MaxAnimals"/>.
     /// Null (absent) when it sees none, so requests without animals stay as they were.
     /// </summary>
-    internal List<PerceivedAnimal>? Animals(Inhabitant inhabitant)
+    internal List<PerceivedAnimal>? Animals(Inhabitant inhabitant, HashSet<string>? named = null)
     {
         if (AnimalsWithin is null)
         {
@@ -2233,8 +2339,9 @@ public sealed partial class DecisionsSystem : IWorldSystem
         }
 
         var round = Perception is { RoundToM: > 0 } data ? data.RoundToM : 1;
-        return [.. seen.Select(a => (Distance: Distance(inhabitant.Position, a.At), Animal: a))
-            .OrderBy(a => a.Distance).ThenBy(a => a.Animal.Id, StringComparer.Ordinal).Take(MaxAnimals)
+        var nearest = seen.Select(a => (Distance: Distance(inhabitant.Position, a.At), Animal: a))
+            .OrderBy(a => a.Distance).ThenBy(a => a.Animal.Id, StringComparer.Ordinal).ToList();
+        return [.. NamedFirst(nearest, named ?? [], MaxAnimals, a => a.Animal.Id).Take(MaxAnimals)
             .Select(a => new PerceivedAnimal
             {
                 Id = a.Animal.Id, // A3121: an option aimed at an animal names it as its target
@@ -2461,14 +2568,15 @@ public sealed partial class DecisionsSystem : IWorldSystem
     private readonly Dictionary<string, (List<KnownProperty> Known, LocalizedName? Label)> _knownOfType = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// The nearest things in sight as the contract carries them (at most 64): each with what the asker
+    /// The things in sight as the contract carries them (at most 64; A3276: what the options aim at first, then the nearest -
+    /// chosen by the caller, nearest first): each with what the asker
     /// believes about its type and with what the asker itself calls this kind of thing - the name of an
     /// invention it knows something about; absent for what the data name and for a thing it knows nothing of.
     /// Both belong to the type, so they are looked up once per type and shared by the things of that type.
     /// </summary>
     private List<PerceivedObject> PerceivedObjects(Inhabitant inhabitant, List<WorldObject> things)
     {
-        var count = Math.Min(64, things.Count);
+        var count = Math.Min(MaxPerceivedObjects, things.Count);
         var objects = new List<PerceivedObject>(count);
         var ofType = _knownOfType;
         ofType.Clear();

@@ -115,6 +115,8 @@ def _build_values(
     will = inhabitant.will_to_live
 
     targets = {_id(o.target) for o in request.options if o.target is not None}
+    # A3276 (GWTL #56354): what an option uses with it (combine ... with) is named by it as well.
+    targets |= {_id(p) for o in request.options for p in getattr(o, "partners", None) or []}
     # Objects that options refer to always stay; the rest by distance, then id.
     objects = sorted(
         request.perception.objects,
@@ -217,7 +219,8 @@ def _build_values(
     # Fit the objects into what is left of the character budget; option targets always stay.
     used = sum(len(v) for k, v in values.items() if k != "objects")
     lines: list[str] = []
-    for obj in objects[:max_objects]:
+    # A3276: more targets than max_objects all stay (they come first); the rest only up to max_objects.
+    for obj in objects[: max(max_objects, sum(_id(o.id) in targets for o in objects))]:
         line = _object_line(
             _id(obj.id),
             _id(obj.type),
@@ -422,10 +425,16 @@ def _farther(
     ]
     relations = {_id(r.other): r for r in request.inhabitant.relationships}
     relation_words = _bands(settings, "relation_words")
-    people = sorted(
+    # A3276 (GWTL #56354): one an option aims at is always among them (first), then the most recent.
+    aimed = {_id(o.target) for o in request.options if o.target is not None}
+    remembered = sorted(
         getattr(perception, "remembered_inhabitants", None) or [],
+        key=lambda p: (_id(p.id) not in aimed, p.hours_ago, _id(p.id)),
+    )
+    people = sorted(
+        remembered[: max(int(words.get("max_people", "6")), sum(_id(p.id) in aimed for p in remembered))],
         key=lambda p: (p.hours_ago, _id(p.id)),
-    )[: int(words.get("max_people", "6"))]
+    )
     by_name = "known_called" in words and "stranger_called" in words
     for person in people:
         relation = relations.get(_id(person.id))
@@ -436,10 +445,17 @@ def _farther(
             if by_name
             else who
         )
+        tie = (kin or {}).get(_id(person.id))
         if label != who:  # v30: it knows a name, a tie or a nickname for them
             known, strange = words["known_called"], words["stranger_called"]
         else:
             known, strange = words["known"], words["stranger"]
+        if tie is not None and label == who:
+            # A3276 (GW3, GWTL #56354): kin are never "someone you hardly know" - the tie says who they are, the
+            # numbers (like, trust) stay, as for kin in sight.
+            label = tie  # v29 words: no name out of sight (that is v30's), only the tie
+            known = "$called, you like them $affection and trust them $trust"
+            strange = "$called"
         person_who = (
             Template(known).safe_substitute(
                 called=label,
