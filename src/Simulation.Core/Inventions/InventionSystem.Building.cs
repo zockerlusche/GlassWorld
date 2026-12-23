@@ -318,6 +318,7 @@ public sealed partial class InventionSystem
                     Shapes = [.. kit.Shapes],
                     Colors = [.. kit.Colors.Select(c => c.Id)],
                     MaxParts = Math.Min(kit.MaxParts, _rules.Settings.Limits.MaxParts),
+                    OpenWallM = kit.OpenWallM is { } wall ? new OpenWallM { Min = wall.Min, MaxShare = wall.MaxShare } : null,
                 },
             },
         };

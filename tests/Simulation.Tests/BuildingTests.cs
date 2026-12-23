@@ -233,6 +233,12 @@ public sealed partial class BuildingTests : IDisposable
         Assert.Contains(BuildPlanCheck.PartTooLarge, Check(p => p.Parts.First().SizeM.X = rules.Build.Kit.MaxPartSizeM * 2));
         Assert.Contains(BuildPlanCheck.OutOfBounds, Check(p => p.Parts.Last().PositionM.X = invention.SizeM.X * 3));
 
+        // A3206: an open shape's wall within the kit's limits (at least the least wall, at most a share of the smallest edge).
+        var smallest = Plan().Parts.First().SizeM is var s ? Math.Min(s.X, Math.Min(s.Y, s.Z)) : 0;
+        var limits = rules.Build.Kit.OpenWallM!;
+        Assert.Contains(BuildPlanCheck.WallOutOfLimits, Check(p => p.Parts.First().WallM = (limits.MaxShare * smallest) + 0.01));
+        Assert.DoesNotContain(BuildPlanCheck.WallOutOfLimits, Check(p => p.Parts.First().WallM = Math.Max(limits.Min, limits.MaxShare * smallest / 2)));
+
         IReadOnlyList<string> Check(Action<BuildPlan> change)
         {
             var plan = Plan();

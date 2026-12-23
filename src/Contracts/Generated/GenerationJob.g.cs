@@ -204,6 +204,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("max_parts")]
         public int MaxParts { get; set; } = default!;
 
+        /// <summary>
+        /// A3206: limits for an open shape's wall (from build/kit.json): at least min metres, at most max_share of the part's smallest edge.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("open_wall_m")]
+        public OpenWallM? OpenWallM { get; set; } = default!;
+
     }
 
     /// <summary>
@@ -915,6 +922,18 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonStringEnumMemberName("idea")]
         Idea = 2,
 
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class OpenWallM
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("min")]
+        public double Min { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("max_share")]
+        public double MaxShare { get; set; } = default!;
 
     }
 

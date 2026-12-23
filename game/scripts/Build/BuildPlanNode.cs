@@ -45,7 +45,16 @@ public partial class BuildPlanNode : Node3D
             }
 
             var size = new Vector3((float)part.SizeM.X, (float)part.SizeM.Y, (float)part.SizeM.Z);
-            var (mesh, turn) = MeshFor(part.Shape, size);
+            // A3206: an open shape is drawn open at the top and then turned to its open side (down: half a turn about x;
+            // side: a quarter turn, so its top looks along the part's own +z) - the same swap of axes as the core's raster.
+            var openTo = part.OpenTo ?? BuildPartOpenTo.Up;
+            var open = part.Shape is "hemisphere_open" or "tube_open" or "box_open";
+            var (mesh, turn) = MeshFor(part.Shape, open && openTo == BuildPartOpenTo.Side ? new Vector3(size.X, size.Z, size.Y) : size);
+            if (open)
+            {
+                turn += openTo switch { BuildPartOpenTo.Down => Mathf.Pi, BuildPartOpenTo.Side => Mathf.Pi / 2f, _ => 0f };
+            }
+
             if (!Materials.TryGetValue(color, out var material))
             {
                 material = new ShaderMaterial { Shader = ComicShader };
@@ -100,7 +109,7 @@ public partial class BuildPlanNode : Node3D
     /// shapes use the larger of x and z as diameter; a ring lies flat, its band is y thick (at most half
     /// the radius, so a tall ring stays a ring).
     /// </summary>
-    private static (Mesh Mesh, float TurnX) MeshFor(string shape, Vector3 size)
+    internal static (Mesh Mesh, float TurnX) MeshFor(string shape, Vector3 size)
     {
         var radius = Mathf.Max(size.X, size.Z) / 2f;
         return shape switch
@@ -112,8 +121,46 @@ public partial class BuildPlanNode : Node3D
             "wedge" => (new PrismMesh { Size = size, LeftToRight = 0f }, 0f),
             "ring" => (new TorusMesh { InnerRadius = radius - Mathf.Min(size.Y, radius / 2f), OuterRadius = radius, Rings = 24, RingSegments = 8 }, 0f),
             "hemisphere_open" => (Scaled(new SphereMesh { Radius = 0.5f, Height = 1f, IsHemisphere = true, RadialSegments = 16, Rings = 6 }, size, doubleSided: true, shiftY: -0.5f), Mathf.Pi),
+            // A3206: an elliptic tube with a floor fitting the part's box, and a box of four walls and a floor; both thin
+            // shells seen from in and out (the wall's thickness is the core's matter, not the picture's).
+            "tube_open" => (Scaled(new CylinderMesh { TopRadius = 0.5f, BottomRadius = 0.5f, Height = 1f, RadialSegments = 16, CapTop = false }, size, doubleSided: true), 0f),
+            "box_open" => (OpenBox(size), 0f),
             _ => throw new InvalidDataException($"No mesh for kit shape '{shape}'."),
         };
+    }
+
+    /// <summary>
+    /// Four walls and a floor of the given size, centred, open at the top; each face seen from both sides. Godot takes a
+    /// clockwise triangle as its front (GWTL #55082): the quad as listed is clockwise seen against its cross product, so
+    /// that side gets the negated normal and the reversed quad the normal - light and front agree (checked in BuildPlanCheck).
+    /// </summary>
+    private static ArrayMesh OpenBox(Vector3 size)
+    {
+        var h = size / 2f;
+        Vector3[][] faces =
+        [
+            [new(-h.X, -h.Y, -h.Z), new(h.X, -h.Y, -h.Z), new(h.X, -h.Y, h.Z), new(-h.X, -h.Y, h.Z)],
+            [new(-h.X, -h.Y, -h.Z), new(-h.X, h.Y, -h.Z), new(h.X, h.Y, -h.Z), new(h.X, -h.Y, -h.Z)],
+            [new(-h.X, -h.Y, h.Z), new(h.X, -h.Y, h.Z), new(h.X, h.Y, h.Z), new(-h.X, h.Y, h.Z)],
+            [new(-h.X, -h.Y, -h.Z), new(-h.X, -h.Y, h.Z), new(-h.X, h.Y, h.Z), new(-h.X, h.Y, -h.Z)],
+            [new(h.X, -h.Y, -h.Z), new(h.X, h.Y, -h.Z), new(h.X, h.Y, h.Z), new(h.X, -h.Y, h.Z)],
+        ];
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        foreach (var f in faces)
+        {
+            var normal = (f[1] - f[0]).Cross(f[2] - f[0]).Normalized();
+            foreach (var (quad, n) in new[] { (f, -normal), (f.Reverse().ToArray(), normal) })
+            {
+                foreach (var i in new[] { 0, 1, 2, 0, 2, 3 })
+                {
+                    tool.SetNormal(n);
+                    tool.AddVertex(quad[i]);
+                }
+            }
+        }
+
+        return tool.Commit();
     }
 
     /// <summary>A unit mesh baked to the given size (keeps normals usable for the comic light).</summary>

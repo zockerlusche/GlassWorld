@@ -68,10 +68,11 @@ public partial class BuildPlanCheck : Node3D
                 }
             }
 
-            // Each part's mesh fits its size from the plan (rotation about y aside).
+            // Each part's mesh fits its size from the plan (rotation about y aside). The turn about x counts (A3206): an open
+            // shape open to the side is built with y and z swapped and turned a quarter about x, back into the plan's size.
             foreach (var mesh in node.GetChildren().OfType<MeshInstance3D>())
             {
-                var box = mesh.GetAabb();
+                var box = new Transform3D(Basis.FromEuler(new Vector3(mesh.Rotation.X, 0, 0)), Vector3.Zero) * mesh.GetAabb();
                 var part = plan.Parts.OrderBy(p => p.Step).ElementAt(mesh.GetIndex());
                 var want = new Vector3((float)part.SizeM.X, (float)part.SizeM.Y, (float)part.SizeM.Z);
                 var have = box.Size;
@@ -121,6 +122,7 @@ public partial class BuildPlanCheck : Node3D
             }
         }
 
+        CheckWinding(kit, failures);
         CheckInventionsView(kit, files, failures);
 
         shapes = seenShapes.Count;
@@ -137,6 +139,60 @@ public partial class BuildPlanCheck : Node3D
 
         GD.Print($"BUILD_PLAN_OK plans={plans} parts={parts} shapes={shapes} failures={failures.Count}");
         GetTree().Quit(failures.Count == 0 ? 0 : 1);
+    }
+
+    /// <summary>
+    /// A3206 (GWTL #55082): every triangle of every kit shape faces where its normals point. Godot's own BoxMesh is the
+    /// reference for the winding (a clockwise triangle is the front): its triangles must pass the same check, else the
+    /// check itself is wrong. A shape whose light is the wrong way round (dark on the sunny side) fails here.
+    /// </summary>
+    private static void CheckWinding(BuildKit kit, List<string> failures)
+    {
+        var size = new Vector3(0.4f, 0.2f, 0.3f);
+        if (WrongTriangles(new BoxMesh { Size = size }) is var reference and > 0)
+        {
+            failures.Add($"winding check: Godot's BoxMesh has {reference} triangles against its normals - the check is wrong");
+            return;
+        }
+
+        foreach (var shape in kit.Shapes)
+        {
+            if (WrongTriangles(BuildPlanNode.MeshFor(shape, size).Mesh) is var wrong and > 0)
+            {
+                failures.Add($"kit shape '{shape}': {wrong} triangles face against their normals (light the wrong way round)");
+            }
+        }
+    }
+
+    /// <summary>How many triangles of a mesh face against their vertex normals (Godot: clockwise = front).</summary>
+    private static int WrongTriangles(Mesh mesh)
+    {
+        var wrong = 0;
+        for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
+        {
+            var arrays = mesh.SurfaceGetArrays(surface);
+            var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+            var indices = arrays[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil
+                ? [.. Enumerable.Range(0, vertices.Length)]
+                : arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+            for (var t = 0; t + 2 < indices.Length; t += 3)
+            {
+                int a = indices[t], b = indices[t + 1], c = indices[t + 2];
+                var front = (vertices[c] - vertices[a]).Cross(vertices[b] - vertices[a]);
+                if (front.LengthSquared() < 1e-12f)
+                {
+                    continue; // a point-like triangle (e.g. at a cone's tip) faces nowhere
+                }
+
+                if (front.Dot(normals[a] + normals[b] + normals[c]) <= 0)
+                {
+                    wrong++;
+                }
+            }
+        }
+
+        return wrong;
     }
 
     /// <summary>

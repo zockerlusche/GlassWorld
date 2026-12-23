@@ -238,6 +238,44 @@ public sealed class PlanGeometryTests
         File.WriteAllLines(files[1], lines);
     }
 
+    [Fact]
+    public void AnOpenTubeAndAnOpenBoxHoldWaterAndTurnedDownTheyHoldNothing()
+    {
+        // A3206 (D4714): the kit's open shapes are measured like any shape - from the raster, never from their names.
+        Assert.Contains("container", Give(new BuildPlan { Parts = [Part("tube_open", "wood", 0.1, 0.12, 0.1, 0, 0.06, 0)] }));
+        Assert.Contains("container", Give(new BuildPlan { Parts = [Part("box_open", "wood", 0.3, 0.2, 0.3, 0, 0.1, 0)] }));
+        Assert.DoesNotContain("container", Give(new BuildPlan { Parts = [Opened(Part("tube_open", "wood", 0.1, 0.12, 0.1, 0, 0.06, 0), BuildPartOpenTo.Down)] }));
+        Assert.DoesNotContain("container", Give(new BuildPlan { Parts = [Opened(Part("box_open", "wood", 0.3, 0.2, 0.3, 0, 0.1, 0), BuildPartOpenTo.Side)] }));
+    }
+
+    [Fact]
+    public void AnOpenBoxOpenToTheSideIsAShelterTurnedDownItIsNot()
+    {
+        // GWTL #54606 (1): floor, roof and three walls - the simplest shelter; the same box open below has no way in.
+        Assert.Contains("sheltering", Give(new BuildPlan { Parts = [Opened(Part("box_open", "wood", 1.4, 1.2, 1.4, 0, 0.6, 0), BuildPartOpenTo.Side)] }));
+        Assert.DoesNotContain("sheltering", Give(new BuildPlan { Parts = [Opened(Part("box_open", "wood", 1.4, 1.2, 1.4, 0, 0.6, 0), BuildPartOpenTo.Down)] }));
+    }
+
+    [Fact]
+    public void AThinWallNeverBecomesAHoleInALargeBuild()
+    {
+        // GWTL #54606 (5): the raster draws a wall at least two cells thick (about 6 cm at 3 m) though the plan says
+        // 5 mm, so the wall holds; mass and volume take the true wall.
+        var thin = Opened(Part("tube_open", "wood", 1.2, 3, 1.2, 0, 1.5, 0), BuildPartOpenTo.Up);
+        thin.WallM = 0.005;
+        var geometry = PlanGeometry.Of(new BuildPlan { Parts = [thin] }, Derivation.Settings);
+        Assert.Contains(geometry.Held(_ => true), h => h.OpenTop);
+        var thick = Opened(Part("tube_open", "wood", 1.2, 3, 1.2, 0, 1.5, 0), BuildPartOpenTo.Up);
+        thick.WallM = 0.1;
+        Assert.True(PlanGeometry.Of(new BuildPlan { Parts = [thick] }, Derivation.Settings).SolidMm3 > geometry.SolidMm3);
+    }
+
+    private static BuildPart Opened(BuildPart part, BuildPartOpenTo side)
+    {
+        part.OpenTo = side;
+        return part;
+    }
+
     private static Derived Derive(BuildPlan plan) =>
         Derivation.Derive(plan, t => Materials[t].Properties.ToFrozenSet(StringComparer.Ordinal), t => Materials[t].Density);
 

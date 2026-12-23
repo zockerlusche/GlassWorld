@@ -2119,6 +2119,14 @@
       "text": "Open half sphere"
     },
     {
+      "key": "vocab.shape.tube_open",
+      "text": "Open tube"
+    },
+    {
+      "key": "vocab.shape.box_open",
+      "text": "Open box"
+    },
+    {
       "key": "vocab.tech_level.gathering",
       "text": "Gathering"
     },

@@ -7,24 +7,31 @@ namespace GlassWorld.Game.Build;
 /// <summary>
 /// Window run for D471 D6 screenshots: the building plans of the check data stand on a plain ground in
 /// warm light and are built step by step; with <c>-- --shots=DIR</c> one picture per step is saved and
-/// the run quits. Presentation only.
+/// the run quits. <c>--plans=NAME</c> shows only the check plan of that file name (e.g. all_shapes);
+/// <c>--camera=above|side</c> looks at it from high up at a slant or low from the front, where a shape open to the side
+/// opens (A3206, GWTL #55082: the light on the open shapes next to a closed box). Presentation only.
 /// </summary>
 public partial class BuildPlanView : Node3D
 {
     private readonly List<BuildPlanNode> _nodes = [];
     private string? _shots;
+    private string _view = "default";
     private int _step;
     private int _frames;
 
     /// <inheritdoc/>
     public override void _Ready()
     {
-        _shots = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shots=", StringComparison.Ordinal))?["--shots=".Length..];
+        string? Arg(string name) => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(name, StringComparison.Ordinal))?[name.Length..];
+        _shots = Arg("--shots=");
+        _view = Arg("--camera=") ?? "default";
+        var only = Arg("--plans=");
         var content = ContentLocator.ContentDirectory();
         var kit = ContractSerializer.Deserialize<BuildKit>(File.ReadAllText(Path.Combine(content, "build", "kit.json")));
         var repository = Path.GetDirectoryName(content)!;
         var files = Directory.GetFiles(ProjectSettings.GlobalizePath("res://build/check"), "*.json")
             .Concat(Directory.GetFiles(Path.Combine(repository, "contracts", "examples", "valid"), "job-status.build-plan-*.json"))
+            .Where(f => only is null || Path.GetFileNameWithoutExtension(f) == only)
             .ToList();
         var x = 0f;
         foreach (var file in files)
@@ -63,7 +70,12 @@ public partial class BuildPlanView : Node3D
         var camera = new Camera3D { Fov = 40 };
         AddChild(camera);
         var centre = new Vector3(x / 2f - 1.6f, 0.25f, 0.4f);
-        camera.Position = centre + new Vector3(0, 2.6f, 5.4f);
+        (camera.Position, centre) = _view switch
+        {
+            "above" => (centre + new Vector3(0, 3.2f, 3.6f), centre + new Vector3(0, 0, 0.5f)),
+            "side" => (new Vector3(centre.X, 0.55f, 4.2f), new Vector3(centre.X, 0.25f, 1.4f)),
+            _ => (centre + new Vector3(0, 2.6f, 5.4f), centre),
+        };
         camera.LookAt(centre, Vector3.Up);
     }
 
@@ -80,7 +92,7 @@ public partial class BuildPlanView : Node3D
         {
             Directory.CreateDirectory(_shots);
             var size = GetViewport().GetTexture().GetSize();
-            var file = Path.Combine(_shots, $"build_step{_step}_{size.X}x{size.Y}.png");
+            var file = Path.Combine(_shots, _view == "default" ? $"build_step{_step}_{size.X}x{size.Y}.png" : $"build_{_view}_step{_step}_{size.X}x{size.Y}.png");
             GetViewport().GetTexture().GetImage().SavePng(file);
             GD.Print($"BUILD_SHOT {file}");
         }

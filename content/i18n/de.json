@@ -2119,6 +2119,14 @@
       "text": "Offene Halbkugel"
     },
     {
+      "key": "vocab.shape.tube_open",
+      "text": "Offene Röhre"
+    },
+    {
+      "key": "vocab.shape.box_open",
+      "text": "Offener Kasten"
+    },
+    {
       "key": "vocab.tech_level.gathering",
       "text": "Sammeln"
     },

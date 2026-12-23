@@ -289,6 +289,21 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("step")]
         public int Step { get; set; } = default!;
 
+        /// <summary>
+        /// Wall thickness of an open shape in metres (A3206); without it the data's wall (invention/base_functions.json derive.open_wall_mm). Limits from build/kit.json open_wall_m (core checks).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("wall_m")]
+        public double? WallM { get; set; } = default!;
+
+        /// <summary>
+        /// Which side of an open shape is open (A3206): up (also without it), down, or side (the part's own +z, turned with rotation_y_deg).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("open_to")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<BuildPartOpenTo>))]
+        public BuildPartOpenTo? OpenTo { get; set; } = default!;
+
     }
 
     /// <summary>
@@ -752,6 +767,24 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("z")]
         public double Z { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public enum BuildPartOpenTo
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("up")]
+        Up = 0,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("down")]
+        Down = 1,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("side")]
+        Side = 2,
+
 
     }
 
