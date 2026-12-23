@@ -2775,6 +2775,10 @@
       "text": "Bauplan vermessen"
     },
     {
+      "key": "vocab.event.steps_believed",
+      "text": "Schritte am eigenen Wissen gemessen"
+    },
+    {
       "key": "vocab.event.build_plan_rejected",
       "text": "Bauplan abgelehnt"
     },

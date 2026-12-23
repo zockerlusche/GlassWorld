@@ -115,6 +115,10 @@
       "description": "The core measured an approved building plan: what the thing can do (A3206)."
     },
     {
+      "id": "steps_believed",
+      "description": "How the steps of an answered invention stand by what the inventor believed of its materials (A3262, count only)."
+    },
+    {
       "id": "build_plan_rejected",
       "description": "A building plan was refused."
     },

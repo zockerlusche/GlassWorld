@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text.Json;
 using GlassWorld.Contracts;
 using GlassWorld.Contracts.Validation;
@@ -294,6 +295,53 @@ public sealed class InventionTests : IDisposable
         var shown = host.Inhabitants.EventsSince(0).Any(e => e.Event.Kind == "thought" && e.Event.Text == text);
         Assert.Equal(!blocked, shown);
         Assert.True(host.Types.Contains(InventionSystem.TypeIdFor(job.RequestId)));
+    }
+
+    [Fact]
+    public void HowTheStepsStandByWhatTheInventorBelievedWhenItAskedIsCountedNotJudged()
+    {
+        // A3262 (GWTL #55594, count only): the inventor's beliefs of its materials are kept with the wish when it is sent;
+        // at the answer each step is judged by them (D4746) and the counts reported. What it learns in between does not
+        // count, and nothing is refused for it.
+        var port = new ScriptedJobPort(Keep);
+        var host = World(port, 12);
+        RunUntilJob(host, port);
+        var job = port.Submitted.Single();
+        var inventor = host.Inhabitants.All.Single();
+        var want = Assert.Single(host.Inventions.Wants);
+        var believed = Assert.IsAssignableFrom<IReadOnlyList<WantBelief>>(want.Believed);
+        var materials = job.Payload.Invention!.Materials.Select(m => m.Type).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(materials, believed.Select(b => b.Type));
+        foreach (var b in believed)
+        {
+            Assert.Equal(inventor.Beliefs.About(b.Type).Where(x => x.Belief.Value).Select(x => x.PropertyId).Order(StringComparer.Ordinal), b.True);
+            Assert.Equal(inventor.Beliefs.About(b.Type).Where(x => !x.Belief.Value).Select(x => x.PropertyId).Order(StringComparer.Ordinal), b.False);
+        }
+
+        // Kept through a save, as the store writes a wish.
+        Assert.Equal(JsonSerializer.Serialize(want.Believed), JsonSerializer.Serialize(JsonSerializer.Deserialize<OpenWant>(JsonSerializer.Serialize(want))!.Believed));
+
+        // Learned after asking: not counted.
+        var first = believed[0].Type;
+        inventor.Beliefs.Set(first, "malleable", true, 0.9, KnowledgeSources.Experienced, null, host.World.Tick);
+        var status = Approved(job, ["container"]);
+        var invention = status.Result!.Invention!.Invention!;
+        port.Answer(job, status);
+        host.World.Step();
+
+        var typeId = InventionSystem.TypeIdFor(job.RequestId);
+        var counted = Assert.Single(host.Inhabitants.EventsSince(0), e => e.Event.Kind == InventionSystem.StepsBelieved).Event;
+        Assert.Equal(inventor.Id, counted.InhabitantId);
+        Assert.Equal(typeId, counted.TargetId);
+        var kept = believed.ToDictionary(b => b.Type, b => new BelievedMaterial(b.True.ToFrozenSet(StringComparer.Ordinal), b.False.ToFrozenSet(StringComparer.Ordinal)), StringComparer.Ordinal);
+        var fits = Content.Value.Processes!.BelievedPossible(
+            [.. invention.Steps.Select(s => (s.Process, (IReadOnlyList<string>)[.. s.Materials]))],
+            type => kept.TryGetValue(type, out var m) ? m : BelievedMaterial.Nothing,
+            Content.Value.Inventions.TechLevels.ToList().IndexOf(invention.TechLevel));
+        var expected = string.Join(';', Enum.GetValues<BeliefFit>().Select(f => fits.Count(x => x == f)));
+        Assert.Equal(expected, counted.Detail);
+        Assert.Equal(invention.Steps.Count, counted.Detail!.Split(';').Sum(int.Parse));
+        Assert.True(host.Types.Contains(typeId), "counting refuses nothing");
     }
 
     [Fact]
