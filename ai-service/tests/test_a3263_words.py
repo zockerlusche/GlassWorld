@@ -95,9 +95,11 @@ def test_an_adjective_or_verb_is_a_noun_only_after_a_determiner() -> None:
     assert word_rules(V17.settings, TEXTS, "en") is None
 
 
-def test_no_released_prompt_switches_the_new_rules_on() -> None:
-    """Inactive (GWTL #55678 PR A): reply v18 switches them on, after this."""
+def test_no_prompt_but_reply_v18_switches_the_new_rules_on() -> None:
+    """Inactive (GWTL #55678 PR A); reply v18 (PR B) switches them on, measured before it is used."""
     for path in PROMPTS.rglob("*.toml"):
+        if path.name == "reply.v18.toml":
+            continue
         text = path.read_text(encoding="utf-8")
         for key in ("everyday_words", "determiner_nouns", "own_name_known"):
             assert key not in text, f"{path.name}: {key}"
