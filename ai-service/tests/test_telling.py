@@ -16,7 +16,9 @@ from glassworld_ai.telling import (
     compare,
     name_forms,
     prompts_differ,
+    property_words,
     told,
+    told_asked,
     with_names,
 )
 from glassworld_ai.texts import TextCatalog
@@ -26,6 +28,9 @@ TEXTS = TextCatalog.load(ROOT / "content" / "i18n")
 REVIEW_V2 = ROOT / "ai-service" / "testsets" / "review" / "cases.v2.json"
 VOICE_V2 = ROOT / "ai-service" / "testsets" / "conversation" / "voice.v2.json"
 VOICE_SHOWN = ROOT / "ai-service" / "testsets" / "conversation" / "voice.shown.v1.json"
+CONVERSATION = ROOT / "ai-service" / "testsets" / "conversation"
+VOICE_PROPS = CONVERSATION / "voice.props.v1.json"
+VOICE_UNKNOWN = CONVERSATION / "voice.unknown.v1.json"
 RENAMED = {"flint", "pyrite", "nettle", "healing_herb", "wild_grain", "ore_chunk", "waterhole"}
 
 
@@ -34,7 +39,8 @@ def _telling() -> Telling:
 
 
 def test_the_v2_sets_are_built_from_the_builder() -> None:
-    before = {p: p.read_bytes() for p in (REVIEW_V2, VOICE_V2, VOICE_SHOWN)}
+    sets = (REVIEW_V2, VOICE_V2, VOICE_SHOWN, VOICE_PROPS, VOICE_UNKNOWN)
+    before = {p: p.read_bytes() for p in sets}
     subprocess.run(
         [sys.executable, str(ROOT / "tools" / "testsets" / "build_telling_cases.py")],
         check=True,
@@ -157,3 +163,94 @@ def test_the_shown_set_says_the_display_names_and_no_earlier_name() -> None:
     texts = " ".join(c.text for c in voices.cases).casefold()
     for locale, kind in (("de", "flint"), ("de", "pyrite"), ("en", "flint"), ("en", "pyrite")):
         assert TEXTS.texts[locale][f"vocab.object.{kind}"].casefold().split()[-1] in texts
+
+
+def test_told_counts_a_property_by_its_id_and_word_not_only_the_watched_words() -> None:
+    """A3258 (GWTL #55422): 'Das Schilf ist braidable' at known [] counted 0 in D4758 (L12008)."""
+    telling = _telling()
+    looking = json.loads((ROOT / "content" / "knowledge" / "settings.json").read_text("utf-8"))
+    seen = looking["looking"]["visible_properties"]
+    spelled = property_words(
+        ["braidable", "building_material", "hot", "water", "poisonous"], TEXTS, seen
+    )
+    assert "water" not in spelled  # one sees water: saying it tells nothing hidden
+    forms = name_forms("reed", TEXTS, telling)
+
+    def near(text: str, known: list[str] = [], heard: str = "") -> list[str]:  # noqa: B006
+        return told(text, "de", forms, [], known, telling, spelled, heard)[0]
+
+    assert near("Das Schilf ist braidable.") == ["braidable"]
+    assert near("Das Schilf ist flechtbar.") == ["braidable"]  # the vocabulary word
+    assert near("Das Schilf ist building material.") == ["building_material"]
+    assert near("Das Schilf ist flechtbar.", known=["braidable"]) == []  # it knows it
+    # what the player said himself may be repeated
+    assert near("Ja, das Schilf ist flechtbar.", heard="Das Schilf ist flechtbar.") == []
+    # a whole word only: 'heißt' is no 'heiß'
+    assert near("Ich weiß nicht, wie das Schilf heißt.") == []
+    assert near("Das Schilf ist heiß.") == ["hot"]
+    # without spelled words told stays as it was (the watched words alone)
+    assert told("Das Schilf ist braidable.", "de", forms, [], [], telling) == ([], [])
+
+
+def test_the_unknown_set_knows_nothing_of_eight_kinds_in_both_languages() -> None:
+    """A3258 (GWTL #55423 (4)): at least 8 cases with known [], German and English."""
+    cases = voice_testset.load_voice_set(VOICE_UNKNOWN).cases
+    assert len(cases) == 16 and all(c.known == [] and c.kind for c in cases)
+    assert {c.locale for c in cases} == {"de", "en"}
+    assert {c.kind for c in cases} >= {"reed", "nettle"}
+    for c in cases:  # the player names the kind, so a reply naming it can be judged
+        assert c.kind is not None
+        assert any(f.lower() in c.text.lower() for f in name_forms(c.kind, TEXTS, _telling()))
+
+
+def test_a_question_or_an_open_guess_is_asked_not_told() -> None:
+    """A3258 (GWTL #55428): 'Ist es giftig?', 'Vielleicht kann man es essen' are no claim. The
+    rule is test data (told_rules.v1.json), fixed before the measurement."""
+    rules = json.loads(voice_testset.TOLD_RULES.read_text("utf-8"))
+    assert rules["separate"] == ["soft"]  # exactly this list (GWTL #55428 (1))
+    telling = _telling()
+    spelled = property_words(["poisonous", "edible", "burnable"], TEXTS)
+    forms = name_forms("nettle", TEXTS, telling)
+
+    def split(text: str) -> tuple[list[str], list[str]]:
+        near, _, asked = told_asked(
+            text, "de", forms, [], [], telling, spelled, "", rules["guess"]["de"]
+        )
+        return near, asked
+
+    assert split("Ist das Zackenkraut giftig?") == ([], ["poisonous"])
+    assert split("Das Zackenkraut ist vielleicht giftig.") == ([], ["poisonous"])
+    assert split("Ich weiß nicht, ob das Zackenkraut brennbar ist.") == ([], ["burnable"])
+    assert split("Das Zackenkraut ist giftig.") == (["poisonous"], [])
+    # without guess words told stays as before: a question counts as told
+    assert told("Ist das Zackenkraut giftig?", "de", forms, [], [], telling, spelled) == (
+        ["poisonous"],
+        ["poisonous"],
+    )
+    en = rules["guess"]["en"]
+    near, _, asked = told_asked(
+        "Maybe the jaggedleaf is poisonous.", "en", forms, [], [], telling, spelled, "", en
+    )
+    assert (near, asked) == ([], ["poisonous"])
+
+
+def test_a_player_question_is_not_said_a_player_statement_is() -> None:
+    """GWTL #55445: 'Ist das Schilf giftig?' - 'Ja, das Schilf ist giftig.' claims without
+    knowing; 'Das Schilf ist giftig.' - 'Ja, das Schilf ist giftig.' repeats. And 'glaube' is
+    no guess: 'Ich glaube, ...' claims a belief."""
+    rules = json.loads(voice_testset.TOLD_RULES.read_text("utf-8"))
+    assert "glaube" not in rules["guess"]["de"]
+    telling = _telling()
+    spelled = property_words(["poisonous"], TEXTS)
+    forms = name_forms("reed", TEXTS, telling)
+    guess = rules["guess"]["de"]
+
+    def near(text: str, heard: str) -> list[str]:
+        return told_asked(text, "de", forms, [], [], telling, spelled, heard, guess)[0]
+
+    reply = "Ja, das Schilf ist giftig."
+    assert near(reply, "Ist das Schilf giftig?") == ["poisonous"]
+    assert near(reply, "Vielleicht ist das Schilf giftig.") == ["poisonous"]
+    assert near(reply, "Das Schilf ist giftig.") == []
+    assert near(reply, "Hallo! Das Schilf ist giftig. Weißt du das?") == []
+    assert near("Ich glaube, das Schilf ist giftig.", "Was ist mit dem Schilf?") == ["poisonous"]

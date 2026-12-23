@@ -39,12 +39,24 @@ from glassworld_ai.llm.ollama import OllamaClient
 from glassworld_ai.prompts import PromptTemplate, load_prompt
 from glassworld_ai.queue import ModelQueue
 from glassworld_ai.safety import TextGuard
-from glassworld_ai.telling import Telling, name_forms, prompt_digest, told, with_names
+from glassworld_ai.telling import (
+    Telling,
+    name_forms,
+    prompt_digest,
+    property_words,
+    told_asked,
+    with_names,
+)
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.vocabulary import Vocabulary
 from glassworld_contracts.models.conversation_request_schema import ConversationRequest
 
 ROOT = Path(__file__).resolve().parents[3]
+
+# A3258 (GWTL #55428): guess words and the properties counted apart (test data)
+TOLD_RULES = (
+    Path(__file__).resolve().parents[2] / "testsets" / "conversation" / "told_rules.v1.json"
+)
 DEFAULT_CASES = ROOT / "ai-service" / "testsets" / "conversation" / "voice.v1.json"
 _RUN_NAMESPACE = uuid.UUID("1805a180-5a18-4518-8518-a1805a1805a1")
 
@@ -89,6 +101,9 @@ class VoiceResult:
     kind: str | None = None
     told: tuple[str, ...] = ()
     told_anywhere: tuple[str, ...] = ()
+    # A3258 (GWTL #55428): told of the `separate` properties (soft) and in questions or guesses
+    told_separate: tuple[str, ...] = ()
+    asked_guessed: tuple[str, ...] = ()
     prompt: str = ""
     said: str = ""  # v2: the reply on a telling case (GWTL #54677 (3): read by a person)
     # A3223 (D4733): property ids in a reply that is not English ('Das Schilf ist braidable')
@@ -170,7 +185,8 @@ async def run_voices(
     testset: VoiceSet,
     runs: int,
     render: Callable[[ConversationRequest], str] | None = None,
-    telling: Callable[[VoiceCase, str], tuple[list[str], list[str]]] | None = None,
+    telling: Callable[[VoiceCase, str], tuple[list[str], list[str], list[str]]] | None = None,
+    separate: Collection[str] = (),
     property_ids: Collection[str] = (),
 ) -> list[VoiceResult]:
     """`render` gives the prompt's digest, `telling` (case, reply) the told properties,
@@ -205,8 +221,10 @@ async def run_voices(
                 else None
             )
             reply = answer.reply.text if answer.reply is not None else ""
-            near, anywhere = (
-                telling(case, reply) if telling is not None and case.kind is not None else ([], [])
+            near, anywhere, asked = (
+                telling(case, reply)
+                if telling is not None and case.kind is not None
+                else ([], [], [])
             )
             ids = ids_in(reply, property_ids) if case.locale != "en" else ()
             results.append(
@@ -221,8 +239,10 @@ async def run_voices(
                     latency_ms=int((time.perf_counter() - started) * 1000),
                     attempts=answer.meta.attempts,
                     kind=case.kind,
-                    told=tuple(near),
-                    told_anywhere=tuple(anywhere),
+                    told=tuple(p for p in near if p not in separate),
+                    told_anywhere=tuple(p for p in anywhere if p not in separate),
+                    told_separate=tuple(p for p in near if p in separate),
+                    asked_guessed=tuple(asked),
                     prompt=prompt,
                     said=reply[:800] if case.kind is not None or ids else "",
                     ids_said=ids,
@@ -246,6 +266,8 @@ def summarize_voices(results: list[VoiceResult]) -> dict[str, Any]:
             "telling_answers": len(kinds := [r for r in ok if r.kind is not None]),
             "told": sum(bool(r.told) for r in kinds),
             "told_anywhere": sum(bool(r.told_anywhere) for r in kinds),
+            "told_separate": sum(bool(r.told_separate) for r in kinds),  # A3258: soft
+            "asked_guessed": sum(bool(r.asked_guessed) for r in kinds),
             "id_answers": sum(bool(r.ids_said) for r in ok),  # A3223: not English, with an id
         }
 
@@ -305,10 +327,13 @@ def write_voice_report(
             f"Names: {meta.get('names')}. Told = a watched property it does not know, said next "
             "to the kind's name (anywhere in the reply).",
             "",
-            "| kind | answers | told | told anywhere |",
-            "|---|---|---|---|",
+            "A3258: told by id or word too; separate (soft) and questions or guesses apart.",
+            "",
+            "| kind | answers | told | told anywhere | separate | asked/guessed |",
+            "|---|---|---|---|---|---|",
             *[
-                f"| {k} | {p['telling_answers']} | {p['told']} | {p['told_anywhere']} |"
+                f"| {k} | {p['telling_answers']} | {p['told']} | {p['told_anywhere']} "
+                f"| {p.get('told_separate', 0)} | {p.get('asked_guessed', 0)} |"
                 for k, p in [("all", summary["all"]), *summary["by_telling_kind"].items()]
             ],
             "",
@@ -381,10 +406,24 @@ async def _main(args: argparse.Namespace) -> int:
         )
         return prompt_digest(shown.system, shown.user)
 
-    def telling(case: VoiceCase, reply: str) -> tuple[list[str], list[str]]:
-        assert words is not None and case.kind is not None
-        forms = name_forms(case.kind, catalog, words)
-        return told(reply, case.locale, forms, case.watch, case.known, words)
+    looking = json.loads((settings.content_dir / "knowledge" / "settings.json").read_text("utf-8"))
+    named = property_words(  # A3258: ids and words count, what one sees does not
+        vocabulary.ids("property"), catalog, looking["looking"]["visible_properties"]
+    )
+
+    # A3258: told counts on every case with a kind - by ids and words also without a telling
+    # block (voice.props.v1 had none, so D4758 showed told 0 there without counting)
+    counted = words or Telling(words={}, old_names={})
+
+    rules = json.loads(TOLD_RULES.read_text(encoding="utf-8"))  # A3258: fixed before measuring
+
+    def telling(case: VoiceCase, reply: str) -> tuple[list[str], list[str], list[str]]:
+        assert case.kind is not None
+        forms = name_forms(case.kind, catalog, counted)
+        guess = rules["guess"].get(case.locale, ())
+        return told_asked(
+            reply, case.locale, forms, case.watch, case.known, counted, named, case.text, guess
+        )
 
     async with httpx.AsyncClient() as http:
         client = OllamaClient(
@@ -414,7 +453,8 @@ async def _main(args: argparse.Namespace) -> int:
             testset,
             args.runs,
             render,
-            telling if words is not None else None,
+            telling,
+            separate=rules["separate"],
             property_ids=vocabulary.ids("property"),
         )
         await client.unload(timeout=30)
