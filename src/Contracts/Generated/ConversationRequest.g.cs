@@ -91,6 +91,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("life_stage")]
         public string? LifeStage { get; set; } = default!;
 
+        /// <summary>
+        /// A3263 (GWTL #55678): the speaker's own name (Inhabitant.Name, W1698), so it can say who it is and never takes it for the player's. Optional; absent = it has none yet, or an older core.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("name")]
+        public string? Name { get; set; } = default!;
+
     }
 
     /// <summary>

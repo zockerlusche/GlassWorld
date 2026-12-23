@@ -169,6 +169,11 @@ class Speaker(BaseModel):
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
+    name: str | None = Field(
+        None,
+        description="A3263 (GWTL #55678): the speaker's own name (Inhabitant.Name, W1698), so it can say who it is and never takes it for the player's. Optional; absent = it has none yet, or an older core.",
+        pattern='^[A-Z][a-z]{1,15}$',
+    )
 
 
 class ConversationRequest(BaseModel):

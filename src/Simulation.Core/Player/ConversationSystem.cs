@@ -392,6 +392,9 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
             {
                 Id = inhabitant.Id,
 
+                // A3263 (GWTL #55678): its own name, so it says who it is and never takes it for the player's.
+                Name = inhabitant.Name,
+
                 // B4a R5: its memory, as in the decision request (the summary and the newest events).
                 Memory = InhabitantStates.MemoryOf(inhabitant, _inhabitants.LabelOf),
                 Needs = [.. inhabitant.Needs.Select(n => new Level { Id = n.Key, Value = n.Value })],

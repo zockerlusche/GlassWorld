@@ -71,6 +71,35 @@ class Aliases(BaseModel):
     en: dict[str, En2] | None = None
 
 
+class Everyday(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    de: list[DeItem] | None = None
+    en: list[EnItem] | None = None
+
+
+type Determiner = Annotated[str, Field(..., max_length=40, min_length=1)]
+
+
+type Word = Annotated[str, Field(..., max_length=40, min_length=1)]
+
+
+class En3(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    determiners: list[Determiner] = Field(..., min_length=1)
+    words: list[Word] = Field(..., min_length=1)
+
+
+class AfterDeterminer(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    en: En3 | None = None
+
+
 class GeneralWords(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -90,4 +119,12 @@ class GeneralWords(BaseModel):
     aliases: Aliases | None = Field(
         None,
         description='A3140: other words for a kind of thing of this world, by vocabulary id (grounding.aliases).',
+    )
+    everyday: Everyday | None = Field(
+        None,
+        description='A3263 (GWTL #55678): everyday and nature words that name no thing one could take, eat or use (Wort, Pflanze, Mond). A prompt adds them with grounding.everyday_words; they count only as a whole word, never as part of a compound. No word is the name of a kind of thing of this world.',
+    )
+    after_determiner: AfterDeterminer | None = Field(
+        None,
+        description="A3263 (GWTL #55678): English words of the noun list that are also an adjective or verb ('green', 'sound') count as a noun only right after one of 'determiners' or a number (grounding.determiner_nouns).",
     )
