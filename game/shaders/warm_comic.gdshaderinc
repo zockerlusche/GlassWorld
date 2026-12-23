@@ -43,6 +43,10 @@ uniform bool use_nature = false;
 // How far the top of the model moves in full wind and the height of that top (model units); 0 = still.
 uniform float sway_m = 0.0;
 uniform float sway_height_m = 1.0;
+// A1544 (GWTL #56304): a small flat piece sinks under the snow - from this snow cover (0..1) on it shrinks, at snow_gone it is
+// gone (no area, so no pixel to draw). snow_gone above 1 = snow never hides it.
+uniform float snow_shrink_from = 2.0;
+uniform float snow_gone = 3.0;
 
 #include "res://shaders/nature.gdshaderinc"
 #include "res://shaders/clouds.gdshaderinc"
@@ -81,7 +85,8 @@ void vertex() {
 	nature_up = 0.0;
 	if (use_nature) {
 		base_color = season_color(base_color, CUSTOM0, CUSTOM1);
-		VERTEX = sway(VERTEX, MODEL_MATRIX, sway_m, sway_height_m);
+		float sunk = smoothstep(snow_shrink_from, snow_gone, nature_snow.a);
+		VERTEX = sway(VERTEX * (1.0 - sunk), MODEL_MATRIX, sway_m, sway_height_m);
 		nature_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		nature_up = normalize(MODEL_NORMAL_MATRIX * NORMAL).y;
 	}

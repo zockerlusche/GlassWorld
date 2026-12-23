@@ -443,6 +443,18 @@ class ObjectVisual(BaseModel):
         ge=0.0,
         le=1000.0,
     )
+    snow_shrink_from_permille: int | None = Field(
+        None,
+        description='A1544 (GWTL #56304): for a small flat piece of the grass view, from which snow cover (permille of the ground, content/look/palette.json and weather.json snow_cover) it begins to sink under the snow; give it with snow_gone_permille; absent = snow never hides it.',
+        ge=0,
+        le=1000,
+    )
+    snow_gone_permille: int | None = Field(
+        None,
+        description='A1544 (GWTL #56304): from which snow cover (permille) the piece is gone under the snow; it shrinks softly from snow_shrink_from_permille up to here. Above snow_shrink_from_permille.',
+        ge=1,
+        le=1000,
+    )
 
 
 class ObjectDecor(BaseModel):

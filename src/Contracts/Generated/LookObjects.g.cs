@@ -392,6 +392,20 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("outline_until_m")]
         public double? OutlineUntilM { get; set; } = default!;
 
+        /// <summary>
+        /// A1544 (GWTL #56304): for a small flat piece of the grass view, from which snow cover (permille of the ground, content/look/palette.json and weather.json snow_cover) it begins to sink under the snow; give it with snow_gone_permille; absent = snow never hides it.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("snow_shrink_from_permille")]
+        public int? SnowShrinkFromPermille { get; set; } = default!;
+
+        /// <summary>
+        /// A1544 (GWTL #56304): from which snow cover (permille) the piece is gone under the snow; it shrinks softly from snow_shrink_from_permille up to here. Above snow_shrink_from_permille.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("snow_gone_permille")]
+        public int? SnowGonePermille { get; set; } = default!;
+
     }
 
     /// <summary>

@@ -48,6 +48,12 @@ public sealed record ObjectLook(
     /// <summary>A1544 (GWTL #56304): up to which camera distance a grass-view plant gets the ink outline (0 = never, null = always).</summary>
     public double? OutlineUntilM { get; init; }
 
+    /// <summary>
+    /// A1544 (GWTL #56304): the snow cover (0..1) from which a small flat piece sinks under the snow and the cover at which it is
+    /// gone, or null when snow never hides it.
+    /// </summary>
+    public (double From, double Gone)? SnowHides { get; init; }
+
     /// <summary>Whether a grass-view level that begins <paramref name="beginM"/> metres from the camera draws this look's outline.</summary>
     public bool OutlinedFrom(double beginM) => OutlineUntilM is not { } until || beginM < until;
 }
@@ -200,6 +206,7 @@ public sealed class ObjectLooks
                 visual.Reach?.ToString().ToLowerInvariant())
             {
                 OutlineUntilM = visual.OutlineUntilM,
+                SnowHides = SnowHidesOf(visual),
             };
             visuals.Add(look);
             foreach (var type in visual.Types)
@@ -276,6 +283,22 @@ public sealed class ObjectLooks
 
     /// <summary>Whether the data has an entry for the type.</summary>
     public bool Knows(string typeId) => _byType.ContainsKey(typeId) || (RootOf?.Invoke(typeId) is { } root && _byType.ContainsKey(root));
+
+    // A1544: both snow values or neither, the piece gone above where it begins to sink.
+    private static (double From, double Gone)? SnowHidesOf(ObjectVisual visual)
+    {
+        if (visual.SnowShrinkFromPermille is null && visual.SnowGonePermille is null)
+        {
+            return null;
+        }
+
+        if (visual.SnowShrinkFromPermille is not { } from || visual.SnowGonePermille is not { } gone || gone <= from)
+        {
+            throw new InvalidDataException($"objects.json: visual '{visual.Id}' needs snow_shrink_from_permille and snow_gone_permille together, gone above shrink.");
+        }
+
+        return (from / 1000.0, gone / 1000.0);
+    }
 
     /// <summary>The look of a type, or the fallback marker.</summary>
     public ObjectLook For(string typeId) =>

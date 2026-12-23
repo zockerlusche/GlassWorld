@@ -231,4 +231,35 @@ public sealed class GroundDetailTests
         var leaves = Read<LookObjects>("look", "objects.json").Visuals.Single(v => v.Id == "decor_leaves");
         Assert.Equal(ObjectLookShape.Litter, leaves.Shape);
     }
+
+    [Fact]
+    public void SmallPlantsDrawNoOutlineAndLeavesAndPebblesGoUnderAClosedSnowCover()
+    {
+        // GWTL #56304: the grass view's small plants carry no ink outline (each would be drawn twice); fallen leaves and pebbles
+        // sink under a closed cover (snowfall), not under the thin winter cover without it.
+        var data = Read<LookObjects>("look", "objects.json");
+        var palette = Read<LookPalette>("look", "palette.json").Colors.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        var looks = new ObjectLooks(data, palette);
+        var grass = Read<LookNature>("look", "nature.json").Grass.Types;
+        Assert.All(grass, t => Assert.False(looks.For(t).OutlinedFrom(0), t));
+        Assert.True(looks.For("decor_shrub").OutlinedFrom(0));
+        var winter = Read<LookPalette>("look", "palette.json").Seasons.Single(s => s.Season == "winter").SnowCover;
+        string[] sinking = ["decor_leaves", "decor_pebbles"];
+        foreach (var type in sinking)
+        {
+            var snow = Assert.NotNull(looks.For(type).SnowHides);
+            Assert.True(snow.From > winter && snow.Gone < 0.9, $"{type}: {snow}");
+        }
+
+        Assert.Null(looks.For("decor_grass").SnowHides);
+    }
+
+    [Fact]
+    public void ASnowValueAloneIsRefused()
+    {
+        var data = Read<LookObjects>("look", "objects.json");
+        data.Visuals.Single(v => v.Id == "decor_leaves").SnowGonePermille = null;
+        var palette = Read<LookPalette>("look", "palette.json").Colors.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        Assert.Throws<InvalidDataException>(() => new ObjectLooks(data, palette));
+    }
 }

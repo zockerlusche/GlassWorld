@@ -74,8 +74,8 @@ public partial class GrassView : Node3D
     // outline pass when the look draws no outline there (each plant would otherwise be drawn twice).
     private Material MaterialFor(ObjectLook look, Material material, double beginM)
     {
-        var outline = look.OutlinedFrom(beginM);
-        if (outline || material.NextPass is null)
+        var outline = look.OutlinedFrom(beginM) && material.NextPass is not null;
+        if ((outline || material.NextPass is null) && look.SnowHides is null)
         {
             return material;
         }
@@ -83,7 +83,25 @@ public partial class GrassView : Node3D
         if (!_materials.TryGetValue((look.VisualId, outline), out var made))
         {
             made = (Material)material.Duplicate();
-            made.NextPass = null;
+            if (!outline)
+            {
+                made.NextPass = null;
+            }
+
+            // A1544: the snow that hides small flat pieces (the outline pass follows its plant: same values).
+            if (look.SnowHides is { } snow && made is ShaderMaterial shader)
+            {
+                shader.SetShaderParameter("snow_shrink_from", (float)snow.From);
+                shader.SetShaderParameter("snow_gone", (float)snow.Gone);
+                if (outline && shader.NextPass is ShaderMaterial ink)
+                {
+                    var inkCopy = (ShaderMaterial)ink.Duplicate();
+                    inkCopy.SetShaderParameter("snow_shrink_from", (float)snow.From);
+                    inkCopy.SetShaderParameter("snow_gone", (float)snow.Gone);
+                    shader.NextPass = inkCopy;
+                }
+            }
+
             _materials[(look.VisualId, outline)] = made;
         }
 

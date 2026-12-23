@@ -1237,7 +1237,9 @@
       "rest": "centre",
       "align": "ground",
       "footprint_m": 0.0,
-      "outline_until_m": 0.0
+      "outline_until_m": 0.0,
+      "snow_shrink_from_permille": 600,
+      "snow_gone_permille": 850
     },
     {
       "id": "decor_leaves",
@@ -1255,7 +1257,9 @@
       "rest": "centre",
       "align": "ground",
       "footprint_m": 0.0,
-      "outline_until_m": 0.0
+      "outline_until_m": 0.0,
+      "snow_shrink_from_permille": 600,
+      "snow_gone_permille": 850
     }
   ],
   "stream_sources": {
