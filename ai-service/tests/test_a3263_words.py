@@ -19,8 +19,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_told_check import Model, _request, _talk  # pyright: ignore[reportPrivateUsage]
+from test_told_check import Model, _talk  # pyright: ignore[reportPrivateUsage]
 
+from glassworld_ai import voice_testset
 from glassworld_ai.conversation import grounding_check
 from glassworld_ai.grounding import everyday_words, fold, stem, unknown_nouns, word_rules
 from glassworld_ai.prompts import PromptTemplate, load_prompt
@@ -30,6 +31,20 @@ from glassworld_contracts.models.conversation_request_schema import Conversation
 REPO = Path(__file__).resolve().parents[2]
 PROMPTS = REPO / "prompts"
 TEXTS = TextCatalog.load(REPO / "content" / "i18n")
+UNKNOWN = REPO / "ai-service/testsets/conversation/voice.unknown.v1.json"
+
+
+def _request(case_id: str, **speaker: Any) -> ConversationRequest:
+    """A case of the unknown set as the core sends it - nulls kept: a required, nullable field
+    (knowledge told_by) would be lost with exclude_none - and a name for the voice already."""
+    testset = voice_testset.load_voice_set(UNKNOWN)
+    case = next(c for c in testset.cases if c.id == case_id)
+    data = voice_testset.request_for(testset, case, 0).model_dump(mode="json")
+    data["speaker"]["relation_to_player"].update(called="Klopfer", called_heard=False)
+    data["speaker"].update(speaker)
+    return ConversationRequest.model_validate(data)
+
+
 V17 = load_prompt(PROMPTS, "conversation/reply", 17)
 ON = {"everyday_words": True, "determiner_nouns": True}
 
@@ -122,7 +137,7 @@ def test_with_the_switches_its_own_name_the_given_name_and_everyday_words_pass()
 
 
 def _nameless(**speaker: Any) -> ConversationRequest:
-    data = _request("unknown-spring_water-de", **speaker).model_dump(mode="json", exclude_none=True)
+    data = _request("unknown-spring_water-de", **speaker).model_dump(mode="json")
     data["speaker"]["relation_to_player"].pop("called", None)
     data["speaker"]["relation_to_player"].pop("called_heard", None)
     return ConversationRequest.model_validate(data)
