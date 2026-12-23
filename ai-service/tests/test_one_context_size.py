@@ -135,3 +135,27 @@ def test_no_released_prompt_but_the_word_question_names_a_context_size() -> None
         if "num_ctx" in p.read_text(encoding="utf-8")
     )
     assert named == ["prompts/wordkind/kind.v1.toml"]
+
+
+def _bodies_without_size(path: Path) -> list[str]:
+    """Dict literals that are an Ollama request body (a model and a prompt or messages) inside a
+    function that never names num_ctx. An unload ({model, keep_alive: 0}) has no prompt."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    found: list[str] = []
+    for function in ast.walk(tree):
+        if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        if "num_ctx" in ast.unparse(function):
+            continue
+        for node in ast.walk(function):
+            if isinstance(node, ast.Dict):
+                keys = {k.value for k in node.keys if isinstance(k, ast.Constant)}
+                if "model" in keys and keys & {"prompt", "messages"}:
+                    found.append(f"{path.relative_to(REPO)}:{node.lineno} ({function.name})")
+    return found
+
+
+def test_every_direct_generate_or_chat_body_carries_the_size() -> None:
+    """GWTL #55884: the first start's benchmark posted /api/generate without num_ctx (loaded with
+    4096, the first real call loaded again) - a body built by hand is found here too, in tools/."""
+    assert [hit for path in CODE for hit in _bodies_without_size(path)] == []

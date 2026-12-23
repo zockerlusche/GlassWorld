@@ -197,6 +197,13 @@ def create_app(
                     str(settings.ollama_url), client, settings.keep_alive, settings.num_ctx
                 ),
             )
+            if residency.knows(ollama.model):
+                # A3268 c) (GWTL #55817): only through the residency, never past the budget, and
+                # never while the night keeps the language model unloaded for images or sound
+                ollama.load_with(
+                    lambda: _load_language_model(residency, ollama.model),
+                    lambda: not app.state.planner.language_model_blocked(),
+                )
             comfy_driver = ComfyUIDriver(str(settings.comfyui_url), client)
             app.state.comfyui_driver = comfy_driver
             residency.register_driver("comfyui", comfy_driver)
@@ -266,6 +273,7 @@ def create_app(
                     warm_task.cancel()
                     with contextlib.suppress(asyncio.CancelledError):
                         await warm_task
+                await ollama.close()  # A3268 c): a background load ends with the service
                 # Every way out (POST /shutdown, parent gone, signal) frees the VRAM: first close
                 # the queue (waiting calls end at once, nothing reloads the model), then unload.
                 app.state.stopping = True
@@ -1122,6 +1130,19 @@ def _ids_if_valid(data: object) -> tuple[str | None, int | None]:
     return valid_rid, valid_tick
 
 
+async def _load_language_model(residency: Residency, model: str) -> None:
+    """A3268 c): the background load of a call that found the model missing in Ollama (/api/ps) -
+    only through the residency (budget, never-together models). The residency may still count it
+    as loaded (Ollama let it go after a long pause or was restarted, GWTL #55898): forget that
+    first, then load. A refusal (budget, no driver) becomes OllamaUnavailableError, so decisions
+    and conversations answer model_unavailable with their log line as for any missing model."""
+    residency.lost(model)
+    try:
+        await residency.ensure(model)
+    except ResidencyError as error:
+        raise OllamaUnavailableError(f"the language model cannot be loaded: {error}") from error
+
+
 async def _warm_up(app: FastAPI, ollama: OllamaClient, retry_s: float) -> None:
     """Load the model; on failure stay "failed" (degraded) and try again after `retry_s`."""
     while True:
@@ -1130,7 +1151,8 @@ async def _warm_up(app: FastAPI, ollama: OllamaClient, retry_s: float) -> None:
             if residency.knows(ollama.model):
                 # Through the residency: it unloads never-together models (e.g. sound) first and
                 # refuses a model above the budget. A refusal is a failed warm-up, never a
-                # load past the budget (review GW1 N1).
+                # load past the budget (review GW1 N1). A3268 c): a call's background load goes
+                # the same way; the residency's lock makes it one load, never two.
                 await residency.ensure(ollama.model)
             else:
                 await ollama.warm_up(timeout=300)  # model without footprint: not tracked
@@ -1214,7 +1236,11 @@ def _build_benchmark(settings: Settings, client: httpx.AsyncClient, app: FastAPI
     tier: str | None = getattr(app.state, "tier", None)
     language = (
         OllamaLanguageProbe(
-            str(settings.ollama_url), client, settings.decider_model, settings.keep_alive
+            str(settings.ollama_url),
+            client,
+            settings.decider_model,
+            settings.keep_alive,
+            num_ctx=settings.num_ctx,  # A3268: measured as it is used, loaded once
         )
         if settings.decider_backend == "ollama"
         else None
