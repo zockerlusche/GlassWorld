@@ -104,6 +104,7 @@ from glassworld_ai.safety import TextGuard
 from glassworld_ai.security import make_access_guard
 from glassworld_ai.selfcheck import image_ready, learn_by_day, self_check
 from glassworld_ai.sound import MockSound, MossSound, MossWorker, load_generation_settings
+from glassworld_ai.telling import ClaimCheck
 from glassworld_ai.text_judge import OllamaTextJudge, TextJudge, categories
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.validation import ContractValidator
@@ -1683,6 +1684,8 @@ def _build_conversation(
         judge=_text_judge(settings, ollama, queue) if settings.text_guard_conversation else None,
         retries=settings.text_guard_reply_retries,
         quiet=vocabulary.silent_when_false,  # A3149
+        # A3258 part 2: claims of properties it does not know (only a reply v17+ asks for it)
+        claims=ClaimCheck.load(settings.content_dir, vocabulary.ids("property"), texts),
     )
 
 
