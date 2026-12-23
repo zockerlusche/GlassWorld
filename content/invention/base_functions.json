@@ -173,6 +173,7 @@
     "max_cells_per_edge": 96,
     "open_wall_mm": 10,
     "water_density_permille": 1000,
+    "contact_mm": 20,
     "room_sitting_mm": [
       600,
       900,

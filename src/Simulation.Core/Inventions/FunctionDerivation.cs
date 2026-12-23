@@ -71,20 +71,75 @@ public sealed class FunctionDerivation
     }
 
     /// <summary>
+    /// A3206 2b (GWTL #54915): whether a material flows - the object data's <c>fluid</c>, a changed thing's that of what it
+    /// was made from, an invented material's only when all it is made of flows; anything else is solid.
+    /// </summary>
+    /// <param name="typeId">The material type.</param>
+    /// <param name="madeOf">What an invented type is made of, or null for a type that is not invented.</param>
+    /// <param name="data">The object data's value for a type in the data (omitted = false), or null for a type not in it.</param>
+    /// <param name="rootOf">What a changed thing was made from, or null.</param>
+    public static bool Flows(string typeId, Func<string, IReadOnlyCollection<string>?> madeOf, Func<string, bool?> data, Func<string, string?>? rootOf) =>
+        Flows(typeId, madeOf, data, rootOf, 0);
+
+    private static bool Flows(string typeId, Func<string, IReadOnlyCollection<string>?> madeOf, Func<string, bool?> data, Func<string, string?>? rootOf, int depth)
+    {
+        ArgumentNullException.ThrowIfNull(madeOf);
+        ArgumentNullException.ThrowIfNull(data);
+        for (var i = 0; i < 8 && typeId is not null && depth < 8; i++)
+        {
+            if (madeOf(typeId) is { } materials)
+            {
+                return materials.Count > 0 && materials.All(m => Flows(m, madeOf, data, rootOf, depth + 1));
+            }
+
+            if (data(typeId) is { } flows)
+            {
+                return flows;
+            }
+
+            typeId = rootOf?.Invoke(typeId)!;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Measures <paramref name="plan"/> and gives the properties of every entry whose measures all hold.
     /// </summary>
     /// <param name="plan">The accepted plan.</param>
     /// <param name="truth">The true properties of a material type.</param>
     /// <param name="density">The density of a material type in permille of water's unit (1 g/cm³), or null when unknown.</param>
-    public Derived Derive(BuildPlan plan, Func<string, FrozenSet<string>> truth, Func<string, int?> density)
+    /// <param name="fluid">
+    /// Whether a material type flows (A3206 2b); a flowing part bears nothing and is left out. Without it nothing flows.
+    /// </param>
+    public Derived Derive(BuildPlan plan, Func<string, FrozenSet<string>> truth, Func<string, int?> density, Func<string, bool>? fluid = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(truth);
         ArgumentNullException.ThrowIfNull(density);
         var parts = plan.Parts.ToList();
-        var geometry = PlanGeometry.Of(plan, Settings);
+
+        // A3206 2b: only what touching parts join to the ground counts, and nothing that flows (GWTL #54907, #54915).
+        var (geometry, loose, flowing, leftOut) = PlanGeometry.Of(plan, Settings).Bearing(i => fluid?.Invoke(parts[i].Material) == true, Settings.ContactMm);
+        var notes = new List<string>();
+        if (loose > 0)
+        {
+            notes.Add("parts:loose=" + loose.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (flowing > 0)
+        {
+            notes.Add("parts:fluid=" + flowing.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (geometry.SolidCells == 0)
+        {
+            return new Derived([], null, notes);
+        }
+
         var materials = parts.Select(p => truth(p.Material)).ToList();
         bool Has(int part, string property) => materials[part].Contains(property);
+        bool Kept(int part) => !leftOut[part];
         var cell = geometry.CellVolumeMm3;
 
         // Mass and displacement on the same basis (GWTL #54204): each part's filled volume - its cells, each counted once,
@@ -108,7 +163,6 @@ public sealed class FunctionDerivation
         var (length, ends) = geometry.Tips();
 
         var granted = new SortedSet<string>(StringComparer.Ordinal);
-        var notes = new List<string>();
         foreach (var (function, derive) in _entries)
         {
             var holds = true;
@@ -180,7 +234,7 @@ public sealed class FunctionDerivation
 
             if (derive.MaterialsAny is { Count: > 0 } any)
             {
-                holds &= Enumerable.Range(0, parts.Count).All(i => any.Any(p => Has(i, p)));
+                holds &= Enumerable.Range(0, parts.Count).Where(Kept).All(i => any.Any(p => Has(i, p)));
             }
 
             if (holds)
@@ -198,5 +252,8 @@ public sealed class FunctionDerivation
 /// <summary>What the core measured of a built thing (A3206): kept with the invention, never measured again.</summary>
 /// <param name="Granted">Properties its measures gave, in ordinal order.</param>
 /// <param name="DensityPermille">The thing's density as a whole (mass over its filled volume), or null when a material had none.</param>
-/// <param name="Notes">Why a measure made no statement (<c>function:no_density</c>).</param>
+/// <param name="Notes">
+/// Why a measure made no statement (<c>function:no_density</c>) and which parts were left out (<c>parts:loose=n</c>: hanging
+/// in the air, <c>parts:fluid=n</c>: flowing).
+/// </param>
 public sealed record Derived(IReadOnlyList<string> Granted, int? DensityPermille, IReadOnlyList<string> Notes);

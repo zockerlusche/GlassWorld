@@ -43,6 +43,12 @@ class DeriveSettings(BaseModel):
         ge=500,
         le=1500,
     )
+    contact_mm: int = Field(
+        ...,
+        description="Largest gap in millimetres between two parts, or between a part and the ground, that still counts as touching (A3206 2b). A part counts for what the thing can do only when touching parts join it to the ground - the thing rests on its lowest solid point; a part hanging in the air does nothing, the plan stays valid. At least the raster's own cell is bridged where the cell is coarser.",
+        ge=0,
+        le=200,
+    )
     room_sitting_mm: list[RoomSittingMmItem] = Field(
         ...,
         description='Free box a sitting inhabitant needs, x y z in millimetres (x and z may swap).',

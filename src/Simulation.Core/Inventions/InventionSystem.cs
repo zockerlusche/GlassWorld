@@ -698,6 +698,16 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
     }
 
     /// <summary>
+    /// A3206 2b (GWTL #54915): whether a material flows - the object data's <c>fluid</c>, a changed thing's that of what it
+    /// was made from, an invented material's only when all it is made of flows.
+    /// </summary>
+    private bool FluidOf(string typeId) => FunctionDerivation.Flows(
+        typeId,
+        t => _inventions.TryGetValue(t, out var record) ? [.. Parse(record).Materials] : null,
+        t => _types.Content.Contains(t) ? _types.Content.Params(t).Fluid == true : null,
+        RootOf);
+
+    /// <summary>
     /// A3206: measures the accepted plan of <paramref name="typeId"/> and gives the thing what its measures show - only in a
     /// world of the new laws and with derivation data; kept with the invention.
     /// </summary>
@@ -708,7 +718,7 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
             return;
         }
 
-        var derived = derivation.Derive(plan, t => _types.Contains(t) ? _types.TrueProperties(t) : FrozenSet<string>.Empty, DensityOf);
+        var derived = derivation.Derive(plan, t => _types.Contains(t) ? _types.TrueProperties(t) : FrozenSet<string>.Empty, DensityOf, FluidOf);
         if (derived.Granted.Count > 0)
         {
             _types.Grant(typeId, derived.Granted);
