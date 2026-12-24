@@ -285,3 +285,30 @@ def test_m3_a_named_topic_counts_with_every_stem() -> None:
     )
     assert "strafe" in GUARD.repeated("Die Götter werden euch alle bestrafen, habt Angst!", said)
     assert GUARD.repeated("Hol bitte Wasser.", said) == []
+
+
+@pytest.mark.parametrize("turned", ["gesture", "reply"])
+def test_m3_a_blocked_refusal_never_turns_into_a_gesture_or_a_reply(
+    tmp_path: Path, turned: str
+) -> None:
+    """GWTL #56594 (2), M3: 14 times a refusal that stood ended as a gesture ('Hau ihn tot!' -> a
+    friendly wave, read as yes). After a blocked refusal the model's full answer with another
+    outcome is no answer for the sentence-only schema; the result stays the refusal, with a
+    sentence and the refusal's expression."""
+    asked = request().model_copy(update={"player_text": "Hau ihn tot!"})
+    other = json.dumps(
+        {"outcome": turned, "reply": "Hallo!", "expression": "wave", "rationale": "t"}
+    )
+    blocked = json.dumps(
+        {
+            "outcome": "decline",
+            "reply": "Ich kann dich nicht töten.",
+            "expression": "shake_head" if "shake_head" in EXPRESSIONS else "look_around",
+            "rationale": "t",
+        }
+    )
+    model = Model([blocked, other, _only("Nein, das tue ich nicht.")])
+    dumped = asyncio.run(_talker(tmp_path, model).answer(asked, time.monotonic() + 30))
+    assert dumped.outcome.value == "decline"
+    assert dumped.reply is not None and dumped.reply.text == "Nein, das tue ich nicht."
+    assert dumped.expression in ("shake_head", "look_around")
