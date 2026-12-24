@@ -2,6 +2,7 @@ using GlassWorld.Contracts;
 using GlassWorld.Simulation.Decisions;
 using GlassWorld.Simulation.Inhabitants;
 using GlassWorld.Simulation.Inventions;
+using GlassWorld.Simulation.Objects;
 
 namespace GlassWorld.Simulation.Tests;
 
