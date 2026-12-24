@@ -139,6 +139,13 @@ public sealed class UtilityBrain
                 }
             }
 
+            if (c.SearchRemembered == true && (c.SearchAction is null || c.TargetInhabitant is { OutOfSight: true }
+                || weights.SearchRememberedHalfM is null || weights.SearchRememberedHalfHours is null || weights.SearchArrivedM is null))
+            {
+                // A3261: looking where it remembers what would help - the data says how near and fresh weigh and when it has looked there.
+                throw new InvalidDataException($"Utility consideration for '{c.Action}': search_remembered needs a search_action (not with out_of_sight) and search_remembered_half_m, search_remembered_half_hours and search_arrived_m.");
+            }
+
             if (c.RequiresAlso is not null && (c.TargetProperty is null || c.SearchAction is not null))
             {
                 throw new InvalidDataException($"Utility consideration for '{c.Action}': requires_also needs a target_property and no search_action.");
@@ -360,6 +367,9 @@ public sealed class UtilityBrain
         /// </summary>
         public Func<Inhabitant, IReadOnlyList<(string Id, bool Own)>>? KinToLookAfter { get; set; }
 
+        /// <summary>A3261 (GWTL #56512): whether the first knows that the second died (its own knowledge, A3251); null = it knows of no death.</summary>
+        public Func<string, string, bool>? KnowsDeath { get; set; }
+
         /// <summary>A3218: an inhabitant by id (alive), or null.</summary>
         public Func<string, Inhabitant?>? InhabitantById { get; set; }
 
@@ -558,7 +568,7 @@ public sealed class UtilityBrain
 
             if (c.TargetInhabitant is not null)
             {
-                Company(inhabitant, c, urgency, inSight ?? [], givenUp, searching, options);
+                Company(inhabitant, c, urgency, inSight ?? [], givenUp, searching, scratch, options);
                 continue;
             }
 
@@ -612,7 +622,8 @@ public sealed class UtilityBrain
 
                 if (!givenUp.Contains(key))
                 {
-                    options.Add(new Candidate(search, null, score, key));
+                    // A3261 (GWTL #55621): first where it remembers such a thing (Destination), only without one at random nearby.
+                    options.Add(new Candidate(search, null, score, key, Destination: c.SearchRemembered == true ? RememberedPlace(inhabitant, c, scratch) : null));
                 }
             }
         }
@@ -1109,7 +1120,7 @@ public sealed class UtilityBrain
     /// inhabitant in sight (nearer scores higher, ties by id), else the search action while the inhabitant
     /// knows someone familiar and sees none of them. Only its own relationships decide who is familiar.
     /// </summary>
-    private void Company(Inhabitant inhabitant, Consideration c, double urgency, IReadOnlyList<Inhabitant> inSight, IReadOnlySet<string> givenUp, ISet<string>? searching, List<Candidate> options)
+    private void Company(Inhabitant inhabitant, Consideration c, double urgency, IReadOnlyList<Inhabitant> inSight, IReadOnlySet<string> givenUp, ISet<string>? searching, Scratch scratch, List<Candidate> options)
     {
         if (urgency <= 0 || _familiarity is not { } familiarity)
         {
@@ -1145,9 +1156,102 @@ public sealed class UtilityBrain
             searching?.Add(key);
             if (!givenUp.Contains(key))
             {
-                options.Add(new Candidate(search, null, urgency * Weights.SearchWeight, key));
+                // A3261 (GWTL #56505): first where it last saw one of them (its own memory, LastSeen), only then at random nearby.
+                options.Add(new Candidate(search, null, urgency * Weights.SearchWeight, key, Destination: c.SearchRemembered == true ? LastSeenPlace(inhabitant, c, scratch) : null));
             }
         }
+    }
+
+    /// <summary>
+    /// A3261: the search actions that look where another was last seen (search_remembered with a target_inhabitant); a spot looked at
+    /// without seeing the other is marked fruitless for them (InhabitantsSystem), so the search does not go back there at once.
+    /// </summary>
+    public IReadOnlyList<string> LastSeenSearches => _lastSeenSearches ??= [.. Weights.Considerations.Where(c => c.SearchRemembered == true && c.TargetInhabitant is not null && c.SearchAction is not null).Select(c => c.SearchAction!).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
+    private string[]? _lastSeenSearches;
+
+    /// <summary>A3261: whether this inhabitant's life stage looks at remembered places first (search_remembered_stages; omitted = every stage).</summary>
+    private bool SearchesRemembered(Inhabitant inhabitant) =>
+        Weights.SearchRememberedStages is not { Count: > 0 } stages || (inhabitant.LifeStage is { } stage && stages.Contains(stage));
+
+    /// <summary>A3261: how much a remembered place leads the search - near before far, fresh before old (both halves from the data).</summary>
+    private double RememberedWeight(Inhabitant inhabitant, Position place, long seenTick, Scratch scratch)
+    {
+        var hours = scratch.Clock.PerHour > 0 ? Math.Max(0, scratch.Clock.Tick - seenTick) / (double)scratch.Clock.PerHour : 0.0;
+        return 1.0 / (1.0 + (Distance(inhabitant.Position, place) / Weights.SearchRememberedHalfM!.Value)) / (1.0 + (hours / Weights.SearchRememberedHalfHours!.Value));
+    }
+
+    /// <summary>
+    /// A3261 (GWTL #55621 points 3-5): the place of a thing the inhabitant remembers (Inhabitant.Places) and believes has the target property
+    /// and nothing it avoids - its own memory, never a look at the world: if the thing is gone it walks there anyway and finds out (the system
+    /// forgets the place once it stands there, search_arrived_m). The best by belief x nearness x freshness; places it stands at do not lead
+    /// (looked there), nor ones it cannot walk to. Null = no such place: the search goes at random nearby.
+    /// </summary>
+    private Position? RememberedPlace(Inhabitant inhabitant, Consideration c, Scratch scratch)
+    {
+        if (c.TargetProperty is not { } property || inhabitant.Places.Count == 0 || !SearchesRemembered(inhabitant))
+        {
+            return null;
+        }
+
+        var arrived = Weights.SearchArrivedM!.Value;
+        Position? best = null;
+        var bestScore = 0.0;
+        foreach (var place in inhabitant.Places.Values)
+        {
+            if (Distance(inhabitant.Position, place.Position) <= arrived
+                || (scratch.Walkable is { } walkable && !walkable(inhabitant.Position, place.Position)))
+            {
+                continue;
+            }
+
+            var score = BelievedFactor(inhabitant, place.TypeId, property) * AvoidFactor(inhabitant, place.TypeId, c.AvoidProperties) * RememberedWeight(inhabitant, place.Position, place.Tick, scratch);
+            if (score > bestScore)
+            {
+                best = place.Position;
+                bestScore = score;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// A3261 (GWTL #56505): where the inhabitant last saw one of the others the consideration aims at (its own memory, LastSeen) - near before far,
+    /// fresh before old; not a spot it stands at, one marked fruitless for that other (looked there, not seen), one it cannot walk to,
+    /// nor one whose death it knows of (a death it does not know of it finds out there).
+    /// Null = none: the search goes at random nearby.
+    /// </summary>
+    private Position? LastSeenPlace(Inhabitant inhabitant, Consideration c, Scratch scratch)
+    {
+        if (inhabitant.LastSeen.Count == 0 || _familiarity is not { } familiarity || !SearchesRemembered(inhabitant))
+        {
+            return null;
+        }
+
+        var arrived = Weights.SearchArrivedM!.Value;
+        Position? best = null;
+        var bestScore = 0.0;
+        foreach (var (id, seen) in inhabitant.LastSeen)
+        {
+            if (!familiarity.Familiar(inhabitant, id)
+                || scratch.KnowsDeath?.Invoke(inhabitant.Id, id) == true // only a death it knows of, never the world's truth (GWTL #56512)
+                || Distance(inhabitant.Position, seen.Position) <= arrived
+                || inhabitant.Fruitless.Exists(f => f.TargetId == id && f.Until > scratch.Clock.Tick && string.Equals(f.Action, c.SearchAction, StringComparison.Ordinal))
+                || (scratch.Walkable is { } walkable && !walkable(inhabitant.Position, seen.Position)))
+            {
+                continue;
+            }
+
+            var score = RememberedWeight(inhabitant, seen.Position, seen.Tick, scratch);
+            if (score > bestScore)
+            {
+                best = seen.Position;
+                bestScore = score;
+            }
+        }
+
+        return best;
     }
 
     /// <summary>A1726 (known_only): the confidence that a type has a property, 0 when the inhabitant believes nothing about it.</summary>
