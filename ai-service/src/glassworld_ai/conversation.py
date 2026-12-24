@@ -823,7 +823,10 @@ class OllamaConversation:
             reserve = 1 if again_refusal and not final_ask and turn < self._retries else 0
             inner = min(self._settings.max_retries, max(0, budget - attempts - 1 - reserve))
             try:
-                answer = await self._ask(request, ask, schema, check, inner, deadline)
+                # GWTL #56527 (d): the LAST try of a refusal has no check for unknown words -
+                # 'answer' or 'creature' in a refusal harm nobody, silence does (W1701)
+                asked_check = None if final_ask else check
+                answer = await self._ask(request, ask, schema, asked_check, inner, deadline)
             except JobFailedError as error:
                 if not (again_refusal and error.code == "invalid_model_output"):
                     raise
@@ -845,11 +848,15 @@ class OllamaConversation:
             # A3258 part 2: the cheap check of claims first, then the AI text check - every new
             # answer through both (GWTL #55531 (4)); one note per new try, no chain of both, and
             # together at most the new tries of today (#55531 (3)).
-            told = self._told(data, request)
-            note = grounding_note(self._template, unknown) if unknown else None
+            # GWTL #56527 (d): in the last try of a refusal only the guard may still keep the
+            # sentence back - no claim check, no unknown words
+            told = None if final_ask else self._told(data, request)
+            note = grounding_note(self._template, unknown) if unknown and not final_ask else None
             outcome = answer.value.get("outcome")
-            if turn == 0:
-                decided = outcome  # v19: what it decided first - the last try keeps it
+            if turn == 0 or outcome in REFUSING:
+                # v19 (GWTL #56527 (a)): the latest refusal or not-understood decides the last
+                # try, also when the first answer was a reply (M2: talk_07, unseen2_s02)
+                decided = outcome
             refusing = refusal is not None and outcome in REFUSING
             # v19 (A3275, GWTL #56427): a refusal the content guard blocked was left out at once
             # (B2644) - now asked for again; one repeating a youth protection word of the voice's

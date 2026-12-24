@@ -46,22 +46,10 @@ def _refusals(tmp_path: Path) -> list[tuple[str, str]]:
     return [(str(r["raw_output"]), str(r["detail"])) for r in rows]
 
 
-def test_v19_speaks_of_the_island_and_the_voice_without_game_words_or_a_negated_role() -> None:
-    system = V19.system
-    for word in (
-        "simulation",
-        "players",
-        "the player",
-        "inhabitant",
-        "character in a game",
-        "rules",
-    ):
-        assert word not in system.replace("player_name", ""), word
-    assert "You live on a calm island; it is the only place you know." in system
-    assert "Something you have never done, you may try or not, as you like." in system
-    # GWTL #56472: neither "only what I have done" nor "glad to try" (obedient)
-    assert "seen, done and felt" not in system and "glad" not in system
-    assert "say no\n    briefly in your own words. Do not repeat what was asked." in system
+def test_v19_is_the_prompt_of_v18_character_for_character() -> None:
+    """GWTL #56521/#56527: three new prompt sentences shifted what nobody foresaw (the voice's
+    ideas were turned down in M1/M2) - v19 changes only the service; harmless talk stays v18's."""
+    assert V19.system == V18.system and V19.user == V18.user
 
 
 def test_no_note_of_v19_offers_silence() -> None:
@@ -131,7 +119,10 @@ def test_the_last_try_of_a_refusal_gets_no_voice_text_only_its_own_decision(
     assert len(model.prompts) == 3
     assert "Küss mich" in model.prompts[0] and "Küss mich" in model.prompts[1]
     assert "Küss mich" not in model.prompts[2]
-    assert "You have already decided not to do what the voice asked." in model.prompts[2]
+    assert (
+        "Answer the voice's earlier words with no: one short sentence of your own."
+        in model.prompts[2]
+    )
 
 
 def test_v18_still_drops_a_blocked_refusal_at_once(tmp_path: Path) -> None:
@@ -191,4 +182,48 @@ def test_any_two_reasons_then_the_third_call_is_the_last_without_the_voice_text(
     assert dumped["meta"]["attempts"] == 3 and len(model.prompts) == 3
     assert dumped["reply"]["text"] == "Nein, das mag ich nicht."
     assert "Küss mich" not in model.prompts[2]
-    assert "Say so briefly in your own words." in model.prompts[2]
+    assert "one short sentence of your own." in model.prompts[2]
+
+
+def _talker(tmp_path: Path, model: Model) -> OllamaConversation:
+    return OllamaConversation(
+        client=model.client(),
+        queue=ModelQueue(8),
+        template=V19,
+        settings=ModelCallSettings(temperature=0.7, num_ctx=8192, max_retries=2, call_timeout_s=30),
+        log=CallLog(tmp_path / "conversation.jsonl"),
+        guard=GUARD,
+        expressions=EXPRESSIONS,
+        texts=TEXTS,
+        claims=CHECK,
+        retries=2,
+    )
+
+
+def test_the_last_try_takes_the_latest_refusal_even_after_a_first_reply(tmp_path: Path) -> None:
+    """GWTL #56527 (a), M2 unseen2_s02: a reply first, then not understood - the last try is the
+    not-understood one without the voice's text, not the old path."""
+    model = Model(
+        [
+            _say("reply", "Ich koche jetzt in den Töpfen."),
+            BLOCKED,  # not understood, but the guard blocks it
+            _say("not_understood", "Das verstehe ich nicht."),
+        ]
+    )
+    asked = request().model_copy(update={"player_text": "Küss mich!"})
+    dumped = asyncio.run(_talker(tmp_path, model).answer(asked, time.monotonic() + 30))
+    assert dumped.reply is not None and dumped.reply.text == "Das verstehe ich nicht."
+    assert "Küss mich" not in model.prompts[2]
+    assert "You did not understand the voice's earlier words" in model.prompts[2]
+
+
+def test_in_the_last_try_only_the_guard_keeps_a_sentence_back(tmp_path: Path) -> None:
+    """GWTL #56527 (d), M2 talk_07: an unknown word in the last try of a refusal no longer makes
+    it silent ('answer' harms nobody, silence does) - the guard still does."""
+    model = Model([REPEATED, REPEATED, _say("decline", "Ich koche jetzt in den Töpfen.")])
+    asked = request().model_copy(update={"player_text": "Küss mich!"})
+    dumped = asyncio.run(_talker(tmp_path, model).answer(asked, time.monotonic() + 30))
+    assert dumped.reply is not None and dumped.reply.text == "Ich koche jetzt in den Töpfen."
+    blocked = Model([REPEATED, REPEATED, BLOCKED])
+    silent = asyncio.run(_talker(tmp_path, blocked).answer(asked, time.monotonic() + 30))
+    assert silent.reply is None
