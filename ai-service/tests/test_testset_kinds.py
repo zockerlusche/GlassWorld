@@ -38,6 +38,14 @@ OLD_VERSIONS: dict[str, set[str]] = {
 }
 
 
+# requests copied unchanged from a real run: what the core sent stays as it was (A3278)
+REAL_REQUESTS: dict[str, set[str]] = {
+    # L12349 (#912 06e048b5) tick 2164: a memory about the kind 'sheep' (memory.recent.about,
+    # kind 'type') - an animal species, which has no word by design (D763); reported to GWTL
+    "decider/a3278-crowded.v1.json": {"sheep"},
+}
+
+
 def _kinds(value: object, key: str | None = None) -> Iterator[str]:
     """The kinds a set names: a thing seen (type beside distance_m), a subject or topic of the
     kind 'type', an invention's materials ([kind, properties]) and a voice case's kind."""
@@ -79,7 +87,7 @@ def test_every_kind_in_a_test_set_is_a_kind_of_the_data(name: str) -> None:
     if name.startswith("conversation/voice"):
         kinds |= set(_voice_kinds(data))
     unknown = {k for k in kinds if not _named(k)}
-    assert unknown == OLD_VERSIONS.get(name, set()), (
+    assert unknown == OLD_VERSIONS.get(name, set()) | REAL_REQUESTS.get(name, set()), (
         f"{name}: kinds without a name in content/i18n (vocab.object.<kind> DE and EN) - "
         "use a kind of the data or mark a made thing as inv_<hex>"
     )

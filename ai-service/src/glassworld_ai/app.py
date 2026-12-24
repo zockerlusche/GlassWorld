@@ -45,6 +45,7 @@ from glassworld_ai.decider.backends import (
     ReplayDecider,
 )
 from glassworld_ai.decider.mock import MockWeights
+from glassworld_ai.decider.window import Window
 from glassworld_ai.diagnostics import report
 from glassworld_ai.dialogue import MockDialogues, OllamaDialogues, ReplayDialogues
 from glassworld_ai.errors import error_response, install_error_handlers
@@ -1792,6 +1793,7 @@ def _build_decider(
             num_ctx=settings.num_ctx,
             char_budget=settings.prompt_char_budget,
             max_retries=settings.max_retries,
+            window=Window.from_settings(settings),  # A3278
         ),
         log=log,
         texts=TextCatalog.load(settings.content_dir / "i18n"),
