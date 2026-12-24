@@ -250,6 +250,12 @@ class DeciderSettings(BaseModel):
         ge=1,
         le=8760,
     )
+    release_options_max: int | None = Field(
+        None,
+        description='A3277 (GWTL #56582): in a question without a subject (a free moment) the decider may be offered to put down what the inhabitant has with it - the held thing first, then the last thing put into its held container, only what the core can put down now - at most this many options. Only an offer: no weight, no time limit, never done for it (B2460, B2578). Omitted or 0 = not offered (as before).',
+        ge=0,
+        le=8,
+    )
     ask_cooldown_hours: int = Field(
         ...,
         description='Game hours before the same inhabitant asks about the same subject again.',

@@ -219,6 +219,7 @@ def _build_values(
     # Fit the objects into what is left of the character budget; option targets always stay.
     used = sum(len(v) for k, v in values.items() if k != "objects")
     lines: list[str] = []
+    held_words = _table_of(settings, "held_words")  # A3277: {hand = ..., container = ...}
     # A3276: more targets than max_objects all stay (they come first); the rest up to max_objects.
     for obj in objects[: max(max_objects, sum(_id(o.id) in targets for o in objects))]:
         line = _object_line(
@@ -227,6 +228,9 @@ def _build_values(
             obj.distance_m,
             worth_saying(obj.known_properties, vocab.silent_when_false),  # A3149
             called(_id(obj.type)),
+            # A3277 (GWTL #56582): what it has with it, in the prompt's words (held_words); without
+            # them the line stays as before (older prompts unchanged)
+            held_words.get(_id(held)) if (held := getattr(obj, "held", None)) else None,
         )
         if _id(obj.id) not in targets and used + len(line) > char_budget:
             break
@@ -718,7 +722,12 @@ def _environment(
 
 
 def _object_line(
-    object_id: str, kind: str, distance: float, known: Sequence[Any], name: str | None = None
+    object_id: str,
+    kind: str,
+    distance: float,
+    known: Sequence[Any],
+    name: str | None = None,
+    held: str | None = None,
 ) -> str:
     if known:
         beliefs = "; ".join(
@@ -730,7 +739,8 @@ def _object_line(
     else:
         knowledge = "you know nothing about it yet"
     said = f' (you call it "{name}")' if name else ""
-    return f"- {_humanize(kind)} [{object_id}]{said}, {distance:.1f} m away: {knowledge}"
+    where = held or f"{distance:.1f} m away"
+    return f"- {_humanize(kind)} [{object_id}]{said}, {where}: {knowledge}"
 
 
 def _option_line(

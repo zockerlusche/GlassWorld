@@ -1955,6 +1955,28 @@ public sealed partial class DecisionsSystem : IWorldSystem
                     }
 
                     break;
+                case VocabularyEntryTarget.Object when target is null && _actions.Timing(action).Releases && _settings.ReleaseOptionsMax is > 0 and var most:
+                    // A3277 (GWTL #56582): without a subject (a free moment) putting down what it has with it - the held thing
+                    // first, then the last thing put into its held container; only what the core can put down now
+                    // (MayPutDown), at most the data's number. Only an offer: no weight, no time limit, never done for it
+                    // (B2460, B2578) - whether it keeps it, puts it down or gives it away is the inhabitant's choice.
+                    var released = 0;
+                    var carried = asker.Carried.AsEnumerable().Reverse();
+                    foreach (var thing in (asker.Held is { } inHand ? carried.Prepend(inHand) : carried).ToList())
+                    {
+                        if (released >= most)
+                        {
+                            break;
+                        }
+
+                        if (InhabitantsSystem.MayPutDown(asker, thing) && !Rests(asker, action, thing, tick))
+                        {
+                            (isIntended ? first : raw).Add((action, thing, null));
+                            released++;
+                        }
+                    }
+
+                    break;
                 default:
                     // Other inhabitant actions follow with B3/B9; object actions need a subject.
                     break;
@@ -2734,6 +2756,11 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 KnownProperties = type.Known,
                 Label = type.Label,
                 AboveM = AboveCm?.Invoke(thing.Id) is > 0 and var above ? Math.Round(above / 100.0, 1) : null,
+                // A3277 (GWTL #56582): what it has with it - in its hand or in the container it holds; distance 0 alone
+                // also fits a thing at its feet.
+                Held = inhabitant.Held == thing.Id ? PerceivedObjectHeld.Hand
+                    : inhabitant.Carried.Contains(thing.Id) ? PerceivedObjectHeld.Container
+                    : null,
             });
         }
 

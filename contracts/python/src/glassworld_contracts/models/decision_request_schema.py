@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -47,6 +48,11 @@ class StuckBuilding(BaseModel):
     )
 
 
+class Held(StrEnum):
+    hand = 'hand'
+    container = 'container'
+
+
 class PerceivedObject(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -74,6 +80,10 @@ class PerceivedObject(BaseModel):
     label: common_schema.LocalizedName | None = Field(
         None,
         description="What THIS inhabitant calls this kind of thing (type), by its own knowledge only: the inhabitants' name of an invention it believes anything about (it invented it, built it, tried it, looked at it, was told about it). Absent when it knows nothing of it, and for things the data name (the id is the vocabulary key, i18n key vocab.object.<id>). Never a truth the inhabitant does not know; resolved when the message is built. Optional (absent also from an older core).",
+    )
+    held: Held | None = Field(
+        None,
+        description="A3277 (GWTL #56582): this inhabitant has the thing with it - 'hand' = in its hand, 'container' = in the container it holds. Absent = lying there (distance_m 0 alone does not say it). What it knows of itself, never of others. Optional (absent also from an older core).",
     )
 
 

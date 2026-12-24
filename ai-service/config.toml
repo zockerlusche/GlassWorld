@@ -46,7 +46,9 @@ decider_window_tokens_per_char = 0.32       # L12349: 154 decide v29 prompts, to
 decider_window_tokens_per_char_max = 0.35   # GWTL #56501: the learned ratio never above (start + 10 %)
 decider_window_learn_from_tokens = 2000     # GWTL #56501: learned only from prompts this long
 # left out first to last; short_targets = fewer known properties per thing (the true, most certain stay)
-decider_window_trim = ["far_things", "far_animals", "outlines", "old_people", "old_places", "short_targets"]
+# GWTL #56584 (L12369, D4802): far_things left out only things decide v29 never showed and made its
+# "... and N more" wrong - not a step any more (it stays in the code for prompts that show more)
+decider_window_trim = ["far_animals", "outlines", "old_people", "old_places", "short_targets"]
 max_retries = 2            # engineering handbook: at most two retries
 queue_size = 64
 question_prompt = "question/ask"   # B4a S2; backend follows decider_backend (ollama/mock/replay)
