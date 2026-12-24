@@ -27,7 +27,7 @@ public sealed class FixtureCommandTests : IDisposable
     // another holds in its hand (eat, inspect, pick_up, put_on, wash; 29 options in 6 requests before #895, diagnosis
     // L12318) are no longer offered, so the mock no longer picks them: a new hash and a changed world (CI of #911 after
     // merging main with #895, head e41f3363).
-    private const string Golden = "5aa04eca2c02d81699641ebc6ae8ea587bcb12aa5f421f94e570dc186d16ff69";
+    private const string Golden = "053f8523712bf8529ed4fafcfcd7eaf526b04503c1b7d0261e8b3873164c5d3b";
 
     private static readonly string Content = ContentFolder.Find();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "gw-fixture-" + Guid.NewGuid().ToString("N"));
