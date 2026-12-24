@@ -165,17 +165,10 @@ def _build_values(
         who = "someone" if template.version >= 4 else "person"
 
         def nickname(label: str, sex: str | None = None) -> str | None:
-            """v5 (R11): a feature nickname in the player's language. A3176 (R11.3): by sex
-            (msg.nickname.<id>.<sex>: the German article, 'die Hinkende' / 'der Hinkende'), else
-            vocab.nickname.<id>, else the id in words."""
+            """v5 (R11): a feature nickname in the player's language - b9 prompts only."""
             if not b9_parts(template):
                 return None
-            found = None
-            if texts is not None:
-                if sex:
-                    found = texts.get(locale, f"msg.nickname.{label}.{sex}")
-                found = found or texts.get(locale, f"vocab.nickname.{label}")
-            return found or _humanize(label)
+            return _nickname_words(texts, locale, label, sex)
 
         kin = _kin(request, settings) if settings.get("people_kin") else None
         values.update(
@@ -209,7 +202,10 @@ def _build_values(
     if life_part(template):
         # v27 (A3204): the own name stays under "Your name" (setting life_own_name = false).
         values["life"] = _life(
-            request, settings, own_name=bool(settings.get("life_own_name", True))
+            request,
+            settings,
+            own_name=bool(settings.get("life_own_name", True)),
+            label_words=lambda label, sex: _nickname_words(texts, locale, label, sex),
         )
     if b9_parts(template):
         values["culture"] = _culture(request, settings, locale)
@@ -361,6 +357,18 @@ def _animals(request: DecisionRequest, settings: dict[str, Any]) -> str:
         for a in sorted(seen, key=lambda a: (a.distance_m, _id(a.direction), _id(a.state)))
     ]
     return f"{words['heading']}\n" + "\n".join(lines) + "\n\n"
+
+
+def _nickname_words(texts: Any, locale: str, label: str, sex: str | None) -> str:
+    """A feature nickname in the player's language (v5, R11). A3176 (R11.3): by sex
+    (msg.nickname.<id>.<sex>: the German article, 'die Hinkende' / 'der Hinkende'), else
+    vocab.nickname.<id>, else the id in words."""
+    found = None
+    if texts is not None:
+        if sex:
+            found = texts.get(locale, f"msg.nickname.{label}.{sex}")
+        found = found or texts.get(locale, f"vocab.nickname.{label}")
+    return found or _humanize(label)
 
 
 def _called_label(
@@ -870,7 +878,12 @@ def _names_seen(request: DecisionRequest) -> dict[str, str]:
     return names
 
 
-def _life(request: DecisionRequest, settings: dict[str, Any], own_name: bool = True) -> str:
+def _life(
+    request: DecisionRequest,
+    settings: dict[str, Any],
+    own_name: bool = True,
+    label_words: Callable[[str, str | None], str] | None = None,
+) -> str:
     """Prompt v5 (B9 R1/R4/R6/R17): life stage and age, family, reputation, grief. All optional.
     v27 (A3204): whether it was born here (a parent among its ties) when the prompt has
     ``origin_lines``; the own name unless the prompt shows it elsewhere (``own_name``);
@@ -910,15 +923,27 @@ def _life(request: DecisionRequest, settings: dict[str, Any], own_name: bool = T
         lines.append("- " + more.replace("$count", str(left_out)))
     # v33 (A3251, GWTL #56244/#56450): those it was close to and knows have died - the core's order
     # (closest first), at most departed_prompt_max; a name only if it knew one, never an id or how.
+    # GWTL #56614 (1): no name but its own label -> the label as a nickname (the words of the
+    # nickname prompts); 'whose name you never knew' only when both are missing.
     line, nameless = (
         str(settings.get("departed_line", "")),
         str(settings.get("departed_nameless", "")),
     )
+    labelled = str(settings.get("departed_labelled", ""))
     for gone_one in (
         (request.departed or [])[: int(settings.get("departed_prompt_max", 0))] if line else []
     ):
-        known = _proper(gone_one.called.name) if gone_one.called is not None else None
-        text = line.replace("$name", f'"{known}"') if known else nameless
+        called = gone_one.called
+        known = _proper(called.name) if called is not None else None
+        feature = getattr(called, "label", None) if called is not None else None
+        sex = getattr(called, "sex", None) if called is not None else None
+        if known:
+            text = line.replace("$name", f'"{known}"')
+        elif feature is not None and labelled and label_words is not None:
+            words = label_words(_id(feature), _id(sex) if sex else None)
+            text = labelled.replace("$label", f'"{words}"')
+        else:
+            text = nameless
         if text:
             lines.append(f"- {text}")
     if not bool(settings.get("life_extras", True)):

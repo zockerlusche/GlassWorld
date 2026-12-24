@@ -66,6 +66,22 @@ def test_the_closest_three_are_said_with_the_name_it_knew_and_never_an_id() -> N
     assert life.index("Mara") < life.index("never knew") < life.index("Tilo")
 
 
+def test_no_name_but_its_own_label_is_said_as_the_nickname() -> None:
+    """GWTL #56614 (1), L12374: the dead one had no name the survivors knew, but both had a label
+    ('tall', 'elder') - said as the nickname (the nickname prompts' words, by sex), never 'whose
+    name you never knew'; that only when both are missing."""
+    departed = [
+        {"id": "inh-000041", "called": {"name": None, "label": "tall", "sex": "male"}},
+        {"id": "inh-000042"},
+    ]
+    text = _rendered(33, _request(CASES[0], departed))
+    life = text[text.index("## Your life") :]
+    assert '- someone you were close to, whom you called "' in life
+    assert '"der Große" (a nickname) - has died' in life  # the case speaks German
+    assert life.count("whose name you never knew") == 1  # only the one with neither
+    assert "inh-000041" not in text
+
+
 def test_v29_says_nothing_of_departed() -> None:
     departed = [{"id": "inh-000041", "called": {"name": "Quirin", "label": None}}]
     text = _rendered(29, _request(CASES[0], departed))

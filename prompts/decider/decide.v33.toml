@@ -1,6 +1,6 @@
 name = "decider/decide"
 version = 33
-description = "v33 (A3251, GWTL #56244/#56450): under 'Your life', after the family, those this inhabitant was close to and knows have died (request.departed, from the core: only deaths it knows of, closest first) - at most departed_prompt_max (3), the closest first, one line each in the style of the family: 'someone you were close to: \"Mara\" - has died', without a known name 'someone you were close to, whose name you never knew - has died'; never an id, never how. Without departed the prompt is character for character v29. Inactive until measured (a15 in full, GWTL #56299). Text of v29: v29 (A3215, F5830 = B, D4694 no. 14, GWTL #54270): kinds of things are named by their display names, never by their ids - 'healing_herb' told the model what the herb does (now 'scentleaf'); a changed thing by its base kind's name. Prompt text and the rest as v28 (word kinds behind the check)."
+description = "v33 (A3251, GWTL #56244/#56450): under 'Your life', after the family, those this inhabitant was close to and knows have died (request.departed, from the core: only deaths it knows of, closest first) - at most departed_prompt_max (3), the closest first, one line each in the style of the family: 'someone you were close to: \"Mara\" - has died', without a known name but with its own label (the nickname words, GWTL #56614) 'someone you were close to, whom you called \"the tall one\" (a nickname) - has died', with neither 'someone you were close to, whose name you never knew - has died'; never an id, never how. Without departed the prompt is character for character v29. Inactive until measured (a15 in full, GWTL #56299). Text of v29: v29 (A3215, F5830 = B, D4694 no. 14, GWTL #54270): kinds of things are named by their display names, never by their ids - 'healing_herb' told the model what the herb does (now 'scentleaf'); a changed thing by its base kind's name. Prompt text and the rest as v28 (word kinds behind the check)."
 
 system = """
 You are the inner voice of one inhabitant of a small island world. Who this inhabitant is -
@@ -142,6 +142,7 @@ more_family = "and $count more of your family"
 # they died, never how; at most 3 lines, the closest first (v27 took the grief line out once).
 departed_line = "someone you were close to: $name - has died"
 departed_nameless = "someone you were close to, whose name you never knew - has died"
+departed_labelled = "someone you were close to, whom you called $label (a nickname) - has died"   # GWTL #56614: no name, its own label
 departed_prompt_max = 3
 life_extras = false  # v27 (A3204): no reputation (it comes with gossip) and no grief line in "Your life"
 name_field = true  # v27 (A3204): the answer field name_text, only when name_person is offered
