@@ -20,6 +20,7 @@ public partial class WorldAudio : Node3D
     private const string BaseFolder = "res://assets/sound/base/";
     private readonly Dictionary<MixBusId, List<AudioStreamPlayer3D>> _pools = [];
     private readonly Dictionary<string, AudioStreamWav?> _fileStreams = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _loading = new(StringComparer.Ordinal);
     private BaseSounds? _baseSounds;
     private InventionSounds? _inventionSounds;
     private string? _useAction;
@@ -106,6 +107,7 @@ public partial class WorldAudio : Node3D
         _director = new SoundDirector(RetroAudio.Library!, _mixer, _baseSounds?.Variants);
         _feed = new WorldFeed(host);
         _worldSeed = worldSeed;
+        LoadAhead();
         _music = new WorldMusic { Name = "WorldMusic" };
         AddChild(_music);
         if (!_music.Setup(host, worldSeed, BusName(MixBusId.Music)))
@@ -198,6 +200,7 @@ public partial class WorldAudio : Node3D
     /// <summary>A3144: the work of <see cref="_Process"/>, timed in the benchmark's profile (<see cref="FrameProbe"/>).</summary>
     private void FrameWork(double delta)
     {
+        TakeLoaded();
         if (_silenced || _feed is null || _director is null || _mixer is null)
         {
             // Review GW2 #587: the extra sources are taken anyway, so they do not pile up while nothing is heard.
@@ -312,6 +315,14 @@ public partial class WorldAudio : Node3D
             _scene.Stop();
             _scene.Stream = null;
         }
+
+        // A3256: a load started at setup and never played is collected, so nothing is left loading at exit.
+        foreach (var path in _loading)
+        {
+            _ = ResourceLoader.LoadThreadedGet(path);
+        }
+
+        _loading.Clear();
     }
 
     /// <summary>
@@ -808,7 +819,9 @@ public partial class WorldAudio : Node3D
         {
             if (!_fileStreams.TryGetValue(file, out var stream))
             {
-                stream = GD.Load<AudioStreamWav>(BaseFolder + file);
+                // A3256: taken from the load started at setup (it waits only if that is not done yet).
+                var path = BaseFolder + file;
+                stream = _loading.Remove(path) ? ResourceLoader.LoadThreadedGet(path) as AudioStreamWav : GD.Load<AudioStreamWav>(path);
                 _fileStreams[file] = stream;
             }
 
@@ -819,6 +832,58 @@ public partial class WorldAudio : Node3D
         }
 
         return RetroAudio.Stream(soundId, variant, _worldSeed);
+    }
+
+    /// <summary>
+    /// A3256 (A1544 D4749): a sound was loaded or rendered in the frame it first played (18-20 ms, a synth-only use sound at
+    /// 97 s of the bench's camera path). At setup every file of the base library is requested as a threaded load and every
+    /// synth-only sound the map can play is rendered on a worker, so the first play only takes what is ready.
+    /// </summary>
+    private void LoadAhead()
+    {
+        if (_baseSounds is { } library)
+        {
+            foreach (var path in library.Library.Sounds.SelectMany(s => s.Files).Select(f => BaseFolder + f.File).Distinct(StringComparer.Ordinal))
+            {
+                if (!_fileStreams.ContainsKey(path[BaseFolder.Length..]) && !_loading.Contains(path)
+                    && ResourceLoader.LoadThreadedRequest(path) == Error.Ok)
+                {
+                    _loading.Add(path);
+                }
+            }
+        }
+
+        var synth = RetroAudio.Library!;
+        var synthOnly = synth.UsedSoundIds().Where(id => _baseSounds?.File(id, 0) is null)
+            .SelectMany(id => Enumerable.Range(0, Math.Max(1, synth.Recipe(id).Variants)).Select(v => (id, v)));
+        _ = RetroAudio.Prewarm(synthOnly, _worldSeed);
+    }
+
+    /// <summary>
+    /// A3256: the loads started at setup are taken into the cache as soon as they are done, a few per frame (asking costs
+    /// nothing), so none is left in the loader - a load never taken leaks at exit.
+    /// </summary>
+    private void TakeLoaded()
+    {
+        if (_loading.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var path in _loading.Take(8).ToList())
+        {
+            var status = ResourceLoader.LoadThreadedGetStatus(path);
+            if (status == ResourceLoader.ThreadLoadStatus.InProgress)
+            {
+                continue;
+            }
+
+            _loading.Remove(path);
+            if (status == ResourceLoader.ThreadLoadStatus.Loaded)
+            {
+                _fileStreams[path[BaseFolder.Length..]] = ResourceLoader.LoadThreadedGet(path) as AudioStreamWav;
+            }
+        }
     }
 
     /// <summary>Smoke run only: every sound of the base library plays from its file, not from the synth.</summary>
