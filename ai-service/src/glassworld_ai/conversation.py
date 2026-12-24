@@ -83,6 +83,26 @@ from glassworld_contracts.models.conversation_response_schema import Conversatio
 ROLE_PROMPT = "conversation/reply"
 ROLE = "conversation"
 REPLY_MAX = 200
+# v19 (GWTL #56633 (2)): after a caught refusal one sentence is wanted - a shorter limit, less time
+SENTENCE_MAX = 120
+# GWTL #56633 (3): a model's control token ('<|eot_id|>') and all after it never reach the player
+_CONTROL = re.compile(r"<\|[^|>]*\|>.*", re.DOTALL)
+# a whole sentence: up to its end mark (and a closing quote); a cut-off rest without one is none
+_SENTENCE = re.compile(r"[^.!?\u2026]*[.!?\u2026]+[\"'\u00bb\u201c\u201d]?")
+
+
+def without_control(text: str) -> str:
+    """The text before the first control token of the model."""
+    return _CONTROL.sub("", text).strip()
+
+
+def whole_sentences(text: str) -> list[str]:
+    """v19 (GWTL #56633 (1)): the whole sentences of a reply in order, control tokens cut off."""
+    return [
+        m.group(0).strip() for m in _SENTENCE.finditer(without_control(text)) if m.group(0).strip()
+    ]
+
+
 OUTCOMES = ("reply", "gesture", "not_understood", "decline")
 # A3137 PR2 (B6 R13): what the AI text check returns for a refused player's text - never a
 # choice of the model, so it stays out of the model's schema.
@@ -200,7 +220,7 @@ def sentence_schema() -> dict[str, Any]:
         "type": "object",
         "additionalProperties": False,
         "required": ["reply"],
-        "properties": {"reply": {"type": "string", "minLength": 1, "maxLength": REPLY_MAX}},
+        "properties": {"reply": {"type": "string", "minLength": 1, "maxLength": SENTENCE_MAX}},
     }
 
 
@@ -210,6 +230,7 @@ def parse_sentence(
     guard: TextGuard,
     fixed: tuple[str, object],
     grounding: Callable[[str, str | None], list[str]] | None = None,
+    fits: Callable[[str], bool] | None = None,
 ) -> dict[str, Any]:
     """The sentence under the outcome and expression the service keeps (`fixed`, the latest caught
     refusal); the guard still checks it - a blocked one is left out (B2644), the visible reaction
@@ -225,13 +246,20 @@ def parse_sentence(
             f"{'/'.join(str(p) for p in first.path) or '(root)'}: {first.message}"
         )
     given = cast(dict[str, Any], data)
+    # GWTL #56633 (1): ONE sentence - the first whole one the guard and the topic check let through
+    # (M4: a good first sentence, then the model wrote on and a later word dropped all of it); its
+    # own words, only shortened. No whole sentence at all (a cut-off rest): left out, a new try as
+    # before; none passes: all of them, so the checks after it name why (blocked or repeated).
+    passes = fits or (lambda said: guard.check(said).allowed)
+    sentences = whole_sentences(str(given["reply"]))
+    chosen = next((one for one in sentences if passes(one)), " ".join(sentences) or None)
     values: dict[str, Any] = {
         "outcome": fixed[0],
-        "reply": given["reply"],
+        "reply": chosen,
         "expression": fixed[1],
         "rationale": f"only the sentence of the {fixed[0]}",
     }
-    if not guard.check(values["reply"]).allowed:
+    if chosen is None or not guard.check(chosen).allowed:
         values["reply"] = None
         values["left_out"] = True
     elif grounding is not None:
@@ -259,6 +287,8 @@ def parse(
             f"{'/'.join(str(p) for p in first.path) or '(root)'}: {first.message}"
         )
     values = cast(dict[str, Any], data)
+    if values["reply"]:
+        values["reply"] = without_control(str(values["reply"])) or None  # GWTL #56633 (3)
     if values["outcome"] == "reply":
         if not values["reply"]:
             raise InvalidOutputError("a reply needs a sentence")
@@ -1071,7 +1101,17 @@ class OllamaConversation:
             job=request,
             rendered=ask,
             schema=schema,
-            parse=lambda raw: parse_sentence(raw, schema, self._guard, fixed, check),
+            parse=lambda raw: parse_sentence(
+                raw,
+                schema,
+                self._guard,
+                fixed,
+                check,
+                lambda said: (
+                    self._guard.check(said).allowed
+                    and not self._guard.repeated(request.player_text, said)
+                ),
+            ),
             client=self._client,
             queue=self._queue,
             settings=replace(self._settings, max_retries=retries),

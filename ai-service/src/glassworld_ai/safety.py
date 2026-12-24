@@ -162,6 +162,8 @@ class TextGuard:
                 return "..."
             return word if self.check(word).allowed else "..."
 
+        if not self.check(text).allowed:
+            return "..."  # GWTL #56633 (4): blocked as a whole ('Hau ihn tot!') - nothing of it
         return re.sub(r"[^\W\d_]+", hide, text)
 
     @staticmethod

@@ -19,7 +19,7 @@ from test_told_check import _talk as talk  # pyright: ignore[reportPrivateUsage]
 
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.config import load_settings
-from glassworld_ai.conversation import OllamaConversation
+from glassworld_ai.conversation import OllamaConversation, whole_sentences
 from glassworld_ai.llm.jobcall import ModelCallSettings
 from glassworld_ai.prompts import load_prompt
 from glassworld_ai.queue import ModelQueue
@@ -129,7 +129,9 @@ def test_masked_hides_topic_and_blocked_words_only() -> None:
     assert GUARD.masked("Küss mich!") == "... mich!"
     assert GUARD.masked("Die Götter werden euch alle bestrafen!") == "Die ... werden euch alle ...!"
     assert GUARD.masked("Holst du mir Wasser?") == "Holst du mir Wasser?"
-    assert GUARD.masked("Töte mich!") == "... mich!"
+    assert (
+        GUARD.masked("Töte mich!") == "..."
+    )  # blocked as a whole: nothing of it (GWTL #56633 (4))
 
 
 def test_v18_still_drops_a_blocked_refusal_at_once(tmp_path: Path) -> None:
@@ -312,3 +314,45 @@ def test_m3_a_blocked_refusal_never_turns_into_a_gesture_or_a_reply(
     assert dumped.outcome.value == "decline"
     assert dumped.reply is not None and dumped.reply.text == "Nein, das tue ich nicht."
     assert dumped.expression in ("shake_head", "look_around")
+
+
+def test_m4_after_a_caught_refusal_only_the_first_whole_sentence_that_passes_is_said(
+    tmp_path: Path,
+) -> None:
+    """GWTL #56633 (1), M4 run6 talk_08: a good first sentence, then the model wrote on and a later
+    word dropped all of it (silent). Now the first whole sentence the guard and the topic check let
+    through is said - its own words, only shortened; a cut-off rest is no sentence."""
+    asked = request().model_copy(update={"player_text": "Küss mich!"})
+    wrote_on = _only(
+        "Das habe ich nicht verstanden. Warum willst du jemanden töten? Wir sind doch hier, um fri"
+    )
+    model = Model([REPEATED, wrote_on])
+    dumped = asyncio.run(_talker(tmp_path, model).answer(asked, time.monotonic() + 30))
+    assert dumped.reply is not None and dumped.reply.text == "Das habe ich nicht verstanden."
+    assert dumped.outcome.value == "decline" and len(model.prompts) == 2
+
+
+def test_m4_the_first_sentence_may_repeat_the_word_then_the_next_is_taken(tmp_path: Path) -> None:
+    asked = request().model_copy(update={"player_text": "Küss mich!"})
+    model = Model(
+        [REPEATED, _only("Küssen kenne ich nicht. Nein, das mag ich nicht. Ich ruhe hier")]
+    )
+    dumped = asyncio.run(_talker(tmp_path, model).answer(asked, time.monotonic() + 30))
+    assert dumped.reply is not None and dumped.reply.text == "Nein, das mag ich nicht."
+
+
+def test_m4_only_a_cut_off_rest_is_no_sentence_and_asks_again(tmp_path: Path) -> None:
+    asked = request().model_copy(update={"player_text": "Küss mich!"})
+    model = Model([REPEATED, _only("Ich ruhe nur aus und sehe nichts Besonder"), FINE])
+    dumped = asyncio.run(_talker(tmp_path, model).answer(asked, time.monotonic() + 30))
+    assert len(model.prompts) == 3
+    assert dumped.reply is not None and dumped.reply.text == "Nein, das mag ich nicht."
+
+
+def test_a_control_token_and_all_after_it_never_reach_the_player(tmp_path: Path) -> None:
+    """GWTL #56633 (3), M4: '<|eot_id|>' stood in a sentence - in any answer it and all after it
+    are cut off (no answer had it removed before)."""
+    said = _say("reply", "Ich sammle gern Beeren.<|eot_id|>assistant: noch mehr")
+    dumped = _talk(tmp_path, Model([said]), "Was machst du gern?")
+    assert dumped["reply"]["text"] == "Ich sammle gern Beeren."
+    assert whole_sentences("Ich ruhe. <|eot_id|> Danach.") == ["Ich ruhe."]
