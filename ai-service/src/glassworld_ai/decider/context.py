@@ -908,6 +908,19 @@ def _life(request: DecisionRequest, settings: dict[str, Any], own_name: bool = T
     more = str(settings.get("more_family", ""))
     if left_out and more:
         lines.append("- " + more.replace("$count", str(left_out)))
+    # v33 (A3251, GWTL #56244/#56450): those it was close to and knows have died - the core's order
+    # (closest first), at most departed_prompt_max; a name only if it knew one, never an id or how.
+    line, nameless = (
+        str(settings.get("departed_line", "")),
+        str(settings.get("departed_nameless", "")),
+    )
+    for gone_one in (
+        (request.departed or [])[: int(settings.get("departed_prompt_max", 0))] if line else []
+    ):
+        known = _proper(gone_one.called.name) if gone_one.called is not None else None
+        text = line.replace("$name", f'"{known}"') if known else nameless
+        if text:
+            lines.append(f"- {text}")
     if not bool(settings.get("life_extras", True)):
         # v27 (A3204): only life stage, origin and family - reputation comes with gossip (v5).
         return "\n".join(lines) or "- (nothing particular)"
