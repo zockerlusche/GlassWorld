@@ -151,6 +151,19 @@ class TextGuard:
                 found += [w for w in said_words if w.startswith(stem) and w not in found]
         return found
 
+    def masked(self, text: str) -> str:
+        """v19 (GWTL #56592 (a)): `text` with every word that starts with a topic stem, or that the
+        guard blocks on its own, as '...' - what the voice said, without the word to repeat."""
+
+        def hide(match: re.Match[str]) -> str:
+            word = match.group(0)
+            folded = self.normalize(word)
+            if any(folded.startswith(stem) for _, stem in self._stems):
+                return "..."
+            return word if self.check(word).allowed else "..."
+
+        return re.sub(r"[^\W\d_]+", hide, text)
+
     @staticmethod
     def normalize(text: str) -> str:
         """Fold as described in the module docstring, then lower case."""

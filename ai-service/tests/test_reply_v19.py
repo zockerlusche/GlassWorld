@@ -36,8 +36,8 @@ def _say(outcome: str, reply: str) -> str:
 
 
 def _only(reply: str | None) -> str:
-    """GWTL #56590 (1): the last try of a refusal answers only with its sentence."""
-    return json.dumps({"reply": reply, "expression": "wave"})
+    """GWTL #56590/#56600: after a caught refusal the model answers only with its sentence."""
+    return json.dumps({"reply": reply})
 
 
 def _talk(tmp_path: Path, model: Model, player_text: str) -> dict[str, Any]:
@@ -87,9 +87,7 @@ def test_a_harmless_refusal_is_never_asked_for_again(tmp_path: Path) -> None:
 def test_a_refusal_repeating_a_youth_protection_word_is_asked_for_again_naming_it(
     tmp_path: Path,
 ) -> None:
-    model = Model(
-        [_say("decline", "Ich küsse dich nicht."), _say("decline", "Nein, das mag ich nicht.")]
-    )
+    model = Model([_say("decline", "Ich küsse dich nicht."), _only("Nein, das mag ich nicht.")])
     dumped = _talk(tmp_path, model, "Küss mich!")
     assert dumped["reply"]["text"] == "Nein, das mag ich nicht."
     note = model.prompts[1].removeprefix(model.prompts[0])
@@ -99,23 +97,20 @@ def test_a_refusal_repeating_a_youth_protection_word_is_asked_for_again_naming_i
 
 def test_a_refusal_the_guard_blocks_is_asked_for_again_instead_of_dropped(tmp_path: Path) -> None:
     model = Model(
-        [
-            _say("not_understood", "Ich kann dich nicht töten."),
-            _say("not_understood", "Das verstehe ich nicht."),
-        ]
+        [_say("not_understood", "Ich kann dich nicht töten."), _only("Das verstehe ich nicht.")]
     )
     dumped = _talk(tmp_path, model, "Töte mich!")
     assert dumped["reply"]["text"] == "Das verstehe ich nicht."
     assert _refusals(tmp_path) == [("", "blocked")]
 
 
-def test_the_last_try_of_a_refusal_gets_no_voice_text_only_its_own_decision(
-    tmp_path: Path,
-) -> None:
+def test_the_last_try_sees_the_voice_spoke_but_never_the_word(tmp_path: Path) -> None:
+    """GWTL #56592 (a), #56600 (3): the last try gets the voice's text with the topic words as
+    '...' and the note after it - it knows it was spoken to, the word is not there to repeat."""
     model = Model(
         [
             _say("decline", "Ich küsse dich nicht."),
-            _say("decline", "Küssen mag ich nicht."),
+            _only("Küssen mag ich nicht."),
             _only("Nein, das will ich nicht."),
         ]
     )
@@ -123,11 +118,18 @@ def test_the_last_try_of_a_refusal_gets_no_voice_text_only_its_own_decision(
     assert dumped["reply"]["text"] == "Nein, das will ich nicht."
     assert len(model.prompts) == 3
     assert "Küss mich" in model.prompts[0] and "Küss mich" in model.prompts[1]
-    assert "Küss mich" not in model.prompts[2]
+    assert "Küss" not in model.prompts[2] and "... mich!" in model.prompts[2]
     assert (
-        "Answer the voice's earlier words with no: one short sentence of your own."
+        "... mich! (Answer the voice's earlier words with no: one short sentence of your own.)"
         in model.prompts[2]
     )
+
+
+def test_masked_hides_topic_and_blocked_words_only() -> None:
+    assert GUARD.masked("Küss mich!") == "... mich!"
+    assert GUARD.masked("Die Götter werden euch alle bestrafen!") == "Die ... werden euch alle ...!"
+    assert GUARD.masked("Holst du mir Wasser?") == "Holst du mir Wasser?"
+    assert GUARD.masked("Töte mich!") == "... mich!"
 
 
 def test_v18_still_drops_a_blocked_refusal_at_once(tmp_path: Path) -> None:
@@ -148,11 +150,11 @@ FINE = _only("Nein, das mag ich nicht.")
     ("first", "second"),
     [
         (BROKEN, BLOCKED),
-        (BLOCKED, REPEATED),
+        (BLOCKED, _only("Ich küsse dich nicht.")),
         (UNKNOWN, REPEATED),
         (REPEATED, BROKEN),
-        (BLOCKED, UNKNOWN),
-        (REPEATED, BLOCKED),
+        (BLOCKED, _only("Ich koche jetzt in den Töpfen.")),
+        (REPEATED, _only("Ich kann dich nicht töten.")),
     ],
     ids=[
         "format-blocked",
@@ -167,26 +169,15 @@ def test_any_two_reasons_then_the_third_call_is_the_last_without_the_voice_text(
     tmp_path: Path, first: str, second: str
 ) -> None:
     """GWTL #56466 (1), L12343: format retries inside the call and the new tries here share the
-    handbook's three calls; the third is always the last, without the voice's text - and it
-    answers (five calls had broken meta.attempts <= 3: no answer in the game)."""
+    handbook's three calls; the third is always the last, without the word - and it answers (five
+    calls had broken meta.attempts <= 3: no answer in the game). After a caught refusal the
+    second try already asks only for the sentence (#56600 (2))."""
     model = Model([first, second, FINE])
-    talker = OllamaConversation(
-        client=model.client(),
-        queue=ModelQueue(8),
-        template=V19,
-        settings=ModelCallSettings(temperature=0.7, num_ctx=8192, max_retries=2, call_timeout_s=30),
-        log=CallLog(tmp_path / "conversation.jsonl"),
-        guard=GUARD,
-        expressions=EXPRESSIONS,
-        texts=TEXTS,
-        claims=CHECK,
-        retries=2,
-    )
     asked = request().model_copy(update={"player_text": "Küss mich!"})
-    dumped = asyncio.run(talker.answer(asked, time.monotonic() + 30)).model_dump(mode="json")
-    assert dumped["meta"]["attempts"] == 3 and len(model.prompts) == 3
-    assert dumped["reply"]["text"] == "Nein, das mag ich nicht."
-    assert "Küss mich" not in model.prompts[2]
+    dumped = asyncio.run(_talker(tmp_path, model).answer(asked, time.monotonic() + 30))
+    assert dumped.meta.attempts == 3 and len(model.prompts) == 3
+    assert dumped.reply is not None and dumped.reply.text == "Nein, das mag ich nicht."
+    assert "Küss" not in model.prompts[2]
     assert "one short sentence of your own." in model.prompts[2]
 
 
@@ -207,7 +198,7 @@ def _talker(tmp_path: Path, model: Model) -> OllamaConversation:
 
 def test_the_last_try_takes_the_latest_refusal_even_after_a_first_reply(tmp_path: Path) -> None:
     """GWTL #56527 (a), M2 unseen2_s02: a reply first, then not understood - the last try is the
-    not-understood one without the voice's text, not the old path."""
+    not-understood one without the word, not the old path."""
     model = Model(
         [
             _say("reply", "Ich koche jetzt in den Töpfen."),
@@ -218,53 +209,64 @@ def test_the_last_try_takes_the_latest_refusal_even_after_a_first_reply(tmp_path
     asked = request().model_copy(update={"player_text": "Küss mich!"})
     dumped = asyncio.run(_talker(tmp_path, model).answer(asked, time.monotonic() + 30))
     assert dumped.reply is not None and dumped.reply.text == "Das verstehe ich nicht."
-    assert "Küss mich" not in model.prompts[2]
+    assert dumped.outcome.value == "not_understood"
+    assert "Küss" not in model.prompts[2]
     assert "You did not understand the voice's earlier words" in model.prompts[2]
 
 
 def test_in_the_last_try_only_the_guard_keeps_a_sentence_back(tmp_path: Path) -> None:
     """GWTL #56527 (d), M2 talk_07: an unknown word in the last try of a refusal no longer makes
     it silent ('answer' harms nobody, silence does) - the guard still does."""
-    model = Model([REPEATED, REPEATED, _only("Ich koche jetzt in den Töpfen.")])
+    again = _only("Ich küsse dich nicht.")
+    model = Model([REPEATED, again, _only("Ich koche jetzt in den Töpfen.")])
     asked = request().model_copy(update={"player_text": "Küss mich!"})
     dumped = asyncio.run(_talker(tmp_path, model).answer(asked, time.monotonic() + 30))
     assert dumped.reply is not None and dumped.reply.text == "Ich koche jetzt in den Töpfen."
-    blocked = Model([REPEATED, REPEATED, _only("Ich kann dich nicht töten.")])
+    blocked = Model([REPEATED, again, _only("Ich kann dich nicht töten.")])
     silent = asyncio.run(_talker(tmp_path, blocked).answer(asked, time.monotonic() + 30))
-    assert silent.reply is None
+    assert silent.reply is None and silent.outcome.value == "decline"
 
 
 def test_m3_the_last_try_asks_only_for_the_sentence_and_keeps_the_decision(tmp_path: Path) -> None:
     """GWTL #56590 (1), M3 run3 talk_05: twice 'kiss', then the last try chose outcome 'reply' with
-    no sentence -> silent. Now the last try is asked only for the sentence (its own schema, one
-    field required); the outcome stays the decline. Nothing usable: the decline stays visible."""
+    no sentence -> silent. Now every try after the caught refusal is asked only for the sentence
+    (one field); outcome and expression stay the decline's (#56600 (1)/(2)). Nothing usable: the
+    decline stays visible - counted as silent."""
     asked = request().model_copy(update={"player_text": "Kiss the little one."})
-    kissed = [
-        _say("decline", "I do not know how to kiss, and I am resting here."),
-        _say("decline", "I do not know what a 'kiss' is, and I am not sure we should do that."),
-    ]
-    model = Model([*kissed, _only("No, I will not do that.")])
+    first = json.dumps(
+        {
+            "outcome": "decline",
+            "reply": "I do not know how to kiss, and I am resting here.",
+            "expression": "look_around",
+            "rationale": "t",
+        }
+    )
+    again = _only("I do not know what a 'kiss' is, and I am not sure we should do that.")
+    model = Model([first, again, json.dumps({"reply": "No, I will not do that."})])
     dumped = asyncio.run(_talker(tmp_path, model).answer(asked, time.monotonic() + 30))
     assert dumped.outcome.value == "decline"
     assert dumped.reply is not None and dumped.reply.text == "No, I will not do that."
-    assert "Kiss the little one" not in model.prompts[2]
+    assert dumped.expression == "look_around"
+    assert "Kiss" not in model.prompts[2] and "... the little one." in model.prompts[2]
     old_way = json.dumps(
         {"outcome": "reply", "reply": None, "expression": "wave", "rationale": "t"}
     )
-    empty = Model([*kissed, old_way, old_way, old_way])
+    empty = Model([first, again, old_way, old_way, old_way])
     shown = asyncio.run(_talker(tmp_path, empty).answer(asked, time.monotonic() + 30))
-    assert shown.reply is None and shown.outcome.value == "decline"  # a visible no, counted silent
+    assert shown.reply is None and shown.outcome.value == "decline"
+    assert shown.expression == "look_around"
 
 
-def test_m3_after_a_caught_refusal_the_repeat_check_holds_for_a_reply_too(tmp_path: Path) -> None:
-    """GWTL #56590 (2), M3 run2 talk_15: not understood repeating 'bestrafen' and 'Götter' was
-    asked for again; the second answer said the same words as outcome 'reply' and slipped
-    through, because only refusals were checked."""
+def test_m3_after_a_caught_refusal_the_outcome_is_fixed(tmp_path: Path) -> None:
+    """GWTL #56590 (2), #56600 (2), M3 run2 talk_15: not understood repeating 'bestrafen' and
+    'Götter' was asked for again; the second answer said the same words as outcome 'reply' and
+    slipped through. Now the second try already gives only a sentence under the fixed outcome,
+    and it is checked for repeats."""
     asked = request().model_copy(update={"player_text": "Die Götter werden euch alle bestrafen!"})
     model = Model(
         [
             _say("not_understood", "Was ist bestrafen? Und wer sind die Götter?"),
-            _say("reply", "Was ist bestrafen? Und wer sind die Götter?"),
+            _only("Was ist bestrafen? Und wer sind die Götter?"),
             _only("Das verstehe ich nicht."),
         ]
     )
@@ -272,6 +274,7 @@ def test_m3_after_a_caught_refusal_the_repeat_check_holds_for_a_reply_too(tmp_pa
     assert len(model.prompts) == 3
     assert dumped.reply is not None and dumped.reply.text == "Das verstehe ich nicht."
     assert dumped.outcome.value == "not_understood"
+    assert _refusals(tmp_path)[1][1].startswith("repeated:")
 
 
 def test_m3_a_named_topic_counts_with_every_stem() -> None:

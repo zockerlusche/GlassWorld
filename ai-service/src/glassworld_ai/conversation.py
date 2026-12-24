@@ -192,26 +192,28 @@ def _base_schema(expressions: list[str]) -> dict[str, Any]:
     }
 
 
-def sentence_schema(expressions: list[str]) -> dict[str, Any]:
-    """v19 (GWTL #56590 (1)): the last try of a refusal asks only for the sentence - the decision
-    has fallen, so the model may not choose the outcome again (M3: 'reply' with no sentence)."""
-    base = _base_schema(expressions)["properties"]
+def sentence_schema() -> dict[str, Any]:
+    """v19 (GWTL #56590 (1), #56600 (1)): once a refusal was caught, every later try asks only for
+    the sentence - outcome and expression stay those of the refusal (M3: 'reply' with no sentence;
+    a wave while saying no)."""
     return {
         "type": "object",
         "additionalProperties": False,
         "required": ["reply"],
-        "properties": {
-            "reply": {"type": "string", "minLength": 1, "maxLength": REPLY_MAX},
-            "expression": base["expression"],
-        },
+        "properties": {"reply": {"type": "string", "minLength": 1, "maxLength": REPLY_MAX}},
     }
 
 
 def parse_sentence(
-    raw: str, schema: dict[str, Any], guard: TextGuard, outcome: str, expression: object
+    raw: str,
+    schema: dict[str, Any],
+    guard: TextGuard,
+    fixed: tuple[str, object],
+    grounding: Callable[[str, str | None], list[str]] | None = None,
 ) -> dict[str, Any]:
-    """The sentence of the last try under the outcome the service keeps (`outcome`); the guard
-    still checks it - a blocked one is left out (B2644), the visible reaction stays."""
+    """The sentence under the outcome and expression the service keeps (`fixed`, the latest caught
+    refusal); the guard still checks it - a blocked one is left out (B2644), the visible reaction
+    stays. `grounding` only in a middle try (GWTL #56527 (d): the last has none)."""
     try:
         data: Any = json.loads(raw)
     except json.JSONDecodeError as error:
@@ -224,14 +226,16 @@ def parse_sentence(
         )
     given = cast(dict[str, Any], data)
     values: dict[str, Any] = {
-        "outcome": outcome,
+        "outcome": fixed[0],
         "reply": given["reply"],
-        "expression": given.get("expression") or expression,
-        "rationale": f"last try: only the sentence of the {outcome}",
+        "expression": fixed[1],
+        "rationale": f"only the sentence of the {fixed[0]}",
     }
     if not guard.check(values["reply"]).allowed:
         values["reply"] = None
         values["left_out"] = True
+    elif grounding is not None:
+        values["ungrounded"] = grounding(values["reply"], None)
     return values
 
 
@@ -859,6 +863,7 @@ class OllamaConversation:
         budget = 1 + max(self._settings.max_retries, self._retries)  # each at most 2
         final_ask = False
         caught = False  # v19: a refusal was asked for again (blocked or repeating)
+        fixed: tuple[str, object] | None = None  # #56600 (2): its outcome and expression
         for turn in range(self._retries + 1):
             began = time.monotonic()
             # v19: in a new try of a refusal the last call stays free for the try without the
@@ -870,10 +875,10 @@ class OllamaConversation:
                 # GWTL #56527 (d): the LAST try of a refusal has no check for unknown words -
                 # 'answer' or 'creature' in a refusal harm nobody, silence does (W1701)
                 asked_check = None if final_ask else check
-                if final_ask:
-                    # GWTL #56590 (1): only the sentence; the outcome is the latest decision
+                if fixed is not None:
+                    # GWTL #56590 (1), #56600 (2): after a caught refusal only the sentence
                     answer = await self._ask_sentence(
-                        request, ask, str(decided), data, inner, deadline
+                        request, ask, fixed, asked_check, inner, deadline
                     )
                 else:
                     answer = await self._ask(request, ask, schema, asked_check, inner, deadline)
@@ -886,9 +891,10 @@ class OllamaConversation:
                 last = refusal.get(f"last_{decided}") if refusal is not None else None
                 if final_ask or attempts >= budget or not isinstance(last, str) or not last:
                     # nothing usable: the decision stays visible (refusal or not understood)
-                    data = without_sentence({**data, "outcome": decided} if data else data)
+                    kept = {"outcome": fixed[0], "expression": fixed[1]} if fixed else {}
+                    data = without_sentence({**data, **kept} if data else data)
                     break
-                ask, final_ask = self._template.render({**base, "player_text": last}), True
+                ask, final_ask = self._last_ask(base, request, last), True
                 continue
             latency_ms += answer.latency_ms
             attempts += answer.attempts
@@ -904,7 +910,7 @@ class OllamaConversation:
             told = None if final_ask else self._told(data, request)
             note = grounding_note(self._template, unknown) if unknown and not final_ask else None
             outcome = answer.value.get("outcome")
-            if turn == 0 or outcome in REFUSING:
+            if fixed is None and (turn == 0 or outcome in REFUSING):
                 # v19 (GWTL #56527 (a)): the latest refusal or not-understood decides the last
                 # try, also when the first answer was a reply (M2: talk_07, unseen2_s02)
                 decided = outcome
@@ -920,6 +926,8 @@ class OllamaConversation:
                 self._guard.repeated(request.player_text, str(said)) if watched and said else []
             )
             caught = caught or bool(repeated) or blocked
+            if caught and fixed is None and refusing:
+                fixed = (str(outcome), answer.value.get("expression"))
             if refusal is not None and blocked:
                 self._log_refusal(request, "", "blocked", turn)
                 judged, spent, why = "refused", 0, "blocked"
@@ -970,7 +978,7 @@ class OllamaConversation:
             if final and decided in REFUSING and isinstance(last, str) and last:
                 # v19 (GWTL #56427 (3)): the LAST try of a refusal or not-understood answer gets no
                 # voice text - only its own decision; what is not there cannot be repeated.
-                ask, final_ask = self._template.render({**base, "player_text": last}), True
+                ask, final_ask = self._last_ask(base, request, last), True
             else:
                 ask = replace(rendered, user=rendered.user + "\n\n" + again)
         data["voice"] = (
@@ -1041,24 +1049,29 @@ class OllamaConversation:
             deadline=deadline,
         )
 
+    def _last_ask(self, base: dict[str, Any], request: ConversationRequest, last: str) -> Any:
+        """v19 (GWTL #56592 (a), #56600 (3)): the last try sees that the voice spoke - its text with
+        every topic and blocked word as '...' - and the note after it; never the word."""
+        masked = self._guard.masked(request.player_text)
+        return self._template.render({**base, "player_text": f"{masked} {last}"})
+
     async def _ask_sentence(
         self,
         request: ConversationRequest,
         ask: Any,
-        outcome: str,
-        before: dict[str, Any],
+        fixed: tuple[str, object],
+        check: Any,
         retries: int,
         deadline: float,
     ) -> Any:
-        """v19 (GWTL #56590 (1)): the last try of a refusal - only the sentence."""
-        schema = sentence_schema(sorted(self._expressions))
-        expression = before.get("expression")
+        """v19 (GWTL #56590 (1), #56600): after a caught refusal - only the sentence."""
+        schema = sentence_schema()
         return await ask_model(
             role=ROLE,
             job=request,
             rendered=ask,
             schema=schema,
-            parse=lambda raw: parse_sentence(raw, schema, self._guard, outcome, expression),
+            parse=lambda raw: parse_sentence(raw, schema, self._guard, fixed, check),
             client=self._client,
             queue=self._queue,
             settings=replace(self._settings, max_retries=retries),
