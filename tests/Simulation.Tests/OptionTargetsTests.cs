@@ -51,8 +51,11 @@ public sealed class OptionTargetsTests
 
         Assert.True(blind.Count == 0, $"{blind.Count} option targets not described, e.g.\n{string.Join('\n', blind.Take(8))}");
 
-        // GWTL #56368: leaving options out must not be how the guard turns green - at most one left out per hundred requests.
-        Assert.True(host.Decisions.UndescribedOptions * 100 <= requests.Count, $"{host.Decisions.UndescribedOptions} options left out in {requests.Count} requests");
+        // GWTL #56368: leaving options out must not be how the guard turns green - at most one request in a hundred leaves any out.
+        // Counted by request, not by option (GWTL #56481): one question about a thing another has just picked up loses all its
+        // options at that thing at once (4 on the island with A3272: eat, inspect, put_on, wash at the same dry wood).
+        var leaving = host.Decisions.Log.Entries.Count(e => e.Kind == DecisionLogKind.Request && e.Note?.StartsWith("undescribed_options:", StringComparison.Ordinal) == true);
+        Assert.True(leaving * 100 <= requests.Count, $"{leaving} requests left options out ({host.Decisions.UndescribedOptions} options) in {requests.Count} requests");
     }
 
     private sealed class RecordingPort(IDecisionPort inner) : IDecisionPort

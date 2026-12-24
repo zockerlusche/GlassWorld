@@ -2140,7 +2140,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 return;
             }
 
-            if (!_actions.Timing(activity.Action).Gives && !PartnersReady(activity, target))
+            if (!_actions.Timing(activity.Action).Gives && !PartnersReady(inhabitant, activity, target))
             {
                 // B2687: the rule checker at the start - the partner thing must still lie within reach.
                 Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = PartnerGone });
@@ -2317,7 +2317,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             return;
         }
 
-        if (!timingNow.Gives && !PartnersReady(activity, target))
+        if (!timingNow.Gives && !PartnersReady(inhabitant, activity, target))
         {
             // B2687: and again at the end - someone may have taken or eaten the partner meanwhile; then
             // nothing is used up and nothing comes of it.
@@ -3530,9 +3530,18 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             if (activity.Partners is { Count: > 0 })
             {
                 // A1379: fuel into a fire, else things used together (B2687).
-                changed |= _actions.Timing(activity.Action).Feeds
-                    ? Feeding?.Invoke(world, inhabitant, target.Id, activity.Partners[0]) ?? false
-                    : Combine(world, inhabitant, activity, target);
+                if (_actions.Timing(activity.Action).Feeds)
+                {
+                    changed |= Feeding?.Invoke(world, inhabitant, target.Id, activity.Partners[0]) ?? false;
+                }
+                else
+                {
+                    // A3272: the kinds before the try (what comes of it may use them up or change them).
+                    var kinds = KindsOfTry(target, activity.Partners);
+                    var made = Combine(world, inhabitant, activity, target);
+                    RememberTry(world, inhabitant, activity.Action, kinds, made);
+                    changed |= made;
+                }
             }
         }
 
