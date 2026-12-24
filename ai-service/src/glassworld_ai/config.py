@@ -19,6 +19,20 @@ from pydantic_settings import (
 DEFAULT_CONFIG_FILE = Path(__file__).resolve().parents[2] / "config.toml"
 
 
+# A3278: what the decider's prompt may leave out to fit the window, in this order by default
+type WindowStep = Literal[
+    "far_things", "far_animals", "outlines", "old_people", "old_places", "short_targets"
+]
+WINDOW_STEPS: tuple[WindowStep, ...] = (
+    "far_things",
+    "far_animals",
+    "outlines",
+    "old_people",
+    "old_places",
+    "short_targets",
+)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="GW_AI_",
@@ -114,6 +128,15 @@ class Settings(BaseSettings):
     temperature: float = Field(ge=0, le=2)
     num_ctx: int = Field(ge=512, le=131072)
     prompt_char_budget: int = Field(ge=500, le=100000)
+    # A3278 (GWTL #56488): the decider's prompt always fits num_ctx minus its answer and a reserve;
+    # what may be left out, in this order (decider/window.py). The ratio is only the start - the
+    # service learns the real one from each answer (the largest seen).
+    decider_window_output_tokens: int = Field(default=200, ge=16, le=4096)
+    decider_window_reserve_tokens: int = Field(default=64, ge=0, le=4096)
+    decider_window_tokens_per_char: float = Field(default=0.32, gt=0, le=2)
+    decider_window_tokens_per_char_max: float = Field(default=0.35, gt=0, le=2)
+    decider_window_learn_from_tokens: int = Field(default=2000, ge=0, le=100000)
+    decider_window_trim: list[WindowStep] = Field(default_factory=lambda: list(WINDOW_STEPS))
     max_retries: int = Field(ge=0, le=2, description="Handbook: at most two retries.")
     queue_size: int = Field(ge=1, le=10000)
     question_prompt: str = Field(pattern=r"^[a-z][a-z0-9_]*/[a-z][a-z0-9_-]*$")

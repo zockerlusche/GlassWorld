@@ -39,6 +39,8 @@ class ChatResult:
     duration_ms: int
     prompt_tokens: int | None
     output_tokens: int | None
+    # A3278: Ollama's done_reason - "length" = the answer ran into the end of the window (num_ctx)
+    done_reason: str | None = None
 
 
 class OllamaClient:
@@ -194,6 +196,7 @@ class OllamaClient:
             duration_ms=int((time.perf_counter() - started) * 1000),
             prompt_tokens=_int_or_none(data.get("prompt_eval_count")),
             output_tokens=_int_or_none(data.get("eval_count")),
+            done_reason=reason if isinstance(reason := data.get("done_reason"), str) else None,
         )
 
     async def warm_up(self, timeout: float) -> None:
