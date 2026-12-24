@@ -307,6 +307,10 @@ class Consideration(BaseModel):
         None,
         description='Action without a target (vocabulary target none) for looking further away while the inhabitant believes some kind of thing has target_property and nothing it avoids; scored with search_weight. With target_inhabitant: while the inhabitant knows someone of that relation and none of them is in sight (a sleeper in sight counts as there: nobody walks off from a sleeping partner); scored urgency x search_weight. Needs a target_property or a target_inhabitant. Absent or null = the need waits until something turns up.',
     )
+    search_remembered: bool | None = Field(
+        None,
+        description="A3261 (GWTL #55621): with search_action - look first where it remembers what would help, then at random nearby. With target_property: the place of a thing it believes has the property and nothing it avoids (its own place memory, never the world's truth); with target_inhabitant: where it last saw one of that relation. Near before far and fresh before old (search_remembered_half_m, search_remembered_half_hours); a place it has looked at without finding it does not lead again (search_arrived_m). Only in search_remembered_stages. Absent or false = at random nearby only.",
+    )
     target_inhabitant: InhabitantTarget | None = Field(
         None,
         description='Another inhabitant as the target (W1744): the action (vocabulary target inhabitant) is offered on every other inhabitant in sight that the inhabitant has met, that stands in this relation to it and that is not asleep, scored urgency x the distance factor (distance_falloff). The inhabitant acts on its own relationships only. Needs target_property null, no avoid_properties and no novelty_curve. Absent or null = no inhabitant target.',
@@ -436,6 +440,30 @@ class UtilityWeights(BaseModel):
         description='Game hours after which an inhabitant stops looking further away for a need, until the need is met or something believed helpful is in sight again (no endless search for what is gone or was heard wrongly).',
         ge=0.0,
         le=10000.0,
+    )
+    search_remembered_half_m: float | None = Field(
+        None,
+        description='A3261 (GWTL #55621): with search_remembered - how far a remembered place may be and still lead the search: at this distance (m) it counts half as much as one right here, at twice the distance a third (factor 1 / (1 + distance / this)); nothing is cut off. Needed by search_remembered (checked at load).',
+        gt=0.0,
+        le=10000.0,
+    )
+    search_remembered_half_hours: float | None = Field(
+        None,
+        description='A3261: with search_remembered - how old a memory may be and still lead the search: a place last seen this many game hours ago counts half as much as one seen just now (factor 1 / (1 + hours / this)). Needed by search_remembered (checked at load).',
+        gt=0.0,
+        le=100000.0,
+    )
+    search_arrived_m: float | None = Field(
+        None,
+        description="A3261: within this distance (m) of a remembered place the inhabitant has looked there. A thing it remembers there and does not see is forgotten (its own finding out: it walks to its memory, never to the truth); another inhabitant it last saw there and does not see makes the spot fruitless for the search for the data's repetition.fruitless forget_hours. Needed by search_remembered (checked at load).",
+        gt=0.0,
+        le=100.0,
+    )
+    search_remembered_stages: list[common_schema.VocabId] | None = Field(
+        None,
+        description='A3261: the life stages (vocabulary life_stage) that look at remembered places first; the others keep searching at random nearby (children follow the grown-ups, GWTL #55621 point 7). Omitted = every stage.',
+        max_length=8,
+        min_length=1,
     )
     repetition: RepetitionLimit | None = None
     considerations: list[Consideration] = Field(..., max_length=256, min_length=1)

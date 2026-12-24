@@ -1106,6 +1106,7 @@ public sealed class SimulationHost
 
             // A3251 (GWTL #56240): the request says a death only as far as one knows of it; the world's rules keep the truth.
             decisions.KnowsDeath = deaths.KnowsDeath;
+            inhabitants.KnowsDeath = deaths.KnowsDeath; // A3261 (GWTL #56512): a search goes to a dead one's spot until it knows
             decisions.PartnersLost = deaths.PartnersLost;
             decisions.DepartedOf = deaths.Departed;
 

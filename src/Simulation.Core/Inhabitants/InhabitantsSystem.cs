@@ -692,6 +692,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <summary>A1392 PR2: whether a thing is a body or a grave - the routine never takes one as a target; set by the host.</summary>
     public Func<WorldObject, bool>? IsRemains { get; set; }
 
+    /// <summary>
+    /// A3261 (GWTL #56512): whether one knows that another died (LifeEndSystem.KnowsDeath, A3251); set by the host. A search for company
+    /// skips the spot where it last saw a dead one only once it knows of the death - before, it goes there and finds nobody (or the grave).
+    /// </summary>
+    public Func<string, string, bool>? KnowsDeath { get; set; }
+
     /// <summary>Routes on the island map (B2 R10); null on worlds without a map, where walking is straight.</summary>
     public Map.IRouteFinder? Routes { get; init; }
 
@@ -2757,6 +2763,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     {
         _scoring.KinToLookAfter = FamilyOf is null ? null : KinToLookAfter;
         _scoring.InhabitantById ??= id => TryGet(id, out var who) ? who : null;
+        _scoring.KnowsDeath = KnowsDeath; // A3261
         _scoring.Walkable = Routes is { } walk ? walk.Connected : null;
         _scoring.Clock = (tick, _ticksPerHour);
     }
@@ -2832,6 +2839,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
             perceived.RemoveRange(kept, perceived.Count - kept);
         }
+
+        LookedWhereRemembered(world, inhabitant, perceived); // A3261
 
         // Looking further away gives up after the data's hours, until the need is met or something that
         // seems as good is in sight again (review GW3 #118: no endless search for what is gone).
@@ -3009,6 +3018,61 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         }
 
         return new Activity(best.Action, null, destination, null);
+    }
+
+    /// <summary>
+    /// A3261 (GWTL #55621 point 3, #56505): standing where it remembers something (search_arrived_m), the inhabitant sees whether it is
+    /// there - its own finding out, the search walks to its memory, never to the truth. A thing it remembers there and does not see
+    /// (not in its aim) is forgotten, so the next remembered place leads; another inhabitant it last saw there and does not see makes the
+    /// spot fruitless for the search (repetition.fruitless forget_hours). Without search_arrived_m nothing changes.
+    /// </summary>
+    private void LookedWhereRemembered(World world, Inhabitant inhabitant, List<WorldObject> aim)
+    {
+        if (_brain.Weights.SearchArrivedM is not { } arrived)
+        {
+            return;
+        }
+
+        var near = arrived * arrived;
+        List<string>? gone = null;
+        foreach (var (objectId, place) in inhabitant.Places)
+        {
+            if (DistanceSquared(inhabitant.Position, place.Position) <= near && !aim.Exists(o => string.Equals(o.Id, objectId, StringComparison.Ordinal)))
+            {
+                (gone ??= []).Add(objectId);
+            }
+        }
+
+        foreach (var objectId in gone ?? [])
+        {
+            inhabitant.Places.Remove(objectId);
+        }
+
+        if (_brain.LastSeenSearches.Count == 0 || _brain.Weights.Repetition?.Fruitless is not { } fruitless || inhabitant.LastSeen.Count == 0)
+        {
+            return;
+        }
+
+        List<Inhabitant>? inSight = null;
+        foreach (var (otherId, seen) in inhabitant.LastSeen)
+        {
+            if (DistanceSquared(inhabitant.Position, seen.Position) > near)
+            {
+                continue;
+            }
+
+            inSight ??= InSight(inhabitant);
+            if (inSight.Exists(o => string.Equals(o.Id, otherId, StringComparison.Ordinal)))
+            {
+                continue;
+            }
+
+            foreach (var search in _brain.LastSeenSearches)
+            {
+                inhabitant.Fruitless.RemoveAll(f => f.TargetId == otherId && string.Equals(f.Action, search, StringComparison.Ordinal));
+                inhabitant.Fruitless.Add(new FruitlessTarget(search, otherId, world.Tick + Math.Max(1, (long)Math.Round(fruitless.ForgetHours * _ticksPerHour))));
+            }
+        }
     }
 
     /// <summary>
