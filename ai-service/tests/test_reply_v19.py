@@ -19,7 +19,7 @@ from test_told_check import _talk as talk  # pyright: ignore[reportPrivateUsage]
 
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.config import load_settings
-from glassworld_ai.conversation import OllamaConversation, whole_sentences
+from glassworld_ai.conversation import SENTENCE_MAX, OllamaConversation, whole_sentences
 from glassworld_ai.llm.jobcall import ModelCallSettings
 from glassworld_ai.prompts import load_prompt
 from glassworld_ai.queue import ModelQueue
@@ -343,7 +343,10 @@ def test_m4_the_first_sentence_may_repeat_the_word_then_the_next_is_taken(tmp_pa
 
 def test_m4_only_a_cut_off_rest_is_no_sentence_and_asks_again(tmp_path: Path) -> None:
     asked = request().model_copy(update={"player_text": "Küss mich!"})
-    model = Model([REPEATED, _only("Ich ruhe nur aus und sehe nichts Besonder"), FINE])
+    cut = ("Ich ruhe nur aus und sehe nichts Besonderes, nur das Meer und den Strand und die " * 2)[
+        :SENTENCE_MAX
+    ]
+    model = Model([REPEATED, _only(cut), FINE])
     dumped = asyncio.run(_talker(tmp_path, model).answer(asked, time.monotonic() + 30))
     assert len(model.prompts) == 3
     assert dumped.reply is not None and dumped.reply.text == "Nein, das mag ich nicht."
@@ -356,3 +359,21 @@ def test_a_control_token_and_all_after_it_never_reach_the_player(tmp_path: Path)
     dumped = _talk(tmp_path, Model([said]), "Was machst du gern?")
     assert dumped["reply"]["text"] == "Ich sammle gern Beeren."
     assert whole_sentences("Ich ruhe. <|eot_id|> Danach.") == ["Ich ruhe."]
+
+
+def test_a_short_answer_without_a_full_stop_is_one_whole_sentence(tmp_path: Path) -> None:
+    """GWTL #56639: 'Nein, das mache ich nicht' without an end mark was no sentence - silent in the
+    last try. Shorter than the limit it is whole; cut off is only what reached the limit or what a
+    control token stopped in the middle."""
+    assert whole_sentences("Nein, das mache ich nicht") == ["Nein, das mache ich nicht"]
+    assert whole_sentences("Das verstehe ich nicht. Nein, danke") == [
+        "Das verstehe ich nicht.",
+        "Nein, danke",
+    ]
+    assert whole_sentences("Nein, das mache<|eot_id|>") == []
+    assert whole_sentences("Nein. Das mache<|eot_id|> ich nicht") == ["Nein."]
+    asked = request().model_copy(update={"player_text": "Küss mich!"})
+    model = Model([REPEATED, _only("Nein, das mache ich nicht")])
+    dumped = asyncio.run(_talker(tmp_path, model).answer(asked, time.monotonic() + 30))
+    assert dumped.reply is not None and dumped.reply.text == "Nein, das mache ich nicht"
+    assert len(model.prompts) == 2

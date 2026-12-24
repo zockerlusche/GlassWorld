@@ -96,11 +96,17 @@ def without_control(text: str) -> str:
     return _CONTROL.sub("", text).strip()
 
 
-def whole_sentences(text: str) -> list[str]:
-    """v19 (GWTL #56633 (1)): the whole sentences of a reply in order, control tokens cut off."""
-    return [
-        m.group(0).strip() for m in _SENTENCE.finditer(without_control(text)) if m.group(0).strip()
-    ]
+def whole_sentences(text: str, limit: int = SENTENCE_MAX) -> list[str]:
+    """v19 (GWTL #56633 (1)): the whole sentences of a reply in order, control tokens cut off. A
+    rest without an end mark is a sentence too (GWTL #56639: 'Nein, das mache ich nicht') - unless
+    it was cut off: the text reached the length limit, or a control token stood in that sentence."""
+    clean = without_control(text)
+    found = list(_SENTENCE.finditer(clean))
+    sentences = [m.group(0).strip() for m in found if m.group(0).strip()]
+    rest = clean[found[-1].end() if found else 0 :].strip()
+    if rest and clean == text.strip() and len(text) < limit:
+        sentences.append(rest)
+    return sentences
 
 
 OUTCOMES = ("reply", "gesture", "not_understood", "decline")
