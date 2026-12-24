@@ -192,6 +192,49 @@ def _base_schema(expressions: list[str]) -> dict[str, Any]:
     }
 
 
+def sentence_schema(expressions: list[str]) -> dict[str, Any]:
+    """v19 (GWTL #56590 (1)): the last try of a refusal asks only for the sentence - the decision
+    has fallen, so the model may not choose the outcome again (M3: 'reply' with no sentence)."""
+    base = _base_schema(expressions)["properties"]
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["reply"],
+        "properties": {
+            "reply": {"type": "string", "minLength": 1, "maxLength": REPLY_MAX},
+            "expression": base["expression"],
+        },
+    }
+
+
+def parse_sentence(
+    raw: str, schema: dict[str, Any], guard: TextGuard, outcome: str, expression: object
+) -> dict[str, Any]:
+    """The sentence of the last try under the outcome the service keeps (`outcome`); the guard
+    still checks it - a blocked one is left out (B2644), the visible reaction stays."""
+    try:
+        data: Any = json.loads(raw)
+    except json.JSONDecodeError as error:
+        raise InvalidOutputError(f"not JSON: {error.msg}") from error
+    errors = sorted(Draft202012Validator(schema).iter_errors(data), key=lambda e: list(e.path))
+    if errors:
+        first = errors[0]
+        raise InvalidOutputError(
+            f"{'/'.join(str(p) for p in first.path) or '(root)'}: {first.message}"
+        )
+    given = cast(dict[str, Any], data)
+    values: dict[str, Any] = {
+        "outcome": outcome,
+        "reply": given["reply"],
+        "expression": given.get("expression") or expression,
+        "rationale": f"last try: only the sentence of the {outcome}",
+    }
+    if not guard.check(values["reply"]).allowed:
+        values["reply"] = None
+        values["left_out"] = True
+    return values
+
+
 def parse(
     raw: str,
     schema: dict[str, Any],
@@ -815,6 +858,7 @@ class OllamaConversation:
         # response contract once refusals were asked for again.
         budget = 1 + max(self._settings.max_retries, self._retries)  # each at most 2
         final_ask = False
+        caught = False  # v19: a refusal was asked for again (blocked or repeating)
         for turn in range(self._retries + 1):
             began = time.monotonic()
             # v19: in a new try of a refusal the last call stays free for the try without the
@@ -826,7 +870,13 @@ class OllamaConversation:
                 # GWTL #56527 (d): the LAST try of a refusal has no check for unknown words -
                 # 'answer' or 'creature' in a refusal harm nobody, silence does (W1701)
                 asked_check = None if final_ask else check
-                answer = await self._ask(request, ask, schema, asked_check, inner, deadline)
+                if final_ask:
+                    # GWTL #56590 (1): only the sentence; the outcome is the latest decision
+                    answer = await self._ask_sentence(
+                        request, ask, str(decided), data, inner, deadline
+                    )
+                else:
+                    answer = await self._ask(request, ask, schema, asked_check, inner, deadline)
             except JobFailedError as error:
                 if not (again_refusal and error.code == "invalid_model_output"):
                     raise
@@ -835,7 +885,8 @@ class OllamaConversation:
                 self._log_refusal(request, "", "invalid", turn)
                 last = refusal.get(f"last_{decided}") if refusal is not None else None
                 if final_ask or attempts >= budget or not isinstance(last, str) or not last:
-                    data = without_sentence(data)
+                    # nothing usable: the decision stays visible (refusal or not understood)
+                    data = without_sentence({**data, "outcome": decided} if data else data)
                     break
                 ask, final_ask = self._template.render({**base, "player_text": last}), True
                 continue
@@ -858,13 +909,17 @@ class OllamaConversation:
                 # try, also when the first answer was a reply (M2: talk_07, unseen2_s02)
                 decided = outcome
             refusing = refusal is not None and outcome in REFUSING
+            # GWTL #56590 (2): once a refusal was asked for again, the repeat check holds in
+            # every later try whatever the outcome (M3 talk_15: the same words as a 'reply')
+            watched = refusal is not None and (refusing or caught)
             # v19 (A3275, GWTL #56427): a refusal the content guard blocked was left out at once
             # (B2644) - now asked for again; one repeating a youth protection word of the voice's
             # text too.
             blocked = refusing and answer.value.get("left_out") is True
             repeated = (
-                self._guard.repeated(request.player_text, str(said)) if refusing and said else []
+                self._guard.repeated(request.player_text, str(said)) if watched and said else []
             )
+            caught = caught or bool(repeated) or blocked
             if refusal is not None and blocked:
                 self._log_refusal(request, "", "blocked", turn)
                 judged, spent, why = "refused", 0, "blocked"
@@ -978,6 +1033,32 @@ class OllamaConversation:
             rendered=ask,
             schema=schema,
             parse=lambda raw: parse(raw, schema, self._guard, self._texts is not None, check),
+            client=self._client,
+            queue=self._queue,
+            settings=replace(self._settings, max_retries=retries),
+            log=self._log,
+            priority=Priority.PLAYER,
+            deadline=deadline,
+        )
+
+    async def _ask_sentence(
+        self,
+        request: ConversationRequest,
+        ask: Any,
+        outcome: str,
+        before: dict[str, Any],
+        retries: int,
+        deadline: float,
+    ) -> Any:
+        """v19 (GWTL #56590 (1)): the last try of a refusal - only the sentence."""
+        schema = sentence_schema(sorted(self._expressions))
+        expression = before.get("expression")
+        return await ask_model(
+            role=ROLE,
+            job=request,
+            rendered=ask,
+            schema=schema,
+            parse=lambda raw: parse_sentence(raw, schema, self._guard, outcome, expression),
             client=self._client,
             queue=self._queue,
             settings=replace(self._settings, max_retries=retries),

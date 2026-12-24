@@ -132,16 +132,22 @@ class TextGuard:
         return cls(SafetyRules.model_validate(data), topics)
 
     def repeated(self, asked: str, said: str) -> list[str]:
-        """A3275 (GWTL #56427): the words of `said` that repeat a youth protection topic word of
-        `asked` - a stem that starts a word in both texts (after the fold). Empty for a harmless
-        refusal ("no, I will not fetch water"): only the data's topics count, never any word."""
+        """A3275 (GWTL #56427/#56590): the words of `said` that repeat a youth protection topic of
+        `asked` - a stem starting a word of `asked` makes every stem of its topic count in `said`
+        (after the fold). Empty for a harmless refusal ("no, I will not fetch water"): only the
+        data's topics count, never any word."""
         if not self._stems:
             return []
         asked_words = _words(self.normalize(asked))
         said_words = _words(self.normalize(said))
+        # GWTL #56590 (3): a topic the voice named makes EVERY stem of that topic count in the
+        # answer ('bestrafen' asked, 'Strafe' said - M3 talk_15), not only the same stem
+        named = {
+            topic for topic, stem in self._stems if any(w.startswith(stem) for w in asked_words)
+        }
         found: list[str] = []
-        for _, stem in self._stems:
-            if any(w.startswith(stem) for w in asked_words):
+        for topic, stem in self._stems:
+            if topic in named:
                 found += [w for w in said_words if w.startswith(stem) and w not in found]
         return found
 
