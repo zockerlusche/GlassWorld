@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -93,20 +94,22 @@ def test_a_crowded_island_request_fits_and_keeps_every_target_and_partner(case_i
     assert aimed_at(request) <= _in_sight(fitted.request)
     assert fitted.request.options == request.options
     assert fitted.request.inhabitant == request.inhabitant  # needs, family, life
-    assert fitted.dropped["far_things"] > 0
+    # GWTL #56584 (D4802): far_things is no step any more - it only left out what v29 never showed
+    assert "far_things" not in WINDOW.trim and sum(fitted.dropped.values()) > 0
     assert fitted.fits_note.startswith(f"window_estimate:{fitted.estimate}; window_dropped:")
 
 
 def test_far_things_go_first_nearer_ones_stay_longer() -> None:
     request = _crowded("island-tick6960")
-    fitted = fit(request, _render, WINDOW, _real_ratio("island-tick6960"))
+    steps = ["far_things", *WINDOW.trim]  # the step stays in the code, for prompts that show more
+    window = replace(WINDOW, trim=tuple(steps))
+    fitted = fit(request, _render, window, _real_ratio("island-tick6960"))
     aimed = aimed_at(request)
     kept_ids = {str(o.id) for o in fitted.request.perception.objects}
     loose = [o for o in request.perception.objects if str(o.id) not in aimed]
     kept = [o.distance_m for o in loose if str(o.id) in kept_ids]
     gone = [o.distance_m for o in loose if str(o.id) not in kept_ids]
     assert gone and (not kept or max(kept) <= min(gone))
-    steps = list(WINDOW.trim)
     used = [k for k in steps if fitted.dropped[k]]
     # a later step only once every earlier one has nothing left to drop
     for earlier in steps[: steps.index(used[-1])]:

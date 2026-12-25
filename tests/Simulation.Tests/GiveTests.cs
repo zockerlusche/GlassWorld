@@ -386,8 +386,8 @@ public sealed class GiveTests(ITestOutputHelper output)
         Assert.Equal(PerceivedObjectHeld.Container, request.Perception.Objects.Single(o => o.Id == first.Id).Held);
         Assert.Equal(PerceivedObjectHeld.Container, request.Perception.Objects.Single(o => o.Id == last.Id).Held);
         Assert.All(request.Perception.Objects.Where(o => o.Id == lying.Id), o => Assert.Null(o.Held));
-        var drops = request.Options.Where(o => o.Action == Drop).Select(o => o.Target).ToList();
-        Assert.Equal([shell.Id, last.Id], drops);
+        // Which ones, not in which order: the options go out shuffled (OrderSeed). The first apple stays unoffered (two at most).
+        Assert.Equal(new HashSet<string?> { shell.Id, last.Id }, request.Options.Where(o => o.Action == Drop).Select(o => o.Target).ToHashSet());
 
         var option = request.Options.Single(o => o.Action == Drop && o.Target == last.Id);
         port.Answer(request, option);
