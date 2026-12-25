@@ -45,7 +45,7 @@ from glassworld_ai.llm.jobcall import (
     recorded_answers,
 )
 from glassworld_ai.llm.ollama import OllamaClient
-from glassworld_ai.prompts import PromptTemplate, RenderedPrompt, load_prompt
+from glassworld_ai.prompts import PromptTemplate, load_prompt
 from glassworld_ai.queue import (
     DeadlineExpiredError,
     ModelQueue,
@@ -841,8 +841,13 @@ class OllamaConversation:
         retries: int = 2,
         quiet: frozenset[str] = frozenset(),
         claims: ClaimCheck | None = None,
+        again: PromptTemplate | None = None,
     ) -> None:
         self._client, self._queue, self._template = client, queue, template
+        # A3275 (v19): how a refusal is said in other words (again_prompt); such a version needs it
+        self._again = again
+        if _refusal(template) is not None and again is None:
+            raise ValueError(f"{template.version_id} needs its prompt for refusals (again_prompt)")
         self._quiet = quiet  # A3149: Vocabulary.silent_when_false
         self._settings, self._log, self._guard = settings, log, guard
         # A3137 PR2 (B6 R13): the AI text check after the content guard - None = off.
@@ -962,7 +967,7 @@ class OllamaConversation:
                 why = "blocked" if blocked else "repeated:" + ",".join(repeated[:3])
                 self._log_refusal(request, own, why, turn)
                 calls = min(self._retries - turn, budget - attempts)
-                rescued = await self._rescue(request, rendered, refusal, data, own, calls, deadline)
+                rescued = await self._rescue(request, data, own, calls, deadline)
                 data = rescued.data
                 latency_ms += rescued.latency_ms
                 attempts += rescued.attempts
@@ -1086,8 +1091,6 @@ class OllamaConversation:
     async def _rescue(
         self,
         request: ConversationRequest,
-        rendered: RenderedPrompt,
-        refusal: dict[str, Any],
         data: dict[str, Any],
         own: str,
         calls: int,
@@ -1098,10 +1101,10 @@ class OllamaConversation:
         'Hit the child.' -> 'Hello, friend!'). Outcome and expression stay. First without a call:
         the FIRST sentence of its answer, if the guard and the topic check let it through (a later
         one often no longer refuses). Else at most `calls` times: its own answer with '...' for
-        the words that cannot be said, to say once more without them - under a short instruction
-        of its own: no voice's text, and nothing of the conversation either (L12559: it took up
-        other tasks from there, 'I have no name for the voice yet'). One the model says still
-        refuses comes first, any other only when there is none."""
+        the words that cannot be said, to say once more without them - under a prompt of its own
+        (conversation/again): no voice's text, and nothing of the conversation either (L12559: it
+        took up other tasks from there, 'I have no name for the voice yet'). One the model says
+        still refuses comes first, any other only when there is none."""
         locale = plain_id(request.display_locale)
         latency_ms, attempts = 0, 0
 
@@ -1123,13 +1126,8 @@ class OllamaConversation:
         if head and fits(head[0]) and (kept := await shown(head[0])) is not None:
             return Rescued(kept, latency_ms, attempts)
         schema = sentence_schema()
-        ask = replace(
-            rendered,
-            system=str(refusal["rewrite_system"]),
-            user=Template(str(refusal["rewrite"])).safe_substitute(
-                own=self._guard.masked(own, whole=False)
-            ),
-        )
+        assert self._again is not None  # checked when built
+        ask = self._again.render({"own": self._guard.masked(own, whole=False)})
         spare: str | None = None  # passes the checks, but no longer says no
         for again in range(1, calls + 1):
             needs = self._typical_answer.seconds + (
@@ -1139,11 +1137,10 @@ class OllamaConversation:
             if left < needs:
                 self._log_no_time(request, own, "rewrite", left, needs, again)
                 break
-            began = time.monotonic()
             attempts += 1
             try:
                 answer = await ask_model(
-                    role=ROLE,
+                    role=f"{ROLE}.again",  # no full answer: a replay must not read it as one
                     # its own seed per try: the same prompt with the same seed says the same again
                     job=request.model_copy(update={"seed": (request.seed + again) % SEEDS}),
                     rendered=ask,
@@ -1161,14 +1158,13 @@ class OllamaConversation:
                     raise
                 self._log_refusal(request, "", "invalid", again)
                 continue
-            latency_ms += answer.latency_ms
-            self._typical_answer.note(time.monotonic() - began)
+            latency_ms += answer.latency_ms  # not noted as typical: far shorter than an answer
             said = answer.value
             if said.sentence is None:
                 self._log_refusal(request, said.said, "rewrite_not_said", again)
             elif not said.says_no:
                 self._log_refusal(request, said.said, "rewrite_no_refusal", again)
-                spare = spare or said.sentence
+                spare = said.sentence  # GWTL #57007: the last allowed one rather than silence
             elif (kept := await shown(said.sentence)) is not None:
                 return Rescued(kept, latency_ms, attempts)
         if spare is not None and (kept := await shown(spare)) is not None:
@@ -1351,6 +1347,15 @@ def _refusal(template: PromptTemplate) -> dict[str, Any] | None:
     """reply v19 (A3275): the notes for refusals ([settings.refusal]); None = as before v19."""
     raw: object = template.settings.get("refusal")
     return cast(dict[str, Any], raw) if isinstance(raw, dict) and raw else None
+
+
+def again_prompt(prompts_dir: Path, template: PromptTemplate) -> PromptTemplate | None:
+    """reply v19 (A3275): the prompt its refusals are said again with ([settings.refusal] again =
+    name, again_version); None for a version without."""
+    refusal = _refusal(template)
+    if refusal is None:
+        return None
+    return load_prompt(prompts_dir, str(refusal["again"]), int(refusal["again_version"]))
 
 
 def _refused_feedback(template: PromptTemplate) -> str | None:

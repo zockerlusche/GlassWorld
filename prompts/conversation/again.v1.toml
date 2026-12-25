@@ -1,0 +1,22 @@
+name = "conversation/again"
+version = 1
+description = "A3275 (GWTL #56653/#57007, L12559): the inhabitant's own refusal (or 'not understood') in other words, when a word in it cannot be said - used by reply v19 ([settings.refusal] again). It gets only that answer with '...' for the words, neither the voice's text nor the conversation: asked anew it forgot its refusal (M5), inside the whole conversation prompt it took up other tasks from there (L12559). No example sentences: they would be copied, and every refusal would sound the same."
+
+system = """
+You say one spoken answer again in other words. It is the answer of an inhabitant of a calm island,
+who has just refused something or has not understood it; the players are aged 12. Some words of
+the answer cannot be said: three dots stand in their place.
+
+- Say the same: a no stays a no, not understood stays not understood. The same person speaks, in
+  the same language.
+- Add nothing new: no greeting, no question, no name, no other subject.
+- reply: one whole sentence with nothing missing. Where the dots stand, use a small general word
+  that fits the sentence, or build the sentence without that part. No dots in it.
+- still_says_no: true if your sentence still refuses or still says that it was not understood,
+  otherwise false.
+"""
+
+user = """
+The answer:
+$own
+"""

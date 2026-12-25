@@ -15,7 +15,7 @@ import httpx
 
 from glassworld_ai import voice_testset
 from glassworld_ai.calllog import CallLog
-from glassworld_ai.conversation import OllamaConversation
+from glassworld_ai.conversation import OllamaConversation, again_prompt
 from glassworld_ai.grounding import fold, general_words, stem
 from glassworld_ai.llm.jobcall import ModelCallSettings
 from glassworld_ai.llm.ollama import OllamaClient
@@ -93,10 +93,12 @@ def _talk(
     judge: Judge | None = None,
     version: int = 17,
 ) -> dict[str, Any]:
+    template = load_prompt(REPO / "prompts", "conversation/reply", version)
     talker = OllamaConversation(
         client=model.client(),
         queue=ModelQueue(8),
-        template=load_prompt(REPO / "prompts", "conversation/reply", version),
+        template=template,
+        again=again_prompt(REPO / "prompts", template),
         settings=ModelCallSettings(temperature=0.7, num_ctx=8192, max_retries=0, call_timeout_s=30),
         log=CallLog(tmp_path / "conversation.jsonl"),
         guard=TextGuard.from_file(REPO / "content/safety/rules.json"),

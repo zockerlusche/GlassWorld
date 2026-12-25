@@ -35,6 +35,7 @@ from glassworld_ai.conversation import (
     MockConversation,
     OllamaConversation,
     ReplayConversation,
+    again_prompt,
 )
 from glassworld_ai.decider.backends import (
     Decider,
@@ -1692,12 +1693,14 @@ def _build_conversation(
             ),
         )
     vocabulary = Vocabulary.load(settings.content_dir / "vocabulary")
+    template = load_prompt(
+        settings.prompts_dir, settings.conversation_prompt, settings.conversation_prompt_version
+    )
     return OllamaConversation(
         client=ollama,
         queue=queue,
-        template=load_prompt(
-            settings.prompts_dir, settings.conversation_prompt, settings.conversation_prompt_version
-        ),
+        template=template,
+        again=again_prompt(settings.prompts_dir, template),  # A3275 (v19): refusals said again
         settings=_call_settings(settings),
         log=log,
         guard=guard,

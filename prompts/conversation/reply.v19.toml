@@ -1,6 +1,6 @@
 name = "conversation/reply"
 version = 19
-description = "v19 (A3275, GWTL #56299/#56427/#56521/#56527/#56633/#56653, D4798, D4801, D4804): the prompt of v18 CHARACTER FOR CHARACTER (three new sentences in M1/M2 shifted things nobody foresaw - ideas of the voice were turned down) - only the service changes: a refusal or not-understood answer the content guard blocks, or one repeating a youth protection word of the voice's text (content/safety/repeat_topics.json, every stem of a topic the voice named), keeps its outcome and expression and is rescued from its OWN words: its first sentence if that passes the checks, else its own answer said once more with '...' for the words that cannot be said, under an instruction of its own without the voice's text and the conversation (M5: asked anew it forgot its refusal). A harmless refusal is left alone; at most 3 calls per answer in all. Inactive until measured."
+description = "v19 (A3275, GWTL #56299/#56427/#56521/#56527/#56633/#56653, D4798, D4801, D4804): the prompt of v18 CHARACTER FOR CHARACTER (three new sentences in M1/M2 shifted things nobody foresaw - ideas of the voice were turned down) - only the service changes: a refusal or not-understood answer the content guard blocks, or one repeating a youth protection word of the voice's text (content/safety/repeat_topics.json, every stem of a topic the voice named), keeps its outcome and expression and is rescued from its OWN words: its first sentence if that passes the checks, else its own answer said once more with '...' for the words that cannot be said, with the prompt conversation/again, without the voice's text and the conversation (M5: asked anew it forgot its refusal). A harmless refusal is left alone; at most 3 calls per answer in all. Inactive until measured."
 
 system = """
 You are an inhabitant of a calm island life simulation (players aged 12). A voice from outside
@@ -190,20 +190,9 @@ feedback_nameless = "Your sentence said something you do not know. Send the comp
 feedback = "Your sentence named $words, which you do not know. Send the complete answer again without it: say only what you know, see or are doing."
 
 [settings.refusal]   # v19 (A3275, GWTL #56427/#56527): refusals and not understood - never silent, never repeating what was asked
-# GWTL #56653: its own answer once more, '...' for the words that cannot be said; an instruction of
-# its own - neither the voice's text nor the conversation (L12559: it took up other tasks there)
-rewrite_system = """
-You put one spoken answer into other words. An inhabitant of a calm island has just refused
-something, or has said that it did not understand; the players are aged 12. Some words of the
-answer cannot be said, there are three dots instead.
-- Keep what the answer says: a no stays a no, not understood stays not understood.
-- Same speaker, same language as the answer.
-- Close every gap: write "that" or "it" there (in German "das" or "es"), or leave that part out.
-- reply: one short whole sentence without any gap.
-- still_says_no: true if your sentence still refuses or still says that it did not understand;
-  false if it is a greeting or about something else.
-"""
-rewrite = "The answer: $own"
+# GWTL #56653/#57007: a caught one is said again in other words with this prompt
+again = "conversation/again"
+again_version = 1
 # the last try: no voice text, nothing to repeat word for word (GWTL #56527 (c))
 last_decline = "(Answer the voice's earlier words with no: one short sentence of your own.)"
 last_not_understood = "(You did not understand the voice's earlier words: say so in one short sentence of your own.)"

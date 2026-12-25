@@ -32,7 +32,7 @@ from pydantic import BaseModel, ConfigDict
 
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.config import load_settings
-from glassworld_ai.conversation import Conversationalist, OllamaConversation
+from glassworld_ai.conversation import Conversationalist, OllamaConversation, again_prompt
 from glassworld_ai.decider.backends import Decider, DecisionError, ModelSettings, OllamaDecider
 from glassworld_ai.decider.output import readable_name
 from glassworld_ai.grounding import load_names, word_kinds
@@ -371,14 +371,16 @@ async def _main(args: argparse.Namespace) -> int:
             texts=texts,
             kinds=kinds,
         )
+        reply = load_prompt(
+            settings.prompts_dir,
+            settings.conversation_prompt,
+            settings.conversation_prompt_version,
+        )
         talker = OllamaConversation(
             client=client,
             queue=queue,
-            template=load_prompt(
-                settings.prompts_dir,
-                settings.conversation_prompt,
-                settings.conversation_prompt_version,
-            ),
+            template=reply,
+            again=again_prompt(settings.prompts_dir, reply),
             settings=ModelCallSettings(
                 temperature=settings.temperature,
                 num_ctx=settings.num_ctx,

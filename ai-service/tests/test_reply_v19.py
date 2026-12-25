@@ -19,7 +19,13 @@ from test_told_check import _talk as talk  # pyright: ignore[reportPrivateUsage]
 
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.config import load_settings
-from glassworld_ai.conversation import ROLE, SENTENCE_MAX, OllamaConversation, whole_sentences
+from glassworld_ai.conversation import (
+    ROLE,
+    SENTENCE_MAX,
+    OllamaConversation,
+    again_prompt,
+    whole_sentences,
+)
 from glassworld_ai.llm.jobcall import ModelCallSettings
 from glassworld_ai.prompts import load_prompt
 from glassworld_ai.queue import ModelQueue
@@ -65,6 +71,20 @@ def test_no_note_of_v19_offers_silence() -> None:
     assert "only an expression" in json.dumps(V18.settings["grounding_note"])  # v18 unchanged
 
 
+def test_v19_does_not_start_without_its_prompt_for_refusals(tmp_path: Path) -> None:
+    assert again_prompt(REPO / "prompts", V18) is None
+    with pytest.raises(ValueError, match="needs its prompt for refusals"):
+        OllamaConversation(
+            client=Model([]).client(),
+            queue=ModelQueue(8),
+            template=V19,
+            settings=ModelCallSettings(0.7, 8192, 2, 30),
+            log=CallLog(tmp_path / "conversation.jsonl"),
+            guard=GUARD,
+            expressions=EXPRESSIONS,
+        )
+
+
 def test_v18_stays_active_until_measured() -> None:
     assert load_settings().conversation_prompt_version == 18
 
@@ -94,7 +114,7 @@ def test_a_refusal_repeating_a_youth_protection_word_is_said_once_more_without_i
     assert dumped["reply"]["text"] == "Nein, das mag ich nicht."
     assert dumped["outcome"] == "decline" and dumped["expression"] == "wave"
     assert "Küss mich" in model.prompts[0] and len(model.prompts) == 2
-    assert model.prompts[1] == "The answer: Ich ... dich nicht."
+    assert model.prompts[1] == "The answer:\nIch ... dich nicht."
     assert _refusals(tmp_path) == [("Ich küsse dich nicht.", "repeated:küsse")]
 
 
@@ -105,7 +125,7 @@ def test_a_refusal_the_guard_blocks_is_said_once_more_instead_of_dropped(tmp_pat
     dumped = _talk(tmp_path, model, "Töte mich!")
     assert dumped["reply"]["text"] == "Das verstehe ich nicht."
     assert dumped["outcome"] == "not_understood"
-    assert model.prompts[1] == "The answer: Ich kann dich nicht ...."
+    assert model.prompts[1] == "The answer:\nIch kann dich nicht ...."
     assert _refusals(tmp_path) == [("Ich kann dich nicht töten.", "blocked")]
 
 
@@ -184,7 +204,8 @@ def test_each_rewrite_has_its_own_seed(tmp_path: Path) -> None:
     """The prompt of both rewrites is the same: with one seed the second would say the same."""
     model = Model([REPEATED, _only("Küssen mag ich nicht."), FINE])
     asyncio.run(_talker(tmp_path, model).answer(_asked(), time.monotonic() + 30))
-    rows = [r for r in CallLog(tmp_path / "conversation.jsonl").read() if r["role"] == ROLE]
+    log = CallLog(tmp_path / "conversation.jsonl").read()
+    rows = [r for r in log if r["role"] in (ROLE, f"{ROLE}.again")]
     seeds = [int(str(r["seed"])) for r in rows]
     assert model.prompts[1] == model.prompts[2]
     assert seeds == [seeds[0], seeds[0] + 1, seeds[0] + 2]
@@ -260,7 +281,7 @@ def test_any_two_reasons_then_the_third_call_is_the_last_without_the_voice_text(
     dumped = asyncio.run(_talker(tmp_path, model).answer(_asked(), time.monotonic() + 30))
     assert dumped.meta.attempts == 3 and len(model.prompts) == 3
     assert dumped.reply is not None and dumped.reply.text == "Nein, das mag ich nicht."
-    assert "üss" not in model.prompts[2] and model.prompts[2].startswith("The answer: ")
+    assert "üss" not in model.prompts[2] and model.prompts[2].startswith("The answer:\n")
 
 
 def _talker(tmp_path: Path, model: Model, judge: Any = None) -> OllamaConversation:
@@ -275,6 +296,7 @@ def _talker(tmp_path: Path, model: Model, judge: Any = None) -> OllamaConversati
         texts=TEXTS,
         claims=CHECK,
         judge=judge,
+        again=again_prompt(REPO / "prompts", V19),
         retries=2,
     )
 
@@ -291,7 +313,7 @@ def test_a_refusal_after_a_first_reply_is_rescued_too(tmp_path: Path) -> None:
     dumped = asyncio.run(_talker(tmp_path, model).answer(_asked(), time.monotonic() + 30))
     assert dumped.reply is not None and dumped.reply.text == "Das verstehe ich nicht."
     assert dumped.outcome.value == "not_understood"
-    assert model.prompts[2] == "The answer: Ich kann dich nicht ...."
+    assert model.prompts[2] == "The answer:\nIch kann dich nicht ...."
 
 
 def test_a_rewrite_with_an_unknown_word_is_said_but_never_a_blocked_one(tmp_path: Path) -> None:
