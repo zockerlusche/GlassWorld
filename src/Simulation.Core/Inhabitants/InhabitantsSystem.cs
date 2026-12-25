@@ -893,6 +893,15 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <summary>Detail of a cancelled action whose partner thing is gone or out of reach of its target (combine, B2687).</summary>
     public const string PartnerGone = "partner_gone";
 
+    /// <summary>
+    /// A3273: detail of <see cref="ActionCancelled"/> - the thing it went to fetch is not where it knew it (gone, taken, moved):
+    /// the place is forgotten, the try it was for is dropped.
+    /// </summary>
+    public const string NotWhereKnown = "not_where_known";
+
+    /// <summary>A3273: detail of <see cref="ActionCancelled"/> for the try whose partner did not end up in the hand.</summary>
+    public const string NotFetched = "not_fetched";
+
     /// <summary>Event: something came of using things together (combine, B2687); target = the new thing, detail = the rule.</summary>
     public const string Combined = "combined";
 
@@ -2045,7 +2054,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         {
             if (ResolveTarget(activity.TargetId) is not { } resolved)
             {
-                Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId));
+                Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = activity.Then is null ? null : NotWhereKnown });
+                ForgetFetched(inhabitant, activity);
                 inhabitant.Activity = null;
                 return;
             }
@@ -2058,6 +2068,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             if (target is not null && _objects.HeldBy(target.Id) is { } holder && holder != inhabitant.Id)
             {
                 Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = HeldByOther });
+                ForgetFetched(inhabitant, activity);
                 inhabitant.Activity = null;
                 return;
             }
@@ -2108,7 +2119,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         {
             var timing = _actions.Timing(activity.Action);
             // A2396: a held thing being put away goes along to the activity's place (its own place), not where the thing is.
-            var destination = target is not null && !(target.Id == inhabitant.Held && PutsAway(activity.Action)) ? target.Position : activity.Destination;
+            // A3273: a partner being fetched is looked for where the inhabitant knew it, not where it truly is.
+            var destination = target is not null && activity.Then is null && !(target.Id == inhabitant.Held && PutsAway(activity.Action)) ? target.Position : activity.Destination;
             var from = inhabitant.Position;
             world.Probe?.Enter(PartWalk);
             var there = MoveTowards(world, inhabitant, destination, ReachOf(activity.Action, listener));
@@ -2129,6 +2141,16 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 && dry != inhabitant.Position)
             {
                 inhabitant.Activity = activity with { Destination = dry, Route = null };
+                return;
+            }
+
+            if (activity.Then is not null && target is not null && Distance(target.Position, activity.Destination) > ReachOf(activity.Action, null))
+            {
+                // A3273 (GWTL #56202): arrived where it knew the partner, which is not there any more - the place is forgotten and
+                // the try it was for is dropped (the decider decides anew, from what it sees now).
+                Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = NotWhereKnown });
+                ForgetFetched(inhabitant, activity);
+                inhabitant.Activity = null;
                 return;
             }
 
@@ -2376,6 +2398,28 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         var limit = CountRepeat(world, inhabitant, activity, changed: !ActionOutcomes.WithoutEffect(outcome));
         Report(new WorldEvent(ActionFinished, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = limit ? RepeatLimit : null, TargetType = target?.TypeId ?? species, Outcome = outcome, RequestId = activity.RequestId });
         inhabitant.Activity = null;
+        if (activity.Then is { } then)
+        {
+            // A3273: the fetched partner in the hand - the try it was fetched for follows, its walk's time limit from now. Not in
+            // the hand (it could not be carried, the hand was full): the try is dropped, without consequences like any cancel.
+            if (activity.TargetId is { } fetched && inhabitant.Held == fetched)
+            {
+                inhabitant.Activity = then.DecidedTick is null ? then : then with { DecidedTick = world.Tick };
+            }
+            else
+            {
+                Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, then.Action, then.TargetId) { Detail = NotFetched });
+            }
+        }
+    }
+
+    /// <summary>A3273: a thing it went to fetch and did not find where it knew it - that place is no longer a place it knows.</summary>
+    private static void ForgetFetched(Inhabitant inhabitant, Activity activity)
+    {
+        if (activity.Then is not null && activity.TargetId is { } id)
+        {
+            inhabitant.Places.Remove(id);
+        }
     }
 
     /// <summary>

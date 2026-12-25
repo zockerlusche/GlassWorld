@@ -18,7 +18,12 @@ namespace GlassWorld.Simulation.Inhabitants;
 /// <param name="StallSinceTick">A1751: the tick since which the walk has come no closer to its destination; null while it gets on.</param>
 /// <param name="StallFromM">A1751: the distance to the destination when it stopped getting on; null while it gets on.</param>
 /// <param name="RequestId">A1390 PR5 (A2): the decider's request whose answer chose this activity; null for the routine's.</param>
-public sealed record Activity(string Action, string? TargetId, Position Destination, long? RemainingTicks, IReadOnlyList<Position>? Route = null, long? DecidedTick = null, IReadOnlyList<string>? Partners = null, long? StallSinceTick = null, double? StallFromM = null, string? RequestId = null);
+/// <param name="Then">
+/// A3273: what follows once this one has put its target into the hand - the try a partner was fetched for (its walk goes to
+/// where the inhabitant knows the thing, <paramref name="Destination"/>). Dropped when the thing does not end up in the hand.
+/// Null for everything else.
+/// </param>
+public sealed record Activity(string Action, string? TargetId, Position Destination, long? RemainingTicks, IReadOnlyList<Position>? Route = null, long? DecidedTick = null, IReadOnlyList<string>? Partners = null, long? StallSinceTick = null, double? StallFromM = null, string? RequestId = null, Activity? Then = null);
 
 /// <summary>
 /// The same action done again and again at one spot without any effect (W1696): which action on which
@@ -640,6 +645,13 @@ public sealed class Inhabitant
                 {
                     hasher.Write(partner);
                 }
+            }
+
+            // A3273: the try after fetching its partner only where there is one.
+            if (a.Then is { } then)
+            {
+                hasher.Write("then");
+                WriteActivity(hasher, then);
             }
         }
     }
