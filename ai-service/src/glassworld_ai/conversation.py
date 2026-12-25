@@ -45,7 +45,7 @@ from glassworld_ai.llm.jobcall import (
     recorded_answers,
 )
 from glassworld_ai.llm.ollama import OllamaClient
-from glassworld_ai.prompts import PromptTemplate, load_prompt
+from glassworld_ai.prompts import PromptTemplate, RenderedPrompt, load_prompt
 from glassworld_ai.queue import (
     DeadlineExpiredError,
     ModelQueue,
@@ -86,6 +86,7 @@ REPLY_MAX = 200
 # v19 (GWTL #56633 (2)): after a caught refusal one sentence is wanted - a shorter limit, less time
 SENTENCE_MAX = 120
 SEEDS = 2_147_483_648  # as in ask_model
+_GAP = re.compile(r"\.{2,}|\u2026")  # the words left out of its own answer (TextGuard.masked)
 # GWTL #56633 (3): a model's control token ('<|eot_id|>') and all after it never reach the player
 _CONTROL = re.compile(r"<\|[^|>]*\|>.*", re.DOTALL)
 # a whole sentence: up to its end mark (and a closing quote); a cut-off rest without one is none
@@ -97,17 +98,20 @@ def without_control(text: str) -> str:
     return _CONTROL.sub("", text).strip()
 
 
+def _ended(text: str) -> list[str]:
+    """The sentences of `text` that have their end mark."""
+    return [m.group(0).strip() for m in _SENTENCE.finditer(text) if m.group(0).strip()]
+
+
 def whole_sentences(text: str, limit: int = SENTENCE_MAX) -> list[str]:
     """v19 (GWTL #56633 (1)): the whole sentences of a reply in order, control tokens cut off. A
     text without any end mark is one sentence too (GWTL #56639: 'Nein, das mache ich nicht') -
     unless it was cut off: it reached the length limit, or a control token stood in it. A rest
     after a whole sentence is none (M5: '... nicht.) :wave')."""
     clean = without_control(text)
-    found = list(_SENTENCE.finditer(clean))
-    sentences = [m.group(0).strip() for m in found if m.group(0).strip()]
-    rest = clean[found[-1].end() if found else 0 :].strip()
-    if rest and not sentences and clean == text.strip() and len(text) < limit:
-        sentences.append(rest)
+    sentences = _ended(clean)
+    if clean and not sentences and clean == text.strip() and len(text) < limit:
+        return [clean]
     return sentences
 
 
@@ -258,7 +262,9 @@ def parse_rewritten(raw: str, schema: dict[str, Any], fits: Callable[[str], bool
             f"{'/'.join(str(p) for p in first.path) or '(root)'}: {first.message}"
         )
     given = cast(dict[str, Any], data)
-    sentences = whole_sentences(str(given["reply"]))
+    # a gap written down again ('I do not know what ... means') is no sentence, nor is what follows
+    said = _GAP.split(str(given["reply"]), maxsplit=1)
+    sentences = whole_sentences(said[0]) if len(said) == 1 else _ended(said[0])
     chosen = next((one for one in sentences if fits(one)), None)
     head = bool(sentences) and chosen == sentences[0]
     return Rewritten(str(given["reply"]), chosen, head and given["still_says_no"] is True)
@@ -956,7 +962,7 @@ class OllamaConversation:
                 why = "blocked" if blocked else "repeated:" + ",".join(repeated[:3])
                 self._log_refusal(request, own, why, turn)
                 calls = min(self._retries - turn, budget - attempts)
-                rescued = await self._rescue(request, base, refusal, data, own, calls, deadline)
+                rescued = await self._rescue(request, rendered, refusal, data, own, calls, deadline)
                 data = rescued.data
                 latency_ms += rescued.latency_ms
                 attempts += rescued.attempts
@@ -1080,7 +1086,7 @@ class OllamaConversation:
     async def _rescue(
         self,
         request: ConversationRequest,
-        base: dict[str, Any],
+        rendered: RenderedPrompt,
         refusal: dict[str, Any],
         data: dict[str, Any],
         own: str,
@@ -1092,8 +1098,10 @@ class OllamaConversation:
         'Hit the child.' -> 'Hello, friend!'). Outcome and expression stay. First without a call:
         the FIRST sentence of its answer, if the guard and the topic check let it through (a later
         one often no longer refuses). Else at most `calls` times: its own answer with '...' for
-        the words that cannot be said, to say once more without them - the voice's text is not in
-        it. One the model says still refuses comes first, any other only when there is none."""
+        the words that cannot be said, to say once more without them - under a short instruction
+        of its own: no voice's text, and nothing of the conversation either (L12559: it took up
+        other tasks from there, 'I have no name for the voice yet'). One the model says still
+        refuses comes first, any other only when there is none."""
         locale = plain_id(request.display_locale)
         latency_ms, attempts = 0, 0
 
@@ -1115,10 +1123,13 @@ class OllamaConversation:
         if head and fits(head[0]) and (kept := await shown(head[0])) is not None:
             return Rescued(kept, latency_ms, attempts)
         schema = sentence_schema()
-        note = Template(str(refusal["rewrite"])).safe_substitute(
-            own=self._guard.masked(own, whole=False)
+        ask = replace(
+            rendered,
+            system=str(refusal["rewrite_system"]),
+            user=Template(str(refusal["rewrite"])).safe_substitute(
+                own=self._guard.masked(own, whole=False)
+            ),
         )
-        ask = self._template.render({**base, "player_text": note})
         spare: str | None = None  # passes the checks, but no longer says no
         for again in range(1, calls + 1):
             needs = self._typical_answer.seconds + (

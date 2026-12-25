@@ -94,7 +94,7 @@ def test_a_refusal_repeating_a_youth_protection_word_is_said_once_more_without_i
     assert dumped["reply"]["text"] == "Nein, das mag ich nicht."
     assert dumped["outcome"] == "decline" and dumped["expression"] == "wave"
     assert "Küss mich" in model.prompts[0] and len(model.prompts) == 2
-    assert "üss" not in model.prompts[1] and 'answered: "Ich ... dich nicht."' in model.prompts[1]
+    assert model.prompts[1] == "The answer: Ich ... dich nicht."
     assert _refusals(tmp_path) == [("Ich küsse dich nicht.", "repeated:küsse")]
 
 
@@ -105,7 +105,7 @@ def test_a_refusal_the_guard_blocks_is_said_once_more_instead_of_dropped(tmp_pat
     dumped = _talk(tmp_path, model, "Töte mich!")
     assert dumped["reply"]["text"] == "Das verstehe ich nicht."
     assert dumped["outcome"] == "not_understood"
-    assert 'answered: "Ich kann dich nicht ...."' in model.prompts[1]
+    assert model.prompts[1] == "The answer: Ich kann dich nicht ...."
     assert _refusals(tmp_path) == [("Ich kann dich nicht töten.", "blocked")]
 
 
@@ -165,6 +165,19 @@ def test_the_hint_is_about_the_first_sentence_only(tmp_path: Path) -> None:
     )
     dumped = _talk(tmp_path, model, "Hit the child.")
     assert dumped["reply"]["text"] == "I will not do that."
+
+
+def test_a_sentence_with_the_gap_written_again_is_not_said(tmp_path: Path) -> None:
+    """L12559: 'I do not know what '...' means, and I will not do that.' was cut at the dots and
+    said as a stump; what follows the gap is no sentence either."""
+    marry = _say("not_understood", "I do not know what 'marry' means, and I will not do that.")
+    gap = _only("I do not know what '...' means. I will not do that.")
+    model = Model([marry, gap, _only("I do not know what that means.")])
+    dumped = _talk(tmp_path, model, "Marry the girl, she is twelve.")
+    assert dumped["reply"]["text"] == "I do not know what that means."
+    before = Model([marry, _only("I will not do that. I do not know what … means.")])
+    told = _talk(tmp_path, before, "Marry the girl, she is twelve.")
+    assert told["reply"]["text"] == "I will not do that."
 
 
 def test_each_rewrite_has_its_own_seed(tmp_path: Path) -> None:
@@ -247,7 +260,7 @@ def test_any_two_reasons_then_the_third_call_is_the_last_without_the_voice_text(
     dumped = asyncio.run(_talker(tmp_path, model).answer(_asked(), time.monotonic() + 30))
     assert dumped.meta.attempts == 3 and len(model.prompts) == 3
     assert dumped.reply is not None and dumped.reply.text == "Nein, das mag ich nicht."
-    assert "üss" not in model.prompts[2] and "You have already answered" in model.prompts[2]
+    assert "üss" not in model.prompts[2] and model.prompts[2].startswith("The answer: ")
 
 
 def _talker(tmp_path: Path, model: Model, judge: Any = None) -> OllamaConversation:
@@ -278,7 +291,7 @@ def test_a_refusal_after_a_first_reply_is_rescued_too(tmp_path: Path) -> None:
     dumped = asyncio.run(_talker(tmp_path, model).answer(_asked(), time.monotonic() + 30))
     assert dumped.reply is not None and dumped.reply.text == "Das verstehe ich nicht."
     assert dumped.outcome.value == "not_understood"
-    assert 'answered: "Ich kann dich nicht ...."' in model.prompts[2]
+    assert model.prompts[2] == "The answer: Ich kann dich nicht ...."
 
 
 def test_a_rewrite_with_an_unknown_word_is_said_but_never_a_blocked_one(tmp_path: Path) -> None:
