@@ -1137,8 +1137,8 @@ class OllamaConversation:
             return Rescued(kept, latency_ms, attempts)
         schema = sentence_schema()
         assert self._again is not None  # checked when built
-        mark = str(self._again.settings["mark"][locale])
-        ask = self._again.render({"own": self._guard.marked(own, mark)})
+        words = _table(self._again.settings["words"], locale)
+        ask = self._again.render({**words, "own": self._guard.marked(own, words["mark"])})
         spare: str | None = None  # passes the checks, but no longer says no
         for again in range(1, calls + 1):
             needs = self._typical_answer.seconds + (

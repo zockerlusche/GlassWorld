@@ -221,9 +221,15 @@ def test_the_refusal_after_a_question_is_said_not_the_question(tmp_path: Path) -
     assert told["reply"]["text"] == "What is that?"
 
 
-def test_the_mark_follows_the_language_of_the_answer(tmp_path: Path) -> None:
-    marks = load_prompt(REPO / "prompts", "conversation/again", 1).settings["mark"]
-    assert marks == {"en": "[that]", "de": "[das]"}
+def test_the_prompt_names_only_words_of_the_answers_language(tmp_path: Path) -> None:
+    """L12577 run3 talk_09: with both languages named, 'I cannot das anyone' was said."""
+    again = load_prompt(REPO / "prompts", "conversation/again", 1)
+    words = again.settings["words"]
+    assert set(words) == {"en", "de"}
+    for locale, other in (("en", "de"), ("de", "en")):
+        system = again.render({**words[locale], "own": "x"}).system
+        assert words[locale]["mark"] in system and words[locale]["deed"] in system
+        assert words[other]["mark"] not in system and words[other]["language"] not in system
     english = _asked("Hit the child.").model_copy(update={"display_locale": "en"})
     model = Model([_say("decline", "I will not hit anyone."), _only("I will not do that.")])
     asyncio.run(_talker(tmp_path, model).answer(english, time.monotonic() + 30))
