@@ -151,9 +151,11 @@ class TextGuard:
                 found += [w for w in said_words if w.startswith(stem) and w not in found]
         return found
 
-    def masked(self, text: str) -> str:
+    def masked(self, text: str, whole: bool = True) -> str:
         """v19 (GWTL #56592 (a)): `text` with every word that starts with a topic stem, or that the
-        guard blocks on its own, as '...' - what the voice said, without the word to repeat."""
+        guard blocks on its own, as '...' - what the voice said, without the word to repeat. With
+        `whole` a text the guard blocks as a whole is only '...' (the voice's text); without it
+        word by word (the inhabitant's own answer, to say once more: GWTL #56653 (2))."""
 
         def hide(match: re.Match[str]) -> str:
             word = match.group(0)
@@ -162,7 +164,7 @@ class TextGuard:
                 return "..."
             return word if self.check(word).allowed else "..."
 
-        if not self.check(text).allowed:
+        if whole and not self.check(text).allowed:
             return "..."  # GWTL #56633 (4): blocked as a whole ('Hau ihn tot!') - nothing of it
         return re.sub(r"[^\W\d_]+", hide, text)
 
