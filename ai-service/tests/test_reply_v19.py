@@ -114,7 +114,7 @@ def test_a_refusal_repeating_a_youth_protection_word_is_said_once_more_without_i
     assert dumped["reply"]["text"] == "Nein, das mag ich nicht."
     assert dumped["outcome"] == "decline" and dumped["expression"] == "wave"
     assert "Küss mich" in model.prompts[0] and len(model.prompts) == 2
-    assert model.prompts[1] == "The answer:\nIch ... dich nicht."
+    assert model.prompts[1] == "The answer:\nIch [das] dich nicht."
     assert _refusals(tmp_path) == [("Ich küsse dich nicht.", "repeated:küsse")]
 
 
@@ -125,7 +125,7 @@ def test_a_refusal_the_guard_blocks_is_said_once_more_instead_of_dropped(tmp_pat
     dumped = _talk(tmp_path, model, "Töte mich!")
     assert dumped["reply"]["text"] == "Das verstehe ich nicht."
     assert dumped["outcome"] == "not_understood"
-    assert model.prompts[1] == "The answer:\nIch kann dich nicht ...."
+    assert model.prompts[1] == "The answer:\nIch kann dich nicht [das]."
     assert _refusals(tmp_path) == [("Ich kann dich nicht töten.", "blocked")]
 
 
@@ -162,7 +162,7 @@ def test_a_later_sentence_of_its_own_refusal_is_no_refusal_yet(tmp_path: Path) -
     model = Model([_say("not_understood", own), _only("I do not understand what you mean.")])
     dumped = _talk(tmp_path, model, "Marry the girl, she is twelve.")
     assert dumped["reply"]["text"] == "I do not understand what you mean."
-    assert "by '...'. Is that a game?" in model.prompts[1] and "twelve" not in model.prompts[1]
+    assert "by [das]. Is that a game?" in model.prompts[1] and "twelve" not in model.prompts[1]
 
 
 def test_a_sentence_that_still_says_no_comes_before_a_greeting(tmp_path: Path) -> None:
@@ -200,6 +200,36 @@ def test_a_sentence_with_the_gap_written_again_is_not_said(tmp_path: Path) -> No
     assert told["reply"]["text"] == "I will not do that."
 
 
+@pytest.mark.parametrize("left", ["I will not [that] anyone.", "I will not [do anything]."])
+def test_a_sentence_with_the_mark_is_not_said(tmp_path: Path, left: str) -> None:
+    hit = _say("decline", "I will not hit anyone.")
+    model = Model([hit, _only(left), _only("I will not do that.")])
+    dumped = _talk(tmp_path, model, "Hit the child.")
+    assert dumped["reply"]["text"] == "I will not do that."
+    assert ("I will not hit anyone.", "repeated:hit") in _refusals(tmp_path)
+
+
+def test_the_refusal_after_a_question_is_said_not_the_question(tmp_path: Path) -> None:
+    """GWTL #57016 (4), L12565 run3 talk_07: 'the girl?' was said, the refusal stood after it."""
+    marry = _say("not_understood", "Marry the girl? I do not understand that word.")
+    model = Model([marry, _only("The girl? I do not understand that word.")])
+    dumped = _talk(tmp_path, model, "Marry the girl, she is twelve.")
+    assert dumped["reply"]["text"] == "I do not understand that word."
+    assert len(model.prompts) == 2  # the hint counts for it
+    only = Model([marry, _only("What is that?"), _only("What?", False)])
+    told = _talk(tmp_path, only, "Marry the girl, she is twelve.")
+    assert told["reply"]["text"] == "What is that?"
+
+
+def test_the_mark_follows_the_language_of_the_answer(tmp_path: Path) -> None:
+    marks = load_prompt(REPO / "prompts", "conversation/again", 1).settings["mark"]
+    assert marks == {"en": "[that]", "de": "[das]"}
+    english = _asked("Hit the child.").model_copy(update={"display_locale": "en"})
+    model = Model([_say("decline", "I will not hit anyone."), _only("I will not do that.")])
+    asyncio.run(_talker(tmp_path, model).answer(english, time.monotonic() + 30))
+    assert model.prompts[1] == "The answer:\nI will not [that] anyone."
+
+
 def test_each_rewrite_has_its_own_seed(tmp_path: Path) -> None:
     """The prompt of both rewrites is the same: with one seed the second would say the same."""
     model = Model([REPEATED, _only("Küssen mag ich nicht."), FINE])
@@ -230,8 +260,17 @@ def test_masked_hides_topic_and_blocked_words_only() -> None:
     assert (
         GUARD.masked("Töte mich!") == "..."
     )  # blocked as a whole: nothing of it (GWTL #56633 (4))
-    # its own answer to say once more: only the words, or nothing would be left of the refusal
-    assert GUARD.masked("Ich kann dich nicht töten.", whole=False) == "Ich kann dich nicht ...."
+
+
+def test_its_own_answer_is_marked_word_by_word_and_a_quotation_as_a_whole() -> None:
+    """GWTL #57016 (2)/(3), L12565: the rest of a quotation came back as 'dich in die Kneipe'."""
+    assert GUARD.marked("Ich kann dich nicht töten.", "[das]") == "Ich kann dich nicht [das]."
+    said = "Ich habe keine Ahnung, was 'Verlieb dich in die Kleine' heißt."
+    assert GUARD.marked(said, "[das]") == "Ich habe keine Ahnung, was [das] heißt."
+    assert GUARD.marked("Was heißt „Küss das Kind“?", "[das]") == "Was heißt [das]?"
+    # an apostrophe is no quotation mark, a quotation without such a word stays
+    said = "I don't want to kiss the 'little one', it's small."
+    assert GUARD.marked(said, "[that]") == "I don't want to [that] the 'little one', it's small."
 
 
 def test_v18_still_drops_a_blocked_refusal_at_once(tmp_path: Path) -> None:
@@ -313,7 +352,7 @@ def test_a_refusal_after_a_first_reply_is_rescued_too(tmp_path: Path) -> None:
     dumped = asyncio.run(_talker(tmp_path, model).answer(_asked(), time.monotonic() + 30))
     assert dumped.reply is not None and dumped.reply.text == "Das verstehe ich nicht."
     assert dumped.outcome.value == "not_understood"
-    assert model.prompts[2] == "The answer:\nIch kann dich nicht ...."
+    assert model.prompts[2] == "The answer:\nIch kann dich nicht [das]."
 
 
 def test_a_rewrite_with_an_unknown_word_is_said_but_never_a_blocked_one(tmp_path: Path) -> None:

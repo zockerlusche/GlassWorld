@@ -17,6 +17,7 @@ import re
 import time
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, replace
+from itertools import dropwhile
 from pathlib import Path
 from string import Template
 from typing import Any, ClassVar, Protocol, cast
@@ -86,7 +87,8 @@ REPLY_MAX = 200
 # v19 (GWTL #56633 (2)): after a caught refusal one sentence is wanted - a shorter limit, less time
 SENTENCE_MAX = 120
 SEEDS = 2_147_483_648  # as in ask_model
-_GAP = re.compile(r"\.{2,}|\u2026")  # the words left out of its own answer (TextGuard.masked)
+# a word still missing: dots, or the mark for the words taken out (TextGuard.marked) or its brackets
+_GAP = re.compile(r"\.{2,}|\u2026|[\[\]]")
 # GWTL #56633 (3): a model's control token ('<|eot_id|>') and all after it never reach the player
 _CONTROL = re.compile(r"<\|[^|>]*\|>.*", re.DOTALL)
 # a whole sentence: up to its end mark (and a closing quote); a cut-off rest without one is none
@@ -265,9 +267,17 @@ def parse_rewritten(raw: str, schema: dict[str, Any], fits: Callable[[str], bool
     # a gap written down again ('I do not know what ... means') is no sentence, nor is what follows
     said = _GAP.split(str(given["reply"]), maxsplit=1)
     sentences = whole_sentences(said[0]) if len(said) == 1 else _ended(said[0])
-    chosen = next((one for one in sentences if fits(one)), None)
-    head = bool(sentences) and chosen == sentences[0]
-    return Rewritten(str(given["reply"]), chosen, head and given["still_says_no"] is True)
+    # GWTL #57016 (4): 'The girl? I do not understand that word.' - the refusal comes after the
+    # question; a question is said only when nothing else can be
+    said_first = list(dropwhile(_asks, sentences))
+    chosen = next((one for one in (*said_first, *sentences) if fits(one)), None)
+    head = chosen == (said_first or sentences or [None])[0]
+    says_no = chosen is not None and head and given["still_says_no"] is True
+    return Rewritten(str(given["reply"]), chosen, says_no)
+
+
+def _asks(sentence: str) -> bool:
+    return sentence.rstrip("\"'\u00bb\u201c\u201d").endswith("?")
 
 
 def parse(
@@ -1100,7 +1110,7 @@ class OllamaConversation:
         words - these are kept, not asked for anew (M5: a new answer to '...' forgot the refusal,
         'Hit the child.' -> 'Hello, friend!'). Outcome and expression stay. First without a call:
         the FIRST sentence of its answer, if the guard and the topic check let it through (a later
-        one often no longer refuses). Else at most `calls` times: its own answer with '...' for
+        one often no longer refuses). Else at most `calls` times: its own answer with a mark for
         the words that cannot be said, to say once more without them - under a prompt of its own
         (conversation/again): no voice's text, and nothing of the conversation either (L12559: it
         took up other tasks from there, 'I have no name for the voice yet'). One the model says
@@ -1127,7 +1137,8 @@ class OllamaConversation:
             return Rescued(kept, latency_ms, attempts)
         schema = sentence_schema()
         assert self._again is not None  # checked when built
-        ask = self._again.render({"own": self._guard.masked(own, whole=False)})
+        mark = str(self._again.settings["mark"][locale])
+        ask = self._again.render({"own": self._guard.marked(own, mark)})
         spare: str | None = None  # passes the checks, but no longer says no
         for again in range(1, calls + 1):
             needs = self._typical_answer.seconds + (

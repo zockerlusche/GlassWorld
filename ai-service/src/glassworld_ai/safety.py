@@ -95,6 +95,19 @@ def _remove_phrase(tokens: list[str], phrase: list[str]) -> list[str]:
     return result
 
 
+# quotation marks, opening and closing (German, English, French; straight ones)
+_QUOTES = (
+    ("'", "'"),
+    ('"', '"'),
+    ("\u201e", "[\u201c\u201d]"),
+    ("\u201c", "\u201d"),
+    ("\u201a", "[\u2018\u2019]"),
+    ("\u2018", "\u2019"),
+    ("\u00bb", "\u00ab"),
+    ("\u00ab", "\u00bb"),
+)
+
+
 class TextGuard:
     """Checks texts against the rules; immutable after construction."""
 
@@ -151,21 +164,32 @@ class TextGuard:
                 found += [w for w in said_words if w.startswith(stem) and w not in found]
         return found
 
-    def masked(self, text: str, whole: bool = True) -> str:
+    def masked(self, text: str) -> str:
         """v19 (GWTL #56592 (a)): `text` with every word that starts with a topic stem, or that the
-        guard blocks on its own, as '...' - what the voice said, without the word to repeat. With
-        `whole` a text the guard blocks as a whole is only '...' (the voice's text); without it
-        word by word (the inhabitant's own answer, to say once more: GWTL #56653 (2))."""
+        guard blocks on its own, as '...' - what the voice said, without the word to repeat."""
+        if not self.check(text).allowed:
+            return "..."  # GWTL #56633 (4): blocked as a whole ('Hau ihn tot!') - nothing of it
+        return self._hidden(text, "...")
 
+    def marked(self, own: str, mark: str) -> str:
+        """v19 (GWTL #56653 (2), #57016): the inhabitant's own answer, to say once more, with `mark`
+        for every such word. A quotation with one in it is the mark as a whole: its rest was said
+        again as nonsense ('dich in die Kneipe', L12565)."""
+        hidden = self._hidden(own, mark)
+        for left, right in _QUOTES:
+            inside = f"[^{left}{right.strip('[]')}]*"
+            quoted = f"(?<!\\w){left}{inside}{re.escape(mark)}{inside}{right}(?!\\w)"
+            hidden = re.sub(quoted, lambda _: mark, hidden)
+        return hidden
+
+    def _hidden(self, text: str, mark: str) -> str:
         def hide(match: re.Match[str]) -> str:
             word = match.group(0)
             folded = self.normalize(word)
             if any(folded.startswith(stem) for _, stem in self._stems):
-                return "..."
-            return word if self.check(word).allowed else "..."
+                return mark
+            return word if self.check(word).allowed else mark
 
-        if whole and not self.check(text).allowed:
-            return "..."  # GWTL #56633 (4): blocked as a whole ('Hau ihn tot!') - nothing of it
         return re.sub(r"[^\W\d_]+", hide, text)
 
     @staticmethod
