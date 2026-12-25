@@ -1961,8 +1961,8 @@ public sealed partial class DecisionsSystem : IWorldSystem
                     // (MayPutDown), at most the data's number. Only an offer: no weight, no time limit, never done for it
                     // (B2460, B2578) - whether it keeps it, puts it down or gives it away is the inhabitant's choice.
                     var released = 0;
-                    var carried = asker.Carried.AsEnumerable().Reverse();
-                    foreach (var thing in (asker.Held is { } inHand ? carried.Prepend(inHand) : carried).ToList())
+                    var lastPutInFirst = asker.Carried.AsEnumerable().Reverse();
+                    foreach (var thing in (asker.Held is { } inHand ? lastPutInFirst.Prepend(inHand) : lastPutInFirst).ToList())
                     {
                         if (released >= most)
                         {
