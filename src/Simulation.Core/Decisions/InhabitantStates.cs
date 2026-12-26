@@ -1,5 +1,6 @@
 using GlassWorld.Contracts;
 using GlassWorld.Simulation.Inhabitants;
+using GlassWorld.Simulation.Objects;
 
 namespace GlassWorld.Simulation.Decisions;
 
@@ -33,7 +34,6 @@ public static class InhabitantStates
         }
 
         var types = perceivedTypes.Distinct(StringComparer.Ordinal).ToList();
-        var visible = knowledge.Looking?.VisibleProperties.ToHashSet(StringComparer.Ordinal) ?? [];
         var known = new List<KnowledgeEntry>();
         foreach (var type in types)
         {
@@ -50,7 +50,7 @@ public static class InhabitantStates
             foreach (var (property, belief) in inhabitant.Beliefs.About(type))
             {
                 // What a thing is not by its look (not a stone ...) says little and would crowd out the rest.
-                if (!belief.Value && visible.Contains(property))
+                if (SaysLittle(knowledge, property, belief))
                 {
                     continue;
                 }
@@ -214,6 +214,17 @@ public static class InhabitantStates
         return entry.Times > 1 ? entry.Times : null;
     }
 
+    /// <summary>
+    /// Whether a belief is left out of what the AI reads about the inhabitant: what a thing is not by its look (not a stone ...)
+    /// says little and would crowd out the rest - but not a "no" it found out by trying where looking cannot tell (A3269).
+    /// </summary>
+    public static bool SaysLittle(KnowledgeSettings knowledge, string property, Belief belief)
+    {
+        ArgumentNullException.ThrowIfNull(knowledge);
+        return !belief.Value && knowledge.Looking is { } looking && looking.VisibleProperties.Contains(property)
+            && !(belief.Source == KnowledgeSources.Experienced && looking.FeltOnlyRefutes?.Contains(property) == true);
+    }
+
     /// <summary>What a remembered event is about as a contract subject (an object type or an inhabitant), or null.</summary>
     public static Subject? About(MemoryEntry entry)
     {
@@ -234,11 +245,10 @@ public static class InhabitantStates
         ArgumentException.ThrowIfNullOrEmpty(typeId);
         var state = Of(inhabitant, knowledge, [typeId], [], label, typeLabel);
         var known = state.Knowledge.ToList();
-        var visible = knowledge.Looking?.VisibleProperties.ToHashSet(StringComparer.Ordinal) ?? [];
         known.AddRange(inhabitant.Beliefs.All
 
             // As for the type itself: what a thing is not by its look says little and would crowd out the rest.
-            .Where(b => b.TypeId != typeId && (b.Belief.Value || !visible.Contains(b.PropertyId)))
+            .Where(b => b.TypeId != typeId && !SaysLittle(knowledge, b.PropertyId, b.Belief))
             .OrderByDescending(b => b.Belief.Tick)
             .ThenBy(b => b.TypeId, StringComparer.Ordinal)
             .ThenBy(b => b.PropertyId, StringComparer.Ordinal)

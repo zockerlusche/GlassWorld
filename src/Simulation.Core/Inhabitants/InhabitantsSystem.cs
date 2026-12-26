@@ -175,6 +175,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <summary>A3146: what a held container can do (the data's), set by the host; null = a hand holds one thing, as before.</summary>
     public ContainerRules? Containers { get; set; }
 
+    /// <summary>
+    /// Event (A3269): an action on a thing did not work, though the inhabitant had believed the thing had what it takes; target =
+    /// the thing it was wrong about, detail = the missing property (for the log only - no text and no memory says why).
+    /// </summary>
+    public const string DidNotWork = "tried_in_vain";
+
     /// <summary>An inhabitant put a thing on its body (K4).</summary>
     public const string PutOn = "worn";
 
@@ -995,6 +1001,37 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     }
 
     /// <summary>
+    /// A3269 (GWTL #55984): whether the inhabitant would try the holding action on this thing now - as <see cref="MayTake"/>, but by
+    /// what it believes about the thing in its hand: only what it takes for a container, and that also when it is wrong - or what
+    /// it sees to be one (<see cref="SeesOn"/>, GWTL #57064), unless it has found out otherwise. What comes of the try is the
+    /// truth's (<see cref="MayTake"/>).
+    /// </summary>
+    public bool WouldTake(Inhabitant inhabitant, WorldObject target)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        ArgumentNullException.ThrowIfNull(target);
+        if (inhabitant.Held is null || _objects.HeldBy(target.Id) is not null || Containers is not { } rules || !_objects.TryGet(inhabitant.Held, out var holding))
+        {
+            return MayTake(inhabitant, target);
+        }
+
+        var takenForOne = inhabitant.Beliefs.TryGet(holding.TypeId, rules.Property, out var belief)
+            && (belief.Value || belief.Source == KnowledgeSources.Experienced) ? belief.Value : SeesOn(holding.TypeId, rules.Property);
+        return takenForOne
+            && (rules.IsContainer(holding.TypeId) ? MayTake(inhabitant, target) : rules.IsSource(target.TypeId) || rules.Small(target.TypeId));
+    }
+
+    /// <summary>
+    /// Whether a thing in the hand shows this property at a glance (the looking data's visible properties, as A1713): only that it
+    /// has it. What it lacks is not said and nothing is written down, so the silence tells nobody anything.
+    /// </summary>
+    private bool SeesOn(string typeId, string property) =>
+        Knowledge?.Looking?.VisibleProperties.Contains(property) == true && _objects.Catalog.HasProperty(typeId, property);
+
+    private static bool Believes(Inhabitant inhabitant, string typeId, string property) =>
+        inhabitant.Beliefs.TryGet(typeId, property, out var belief) && belief.Value;
+
+    /// <summary>
     /// A3148: why a giving action cannot hand <paramref name="thingId"/> from <paramref name="giver"/> to <paramref name="receiver"/> now, or
     /// null when it can - the thing in the giver's hand (or held container), the receiver awake and of a life stage of the data, with a
     /// free hand or room for it in the container it holds (a container with things in it only into a free hand). Reach is the walk's.
@@ -1089,8 +1126,14 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             return null;
         }
 
+        return Gives(world, source, portion) ? portion : null;
+    }
+
+    // A3146: whether the source has its portion now (it lacks none of the properties the two share).
+    private bool Gives(World world, WorldObject source, string portion)
+    {
         var shared = _objects.Catalog.TrueProperties(portion).Where(p => _objects.Catalog.HasProperty(source.TypeId, p));
-        return Lacks is { } lacks && shared.Any(p => lacks(world, source, p)) ? null : portion;
+        return Lacks is not { } lacks || !shared.Any(p => lacks(world, source, p));
     }
 
     // A3146: puts down what is in the held container at the inhabitant's feet, each thing reported.
@@ -3646,6 +3689,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         if (target is not null)
         {
             changed |= FillRuntimeNeeds(world, inhabitant, activity.Action, target.TypeId);
+            var missing = MissedBelief(inhabitant, activity.Action, target.TypeId); // before the outcome corrects the belief
             Learn(world, inhabitant, activity.Action, target.TypeId);
             if (Knowledge?.Looking is { } looking && string.Equals(activity.Action, looking.Action, StringComparison.Ordinal))
             {
@@ -3666,6 +3710,10 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             // Only a thing the data let it take (a rule of the action fits its truth, e.g. portable) goes into the hand.
             changed |= (applying.Count > 0 || _actions.Timing(activity.Action) is { Releases: true } or { Unwears: true } || ScoopAt(world, inhabitant, activity.Action, target) is not null)
                 && HoldOrRelease(world, inhabitant, activity.Action, target);
+            if (!TriedAsContainer(world, inhabitant, activity.Action, target, applying.Count > 0) && !changed && missing is not null)
+            {
+                Report(new WorldEvent(DidNotWork, world.Tick, inhabitant.Id, activity.Action, target.Id) { TargetType = target.TypeId, Detail = missing });
+            }
 
             if (activity.Partners is { Count: > 0 })
             {
@@ -3686,6 +3734,41 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         }
 
         return changed;
+    }
+
+    /// <summary>
+    /// A3269: the property the inhabitant believed a thing of this type has for the action and it has not, when none of the action's
+    /// rules fits it (it tried and it cannot work); null when a rule fits or it was not wrong - a rock niche does shelter, though
+    /// the rule of 'use' is only for made things.
+    /// </summary>
+    private string? MissedBelief(Inhabitant inhabitant, string action, string typeId) =>
+        _actions.Applying(action, typeId).Count > 0 ? null : _actions.RequiredProperties(action)
+            .FirstOrDefault(p => Believes(inhabitant, typeId, p) && !_objects.Catalog.HasProperty(typeId, p));
+
+    /// <summary>
+    /// A3269 (GWTL #56046 Nr. 3): the inhabitant used the thing in its hand as a container and it is none - nothing went in, and it
+    /// has found that out (experienced), so it does not try the same again. Only when the other side was fine: a small thing it
+    /// may take or a source that has its portion now; a full container, a dry source or too big a thing teach nothing about it.
+    /// </summary>
+    private bool TriedAsContainer(World world, Inhabitant inhabitant, string action, WorldObject target, bool takes)
+    {
+        if (Containers is not { } rules || !_actions.Timing(action).Holds || inhabitant.Held is not { } held || held == target.Id
+            || !_objects.TryGet(held, out var holding) || rules.IsContainer(holding.TypeId) || !Believes(inhabitant, holding.TypeId, rules.Property))
+        {
+            return false;
+        }
+
+        var fine = rules.PortionOf(target.TypeId) is { } portion
+            ? Gives(world, target, portion)
+            : takes && rules.Small(target.TypeId) && _objects.HeldBy(target.Id) is null;
+        if (!fine)
+        {
+            return false;
+        }
+
+        Experience(world.Tick, inhabitant, action, holding.TypeId, [rules.Property]);
+        Report(new WorldEvent(DidNotWork, world.Tick, inhabitant.Id, action, holding.Id) { TargetType = holding.TypeId, Detail = rules.Property });
+        return true;
     }
 
     /// <summary>
@@ -3973,6 +4056,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             }
 
             var truth = _objects.Catalog.HasProperty(typeId, property);
+            if (!truth && old.Value && looking.FeltOnlyRefutes?.Contains(property) == true)
+            {
+                // A3269: whether it holds something is not to be seen - it goes on believing so until it tries.
+                continue;
+            }
+
             inhabitant.Beliefs.Set(typeId, property, truth, looking.InspectConfidence, KnowledgeSources.Seen, null, world.Tick);
             if (truth)
             {

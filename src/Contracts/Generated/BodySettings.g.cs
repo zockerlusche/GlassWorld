@@ -445,7 +445,7 @@ namespace GlassWorld.Contracts
     {
 
         /// <summary>
-        /// warmth: a thing near warms the inhabitant by at least min_tenth_c; kept_dry: in the rain a thing near keeps it dry.
+        /// warmth: a thing near warms the inhabitant by at least min_tenth_c; kept_dry: in the rain a thing near keeps it dry; wet_under (A3269): it went to a thing for the property, believing it has it, and got wet in the rain there all the same - nothing learned when the thing does shelter and it only stands too far off.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("felt")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<BodyExperienceFelt>))]
@@ -770,6 +770,10 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("kept_dry")]
         Kept_dry = 1,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("wet_under")]
+        Wet_under = 2,
 
 
     }

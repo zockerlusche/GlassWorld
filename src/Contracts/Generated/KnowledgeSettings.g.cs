@@ -551,6 +551,13 @@ namespace GlassWorld.Contracts
         public System.Collections.Generic.ICollection<string> VisibleProperties { get; set; } = new System.Collections.ObjectModel.Collection<string>();
 
         /// <summary>
+        /// A3269 (GWTL #56046): visible properties whose absence one notices only by trying (a bowl that leaks looks like a bowl). Looking still shows that a thing has one; but whoever believes (guessed or heard) that it has one keeps that belief when looking finds it has not - only the try refutes it. A 'no' found out by trying is carried in requests, unlike what a thing is not by its look. Each must be a visible property (checked at load). Absent = looking refutes everything visible (as before).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("felt_only_refutes")]
+        public System.Collections.Generic.ICollection<string>? FeltOnlyRefutes { get; set; } = default!;
+
+        /// <summary>
         /// Confidence of what one has seen (below experienced_confidence, checked at load).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("inspect_confidence")]
