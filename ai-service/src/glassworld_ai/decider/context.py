@@ -237,7 +237,10 @@ def _build_values(
         lines.append(f"- ... and {hidden} more things further away")
     values["objects"] = "\n".join(lines) or NOTHING
     if isinstance(made, str):
-        return {key: without_runtime_ids(text, labels, made) for key, text in values.items()}
+        values = {key: without_runtime_ids(text, labels, made) for key, text in values.items()}
+    # v36 (A3300): the form rules in the thought's own language (older prompts have none). Prompt
+    # text, not the situation: added last, so it takes no room from the things in sight.
+    values["thought_form"] = _table_of(settings, "thought_form").get(locale, "")
     return values
 
 

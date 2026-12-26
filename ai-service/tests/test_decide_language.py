@@ -1,0 +1,94 @@
+"""A3300 (GWTL #57412): decide v36 words the form of a thought in the language of the thought - an
+English request showed German sentences as the form and got German thoughts back (L12682) - and the
+check for the other language knows the words it missed. A German request reads as v35."""
+
+from __future__ import annotations
+
+import copy
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from glassworld_ai.decider.context import build_values
+from glassworld_ai.decider.thoughts import thought_problem, wrong_language
+from glassworld_ai.prompts import PromptTemplate, RenderedPrompt, load_prompt
+from glassworld_ai.texts import TextCatalog
+from glassworld_ai.vocabulary import Vocabulary
+from glassworld_contracts import DecisionRequest
+
+REPO = Path(__file__).resolve().parents[2]
+TEXTS = TextCatalog.load(REPO / "content" / "i18n")
+VOCAB = Vocabulary.load(REPO / "content" / "vocabulary")
+V35 = load_prompt(REPO / "prompts", "decider/decide", 35)
+V36 = load_prompt(REPO / "prompts", "decider/decide", 36)
+BASE = json.loads(
+    (REPO / "contracts/examples/valid/decision-request.hungry-berries.json").read_text("utf-8")
+)
+GERMAN = re.compile(r"\b(du|ich|dich|dir|mein|die|der|das|den|und|nicht|auf|schau)\b|[äöüß]", re.I)
+
+
+def _render(template: PromptTemplate, locale: str, budget: int = 6000) -> RenderedPrompt:
+    data: dict[str, Any] = copy.deepcopy(BASE)
+    data["display_locale"] = locale
+    request = DecisionRequest.model_validate(data)
+    return template.render(build_values(request, template, VOCAB, budget, TEXTS))
+
+
+def test_a_german_request_reads_as_before() -> None:
+    assert _render(V36, "de") == _render(V35, "de")
+
+
+def test_an_english_request_holds_no_german_form() -> None:
+    system = _render(V36, "en").system
+    assert GERMAN.search(_render(V35, "en").system), "v35 showed the German form"
+    assert not GERMAN.search(system)
+    assert 'in direct speech with "you"' in system
+
+
+def test_every_language_of_the_prompt_has_its_form() -> None:
+    assert set(V36.settings["thought_form"]) == set(V36.settings["language_names"])
+
+
+@pytest.mark.parametrize("locale", ["de", "en"])
+def test_the_form_takes_no_room_from_what_is_in_sight(locale: str) -> None:
+    for budget in (1500, 2500, 4000):
+        assert _render(V36, locale, budget).user == _render(V35, locale, budget).user
+
+
+@pytest.mark.parametrize(
+    "thought",
+    [  # shown at English display in L12682
+        "Komm her, du frierst.",
+        "Na dann, mein Kleines, was denkst du?",
+        "Hallo! Wie heißt du?",
+        "Du bist nah, lass uns zusammen sein.",
+        "Du bist meine kleine Sonne.",
+    ],
+)
+def test_the_check_sees_german_in_an_english_thought(thought: str) -> None:
+    assert wrong_language(thought, "en", V35.settings) is None
+    assert wrong_language(thought, "en", V36.settings) is not None
+    assert wrong_language(thought, "de", V36.settings) is None
+
+
+@pytest.mark.parametrize(
+    "thought",
+    [
+        "Come here, little one, let me keep you warm.",
+        "Was that crying coming from over there?",
+        "The hat on my hand is so warm, I will die laughing.",
+        "I am in the mood for a red berry.",
+    ],
+)
+def test_the_check_leaves_an_english_thought(thought: str) -> None:
+    assert wrong_language(thought, "en", V36.settings) is None
+
+
+def test_the_made_up_words_of_the_form_are_never_shown() -> None:
+    form = V36.settings["thought_form"]["en"].lower()
+    for word in ("wumple", "snubble"):
+        assert word in form
+        assert thought_problem(f"Huh, what a {word}.", "en", V36.settings) == "blocked_word"
