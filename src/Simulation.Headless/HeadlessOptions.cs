@@ -80,8 +80,8 @@ internal sealed record HeadlessOptions(ulong Seed, long Days, string ContentDire
 
     /// <summary>
     /// A1587 (B2804): the game speed the run plays (1 or a fast-forward factor of time.json), told to the core as
-    /// the logged command set_speed; while an AI call is out ticks pass at that speed. Null = as before (the core
-    /// at normal speed, ticks during AI calls at the fastest speed).
+    /// the logged command set_speed; while an AI call is out ticks pass at that speed. Null = normal speed
+    /// for both (A3305: ticks during AI calls passed at the fastest speed while the core asked as at normal speed).
     /// </summary>
     public int? Speed { get; init; }
 

@@ -219,7 +219,7 @@ def _invention(raw: str) -> Built:
         "size_m": {"x": 0.25, "y": 0.12, "z": 0.25},
         "steps": [],
         "introduces": ["container"],
-        "tech_level": "building",
+        "tech_level": "shaping",
     }
     a = inventor.render(inventor_values(job, inventor, VOCAB, "", TEXTS))
     b = guard.render(
