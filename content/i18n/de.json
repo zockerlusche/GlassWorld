@@ -5247,6 +5247,30 @@
       "text": "übt einen Brauch aus"
     },
     {
+      "key": "vocab.action.take_up",
+      "text": "Kind hochnehmen"
+    },
+    {
+      "key": "ui.activity.take_up",
+      "text": "nimmt ein Kind auf den Arm"
+    },
+    {
+      "key": "vocab.action.set_down",
+      "text": "Kind ablegen"
+    },
+    {
+      "key": "ui.activity.set_down",
+      "text": "legt ein Kind ab"
+    },
+    {
+      "key": "vocab.event.child_taken_up",
+      "text": "Kind auf dem Arm"
+    },
+    {
+      "key": "vocab.event.child_set_down",
+      "text": "Kind abgelegt"
+    },
+    {
       "key": "vocab.action.join_settlement",
       "text": "Mitgehen in die Siedlung"
     },

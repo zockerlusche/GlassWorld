@@ -45,6 +45,9 @@ public sealed class CarrySystem : IWorldSystem, IOptionalWorldState
     /// <summary>Detail of <see cref="SetDown"/>: the one who carried it has died.</summary>
     public const string CarrierGone = "carrier_gone";
 
+    /// <summary>Detail of <see cref="SetDown"/>: what its carrier began needs both arms.</summary>
+    public const string ArmsNeeded = "arms_needed";
+
     /// <summary>Detail of <see cref="SetDown"/>: the child has outgrown the data's stages.</summary>
     public const string Outgrown = "outgrown";
 
@@ -60,7 +63,7 @@ public sealed class CarrySystem : IWorldSystem, IOptionalWorldState
         _inhabitants = inhabitants ?? throw new ArgumentNullException(nameof(inhabitants));
     }
 
-    /// <summary>What an inhabitant can carry in kg (its life phase); set by the host.</summary>
+    /// <summary>What an inhabitant can carry in kg (its life phase); set by the host, null: no limit (without the body's stores).</summary>
     public Func<Inhabitant, double>? StrengthKg { get; init; }
 
     /// <summary>What an inhabitant carries besides a child in kg (hand, container, clothes); set by the host, null: nothing.</summary>
@@ -74,6 +77,9 @@ public sealed class CarrySystem : IWorldSystem, IOptionalWorldState
     /// newborn, A3213) - or null when there is no such place; set by the host.
     /// </summary>
     public Func<Position, Position?>? PlaceBeside { get; init; }
+
+    /// <summary>The action one falls asleep with; without a place for the child it stays in the sleeper's arms. Set by the host.</summary>
+    public string? SleepAction { get; init; }
 
     /// <inheritdoc />
     public string Name => "carry";
@@ -103,6 +109,30 @@ public sealed class CarrySystem : IWorldSystem, IOptionalWorldState
         }
 
         return string.Equals(action, _data.SetDownAction, StringComparison.Ordinal) ? SetDownRefusal(who, targetId) : null;
+    }
+
+    /// <summary>
+    /// A3219: somebody is about to begin an action - one that needs the arms (not in the data's allowed_actions) lays the child
+    /// down first. Without a place for it the child stays in the arms: a sleeper sleeps on with it, any other action is refused
+    /// with the reason.
+    /// </summary>
+    public string? FreeArms(World world, Inhabitant who, string action)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(who);
+        if (By(who.Id) is not { } held || _data.AllowedActions.Contains(action, StringComparer.Ordinal)
+            || string.Equals(action, _data.TakeAction, StringComparison.Ordinal) || string.Equals(action, _data.SetDownAction, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        if (PlaceBeside?.Invoke(who.Position) is { } place)
+        {
+            Lay(world, held, place, ArmsNeeded);
+            return null;
+        }
+
+        return string.Equals(action, SleepAction, StringComparison.Ordinal) ? null : NoPlace;
     }
 
     /// <summary>Notes who finished taking up or setting down; who carries whom changes in this system's own step.</summary>
@@ -245,7 +275,7 @@ public sealed class CarrySystem : IWorldSystem, IOptionalWorldState
             return ArmsFull;
         }
 
-        return kg + (LoadKg?.Invoke(who) ?? 0) > (StrengthKg?.Invoke(who) ?? 0) ? TooHeavy : null;
+        return StrengthKg is { } strength && kg + (LoadKg?.Invoke(who) ?? 0) > strength(who) ? TooHeavy : null;
     }
 
     private string? SetDownRefusal(Inhabitant who, string? targetId)

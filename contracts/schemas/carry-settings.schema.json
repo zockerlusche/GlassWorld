@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/carry-settings.schema.json",
+  "title": "CarrySettings",
+  "description": "Data file content/family/carry.json (A3219, D4866, GWTL #57198): small children in the arms of others, as a frame. Whoever is strong enough may take one up and set it down, nobody must (B2460); a child in the arms goes where its carrier goes and is laid down on dry, free ground. Without the file or with enabled false nobody carries anybody. Placeholders (TL).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "enabled",
+    "take_action",
+    "set_down_action",
+    "kg_by_stage",
+    "allowed_actions"
+  ],
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/ContractVersion"
+    },
+    "enabled": {
+      "description": "Whether children are carried at all.",
+      "type": "boolean"
+    },
+    "take_action": {
+      "description": "The action that takes a child up (vocabulary action, target inhabitant).",
+      "$ref": "common.schema.json#/$defs/VocabId"
+    },
+    "set_down_action": {
+      "description": "The action that sets the carried child down (vocabulary action, target inhabitant).",
+      "$ref": "common.schema.json#/$defs/VocabId"
+    },
+    "kg_by_stage": {
+      "description": "Life stages (vocabulary life_stage) that are carried and what such a child weighs in kg, set against the carrying strength of the body data (stores.carry_kg).",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "maximum": 100
+      }
+    },
+    "allowed_actions": {
+      "description": "Actions (vocabulary action) one does with a child in the arms; for any other it sets the child down first.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "common.schema.json#/$defs/VocabId"
+      }
+    }
+  }
+}

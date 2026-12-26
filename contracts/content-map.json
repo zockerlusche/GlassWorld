@@ -423,6 +423,10 @@
       "schema": "crossing-settings"
     },
     {
+      "pattern": "family/carry.json",
+      "schema": "carry-settings"
+    },
+    {
       "pattern": "world/settlements.json",
       "schema": "settlement-settings"
     },

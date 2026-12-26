@@ -83,6 +83,14 @@
       "description": "A1392 PR2 (R16): a body nobody tended faded away gently after the data's days. Inhabitant and detail = the one who died, target = the body that was."
     },
     {
+      "id": "child_taken_up",
+      "description": "A3219: someone took a small child up into the arms. Inhabitant = who carries it, target = the child."
+    },
+    {
+      "id": "child_set_down",
+      "description": "A3219: a carried child was laid down. Inhabitant = who carried it, target = the child, detail = why (carrier_gone, arms_needed, outgrown), none by its own choice."
+    },
+    {
       "id": "habit_missed",
       "description": "A1391 PR4 (B9 R12): the time of day of one of an inhabitant's habits passed without it - action = the habit's action, target = what it was about, detail = the time of day."
     },

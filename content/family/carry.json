@@ -1,0 +1,23 @@
+{
+  "contract_version": "0.2",
+  "enabled": false,
+  "take_action": "take_up",
+  "set_down_action": "set_down",
+  "kg_by_stage": {
+    "baby": 6,
+    "toddler": 12
+  },
+  "allowed_actions": [
+    "idle",
+    "wander",
+    "explore",
+    "approach",
+    "talk_to",
+    "introduce",
+    "warn",
+    "care",
+    "sing",
+    "eat",
+    "drink"
+  ]
+}
