@@ -524,6 +524,8 @@ def _labels(request: DecisionRequest, locale: str) -> dict[str, str]:
     for habit in habits:
         about: Any = getattr(habit, "about", None)
         pairs.append((about.id if about is not None else None, getattr(habit, "label", None)))
+    # A3316: a worn invention nobody sees any more (it is on the body) brings its name itself.
+    pairs += [(w.type_id, getattr(w, "label", None)) for w in request.inhabitant.worn or []]
     return own_names(pairs, locale)
 
 
