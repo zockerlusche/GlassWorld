@@ -57,6 +57,9 @@
       "container",
       "crafted"
     ],
+    "felt_only_refutes": [
+      "container"
+    ],
     "inspect_confidence": 0.8,
     "guessed_confidence": 0.4,
     "guesses": [],
@@ -154,6 +157,7 @@
       { "event": "help_needed", "formative": "first" },
       { "event": "out_of_reach", "formative": "first" },
       { "event": "slipped", "formative": "first" },
+      { "event": "tried_in_vain", "formative": "first" },
       { "event": "pain_felt", "formative": "first" }
     ]
   },

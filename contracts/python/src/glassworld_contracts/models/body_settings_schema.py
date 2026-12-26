@@ -100,6 +100,7 @@ class InRequest(BaseModel):
 class Felt(StrEnum):
     warmth = 'warmth'
     kept_dry = 'kept_dry'
+    wet_under = 'wet_under'
 
 
 class Climbing(BaseModel):
@@ -530,7 +531,7 @@ class BodyExperience(BaseModel):
     )
     felt: Felt = Field(
         ...,
-        description='warmth: a thing near warms the inhabitant by at least min_tenth_c; kept_dry: in the rain a thing near keeps it dry.',
+        description='warmth: a thing near warms the inhabitant by at least min_tenth_c; kept_dry: in the rain a thing near keeps it dry; wet_under (A3269): it went to a thing for the property, believing it has it, and got wet in the rain there all the same - nothing learned when the thing does shelter and it only stands too far off.',
     )
     property: str = Field(
         ...,

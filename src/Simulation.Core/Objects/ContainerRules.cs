@@ -27,6 +27,9 @@ public sealed class ContainerRules
     /// <summary>How many things fit in one container at a time.</summary>
     public int Capacity => _data.CapacityItems;
 
+    /// <summary>The data's property that makes a thing a container - what one believes of it decides what one tries (A3269).</summary>
+    public string Property => _data.Property;
+
     /// <summary>Whether a thing of this type is a container (the data's property, true of the type).</summary>
     public bool IsContainer(string typeId) => _catalog.Contains(typeId) && _catalog.HasProperty(typeId, _data.Property);
 
@@ -35,6 +38,9 @@ public sealed class ContainerRules
 
     /// <summary>Whether a thing of this type is a source to scoop at (it stays where it is).</summary>
     public bool IsSource(string typeId) => _portions.ContainsKey(typeId);
+
+    /// <summary>The portion a source of this type gives to whatever scoops there, or null (no source).</summary>
+    public string? PortionOf(string sourceTypeId) => _portions.GetValueOrDefault(sourceTypeId);
 
     /// <summary>The portion a container of <paramref name="containerTypeId"/> scoops at a source of <paramref name="sourceTypeId"/>, or null.</summary>
     public string? PortionFrom(string sourceTypeId, string containerTypeId) =>

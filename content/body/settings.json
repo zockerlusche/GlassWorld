@@ -534,6 +534,10 @@
     {
       "felt": "kept_dry",
       "property": "sheltering"
+    },
+    {
+      "felt": "wet_under",
+      "property": "sheltering"
     }
   ],
   "experience_every_minutes": 10,

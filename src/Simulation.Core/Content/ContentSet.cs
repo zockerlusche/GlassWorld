@@ -1091,6 +1091,14 @@ public sealed class ContentSet
             }
         }
 
+        foreach (var property in looking.FeltOnlyRefutes ?? [])
+        {
+            if (!looking.VisibleProperties.Contains(property))
+            {
+                yield return $"felt_only_refutes '{property}' is not a visible property";
+            }
+        }
+
         foreach (var guess in looking.Guesses)
         {
             if (!looking.VisibleProperties.Contains(guess.Seen) || !objects.PropertyVocabulary.Contains(guess.Property))

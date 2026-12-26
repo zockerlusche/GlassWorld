@@ -636,7 +636,7 @@ public sealed class NightJobsSystem : IWorldSystem, IOptionalWorldState
     /// <summary>The world's type truth (runtime types included); only for what a thing shows at a glance (D971).</summary>
     public ITypeTruth? Truth { get; set; }
 
-    /// <summary>What a thing shows at a glance (D971): the looking data's visible properties it truly has, in data order.</summary>
+    /// <summary>What a thing shows at a glance (D971): the looking data's visible properties it truly has, in data order. What it lacks is never stated (A3269): a bowl that leaks only misses the word.</summary>
     private IEnumerable<string> Glance(KnowledgeSettings knowledge, string typeId) =>
         Truth is { } truth && knowledge.Looking is { } looking
             ? looking.VisibleProperties.Where(p => truth.HasProperty(typeId, p)).Take(MaxPerception)

@@ -117,7 +117,7 @@ public sealed class BuiltThingsGetUsedTests : IDisposable
     }
 
     [Fact]
-    public void LookingAndTryingReplaceTheInventorsGuessesLikeEveryOtherGuess()
+    public void LookingLeavesTheInventorsGuessItCannotRefuteAndTryingReplacesIt()
     {
         var (host, _, typeId, builtId) = Built(48);
         var builder = host.Inhabitants.All.Single();
@@ -127,13 +127,23 @@ public sealed class BuiltThingsGetUsedTests : IDisposable
         Assert.True(builder.Beliefs.TryGet(typeId, guessed, out var before));
         Assert.Equal(KnowledgeSources.Guessed, before.Source);
 
-        // Looking shows what can be seen (the truth of the world): the guess becomes something seen.
+        // A3269 (GWTL #56046): the thing is no container, but looking does not tell the inventor so - whether it holds
+        // something shows only in the try. What else can be seen it does see.
+        Assert.Contains(guessed, looking.FeltOnlyRefutes!);
+        Assert.False(host.Types.HasProperty(typeId, guessed));
         Assert.True(host.Objects.TryGet(builtId, out var thing));
         builder.Planned = new Activity(looking.Action, builtId, thing.Position, null);
         var events = Record(host);
         RunUntil(host, () => events.Any(e => e.Kind == InhabitantsSystem.ActionFinished && e.Action == looking.Action && e.TargetId == builtId), 600);
         Assert.True(builder.Beliefs.TryGet(typeId, guessed, out var seen));
-        Assert.Equal((host.Types.HasProperty(typeId, guessed), looking.InspectConfidence, KnowledgeSources.Seen), (seen.Value, seen.Confidence, seen.Source));
+        Assert.Equal(before, seen);
+        Assert.True(builder.Beliefs.TryGet(typeId, "stone", out var look));
+        Assert.Equal((looking.InspectConfidence, KnowledgeSources.Seen), (look.Confidence, look.Source));
+
+        // Its own try goes over the guess, as over every other.
+        host.Inhabitants.Experience(host.World.Tick, builder, "pick_up", typeId, [guessed]);
+        Assert.True(builder.Beliefs.TryGet(typeId, guessed, out var tried));
+        Assert.Equal((false, KnowledgeSources.Experienced), (tried.Value, tried.Source));
 
         // The use itself teaches what its effect rules depend on: that the thing is made and the kit's base
         // functions (B2668) - nothing about the other properties.

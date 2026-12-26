@@ -344,7 +344,7 @@
       "additionalProperties": false,
       "required": ["felt", "property"],
       "properties": {
-        "felt": { "type": "string", "enum": ["warmth", "kept_dry"], "description": "warmth: a thing near warms the inhabitant by at least min_tenth_c; kept_dry: in the rain a thing near keeps it dry." },
+        "felt": { "type": "string", "enum": ["warmth", "kept_dry", "wet_under"], "description": "warmth: a thing near warms the inhabitant by at least min_tenth_c; kept_dry: in the rain a thing near keeps it dry; wet_under (A3269): it went to a thing for the property, believing it has it, and got wet in the rain there all the same - nothing learned when the thing does shelter and it only stands too far off." },
         "property": { "$ref": "common.schema.json#/$defs/VocabId", "description": "The property it finds out about the thing (its truth, as the world has it)." },
         "min_tenth_c": { "type": "integer", "minimum": 0, "maximum": 500, "description": "warmth: how much warmer at least, in tenths of a degree." }
       }

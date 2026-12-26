@@ -2154,10 +2154,11 @@ public sealed partial class DecisionsSystem : IWorldSystem
 
     /// <summary>
     /// AK1a: taking into the hand only with a free hand, putting down only the held thing; K4 the same for the body. A3146: with a
-    /// container in the hand also a small thing into it (or a portion at a source) while it has room, and a thing in it out again.
+    /// container in the hand also a small thing into it (or a portion at a source) while it has room, and a thing in it out again -
+    /// A3269: with what it takes for a container, whether it is one or not.
     /// </summary>
     private bool Fits(Inhabitant asker, Behaviour.ActionTimingInfo timing, WorldObject target) =>
-        (!timing.Holds || asker.Held is null || (target.Id != asker.Held && _inhabitants.MayTake(asker, target)))
+        (!timing.Holds || asker.Held is null || (target.Id != asker.Held && _inhabitants.WouldTake(asker, target)))
         && (!timing.Releases || InhabitantsSystem.MayPutDown(asker, target.Id))
         && (!timing.Wears || asker.Worn is null) && (!timing.Unwears || asker.Worn == target.Id);
 
