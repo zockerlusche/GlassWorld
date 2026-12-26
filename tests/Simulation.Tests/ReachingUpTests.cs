@@ -74,6 +74,36 @@ public sealed class ReachingUpTests
     }
 
     [Fact]
+    public void WhoKnowsItTeachesAnotherAndForThatOneItNoLongerHangsTooHigh()
+    {
+        // GWTL #58390 (4): what one found out wanders on - told by another, it lifts what one remembers as too high.
+        var (host, who, high, events) = Island(SwitchedOn.Value);
+        Try(host, who, high);
+        Assert.Single(who.Unreached);
+        Hold(host, who, "driftwood");
+        var before = Score(host, who, high);
+
+        var teller = host.Inhabitants.All.First(o => o.Id != who.Id);
+        teller.Beliefs.Set("driftwood", Property, true, 1.0);
+        var passed = InhabitantsSystem.PassableBelief(host.Content.Knowledge, teller, who, "teach");
+        Assert.Equal(("driftwood", Property), (passed?.TypeId, passed?.PropertyId));
+        teller.Position = who.Position;
+        (teller.Activity, teller.Planned) = (new Activity("teach", who.Id, who.Position, null), null);
+        for (var i = 0; i < 200 && !who.Beliefs.TryGet("driftwood", Property, out _); i++)
+        {
+            host.World.Step();
+        }
+
+        Assert.True(who.Beliefs.TryGet("driftwood", Property, out var heard) && heard.Value, "it was told");
+        Assert.Equal((KnowledgeSources.Heard, teller.Id), (heard.Source, heard.ToldBy));
+        Assert.DoesNotContain(events, e => e.Kind == InhabitantsSystem.KnockedDown);
+
+        // The remembered 'too high' weighed the apple down to the data's share (0.05); now it weighs in full again.
+        var weight = host.Content.Brain.Weights.Repetition!.OutOfReach!.Weight;
+        Assert.InRange(Score(host, who, high), before / weight * 0.5, before / weight * 2);
+    }
+
+    [Fact]
     public void ASmallOneReachesLessHighThanAGrownUp()
     {
         var (host, who, _, _) = Island(SwitchedOn.Value);
