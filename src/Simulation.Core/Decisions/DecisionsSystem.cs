@@ -2326,6 +2326,12 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>D1105 H2: how high a thing hangs above the ground in centimetres (0 = on it); null = all on the ground.</summary>
     public Func<string, int>? AboveCm { get; set; }
 
+    /// <summary>
+    /// A3322 (D4921): what an inhabitant knows of a thing in sight because it built it itself; null for every other thing. Set by
+    /// the host, only with the data's own_work_in_request.
+    /// </summary>
+    public Func<Inhabitant, WorldObject, OwnWork?>? OwnWorkOf { get; set; }
+
     /// <summary>B5 R30: whether an inhabitant is wet (environment.wet); null = not stated. Set by the host.</summary>
     public Func<Inhabitant, bool>? IsWet { get; set; }
 
@@ -2940,6 +2946,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 Held = inhabitant.Held == thing.Id ? PerceivedObjectHeld.Hand
                     : inhabitant.Carried.Contains(thing.Id) ? PerceivedObjectHeld.Container
                     : null,
+                OwnWork = OwnWorkOf?.Invoke(inhabitant, thing), // A3322
             });
         }
 

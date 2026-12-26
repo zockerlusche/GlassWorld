@@ -140,6 +140,27 @@
         }
       }
     },
+    "OwnWork": {
+      "description": "A3322 (D4921): what somebody knows of a thing because it worked on it itself. Every part may be absent: then it is not known, and nothing may be said about it.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "for_need": {
+          "description": "The need it made the thing for (vocabulary need); only when the invention was its own and came from a lack.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "for_idea": {
+          "description": "Its own idea the thing came from, the idea's short English text; only when the invention was its own and came from an idea it still had.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "tried": {
+          "description": "Whether it has used the finished thing itself. Watching others or hearing of it is not trying. Absent = not known (a building from before).",
+          "type": "boolean"
+        }
+      }
+    },
     "PerceivedObject": {
       "type": "object",
       "additionalProperties": false,
@@ -183,6 +204,10 @@
             "hand",
             "container"
           ]
+        },
+        "own_work": {
+          "description": "A3322 (D4921): only for a thing THIS inhabitant built itself or helped to build; absent for every other thing (also from an older core). What it knows of its own doing, never a measure of the core and no advice.",
+          "$ref": "#/$defs/OwnWork"
         }
       }
     },
