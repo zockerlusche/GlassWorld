@@ -12,7 +12,7 @@
           "grants": [
             "container"
           ],
-          "min_hold_l": 0.2
+          "min_hold_l": 0.1
         }
       ]
     },

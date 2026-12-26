@@ -471,6 +471,18 @@ public sealed class PlanGeometryTests
         }
     }
 
+    [Fact]
+    public void ACupForACuppedHandIsAContainerAThimbleIsNot()
+    {
+        // A3232 (GWTL): 0.1 l, about a cupped hand - since a small vessel gives a small sip, it need not hold a whole portion.
+        var cup = Box("wood", 0.07, 0.07, 0.07, 0.01, top: false);
+        Assert.InRange(Derive(cup).HoldMl!.Value, 100, 199);
+        Assert.Contains("container", Give(cup));
+        var thimble = Box("wood", 0.05, 0.05, 0.05, 0.01, top: false);
+        Assert.InRange(Derive(thimble).HoldMl!.Value, 1, 99);
+        Assert.DoesNotContain("container", Give(thimble));
+    }
+
     private static Derived Derive(BuildPlan plan) =>
         Derivation.Derive(plan, t => Materials[t].Properties.ToFrozenSet(StringComparer.Ordinal), t => Materials[t].Density, Flowing);
 
