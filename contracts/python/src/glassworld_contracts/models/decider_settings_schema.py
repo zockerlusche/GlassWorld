@@ -145,6 +145,19 @@ class LeisureSettings(BaseModel):
     )
 
 
+class BodyInRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    enabled: bool
+    worn_slot: str = Field(
+        ...,
+        description='The slot the one worn thing is told with (the core knows no parts of the body for clothing; the prompt has the words, slot_names).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+
+
 class RememberedPlaces(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -291,6 +304,7 @@ class DeciderSettings(BaseModel):
         description='A3220 (GWTL #56989): whether requests to the decider carry the signs others show (perception.inhabitants.visible_conditions, outlines.sign) and offer care for a sleeper that shows one. false = requests stay as without signs; routine, rest and picture use the signs either way. Default false.',
     )
     remembered_places: RememberedPlaces | None = None
+    body_in_request: BodyInRequest | None = None
     ask_cooldown_hours: int = Field(
         ...,
         description='Game hours before the same inhabitant asks about the same subject again.',

@@ -366,6 +366,10 @@ class WornItem(BaseModel):
         description='Properties the inhabitant believes the part has (e.g. warming, water_repellent).',
         max_length=8,
     )
+    label: LocalizedName | None = Field(
+        None,
+        description='A3316: what the inhabitant calls this kind of thing (an invention it knows), like KnowledgeEntry.label; absent = the data name the type, or it knows no name.',
+    )
 
 
 class FeltCondition(BaseModel):
