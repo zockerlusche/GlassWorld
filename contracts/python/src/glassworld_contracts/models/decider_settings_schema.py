@@ -187,6 +187,11 @@ type TransientReason = Annotated[str, Field(..., min_length=1)]
 type RestOnlyReason = Annotated[str, Field(..., min_length=1)]
 
 
+type OptionsAfter = Annotated[
+    list[common_schema.VocabId], Field(..., max_length=8, min_length=1)
+]
+
+
 class Failures(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -215,6 +220,12 @@ class Failures(BaseModel):
         description='Game hours before the same failure (action, kind of target, reason) is asked about again.',
         ge=0.0,
         le=8760.0,
+    )
+    options_after: dict[str, OptionsAfter] | None = Field(
+        None,
+        description='A3221 (GWTL #57461): reason code -> actions without a target (vocabulary) that the question about that failure offers beside the usual options, whatever the needs suggest - each only where the core would let it succeed right there. An offer only: no weight, no order (the options are shuffled), nothing is done for the inhabitant (B2460). Omitted = none.',
+        max_length=64,
+        min_length=1,
     )
 
 

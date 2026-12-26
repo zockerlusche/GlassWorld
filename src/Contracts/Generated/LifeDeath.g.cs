@@ -104,10 +104,17 @@ namespace GlassWorld.Contracts
         public Grief2? Grief { get; set; } = default!;
 
         /// <summary>
-        /// Game days after which a body nobody tended fades away gently (R16).
+        /// Game days after which a body nobody tended fades away gently (R16). Covering it starts them anew.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("body_fades_after_days")]
         public int BodyFadesAfterDays { get; set; } = default!;
+
+        /// <summary>
+        /// A3221 (GWTL #57461): game days after the death at which a body has faded at the latest, however often it was covered; at least body_fades_after_days. A grave stays. Omitted = no limit.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("body_fades_at_latest_after_days")]
+        public int? BodyFadesAtLatestAfterDays { get; set; } = default!;
 
     }
 

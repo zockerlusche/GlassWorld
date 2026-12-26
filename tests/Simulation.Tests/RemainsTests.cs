@@ -163,6 +163,15 @@ public sealed class RemainsTests : IDisposable
         var port = new HoldingPort();
         var (host, _, b, body) = Died(port);
         host.Decisions.HereRefusal = (_, action) => action == "dig" && !diggable ? "no_tool" : null;
+
+        // Nothing else asked or chosen: a question that is held back meanwhile (A1487) goes out later without its thing.
+        for (var t = 0; t < 2000 && host.Decisions.Open.Any(q => q.InhabitantId == b.Id); t++)
+        {
+            host.World.Step();
+        }
+
+        Assert.DoesNotContain(host.Decisions.Open, q => q.InhabitantId == b.Id);
+        b.Planned = null;
         port.Held.Clear();
         Do(host, b, "bury", body);
 

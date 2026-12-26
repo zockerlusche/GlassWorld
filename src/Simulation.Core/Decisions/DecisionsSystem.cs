@@ -371,7 +371,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
     private readonly IDecisionPort _port;
     private readonly TextGuard _guard;
     private string _displayLocale;
-    private readonly IReadOnlyDictionary<string, VocabularyEntryTarget> _actionTargets;
+    private readonly Dictionary<string, VocabularyEntryTarget> _actionTargets;
     private ILookup<long, PlayerCommand>? _replayCommands;
     private long _counter;
 
