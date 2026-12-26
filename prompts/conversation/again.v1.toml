@@ -1,6 +1,6 @@
 name = "conversation/again"
 version = 1
-description = "A3275 (GWTL #56653/#57007/#57016, L12559, L12565): the inhabitant's own refusal (or 'not understood') in other words, when a word in it cannot be said - used by reply v19 ([settings.refusal] again). It gets only that answer with a mark for the words ([settings.words]), neither the voice's text nor the conversation: asked anew it forgot its refusal (M5), inside the whole conversation prompt it took up other tasks from there (L12559). The mark stands for what it was asked for and is never guessed: with three dots 'I cannot hit anyone' became 'I cannot help anyone' (L12565). Only the words of the answer's own language are named, and the sentence is built anew around them: with 'put only a word like that or it there' they were dropped in as they stood, 34 of 78 sentences were broken ('I will not it anyone', L12577). No example sentences: they would be copied, and every refusal would sound the same."
+description = "A3275 (GWTL #56653/#57007/#57016, L12559, L12565): the inhabitant's own refusal (or 'not understood') in other words, when a word in it cannot be said - used by reply v19 ([settings.refusal] again). It gets only that answer with a mark for the words ([settings.words]), neither the voice's text nor the conversation: asked anew it forgot its refusal (M5), inside the whole conversation prompt it took up other tasks from there (L12559). The mark stands for what it was asked for and is never guessed: with three dots 'I cannot hit anyone' became 'I cannot help anyone' (L12565). Only the words of the answer's own language are named, and the sentence is built anew around them: with 'put only a word like that or it there' they were dropped in as they stood, 34 of 78 sentences were broken ('I will not it anyone', L12577). A deed goes with its object, one negation in each part: a double one turned a refusal around (L12582). No example sentences: they would be copied, and every refusal would sound the same."
 
 system = """
 You say one spoken answer again in other words, in $language. It is the answer of an inhabitant of
@@ -10,9 +10,11 @@ Some of it cannot be said and was taken out: the mark $mark stands there.
 - The mark is the very thing the inhabitant was asked for. Never guess what it was, and never put
   another deed, thing or feeling in its place: the inhabitant would say something untrue.
 - Build the sentence anew without the mark, as a person would say it in $language: for a deed say
-  "$deed", for anything else say "$thing", or leave that part out. Change the words around it, or
-  leave them out too, until the sentence is correct and complete.
-- Say the same: a no stays a no, not understood stays not understood. The same person speaks.
+  "$deed", for anything else say "$thing", or leave that part out. With a deed taken out, leave out
+  also to whom, with whom or with what it would be done. Change the words around it, or leave them
+  out too, until the sentence is correct and complete.
+- Say the same: a no stays a no, not understood stays not understood. The same person speaks. At
+  most one negation in each part of the sentence: two would turn a no into a yes.
 - Add nothing new: no greeting, no question, no name, no other subject.
 - Quote nothing: no words in quotation marks.
 - reply: one whole, short sentence in correct $language, without the mark and without brackets.
