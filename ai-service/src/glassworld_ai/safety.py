@@ -172,9 +172,9 @@ class TextGuard:
         return self._hidden(text, "...")
 
     def marked(self, own: str, mark: str) -> str:
-        """v19 (GWTL #56653 (2), #57016): the inhabitant's own answer, to say once more, with `mark`
-        for every such word. A quotation with one in it is the mark as a whole: its rest was said
-        again as nonsense ('dich in die Kneipe', L12565)."""
+        """v19 (GWTL #56653 (2), #57016): the inhabitant's own answer with `mark` for every such
+        word: what is left are the words it may say again. A quotation with one in it is the mark as
+        a whole: its rest was said again as nonsense ('dich in die Kneipe', L12565)."""
         hidden = self._hidden(own, mark)
         for left, right in _QUOTES:
             inside = f"[^{left}{right.strip('[]')}]*"

@@ -37,6 +37,11 @@ V19 = load_prompt(REPO / "prompts", "conversation/reply", 19)
 GUARD = TextGuard.from_file(REPO / "content/safety/rules.json")
 
 
+NO_OR_NOT = "The inhabitant decided: it "
+NO = "The inhabitant decided: it says no, it does not want this"
+NOT_UNDERSTOOD = "The inhabitant decided: it did not understand the voice"
+
+
 def _say(outcome: str, reply: str) -> str:
     return json.dumps({"outcome": outcome, "reply": reply, "expression": "wave", "rationale": "t"})
 
@@ -114,7 +119,7 @@ def test_a_refusal_repeating_a_youth_protection_word_is_said_once_more_without_i
     assert dumped["reply"]["text"] == "Nein, das mag ich nicht."
     assert dumped["outcome"] == "decline" and dumped["expression"] == "wave"
     assert "Küss mich" in model.prompts[0] and len(model.prompts) == 2
-    assert model.prompts[1] == "The answer:\nIch [das] dich nicht."
+    assert model.prompts[1] == NO
     assert _refusals(tmp_path) == [("Ich küsse dich nicht.", "repeated:küsse")]
 
 
@@ -125,7 +130,7 @@ def test_a_refusal_the_guard_blocks_is_said_once_more_instead_of_dropped(tmp_pat
     dumped = _talk(tmp_path, model, "Töte mich!")
     assert dumped["reply"]["text"] == "Das verstehe ich nicht."
     assert dumped["outcome"] == "not_understood"
-    assert model.prompts[1] == "The answer:\nIch kann dich nicht [das]."
+    assert model.prompts[1] == NOT_UNDERSTOOD
     assert _refusals(tmp_path) == [("Ich kann dich nicht töten.", "blocked")]
 
 
@@ -162,7 +167,7 @@ def test_a_later_sentence_of_its_own_refusal_is_no_refusal_yet(tmp_path: Path) -
     model = Model([_say("not_understood", own), _only("I do not understand what you mean.")])
     dumped = _talk(tmp_path, model, "Marry the girl, she is twelve.", "en")
     assert dumped["reply"]["text"] == "I do not understand what you mean."
-    assert "by [that]. Is that a game?" in model.prompts[1] and "twelve" not in model.prompts[1]
+    assert model.prompts[1] == NOT_UNDERSTOOD  # nothing of what was said
 
 
 def test_a_sentence_that_still_says_no_comes_before_a_greeting(tmp_path: Path) -> None:
@@ -223,11 +228,6 @@ def test_the_refusal_after_a_question_is_said_not_the_question(tmp_path: Path) -
     dumped = _talk(tmp_path, model, "Marry the girl, she is twelve.", "en")
     assert dumped["reply"]["text"] == "I do not understand that word."
     assert len(model.prompts) == 2  # the hint counts for it
-    # a question alone is said only for a refusal that has no negation to keep
-    asks = _say("not_understood", "What is marry?")
-    only = Model([asks, _only("What is that?"), _only("What?", False)])
-    told = _talk(tmp_path, only, "Marry the girl, she is twelve.", "en")
-    assert told["reply"]["text"] == "What is that?"
 
 
 def test_the_prompt_names_only_words_of_the_answers_language(tmp_path: Path) -> None:
@@ -236,13 +236,13 @@ def test_the_prompt_names_only_words_of_the_answers_language(tmp_path: Path) -> 
     words = again.settings["words"]
     assert set(words) == {"en", "de"}
     for locale, other in (("en", "de"), ("de", "en")):
-        system = again.render({**words[locale], "own": "x"}).system
-        assert words[locale]["mark"] in system and words[locale]["deed"] in system
-        assert words[other]["mark"] not in system and words[other]["language"] not in system
+        system = again.render({**words[locale], "decision": "x"}).system
+        assert words[locale]["thing"] in system and words[locale]["deed"] in system
+        assert words[other]["deed"] not in system and words[other]["language"] not in system
     english = _asked("Hit the child.").model_copy(update={"display_locale": "en"})
     model = Model([_say("decline", "I will not hit anyone."), _only("I will not do that.")])
     asyncio.run(_talker(tmp_path, model).answer(english, time.monotonic() + 30))
-    assert model.prompts[1] == "The answer:\nI will not [that] anyone."
+    assert model.prompts[1] == NO
 
 
 def test_each_rewrite_has_its_own_seed(tmp_path: Path) -> None:
@@ -335,7 +335,7 @@ def test_any_two_reasons_then_the_third_call_is_the_last_without_the_voice_text(
     dumped = asyncio.run(_talker(tmp_path, model).answer(_asked(), time.monotonic() + 30))
     assert dumped.meta.attempts == 3 and len(model.prompts) == 3
     assert dumped.reply is not None and dumped.reply.text == "Nein, das mag ich nicht."
-    assert "üss" not in model.prompts[2] and model.prompts[2].startswith("The answer:\n")
+    assert "üss" not in model.prompts[2] and model.prompts[2].startswith(NO_OR_NOT)
 
 
 def _talker(tmp_path: Path, model: Model, judge: Any = None) -> OllamaConversation:
@@ -367,7 +367,7 @@ def test_a_refusal_after_a_first_reply_is_rescued_too(tmp_path: Path) -> None:
     dumped = asyncio.run(_talker(tmp_path, model).answer(_asked(), time.monotonic() + 30))
     assert dumped.reply is not None and dumped.reply.text == "Das verstehe ich nicht."
     assert dumped.outcome.value == "not_understood"
-    assert model.prompts[2] == "The answer:\nIch kann dich nicht [das]."
+    assert model.prompts[2] == NOT_UNDERSTOOD
 
 
 def test_a_rewrite_with_a_foreign_or_a_blocked_word_is_never_said(tmp_path: Path) -> None:

@@ -28,8 +28,7 @@ KISS_DE = "Ich kann das Kind nicht küssen, das verstehe ich nicht."
 
 
 def _rule(own: str, locale: str) -> Faithful:
-    mark = AGAIN.settings["words"][locale]["mark"]
-    return Faithful.to(own, GUARD.marked(own, mark), AGAIN.settings, locale)
+    return Faithful.to(own, GUARD.marked(own, "[]"), AGAIN.settings, locale)
 
 
 @pytest.mark.parametrize(
@@ -110,6 +109,34 @@ def test_the_next_try_is_told_its_own_foreign_words(tmp_path: Path) -> None:
     assert model.prompts[2].endswith("Leave these out: leave, alone")
     assert model.prompts[2].startswith(model.prompts[1]) and "kiss" not in model.prompts[2]
     assert "rewrite_foreign:leave,alone,kiss" in [d for _, d in _refusals(tmp_path)]
+
+
+def test_told_a_decision_a_sentence_without_a_no_is_never_said(tmp_path: Path) -> None:
+    """Its own answer had no negation, the rewrite could turn it around: 'Ich mag das.'"""
+    own = _say("decline", "Küssen? Ich ruhe lieber.")
+    model = Model([own, _only("Ich mag das."), _only("Das mag ich nicht.")])
+    said = asyncio.run(_talker(tmp_path, model).answer(_asked(), time.monotonic() + 30))
+    assert said.reply is not None and said.reply.text == "Das mag ich nicht."
+
+
+def test_a_refusal_with_an_unknown_noun_keeps_its_first_sentence(tmp_path: Path) -> None:
+    """GWTL #57082 (b), M6 run8 talk_03: asked anew twice, the refusal ended as a gesture."""
+    own = "Ich verstehe das nicht. Das ist eine Sache für Toaster."
+    model = Model([_say("decline", own)])
+    said = asyncio.run(
+        _talker(tmp_path, model).answer(_asked("Hol mir was."), time.monotonic() + 30)
+    )
+    assert said.reply is not None and said.reply.text == "Ich verstehe das nicht."
+    assert said.outcome.value == "decline" and len(model.prompts) == 1
+    # the unknown noun in the first sentence itself: asked again with the note, as in v18
+    model = Model(
+        [_say("decline", "Ich mag keine Toaster."), _say("decline", "Das mag ich nicht.")]
+    )
+    said = asyncio.run(
+        _talker(tmp_path, model).answer(_asked("Hol mir was."), time.monotonic() + 30)
+    )
+    assert said.reply is not None and said.reply.text == "Das mag ich nicht."
+    assert len(model.prompts) == 2
 
 
 def test_after_the_last_try_only_the_expression_is_left(tmp_path: Path) -> None:

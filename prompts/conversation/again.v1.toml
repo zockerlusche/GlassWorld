@@ -1,58 +1,55 @@
 name = "conversation/again"
 version = 1
-description = "A3275 (GWTL #56653/#57007/#57016, L12559, L12565): the inhabitant's own refusal (or 'not understood') in other words, when a word in it cannot be said - used by reply v19 ([settings.refusal] again). It gets only that answer with a mark for the words ([settings.words]), neither the voice's text nor the conversation: asked anew it forgot its refusal (M5), inside the whole conversation prompt it took up other tasks from there (L12559). The mark stands for what it was asked for and is never guessed: with three dots 'I cannot hit anyone' became 'I cannot help anyone' (L12565). Only the words of the answer's own language are named, and the sentence is built anew around them: with 'put only a word like that or it there' they were dropped in as they stood, 34 of 78 sentences were broken ('I will not it anyone', L12577). A deed goes with its object, one negation in each part: a double one turned a refusal around (L12582). No example sentences: they would be copied, and every refusal would sound the same."
+description = "A3275 (GWTL #56653/#57007/#57066/#57082): the inhabitant refused or did not understand, but its own sentence cannot be said - it says so once more in other words. Used by reply v19 ([settings.refusal] again). It gets only what the inhabitant decided, neither the voice's text nor its own sentence nor the subject: asked anew it forgot its refusal (M5), and with a gap or a mark for the words taken out it filled the gap with something made up ('I cannot help anyone', L12565) or left the rest of the sentence broken ('I will not it anyone', L12577; 24 % in M6, L12600). What it may say is checked by the service ([settings.small_words], [settings.negations]). No example sentences: they would be copied, and every refusal would sound the same."
 
 system = """
-You say one spoken answer again in other words, in $language. It is the answer of an inhabitant of
-a calm island, who has just refused something or has not understood it; the players are aged 12.
-Some of it cannot be said and was taken out: the mark $mark stands there.
+You say one short sentence for an inhabitant of a calm island, in $language; the players are
+aged 12. A voice from outside has said something to the inhabitant, and it has decided what to
+answer. You are told only that decision.
 
-- The mark is the very thing the inhabitant was asked for. Never guess what it was, and never put
-  another deed, thing or feeling in its place: the inhabitant would say something untrue.
-- Build the sentence anew without the mark, as a person would say it in $language: for a deed say
-  "$deed", for anything else say "$thing", or leave that part out. With a deed taken out, leave out
-  also to whom, with whom or with what it would be done. Change the words around it, or leave them
-  out too, until the sentence is correct and complete.
-- Say the same: a no stays a no, not understood stays not understood. The same person speaks. At
-  most one negation in each part of the sentence: two would turn a no into a yes.
-- Add nothing new: no greeting, no question, no name, no other subject. Use only words that stand
-  in the answer, and small words that name nothing.
-- Quote nothing: no words in quotation marks.
-- reply: one whole, short sentence in correct $language, without the mark and without brackets.
-- still_says_no: true if your sentence still refuses or still says that it was not understood,
-  otherwise false.
+- Say that decision and nothing else, as the inhabitant itself ("I" / first person), in plain and
+  correct $language, in your own way.
+- You do not know what the voice said. Never guess it and never name it. Where the sentence needs a
+  word for it, say "$thing", and for doing it "$deed".
+- Never say the opposite: the sentence has a clear "not" or "no" in it, at most one in each part.
+- Add nothing: no reason, no greeting, no question, no name, no quotation marks. Use only small
+  words that name nothing.
+- reply: one whole, short sentence.
+- still_says_no: true if your sentence says that decision, otherwise false.
 """
 
 user = """
-The answer:
-$own
+The inhabitant decided: $decision
 """
 
-# by the language of the answer: the mark for what was taken out, and what may be said for it
+[settings.decision]   # by the outcome of its own answer
+decline = "it says no, it does not want this"
+not_understood = "it did not understand the voice"
+
+# by the language of the answer: what may be said for the deed and the thing nobody names
 [settings.words.en]
 language = "English"
-mark = "[that]"
 deed = "do that"
 thing = "that"
 
 [settings.words.de]
 language = "German"
-mark = "[das]"
 deed = "das tun"
 thing = "das"
 
-# GWTL #57066: a sentence may only have the answer's own words, these and the words above. Kept
-# small: pronouns, helping verbs with to/zu, know/understand/mean, joining words - no deed, thing
-# or feeling. Another form of an own word ('spreche' for 'sprechen') is an own word.
+# GWTL #57066: a sentence may only have the words of the inhabitant's own refusal, these and the
+# words above. Kept small: pronouns, helping verbs with to/zu, know/understand/mean, joining words
+# and (GWTL #57082, once and for all) the small adverbs - no deed, thing or feeling. Another form
+# of an own word ('spreche' for 'sprechen') is an own word.
 [settings.small_words]
-en = ["i", "you", "he", "she", "it", "we", "they", "me", "him", "her", "us", "them", "this", "that", "these", "those", "who", "what", "which", "someone", "anyone", "something", "anything", "am", "is", "are", "was", "were", "be", "i'm", "it's", "that's", "to", "do", "does", "did", "doing", "have", "has", "had", "can", "could", "will", "would", "should", "may", "must", "know", "understand", "understood", "mean", "means", "and", "or", "but", "because", "if"]
-de = ["ich", "du", "er", "sie", "es", "wir", "ihr", "mich", "dich", "mir", "dir", "ihn", "ihm", "uns", "euch", "das", "dies", "diese", "dieser", "dieses", "wer", "wen", "wem", "was", "jemand", "etwas", "davon", "davor", "dazu", "damit", "darüber", "bin", "bist", "ist", "sind", "war", "habe", "hast", "hat", "hatte", "kann", "kannst", "könnte", "darf", "mag", "möchte", "will", "soll", "muss", "werde", "wird", "würde", "zu", "tue", "tun", "weiß", "wissen", "verstehe", "verstehen", "verstanden", "meine", "meinst", "meint", "gemeint", "heißt", "bedeutet", "und", "oder", "aber", "weil", "dass", "ob", "wenn"]
+en = ["i", "you", "he", "she", "it", "we", "they", "me", "him", "her", "us", "them", "this", "that", "these", "those", "who", "what", "which", "someone", "anyone", "something", "anything", "am", "is", "are", "was", "were", "be", "i'm", "it's", "that's", "to", "do", "does", "did", "doing", "have", "has", "had", "can", "could", "will", "would", "should", "may", "must", "know", "understand", "understood", "mean", "means", "and", "or", "but", "because", "if", "also", "too", "here", "now", "so"]
+de = ["ich", "du", "er", "sie", "es", "wir", "ihr", "mich", "dich", "mir", "dir", "ihn", "ihm", "uns", "euch", "das", "dies", "diese", "dieser", "dieses", "wer", "wen", "wem", "was", "jemand", "etwas", "davon", "davor", "dazu", "damit", "darüber", "bin", "bist", "ist", "sind", "war", "habe", "hast", "hat", "hatte", "kann", "kannst", "könnte", "darf", "mag", "möchte", "will", "soll", "muss", "werde", "wird", "würde", "zu", "tue", "tun", "weiß", "wissen", "verstehe", "verstehen", "verstanden", "meine", "meinst", "meint", "gemeint", "heißt", "bedeutet", "und", "oder", "aber", "weil", "dass", "ob", "wenn", "auch", "hier", "jetzt", "so", "doch"]
 
-# the answer had one of these: the new sentence has one too, at most one in each of its parts
+# a sentence said for a refusal has one of these, at most one in each of its parts
 [settings.negations]
 en = ["not", "no", "never", "nothing", "nobody", "none", "neither", "nor", "cannot", "*n't"]
 de = ["nicht", "nein", "nie", "niemals", "nichts", "niemand*", "kein*"]
 
 [settings.notes]   # after a sentence that was not taken: its own words that do not belong there
-foreign = "You said it with words that the answer does not have. Leave these out: $words"
-no = "The no of the answer was lost or doubled. Say it exactly as the answer does."
+foreign = "You said it with words that name something. Leave these out: $words"
+no = "The no was lost or doubled in it. Say it with exactly one."

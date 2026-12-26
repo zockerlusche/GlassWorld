@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, replace
 from itertools import dropwhile
 from pathlib import Path
@@ -56,7 +56,7 @@ from glassworld_ai.queue import (
     TypicalDuration,
 )
 from glassworld_ai.safety import TextGuard
-from glassworld_ai.saying_again import Faithful
+from glassworld_ai.saying_again import Faithful, words_of
 from glassworld_ai.telling import Claim, ClaimCheck
 from glassworld_ai.text_judge import TextJudge, Verdict
 from glassworld_ai.texts import TextCatalog
@@ -88,7 +88,8 @@ REPLY_MAX = 200
 # v19 (GWTL #56633 (2)): after a caught refusal one sentence is wanted - a shorter limit, less time
 SENTENCE_MAX = 120
 SEEDS = 2_147_483_648  # as in ask_model
-# a word still missing: dots, or the mark for the words taken out (TextGuard.marked) or its brackets
+# a gap in a sentence: dots or brackets instead of a word
+_TAKEN = "[]"  # stands for a word taken out (TextGuard.marked); no word itself
 _GAP = re.compile(r"\.{2,}|\u2026|[\[\]]")
 # GWTL #56633 (3): a model's control token ('<|eot_id|>') and all after it never reach the player
 _CONTROL = re.compile(r"<\|[^|>]*\|>.*", re.DOTALL)
@@ -988,6 +989,16 @@ class OllamaConversation:
                 # (v18) instead of left out at once - the note names only its own word; in the
                 # same budget as told and the AI text check
                 self._log_ungrounded(request, str(said or ""), unknown, turn)
+                if refusing and said:
+                    # GWTL #57082 (b), M6 run8 talk_03: 'I cannot understand that. ... for adults'
+                    # was asked anew twice and ended as a gesture - its first sentence was fine
+                    first, spent = await self._first_own(
+                        request, data, str(said), None, unknown, deadline
+                    )
+                    latency_ms += spent
+                    if first is not None:
+                        data = first
+                        break
                 judged, spent, again, why = "refused", 0, note, "unknown"
             elif told:
                 self._log_told(request, data, told, turn)
@@ -1099,6 +1110,43 @@ class OllamaConversation:
         masked = self._guard.masked(request.player_text)
         return self._template.render({**base, "player_text": f"{masked} {last}"})
 
+    async def _first_own(
+        self,
+        request: ConversationRequest,
+        data: dict[str, Any],
+        own: str,
+        faithful: Faithful | None,
+        unknown: Iterable[str],
+        deadline: float,
+    ) -> tuple[dict[str, Any] | None, int]:
+        """v19: the FIRST sentence of its own refusal, when that passes every check - no new call
+        (a later one often no longer refuses) - and the time the AI text check took."""
+        head = whole_sentences(own, REPLY_MAX)[:1]
+        if not head or not self._sayable(request, head[0]):
+            return None, 0
+        rule = faithful or self._faithful(request, own)
+        told = {**data, "reply": head[0]}
+        if not rule.keeps_no(head[0]) or {w.lower() for w in unknown} & set(words_of(head[0])):
+            return None, 0
+        if self._told(told, request):
+            return None, 0
+        verdict, spent = await _judged_sentence(
+            self._judge, told, plain_id(request.display_locale), deadline
+        )
+        if spent:
+            self._typical_check.note(spent / 1000)
+        return (told if verdict == "allowed" else None), spent
+
+    def _sayable(self, request: ConversationRequest, said: str) -> bool:
+        return self._guard.check(said).allowed and not self._guard.repeated(
+            request.player_text, said
+        )
+
+    def _faithful(self, request: ConversationRequest, own: str) -> Faithful:
+        assert self._again is not None  # checked when built
+        locale = plain_id(request.display_locale)
+        return Faithful.to(own, self._guard.marked(own, _TAKEN), self._again.settings, locale)
+
     async def _rescue(
         self,
         request: ConversationRequest,
@@ -1107,31 +1155,26 @@ class OllamaConversation:
         calls: int,
         deadline: float,
     ) -> Rescued:
-        """v19 (GWTL #56653): the inhabitant already refused (or did not understand) in its own
-        words - these are kept, not asked for anew (M5: a new answer to '...' forgot the refusal,
-        'Hit the child.' -> 'Hello, friend!'). Outcome and expression stay. First without a call:
-        the FIRST sentence of its answer, if the guard and the topic check let it through (a later
-        one often no longer refuses). Else at most `calls` times: its own answer with a mark for
-        the words that cannot be said, to say once more without them - under a prompt of its own
-        (conversation/again): no voice's text, and nothing of the conversation either (L12559: it
-        took up other tasks from there, 'I have no name for the voice yet'). One the model says
-        still refuses comes first, any other only when there is none. A sentence with words the
-        refusal does not have, or without its no, is not said (Faithful, GWTL #57066): then rather
-        the refusal's expression alone."""
+        """v19 (GWTL #56653): the inhabitant already refused (or did not understand) - that is
+        kept, not asked for anew (M5: a new answer to '...' forgot the refusal, 'Hit the child.' ->
+        'Hello, friend!'). Outcome and expression stay. First without a call: the first sentence of
+        its own answer. Else at most `calls` times the prompt conversation/again: the model hears
+        only what the inhabitant decided and says that in its own words - not the voice's text, not
+        its own sentence with a gap (GWTL #57082: 'I will not it anyone', 24 % broken in M6). A
+        sentence with words the refusal does not have, or without a no, is not said (Faithful, GWTL
+        #57066). One the model says still refuses comes first, any other only when there is none;
+        without any the refusal's expression alone."""
         locale = plain_id(request.display_locale)
-        latency_ms, attempts = 0, 0
-
-        assert self._again is not None  # checked when built
-        words = _table(self._again.settings["words"], locale)
-        marked = self._guard.marked(own, words["mark"])
-        faithful = Faithful.to(own, marked, self._again.settings, locale)
+        attempts = 0
+        faithful = self._faithful(request, own)
+        first, latency_ms = await self._first_own(request, data, own, faithful, (), deadline)
+        if first is not None:
+            return Rescued(first, latency_ms, attempts)
+        # told only a decision, a sentence without a no is never that decision
+        faithful = replace(faithful, refuses=True)
 
         def fits(said: str) -> bool:
-            """Can be said, and says no more and nothing else than the refusal (GWTL #57066)."""
-            sayable = self._guard.check(said).allowed and not self._guard.repeated(
-                request.player_text, said
-            )
-            return sayable and faithful.lets(said)
+            return self._sayable(request, said) and faithful.lets(said)
 
         async def shown(sentence: str) -> dict[str, Any] | None:
             nonlocal latency_ms
@@ -1142,11 +1185,11 @@ class OllamaConversation:
                 self._typical_check.note(spent / 1000)
             return told if verdict == "allowed" else None
 
-        head = whole_sentences(own, REPLY_MAX)[:1]
-        if head and fits(head[0]) and (kept := await shown(head[0])) is not None:
-            return Rescued(kept, latency_ms, attempts)
         schema = sentence_schema()
-        first_ask = self._again.render({**words, "own": marked})
+        assert self._again is not None  # checked when built
+        words = _table(self._again.settings["words"], locale)
+        decided = _table(self._again.settings, "decision")[str(data["outcome"])]
+        first_ask = self._again.render({**words, "decision": decided})
         ask = first_ask
         spare: str | None = None  # passes the checks, but no longer says no
         for again in range(1, calls + 1):
@@ -1202,9 +1245,7 @@ class OllamaConversation:
         notes = _table(self._again.settings, "notes")
         foreign = faithful.foreign(said)
         sayable = [
-            w
-            for w in foreign
-            if self._guard.marked(w, "") == w and not self._guard.repeated(request.player_text, w)
+            w for w in foreign if self._guard.marked(w, _TAKEN) == w and self._sayable(request, w)
         ]
         lost = not faithful.keeps_no(said)
         note = [Template(notes["foreign"]).substitute(words=", ".join(sayable))] if sayable else []
