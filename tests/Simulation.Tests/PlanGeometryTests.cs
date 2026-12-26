@@ -196,6 +196,16 @@ public sealed class PlanGeometryTests
     }
 
     [Fact]
+    public void ALongWoodenPoleReachesUpAShortAThickAndAGrassOneDoNot()
+    {
+        // A3321 (GWTL #58373): inventions count by their measure and material, no list of things.
+        Assert.Contains("reaches_up", Give(new BuildPlan { Parts = [Part("cylinder", "wood", 0.05, 2.0, 0.05, 0, 1.0, 0)] }));
+        Assert.DoesNotContain("reaches_up", Give(new BuildPlan { Parts = [Part("cylinder", "wood", 0.05, 0.5, 0.05, 0, 0.25, 0)] }));
+        Assert.DoesNotContain("reaches_up", Give(new BuildPlan { Parts = [Part("cylinder", "wood", 0.3, 2.0, 0.3, 0, 1.0, 0)] }));
+        Assert.DoesNotContain("reaches_up", Give(new BuildPlan { Parts = [Part("cylinder", "grass", 0.05, 2.0, 0.05, 0, 1.0, 0)] }));
+    }
+
+    [Fact]
     public void WithoutADensityThereIsNoStatementAboutFloatingAndTheNoteSaysWhy()
     {
         var derived = Derive(new BuildPlan { Parts = [Part("box", "mystery", 1, 0.3, 1, 0, 0.15, 0)] });

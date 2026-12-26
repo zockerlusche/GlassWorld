@@ -202,6 +202,10 @@
     {
       "id": "soft",
       "description": "Soft to lie on: it gives way under the body."
+    },
+    {
+      "id": "reaches_up",
+      "description": "Long and stiff: held in the hand it gets further up than the arm."
     }
   ]
 }

@@ -205,6 +205,62 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("actions")]
         public System.Collections.Generic.ICollection<string> Actions { get; set; } = new System.Collections.ObjectModel.Collection<string>();
 
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("by_body")]
+        public ReachByBody? ByBody { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("with_held")]
+        public ReachWithHeld? WithHeld { get; set; } = default!;
+
+    }
+
+    /// <summary>
+    /// A3321 (GWTL #58373): how high an inhabitant reaches comes from its own body height (its look, scaled by its age stage as in the picture) instead of height_cm, which stays for one without a look.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class ReachByBody
+    {
+
+        /// <summary>
+        /// Whether the body counts; false = height_cm for everybody.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("enabled")]
+        public bool Enabled { get; set; } = default!;
+
+        /// <summary>
+        /// The hand's height with the arm up, in thousandths of the body height.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("permille_of_height")]
+        public int PermilleOfHeight { get; set; } = default!;
+
+    }
+
+    /// <summary>
+    /// A3321 (GWTL #58373, B2460/B2543): a long stiff thing in the hand reaches further up. What it gets at falls down, it never comes into the hand. The core tells nobody: only who found it out or was told (belief: the kind of thing has the property) counts on it.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class ReachWithHeld
+    {
+
+        /// <summary>
+        /// Whether a held thing lengthens the reach.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("enabled")]
+        public bool Enabled { get; set; } = default!;
+
+        /// <summary>
+        /// Property a thing needs for it (vocabulary property).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("property")]
+        public string Property { get; set; } = default!;
+
+        /// <summary>
+        /// How much of the thing's length counts, in thousandths (the rest is in the hand).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("length_permille")]
+        public int LengthPermille { get; set; } = default!;
+
     }
 
     /// <summary>

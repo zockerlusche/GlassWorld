@@ -27,8 +27,8 @@ public sealed partial class BodySystem
     /// <summary>The plant a thing up high grows on (the map's spawn data); null = none.</summary>
     public Func<WorldObject, WorldObject?>? PlantOf { get; set; }
 
-    /// <summary>How high an inhabitant reaches standing (the inhabitant model's reach), in centimetres.</summary>
-    public int ReachCm { get; set; }
+    /// <summary>How high an inhabitant's hands get standing (<see cref="InhabitantsSystem.HandReachCm"/>), in centimetres; null = 0.</summary>
+    public Func<Inhabitant, int>? ReachCmOf { get; set; }
 
     /// <summary>Event of an inhabitant sliding down while climbing.</summary>
     public const string Slipped = "slipped";
@@ -152,7 +152,7 @@ public sealed partial class BodySystem
             }
 
             var height = HeightFor(climbing, carrier.TypeId);
-            var over = Math.Max(0, height - ReachCm);
+            var over = Math.Max(0, height - (ReachCmOf?.Invoke(inhabitant) ?? 0));
             var chance = (long)climbing.SlipPermillePerM * over / 100;
             if (chance > 0 && world.Random.Get("body/" + id).NextInt(0, 1000) < chance)
             {

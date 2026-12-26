@@ -486,6 +486,27 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
     /// <param name="typeId">The type.</param>
     public int? HoldMlOf(string typeId) => _inventions.TryGetValue(typeId, out var record) ? record.Derived?.HoldMl : null;
 
+    /// <summary>A3321: the longest edge of an invented thing in centimetres; null when it is none.</summary>
+    /// <param name="typeId">The type.</param>
+    public int? LongestCmOf(string typeId)
+    {
+        if (!_inventions.TryGetValue(typeId, out var record))
+        {
+            return null;
+        }
+
+        if (!_longestCm.TryGetValue(typeId, out var longest))
+        {
+            var size = Parse(record).SizeM;
+            _longestCm[typeId] = longest = (int)Math.Round(Math.Max(size.X, Math.Max(size.Y, size.Z)) * 100, MidpointRounding.AwayFromZero);
+        }
+
+        return longest;
+    }
+
+    // Read once from the record, which never changes; no state of the world.
+    private readonly Dictionary<string, int> _longestCm = new(StringComparer.Ordinal);
+
     private static Invention Parse(InventionRecord record) =>
         JsonSerializer.Deserialize<Invention>(record.InventionJson, RecordJson)
         ?? throw new InvalidDataException($"Invention '{record.TypeId}' has no record.");

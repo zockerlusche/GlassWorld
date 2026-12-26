@@ -2514,8 +2514,14 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             }
 
             // Up in a crown (H3b) the reach grows by the height climbed, for the things of that crown.
-            if (target is not null && HangsTooHigh(inhabitant, activity.Action, target))
+            if (target is not null && AboveHands(inhabitant, activity.Action, target, out var missing))
             {
+                // A3321: what it holds may get there; the thing falls then and it goes on from what it sees.
+                if (KnocksDown(world, inhabitant, activity, target, missing))
+                {
+                    return;
+                }
+
                 // A cancelled try as every other (review GW3 #471: building frees its pending thing, the repeat rest
                 // counts it), and the reason as its own event for memory and ideas.
                 Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, target.Id) { Detail = TooHigh });
@@ -3268,12 +3274,6 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         return _brain.HelpInSight(inhabitant, things, needs, needBelow, (action, thing) => IsRemains?.Invoke(thing) != true && !HangsTooHigh(inhabitant, action, thing)
             && possible(action, thing) && Routes?.Connected(inhabitant.Position, thing.Position) != false, _scoring);
     }
-
-    // Beyond the reach of the hands for an action that needs them; up in a crown the reach grows by the height climbed.
-    private bool HangsTooHigh(Inhabitant inhabitant, string action, WorldObject thing) =>
-        _model.Reach is { } reach && AboveCm?.Invoke(thing.Id) is { } above
-        && above > reach.HeightCm + (UpCm?.Invoke(inhabitant, thing) ?? 0)
-        && reach.Actions.Contains(action, StringComparer.Ordinal);
 
     /// <summary>A3266: where the inhabitant still remembers the thing, or null when going there leads nowhere any more (<see cref="UtilityBrain.StillRemembered"/>).</summary>
     public Position? StillRemembered(World world, Inhabitant inhabitant, string thingId)

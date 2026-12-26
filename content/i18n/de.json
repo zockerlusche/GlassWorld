@@ -5641,6 +5641,22 @@
     {
       "key": "msg.nickname.top_light.male",
       "text": "der im hellen Hemd"
+    },
+    {
+      "key": "vocab.property.reaches_up",
+      "text": "reicht weit hinauf"
+    },
+    {
+      "key": "msg.learnlog.fact.reaches_up.true",
+      "text": "reicht weit hinauf"
+    },
+    {
+      "key": "msg.learnlog.fact.reaches_up.false",
+      "text": "reicht nicht weit hinauf"
+    },
+    {
+      "key": "vocab.event.knocked_down",
+      "text": "Heruntergeholt"
     }
   ]
 }

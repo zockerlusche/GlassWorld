@@ -101,6 +101,27 @@
       ]
     },
     {
+      "id": "reach_up",
+      "description": "Long and stiff enough to get at what hangs high.",
+      "grants_properties": [
+        "reaches_up"
+      ],
+      "derive": [
+        {
+          "grants": [
+            "reaches_up"
+          ],
+          "tip_max_mm2": 10000,
+          "tip_properties_none": [
+            "soft",
+            "fibrous"
+          ],
+          "min_length_m": 1.0,
+          "max_edge_m": 3.0
+        }
+      ]
+    },
+    {
       "id": "enclose_fire",
       "description": "A hollow with firm walls that keeps heat inside.",
       "grants_properties": [
