@@ -31,7 +31,9 @@ public sealed class FixtureCommandTests : IDisposable
     // and a changed world (CI of #917 on main with A3273, head 6f518180).
     // A3220 PR 2: a baby or toddler shows signs and others go by them - the family cares at other times: a new hash and a
     // changed world, ready two hours later (CI of #919, head 2e0a777a).
-    private const string Golden = "64f040f1410e0052ed23354fc86c46bb64f805638aa17c611102e8689d0e0b55";
+    // A3277: a free moment also offers to put down what one has with it - the inhabitants choose otherwise: a new hash and a
+    // changed world (L12666, head df60bde6).
+    private const string Golden = "535ee283d4ff11b3fe6140865ed450a3d91fb46fc4608982a9f8e482addb4e97";
 
     private static readonly string Content = ContentFolder.Find();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "gw-fixture-" + Guid.NewGuid().ToString("N"));
