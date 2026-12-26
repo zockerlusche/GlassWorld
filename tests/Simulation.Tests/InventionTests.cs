@@ -240,16 +240,28 @@ public sealed class InventionTests : IDisposable
     }
 
     [Fact]
-    public void ARipeIdeaWaitsWhileAnyWishRests()
+    public void ARipeIdeaIsNotHeldUpByTheRestOfFreezingOnlyByThatOfAnotherIdea()
     {
+        // GWTL #57607: with one rest for all, the winter would lock every idea.
         var trigger = Content.Value.Inventions.Settings.Trigger;
         var port = new ScriptedJobPort(Keep);
         var host = World(port, 11);
-        RefusedWish(host, port, "fun");
-        host.Inhabitants.All.Single().Ideas.Take(null, "The sharp stone might cut grass.", [new IdeaRoot(IdeaRootKinds.Type, "flint")], host.World.Tick, trigger.IdeaRipeAt!.Value, 0.2, 8);
-        host.Inhabitants.All.Single().Beliefs.Set("flint", "sharp", true, 0.6);
-        Hold(host, 2);
-        Assert.Single(Wishes(port));
+        var cold = ("warmth", host.Content.InhabitantModel.ComfortZone!.Floor!.Value);
+        Provide(host);
+        Hold(host, trigger.HoursBelow + 1, cold);
+        Refuse(host, port);
+        var inhabitant = host.Inhabitants.All.Single();
+        void Idea(string text) => inhabitant.Ideas.Take(null, text, [new IdeaRoot(IdeaRootKinds.Type, "flint")], host.World.Tick, trigger.IdeaRipeAt!.Value, 0.2, 8);
+        inhabitant.Beliefs.Set("flint", "sharp", true, 0.8);
+        Idea("The sharp stone might cut grass.");
+        Hold(host, 1, cold);
+        Assert.Equal([InventionPayloadTrigger.Need, InventionPayloadTrigger.Idea], Occasions(port));
+        Refuse(host, port);
+
+        inhabitant.Beliefs.Set("flint", "sharp", true, 0.8);
+        Idea("The sharp stone might scrape bark.");
+        Hold(host, 2, cold);
+        Assert.Equal(2, Occasions(port).Count);
     }
 
     [Fact]
@@ -892,6 +904,9 @@ public sealed class InventionTests : IDisposable
         Assert.Empty(host.Inventions.Wants);
         Provide(host);
     }
+
+    private static List<InventionPayloadTrigger> Occasions(ScriptedJobPort port) =>
+        [.. port.Submitted.Where(j => j.Kind == JobKind.Invention).Select(j => j.Payload.Invention!.Trigger)];
 
     private static List<string> Wishes(ScriptedJobPort port) =>
         [.. port.Submitted.Where(j => j.Kind == JobKind.Invention).Select(j => j.Payload.Invention!.Want)];

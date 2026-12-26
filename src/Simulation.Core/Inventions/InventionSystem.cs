@@ -75,7 +75,7 @@ public interface IRuntimeCatalog
 /// <summary>Complete state of the invention system (save games).</summary>
 /// <param name="Counter">Request counter.</param>
 /// <param name="Below">Since which tick a need of an inhabitant has been below the threshold ("inhabitant|need").</param>
-/// <param name="Cooldowns">Tick until which an inhabitant does not wish again for a need ("inhabitant|need"); the inhabitant alone (saves before A3238) = for any.</param>
+/// <param name="Cooldowns">Tick until which an inhabitant does not wish again for a need ("inhabitant|need") or out of an idea ("inhabitant|#idea"); the inhabitant alone (saves before A3238) = for any.</param>
 /// <param name="Wants">Open wishes.</param>
 /// <param name="Inventions">Inventions in type id order.</param>
 /// <param name="Log">Job log.</param>
@@ -154,6 +154,9 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
 
     private readonly SortedDictionary<string, long> _below = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, long> _cooldowns = new(StringComparer.Ordinal);
+
+    // The cooldown key of wishes out of ideas; no need id starts with '#'.
+    private const string IdeaRest = "|#idea";
     private readonly SortedDictionary<string, OpenWant> _wants = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, InventionRecord> _inventions = new(StringComparer.Ordinal);
     private readonly InventionRules _rules;
@@ -493,7 +496,8 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
     /// A lasting lack without an open wish becomes a wish (data: threshold, duration, cooldown, limit). A3238 (GWTL #57548):
     /// the threshold is a share of the range a need can reach - one the world never lets below a floor (cold, from the data)
     /// is as lacking at that floor as another at 0. The deepest lack counts, of equally deep ones the one that lasts longest.
-    /// The cooldown is the need's (GWTL #57599): who freezes all winter may still wish for something against another lack.
+    /// The cooldown is the occasion's (GWTL #57599/#57607), a need's or that of ideas: who freezes all winter may still wish
+    /// for something against another lack or make an idea of its own real.
     /// </summary>
     private void Trigger(World world)
     {
@@ -532,8 +536,8 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
                 continue;
             }
 
-            // B2687 step 2 (R28): without a lack, a ripe idea of its own may become the wish - once per idea, and not while a wish rests.
-            var idea = lack is null && rests.Count == 0 ? RipeIdea(inhabitant, trigger.IdeaRipeAt) : null;
+            // B2687 step 2 (R28): without a lack, a ripe idea of its own may become the wish - once per idea; ideas rest among themselves.
+            var idea = lack is null && !rests.Contains(inhabitant.Id + IdeaRest) ? RipeIdea(inhabitant, trigger.IdeaRipeAt) : null;
             if (lack is null && idea is null)
             {
                 continue;
@@ -1018,7 +1022,7 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         }
 
         _wants.Remove(want.InhabitantId);
-        _cooldowns[want.InhabitantId + "|" + want.Want] = world.Tick + ((long)_rules.Settings.Trigger.CooldownHours * world.Calendar.Settings.TicksPerHour);
+        _cooldowns[want.InhabitantId + (want.IdeaId is null ? "|" + want.Want : IdeaRest)] = world.Tick + ((long)_rules.Settings.Trigger.CooldownHours * world.Calendar.Settings.TicksPerHour);
         if (eventKind is not null)
         {
             _inhabitants.Report(new WorldEvent(eventKind, world.Tick, want.InhabitantId, want.Want, null));
