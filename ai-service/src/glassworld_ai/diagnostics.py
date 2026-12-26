@@ -48,8 +48,12 @@ def scrub(text: str, known_dirs: list[Path], user_names: list[str] | None = None
     return text
 
 
+# "improvable" (A3320) is a valid answer that was only asked again.
+_NO_ERROR = (None, "ok", "improvable")
+
+
 def last_errors(log_dir: Path, limit: int = MAX_ERRORS) -> list[dict[str, str]]:
-    """The newest rows of the call logs whose outcome is not ok (role, outcome, time, detail)."""
+    """The newest failed calls of the call logs (role, outcome, time, detail)."""
     rows: list[dict[str, str]] = []
     for log in sorted(log_dir.glob("*.jsonl")):
         try:
@@ -64,7 +68,7 @@ def last_errors(log_dir: Path, limit: int = MAX_ERRORS) -> list[dict[str, str]]:
             if not isinstance(row, dict):
                 continue
             entry = cast(dict[str, Any], row)
-            if entry.get("outcome") not in (None, "ok"):
+            if entry.get("outcome") not in _NO_ERROR:
                 rows.append(
                     {
                         "time": str(entry.get("time_utc", ""))[:19],

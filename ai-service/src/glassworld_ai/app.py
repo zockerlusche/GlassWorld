@@ -25,6 +25,7 @@ from glassworld_ai.builder.plan import (
     OllamaBuilder,
     ReplayBuilder,
     bounds_tolerance,
+    loose_part_contact,
 )
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.chronicle import MockChronicles, OllamaChronicles, ReplayChronicles
@@ -1623,6 +1624,7 @@ def _ollama_builder(settings: Settings, ollama: OllamaClient, app: FastAPI) -> O
         log=_builder_log(settings),
         tolerance=bounds_tolerance(settings.content_dir),
         texts=_texts(settings),
+        contact=loose_part_contact(settings.content_dir),
     )
 
 
