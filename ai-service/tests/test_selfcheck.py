@@ -11,7 +11,7 @@ from fastapi import FastAPI
 
 from conftest import TOKEN, get, make_app, post
 from glassworld_ai.config import Settings
-from glassworld_ai.diagnostics import scrub
+from glassworld_ai.diagnostics import last_errors, scrub
 from glassworld_ai.selfcheck import all_keys, learn_by_day, self_check
 from glassworld_ai.validation import ContractValidator
 from glassworld_contracts.models.hardware_tiers_schema import HardwareTiers
@@ -161,6 +161,14 @@ def test_the_learn_by_day_switch_is_offered_by_tier_and_measured_speed(
     assert (learn["offered"], learn["reason"]) == (offered, reason)
     check = self_check({"state": "running"}, _models(), tier, "done", learn)
     assert ContractValidator(REPO / "contracts" / "schemas").errors("self-check", check) == []
+
+
+def test_a_valid_answer_that_was_asked_again_is_no_error(tmp_path: Path) -> None:
+    """A3320 (GWTL #57983): it must not push real errors out of the report."""
+    outcomes = ["timeout", *["improvable", "ok"] * 3, "invalid"]
+    rows = [{"time_utc": f"2026-12-26T10:00:0{i}", "outcome": o} for i, o in enumerate(outcomes)]
+    (tmp_path / "builder.jsonl").write_text("\n".join(json.dumps(r) for r in rows), "utf-8")
+    assert [e["outcome"] for e in last_errors(tmp_path, limit=2)] == ["timeout", "invalid"]
 
 
 def test_the_diagnostics_report_hides_tokens_and_user_paths(

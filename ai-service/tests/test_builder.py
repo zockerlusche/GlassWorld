@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import dataclasses
 import json
 import os
 from pathlib import Path
@@ -15,10 +16,13 @@ import pytest
 from conftest import TEST_HOST, TOKEN, FakeProbes
 from glassworld_ai.app import create_app
 from glassworld_ai.builder.plan import (
+    Contact,
     MockBuilder,
     OllamaBuilder,
     ReplayBuilder,
     bounds_tolerance,
+    loose_part_contact,
+    loose_parts,
     parse_plan,
     plan_schema,
     plan_values,
@@ -57,6 +61,7 @@ def _handler(
     answers: list[str],
     version: int = 1,
     sent: list[dict[str, Any]] | None = None,
+    contact: Contact | None = None,
 ) -> tuple[OllamaBuilder, CallLog]:
     queue = iter(answers)
 
@@ -79,6 +84,7 @@ def _handler(
         settings=ModelCallSettings(temperature=0.7, num_ctx=8192, max_retries=1, call_timeout_s=30),
         log=log,
         tolerance=TOLERANCE,
+        contact=contact,
     )
     return handler, log
 
@@ -509,3 +515,139 @@ def test_the_service_plans_with_v5() -> None:
     config = tomllib.loads((REPO / "ai-service/config.toml").read_text("utf-8"))
     assert config["builder_prompt"] == "builder/plan"
     assert config["builder_prompt_version"] == 5
+
+
+LOOSE = json.loads((REPO / "contracts/testvectors/loose-parts.json").read_text("utf-8"))["vectors"]
+
+
+def _content_with_the_remark(tmp_path: Path) -> Path:
+    """The game's own data with the remark switched on."""
+    for name in (
+        "build/settings.json",
+        "invention/base_functions.json",
+        "objects/start-catalog.json",
+    ):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        data = json.loads((REPO / "content" / name).read_text("utf-8"))
+        if name == "build/settings.json":
+            data["loose_part_feedback"] = True
+        path.write_text(json.dumps(data), encoding="utf-8")
+    return tmp_path
+
+
+def _contact(tmp_path: Path) -> Contact:
+    contact = loose_part_contact(_content_with_the_remark(tmp_path))
+    assert contact is not None
+    return contact
+
+
+def test_without_the_switch_nothing_is_said(tmp_path: Path) -> None:
+    content = _content_with_the_remark(tmp_path)
+    settings_file = content / "build/settings.json"
+    data = json.loads(settings_file.read_text("utf-8"))
+    for value in (False, None):
+        data["loose_part_feedback"] = value
+        if value is None:
+            del data["loose_part_feedback"]
+        settings_file.write_text(json.dumps(data), encoding="utf-8")
+        assert loose_part_contact(content) is None
+
+
+@pytest.mark.parametrize("vector", LOOSE, ids=[v["description"][:40] for v in LOOSE])
+def test_loose_parts_match_the_contracts_test_vectors(
+    vector: dict[str, Any], tmp_path: Path
+) -> None:
+    """A3320: never a word about a plan the core finds all joined."""
+    named = [int(r.split()[1]) for r in loose_parts(vector["parts"], _contact(tmp_path))]
+    assert named == vector["service_names"]
+    assert not named or vector["core_loose"] > 0
+
+
+def test_the_remark_says_only_what_is_so(tmp_path: Path) -> None:
+    hut = next(v for v in LOOSE if "roof floats" in v["description"])
+    assert loose_parts(hut["parts"], _contact(tmp_path)) == [
+        "part 3 (plank) hangs in the air: it reaches from y 1.9 to 2 m and nothing joins it to "
+        "the ground; the highest part below it, part 1 (box_open), ends at y 1.8 m"
+    ]
+
+
+def _hanging() -> str:
+    """The good bowl with its last part lifted off the rest, still a valid plan."""
+    plan = copy.deepcopy(GOOD)
+    plan["parts"][-1]["position_m"]["y"] = round(
+        max(p["position_m"]["y"] + p["size_m"]["y"] / 2 for p in GOOD["parts"])
+        + plan["parts"][-1]["size_m"]["y"] / 2
+        + 0.03,
+        4,
+    )
+    parse_plan(json.dumps(plan), plan_schema(PAYLOAD), PAYLOAD, TOLERANCE)
+    return json.dumps(plan)
+
+
+def test_a_hanging_part_goes_back_to_the_builder_once(settings: Settings, tmp_path: Path) -> None:
+    sent: list[dict[str, Any]] = []
+    answers = [_hanging(), json.dumps(GOOD)]
+    handler, log = _handler(settings, answers, 2, sent, _contact(tmp_path))
+    outcome = asyncio.run(handler(JOB))
+    assert outcome.result == {"build_plan": GOOD}
+    assert outcome.attempts == 2
+    assert [r["outcome"] for r in log.read()] == ["improvable", "ok"]
+    # Without a sentence of its own the prompt's sentence for a refused plan is used.
+    assert sent[1]["messages"][-1]["content"].startswith("That plan was refused: part ")
+
+
+def test_the_prompt_may_say_that_the_plan_is_valid(settings: Settings, tmp_path: Path) -> None:
+    """GWTL #57983: a plan with a hanging part is not refused - only an invalid one is."""
+    remark = "That plan can be built, but $problem. You may send it again."
+    for first, said in ((_hanging(), "That plan can be built, but part "), ("{}", "refused")):
+        sent: list[dict[str, Any]] = []
+        handler, _ = _handler(settings, [first, json.dumps(GOOD)], 2, sent, _contact(tmp_path))
+        template = handler._template  # pyright: ignore[reportPrivateUsage]
+        retry = {**template.settings["retry"], "remark": remark}
+        handler._template = dataclasses.replace(  # pyright: ignore[reportPrivateUsage]
+            template, settings={**template.settings, "retry": retry}
+        )
+        assert asyncio.run(handler(JOB)).result == {"build_plan": GOOD}
+        told = sent[1]["messages"][-1]["content"]
+        assert said in told
+        assert ("can be built" in told) == (first != "{}")
+
+
+@pytest.mark.parametrize("second", ["hanging", "invalid", "gone"])
+def test_no_plan_is_lost_for_a_hanging_part(
+    second: str, settings: Settings, tmp_path: Path
+) -> None:
+    """Whatever the second attempt brings, the first plan stands, and a replay finds it."""
+    answers = {"hanging": [_hanging(), _hanging()], "invalid": [_hanging(), "{}"], "gone": []}
+    handler, log = _handler(settings, answers[second], 2, None, _contact(tmp_path))
+    if second == "gone":
+        calls = iter([_hanging()])
+
+        def once(request: httpx.Request) -> httpx.Response:
+            answer = next(calls, None)
+            if answer is None:
+                raise httpx.ConnectError("gone", request=request)
+            return httpx.Response(200, json={"message": {"role": "assistant", "content": answer}})
+
+        handler._client = OllamaClient(  # pyright: ignore[reportPrivateUsage]
+            "http://ollama.test",
+            "qwen3.5:9b",
+            httpx.AsyncClient(transport=httpx.MockTransport(once)),
+            keep_alive="5m",
+        )
+    outcome = asyncio.run(handler(JOB))
+    assert outcome.result == {"build_plan": json.loads(_hanging())}
+    rows = log.read()
+    used = next(r for r in rows if r["outcome"] == "ok")
+    assert used["raw_output"] == _hanging()
+    # The row names the seed the plan came from; of two alike the later one is taken.
+    assert (used["seed"] == rows[0]["seed"]) == (second != "hanging")
+    template = load_prompt(settings.prompts_dir, "builder/plan", 2)
+    assert asyncio.run(ReplayBuilder(log, TOLERANCE, template)(JOB)).result == outcome.result
+
+
+def test_without_contact_a_hanging_part_is_not_sent_back(settings: Settings) -> None:
+    handler, log = _handler(settings, [_hanging()], 2)
+    assert asyncio.run(handler(JOB)).attempts == 1
+    assert [r["outcome"] for r in log.read()] == ["ok"]

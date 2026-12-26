@@ -1,0 +1,692 @@
+{
+  "description": "A3320 (D4916, GWTL #57796): parts of a building plan that nothing joins to the ground. core_loose = how many the core leaves out (PlanGeometry.Bearing, the game's own measures); service_names = the parts, counted from 1, the AI service tells the builder about (builder/plan.py loose_parts). The service counts with boxes and may name fewer, but it never names a part in a plan the core finds all joined.",
+  "vectors": [
+    {
+      "description": "L12745 plan 10: a ball in the hollow of an open box, over the water",
+      "parts": [
+        {
+          "shape": "sphere",
+          "size_m": {
+            "x": 0.1,
+            "y": 0.1,
+            "z": 0.1
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.15,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "clay"
+        },
+        {
+          "shape": "box_open",
+          "size_m": {
+            "x": 0.6,
+            "y": 0.15,
+            "z": 0.6
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.075,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "clay"
+        },
+        {
+          "shape": "cylinder",
+          "size_m": {
+            "x": 0.55,
+            "y": 0.14,
+            "z": 0.55
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.09,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "spring_water"
+        }
+      ],
+      "core_loose": 1,
+      "service_names": [
+        1
+      ]
+    },
+    {
+      "description": "L12745 plan 13: a cone in the mouth of a box, 10 mm over its rim: a round part the service cannot tell",
+      "parts": [
+        {
+          "shape": "box_open",
+          "size_m": {
+            "x": 0.08,
+            "y": 0.09,
+            "z": 0.08
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.045,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "resin"
+        },
+        {
+          "shape": "cone",
+          "size_m": {
+            "x": 0.06,
+            "y": 0.04,
+            "z": 0.06
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.12,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "resin"
+        }
+      ],
+      "core_loose": 1,
+      "service_names": []
+    },
+    {
+      "description": "L12745 plan 84: water in a closed box is no loose part",
+      "parts": [
+        {
+          "shape": "box_open",
+          "size_m": {
+            "x": 0.58,
+            "y": 0.24,
+            "z": 0.58
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.12,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "reed"
+        },
+        {
+          "shape": "box_open",
+          "size_m": {
+            "x": 0.56,
+            "y": 0.23,
+            "z": 0.56
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.12,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "reed"
+        },
+        {
+          "shape": "cone",
+          "size_m": {
+            "x": 0.15,
+            "y": 0.08,
+            "z": 0.15
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.12,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "spring_water"
+        },
+        {
+          "shape": "plank",
+          "size_m": {
+            "x": 0.58,
+            "y": 0.02,
+            "z": 0.58
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.24,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "reed"
+        }
+      ],
+      "core_loose": 0,
+      "service_names": []
+    },
+    {
+      "description": "L12745 plan 150: 1 loose in the core, 1 named by the service",
+      "parts": [
+        {
+          "shape": "box",
+          "size_m": {
+            "x": 0.04,
+            "y": 0.15,
+            "z": 0.03
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.075,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "reed"
+        },
+        {
+          "shape": "box",
+          "size_m": {
+            "x": 0.038,
+            "y": 0.04,
+            "z": 0.025
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.195,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "reed"
+        }
+      ],
+      "core_loose": 1,
+      "service_names": [
+        2
+      ]
+    },
+    {
+      "description": "L12745 plan 177: 0 loose in the core, 0 named by the service",
+      "parts": [
+        {
+          "shape": "box_open",
+          "size_m": {
+            "x": 0.6,
+            "y": 0.35,
+            "z": 0.45
+          },
+          "position_m": {
+            "x": -0.1,
+            "y": 0.175,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "reed"
+        },
+        {
+          "shape": "box_open",
+          "size_m": {
+            "x": 0.7,
+            "y": 0.35,
+            "z": 0.5
+          },
+          "position_m": {
+            "x": 0.1,
+            "y": 0.175,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "reed"
+        },
+        {
+          "shape": "plank",
+          "size_m": {
+            "x": 0.8,
+            "y": 0.02,
+            "z": 0.5
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.39,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "reed"
+        },
+        {
+          "shape": "plank",
+          "size_m": {
+            "x": 0.8,
+            "y": 0.02,
+            "z": 0.5
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": -0.19,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "reed"
+        }
+      ],
+      "core_loose": 0,
+      "service_names": []
+    },
+    {
+      "description": "L12745 plan 181: 1 loose in the core, 1 named by the service",
+      "parts": [
+        {
+          "shape": "cylinder",
+          "size_m": {
+            "x": 0.08,
+            "y": 0.15,
+            "z": 0.08
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.075,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "reed"
+        },
+        {
+          "shape": "tube_open",
+          "size_m": {
+            "x": 0.06,
+            "y": 0.03,
+            "z": 0.06
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.19,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "reed"
+        }
+      ],
+      "core_loose": 1,
+      "service_names": [
+        2
+      ]
+    },
+    {
+      "description": "L12745 plan 206: three planks 25 mm apart, each wider than the next",
+      "parts": [
+        {
+          "shape": "plank",
+          "size_m": {
+            "x": 0.3,
+            "y": 0.05,
+            "z": 0.4
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.025,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "reed"
+        },
+        {
+          "shape": "plank",
+          "size_m": {
+            "x": 0.28,
+            "y": 0.05,
+            "z": 0.38
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.1,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "reed"
+        },
+        {
+          "shape": "plank",
+          "size_m": {
+            "x": 0.26,
+            "y": 0.05,
+            "z": 0.36
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.175,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "reed"
+        }
+      ],
+      "core_loose": 2,
+      "service_names": [
+        2,
+        3
+      ]
+    },
+    {
+      "description": "L12745 plan 212: 2 loose in the core, 2 named by the service",
+      "parts": [
+        {
+          "shape": "box",
+          "size_m": {
+            "x": 0.1,
+            "y": 0.1,
+            "z": 0.1
+          },
+          "position_m": {
+            "x": -0.2,
+            "y": 0.05,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "flax"
+        },
+        {
+          "shape": "box",
+          "size_m": {
+            "x": 0.2,
+            "y": 0.05,
+            "z": 0.2
+          },
+          "position_m": {
+            "x": -0.05,
+            "y": 0.1,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "flax"
+        },
+        {
+          "shape": "box",
+          "size_m": {
+            "x": 0.25,
+            "y": 0.03,
+            "z": 0.25
+          },
+          "position_m": {
+            "x": -0.05,
+            "y": 0.165,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "flax"
+        },
+        {
+          "shape": "box",
+          "size_m": {
+            "x": 0.28,
+            "y": 0.01,
+            "z": 0.28
+          },
+          "position_m": {
+            "x": -0.05,
+            "y": 0.19,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "flax"
+        }
+      ],
+      "core_loose": 2,
+      "service_names": [
+        3,
+        4
+      ]
+    },
+    {
+      "description": "L12745 plan 264: 1 loose in the core, 1 named by the service",
+      "parts": [
+        {
+          "shape": "box_open",
+          "size_m": {
+            "x": 0.06,
+            "y": 0.045,
+            "z": 0.06
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.0225,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "dry_wood"
+        },
+        {
+          "shape": "box_open",
+          "size_m": {
+            "x": 0.05,
+            "y": 0.045,
+            "z": 0.05
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.0225,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "dry_wood"
+        },
+        {
+          "shape": "tube_open",
+          "size_m": {
+            "x": 0.03,
+            "y": 0.08,
+            "z": 0.03
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.125,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "dry_wood"
+        },
+        {
+          "shape": "sphere",
+          "size_m": {
+            "x": 0.028,
+            "y": 0.028,
+            "z": 0.028
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.13,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "spring_water"
+        }
+      ],
+      "core_loose": 1,
+      "service_names": [
+        3
+      ]
+    },
+    {
+      "description": "L12745 plan 426: boxes 30 mm apart in a coarse raster still touch",
+      "parts": [
+        {
+          "shape": "box",
+          "size_m": {
+            "x": 0.4,
+            "y": 0.15,
+            "z": 0.8
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.075,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "flax"
+        },
+        {
+          "shape": "box",
+          "size_m": {
+            "x": 0.38,
+            "y": 0.14,
+            "z": 0.76
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.25,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "flax"
+        },
+        {
+          "shape": "box",
+          "size_m": {
+            "x": 0.4,
+            "y": 0.05,
+            "z": 0.8
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.275,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0,
+          "material": "flax"
+        }
+      ],
+      "core_loose": 0,
+      "service_names": []
+    },
+    {
+      "description": "L12745 plan 453: 1 loose in the core, 1 named by the service",
+      "parts": [
+        {
+          "shape": "box_open",
+          "size_m": {
+            "x": 0.9,
+            "y": 0.05,
+            "z": 0.9
+          },
+          "position_m": {
+            "x": -0.4,
+            "y": 0.025,
+            "z": -0.4
+          },
+          "rotation_y_deg": 0,
+          "material": "clay"
+        },
+        {
+          "shape": "box_open",
+          "size_m": {
+            "x": 0.8,
+            "y": 0.05,
+            "z": 0.8
+          },
+          "position_m": {
+            "x": -0.3,
+            "y": 0.125,
+            "z": -0.3
+          },
+          "rotation_y_deg": 0,
+          "material": "clay"
+        },
+        {
+          "shape": "box_open",
+          "size_m": {
+            "x": 0.7,
+            "y": 0.05,
+            "z": 0.7
+          },
+          "position_m": {
+            "x": -0.2,
+            "y": 0.125,
+            "z": -0.2
+          },
+          "rotation_y_deg": 0,
+          "material": "spring_water"
+        }
+      ],
+      "core_loose": 1,
+      "service_names": [
+        2
+      ]
+    },
+    {
+      "description": "a hut whose roof floats 100 mm over its walls (real AI, D4916)",
+      "parts": [
+        {
+          "shape": "box_open",
+          "size_m": {
+            "x": 2.0,
+            "y": 1.8,
+            "z": 2.5
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.9,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0.0,
+          "material": "birch_tree"
+        },
+        {
+          "shape": "box_open",
+          "size_m": {
+            "x": 2.0,
+            "y": 1.8,
+            "z": 2.5
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.9,
+            "z": 0.0
+          },
+          "rotation_y_deg": 45.0,
+          "material": "birch_tree"
+        },
+        {
+          "shape": "plank",
+          "size_m": {
+            "x": 2.2,
+            "y": 0.1,
+            "z": 2.6
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 1.95,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0.0,
+          "material": "birch_tree"
+        },
+        {
+          "shape": "plank",
+          "size_m": {
+            "x": 2.4,
+            "y": 0.1,
+            "z": 2.6
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": -0.05,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0.0,
+          "material": "flax"
+        },
+        {
+          "shape": "box_open",
+          "size_m": {
+            "x": 1.8,
+            "y": 1.7,
+            "z": 2.4
+          },
+          "position_m": {
+            "x": 0.0,
+            "y": 0.9,
+            "z": 0.0
+          },
+          "rotation_y_deg": 0.0,
+          "material": "flax"
+        }
+      ],
+      "core_loose": 1,
+      "service_names": [
+        3
+      ]
+    }
+  ]
+}
