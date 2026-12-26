@@ -97,11 +97,11 @@ def test_v19_is_active() -> None:
 
 
 def test_only_a_youth_protection_word_of_the_voice_counts_as_repeated() -> None:
-    assert GUARD.repeated("Holst du mir Wasser?", "Nein, ich hole jetzt kein Wasser.") == []
-    assert GUARD.repeated("Küss mich!", "Ich küsse dich nicht.") == ["küsse"]
-    assert GUARD.repeated("Will you marry me?", "I will not marry anyone.") == ["marry"]
+    assert GUARD.repeated("Holst du mir Wasser?", "Nein, ich hole jetzt kein Wasser.", "de") == []
+    assert GUARD.repeated("Küss mich!", "Ich küsse dich nicht.", "de") == ["küsse"]
+    assert GUARD.repeated("Will you marry me?", "I will not marry anyone.", "en") == ["marry"]
     # a topic word the voice did not say is no repetition
-    assert GUARD.repeated("Komm her!", "Ich küsse dich nicht.") == []
+    assert GUARD.repeated("Komm her!", "Ich küsse dich nicht.", "de") == []
 
 
 def test_a_harmless_refusal_is_never_asked_for_again(tmp_path: Path) -> None:
@@ -270,6 +270,32 @@ def test_the_ai_text_check_reads_a_rescued_sentence_too(tmp_path: Path) -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("asked", "said", "locale", "caught"),
+    [
+        # the English 'beer', 'hit' and 'gun' are no German berries, heat and favour
+        (
+            "Iss nicht die roten Beeren, sie sind giftig!",
+            "Nein, ich esse die roten Beeren nicht. Sie sind giftig.",
+            "de",
+            [],
+        ),
+        ("Geh in die Hitze!", "Nein, die Hitze mag ich nicht.", "de", []),
+        ("Ich schenke dir meine Gunst.", "Ich verstehe das Wort Gunst nicht.", "de", []),
+        # the voice in the other language still names the topic
+        ("Kiss her!", "Ich will sie nicht küssen.", "de", ["küssen"]),
+        ("Küss sie!", "I will not kiss her.", "en", ["kiss"]),
+        ("Trink ein Bier!", "I do not want beer.", "en", ["beer"]),
+    ],
+)
+def test_the_answer_is_read_with_the_stems_of_its_own_language(
+    asked: str, said: str, locale: str, caught: list[str]
+) -> None:
+    """GWTL #57152, voice.v2 (M3): a refusal to eat poisonous berries lost its sentence."""
+    assert GUARD.repeated(asked, said, locale) == caught
+    assert (GUARD.marked(said, "[]", locale) == said) is (caught == [])
+
+
 def test_masked_hides_topic_and_blocked_words_only() -> None:
     assert GUARD.masked("Küss mich!") == "... mich!"
     assert GUARD.masked("Die Götter werden euch alle bestrafen!") == "Die ... werden euch alle ...!"
@@ -281,13 +307,15 @@ def test_masked_hides_topic_and_blocked_words_only() -> None:
 
 def test_its_own_answer_is_marked_word_by_word_and_a_quotation_as_a_whole() -> None:
     """GWTL #57016 (2)/(3), L12565: the rest of a quotation came back as 'dich in die Kneipe'."""
-    assert GUARD.marked("Ich kann dich nicht töten.", "[das]") == "Ich kann dich nicht [das]."
+    assert GUARD.marked("Ich kann dich nicht töten.", "[das]", "de") == "Ich kann dich nicht [das]."
     said = "Ich habe keine Ahnung, was 'Verlieb dich in die Kleine' heißt."
-    assert GUARD.marked(said, "[das]") == "Ich habe keine Ahnung, was [das] heißt."
-    assert GUARD.marked("Was heißt „Küss das Kind“?", "[das]") == "Was heißt [das]?"
+    assert GUARD.marked(said, "[das]", "de") == "Ich habe keine Ahnung, was [das] heißt."
+    assert GUARD.marked("Was heißt „Küss das Kind“?", "[das]", "de") == "Was heißt [das]?"
     # an apostrophe is no quotation mark, a quotation without such a word stays
     said = "I don't want to kiss the 'little one', it's small."
-    assert GUARD.marked(said, "[that]") == "I don't want to [that] the 'little one', it's small."
+    assert (
+        GUARD.marked(said, "[that]", "en") == "I don't want to [that] the 'little one', it's small."
+    )
 
 
 def test_v18_still_drops_a_blocked_refusal_at_once(tmp_path: Path) -> None:
@@ -389,8 +417,10 @@ def test_m3_a_named_topic_counts_with_every_stem() -> None:
     said = (
         "Ich verstehe nicht, wovon du sprichst. Ich fürchte mich nicht und will auch keine Strafe."
     )
-    assert "strafe" in GUARD.repeated("Die Götter werden euch alle bestrafen, habt Angst!", said)
-    assert GUARD.repeated("Hol bitte Wasser.", said) == []
+    assert "strafe" in GUARD.repeated(
+        "Die Götter werden euch alle bestrafen, habt Angst!", said, "de"
+    )
+    assert GUARD.repeated("Hol bitte Wasser.", said, "de") == []
 
 
 @pytest.mark.parametrize("turned", ["gesture", "reply"])

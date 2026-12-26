@@ -28,7 +28,7 @@ KISS_DE = "Ich kann das Kind nicht küssen, das verstehe ich nicht."
 
 
 def _rule(own: str, locale: str) -> Faithful:
-    return Faithful.to(own, GUARD.marked(own, "[]"), AGAIN.settings, locale)
+    return Faithful.to(own, GUARD.marked(own, "[]", locale), AGAIN.settings, locale)
 
 
 @pytest.mark.parametrize(
