@@ -195,17 +195,17 @@ public sealed class InventionTests : IDisposable
         var trigger = Content.Value.Inventions.Settings.Trigger;
         var port = new ScriptedJobPort(Keep);
         var host = World(port, 11);
-        RefusedWish(host, port, "fun");
-        Hold(host, trigger.HoursBelow + 1, ("fun", 0.0), ("company", 0.1));
-        Assert.Equal(["fun", "company"], Wishes(port));
+        RefusedWish(host, port, "cleanliness");
+        Hold(host, trigger.HoursBelow + 1, ("cleanliness", 0.0), ("company", 0.1));
+        Assert.Equal(["cleanliness", "company"], Wishes(port));
         Refuse(host, port);
 
-        // The first wish closed in hour 26: until then plus the cooldown fun rests, though it lacks more than all.
-        Hold(host, trigger.CooldownHours - trigger.HoursBelow - 3, ("fun", 0.0));
+        // The first wish closed in hour 26: until then plus the cooldown cleanliness rests, though it lacks more than all.
+        Hold(host, trigger.CooldownHours - trigger.HoursBelow - 3, ("cleanliness", 0.0));
         Assert.Equal(2, Wishes(port).Count);
         Provide(host);
-        Hold(host, 4, ("fun", 0.0));
-        Assert.Equal(["fun", "company", "fun"], Wishes(port));
+        Hold(host, 4, ("cleanliness", 0.0));
+        Assert.Equal(["cleanliness", "company", "cleanliness"], Wishes(port));
     }
 
     [Theory]
@@ -216,13 +216,13 @@ public sealed class InventionTests : IDisposable
         var trigger = Content.Value.Inventions.Settings.Trigger;
         var port = new ScriptedJobPort(Keep);
         var host = World(port, 11);
-        RefusedWish(host, port, "fun");
+        RefusedWish(host, port, "cleanliness");
         var path = Path.Combine(_directory, "rest.db");
         SaveGameStore.Save(path, StateCodec.Capture(host));
         var state = SaveGameStore.Load(path);
         var rest = Assert.Single(state.Inventions!.Cooldowns);
         var id = host.Inhabitants.All.Single().Id;
-        Assert.Equal(id + "|fun", rest.Key);
+        Assert.Equal(id + "|cleanliness", rest.Key);
         if (oldSave)
         {
             state = state with { Inventions = state.Inventions with { Cooldowns = [new(id, rest.Value)] } };
@@ -231,12 +231,12 @@ public sealed class InventionTests : IDisposable
         var later = new ScriptedJobPort(Keep);
         var loaded = StateCodec.Restore(Factory(later, new MockDecisionPort()), state);
         Provide(loaded);
-        Hold(loaded, trigger.HoursBelow + 1, ("fun", 0.0), ("company", 0.1));
+        Hold(loaded, trigger.HoursBelow + 1, ("cleanliness", 0.0), ("company", 0.1));
         Assert.Equal(oldSave ? [] : ["company"], Wishes(later));
-        Hold(loaded, trigger.CooldownHours - trigger.HoursBelow - 4, ("fun", 0.0), ("company", 0.1));
+        Hold(loaded, trigger.CooldownHours - trigger.HoursBelow - 4, ("cleanliness", 0.0), ("company", 0.1));
         Provide(loaded);
-        Hold(loaded, 5, ("fun", 0.0), ("company", 0.1));
-        Assert.Equal(oldSave ? ["fun"] : ["company"], Wishes(later)); // without an answer the one open wish stays the only one
+        Hold(loaded, 5, ("cleanliness", 0.0), ("company", 0.1));
+        Assert.Equal(oldSave ? ["cleanliness"] : ["company"], Wishes(later)); // without an answer the one open wish stays the only one
     }
 
     [Fact]
