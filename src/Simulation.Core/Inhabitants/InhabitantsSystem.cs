@@ -668,6 +668,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     private IReadOnlyList<Inhabitant> OnTheGround => InArms is null ? _ordered : _onTheGround;
     private IReadOnlyList<Inhabitant> _onTheGround = [];
 
+    /// <summary>
+    /// A3219: the actions done with the hands on somebody (taking a child up, setting it down) - from the action's own reach, not
+    /// the conversation distance, and on a sleeper too: it is not addressed and sleeps on. Set by the host; null: none.
+    /// </summary>
+    public IReadOnlySet<string>? HandsOn { get; set; }
+
     /// <summary>A3219: whether nobody on the ground is nearer to a spot than the limit.</summary>
     public bool HasRoomAt(Position spot, double limit) =>
         !_ordered.Any(o => InArms?.Invoke(o.Id) != true && Distance(o.Position, spot) < limit - 1e-9);
@@ -2326,7 +2332,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         // A3218 (GWTL #54382): an action that may go to a sleeper in great need (care, asleep_below) is given up only once the
         // actor sees that the other sleeps and needs nothing so badly - out of sight it cannot know.
-        if (listener is not null && activity.RemainingTicks is null && IsAsleep(listener)
+        if (listener is not null && activity.RemainingTicks is null && IsAsleep(listener) && HandsOn?.Contains(activity.Action) != true
             && !_actions.ToSleeper(activity.Action, listener.Needs, need => NeedAsSeen(listener, need))
             && (_actions.Timing(activity.Action).AsleepBelow is null || Sees(inhabitant, listener)))
         {
@@ -2885,7 +2891,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// (W1691), else the action's reach.
     /// </summary>
     private double ReachOf(string action, Inhabitant? listener) =>
-        listener is not null && Space is { } space ? space.ConversationMaxM : _actions.Timing(action).ReachM;
+        listener is not null && Space is { } space && HandsOn?.Contains(action) != true ? space.ConversationMaxM : _actions.Timing(action).ReachM;
 
     /// <summary>
     /// Whether a step from <paramref name="from"/> to <paramref name="to"/> stays on walkable ground - and, A1502 (B2611),

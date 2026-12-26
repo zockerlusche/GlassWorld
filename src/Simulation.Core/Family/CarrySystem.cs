@@ -276,7 +276,8 @@ public sealed class CarrySystem : IWorldSystem, IOptionalWorldState
             return ArmsFull;
         }
 
-        return StrengthKg is { } strength && kg + (LoadKg?.Invoke(who) ?? 0) > strength(who) ? TooHeavy : null;
+        // Who is carried itself in the data's stages carries nobody (the body data give it no strength of its own).
+        return KgOf(who) is not null || (StrengthKg is { } strength && kg + (LoadKg?.Invoke(who) ?? 0) > strength(who)) ? TooHeavy : null;
     }
 
     private string? SetDownRefusal(Inhabitant who, string? targetId)

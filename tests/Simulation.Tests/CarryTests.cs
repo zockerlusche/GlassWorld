@@ -154,6 +154,54 @@ public sealed class CarryTests : IDisposable
     }
 
     [Fact]
+    public void ASmallChildCarriesNoOther()
+    {
+        var (host, _, child, other) = World();
+        other.LifeStage = "toddler";
+        Assert.Equal(CarrySystem.TooHeavy, host.Carry!.Refusal(other, TakeUp, child.Id));
+        Assert.Equal(CarrySystem.TooHeavy, host.Carry.Refusal(child, TakeUp, other.Id));
+    }
+
+    [Fact]
+    public void ASleepingChildIsTakenUpAndSetDownWithoutWaking()
+    {
+        var (host, carrier, child, _) = World();
+        child.Needs["sleep"] = 0.1;
+        child.Activity = new Activity(host.Content.InhabitantModel.Togetherness!.SleepAction, null, child.Position, null);
+        host.World.Run(3);
+        Assert.True(host.Inhabitants.IsAsleep(child));
+        TakesUp(host, carrier, child);
+        Assert.True(host.Inhabitants.IsAsleep(child));
+
+        carrier.Activity = new Activity(SetDown, child.Id, carrier.Position, null);
+        host.World.Run(3);
+        Assert.Null(host.Carry!.CarrierOf(child.Id));
+        Assert.True(host.Inhabitants.IsAsleep(child));
+    }
+
+    [Fact]
+    public void AChildIsTakenUpFromCloseByNotFromTalkingDistance()
+    {
+        var (host, carrier, child, _) = World();
+        child.Position = new Position(carrier.Position.X + 1.4, carrier.Position.Z); // within the conversation distance, out of the action's reach
+        var from = carrier.Position;
+        TakesUp(host, carrier, child);
+        Assert.True(Distance(from, carrier.Position) >= 0.4 - 1e-6, $"{from} -> {carrier.Position}");
+    }
+
+    [Fact]
+    public void TheCarrierCaresForTheChildInItsArms()
+    {
+        var (host, carrier, child, _) = World();
+        TakesUp(host, carrier, child);
+        var events = Listen(host);
+        carrier.Activity = new Activity("care", child.Id, carrier.Position, null);
+        host.World.Run(12);
+        Assert.Contains(events, e => e.Kind == InhabitantsSystem.ActionFinished && e.InhabitantId == carrier.Id && e.Action == "care");
+        Assert.Equal(carrier.Id, host.Carry!.CarrierOf(child.Id));
+    }
+
+    [Fact]
     public void AChildWhoseCarrierIsGoneLiesOnTheGroundAndLivesOn()
     {
         var (host, carrier, child, _) = World();
