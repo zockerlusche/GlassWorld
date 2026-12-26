@@ -376,6 +376,9 @@ public sealed class UtilityBrain
         /// <summary>A3261 (GWTL #56512): whether the first knows that the second died (its own knowledge, A3251); null = it knows of no death.</summary>
         public Func<string, string, bool>? KnowsDeath { get; set; }
 
+        /// <summary>A3318: how much an action on a thing still weighs for one that could not get at it (1 = as ever); null = nobody remembers that.</summary>
+        public Func<Inhabitant, string, string, double>? UnreachedWeight { get; set; }
+
         /// <summary>A3218: an inhabitant by id (alive), or null.</summary>
         public Func<string, Inhabitant?>? InhabitantById { get; set; }
 
@@ -597,7 +600,7 @@ public sealed class UtilityBrain
                 {
                     var score = urgency * belief * near[i];
                     options.Add(new Candidate(c.Action, perceived[i].Id, score));
-                    bestInSight = Math.Max(bestInSight, score);
+                    bestInSight = Math.Max(bestInSight, score * Unreached(inhabitant, c.Action, perceived[i].Id, scratch));
                 }
             }
 
@@ -1241,6 +1244,10 @@ public sealed class UtilityBrain
         Weights.SearchArrivedM is { } arrived && Distance(inhabitant.Position, place.Position) > arrived
         && (scratch.Walkable is not { } walkable || walkable(inhabitant.Position, place.Position));
 
+    // A3318: what it could not get at does not keep it from looking elsewhere, nor call it back.
+    private static double Unreached(Inhabitant inhabitant, string action, string thingId, Scratch scratch) =>
+        inhabitant.Unreached.Count > 0 && scratch.UnreachedWeight is { } weigh ? weigh(inhabitant, action, thingId) : 1;
+
     /// <summary>A3261/A3266: the remembered thing behind <see cref="RememberedPlace"/>, with its id.</summary>
     private (string Id, PlaceMemory Place)? RememberedThing(Inhabitant inhabitant, Consideration c, Scratch scratch)
     {
@@ -1258,7 +1265,8 @@ public sealed class UtilityBrain
                 continue;
             }
 
-            var score = BelievedFactor(inhabitant, place.TypeId, property) * AvoidFactor(inhabitant, place.TypeId, c.AvoidProperties) * RememberedWeight(inhabitant, place.Position, place.Tick, scratch);
+            var score = BelievedFactor(inhabitant, place.TypeId, property) * AvoidFactor(inhabitant, place.TypeId, c.AvoidProperties) * RememberedWeight(inhabitant, place.Position, place.Tick, scratch)
+                * Unreached(inhabitant, c.Action, id, scratch);
             if (score > bestScore)
             {
                 best = (id, place);

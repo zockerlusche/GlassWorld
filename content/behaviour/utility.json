@@ -11,7 +11,7 @@
   "search_remembered_half_hours": 72,
   "search_arrived_m": 3,
   "search_remembered_stages": ["youth", "adult", "elder"],
-  "repetition": { "max_repeats_without_effect": 2, "fruitless": { "forget_hours": 48, "weight": 0.2 }, "rest_hours": 6, "ends_on_new_sign": true, "same_place_m": 3, "min_effect": 0.02, "exempt_actions": ["idle"], "repeats_by_trait": { "trait": "patience", "curve": [[0.0, 0.7], [1.0, 1.3]] } },
+  "repetition": { "max_repeats_without_effect": 2, "fruitless": { "forget_hours": 48, "weight": 0.2 }, "out_of_reach": { "enabled": false, "forget_hours": 240, "weight": 0.05, "elsewhere_m": 30 }, "rest_hours": 6, "ends_on_new_sign": true, "same_place_m": 3, "min_effect": 0.02, "exempt_actions": ["idle"], "repeats_by_trait": { "trait": "patience", "curve": [[0.0, 0.7], [1.0, 1.3]] } },
   "considerations": [
     { "action": "eat", "target_property": "edible", "avoid_properties": ["poisonous"], "search_action": "wander", "search_remembered": true, "need": "hunger", "weight": 1.0, "curve": [[0.0, 1.0], [0.5, 0.4], [0.8, 0.0], [1.0, 0.0]] },
     { "action": "eat", "target_property": "edible", "avoid_properties": ["poisonous"], "need": "hunger", "weight": 0.15, "curve": [[0.0, 1.0], [0.85, 1.0], [1.0, 0.0]], "unknown_seen_any": ["fruit"], "trait": "curiosity", "novelty_curve": [[0.0, 0.0], [0.4, 0.0], [1.0, 1.0]] },
