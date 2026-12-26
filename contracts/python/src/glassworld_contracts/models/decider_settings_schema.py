@@ -145,6 +145,25 @@ class LeisureSettings(BaseModel):
     )
 
 
+class RememberedPlaces(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    enabled: bool
+    need_below: float = Field(
+        ...,
+        description='Offered only for a need below this value (0 = urgent, 1 = satisfied).',
+        gt=0.0,
+        le=1.0,
+    )
+    max: int = Field(
+        ...,
+        description='At most this many places in one request, the most pressing need first.',
+        ge=1,
+        le=8,
+    )
+
+
 class Kind(StrEnum):
     unknown_object = 'unknown_object'
     noticed_player = 'noticed_player'
@@ -260,6 +279,7 @@ class DeciderSettings(BaseModel):
         None,
         description='A3220 (GWTL #56989): whether requests to the decider carry the signs others show (perception.inhabitants.visible_conditions, outlines.sign) and offer care for a sleeper that shows one. false = requests stay as without signs; routine, rest and picture use the signs either way. Default false.',
     )
+    remembered_places: RememberedPlaces | None = None
     ask_cooldown_hours: int = Field(
         ...,
         description='Game hours before the same inhabitant asks about the same subject again.',

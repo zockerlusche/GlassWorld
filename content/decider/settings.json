@@ -4,6 +4,7 @@
   "max_open_questions": 2,
   "ask_cooldown_hours": 6,
   "signs_in_request": false,
+  "remembered_places": { "enabled": false, "need_below": 0.5, "max": 2 },
   "choice_protection_hours": 3,
   "max_requests_per_step": 4,
   "unknown_inhabitant_max_asks": 4,

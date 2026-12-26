@@ -284,6 +284,10 @@
         "place": {
           "description": "Only for occasion 'build_site' (A1373, D827 R15): the place this option would build at - where, how far from the builder, and the name the builder knows for a thing near it (its own name, never a type id; absent when it knows none there). Absent otherwise.",
           "$ref": "#/$defs/BuildPlace"
+        },
+        "remembered": {
+          "description": "A3266: this option goes to a place the inhabitant remembers (its target stays null) - what it remembers and believes, never what is there now. Absent for every other option.",
+          "$ref": "#/$defs/RememberedPlace"
         }
       }
     },
@@ -674,6 +678,51 @@
         "z": {
           "description": "Where it failed (m), rounded to 0.1.",
           "type": "number"
+        }
+      }
+    },
+    "RememberedPlace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "distance_m",
+        "direction",
+        "hours_ago",
+        "known_properties"
+      ],
+      "properties": {
+        "type": {
+          "description": "The kind of thing it saw there.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "distance_m": {
+          "description": "How far from here (m), rounded by the core.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "direction": {
+          "description": "An id of the vocabulary 'direction': where it is, seen from here.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "hours_ago": {
+          "description": "Whole game hours since the inhabitant last saw the thing there.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "known_properties": {
+          "description": "What the inhabitant believes about this kind of thing - may be wrong or out of date.",
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "$ref": "common.schema.json#/$defs/KnownProperty"
+          }
+        },
+        "label": {
+          "description": "What this inhabitant calls this kind of thing, as in PerceivedObject. Absent for what the data name.",
+          "$ref": "common.schema.json#/$defs/LocalizedName"
         }
       }
     },
