@@ -23,6 +23,7 @@ from glassworld_ai.builder.plan import (
     bounds_tolerance,
     loose_part_contact,
     loose_parts,
+    material_keys,
     parse_plan,
     plan_schema,
     plan_values,
@@ -645,6 +646,36 @@ def test_no_plan_is_lost_for_a_hanging_part(
     assert (used["seed"] == rows[0]["seed"]) == (second != "hanging")
     template = load_prompt(settings.prompts_dir, "builder/plan", 2)
     assert asyncio.run(ReplayBuilder(log, TOLERANCE, template)(JOB)).result == outcome.result
+
+
+def test_water_in_the_air_is_not_sent_back_when_the_materials_have_keys(
+    settings: Settings, tmp_path: Path
+) -> None:
+    """The prompts since v3 answer with neutral keys (A3215); what flows is known by its id."""
+    data = copy.deepcopy(JOB_DATA)
+    invention = data["payload"]["build_plan"]["invention"]
+    dry = invention["materials"][0]
+    contact = _contact(tmp_path)
+    water = sorted(contact.fluid)[0]
+    invention["materials"] = [dry, water]
+    job = GenerationJob.model_validate(data)
+    template = load_prompt(settings.prompts_dir, "builder/plan", 5)
+    keys = material_keys(job, template)
+    assert keys is not None
+    for hanging, outcomes in ((water, ["ok"]), (dry, ["improvable", "ok"])):
+        plan = json.loads(_hanging())
+        for part in plan["parts"]:
+            part["material"] = keys.key(dry)
+        plan["parts"][-1]["material"] = keys.key(hanging)
+        good = copy.deepcopy(GOOD)
+        for part in good["parts"]:
+            part["material"] = keys.key(dry)
+        handler, log = _handler(settings, [json.dumps(plan), json.dumps(good)], 2, None, contact)
+        handler._template = template  # pyright: ignore[reportPrivateUsage]
+        handler._texts = TEXTS  # pyright: ignore[reportPrivateUsage]
+        before = len(log.read())
+        asyncio.run(handler(job))
+        assert [r["outcome"] for r in log.read()[before:]] == outcomes, hanging
 
 
 def test_without_contact_a_hanging_part_is_not_sent_back(settings: Settings) -> None:
