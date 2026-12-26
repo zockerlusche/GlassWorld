@@ -3527,6 +3527,18 @@
       "text": "Mittelgroß"
     },
     {
+      "key": "vocab.sign.restless",
+      "text": "Unruhig"
+    },
+    {
+      "key": "vocab.sign.cries",
+      "text": "Weint"
+    },
+    {
+      "key": "vocab.sign.shivers",
+      "text": "Zittert"
+    },
+    {
       "key": "vocab.animal_state.calm",
       "text": "Ruhig"
     },

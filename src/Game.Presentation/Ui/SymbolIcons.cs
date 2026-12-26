@@ -71,6 +71,8 @@ public static class SymbolIcons
             Rotated(p, 0.5, q => Box(q, -0.1, -0.12, 0.06, 0.025)),
             Rotated(p, -0.5, q => Box(q, 0.0, -0.17, 0.06, 0.025)),
             Rotated(p, 0.5, q => Box(q, 0.1, -0.12, 0.06, 0.025)))),
+        // A3220: a thick zigzag, the comic mark for trembling and tossing about.
+        EmotionSymbolShape.Zigzag => (p => Union(Stroke(p, -0.3, -0.14, -0.1, 0.16, 0.13), Stroke(p, -0.1, 0.16, 0.1, -0.16, 0.13), Stroke(p, 0.1, -0.16, 0.3, 0.14, 0.13)), null),
         _ => throw new ArgumentOutOfRangeException(nameof(shape), shape, "unknown symbol shape"),
     };
 
@@ -82,6 +84,14 @@ public static class SymbolIcons
 
     private static double Circle((double X, double Y) p, double cx, double cy, double r) =>
         Math.Sqrt(((p.X - cx) * (p.X - cx)) + ((p.Y - cy) * (p.Y - cy))) - r;
+
+    /// <summary>A thick line with round ends from a to b.</summary>
+    private static double Stroke((double X, double Y) p, double ax, double ay, double bx, double by, double r)
+    {
+        var (dx, dy) = (bx - ax, by - ay);
+        var t = Math.Clamp((((p.X - ax) * dx) + ((p.Y - ay) * dy)) / ((dx * dx) + (dy * dy)), 0, 1);
+        return Circle(p, ax + (dx * t), ay + (dy * t), r);
+    }
 
     private static double Ellipse((double X, double Y) p, double cx, double cy, double rx, double ry)
     {

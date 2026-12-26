@@ -52,7 +52,8 @@
         "animal_state",
         "body_part",
         "mark",
-        "feature"
+        "feature",
+        "sign"
       ]
     },
     "entries": {

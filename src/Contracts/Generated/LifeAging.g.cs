@@ -12,6 +12,62 @@ namespace GlassWorld.Contracts
 {
     #pragma warning disable // Disable all warnings
 
+    /// <summary>
+    /// A3220: the signs of one group of needs. The lowest need of the group decides; of the levels it is below, the lowest one shows.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class NeedSigns
+    {
+
+        /// <summary>
+        /// Need ids (vocabulary need) that show alike, so the sign does not tell which one it is.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("needs")]
+        public System.Collections.Generic.ICollection<string> Needs { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("levels")]
+        public System.Collections.Generic.ICollection<SignLevel> Levels { get; set; } = new System.Collections.ObjectModel.Collection<SignLevel>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class SignLevel
+    {
+
+        /// <summary>
+        /// What one sees (vocabulary sign).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("sign")]
+        public string Sign { get; set; } = default!;
+
+        /// <summary>
+        /// The sign shows while the lowest need of the group is below this value.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("below")]
+        public double Below { get; set; } = default!;
+
+        /// <summary>
+        /// The need value (0..1) the routine of whoever sees the sign takes for each need of the group, in place of the true one.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("reads_as")]
+        public double ReadsAs { get; set; } = default!;
+
+        /// <summary>
+        /// true = the level counts only while the inhabitant sleeps (a restless sleep); omitted or false = only while it is awake.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("asleep")]
+        public bool? Asleep { get; set; } = default!;
+
+        /// <summary>
+        /// How far the sign is heard beyond sight, in metres (crying): an outline with the sign, direction and distance, never who. Omitted = only seen.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("heard_m")]
+        public double? HeardM { get; set; } = default!;
+
+    }
+
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class LifePhase
     {
@@ -28,6 +84,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("learns_from_words")]
         public bool? LearnsFromWords { get; set; } = default!;
+
+        /// <summary>
+        /// A3220 (B2543, GWTL #55393): what others can see or hear of an inhabitant in this phase that lacks something - per group of needs at most one sign, never the cause and never a number. Where a phase has signs, whoever looks after it (routine and decider alike) goes by the signs, not by the true needs; a need in no group shows nothing. Omitted = the phase shows no signs.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("signs")]
+        public System.Collections.Generic.ICollection<NeedSigns>? Signs { get; set; } = default!;
 
         /// <summary>
         /// A1390 PR4 (B9 R9): whether the decider is asked for an inhabitant in this phase; false = the routine alone within the phase's actions (a baby). Default true.

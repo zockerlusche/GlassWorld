@@ -722,6 +722,22 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <summary>A3220 (GWTL #55393): whether an inhabitant's life phase takes knowledge from words (aging data); null = every phase does.</summary>
     public Func<Inhabitant, bool>? LearnsFromWords { get; set; }
 
+    /// <summary>A3220 (B2543): the signs inhabitants show per life phase (aging data); null = nobody shows any. Set by the host.</summary>
+    public SignRules? Signs { get; set; }
+
+    /// <summary>A3220: the signs one sees of an inhabitant now, awake or asleep; empty when there is nothing to see.</summary>
+    public IReadOnlyList<string> SignsOf(Inhabitant other) => Signs?.Shown(other, IsAsleep(other)) ?? [];
+
+    /// <summary>A3220: what one sees of another's need by its signs; null when it shows no signs (its phase has none).</summary>
+    public double? NeedAsSeen(Inhabitant other, string need) => Signs?.Reading(other, need, IsAsleep(other));
+
+    /// <summary>
+    /// A3220 (GWTL #55405): whether an action may be offered towards someone asleep - one that shows a sign the action would help
+    /// with (the action's asleep_below, read by the sign). Never for one whose phase shows no signs: then nobody could know.
+    /// </summary>
+    public bool CallsInSleep(string action, Inhabitant other) =>
+        Signs is { } signs && signs.Shows(other) && IsAsleep(other) && _actions.ToSleeper(action, other.Needs, need => NeedAsSeen(other, need));
+
     /// <summary>A3220: whether what another passes on in words (warn, show, teach) can reach this inhabitant (its life phase).</summary>
     public bool ListensToWords(Inhabitant listener) => LearnsFromWords?.Invoke(listener) != false;
 
@@ -2025,6 +2041,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             }
         }
 
+        EndVainOnNewSigns(inhabitant);
         if (inhabitant.Activity is null)
         {
             world.Probe?.Enter(PartChoose);
@@ -2092,7 +2109,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         // A3218 (GWTL #54382): an action that may go to a sleeper in great need (care, asleep_below) is given up only once the
         // actor sees that the other sleeps and needs nothing so badly - out of sight it cannot know.
         if (listener is not null && activity.RemainingTicks is null && IsAsleep(listener)
-            && !_actions.ToSleeper(activity.Action, listener.Needs)
+            && !_actions.ToSleeper(activity.Action, listener.Needs, need => NeedAsSeen(listener, need))
             && (_actions.Timing(activity.Action).AsleepBelow is null || Sees(inhabitant, listener)))
         {
             // B2466 (calm world): nobody addresses a sleeper. Whoever is on the way to one gives it up. The
@@ -2458,17 +2475,95 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         inhabitant.Repeat = null;
         inhabitant.Resting.RemoveAll(r => r.Action == activity.Action && r.TargetId == activity.TargetId
             && (r.TargetId is not null || Distance(r.Place, inhabitant.Position) <= repetition.SamePlaceM));
-        inhabitant.Resting.Add(new RestingAction(activity.Action, activity.TargetId, inhabitant.Position, world.Tick + Math.Max(1, (long)Math.Round(repetition.RestHours * _ticksPerHour))));
+        inhabitant.Resting.Add(new RestingAction(activity.Action, activity.TargetId, inhabitant.Position, world.Tick + Math.Max(1, (long)Math.Round(repetition.RestHours * _ticksPerHour)))
+        {
+            Signs = SignsKept(activity.TargetId),
+        });
         // A3121 (GWTL #52092): the inhabitant keeps that it brought nothing there - beyond the rest, until forgotten or
         // until it works there again; the routine then weighs that target behind the others (WeighFruitless).
         if (repetition.Fruitless is { } fruitless && activity.TargetId is { } targetId)
         {
             inhabitant.Fruitless.RemoveAll(f => f.Action == activity.Action && f.TargetId == targetId);
-            inhabitant.Fruitless.Add(new FruitlessTarget(activity.Action, targetId, world.Tick + Math.Max(1, (long)Math.Round(fruitless.ForgetHours * _ticksPerHour))));
+            inhabitant.Fruitless.Add(new FruitlessTarget(activity.Action, targetId, world.Tick + Math.Max(1, (long)Math.Round(fruitless.ForgetHours * _ticksPerHour)))
+            {
+                Signs = SignsKept(targetId),
+            });
         }
 
         return true;
     }
+
+    /// <summary>
+    /// A3220 (GWTL #55405/#56989, data: repetition.ends_on_new_sign): an action that rests on another inhabitant, or was
+    /// fruitless there, counts anew once the one who tried sees or hears a new sign on that inhabitant - one that was not there
+    /// when it gave up, or that was gone since and is back. A sign that lasts is not new. Its own perception - what the
+    /// other truly needs plays no part. Asleep it perceives nothing.
+    /// </summary>
+    private void EndVainOnNewSigns(Inhabitant inhabitant)
+    {
+        if (Signs is null || (inhabitant.Resting.Count == 0 && inhabitant.Fruitless.Count == 0)
+            || !(inhabitant.Resting.Exists(r => r.Signs is not null) || inhabitant.Fruitless.Exists(f => f.Signs is not null))
+            || IsAsleep(inhabitant))
+        {
+            return;
+        }
+
+        for (var i = inhabitant.Resting.Count - 1; i >= 0; i--)
+        {
+            if (inhabitant.Resting[i] is { Signs: { } before, TargetId: { } id } resting && SignsSince(inhabitant, id, before) is var still)
+            {
+                if (still is null)
+                {
+                    inhabitant.Resting.RemoveAt(i);
+                }
+                else if (still != before)
+                {
+                    inhabitant.Resting[i] = resting with { Signs = still };
+                }
+            }
+        }
+
+        for (var i = inhabitant.Fruitless.Count - 1; i >= 0; i--)
+        {
+            if (inhabitant.Fruitless[i] is { Signs: { } before } vain && SignsSince(inhabitant, vain.TargetId, before) is var still)
+            {
+                if (still is null)
+                {
+                    inhabitant.Fruitless.RemoveAt(i);
+                }
+                else if (still != before)
+                {
+                    inhabitant.Fruitless[i] = vain with { Signs = still };
+                }
+            }
+        }
+    }
+
+    /// <summary>A3220: the signs of <paramref name="before"/> the other still shows as far as one sees it; null when a new one shows.</summary>
+    private string? SignsSince(Inhabitant inhabitant, string otherId, string before)
+    {
+        if (!TryGet(otherId, out var other))
+        {
+            return before;
+        }
+
+        var known = before.Split('+', StringSplitOptions.RemoveEmptyEntries);
+        if (Sees(inhabitant, other))
+        {
+            var shown = SignsOf(other);
+            return shown.Any(s => !known.Contains(s, StringComparer.Ordinal)) ? null
+                : shown.Count == known.Length ? before : string.Join('+', shown);
+        }
+
+        // Out of sight only what is heard; that a sign has ended one does not hear.
+        return Signs!.Heard(other, IsAsleep(other)) is { } heard && !known.Contains(heard.Sign, StringComparer.Ordinal)
+            && DistanceSquared(inhabitant.Position, other.Position) <= heard.RangeM * heard.RangeM ? null : before;
+    }
+
+    /// <summary>A3220: the signs to keep with an action given up on a target; null without the data's switch or for a target that shows none.</summary>
+    private string? SignsKept(string? targetId) =>
+        _brain.Weights.Repetition?.EndsOnNewSign == true && Signs is { } signs && targetId is not null && TryGet(targetId, out var other) && signs.Shows(other)
+            ? string.Join('+', SignsOf(other)) : null;
 
     /// <summary>
     /// A3121 (GWTL #52092): an action on a target where it brought nothing for the inhabitant (it rested there after repeats
@@ -2806,6 +2901,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     private void ScratchForMissed(long tick)
     {
         _scoring.KinToLookAfter = FamilyOf is null ? null : KinToLookAfter;
+        _scoring.NeedAsSeen = Signs is null ? null : NeedAsSeen; // A3220
         _scoring.InhabitantById ??= id => TryGet(id, out var who) ? who : null;
         _scoring.KnowsDeath = KnowsDeath; // A3261
         _scoring.Walkable = Routes is { } walk ? walk.Connected : null;

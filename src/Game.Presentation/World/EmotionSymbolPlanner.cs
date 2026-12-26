@@ -24,13 +24,17 @@ public sealed record SymbolView(string InhabitantId, string Symbol, SymbolMotion
 /// <param name="Id">Inhabitant id.</param>
 /// <param name="Moods">Mood values (0..1) by mood id.</param>
 /// <param name="Conditions">Active condition ids (B2543; empty until the core has conditions).</param>
-public sealed record SymbolSubject(string Id, IReadOnlyDictionary<string, double> Moods, IReadOnlyCollection<string> Conditions);
+public sealed record SymbolSubject(string Id, IReadOnlyDictionary<string, double> Moods, IReadOnlyCollection<string> Conditions)
+{
+    /// <summary>A3220 (B2543): the signs the core shows of it now (e.g. cries); empty = nothing to see.</summary>
+    public IReadOnlyCollection<string> Signs { get; init; } = [];
+}
 
 /// <summary>
 /// Feeling symbols above the head (B2541 part 4, B2543): which symbols show now, from the data's
 /// triggers. A core event or a mood crossing its threshold upward gives a short rising symbol (then a
 /// cooldown); a mood staying above its threshold or an active condition gives a circling symbol while it
-/// lasts. At most the data's number per inhabitant (lasting ones first). Presentation only: the symbols
+/// lasts; a sign (A3220) gives the short symbol again after each cooldown while it shows. At most the data's number per inhabitant (lasting ones first). Presentation only: the symbols
 /// show what the core already knows and never change it. Real seconds drive it.
 /// </summary>
 public sealed class EmotionSymbolPlanner
@@ -56,7 +60,7 @@ public sealed class EmotionSymbolPlanner
         problems.AddRange(data.Symbols.GroupBy(s => s.Id, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => $"symbol '{g.Key}' twice"));
         foreach (var t in data.Triggers)
         {
-            var sources = (t.Event is null ? 0 : 1) + (t.Mood is null ? 0 : 1) + (t.Condition is null ? 0 : 1);
+            var sources = (t.Event is null ? 0 : 1) + (t.Mood is null ? 0 : 1) + (t.Condition is null ? 0 : 1) + (t.Sign is null ? 0 : 1);
             if (!symbols.Contains(t.Symbol))
             {
                 problems.Add($"trigger names unknown symbol '{t.Symbol}'");
@@ -64,10 +68,11 @@ public sealed class EmotionSymbolPlanner
 
             if (sources != 1)
             {
-                problems.Add($"trigger for '{t.Symbol}' needs exactly one of event, mood, condition");
+                problems.Add($"trigger for '{t.Symbol}' needs exactly one of event, mood, condition, sign");
             }
             else if ((t.Event is not null && t.Mode != EmotionTriggerMode.Once)
-                || (t.Mood is not null && t.Mode == EmotionTriggerMode.Once)
+                || (t.Mood is not null && t.Mode is EmotionTriggerMode.Once or EmotionTriggerMode.Repeats)
+                || (t.Sign is not null && t.Mode != EmotionTriggerMode.Repeats)
                 || (t.Condition is not null && t.Mode != EmotionTriggerMode.Holds))
             {
                 problems.Add($"trigger for '{t.Symbol}': mode {t.Mode} does not fit its source");
@@ -128,10 +133,11 @@ public sealed class EmotionSymbolPlanner
                 var t = _triggers[i];
                 var on = t.Mood is { } mood
                     ? subject.Moods.GetValueOrDefault(mood) >= t.Threshold
-                    : t.Condition is { } condition && subject.Conditions.Contains(condition);
+                    : t.Condition is { } condition ? subject.Conditions.Contains(condition)
+                    : t.Sign is { } sign && subject.Signs.Contains(sign);
                 var key = (subject.Id, i);
                 var was = _above.Contains(key);
-                if (on && !was && !first && t.Mode == EmotionTriggerMode.Rises)
+                if (on && ((!was && !first && t.Mode == EmotionTriggerMode.Rises) || t.Mode == EmotionTriggerMode.Repeats))
                 {
                     StartShort(subject.Id, t, now);
                 }
