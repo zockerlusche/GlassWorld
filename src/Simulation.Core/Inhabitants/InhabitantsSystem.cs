@@ -1349,11 +1349,11 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     }
 
     /// <summary>
-    /// A3293: where one lies down that stands closer to somebody resting than the minimum separation - the place it is already
-    /// heading for if that one is free, else the nearest free one on dry ground within the data's dry_ground_within_m. Null when it
-    /// has room where it is, and when there is none anywhere near (then it lies down where it is: no search tick after tick).
+    /// A3293: where one lies down that stands closer to somebody resting than the minimum separation - the nearest free spot on dry
+    /// ground within the data's dry_ground_within_m. Null when it has room where it is, and when there is none anywhere near (then
+    /// it lies down where it is: no search tick after tick).
     /// </summary>
-    private Position? RoomToLie(Inhabitant inhabitant, Position heading)
+    private Position? RoomToLie(Inhabitant inhabitant)
     {
         if (Space is not { MinSeparationM: > 0 and var apart } || _model.Togetherness?.DryGroundWithinM is not { } within || !Touches(inhabitant, inhabitant.Position, apart))
         {
@@ -1362,13 +1362,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         var from = inhabitant.Position;
         bool Free(Position spot) =>
-            spot != from && Walkable(from, spot) && !_ordered.Any(o => !ReferenceEquals(o, inhabitant) && Distance(o.Position, spot) < apart)
+            Walkable(from, spot) && Routes?.Clear(spot) != false && !_ordered.Any(o => !ReferenceEquals(o, inhabitant) && Distance(o.Position, spot) < apart)
             && (DryGroundNear?.Invoke(spot, within) is not { } dry || dry == spot);
-        if (Free(heading))
-        {
-            return heading;
-        }
-
         var c = Math.Sqrt(0.5);
         (double X, double Z)[] directions = [(1, 0), (c, c), (0, 1), (-c, c), (-1, 0), (-c, -c), (0, -1), (c, -c)];
         for (var radius = apart / 2; radius <= within; radius += apart / 2)
@@ -2309,14 +2304,6 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 && _model.Togetherness?.DryGroundWithinM is { } within && DryGroundNear?.Invoke(inhabitant.Position, within) is { } dry
                 && dry != inhabitant.Position)
             {
-                if (dry == activity.Destination)
-                {
-                    // A3293: sent there already, and within the action's reach it counts as arrived on the wet cell still - it walks
-                    // the rest. A baby lay awake 32 hours half a step beside the dry ground: each walk to bed was given up as stuck.
-                    MoveTowards(world, inhabitant, dry, 0);
-                    return;
-                }
-
                 inhabitant.Activity = activity with { Destination = dry, Route = null };
                 return;
             }
@@ -2324,14 +2311,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             // A3293 (GWTL #57175): nobody lies down in somebody else either - one who squeezed to a place without room for two (a
             // niche somebody lies before) goes on to the nearest free spot and sleeps there.
             if (target is null && listener is null && string.Equals(activity.Action, _model.Togetherness?.SleepAction, StringComparison.Ordinal)
-                && RoomToLie(inhabitant, activity.Destination) is { } room)
+                && RoomToLie(inhabitant) is { } room)
             {
-                if (room != activity.Destination)
-                {
-                    inhabitant.Activity = activity with { Destination = room, Route = null };
-                }
-
-                MoveTowards(world, inhabitant, room, 0);
+                inhabitant.Activity = activity with { Destination = room, Route = null };
                 return;
             }
 
