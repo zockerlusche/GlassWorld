@@ -5,9 +5,10 @@ tokens and the answer broke off after 19 tokens - the decision was lost after th
 Before sending, the prompt must fit ``num_ctx - output_tokens - reserve_tokens``; if it does not,
 a copy of the request loses what helps least, in the data's order (config ``decider_window_trim``):
 things in sight that no option aims at (farthest first), animals no option aims at (farthest
-first), outlines (farthest first), people remembered out of sight that no option aims at (longest
-ago first), felt places (longest ago first), and last (GWTL point 3) a shorter description of each
-thing: fewer known properties - the true ones and the most certain stay, at least one. Never an
+first), outlines without a sign (farthest first; one heard crying stays, A3295), people remembered
+out of sight that no option aims at (longest ago first), felt places (longest ago first), and last
+(GWTL point 3) a shorter description of each thing: fewer known properties - the true ones and the
+most certain stay, at least one. Never an
 option's target or partner, the needs, the family or the rules - they are not in these lists.
 L12349 showed where the length is: decide v29 shows at most 12 things plus the targets, so far
 things alone gain little; the 32 option lines and long thing descriptions carry it. Tokens are
@@ -133,7 +134,8 @@ def _droppable(request: DecisionRequest, step: str, aimed: set[str]) -> list[tup
         ]
         return [("animals", i) for i in _farthest_first(pairs)]
     if step == "outlines":
-        pairs = [(i, o.distance_m) for i, o in enumerate(seen.outlines or [])]
+        # A3295 (GWTL #57250): one with a sign (a child heard crying) always stays - it is far
+        pairs = [(i, o.distance_m) for i, o in enumerate(seen.outlines or []) if o.sign is None]
         return [("outlines", i) for i in _farthest_first(pairs)]
     if step == "old_people":
         pairs = [
