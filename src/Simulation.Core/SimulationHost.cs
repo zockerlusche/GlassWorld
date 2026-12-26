@@ -1316,6 +1316,11 @@ public sealed class SimulationHost
             inhabitants.Reported += carry.Observe;
             inhabitants.InArms = id => carrying.CarrierOf(id) is not null;
             inhabitants.CarryRefusal = carry.Refusal;
+            if (crossing is not null)
+            {
+                crossing.InArmsOf = carry.CarrierOf;
+            }
+
             inhabitants.FreeArms = carry.FreeArms;
             var otherRefusal = decisions.Refusal;
             decisions.Refusal = (who, action, other) => otherRefusal?.Invoke(who, action, other) ?? carrying.Refusal(who, action, other?.Id);

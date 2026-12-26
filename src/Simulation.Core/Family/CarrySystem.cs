@@ -1,5 +1,6 @@
 using GlassWorld.Contracts;
 using GlassWorld.Simulation.Inhabitants;
+using GlassWorld.Simulation.Objects;
 using GlassWorld.Simulation.State;
 
 namespace GlassWorld.Simulation.Family;

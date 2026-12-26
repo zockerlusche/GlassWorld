@@ -941,6 +941,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// </summary>
     public const string NotWhereKnown = "not_where_known";
 
+    /// <summary>A3219: a child in somebody's arms wants something out of its reach - it does not walk there.</summary>
+    public const string HeldInArms = "held_in_arms";
+
     /// <summary>A3273: detail of <see cref="ActionCancelled"/> for the try whose partner did not end up in the hand.</summary>
     public const string NotFetched = "not_fetched";
 
@@ -2355,7 +2358,17 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             var destination = target is not null && activity.Then is null && !(target.Id == inhabitant.Held && PutsAway(activity.Action)) ? target.Position : activity.Destination;
             var from = inhabitant.Position;
             world.Probe?.Enter(PartWalk);
-            var there = InArms?.Invoke(inhabitant.Id) == true || MoveTowards(world, inhabitant, destination, ReachOf(activity.Action, listener));
+            var inArms = InArms?.Invoke(inhabitant.Id) == true;
+            if (inArms && activity.TargetId is not null && Distance(inhabitant.Position, destination) > ReachOf(activity.Action, listener))
+            {
+                // A3219: whatever is out of reach stays so while it is carried (without this it would count as arrived everywhere).
+                world.Probe?.Leave(PartWalk);
+                Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = HeldInArms });
+                inhabitant.Activity = null;
+                return;
+            }
+
+            var there = inArms || MoveTowards(world, inhabitant, destination, ReachOf(activity.Action, listener));
             world.Probe?.Leave(PartWalk);
             if (!there)
             {
@@ -2369,7 +2382,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
             // A1498 (B2828): nobody lies down in the water - one about to sleep on a wet cell goes to dry ground first.
             if (target is null && listener is null && string.Equals(activity.Action, _model.Togetherness?.SleepAction, StringComparison.Ordinal)
-                && InArms?.Invoke(inhabitant.Id) != true
+                && !inArms
                 && _model.Togetherness?.DryGroundWithinM is { } within && DryGroundNear?.Invoke(inhabitant.Position, within) is { } dry
                 && dry != inhabitant.Position)
             {
@@ -2380,7 +2393,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             // A3293 (GWTL #57175): nobody lies down in somebody else either - one who squeezed to a place without room for two (a
             // niche somebody lies before) goes on to the nearest free spot and sleeps there.
             if (target is null && listener is null && string.Equals(activity.Action, _model.Togetherness?.SleepAction, StringComparison.Ordinal)
-                && InArms?.Invoke(inhabitant.Id) != true && RoomToLie(inhabitant) is { } room)
+                && !inArms && RoomToLie(inhabitant) is { } room)
             {
                 inhabitant.Activity = activity with { Destination = room, Route = null };
                 return;
@@ -2832,6 +2845,17 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         if (CarryRefusal?.Invoke(inhabitant, action, targetId) is not null)
         {
             return false; // A3219
+        }
+
+        // A3219: a child in somebody's arms is offered only what it can reach from there.
+        if (targetId is not null && InArms?.Invoke(inhabitant.Id) == true)
+        {
+            var other = _inhabitants.GetValueOrDefault(targetId);
+            var at = other?.Position ?? (_objects.TryGet(targetId, out var lying) ? lying.Position : inhabitant.Position);
+            if (Distance(inhabitant.Position, at) > ReachOf(action, other))
+            {
+                return false;
+            }
         }
 
         if (Refusal is not { } refusal)

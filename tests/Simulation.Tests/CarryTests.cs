@@ -159,6 +159,7 @@ public sealed class CarryTests : IDisposable
         var (host, carrier, child, _) = World();
         TakesUp(host, carrier, child);
         var events = Listen(host);
+        host.LifeEnd!.Leaving!(host.World, carrier); // the two steps of the life's end (LifeEndSystem)
         host.Inhabitants.RemoveDeceased(carrier.Id);
         host.World.Step();
 
@@ -184,6 +185,26 @@ public sealed class CarryTests : IDisposable
     }
 
     [Fact]
+    public void ACarriedChildReachesOnlyWhatIsAtHandNothingFarAway()
+    {
+        var (host, carrier, child, _) = World();
+        TakesUp(host, carrier, child);
+        carrier.Activity = new Activity("idle", null, carrier.Position, 200);
+        var events = Listen(host);
+        var far = host.Objects.Spawn("apple", new Position(child.Position.X + 9, child.Position.Z));
+        child.Activity = new Activity("eat", far.Id, far.Position, null);
+        host.World.Step();
+        Assert.Contains(events, e => e.InhabitantId == child.Id && e.Kind == InhabitantsSystem.ActionCancelled && e.Detail == InhabitantsSystem.HeldInArms);
+        Assert.True(host.Objects.TryGet(far.Id, out _));
+
+        events.Clear();
+        var near = host.Objects.Spawn("apple", child.Position);
+        child.Activity = new Activity("eat", near.Id, near.Position, null);
+        host.World.Run(2);
+        Assert.DoesNotContain(events, e => e.InhabitantId == child.Id && e.Detail == InhabitantsSystem.HeldInArms);
+    }
+
+    [Fact]
     public void ASaveWhileCarryingGoesOnAlikeAndAnImpossibleOneIsRefused()
     {
         var (host, carrier, child, other) = World();
@@ -191,6 +212,7 @@ public sealed class CarryTests : IDisposable
         TakesUp(host, carrier, child);
         Assert.NotEqual(without, host.World.StateHash());
 
+        Directory.CreateDirectory(_directory);
         var path = Path.Combine(_directory, "carry.db");
         SaveGameStore.Save(path, StateCodec.Capture(host));
         var loaded = Restored(SaveGameStore.Load(path));

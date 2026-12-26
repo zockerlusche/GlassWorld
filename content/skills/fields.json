@@ -156,6 +156,8 @@
       "field": "caring",
       "actions": [
         "care",
+        "take_up",
+        "set_down",
         "give",
         "feed",
         "collect",

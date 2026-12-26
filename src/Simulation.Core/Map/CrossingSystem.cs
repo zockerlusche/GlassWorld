@@ -164,6 +164,9 @@ public sealed class CrossingSystem : IWorldSystem, IOptionalWorldState
     /// <summary>A1393 PR2c: an inhabitant's family ties (partner, parent, child, sibling); set by the host, null: nobody has family.</summary>
     public Func<string, IReadOnlyList<FamilyTie>>? FamilyOf { get; set; }
 
+    /// <summary>A3219: in whose arms a small child is (its id), or null; set by the host, null: nobody carries on land.</summary>
+    public Func<string, string?>? InArmsOf { get; set; }
+
     /// <summary>Who is on the water now, in inhabitant id order (for the look and the tests).</summary>
     public IReadOnlyCollection<Voyage> Voyages => _voyages.Values;
 
@@ -594,10 +597,18 @@ public sealed class CrossingSystem : IWorldSystem, IOptionalWorldState
     {
         var carried = new List<Inhabitant>();
         var unattended = false;
+
+        // A3219: the child in one's own arms comes along, whosever it is; one in somebody else's arms stays there and is minded.
+        if (InArmsOf is { } arms)
+        {
+            carried.AddRange(_inhabitants.All.Where(c => arms(c.Id) == who.Id));
+        }
+
         foreach (var tie in FamilyOf?.Invoke(who.Id) ?? [])
         {
             if (tie.Deceased || tie.Relation != Family.FamilyTreeView.Child || !_inhabitants.TryGet(tie.Other, out var child)
-                || child.LifeStage is not { } stage || !_data.CarriedStages.Contains(stage, StringComparer.Ordinal) || Aboard(child.Id))
+                || child.LifeStage is not { } stage || !_data.CarriedStages.Contains(stage, StringComparer.Ordinal) || Aboard(child.Id)
+                || InArmsOf?.Invoke(child.Id) is not null)
             {
                 continue;
             }
