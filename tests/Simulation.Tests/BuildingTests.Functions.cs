@@ -57,6 +57,7 @@ public sealed partial class BuildingTests
         var holds = host.Inventions.HoldMlOf(typeId);
         Assert.InRange(holds!.Value, 1000, 12000);
         Assert.Null(host.Inventions.HoldMlOf("flint"));
+        Assert.Equal(holds, host.Inhabitants.Containers!.HoldMlOf!(typeId)); // the container rules ask the measured hollow
 
         var path = Path.Combine(_directory, "holds.db");
         SaveGameStore.Save(path, StateCodec.Capture(host));

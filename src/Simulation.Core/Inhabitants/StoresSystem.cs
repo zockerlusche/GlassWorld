@@ -108,9 +108,16 @@ public sealed class StoresSystem : IWorldSystem, IOptionalWorldState
     public double LoadShare(Inhabitant inhabitant)
     {
         ArgumentNullException.ThrowIfNull(inhabitant);
-        if (inhabitant.Held is not { } held || !_objects.TryGet(held, out var thing) || WeightOf(thing.TypeId) is not { } kg)
+        if (inhabitant.Held is not { } held || !_objects.TryGet(held, out var thing))
         {
             return 0;
+        }
+
+        // A3232: and the water in the container it holds - with an amount it can be many kilograms (things in it count nothing, as before).
+        var kg = WeightOf(thing) ?? 0;
+        foreach (var id in inhabitant.Carried)
+        {
+            kg += _objects.TryGet(id, out var inside) && inside.Ml is not null ? WeightOf(inside) ?? 0 : 0;
         }
 
         var carry = CarryKg(inhabitant);
@@ -124,11 +131,21 @@ public sealed class StoresSystem : IWorldSystem, IOptionalWorldState
         var kg = 0.0;
         foreach (var id in inhabitant.Carried.Append(inhabitant.Held).Append(inhabitant.Worn))
         {
-            kg += id is not null && _objects.TryGet(id, out var thing) ? WeightOf(thing.TypeId) ?? 0 : 0;
+            kg += id is not null && _objects.TryGet(id, out var thing) ? WeightOf(thing) ?? 0 : 0;
         }
 
         return kg;
     }
+
+    /// <summary>A3232: how much of a whole portion a thing is (set by the host); null = every thing is whole.</summary>
+    public Func<WorldObject, double>? ShareOf { get; init; }
+
+    /// <summary>A3232 (GWTL #54711 (2)): how many millilitres of a portion the inhabitant can still take on, by its strength and what it has with it; null for a portion without a weight.</summary>
+    public int? CarriesMl(Inhabitant inhabitant, string portion, int portionMl) =>
+        WeightOf(portion) is > 0 and var kg ? (int)Math.Clamp(((CarryKg(inhabitant) * (_data.LiftMaxShare ?? 1)) - LoadKg(inhabitant)) / kg * portionMl, 0, int.MaxValue) : null;
+
+    // A3232: a portion weighs what there is of it.
+    private double? WeightOf(WorldObject thing) => WeightOf(thing.TypeId) is { } kg ? kg * (ShareOf?.Invoke(thing) ?? 1) : null;
 
     /// <summary>The weight of a type in kg: its catalog value, for a process variant the value of its root; null = none known.</summary>
     private double? WeightOf(string typeId)
@@ -152,7 +169,7 @@ public sealed class StoresSystem : IWorldSystem, IOptionalWorldState
     {
         ArgumentNullException.ThrowIfNull(inhabitant);
         ArgumentNullException.ThrowIfNull(target);
-        if (_data.LiftMaxShare is not { } max || Holds?.Invoke(action) != true || WeightOf(target.TypeId) is not { } kg)
+        if (_data.LiftMaxShare is not { } max || Holds?.Invoke(action) != true || WeightOf(target) is not { } kg)
         {
             return null;
         }
