@@ -153,6 +153,49 @@ public sealed class RemainsTests : IDisposable
         Assert.DoesNotContain(port.Held.SelectMany(r => r.Options), o => o.Target != body.Id && host.LifeEnd!.IsRemainsAction(o.Action));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)] // the core would refuse digging right there (stone soil, no tool)
+    public void AfterABurialWithoutAPitDiggingIsOfferedBesidesWhereTheGroundGivesWay(bool diggable)
+    {
+        // A3221 (GWTL #57461): in three worlds with the real AI digging and burying were never options of the same question. An offer
+        // only: what the pit is good for the inhabitant finds out itself.
+        var port = new HoldingPort();
+        var (host, _, b, body) = Died(port);
+        host.Decisions.HereRefusal = (_, action) => action == "dig" && !diggable ? "no_tool" : null;
+        port.Held.Clear();
+        Do(host, b, "bury", body);
+
+        var asked = Assert.Single(port.Held, r => r.Occasion == DecisionsSystem.ActionFailed);
+        Assert.Equal(("bury", LifeEndSystem.NoPit), (asked.Failure!.Action, asked.Failure.Reason));
+        Assert.Equal(diggable ? 1 : 0, asked.Options.Count(o => o.Action == "dig" && o.Target is null));
+        Assert.Contains(asked.Options, o => o.Action == "cover" && o.Target == body.Id); // the usual ones stay
+        Assert.DoesNotContain(asked.Options, o => o.Action == "bury"); // it rests after the failure
+    }
+
+    [Fact]
+    public void CoveringKeepsABodyLongerButNeverBeyondTheLatestDay()
+    {
+        var (host, dead, b, body) = Died();
+        var (days, ticks) = (host.Content.Death!, host.World.Calendar.TicksPerDay);
+        var died = host.LifeEnd!.DeathOf(dead)!.Tick;
+        long? gone = null;
+        for (var day = 0; day < days.BodyFadesAtLatestAfterDays + 2 && gone is null; day++)
+        {
+            Do(host, b, "cover", body); // every day anew
+            for (var t = 0; t < ticks - 2 && gone is null; t++)
+            {
+                b.WillToLive = 1.0;
+                host.World.Step();
+                gone = host.Objects.TryGet(body.Id, out _) ? null : host.World.Tick;
+            }
+        }
+
+        var latest = died + (days.BodyFadesAtLatestAfterDays!.Value * ticks);
+        Assert.True(latest > died + (days.BodyFadesAfterDays * ticks), "covering makes it longer at all");
+        Assert.InRange(gone ?? 0, latest, latest + 2);
+    }
+
     [Fact]
     public void ThePlayersHandCannotMoveABody()
     {

@@ -892,6 +892,8 @@ public sealed class SimulationHost
                 id => inhabitants.TryGet(id, out var who) ? (who.Position, who.Held is { } held && objects.TryGet(held, out var thing) ? thing.TypeId : null) : null,
                 inhabitants.Report);
             inhabitants.Reported += digging.Observe;
+            var ground = digging;
+            decisions.HereRefusal = (who, action) => string.Equals(action, diggingData.Action, StringComparison.Ordinal) ? ground.Refusal(who.Id) : null; // A3221
             digging.TicksPerHour = world.Calendar.Settings.TicksPerHour; // A1460: overgrowing on the full hour
             world.Add(digging);
         }

@@ -26,6 +26,7 @@ public sealed class DiggingTests
         var events = Record(host);
         var data = Content.Value.Digging!;
 
+        Assert.Null(host.Digging!.Refusal(who.Id)); // A3221: asked before, it says what the digging then does
         Dig(host, who);
         var digging = host.Digging!;
         Assert.Equal(data.StepCm, digging.DepthAt(cell.X, cell.Z));
@@ -55,6 +56,7 @@ public sealed class DiggingTests
             Dig(host, who);
         }
 
+        Assert.Equal(DiggingSystem.NoTool, host.Digging.Refusal(who.Id));
         Dig(host, who);
         Assert.Equal(DiggingSystem.NoTool, events.Last(e => e.Kind == DiggingSystem.DigFailed).Detail);
         Assert.Equal(byHand, host.Digging.DepthAt(cell.X, cell.Z));
@@ -64,6 +66,7 @@ public sealed class DiggingTests
         var stick = host.Objects.Spawn("test_digging_stick", who.Position);
         host.Objects.SetHeld(stick.Id, who.Id);
         who.Held = stick.Id;
+        Assert.Null(host.Digging.Refusal(who.Id));
         for (var i = 0; i < 400 && !events.Any(e => e.Kind == DiggingSystem.WellDug); i++)
         {
             Dig(host, who);
@@ -74,6 +77,7 @@ public sealed class DiggingTests
         Assert.DoesNotContain(host.Objects.All, o => o.TypeId == data.PitType);
         Assert.True(host.Content.Objects.HasProperty(data.WellType, "drinkable"));
 
+        Assert.Equal(DiggingSystem.WaterReached, host.Digging.Refusal(who.Id));
         Dig(host, who);
         Assert.Equal(DiggingSystem.WaterReached, events.Last(e => e.Kind == DiggingSystem.DigFailed).Detail);
     }

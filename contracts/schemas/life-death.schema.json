@@ -87,7 +87,11 @@
       }
     },
     "body_fades_after_days": {
-      "description": "Game days after which a body nobody tended fades away gently (R16).",
+      "description": "Game days after which a body nobody tended fades away gently (R16). Covering it starts them anew.",
+      "type": "integer", "minimum": 1, "maximum": 365
+    },
+    "body_fades_at_latest_after_days": {
+      "description": "A3221 (GWTL #57461): game days after the death at which a body has faded at the latest, however often it was covered; at least body_fades_after_days. A grave stays. Omitted = no limit.",
       "type": "integer", "minimum": 1, "maximum": 365
     }
   }

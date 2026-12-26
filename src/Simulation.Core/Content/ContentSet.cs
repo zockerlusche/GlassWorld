@@ -1297,6 +1297,7 @@ public sealed class ContentSet
             : [];
         var problems = death.NeverStages.Where(s => !stages.Contains(s)).Select(s => $"unknown life stage '{s}'")
             .Concat((death.RemainsActions is { } r ? r.Body.Concat(r.Grave) : []).Where(a => !objectActions.Contains(a)).Select(a => $"remains action '{a}' is no action on a thing"))
+            .Concat(death.BodyFadesAtLatestAfterDays < death.BodyFadesAfterDays ? ["body_fades_at_latest_after_days lies before body_fades_after_days"] : [])
             .Concat(death.Grief is { } grief && !Ids(vocabularies, VocabularyKind.Mood).Contains(grief.Mood) ? [$"grief mood '{grief.Mood}' is no mood"] : [])
             .Concat((aging?.Phases ?? []).Where(p => p.Decides == false && !death.NeverStages.Contains(p.Id)).Select(p => $"life stage '{p.Id}' does not decide and must be a never stage"))
             .ToList();
