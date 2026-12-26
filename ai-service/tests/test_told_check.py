@@ -424,7 +424,7 @@ def test_quotes_and_things_of_their_own_are_narrow() -> None:
 
 def test_the_check_stays_in_the_active_version() -> None:
     """GWTL #55675: v17 switched on after L12113 (told 0, right 73 = 73); v18 (A3263, GWTL #56127)
-    keeps the told check."""
+    and v19 (A3275, GWTL #57118) keep the told check."""
     from glassworld_ai.config import load_settings
 
-    assert load_settings(REPO / "ai-service/config.toml").conversation_prompt_version == 18
+    assert load_settings(REPO / "ai-service/config.toml").conversation_prompt_version == 19

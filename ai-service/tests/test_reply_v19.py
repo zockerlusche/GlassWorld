@@ -90,8 +90,10 @@ def test_v19_does_not_start_without_its_prompt_for_refusals(tmp_path: Path) -> N
         )
 
 
-def test_v18_stays_active_until_measured() -> None:
-    assert load_settings().conversation_prompt_version == 18
+def test_v19_is_active() -> None:
+    """GWTL #57118: switched on after L12614 (D4860): 200 answers to delicate requests, 99 % valid
+    (v18 65 %), no refusal lost, none turned round, 0 of 67 said again broken."""
+    assert load_settings().conversation_prompt_version == 19
 
 
 def test_only_a_youth_protection_word_of_the_voice_counts_as_repeated() -> None:
