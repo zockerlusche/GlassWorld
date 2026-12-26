@@ -245,6 +245,57 @@ public sealed class SleepTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // somebody sleeps close beside it
+    public void ATiredBabyOnAWetCellWhoseNearestDryGroundIsATreeFallsAsleep(bool somebodyLiesThere)
+    {
+        // A3293 (L12622, world 11): the nearest dry cell held a tree. The baby got as far as the trunk, still on its wet cell, was
+        // sent to the same tree again and lay awake for 32 hours.
+        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 23, new MockDecisionPort(), "de", "start_island");
+        TestData.AcquaintStartPairs(host.Inhabitants.All);
+        var map = host.Map!;
+        var within = Content.InhabitantModel.Togetherness!.DryGroundWithinM!.Value;
+        var (wet, dry) = (
+            from z in Enumerable.Range(0, map.Map.DepthCells)
+            from x in Enumerable.Range(0, map.Map.WidthCells)
+            let cell = map.Map.Cell(x, z)
+            where cell.Water == Map.WaterKind.Fresh && cell.WalkCost != Map.MapCell.Blocked
+            let centre = map.CentreOf(x, z)
+            let near = map.DryGroundNear(centre, within)
+            where near is not null && near != centre && map.Clear(centre) && Apart(near.Value, centre) < 1.01
+            select (centre, near.Value)).First();
+        host.Objects.Spawn("deciduous_tree", dry);
+        var baby = host.Inhabitants.All.First();
+        (baby.Position, baby.BornTick, baby.LifeStage) = (wet, host.World.Tick, "baby");
+        foreach (var need in baby.Needs.Keys.ToList())
+        {
+            baby.Needs[need] = 1.0;
+        }
+
+        baby.Needs["sleep"] = 0.3;
+        baby.Activity = new Activity(SleepAction, null, wet, null);
+        baby.Planned = null;
+        if (somebodyLiesThere)
+        {
+            var other = host.Inhabitants.All.Skip(1).First();
+            other.Position = new Position(wet.X - (0.9 * (dry.X - wet.X)), wet.Z - (0.9 * (dry.Z - wet.Z)));
+            other.Activity = new Activity(SleepAction, null, other.Position, 10_000);
+        }
+
+        for (var tick = 0; tick < 40 && !host.Inhabitants.IsAsleep(baby); tick++)
+        {
+            host.World.Step();
+        }
+
+        Assert.True(host.Inhabitants.IsAsleep(baby), $"still awake at {baby.Position}, the tree at {dry}");
+        var at = map.CellOf(baby.Position)!.Value;
+        Assert.Equal(Map.WaterKind.None, map.Map.Cell(at.X, at.Z).Water);
+        Assert.True(map.Clear(baby.Position), $"in the tree at {baby.Position}");
+
+        static double Apart(Position a, Position b) => Math.Sqrt(((a.X - b.X) * (a.X - b.X)) + ((a.Z - b.Z) * (a.Z - b.Z)));
+    }
+
     private static (SimulationHost Host, Inhabitant Sleeper) Alone()
     {
         var host = SimulationHost.CreateEmpty(ContentDirectory, 3, new MockDecisionPort(), "de");

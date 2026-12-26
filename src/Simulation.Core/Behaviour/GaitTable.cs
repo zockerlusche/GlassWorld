@@ -65,6 +65,26 @@ public sealed class GaitTable
                 problems.Add("spacing: min_separation_m above conversation_min_m");
             }
 
+            if (spacing.SqueezeAfterMinutes is > 0 and var wait && wait >= (spacing.StallMinutes ?? 0))
+            {
+                problems.Add("spacing: squeeze_after_minutes not below stall_minutes");
+            }
+
+            if (spacing.SqueezeAnywayAfterMinutes is > 0 and var late && (late >= (spacing.StallMinutes ?? 0) || late < (spacing.SqueezeAfterMinutes ?? 0)))
+            {
+                problems.Add("spacing: squeeze_anyway_after_minutes not between squeeze_after_minutes and stall_minutes");
+            }
+
+            if (spacing.SqueezeSeparationM > spacing.MinSeparationM)
+            {
+                problems.Add("spacing: squeeze_separation_m above min_separation_m");
+            }
+
+            if (spacing.StepAsideAction is { } aside && !actions.Contains(aside))
+            {
+                problems.Add($"spacing: unknown action '{aside}'");
+            }
+
             problems.AddRange(spacing.ListenerTurnsDuring.Where(a => !actions.Contains(a)).Select(a => $"spacing: unknown action '{a}'"));
         }
 

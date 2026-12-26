@@ -58,6 +58,41 @@ namespace GlassWorld.Contracts
         public double? StallGainM { get; set; } = default!;
 
         /// <summary>
+        /// A3293: one standing awake in the way where a walker has no room to pass steps beside its line, if its life phase allows this action (one too small to walk stays); absent = nobody steps aside.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("step_aside_action")]
+        public string? StepAsideAction { get; set; } = default!;
+
+        /// <summary>
+        /// A3293: a walk that has got no closer for this many game minutes (counted as for stall_minutes, below it) squeezes past those standing or lying in its way where there is no room beside them; 0 or absent = never. Walkers are never squeezed past.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("squeeze_after_minutes")]
+        public int? SqueezeAfterMinutes { get; set; } = default!;
+
+        /// <summary>
+        /// A3293: the same, later, also where there is room beside them but stepping aside did not get the walker past (between squeeze_after_minutes and stall_minutes, when the walk is given up); 0 or absent = never.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("squeeze_anyway_after_minutes")]
+        public int? SqueezeAnywayAfterMinutes { get; set; } = default!;
+
+        /// <summary>
+        /// A3293: how near the squeezing walker may come to them (instead of min_separation_m, at most that; 0 = no distance kept, needed on a way one cell wide).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("squeeze_separation_m")]
+        public double? SqueezeSeparationM { get; set; } = default!;
+
+        /// <summary>
+        /// A3293: the part of its step the walker makes on the tick it starts to squeeze past somebody (absent = 1).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("squeeze_pace")]
+        public double? SqueezePace { get; set; } = default!;
+
+        /// <summary>
         /// No inhabitant ends a move closer than this to another: a walker that would is put on the nearest free spot beside the other (deterministic, no random draw). At most conversation_min_m, checked at load.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("min_separation_m")]

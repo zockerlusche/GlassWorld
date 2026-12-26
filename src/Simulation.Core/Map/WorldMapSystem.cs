@@ -1350,9 +1350,11 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
                     continue;
                 }
 
+                // A3293: not where a tree or a rock stands - one sent there gets no further than in front of it, still on its wet
+                // cell, and was sent there again: a baby lay awake for 32 hours (L12622, world 11).
                 var centre = CentreOf(x, z);
                 var distance = Math.Sqrt(((centre.X - at.X) * (centre.X - at.X)) + ((centre.Z - at.Z) * (centre.Z - at.Z)));
-                if (distance <= withinM && distance < bestDistance)
+                if (distance <= withinM && distance < bestDistance && Clear(centre))
                 {
                     best = centre;
                     bestDistance = distance;

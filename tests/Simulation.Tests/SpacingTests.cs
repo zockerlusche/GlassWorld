@@ -1,10 +1,12 @@
 using GlassWorld.Contracts;
 using GlassWorld.Contracts.Validation;
 using GlassWorld.Simulation.Content;
+using GlassWorld.Simulation.Data;
 using GlassWorld.Simulation.Decisions;
 using GlassWorld.Simulation.Inhabitants;
 using GlassWorld.Simulation.Map;
 using GlassWorld.Simulation.Objects;
+using GlassWorld.Simulation.State;
 
 namespace GlassWorld.Simulation.Tests;
 
@@ -315,7 +317,7 @@ public sealed class SpacingTests
         var apart = Content.Gaits.Data.Spacing!.MinSeparationM;
 
         walker.Activity = new Activity("idle", null, destination, null);
-        for (var t = 0; t < 80 && walker.Activity is { RemainingTicks: null }; t++)
+        for (var t = 0; t < (passes ? 80 : Space.SqueezeAnywayAfterMinutes) && walker.Activity is { RemainingTicks: null }; t++)
         {
             world.Step();
             Assert.True(pond.Connected(walker.Position, walker.Position), $"tick {world.Tick}: in the water at {walker.Position}");
@@ -324,13 +326,40 @@ public sealed class SpacingTests
 
         // With the water on its left it passes on the right and arrives. With the water on its right - the
         // side inhabitants give way to (B2569, W1695) - there is no room for that step and none on the other
-        // side past the one standing there: today it waits beside them, on dry ground, until they leave. That
-        // waiting is older than this change and not settled by it, so only the passing is expected here.
+        // side past the one standing there: it waits beside them, on dry ground, for the data's minutes
+        // (then: WhoCannotGetPastBesideWaterSqueezesPastInTheEnd).
         if (passes)
         {
             Assert.NotNull(walker.Activity?.RemainingTicks);
             Assert.True(Distance(walker.Position, destination) < 1e-6, "it passed on the free side and arrived");
         }
+    }
+
+    [Theory]
+    [InlineData(3, 3)]
+    [InlineData(2, 3)]
+    public void WhoCannotGetPastBesideWaterSqueezesPastInTheEnd(int waterX, int waterZ)
+    {
+        // GWTL #57120: stepping aside is possible there and leads nowhere, and the one lying there never leaves.
+        var pond = new Pond(7, 5, (waterX, waterZ));
+        var destination = new Position(6.5, 2.5);
+        var (world, inhabitants, _) = NewWorldWithObjects(new Position(0.5, 2.5), new Position(3.5, 2.5), pond);
+        var (walker, sleeper) = (inhabitants.Get("inh-000001"), inhabitants.Get("inh-000002"));
+        sleeper.Activity = new Activity(Content.InhabitantModel.Togetherness!.SleepAction, null, sleeper.Position, 10_000);
+        var events = new List<WorldEvent>();
+        inhabitants.Reported += events.Add;
+
+        walker.Activity = new Activity("idle", null, destination, null);
+        for (var t = 0; t < 80 && walker.Activity is { RemainingTicks: null }; t++)
+        {
+            world.Step();
+            Assert.True(pond.Connected(walker.Position, walker.Position), $"tick {world.Tick}: in the water at {walker.Position}");
+        }
+
+        Assert.DoesNotContain(events, e => e.Detail == InhabitantsSystem.Blocked);
+        Assert.NotNull(walker.Activity?.RemainingTicks);
+        Assert.True(Distance(walker.Position, destination) < 1e-6, $"it got past and arrived: {walker.Position}");
+        Assert.Equal(new Position(3.5, 2.5), sleeper.Position);
     }
 
     [Fact]
@@ -351,6 +380,146 @@ public sealed class SpacingTests
         }
 
         Assert.Equal(Run(), Run());
+    }
+
+    [Theory]
+    [InlineData(9.5, 0.5, 38.5)] // out of the narrow way, past the child
+    [InlineData(20.5, 0.5, 11.0)] // and in, to a place behind it
+    public void WhoIsShutInByASleepingChildSqueezesPastAfterTheDataMinutes(double walkerX, double z, double goalX)
+    {
+        // A3293 (world 41): a way one cell wide, a child asleep in it - the one behind it got to neither water nor food for days.
+        var (world, inhabitants, _) = NewWorldWithObjects(new Position(walkerX, z), new Position(goalX > walkerX ? walkerX + 0.8 : walkerX - 0.8, z), new Corridor());
+        var (walker, child) = (inhabitants.Get("inh-000001"), inhabitants.Get("inh-000002"));
+        child.Activity = new Activity(Content.InhabitantModel.Togetherness!.SleepAction, null, child.Position, 10_000);
+        var (events, lies) = (new List<WorldEvent>(), child.Position);
+        inhabitants.Reported += events.Add;
+        walker.Activity = new Activity("wander", null, new Position(goalX, z), null);
+
+        // Before the wait it keeps its distance as ever.
+        for (var tick = 0; tick < Space.SqueezeAfterMinutes; tick++)
+        {
+            world.Step();
+            Assert.True(Distance(walker.Position, child.Position) >= Space.MinSeparationM - 1e-6, $"tick {tick}: {walker.Position}");
+        }
+
+        RunUntil(world, () => walker.Activity?.RemainingTicks is not null);
+        Assert.Equal(goalX, walker.Position.X, 1);
+        Assert.Equal(lies, child.Position); // nobody pushes a sleeper
+        Assert.DoesNotContain(events, e => e.Detail == InhabitantsSystem.Blocked);
+    }
+
+    [Fact]
+    public void WhoSqueezesToAPlaceInsideSomebodyMakesRoomAgainThere()
+    {
+        // L12622: 56 times in 25 worlds two slept in each other for up to ten hours - the last step of a squeeze ended there.
+        var (world, inhabitants, _) = NewWorldWithObjects(new Position(9.5, 0.5), new Position(10.3, 0.5), new Corridor());
+        var (walker, sleeper) = (inhabitants.Get("inh-000001"), inhabitants.Get("inh-000002"));
+        sleeper.Activity = new Activity(Content.InhabitantModel.Togetherness!.SleepAction, null, sleeper.Position, 10_000);
+        walker.Activity = new Activity("wander", null, new Position(10.6, 0.5), null); // 0.3 m from the sleeper: its last step ends in it
+
+        RunUntil(world, () => walker.Activity?.RemainingTicks is not null);
+
+        Assert.True(Distance(walker.Position, sleeper.Position) >= Space.MinSeparationM - 1e-6, $"{walker.Position} / {sleeper.Position}");
+        Assert.Equal(new Position(10.3, 0.5), sleeper.Position);
+    }
+
+    [Fact]
+    public void WhoFindsNoRoomToSleepInANookGoesToTheNextFreeSpotAndStaysThere()
+    {
+        // GWTL #57175: it squeezed into a nook too small for two, a child asleep before it - no shuffling to and fro, no lying in
+        // each other.
+        var nook = new Nook();
+        var (world, inhabitants, _) = NewWorldWithObjects(new Position(0.5, 0.5), new Position(1.1, 0.5), nook);
+        var (walker, child) = (inhabitants.Get("inh-000001"), inhabitants.Get("inh-000002"));
+        child.Activity = new Activity(Content.InhabitantModel.Togetherness!.SleepAction, null, child.Position, 10_000);
+        walker.Needs["sleep"] = 0.1;
+        var starts = 0;
+        inhabitants.Reported += e => starts += e.Kind == InhabitantsSystem.ActionStarted && e.InhabitantId == walker.Id ? 1 : 0;
+        walker.Activity = new Activity(Content.InhabitantModel.Togetherness!.SleepAction, null, walker.Position, null);
+
+        RunUntil(world, () => inhabitants.IsAsleep(walker), 60);
+
+        var lies = walker.Position;
+        Assert.True(Distance(lies, child.Position) >= Space.MinSeparationM - 1e-6, $"{lies} / {child.Position}");
+        Assert.True(nook.Connected(lies, lies), $"in the rock at {lies}");
+        for (var tick = 0; tick < 60; tick++)
+        {
+            world.Step();
+            Assert.Equal(lies, walker.Position);
+        }
+
+        Assert.Equal(1, starts);
+        Assert.Equal(new Position(1.1, 0.5), child.Position);
+    }
+
+    [Fact]
+    public void ASaveInTheMiddleOfSqueezingPastGoesOnAlike()
+    {
+        // GWTL #57085: what the squeezing needs is the walk itself (since when it is stuck) - saved and hashed with it.
+        var host = SimulationHost.Assemble(Content, Settings, new World(5, Content.Calendar), new SilentPort(), "de");
+        host.Inhabitants.SpawnStartInhabitants(host.World, [new(0, 0), new(0, 40), new(0, 80), new(0, 120)]);
+        host.World.Run(20);
+        var (walker, sleeper) = (host.Inhabitants.Get("inh-000001"), host.Inhabitants.Get("inh-000002"));
+        foreach (var (inhabitant, i) in host.Inhabitants.All.Select((inhabitant, i) => (inhabitant, i)))
+        {
+            inhabitant.Position = new Position(0, 40 * i);
+            Stand(inhabitant);
+            foreach (var need in inhabitant.Needs.Keys.ToList())
+            {
+                inhabitant.Needs[need] = 1.0; // nobody has a reason to change its mind
+            }
+        }
+
+        sleeper.Position = new Position(walker.Position.X + Space.MinSeparationM, walker.Position.Z);
+        sleeper.Activity = new Activity(Content.InhabitantModel.Togetherness!.SleepAction, null, sleeper.Position, 10_000);
+        walker.Activity = new Activity("wander", null, new Position(walker.Position.X + 20, walker.Position.Z), null) with { StallSinceTick = host.World.Tick - Space.SqueezeAfterMinutes!.Value, StallFromM = 20 };
+
+        // One on each side: no room to step aside.
+        var (left, right) = (host.Inhabitants.Get("inh-000003"), host.Inhabitants.Get("inh-000004"));
+        (left.Position, right.Position) = (new Position(walker.Position.X, walker.Position.Z - 1), new Position(walker.Position.X, walker.Position.Z + 1));
+        (left.Activity, right.Activity) = (sleeper.Activity with { Destination = left.Position }, sleeper.Activity with { Destination = right.Position });
+        host.World.Step();
+        Assert.True(Distance(walker.Position, sleeper.Position) < Space.MinSeparationM - 0.01, $"in the middle: {walker.Position} / {sleeper.Position}");
+        Assert.NotNull(walker.Activity?.StallSinceTick);
+
+        var path = Path.Combine(Path.GetTempPath(), "gw-squeeze-" + Guid.NewGuid().ToString("N") + ".sqlite");
+        try
+        {
+            SaveGameStore.Save(path, StateCodec.Capture(host));
+            var loaded = StateCodec.Restore(new SimulationHostFactory(Content, Settings, new SilentPort(), "de"), SaveGameStore.Load(path));
+            Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+            for (var tick = 0; tick < 15; tick++)
+            {
+                host.World.Step();
+                loaded.World.Step();
+                Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+            }
+
+            Assert.True(walker.Position.X > sleeper.Position.X + Space.MinSeparationM, $"past: {walker.Position}");
+            Assert.Equal(walker.Position, loaded.Inhabitants.Get(walker.Id).Position);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhoStandsAwakeInANarrowPlaceStepsAsideIfItsPhaseLetsItWalk(bool walks)
+    {
+        // The end of the narrow way: the walker has no room to pass, the one before it has room on the wide ground.
+        var (world, inhabitants, _) = NewWorldWithObjects(new Position(36.9, 0.5), new Position(37.7, 0.5), new Corridor());
+        var (walker, stander) = (inhabitants.Get("inh-000001"), inhabitants.Get("inh-000002"));
+        inhabitants.PhaseAllows = (who, action) => walks || who.Id != stander.Id || action != Space.StepAsideAction;
+        Stand(stander);
+        var stood = stander.Position;
+        walker.Activity = new Activity("wander", null, new Position(39.5, 0.5), null);
+
+        RunUntil(world, () => walker.Activity?.RemainingTicks is not null);
+        Assert.Equal(walks, stander.Position != stood);
+        Assert.Equal(39.5, walker.Position.X, 1);
     }
 
     [Fact]
@@ -506,6 +675,23 @@ public sealed class SpacingTests
 
         private bool Walkable((int X, int Z) cell) =>
             cell.X >= 0 && cell.X < width && cell.Z >= 0 && cell.Z < depth && cell != blocked;
+    }
+
+    /// <summary>Open ground (x from 1, z -5..6) with a nook in the rock at its edge: x 0.4..1, z 0.2..0.8, nowhere 0.8 m from its mouth.</summary>
+    private sealed class Nook : IRouteFinder
+    {
+        public Route Find(Position start, Position destination) =>
+            Connected(start, destination) ? new Route(PathStatus.Found, [destination]) : new Route(PathStatus.Unreachable, []);
+
+        public double SpeedFactor(Position at) => 1.0;
+
+        public bool Connected(Position a, Position b) => On(a) == On(b) && On(a) != 0;
+
+        private static int On(Position p) =>
+            p.X > 500 || p.Z > 500 ? 2
+                : p.X is >= 1 and <= 40 && p.Z is >= -5 and <= 6 ? 1
+                : p.X is >= 0.4 and < 1 && p.Z is >= 0.2 and <= 0.8 ? 1
+                : 0;
     }
 
     /// <summary>

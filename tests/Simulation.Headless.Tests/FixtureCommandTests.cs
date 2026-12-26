@@ -33,7 +33,9 @@ public sealed class FixtureCommandTests : IDisposable
     // changed world, ready two hours later (CI of #919, head 2e0a777a).
     // A3277: a free moment also offers to put down what one has with it - the inhabitants choose otherwise: a new hash and a
     // changed world (L12666, head df60bde6).
-    private const string Golden = "535ee283d4ff11b3fe6140865ed450a3d91fb46fc4608982a9f8e482addb4e97";
+    // A3293: nobody is shut in behind somebody in a narrow place, and nobody is sent to sleep where a tree stands - walks differ: a
+    // new hash and a changed world (CI of #923 on main with A3277, head df3b3740).
+    private const string Golden = "0bb21485fa01dea69d1b909b55d511d2dd6556eb37457c0a70c08e95bfe82870";
 
     private static readonly string Content = ContentFolder.Find();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "gw-fixture-" + Guid.NewGuid().ToString("N"));

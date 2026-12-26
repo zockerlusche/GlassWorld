@@ -1260,7 +1260,10 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             {
                 probe?.Enter(PartSpacing);
                 var walked = inhabitant.Position;
-                KeepClearOnTheWay(inhabitant, before);
+                var squeezes = StuckFor(world, planned, Space?.SqueezeAfterMinutes);
+
+                // A3293: while it squeezes past somebody, keeping apart does not put it back.
+                var passing = KeepClearOnTheWay(inhabitant, before, squeezes, StuckFor(world, planned, Space?.SqueezeAnywayAfterMinutes)) || (squeezes && Touches(inhabitant, before, Space!.MinSeparationM));
                 if (!InReachOfStartedTarget(inhabitant))
                 {
                     // W1936: arrived and begun - the way is not shortened short of the thing.
@@ -1273,7 +1276,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                     inhabitant.Activity = activity with { Route = planned.Route };
                 }
 
-                Separate(inhabitant);
+                // Arrived, it makes room again: nobody lies down or works in somebody else.
+                if (!passing || !Walking(inhabitant))
+                {
+                    Separate(inhabitant);
+                }
+
                 probe?.Leave(PartSpacing);
             }
 
@@ -1310,16 +1318,28 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// walking inhabitant with the lower id that blocks it: it steps back its move, so the other walks on
     /// and both can pass where the way is wider; otherwise it waits. Pairs already closer at the start of
     /// the tick are left to the separation. Deterministic: fixed bisection, id order, no random draw.
+    /// <para>
+    /// A3293: whoever stands awake where there is no room to pass steps aside (<see cref="MakeWay"/>); a walk stuck for the
+    /// data's squeeze_after_minutes squeezes past those who do not (asleep, too small, no room) at a slower step - a child
+    /// asleep before a niche kept the one inside from food and water for days.
+    /// </para>
     /// </summary>
-    private void KeepClearOnTheWay(Inhabitant mover, Position from)
+    /// <returns>Whether it squeezed past somebody.</returns>
+    private bool KeepClearOnTheWay(Inhabitant mover, Position from, bool squeezes, bool anyway)
     {
         if (Space is not { } space || space.MinSeparationM <= 0 || PathClear(mover, from, mover.Position))
         {
-            return;
+            return false;
         }
 
         var to = mover.Position;
         var (dx, dz) = (to.X - from.X, to.Z - from.Z);
+        if (anyway && SqueezePast(mover, from, to))
+        {
+            // Stepping aside has not got it past for long enough.
+            return true;
+        }
+
         var (low, high) = (0.0, 1.0);
         for (var i = 0; i < 16; i++)
         {
@@ -1335,7 +1355,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         if ((low * length >= space.YieldOffsetM / 2 && part != from) || length < 1e-9)
         {
             mover.Position = part;
-            return;
+            return false;
         }
 
         // Blocked straight ahead: a step aside, right first (as when meeting head-on), lets it pass next tick.
@@ -1345,8 +1365,14 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             if (Walkable(from, aside) && PathClear(mover, from, aside))
             {
                 mover.Position = aside;
-                return;
+                return false;
             }
+        }
+
+        // No room aside, and stuck for long enough: past the one standing or lying there, at a slower step.
+        if (squeezes && SqueezePast(mover, from, to))
+        {
+            return true;
         }
 
         // No room aside: give way to a walker with the lower id in the way (never to one standing still,
@@ -1357,10 +1383,118 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         {
             mover.Position = back;
             _gaveWay.Add(mover.Id);
-            return;
+            return false;
         }
 
         mover.Position = part;
+        MakeWay(mover, from, to);
+        return false;
+    }
+
+    /// <summary>
+    /// A3293: where one lies down that stands closer to somebody resting than the minimum separation - the nearest free spot on dry
+    /// ground within the data's dry_ground_within_m. Null when it has room where it is, and when there is none anywhere near (then
+    /// it lies down where it is: no search tick after tick).
+    /// </summary>
+    private Position? RoomToLie(Inhabitant inhabitant)
+    {
+        if (Space is not { MinSeparationM: > 0 and var apart } || _model.Togetherness?.DryGroundWithinM is not { } within || !Touches(inhabitant, inhabitant.Position, apart))
+        {
+            return null;
+        }
+
+        var from = inhabitant.Position;
+        bool Free(Position spot) =>
+            Walkable(from, spot) && Routes?.Clear(spot) != false && !_ordered.Any(o => !ReferenceEquals(o, inhabitant) && Distance(o.Position, spot) < apart)
+            && (DryGroundNear?.Invoke(spot, within) is not { } dry || dry == spot);
+        var c = Math.Sqrt(0.5);
+        (double X, double Z)[] directions = [(1, 0), (c, c), (0, 1), (-c, c), (-1, 0), (-c, -c), (0, -1), (c, -c)];
+        for (var radius = apart / 2; radius <= within; radius += apart / 2)
+        {
+            foreach (var (x, z) in directions)
+            {
+                var spot = new Position(from.X + (radius * x), from.Z + (radius * z));
+                if (Free(spot))
+                {
+                    return spot;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>A3293: whether a walk has been stuck for these minutes of the data (the count of A1751); never for 0 or none.</summary>
+    private bool StuckFor(World world, Activity? walk, int? minutes) =>
+        minutes is > 0 and var wait && walk is { RemainingTicks: null, StallSinceTick: { } since } && world.Tick - since >= (long)wait * _ticksPerHour / 60;
+
+    /// <summary>A3293: the step past those who stand or lie there, slower than usual; false when a walker is in the way.</summary>
+    private bool SqueezePast(Inhabitant mover, Position from, Position to)
+    {
+        if (!PathClear(mover, from, to, squeezes: true))
+        {
+            return false;
+        }
+
+        var pace = Space!.SqueezePace ?? 1.0;
+        var slower = new Position(from.X + ((to.X - from.X) * pace), from.Z + ((to.Z - from.Z) * pace));
+        mover.Position = Walkable(from, slower) ? slower : to;
+        return true;
+    }
+
+    /// <summary>
+    /// A3293: the ones standing awake in the way of a walker that has no room to pass step to the nearest free spot beside its
+    /// line (right of it first), so it passes from the next tick on. Whoever sleeps, is too small to walk (its life phase does
+    /// not allow the data's step_aside_action) or would leave the reach of the thing it is busy with stays. No random draw.
+    /// </summary>
+    private void MakeWay(Inhabitant walker, Position from, Position to)
+    {
+        if (Space is not { StepAsideAction: { } step } space)
+        {
+            return;
+        }
+
+        var (dx, dz) = (to.X - from.X, to.Z - from.Z);
+        var length = Math.Sqrt((dx * dx) + (dz * dz));
+        var (ux, uz) = (dx / length, dz / length);
+        var c = Math.Sqrt(0.5);
+        (double X, double Z)[] directions =
+        [
+            (-uz, ux), (uz, -ux),
+            ((ux - uz) * c, (uz + ux) * c), ((ux + uz) * c, (uz - ux) * c),
+            ((-ux - uz) * c, (-uz + ux) * c), ((-ux + uz) * c, (-uz - ux) * c),
+        ];
+        foreach (var other in _ordered)
+        {
+            if (ReferenceEquals(other, walker) || Walking(other) || Clear(walker, other, from, to) || IsAsleep(other)
+                || PhaseAllows?.Invoke(other, step) == false || Aboard?.Invoke(other.Id) == true)
+            {
+                continue;
+            }
+
+            var at = other.Position;
+            foreach (var (x, z) in directions)
+            {
+                var spot = new Position(at.X + (x * space.MinSeparationM), at.Z + (z * space.MinSeparationM));
+                if (!Walkable(at, spot) || ToSegment(spot, from, to) < space.MinSeparationM - 1e-9 || !PathClear(other, at, spot)
+                    || (StartedTargetOf(other) is { } held && Distance(spot, held.Position) > held.Reach + 1e-9))
+                {
+                    continue;
+                }
+
+                other.Position = spot;
+                break;
+            }
+        }
+    }
+
+    /// <summary>The distance of a point from the straight way between two others.</summary>
+    private static double ToSegment(Position point, Position a, Position b)
+    {
+        var (dx, dz) = (b.X - a.X, b.Z - a.Z);
+        var square = (dx * dx) + (dz * dz);
+        var t = square < 1e-12 ? 0 : Math.Clamp((((point.X - a.X) * dx) + ((point.Z - a.Z) * dz)) / square, 0, 1);
+        return Distance(point, new Position(a.X + (dx * t), a.Z + (dz * t)));
     }
 
     /// <summary>Detail of <see cref="ActionCancelled"/>: the walk came no closer for the data's minutes (A1751).</summary>
@@ -1410,13 +1544,16 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             return;
         }
 
-        if (now < (walk.StallFromM ?? now) - gain)
+        // A3293: one squeezing past somebody keeps on until it is clear of them - else keeping apart would put it back.
+        var passing = StuckFor(world, walk, space.SqueezeAfterMinutes) && Touches(inhabitant, inhabitant.Position, space.MinSeparationM);
+        if (now < (walk.StallFromM ?? now) - gain && !passing)
         {
             inhabitant.Activity = walk with { StallSinceTick = null, StallFromM = null };
             return;
         }
 
-        if (world.Tick - since >= limit)
+        // Nobody gives up in the middle of passing (on slow ground it takes longer), but not without end.
+        if (world.Tick - since >= (passing ? 2 * limit : limit))
         {
             Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, walk.Action, walk.TargetId) { Detail = Blocked });
             inhabitant.Activity = null;
@@ -1443,6 +1580,10 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         return total + Distance(route[^1], destination);
     }
 
+    /// <summary>Whether somebody who does not walk is closer to a spot of the inhabitant than the limit.</summary>
+    private bool Touches(Inhabitant inhabitant, Position at, double limit) =>
+        _ordered.Any(o => !ReferenceEquals(o, inhabitant) && !Walking(o) && Distance(o.Position, at) < limit - 1e-9);
+
     /// <summary>Whether the inhabitant is on its way somewhere (an action without a running duration and a destination elsewhere).</summary>
     private static bool Walking(Inhabitant inhabitant) =>
         inhabitant.Activity is { RemainingTicks: null } activity && Distance(inhabitant.Position, activity.Destination) > 1e-9;
@@ -1452,11 +1593,11 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// over this tick stays at least the minimum separation from every other inhabitant moving straight from
     /// where it began the tick to where it is now (pairs closer already at the start do not count).
     /// </summary>
-    private bool PathClear(Inhabitant mover, Position from, Position to)
+    private bool PathClear(Inhabitant mover, Position from, Position to, bool squeezes = false)
     {
         foreach (var other in _ordered)
         {
-            if (!ReferenceEquals(other, mover) && !Clear(mover, other, from, to))
+            if (!ReferenceEquals(other, mover) && !Clear(mover, other, from, to, squeezes))
             {
                 return false;
             }
@@ -1466,9 +1607,15 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     }
 
     /// <summary>Whether the straight move of <paramref name="mover"/> stays clear of <paramref name="other"/> (see <see cref="PathClear"/>).</summary>
-    private bool Clear(Inhabitant mover, Inhabitant other, Position from, Position to)
+    private bool Clear(Inhabitant mover, Inhabitant other, Position from, Position to, bool squeezes = false)
     {
-        var limit = Space!.MinSeparationM - 1e-9;
+        // A3293: a squeezing walker comes nearer to those who stand; to walkers it keeps its distance.
+        var limit = (squeezes && !Walking(other) ? Space!.SqueezeSeparationM ?? Space.MinSeparationM : Space!.MinSeparationM) - 1e-9;
+        if (limit <= 0)
+        {
+            return true;
+        }
+
         var start = other.StartOfTick;
 
         // Relative position p + t·v for t in [0, 1]; its closest approach to zero.
@@ -2201,6 +2348,15 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 && dry != inhabitant.Position)
             {
                 inhabitant.Activity = activity with { Destination = dry, Route = null };
+                return;
+            }
+
+            // A3293 (GWTL #57175): nobody lies down in somebody else either - one who squeezed to a place without room for two (a
+            // niche somebody lies before) goes on to the nearest free spot and sleeps there.
+            if (target is null && listener is null && string.Equals(activity.Action, _model.Togetherness?.SleepAction, StringComparison.Ordinal)
+                && RoomToLie(inhabitant) is { } room)
+            {
+                inhabitant.Activity = activity with { Destination = room, Route = null };
                 return;
             }
 
