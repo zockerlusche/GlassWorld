@@ -1348,6 +1348,43 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         return false;
     }
 
+    /// <summary>
+    /// A3293: where one lies down that stands closer to somebody resting than the minimum separation - the place it is already
+    /// heading for if that one is free, else the nearest free one on dry ground within the data's dry_ground_within_m. Null when it
+    /// has room where it is, and when there is none anywhere near (then it lies down where it is: no search tick after tick).
+    /// </summary>
+    private Position? RoomToLie(Inhabitant inhabitant, Position heading)
+    {
+        if (Space is not { MinSeparationM: > 0 and var apart } || _model.Togetherness?.DryGroundWithinM is not { } within || !Touches(inhabitant, inhabitant.Position, apart))
+        {
+            return null;
+        }
+
+        var from = inhabitant.Position;
+        bool Free(Position spot) =>
+            spot != from && Walkable(from, spot) && !_ordered.Any(o => !ReferenceEquals(o, inhabitant) && Distance(o.Position, spot) < apart)
+            && (DryGroundNear?.Invoke(spot, within) is not { } dry || dry == spot);
+        if (Free(heading))
+        {
+            return heading;
+        }
+
+        for (var radius = apart / 2; radius <= within; radius += apart / 2)
+        {
+            for (var step = 0; step < 16; step++)
+            {
+                var angle = step * Math.PI / 8;
+                var spot = new Position(from.X + (radius * Math.Cos(angle)), from.Z + (radius * Math.Sin(angle)));
+                if (Free(spot))
+                {
+                    return spot;
+                }
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>A3293: whether a walk has been stuck for these minutes of the data (the count of A1751); never for 0 or none.</summary>
     private bool StuckFor(World world, Activity? walk, int? minutes) =>
         minutes is > 0 and var wait && walk is { RemainingTicks: null, StallSinceTick: { } since } && world.Tick - since >= (long)wait * _ticksPerHour / 60;
@@ -2280,6 +2317,20 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 }
 
                 inhabitant.Activity = activity with { Destination = dry, Route = null };
+                return;
+            }
+
+            // A3293 (GWTL #57175): nobody lies down in somebody else either - one who squeezed to a place without room for two (a
+            // niche somebody lies before) goes on to the nearest free spot and sleeps there.
+            if (target is null && listener is null && string.Equals(activity.Action, _model.Togetherness?.SleepAction, StringComparison.Ordinal)
+                && RoomToLie(inhabitant, activity.Destination) is { } room)
+            {
+                if (room != activity.Destination)
+                {
+                    inhabitant.Activity = activity with { Destination = room, Route = null };
+                }
+
+                MoveTowards(world, inhabitant, room, 0);
                 return;
             }
 

@@ -424,6 +424,34 @@ public sealed class SpacingTests
     }
 
     [Fact]
+    public void WhoFindsNoRoomToSleepInANookGoesToTheNextFreeSpotAndStaysThere()
+    {
+        // GWTL #57175: a nook too small for two, a child asleep before it - no shuffling to and fro, no lying in each other.
+        var nook = new Nook();
+        var (world, inhabitants, _) = NewWorldWithObjects(new Position(3.5, 0.5), new Position(1.1, 0.5), nook);
+        var (walker, child) = (inhabitants.Get("inh-000001"), inhabitants.Get("inh-000002"));
+        child.Activity = new Activity(Content.InhabitantModel.Togetherness!.SleepAction, null, child.Position, 10_000);
+        walker.Needs["sleep"] = 0.1;
+        var starts = 0;
+        inhabitants.Reported += e => starts += e.Kind == InhabitantsSystem.ActionStarted && e.InhabitantId == walker.Id ? 1 : 0;
+        walker.Activity = new Activity(Content.InhabitantModel.Togetherness!.SleepAction, null, new Position(0.5, 0.5), null);
+
+        RunUntil(world, () => inhabitants.IsAsleep(walker), 60);
+
+        var lies = walker.Position;
+        Assert.True(Distance(lies, child.Position) >= Space.MinSeparationM - 1e-6, $"{lies} / {child.Position}");
+        Assert.True(nook.Connected(lies, lies), $"in the rock at {lies}");
+        for (var tick = 0; tick < 60; tick++)
+        {
+            world.Step();
+            Assert.Equal(lies, walker.Position);
+        }
+
+        Assert.Equal(1, starts);
+        Assert.Equal(new Position(1.1, 0.5), child.Position);
+    }
+
+    [Fact]
     public void ASaveInTheMiddleOfSqueezingPastGoesOnAlike()
     {
         // GWTL #57085: what the squeezing needs is the walk itself (since when it is stuck) - saved and hashed with it.
@@ -646,6 +674,23 @@ public sealed class SpacingTests
 
         private bool Walkable((int X, int Z) cell) =>
             cell.X >= 0 && cell.X < width && cell.Z >= 0 && cell.Z < depth && cell != blocked;
+    }
+
+    /// <summary>Open ground (x from 1, z -5..6) with a nook in the rock at its edge: x 0.4..1, z 0.2..0.8, nowhere 0.8 m from its mouth.</summary>
+    private sealed class Nook : IRouteFinder
+    {
+        public Route Find(Position start, Position destination) =>
+            Connected(start, destination) ? new Route(PathStatus.Found, [destination]) : new Route(PathStatus.Unreachable, []);
+
+        public double SpeedFactor(Position at) => 1.0;
+
+        public bool Connected(Position a, Position b) => On(a) == On(b) && On(a) != 0;
+
+        private static int On(Position p) =>
+            p.X > 500 || p.Z > 500 ? 2
+                : p.X is >= 1 and <= 40 && p.Z is >= -5 and <= 6 ? 1
+                : p.X is >= 0.4 and < 1 && p.Z is >= 0.2 and <= 0.8 ? 1
+                : 0;
     }
 
     /// <summary>
