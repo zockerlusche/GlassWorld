@@ -88,6 +88,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("tried")]
         public bool? Tried { get; set; } = default!;
 
+        /// <summary>
+        /// A3322 (GW2 #58463): true = the building was somebody else's and this inhabitant helped with it by working material in. Absent = it was its own building (also from an older core, which does not say it).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("helped")]
+        public bool? Helped { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]

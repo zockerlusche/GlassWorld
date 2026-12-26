@@ -41,6 +41,7 @@ NOT_READ = {
     "OwnWork.for_need": "the decide version after v38 reads it (A3322, D4921)",
     "OwnWork.for_idea": "the decide version after v38 reads it (A3322, D4921)",
     "OwnWork.tried": "the decide version after v38 reads it (A3322, D4921)",
+    "OwnWork.helped": "the decide version after v38 reads it (A3322, D4921)",
 }
 
 

@@ -68,6 +68,10 @@ class OwnWork(BaseModel):
         None,
         description='Whether it has used the finished thing itself. Watching others or hearing of it is not trying. Absent = not known (a building from before).',
     )
+    helped: bool | None = Field(
+        None,
+        description="A3322 (GW2 #58463): true = the building was somebody else's and this inhabitant helped with it by working material in. Absent = it was its own building (also from an older core, which does not say it).",
+    )
 
 
 class Held(StrEnum):
