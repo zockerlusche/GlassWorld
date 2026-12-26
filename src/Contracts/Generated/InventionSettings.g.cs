@@ -118,6 +118,13 @@ namespace GlassWorld.Contracts
         public int MaxMaterials { get; set; } = default!;
 
         /// <summary>
+        /// A3269: at most this many things the inhabitant made before for the same need go with an invention and a plan job, newest first. Absent or 0 = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("earlier_max")]
+        public int? EarlierMax { get; set; } = default!;
+
+        /// <summary>
         /// Final check point 11 (D827 R31): when true, an invention without a base function is refused (missing_base_function). False while the guard does not map things yet; a base function that is not in the list is always refused.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
