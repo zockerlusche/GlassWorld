@@ -489,7 +489,11 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         }
     }
 
-    /// <summary>A lasting lack without an open wish becomes a wish (data: threshold, duration, cooldown, limit).</summary>
+    /// <summary>
+    /// A lasting lack without an open wish becomes a wish (data: threshold, duration, cooldown, limit). A3238 (GWTL #57548):
+    /// the threshold is a share of the range a need can reach - one the world never lets below a floor (cold, from the data)
+    /// is as lacking at that floor as another at 0. The deepest lack counts, of equally deep ones the one that lasts longest.
+    /// </summary>
     private void Trigger(World world)
     {
         var trigger = _rules.Settings.Trigger;
@@ -502,9 +506,10 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
                 continue;
             }
 
-            (string Need, double Value)? lack = null;
-            foreach (var (need, value) in inhabitant.Needs)
+            (string Need, double Value, long Since)? lack = null;
+            foreach (var (need, level) in inhabitant.Needs)
             {
+                var value = InReach(level, _inhabitants.NeedFloor(need));
                 var key = inhabitant.Id + "|" + need;
                 if (value >= trigger.NeedBelow)
                 {
@@ -513,9 +518,10 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
                 }
 
                 var since = _below.TryAdd(key, world.Tick) ? world.Tick : _below[key];
-                if (world.Tick - since >= (long)trigger.HoursBelow * ticksPerHour && (lack is null || value < lack.Value.Value))
+                if (world.Tick - since >= (long)trigger.HoursBelow * ticksPerHour
+                    && (lack is not { } deepest || value < deepest.Value || (value.Equals(deepest.Value) && since < deepest.Since)))
                 {
-                    lack = (need, value);
+                    lack = (need, value, since);
                 }
             }
 
@@ -557,6 +563,9 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
             _inhabitants.Report(new WorldEvent(Wanted, world.Tick, inhabitant.Id, want, null));
         }
     }
+
+    // Where a need stands between the lowest value it can reach (0) and satisfied (1); without a floor the need's own value.
+    private static double InReach(double value, double floor) => floor is > 0 and < 1 ? Math.Max(0.0, value - floor) / (1 - floor) : value;
 
     /// <summary>
     /// The oldest idea not tried yet whose strength reached the data's value and whose roots the inhabitant still
