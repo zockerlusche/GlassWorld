@@ -24,7 +24,9 @@
       "decor_fern",
       "decor_reed",
       "decor_rush",
-      "decor_bank_flower"
+      "decor_bank_flower",
+      "decor_pebbles",
+      "decor_leaves"
     ],
     "chunk_m": 32.0,
     "near_share": 0.5,

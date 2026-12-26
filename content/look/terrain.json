@@ -30,6 +30,53 @@
       "color": "foliage_dark"
     }
   ],
+  "ground_patches": [
+    {
+      "biome": "meadow",
+      "patches": [
+        { "color": "grass_edge", "cover_permille": 400, "cells": 6, "strength_permille": 500 },
+        { "color": "straw", "cover_permille": 250, "cells": 4, "strength_permille": 350 }
+      ]
+    },
+    {
+      "biome": "field",
+      "patches": [
+        { "color": "straw", "cover_permille": 380, "cells": 5, "strength_permille": 450 },
+        { "color": "grass", "cover_permille": 320, "cells": 6, "strength_permille": 400 }
+      ]
+    },
+    {
+      "biome": "forest",
+      "patches": [
+        { "color": "foliage_dark", "cover_permille": 380, "cells": 5, "strength_permille": 450 },
+        { "color": "ground", "cover_permille": 280, "cells": 3, "strength_permille": 400 }
+      ]
+    },
+    {
+      "biome": "beach_sea",
+      "patches": [
+        { "color": "sand_wet", "cover_permille": 320, "cells": 5, "strength_permille": 400 }
+      ]
+    },
+    {
+      "biome": "freshwater",
+      "patches": [
+        { "color": "grass", "cover_permille": 350, "cells": 5, "strength_permille": 400 }
+      ]
+    },
+    {
+      "biome": "rocks_hills",
+      "patches": [
+        { "color": "grass_edge", "cover_permille": 250, "cells": 3, "strength_permille": 350 }
+      ]
+    },
+    {
+      "biome": "swamp",
+      "patches": [
+        { "color": "grass_edge", "cover_permille": 330, "cells": 4, "strength_permille": 400 }
+      ]
+    }
+  ],
   "cliff_color": "rock_dark",
   "bed_color": "sand_wet",
   "water": {
@@ -127,12 +174,14 @@
         "cell_step": 2,
         "until_m": 400.0,
         "max_error_mm": 200,
-        "max_color_delta_permille": 30
+        "max_color_delta_permille": 30,
+        "ground_patches_permille": 400
       },
       {
         "cell_step": 4,
         "max_error_mm": 400,
-        "max_color_delta_permille": 80
+        "max_color_delta_permille": 80,
+        "ground_patches_permille": 0
       }
     ],
     "sea_floor_margin_mm": 500,

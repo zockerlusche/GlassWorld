@@ -92,6 +92,33 @@ class TerrainRock(BaseModel):
     )
 
 
+class TerrainGroundPatch(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    color: str = Field(
+        ...,
+        description='Palette colour id (content/look/palette.json).',
+        max_length=64,
+        min_length=1,
+    )
+    cover_permille: int = Field(
+        ...,
+        description='Threshold of the patch noise (permille): the higher, the more ground the patches cover; they show clearly on about half this share of the biome, with soft edges beyond.',
+        ge=0,
+        le=1000,
+    )
+    cells: int = Field(
+        ..., description='Size of the patches (noise wavelength in cells).', ge=1, le=64
+    )
+    strength_permille: int = Field(
+        ...,
+        description='How far the ground leans towards the patch colour in the middle of a patch (permille); the edges fade.',
+        ge=0,
+        le=1000,
+    )
+
+
 type Biome = Annotated[str, Field(..., pattern='^[a-z][a-z0-9_]*$')]
 
 
@@ -213,6 +240,12 @@ class TerrainDetailLevel(BaseModel):
         ge=0,
         le=1000,
     )
+    ground_patches_permille: int | None = Field(
+        None,
+        description='Optional (A1544): how strongly this level draws the ground patches (ground_patches), in permille; default 1000. Far levels draw them weaker or not at all, so their blocks can still merge.',
+        ge=0,
+        le=1000,
+    )
 
 
 class TerrainWaveLayer(BaseModel):
@@ -261,6 +294,19 @@ class TerrainWaveLayer(BaseModel):
         gt=0.0,
         le=1.0,
     )
+
+
+class TerrainGroundPatches(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    biome: str = Field(
+        ...,
+        description='Biome id (content/world/biomes.json).',
+        max_length=64,
+        min_length=1,
+    )
+    patches: list[TerrainGroundPatch] = Field(..., max_length=3, min_length=1)
 
 
 class TerrainWater(BaseModel):
@@ -474,6 +520,11 @@ class LookTerrain(BaseModel):
         le=100.0,
     )
     rock: TerrainRock | None = None
+    ground_patches: list[TerrainGroundPatches] | None = Field(
+        None,
+        description='Optional (A1544, B2640 point 1): patches of other palette colours on the ground of a biome, so no land reads as one flat colour - moss and dry grass on a meadow, bare earth and dark litter in a forest, wet sand on a beach. Drawn into the corner colours from a smooth noise over the grid (no extra triangles); a colour with a seasonal or epoch override changes with it. Absent = one colour per biome.',
+        max_length=16,
+    )
     open_sea_size_factor: float = Field(
         ...,
         description="Size of the open sea plane around the map, as a multiple of the map's width and depth.",

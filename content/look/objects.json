@@ -1212,6 +1212,39 @@
       "align": "upright",
       "footprint_m": 0.0,
       "sway_m": 0.06
+    },
+    {
+      "id": "decor_pebbles",
+      "types": [
+        "decor_pebbles"
+      ],
+      "shape": "stone",
+      "colors": [
+        "rock_dark"
+      ],
+      "size_m": 0.28,
+      "size_jitter": 0.35,
+      "lift_m": -0.01,
+      "rest": "centre",
+      "align": "ground",
+      "footprint_m": 0.0
+    },
+    {
+      "id": "decor_leaves",
+      "types": [
+        "decor_leaves"
+      ],
+      "shape": "litter",
+      "colors": [
+        "forest_floor",
+        "foliage"
+      ],
+      "size_m": 1.0,
+      "size_jitter": 0.3,
+      "lift_m": 0.0,
+      "rest": "centre",
+      "align": "ground",
+      "footprint_m": 0.0
     }
   ],
   "stream_sources": {
@@ -1262,12 +1295,12 @@
       "biomes": [
         "meadow"
       ],
-      "groups_per_10000_cells": 110,
+      "groups_per_10000_cells": 60,
       "group": {
-        "min": 3,
-        "max": 9
+        "min": 6,
+        "max": 14
       },
-      "spread_m": 1.8,
+      "spread_m": 1.1,
       "min_spacing_m": 0.3,
       "min_object_distance_m": 0.6
     },
@@ -1277,12 +1310,12 @@
         "meadow",
         "forest"
       ],
-      "groups_per_10000_cells": 60,
+      "groups_per_10000_cells": 35,
       "group": {
-        "min": 2,
-        "max": 7
+        "min": 5,
+        "max": 11
       },
-      "spread_m": 1.5,
+      "spread_m": 1.0,
       "min_spacing_m": 0.3,
       "min_object_distance_m": 0.6
     },
@@ -1292,12 +1325,12 @@
         "meadow",
         "field"
       ],
-      "groups_per_10000_cells": 70,
+      "groups_per_10000_cells": 40,
       "group": {
-        "min": 2,
-        "max": 7
+        "min": 5,
+        "max": 11
       },
-      "spread_m": 1.5,
+      "spread_m": 1.0,
       "min_spacing_m": 0.3,
       "min_object_distance_m": 0.6
     },
@@ -1330,6 +1363,36 @@
       "spread_m": 1.8,
       "min_spacing_m": 0.5,
       "min_object_distance_m": 0.7
+    },
+    {
+      "type": "decor_pebbles",
+      "biomes": [
+        "beach_sea",
+        "rocks_hills",
+        "field"
+      ],
+      "groups_per_10000_cells": 120,
+      "group": {
+        "min": 2,
+        "max": 6
+      },
+      "spread_m": 1.2,
+      "min_spacing_m": 0.25,
+      "min_object_distance_m": 0.5
+    },
+    {
+      "type": "decor_leaves",
+      "biomes": [
+        "forest"
+      ],
+      "groups_per_10000_cells": 300,
+      "group": {
+        "min": 2,
+        "max": 5
+      },
+      "spread_m": 1.5,
+      "min_spacing_m": 0.4,
+      "min_object_distance_m": 0.4
     },
     {
       "type": "decor_reed",

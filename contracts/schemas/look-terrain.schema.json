@@ -60,6 +60,14 @@
     "rock": {
       "$ref": "#/$defs/TerrainRock"
     },
+    "ground_patches": {
+      "description": "Optional (A1544, B2640 point 1): patches of other palette colours on the ground of a biome, so no land reads as one flat colour - moss and dry grass on a meadow, bare earth and dark litter in a forest, wet sand on a beach. Drawn into the corner colours from a smooth noise over the grid (no extra triangles); a colour with a seasonal or epoch override changes with it. Absent = one colour per biome.",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/TerrainGroundPatches"
+      }
+    },
     "open_sea_size_factor": {
       "description": "Size of the open sea plane around the map, as a multiple of the map's width and depth.",
       "type": "number",
@@ -179,6 +187,68 @@
         },
         "scree_permille": {
           "description": "How far the ground colour at the foot of a wall leans towards the rock colour (permille), so rock and grass blend.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        }
+      }
+    },
+    "TerrainGroundPatches": {
+      "description": "The ground patches of one biome.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "biome",
+        "patches"
+      ],
+      "properties": {
+        "biome": {
+          "description": "Biome id (content/world/biomes.json).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "patches": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/TerrainGroundPatch"
+          }
+        }
+      }
+    },
+    "TerrainGroundPatch": {
+      "description": "One kind of patch: its colour, roughly how much of the biome it covers, how large it is and how strongly it shows.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "color",
+        "cover_permille",
+        "cells",
+        "strength_permille"
+      ],
+      "properties": {
+        "color": {
+          "description": "Palette colour id (content/look/palette.json).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "cover_permille": {
+          "description": "Threshold of the patch noise (permille): the higher, the more ground the patches cover; they show clearly on about half this share of the biome, with soft edges beyond.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "cells": {
+          "description": "Size of the patches (noise wavelength in cells).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "strength_permille": {
+          "description": "How far the ground leans towards the patch colour in the middle of a patch (permille); the edges fade.",
           "type": "integer",
           "minimum": 0,
           "maximum": 1000
@@ -497,6 +567,12 @@
         },
         "max_color_delta_permille": {
           "description": "Largest colour difference per channel (permille) of a merged block from the base grid; blocks that would differ more stay at full detail.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "ground_patches_permille": {
+          "description": "Optional (A1544): how strongly this level draws the ground patches (ground_patches), in permille; default 1000. Far levels draw them weaker or not at all, so their blocks can still merge.",
           "type": "integer",
           "minimum": 0,
           "maximum": 1000

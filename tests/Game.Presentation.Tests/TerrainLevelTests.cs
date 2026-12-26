@@ -244,12 +244,34 @@ public sealed class TerrainLevelTests
     [Fact]
     public void MergedLandStaysWithinTheColourTolerance()
     {
+        // A1544 (GWTL #55033): the tolerance holds for the ground without its patches - a patch must not keep a block from
+        // merging, a merged block shows the patches of its corners only (GroundDetailTests).
+        MergedColoursWithin(l => l with { Look = l.Look with { PatchShare = 0f } }, _ => 0f);
+    }
+
+    [Fact]
+    public void WithItsPatchesAMergedBlockLeavesTheGroundAtMostByThePatchStrengthOfTheData()
+    {
+        // A1544 (GWTL #55290): with the patches as the level draws them, a block's inside may differ from the ground by the
+        // tolerance plus what the data's patches can lean - its corners towards one patch, the ground inside towards
+        // another: twice the strongest lean of a biome (patches lean one after the other, each by strength x share).
+        // Stronger patches in the code than in the data show here.
+        MergedColoursWithin(l => l, l => 2 * StrongestLean(l.Look));
+    }
+
+    private static float StrongestLean(TerrainLook look) =>
+        look.Patches.Count == 0 ? 0f : look.Patches.Max(patches => 1f - patches.Aggregate(1f, (rest, p) => rest * (1f - (p.Strength * look.PatchShare))));
+
+    private static void MergedColoursWithin(Func<TerrainLevel, TerrainLevel> shownAs, Func<TerrainLevel, float> allowance)
+    {
         var levels = RealLevels(7);
         var map = levels[0].Base;
         var checkedCorners = 0;
-        foreach (var level in levels.Skip(1))
+        foreach (var given in levels.Skip(1))
         {
+            var level = shownAs(given);
             var look = level.Look;
+            var allowed = level.MaxColorDelta + allowance(level);
             foreach (var (cx, cz) in Chunks(map))
             {
                 var fineKeys = Keys(TerrainMesher.Ground(levels[0], cx, cz));
@@ -287,7 +309,7 @@ public sealed class TerrainLevelTests
                             (wa * colors[0].B) + (wb * colors[1].B) + (wc * colors[2].B));
                         var ground = CornerColor(map, look, gx, gz);
                         var delta = Math.Max(Math.Abs(drawn.R - ground.R), Math.Max(Math.Abs(drawn.G - ground.G), Math.Abs(drawn.B - ground.B)));
-                        Assert.True(delta <= level.MaxColorDelta + 1e-3f, $"step {level.CellStep}: corner ({gx},{gz}) colour off by {delta:0.000}");
+                        Assert.True(delta <= allowed + 1e-3f, $"step {level.CellStep}: corner ({gx},{gz}) colour off by {delta:0.000}");
                         checkedCorners++;
                     }
                 }
@@ -372,6 +394,13 @@ public sealed class TerrainLevelTests
                 if (map.Contains(x, z))
                 {
                     var c = look.BiomeColors[map.Cell(x, z).Biome];
+
+                    // Ground patches (A1544), as this level draws them.
+                    if (map.Cell(x, z).Water == WaterKind.None)
+                    {
+                        c = look.Patched(c, map.Cell(x, z).Biome, gx, gz);
+                    }
+
                     if (look.Rock is { } rock && look.CliffBiomes![map.Cell(x, z).Biome])
                     {
                         // Rock brightness patches (TL #19984), as the mesher draws them.
