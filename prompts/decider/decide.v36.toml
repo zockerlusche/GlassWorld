@@ -267,7 +267,7 @@ repeat_similarity = 0.6
 # last attempt leaves it out. Short, unambiguous words only. Placeholders.
 foreign_words.de = ["i", "my", "me", "the", "and", "is", "you", "to", "of", "with", "this", "that", "look", "let"]
 # v36 (A3300): the English list knew 11 German words and none of 'du', 'komm', 'mein' - 2 of 69 German thoughts were seen.
-foreign_words.en = ["ich", "du", "wir", "sie", "es", "mich", "dich", "mir", "dir", "uns", "mein", "meine", "meinen", "meinem", "meiner", "dein", "deine", "deinen", "deinem", "und", "nicht", "ist", "bist", "sind", "hast", "habe", "haben", "der", "das", "dem", "den", "mit", "auf", "für", "zu", "zum", "ein", "eine", "einen", "einem", "kein", "keine", "schau", "mal", "komm", "kommt", "wie", "wo", "wer", "warum", "wohl", "hallo", "vielleicht", "ja", "nein", "auch", "sehr", "heute", "wirklich", "schon", "noch", "aber", "hier", "jetzt", "kann"]
+foreign_words.en = ["ich", "du", "wir", "sie", "es", "mich", "dich", "mir", "dir", "uns", "mein", "meine", "meinen", "meinem", "meiner", "dein", "deine", "deinen", "deinem", "und", "nicht", "ist", "bist", "sind", "hast", "habe", "haben", "der", "das", "dem", "mit", "auf", "für", "zu", "zum", "ein", "eine", "einen", "einem", "kein", "keine", "schau", "mal", "komm", "kommt", "wie", "wo", "wer", "warum", "wohl", "hallo", "vielleicht", "ja", "nein", "auch", "sehr", "heute", "wirklich", "schon", "noch", "aber", "hier", "jetzt", "kann"]
 # v8: the made-up words of the tone examples (Knubbel, Knolle) are blocked too, so a thought
 # that copies them is not shown (review GW3 #255).
 # Whole words (lower case) a shown thought must not contain: another language slipped in, or
