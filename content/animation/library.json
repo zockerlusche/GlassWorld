@@ -768,6 +768,16 @@
     },
     {
       "kind": "action",
+      "id": "take_up",
+      "clip": "crouch_act"
+    },
+    {
+      "kind": "action",
+      "id": "set_down",
+      "clip": "crouch_act"
+    },
+    {
+      "kind": "action",
       "id": "sail",
       "clip": "ride"
     },

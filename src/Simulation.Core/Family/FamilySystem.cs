@@ -566,7 +566,7 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
     /// <paramref name="searchM"/> (the parent stands in the water), the rings go on up to <paramref name="drySearchM"/> for the
     /// first dry one free to lie on.
     /// </summary>
-    internal Position NewbornSpot(Position parent, double? besideM, double? searchM, ICollection<string>? prefer = null, double? drySearchM = null)
+    internal Position NewbornSpot(Position parent, double? besideM, double? searchM, ICollection<string>? prefer = null, double? drySearchM = null, Func<Position, bool>? room = null)
     {
         if (besideM is not { } m)
         {
@@ -582,7 +582,7 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
             foreach (var (dx, dz) in Around)
             {
                 var spot = new Position(parent.X + (dx * m * ring), parent.Z + (dz * m * ring));
-                if (FreeToLie?.Invoke(parent, spot) == false || Dry?.Invoke(spot) == false)
+                if (FreeToLie?.Invoke(parent, spot) == false || Dry?.Invoke(spot) == false || room?.Invoke(spot) == false)
                 {
                     continue;
                 }
@@ -610,7 +610,7 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
                 foreach (var (dx, dz) in Around)
                 {
                     var spot = new Position(parent.X + (dx * m * ring), parent.Z + (dz * m * ring));
-                    if (FreeToLie?.Invoke(parent, spot) != false && Dry!.Invoke(spot))
+                    if (FreeToLie?.Invoke(parent, spot) != false && Dry!.Invoke(spot) && room?.Invoke(spot) != false)
                     {
                         return spot;
                     }
@@ -619,6 +619,21 @@ public sealed class FamilySystem : IWorldSystem, IOptionalWorldState
         }
 
         return best?.Spot ?? parent;
+    }
+
+    /// <summary>
+    /// A3219 (GWTL #57198): where one standing at <paramref name="at"/> lays a child down - the rule for a newborn, and never in
+    /// somebody (<paramref name="room"/>); null when there is no such place near.
+    /// </summary>
+    public Position? SetDownSpot(Position at, Func<Position, bool> room)
+    {
+        if (_rules.Child is not { } rule)
+        {
+            return null;
+        }
+
+        var spot = NewbornSpot(at, rule.NewbornBesideM, rule.NewbornSearchM, rule.NewbornPreferBiomes, rule.NewbornDrySearchM, room);
+        return spot == at ? null : spot;
     }
 
     private void BirthsDue(World world)

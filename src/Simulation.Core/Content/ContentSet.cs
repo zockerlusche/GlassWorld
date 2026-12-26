@@ -154,6 +154,9 @@ public sealed class ContentSet
     /// <summary>A1393 PR2b (B9 R23): crossing the water on a thing that floats and carries (content/world/crossing.json), or null.</summary>
     public CrossingSettings? Crossing { get; init; }
 
+    /// <summary>A3219 (D4866): small children in the arms of others (content/family/carry.json), or null.</summary>
+    public CarrySettings? Carry { get; init; }
+
     /// <summary>A1393 PR4 (B9 R21): founding and joining settlements (content/world/settlements.json), or null.</summary>
     public SettlementSettings? Settlements { get; init; }
 
@@ -418,6 +421,7 @@ public sealed class ContentSet
             Pain = LoadPain(contentDirectory, vocabularies),
             Crossing = LoadCrossing(contentDirectory, vocabularies),
             Settlements = LoadSettlements(contentDirectory, vocabularies),
+            Carry = LoadCarry(contentDirectory, vocabularies),
             Containers = LoadContainers(contentDirectory, objects, vocabularies),
             Digging = LoadDigging(contentDirectory, objects, vocabularies, worldGen.Presets.Values.SelectMany(p => p.Underground.SoilRules.Select(r => r.Soil).Append(p.Underground.FallbackSoil)).ToHashSet(StringComparer.Ordinal)),
             Durability = File.Exists(Path.Combine(contentDirectory, "durability", "settings.json"))
@@ -1597,6 +1601,30 @@ public sealed class ContentSet
         if (Required(vocabularies, VocabularyKind.Action).Entries.Single(e => e.Id == data.Action).Target != VocabularyEntryTarget.Object)
         {
             throw new InvalidDataException($"Crossing: the action '{data.Action}' must take an object (the craft) as its target.");
+        }
+
+        return data;
+    }
+
+    private static CarrySettings? LoadCarry(string contentDirectory, Dictionary<VocabularyKind, Vocabulary> vocabularies)
+    {
+        var path = Path.Combine(contentDirectory, "family", "carry.json");
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var data = ContractSerializer.Deserialize<CarrySettings>(File.ReadAllText(path));
+        var (actions, stages) = (Ids(vocabularies, VocabularyKind.Action), Ids(vocabularies, VocabularyKind.Life_stage));
+        var unknown = data.AllowedActions.Append(data.TakeAction).Append(data.SetDownAction).Where(a => !actions.Contains(a)).Concat(data.KgByStage.Keys.Where(s => !stages.Contains(s))).ToList();
+        if (unknown.Count > 0)
+        {
+            throw new InvalidDataException($"Carrying names what the vocabulary does not have [{string.Join(", ", unknown)}].");
+        }
+
+        if (Required(vocabularies, VocabularyKind.Action).Entries.Any(e => (e.Id == data.TakeAction || e.Id == data.SetDownAction) && e.Target != VocabularyEntryTarget.Inhabitant))
+        {
+            throw new InvalidDataException($"Carrying: '{data.TakeAction}' and '{data.SetDownAction}' take an inhabitant (the child).");
         }
 
         return data;

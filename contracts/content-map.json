@@ -175,7 +175,7 @@
       "schema": "durability-settings"
     },
     {
-      "pattern": "family/*.json",
+      "pattern": "family/settings.json",
       "schema": "family-settings"
     },
     {
@@ -421,6 +421,10 @@
     {
       "pattern": "world/crossing.json",
       "schema": "crossing-settings"
+    },
+    {
+      "pattern": "family/carry.json",
+      "schema": "carry-settings"
     },
     {
       "pattern": "world/settlements.json",

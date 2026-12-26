@@ -1301,6 +1301,38 @@ public sealed class SimulationHost
             decisions.ActionAllowed = coreRuled.Count == 0 ? allows : (who, action) => !coreRuled.Contains(action) && allows?.Invoke(who, action) != false;
         }
 
+        // A3219 (D4866): small children in the arms of others - only with the data switched on; off, the world stays as it was.
+        Family.CarrySystem? carry = null;
+        if (content.Carry is { Enabled: true } carryData && familySystem is { } laying)
+        {
+            var apart = content.Gaits.Data.Spacing?.MinSeparationM ?? 0;
+            carry = new Family.CarrySystem(carryData, inhabitants)
+            {
+                StrengthKg = stores is null ? null : stores.CarryKg,
+                LoadKg = stores is null ? null : stores.LoadKg,
+                Aboard = crossing is null ? null : crossing.Aboard,
+                PlaceBeside = at => laying.SetDownSpot(at, spot => inhabitants.HasRoomAt(spot, apart)),
+                SleepAction = content.InhabitantModel.Togetherness?.SleepAction,
+            };
+            var carrying = carry;
+            inhabitants.Reported += carry.Observe;
+            inhabitants.InArms = id => carrying.CarrierOf(id) is not null;
+            inhabitants.CarryRefusal = carry.Refusal;
+            if (crossing is not null)
+            {
+                crossing.InArmsOf = carry.CarrierOf;
+            }
+
+            inhabitants.FreeArms = carry.FreeArms;
+            inhabitants.HandsOn = new HashSet<string>([carryData.TakeAction, carryData.SetDownAction], StringComparer.Ordinal);
+            var otherRefusal = decisions.Refusal;
+            decisions.Refusal = (who, action, other) => otherRefusal?.Invoke(who, action, other) ?? carrying.Refusal(who, action, other?.Id)
+                ?? (other is null ? null : inhabitants.ArmsRefusal(who, action, other.Id));
+            var thingRefusal = decisions.ThingRefusal;
+            decisions.ThingRefusal = (who, action, thing) => thingRefusal?.Invoke(who, action, thing) ?? inhabitants.ArmsRefusal(who, action, thing?.Id);
+            world.Add(carry);
+        }
+
         if (arrival is not null && familySystem is not null)
         {
             arrival.NextId = familySystem.NextInhabitantId; // A1393 PR3: newcomers numbered like the born
@@ -1324,6 +1356,7 @@ public sealed class SimulationHost
             Crossing = crossing,
             Arrival = arrival,
             Settlements = settlements,
+            Carry = carry,
             Origins = origins,
             Aging = agingSystem,
             Activities = activities,
@@ -1674,12 +1707,13 @@ public sealed class SimulationHost
     // A3157 (B9 R28): where a small child is for the presentation - carried on a craft, else in its cradle; neither: where it is.
     private WorldSnapshot WithBabies(WorldSnapshot snapshot)
     {
-        if (Family is not { Births.Count: > 0 } && Crossing is not { Voyages.Count: > 0 })
+        if (Family is not { Births.Count: > 0 } && Crossing is not { Voyages.Count: > 0 } && Carry is not { HasState: true })
         {
             return snapshot;
         }
 
-        string? Carrier(Inhabitant who) => Crossing is { Voyages.Count: > 0 } aboard ? aboard.CarrierOf(who) : null;
+        // One answer to who carries a child: on the water the crossing's, else whose arms it is in (A3219).
+        string? Carrier(Inhabitant who) => (Crossing is { Voyages.Count: > 0 } aboard ? aboard.CarrierOf(who) : null) ?? Carry?.CarrierOf(who.Id);
         return snapshot with
         {
             Inhabitants = [.. snapshot.Inhabitants.Select(i => !Inhabitants.TryGet(i.Id, out var who) ? i
@@ -1794,6 +1828,9 @@ public sealed class SimulationHost
 
     /// <summary>A1393 PR3 (B9 R24): newcomers over a connection; null without the population data's arrival block or the crossing.</summary>
     public ArrivalSystem? Arrival { get; private init; }
+
+    /// <summary>A3219: who carries which small child in the arms, or null without the data (or switched off in it).</summary>
+    public Family.CarrySystem? Carry { get; private init; }
 
     /// <summary>A1393 PR4 (B9 R21): the settlements (founded and joined by the inhabitants), or null without the data.</summary>
     public SettlementSystem? Settlements { get; private init; }

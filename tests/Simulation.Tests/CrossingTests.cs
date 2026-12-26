@@ -256,6 +256,41 @@ public sealed class CrossingTests : IDisposable
     }
 
     [Fact]
+    public void AChildInTheArmsCrossesWithWhoCarriesItAndStaysInTheArms()
+    {
+        // A3219 (D4866): whoever carries it - here somebody who is not its parent; one answer to who carries it, all the way.
+        var (host, carrier, toddler, raft, shore) = CarriedAtShore();
+        var crossing = host.Crossing!;
+        var events = Record(host);
+        Start(host, carrier, raft, shore);
+        host.World.Run(2);
+        Assert.Equal([carrier.Id, toddler.Id], crossing.Voyages.SelectMany(v => (v.Passengers ?? []).Prepend(v.InhabitantId)).Order(StringComparer.Ordinal));
+        Assert.Equal(carrier.Id, host.Snapshot().Inhabitants.Single(i => i.Id == toddler.Id).CarriedBy);
+
+        Run(host, until: () => events.Count(e => e.Kind == CrossingSystem.Landed) == 2);
+        Assert.Equal(carrier.Id, host.Carry!.CarrierOf(toddler.Id));
+        Assert.Equal(carrier.Position, toddler.Position);
+        Assert.Equal(carrier.Id, host.Snapshot().Inhabitants.Single(i => i.Id == toddler.Id).CarriedBy);
+    }
+
+    [Fact]
+    public void AParentLeavesItsChildInTheArmsOfAnother()
+    {
+        // The child is minded there: the parent may go and does not take it out of the other's arms.
+        var (host, carrier, toddler, raft, shore) = CarriedAtShore();
+        var crossing = host.Crossing!;
+        var parent = host.Inhabitants.All.First(i => i.Id != carrier.Id && i.Id != toddler.Id);
+        crossing.FamilyOf = Family(parent, null, toddler);
+        Start(host, parent, raft, shore);
+        Assert.Null(crossing.Refusal(parent, host.Content.Crossing!.Action, raft, shore));
+        host.World.Run(2);
+        Assert.True(crossing.Aboard(parent.Id));
+        Assert.False(crossing.Aboard(toddler.Id));
+        Assert.Equal(carrier.Id, host.Carry!.CarrierOf(toddler.Id));
+        Assert.Equal(carrier.Position, toddler.Position);
+    }
+
+    [Fact]
     public void AParentDoesNotSetOutLeavingASmallChildAloneOrWithoutRoom()
     {
         // GWTL #52367: never a small child left alone at the shore because a parent goes away.
@@ -475,6 +510,20 @@ public sealed class CrossingTests : IDisposable
         };
     }
 
+    // Somebody at the shore with a toddler in the arms that is not its own, carrying switched on in the data.
+    private static (SimulationHost Host, Inhabitant Carrier, Inhabitant Toddler, WorldObject Raft, Position Shore) CarriedAtShore()
+    {
+        var host = World(7, content: CarryTests.Carrying.Value);
+        var shore = Shores(host, -1).First(s => host.Crossing!.Heading(s) >= 0);
+        var people = host.Inhabitants.All.ToList();
+        var (carrier, toddler) = (people[0], people[1]);
+        toddler.LifeStage = "toddler";
+        host.Crossing!.FamilyOf = _ => [];
+        (carrier.Position, toddler.Position) = (shore, shore);
+        host.Carry!.Restore([new Simulation.Family.CarriedChild(carrier.Id, toddler.Id, host.World.Tick)]);
+        return (host, carrier, toddler, host.Objects.Spawn(Craft, shore), shore);
+    }
+
     // Another one who chose the crossing on the same craft and finishes choosing in a few ticks, beside it.
     private static void Join(SimulationHost host, Inhabitant who, WorldObject raft, Position shore, int finishesIn)
     {
@@ -485,9 +534,9 @@ public sealed class CrossingTests : IDisposable
     }
 
     // Eight inhabitants: a population grown beyond its start island's land reaches new land (review GWTL #52275).
-    private static SimulationHost World(ulong seed, int inhabitants = 8)
+    private static SimulationHost World(ulong seed, int inhabitants = 8, string? content = null)
     {
-        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, seed, new MockDecisionPort(), "de", "start_island", inhabitants: inhabitants);
+        var host = SimulationHost.CreateGeneratedWorld(content ?? ContentDirectory, seed, new MockDecisionPort(), "de", "start_island", inhabitants: inhabitants);
         host.Types.Register(Craft, [.. host.Content.Crossing!.CraftProperties, "crafted", "portable"]);
         host.World.Run(1);
         return host;

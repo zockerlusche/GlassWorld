@@ -55,6 +55,14 @@
       "permille": 1000
     },
     {
+      "action": "take_up",
+      "permille": 1000
+    },
+    {
+      "action": "set_down",
+      "permille": 1000
+    },
+    {
       "action": "gossip",
       "permille": 1000
     },

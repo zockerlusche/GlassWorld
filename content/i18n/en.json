@@ -5247,6 +5247,30 @@
       "text": "keeping a custom"
     },
     {
+      "key": "vocab.action.take_up",
+      "text": "Pick up a child"
+    },
+    {
+      "key": "ui.activity.take_up",
+      "text": "picking up a child"
+    },
+    {
+      "key": "vocab.action.set_down",
+      "text": "Set a child down"
+    },
+    {
+      "key": "ui.activity.set_down",
+      "text": "setting a child down"
+    },
+    {
+      "key": "vocab.event.child_taken_up",
+      "text": "child in arms"
+    },
+    {
+      "key": "vocab.event.child_set_down",
+      "text": "child set down"
+    },
+    {
       "key": "vocab.action.join_settlement",
       "text": "Join a settlement"
     },

@@ -76,11 +76,13 @@ public sealed class AudioTests
     /// <summary>
     /// The actions without a sound, each on purpose: waiting and sleeping (Marcel W1643); giving up, the wake and the visit
     /// to a grave (Marcel F5768 B, A3089); the answers to a proposal and the new animal actions have no sound of their own
-    /// yet (not among the 25 of A3089) - a new action needs a sound or a place here.
+    /// yet (not among the 25 of A3089); taking a child up and setting it down until they are seen in the game (A3219 step 3) - a new
+    /// action needs a sound or a place here.
     /// </summary>
     private static readonly string[] SilentOnPurpose =
     [
         "idle", "sleep",
+        "take_up", "set_down",
         "give_up", "wake", "visit_grave",
         "accept_partnership", "decline_partnership", "accept_child", "decline_child",
         "feed", "collect",

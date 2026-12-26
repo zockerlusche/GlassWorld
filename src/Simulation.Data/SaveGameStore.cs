@@ -783,6 +783,12 @@ public static class SaveGameStore
             Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("voyages", JsonSerializer.Serialize(s.Voyages, Json)));
         }
 
+        // A3219: who carries which small child; older saves have no entry.
+        if (s.CarriedChildren is { Count: > 0 })
+        {
+            Insert(c, tx, "INSERT INTO meta VALUES($a,$b)", ("carried_children", JsonSerializer.Serialize(s.CarriedChildren, Json)));
+        }
+
         // A1393 PR4: the settlements (only once there is one).
         if (s.Settlements is not null)
         {
@@ -1233,6 +1239,7 @@ public static class SaveGameStore
             Placed = meta.TryGetValue("placed", out var placed) ? JsonSerializer.Deserialize<List<Simulation.Objects.PlacedThing>>(placed, Json) : null,
             Dug = meta.TryGetValue("dug", out var dug) ? JsonSerializer.Deserialize<List<Simulation.Objects.DugCell>>(dug, Json) : null,
             Voyages = meta.TryGetValue("voyages", out var voyages) ? JsonSerializer.Deserialize<List<Simulation.Map.Voyage>>(voyages, Json) : null,
+            CarriedChildren = meta.TryGetValue("carried_children", out var carriedChildren) ? JsonSerializer.Deserialize<List<Simulation.Family.CarriedChild>>(carriedChildren, Json) : null,
             Settlements = meta.TryGetValue("settlements", out var settlements) ? JsonSerializer.Deserialize<List<Simulation.Map.Settlement>>(settlements, Json) : null,
             Used = meta.TryGetValue("used", out var used) ? JsonSerializer.Deserialize<List<Simulation.Objects.UsedThing>>(used, Json) : null,
             Marks = meta.TryGetValue("marks", out var marks) ? JsonSerializer.Deserialize<List<Simulation.Objects.SavedMark>>(marks, Json) : null,
