@@ -1,0 +1,256 @@
+using System.Text.Json;
+using GlassWorld.Contracts;
+using GlassWorld.Contracts.Validation;
+using GlassWorld.Simulation.Content;
+using GlassWorld.Simulation.Decisions;
+using GlassWorld.Simulation.Family;
+using GlassWorld.Simulation.Inhabitants;
+using GlassWorld.Simulation.Objects;
+
+namespace GlassWorld.Simulation.Tests;
+
+/// <summary>
+/// A3324 (GWTL #57855, D4920): a thirsty baby wakes earlier than the others and cries, and crying can wake sleepers nearby - by
+/// distance, trust and their own tiredness. Found in L12841: in 76 % of the thirsty hours by night all around the child slept.
+/// </summary>
+public sealed class CryingWakesTests
+{
+    private static readonly string ContentDirectory = Path.Combine(TestData.Root, "content");
+    private static readonly LifeAging Aging = ContentSet.Load(ContentDirectory).Aging!;
+    private static readonly string[] Needy = ["hunger", "thirst"];
+
+    [Fact]
+    public void SwitchedOffInTheDataTheBabySleepsOnAndNobodyWakes()
+    {
+        Assert.False(Aging.Crying!.ChildWakes.Enabled);
+        Assert.False(Aging.Crying.WakesSleepers.Enabled);
+        var scene = Night(child: false, others: false);
+        scene.Baby.Needs["thirst"] = 0.25;
+        Assert.Empty(Woken(scene, 100));
+    }
+
+    [Theory]
+    [InlineData("thirst")]
+    [InlineData("hunger")]
+    public void TheBabyWakesForItsNeedEarlierThanTheOthersAndThenCries(string need)
+    {
+        var scene = Night(child: true, others: false);
+        Needs(scene, need, 0.25);
+        var woken = Woken(scene, 90);
+        Assert.Equal([(scene.Baby.Id, "woken_by_need/" + need)], woken);
+        Assert.Contains("cries", scene.Host.Inhabitants.SignsOf(scene.Baby));
+        Assert.True(scene.Host.Inhabitants.IsAsleep(scene.Mother), "the grown-up keeps the threshold of the inhabitant model");
+    }
+
+    [Fact]
+    public void AnExhaustedBabySleepsAllTheSame()
+    {
+        var scene = Night(child: true, others: false);
+        Needs(scene, "thirst", 0.25);
+        scene.Baby.Needs["sleep"] = 0.01;
+
+        // It has slept long enough to wake (wake_after_minutes) and is still worn out.
+        var night = scene.Host.Content.Actions.Timing("sleep");
+        scene.Baby.Activity = scene.Baby.Activity! with { RemainingTicks = night.DurationTicks - night.WakeAfterTicks - 1 };
+        Assert.Empty(Woken(scene, 10));
+        scene.Baby.Needs["sleep"] = 0.5;
+        Assert.Equal([(scene.Baby.Id, "woken_by_need/thirst")], Woken(scene, 2));
+    }
+
+    [Fact]
+    public void ItsCryingWakesAParentNearby()
+    {
+        var scene = Night(child: false, others: true);
+        Cry(scene);
+        Assert.Contains((scene.Mother.Id, InhabitantsSystem.WokenByCrying), Woken(scene, 120, crying: true));
+    }
+
+    [Fact]
+    public void ABabyThatSleepsOrLacksNothingWakesNobody()
+    {
+        var asleep = Night(child: false, others: true);
+        asleep.Baby.Needs["thirst"] = 0.25; // restless in its sleep, but silent
+        Assert.Empty(Woken(asleep, 100));
+
+        var content = Night(child: false, others: true);
+        Cry(content);
+        Assert.Empty(Woken(content, 120, crying: false));
+    }
+
+    [Fact]
+    public void BeyondEarshotNobodyWakes()
+    {
+        var scene = Night(child: false, others: true);
+        scene.Baby.Position = new Position(scene.Mother.Position.X + 45, scene.Mother.Position.Z + 20);
+        Cry(scene);
+        Assert.Empty(Woken(scene, 240, crying: true));
+    }
+
+    [Fact]
+    public void TheChanceFallsWithDistanceMistrustAndTirednessAndTheExhaustedSleepsOn()
+    {
+        var rules = new CryingRules(With(child: true, others: true));
+        var near = rules.Chance(1, 0.8, 0.8);
+        Assert.True(near > rules.Chance(30, 0.8, 0.8), "distance");
+        Assert.True(rules.Chance(1, 0.65, 0.8) is var some && near > some && some > rules.Chance(1, 0.5, 0.8), "trust");
+        Assert.True(rules.Chance(1, 0.5, 0.8) < 0.05, "a stranger hardly ever");
+        Assert.True(near > rules.Chance(1, 0.8, 0.3), "tiredness");
+        Assert.Equal(0.0, rules.Chance(1, 0.8, 0.05));
+    }
+
+    [Fact]
+    public void AnExhaustedParentSleepsOn()
+    {
+        var scene = Night(child: false, others: true);
+        scene.Mother.Needs["sleep"] = 0.02;
+        scene.Father.Needs["sleep"] = 0.02;
+        Cry(scene);
+        Assert.Empty(Woken(scene, 30, crying: true));
+    }
+
+    [Fact]
+    public void TheSameSeedWakesTheSameOnesAtTheSameTime()
+    {
+        List<(long, string)> Run()
+        {
+            var scene = Night(child: false, others: true);
+            Cry(scene);
+            var told = new List<(long, string)>();
+            scene.Host.Inhabitants.Reported += e =>
+            {
+                if (e.Detail == InhabitantsSystem.WokenByCrying)
+                {
+                    told.Add((e.Tick, e.InhabitantId));
+                }
+            };
+            Woken(scene, 200, crying: true);
+            return told;
+        }
+
+        var first = Run();
+        Assert.NotEmpty(first);
+        Assert.Equal(first, Run());
+    }
+
+    [Fact]
+    public void WakingByCryingIsNoFailureTheDeciderIsAskedAbout()
+    {
+        var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
+        Assert.Contains(InhabitantsSystem.WokenByCrying, settings.Failures!.TransientReasons);
+    }
+
+    // The baby is awake and thirsty: it cries.
+    private static void Cry(Scene scene)
+    {
+        scene.Baby.Needs["thirst"] = 0.2;
+        (scene.Baby.Activity, scene.Baby.Planned) = (new Activity("idle", null, scene.Baby.Position, 100_000), null);
+    }
+
+    // The one need for all three, so only the thresholds differ.
+    private static void Needs(Scene scene, string need, double value)
+    {
+        foreach (var one in new[] { scene.Mother, scene.Father, scene.Baby })
+        {
+            one.Needs[need] = value;
+        }
+    }
+
+    // Who woke and why, while the needs are held; a crying baby keeps crying, one that shall not lacks nothing.
+    private static List<(string Who, string Why)> Woken(Scene scene, int minutes, bool? crying = null)
+    {
+        var told = new List<(string, string)>();
+        void Note(WorldEvent e)
+        {
+            if (e.Kind == InhabitantsSystem.ActionCancelled && e.Action == "sleep" && e.Detail is { } why)
+            {
+                told.Add((e.InhabitantId, why));
+            }
+        }
+
+        scene.Host.Inhabitants.Reported += Note;
+        for (var tick = 0; tick < minutes; tick++)
+        {
+            if (crying is { } loud)
+            {
+                foreach (var need in Needy)
+                {
+                    scene.Baby.Needs[need] = loud ? 0.2 : 1.0;
+                }
+
+                scene.Baby.Needs["company"] = 1.0;
+            }
+
+            scene.Host.World.Step();
+        }
+
+        scene.Host.Inhabitants.Reported -= Note;
+        return told;
+    }
+
+    private static Crying With(bool child, bool others)
+    {
+        var data = JsonSerializer.Deserialize<Crying>(JsonSerializer.Serialize(Aging.Crying!))!;
+        data.ChildWakes.Enabled = child;
+        data.WakesSleepers.Enabled = others;
+        return data;
+    }
+
+    // Night: the parents and their baby lie asleep near each other, rested enough to wake and with nothing missing.
+    private static Scene Night(bool child, bool others)
+    {
+        var host = SimulationHost.CreateEmpty(ContentDirectory, 5, new SilentPort(), "de");
+        var model = host.Content.InhabitantModel;
+        for (var i = 1; i <= 2; i++)
+        {
+            host.Inhabitants.Add(new Inhabitant($"inh-00000{i}", i == 1 ? "female" : "male", 25, new Position(i * 3, 0), model.Needs.ToDictionary(n => n.Id, _ => 1.0, StringComparer.Ordinal),
+                model.Moods.ToDictionary(m => m.Id, m => m.Baseline, StringComparer.Ordinal),
+                model.Start.Traits.ToDictionary(t => t.Id, t => (t.Min + t.Max) / 2, StringComparer.Ordinal), 1.0));
+        }
+
+        var (a, b) = (host.Inhabitants.All.First(), host.Inhabitants.All.Last());
+        a.LifeStage = b.LifeStage = "adult";
+        TestData.Acquaint(a, b);
+        a.Partners.Add(b.Id);
+        b.Partners.Add(a.Id);
+        var state = host.Family!.Capture();
+        host.Family.Restore(state with { Expecting = [new SavedExpecting(a.Id, b.Id, host.World.Tick, host.World.Tick + 1)] });
+        for (var t = 0; t < 2 * host.World.Calendar.TicksPerDay && host.Inhabitants.All.Count() < 3; t++)
+        {
+            host.World.Step();
+        }
+
+        host.World.Step(); // its life phase follows from the clock, a tick after the birth
+        var baby = host.Inhabitants.All.Last();
+        Assert.Equal("baby", baby.LifeStage);
+        for (var t = 0; t < 2 * host.World.Calendar.TicksPerDay && host.World.Calendar.MinutesSinceNightfall(host.World.Tick) is not (> 150 and < 200); t++)
+        {
+            host.World.Step();
+        }
+
+        host.Inhabitants.Crying = new CryingRules(With(child, others));
+        var x = 0;
+        foreach (var one in new[] { a, b, baby })
+        {
+            foreach (var need in one.Needs.Keys.ToList())
+            {
+                one.Needs[need] = need == "sleep" ? 0.6 : 1.0;
+            }
+
+            one.Position = new Position(2 * x++, 0);
+            (one.Activity, one.Planned) = (new Activity("sleep", null, one.Position, host.Content.Actions.Timing("sleep").DurationTicks), null);
+        }
+
+        return new Scene(host, a, b, baby);
+    }
+
+    private sealed record Scene(SimulationHost Host, Inhabitant Mother, Inhabitant Father, Inhabitant Baby);
+
+    private sealed class SilentPort : IDecisionPort
+    {
+        public void Send(string requestId, string requestJson)
+        {
+        }
+
+        public IReadOnlyList<PortMessage> Receive(long tick) => [];
+    }
+}

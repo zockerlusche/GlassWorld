@@ -26,6 +26,9 @@ internal sealed class MockJobPort : IJobPort
 
     private const string ModelUnavailable = "model_unavailable";
 
+    // The contract's limit for a name (common.schema.json LocalizedName), not a balancing value.
+    private const int NameMaxChars = 40;
+
     private readonly MockJobs _data;
     private readonly string[] _actions;
 
@@ -255,7 +258,7 @@ internal sealed class MockJobPort : IJobPort
             var word = labels?[locale]?.GetValue<string>() is { Length: > 0 } own ? own
                 : _things.TryGetValue(locale, out var names) && names.TryGetValue(first, out var named) ? named
                 : Humanize(first);
-            name[locale] = entry.Text.Replace("{material}", word, StringComparison.Ordinal);
+            name[locale] = Head(entry.Text.Replace("{material}", word, StringComparison.Ordinal), NameMaxChars).TrimEnd(); // A3349
         }
 
         var invention = new JsonObject

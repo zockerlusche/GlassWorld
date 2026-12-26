@@ -50,6 +50,26 @@ class FruitlessTargets(BaseModel):
     )
 
 
+class OutOfReachMemory(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    enabled: bool = Field(..., description='Whether anything of it is remembered.')
+    forget_hours: float = Field(
+        ...,
+        description='Game hours after the last vain try until it is forgotten.',
+        gt=0.0,
+        le=10000.0,
+    )
+    weight: float = Field(..., description='Factor on the score.', ge=0.0, le=1.0)
+    elsewhere_m: float = Field(
+        ...,
+        description='How far (m) from the place where it found no way it may look for one again.',
+        gt=0.0,
+        le=1000.0,
+    )
+
+
 class RepetitionLimit(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -84,6 +104,7 @@ class RepetitionLimit(BaseModel):
         max_length=64,
     )
     fruitless: FruitlessTargets | None = None
+    out_of_reach: OutOfReachMemory | None = None
     ends_on_new_sign: bool | None = Field(
         None,
         description='A3220 (GWTL #55405/#56989): true = a rest on another inhabitant, and that the action was fruitless there, end as soon as the one who tried sees or hears a NEW sign (aging phase signs) on that inhabitant - one that was not there when the action began to rest, or that was gone since and is back. A sign that lasts is not new. Its own perception, never the true need. Default false.',
