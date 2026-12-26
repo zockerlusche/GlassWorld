@@ -1049,9 +1049,34 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         }
 
         return Containers is { } rules && _objects.TryGet(inhabitant.Held, out var container) && rules.IsContainer(container.TypeId)
-            && inhabitant.Carried.Count < rules.Capacity
-            && (rules.PortionFrom(target.TypeId, container.TypeId) is not null || rules.Small(target.TypeId));
+            && (rules.PortionFrom(target.TypeId, container.TypeId) is { } portion
+                ? ScoopAmount(rules, inhabitant, container, portion) != 0
+                : rules.Fits(container.TypeId, Inside(inhabitant), target));
     }
+
+    // A3146: what is in the container an inhabitant holds.
+    private List<WorldObject> Inside(Inhabitant inhabitant)
+    {
+        var inside = new List<WorldObject>();
+        foreach (var id in inhabitant.Carried)
+        {
+            if (_objects.TryGet(id, out var thing))
+            {
+                inside.Add(thing);
+            }
+        }
+
+        return inside;
+    }
+
+    /// <summary>A3232: how many millilitres of a portion type the inhabitant can still carry (its strength against its load); null = no limit known (set by the host).</summary>
+    public Func<Inhabitant, string, int?>? CarriesMl { get; set; }
+
+    // A3232 (GWTL #54711 (2)): what goes in now, at most what the inhabitant can carry; null = one whole portion as before, 0 = nothing.
+    private int? ScoopAmount(ContainerRules rules, Inhabitant inhabitant, WorldObject container, string portion) =>
+        rules.ScoopMl(container.TypeId, Inside(inhabitant), portion) is { } room
+            ? CarriesMl?.Invoke(inhabitant, portion) is { } most ? Math.Clamp(room, 0, Math.Max(0, most)) : room
+            : null;
 
     /// <summary>
     /// A3269 (GWTL #55984): whether the inhabitant would try the holding action on this thing now - as <see cref="MayTake"/>, but by
@@ -1115,7 +1140,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         var full = giver.Held == thingId && giver.Carried.Count > 0;
         return !full && Containers is { } rules && _objects.TryGet(receiver.Held, out var container) && rules.IsContainer(container.TypeId)
-            && receiver.Carried.Count < rules.Capacity && rules.Small(thing.TypeId) && !rules.IsSource(thing.TypeId) ? null : HandsFull;
+            && rules.Fits(container.TypeId, Inside(receiver), thing) && !rules.IsSource(thing.TypeId) ? null : HandsFull;
     }
 
     // A3156: a routine option of a giving action only with its thing and while the core's check lets it through (as the decider's).
@@ -1173,8 +1198,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     private string? ScoopAt(World world, Inhabitant inhabitant, string action, WorldObject source)
     {
         if (Containers is not { } rules || !_actions.Timing(action).Holds || inhabitant.Held is not { } held
-            || !_objects.TryGet(held, out var container) || !rules.IsContainer(container.TypeId) || inhabitant.Carried.Count >= rules.Capacity
-            || rules.PortionFrom(source.TypeId, container.TypeId) is not { } portion)
+            || !_objects.TryGet(held, out var container) || !rules.IsContainer(container.TypeId)
+            || rules.PortionFrom(source.TypeId, container.TypeId) is not { } portion || ScoopAmount(rules, inhabitant, container, portion) == 0)
         {
             return null;
         }
@@ -4008,10 +4033,14 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         var applying = Worked(world, inhabitant, activity) ? Present(world, _actions.Applying(activity.Action, target?.TypeId), target) : [];
         var changed = false;
         var least = Math.Max(_brain.Weights.Repetition?.MinEffect ?? 0, double.Epsilon);
+
+        // A3232 (GWTL #54711): all effects by how much is used - a small cup gives a small drink. For a whole portion and every other thing 1.
+        var share = target is not null && applying.Any(r => r.ConsumesTarget) && Containers is { } amounts ? amounts.ShareOfUse(target) : 1;
+
         // A1390 PR4: an effect only for the listener (care feeds the baby) does not reach the actor.
         foreach (var effect in applying.SelectMany(r => r.Effects).Where(e => e.ListenerOnly != true))
         {
-            changed |= effectsDone ? Math.Abs(effect.Delta) >= least : Apply(inhabitant, effect, effect.Delta) >= least;
+            changed |= effectsDone ? Math.Abs(effect.Delta) >= least : Apply(inhabitant, effect, effect.Delta * share) >= least;
         }
 
         if (target is not null)
@@ -4025,7 +4054,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             }
             if (applying.Any(r => r.ConsumesTarget))
             {
-                _objects.Remove(target.Id);
+                _objects.UseUp(target.Id);
                 changed = true;
             }
             else if (applying.Count > 0 && Knowledge?.Looking is { } memory)
@@ -4119,9 +4148,24 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         // A3146: with a container in the hand - a portion scooped at a source, else the small thing goes in while there is room.
         if (timing.Holds && inhabitant.Held is not null && ScoopAt(world, inhabitant, action, target) is { } portionType)
         {
-            var portion = _objects.Spawn(portionType, inhabitant.Position);
-            inhabitant.Carried.Add(portion.Id);
-            _objects.SetHeld(portion.Id, inhabitant.Id);
+            _objects.TryGet(inhabitant.Held, out var into);
+            var ml = ScoopAmount(Containers!, inhabitant, into, portionType);
+            var portion = ml is null ? null : Inside(inhabitant).LastOrDefault(t => t.TypeId == portionType);
+            if (portion is not null)
+            {
+                _objects.SetAmount(portion.Id, Containers!.AmountMl(portion)!.Value + ml!.Value); // A3232: filled up, it stays the same water
+            }
+            else
+            {
+                portion = _objects.Spawn(portionType, inhabitant.Position);
+                inhabitant.Carried.Add(portion.Id);
+                _objects.SetHeld(portion.Id, inhabitant.Id);
+                if (ml is { } filled)
+                {
+                    _objects.SetAmount(portion.Id, filled);
+                }
+            }
+
             Report(new WorldEvent(Scooped, world.Tick, inhabitant.Id, action, portion.Id) { TargetType = portion.TypeId, Detail = target.Id });
             return true;
         }

@@ -86,6 +86,8 @@ public sealed record SoundTask(string TypeId, string RequestId, string? ResultJs
 /// first, the site stands on the first); null once chosen, or when there was only one.</param>
 /// <param name="Occasion">A3206 builder v5 (GWTL #55957): why the inventor made the thing and its thought, sent with every plan
 /// job; null for a building started before.</param>
+/// <param name="Makers">A3322 (D4921): who worked on the thing and whether each has used it itself since; null when it was not
+/// kept (the data's own_work_in_request off, or a building from before), so nothing is claimed about it.</param>
 public sealed record BuildTask(
     string TypeId,
     string InhabitantId,
@@ -115,7 +117,13 @@ public sealed record BuildTask(
     long? HelpSinceTick = null,
     string? InterruptedBy = null,
     IReadOnlyList<Position>? SiteOptions = null,
-    PlanOccasion? Occasion = null);
+    PlanOccasion? Occasion = null,
+    IReadOnlyList<Maker>? Makers = null);
+
+/// <summary>A3322 (D4921): somebody who worked on a thing - the builder, or a helper who worked material in.</summary>
+/// <param name="InhabitantId">Who.</param>
+/// <param name="Tried">Whether it has used the finished thing itself (watching or hearing of it is not trying).</param>
+public sealed record Maker(string InhabitantId, bool Tried);
 
 /// <summary>
 /// A3206 builder v5 (GWTL #55957): why the inventor made the thing, sent with every plan job of it - the trigger and want of its
@@ -818,6 +826,7 @@ public sealed partial class InventionSystem
 
             // The thing stands as far as it was built: built, not finished in full.
             var built = _objects.Spawn(task.TypeId, new Position(task.SiteX, task.SiteZ));
+            task = WithMaker(task, task.InhabitantId);
             _builds[task.TypeId] = task with { BuiltObjectId = built.Id, Smaller = true, NeedsHelp = false, WaitingSinceTick = null, LookedTicks = 0, PendingObjectId = null, PendingType = null, Quality = QualityOf(task, built.Id, e.Tick) };
             _inhabitants.Report(new WorldEvent(Built, e.Tick, task.InhabitantId, null, built.Id) { Detail = FinishedSmaller });
             KnowOwnWork(e.Tick, task);
@@ -1100,15 +1109,69 @@ public sealed partial class InventionSystem
 
         if (e.Action == Build.Settings.UseAction
             && _objects.TryGet(e.TargetId, out var used)
-            && _inventions.ContainsKey(used.TypeId)
-            && _firstUsed.Add(used.TypeId))
+            && _inventions.ContainsKey(used.TypeId))
         {
-            _inhabitants.Report(new WorldEvent(FirstUse, e.Tick, e.InhabitantId, e.Action, e.TargetId));
+            Tried(used, e.InhabitantId);
+            if (_firstUsed.Add(used.TypeId))
+            {
+                _inhabitants.Report(new WorldEvent(FirstUse, e.Tick, e.InhabitantId, e.Action, e.TargetId));
+            }
         }
+    }
+
+    /// <summary>
+    /// A3322 (D4921): whether the buildings keep who worked on them and who of them has used the thing (set by the host from the
+    /// data's own_work_in_request). Off: nothing is kept, so states and hashes stay as they were.
+    /// </summary>
+    public bool KeepsMakers { get; set; }
+
+    private BuildTask WithMaker(BuildTask task, string inhabitantId) =>
+        !KeepsMakers || task.Makers?.Any(m => m.InhabitantId == inhabitantId) == true
+            ? task
+            : task with { Makers = [.. task.Makers ?? [], new Maker(inhabitantId, false)] };
+
+    /// <summary>A3322: a maker has used its own thing now; a thing whose makers were not kept stays unsaid.</summary>
+    private void Tried(WorldObject used, string inhabitantId)
+    {
+        if (_builds.TryGetValue(used.TypeId, out var task) && task.BuiltObjectId == used.Id && task.Makers is { } makers
+            && makers.Any(m => m.InhabitantId == inhabitantId && !m.Tried))
+        {
+            _builds[used.TypeId] = task with { Makers = [.. makers.Select(m => m.InhabitantId == inhabitantId ? m with { Tried = true } : m)] };
+        }
+    }
+
+    /// <summary>
+    /// A3322 (D4921, GWTL #57860): what an inhabitant knows of a thing because it worked on it itself; null when it did not. What
+    /// it was made for only for whoever had the idea, as its own need or its own idea's words; whether it has used it only when
+    /// that was kept. No advice and no measure of the core.
+    /// </summary>
+    public OwnWork? OwnWorkOf(Inhabitant inhabitant, WorldObject thing)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        ArgumentNullException.ThrowIfNull(thing);
+        if (!_builds.TryGetValue(thing.TypeId, out var task) || task.BuiltObjectId != thing.Id)
+        {
+            return null;
+        }
+
+        var maker = task.Makers?.FirstOrDefault(m => m.InhabitantId == inhabitant.Id);
+        if (maker is null && task.InhabitantId != inhabitant.Id)
+        {
+            return null;
+        }
+
+        var occasion = _inventions[thing.TypeId].InhabitantId == inhabitant.Id ? task.Occasion : null;
+        return new OwnWork
+        {
+            ForNeed = occasion is { Trigger: NeedOccasion } ? occasion.Want : null,
+            ForIdea = occasion?.Idea,
+            Tried = maker?.Tried,
+        };
     }
 
     private void WorkIn(WorldEvent e, BuildTask task, string planType)
     {
+        task = WithMaker(task, e.InhabitantId); // A3322: whoever works material in is a maker, the helper as well
         var plan = ParsePlan(task);
         var step = task.StepsDone + 1;
         var gathered = task.Gathered.Append(planType).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
@@ -1128,6 +1191,7 @@ public sealed partial class InventionSystem
         }
 
         var built = _objects.Spawn(task.TypeId, new Position(task.SiteX, task.SiteZ));
+        task = WithMaker(task, task.InhabitantId);
         _builds[task.TypeId] = task with { BuiltObjectId = built.Id, Quality = QualityOf(task, built.Id, e.Tick) };
         _inhabitants.Report(new WorldEvent(Built, e.Tick, task.InhabitantId, null, built.Id));
         KnowOwnWork(e.Tick, task);
@@ -1468,6 +1532,16 @@ public sealed partial class InventionSystem
             {
                 hasher.Write("occasion").Write(occasion.Trigger).Write(occasion.Want).Write(occasion.Idea ?? string.Empty)
                     .Write(occasion.Thought ?? string.Empty).Write(occasion.ThoughtLocale ?? string.Empty);
+            }
+
+            // A3322: the makers only when kept, so worlds without the switch keep their hashes.
+            if (b.Makers is { } makers)
+            {
+                hasher.Write("makers").Write(makers.Count);
+                foreach (var maker in makers)
+                {
+                    hasher.Write(maker.InhabitantId).Write(maker.Tried);
+                }
             }
 
             // The offered places only while the decider has not chosen, so buildings without keep their hashes (A1373).

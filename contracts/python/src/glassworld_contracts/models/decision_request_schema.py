@@ -48,6 +48,28 @@ class StuckBuilding(BaseModel):
     )
 
 
+class OwnWork(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    for_need: str | None = Field(
+        None,
+        description='The need it made the thing for (vocabulary need); only when the invention was its own and came from a lack.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    for_idea: str | None = Field(
+        None,
+        description="Its own idea the thing came from, the idea's short English text; only when the invention was its own and came from an idea it still had.",
+        max_length=160,
+        min_length=1,
+    )
+    tried: bool | None = Field(
+        None,
+        description='Whether it has used the finished thing itself. Watching others or hearing of it is not trying. Absent = not known (a building from before).',
+    )
+
+
 class Held(StrEnum):
     hand = 'hand'
     container = 'container'
@@ -84,6 +106,10 @@ class PerceivedObject(BaseModel):
     held: Held | None = Field(
         None,
         description="A3277 (GWTL #56582): this inhabitant has the thing with it - 'hand' = in its hand, 'container' = in the container it holds. Absent = lying there (distance_m 0 alone does not say it). What it knows of itself, never of others. Optional (absent also from an older core).",
+    )
+    own_work: OwnWork | None = Field(
+        None,
+        description='A3322 (D4921): only for a thing THIS inhabitant built itself or helped to build; absent for every other thing (also from an older core). What it knows of its own doing, never a measure of the core and no advice.',
     )
 
 
