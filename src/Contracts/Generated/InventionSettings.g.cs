@@ -32,7 +32,7 @@ namespace GlassWorld.Contracts
         public int HoursBelow { get; set; } = default!;
 
         /// <summary>
-        /// Game hours before the same inhabitant wants to invent again after a wish closed.
+        /// Game hours before the same inhabitant wants to invent again out of the same occasion after a wish closed: each need rests by itself, ripe ideas rest among themselves.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("cooldown_hours")]
         public int CooldownHours { get; set; } = default!;

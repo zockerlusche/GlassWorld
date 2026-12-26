@@ -41,7 +41,7 @@ class InventionTrigger(BaseModel):
     )
     cooldown_hours: int = Field(
         ...,
-        description='Game hours before the same inhabitant wants to invent again after a wish closed.',
+        description='Game hours before the same inhabitant wants to invent again out of the same occasion after a wish closed: each need rests by itself, ripe ideas rest among themselves.',
         ge=0,
         le=100000,
     )
