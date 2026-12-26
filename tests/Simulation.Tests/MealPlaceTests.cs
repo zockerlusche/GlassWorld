@@ -187,7 +187,6 @@ public sealed class MealPlaceTests
         Assert.Throws<InvalidDataException>(() => new UtilityBrain(weights, content.Actions, new HashSet<string>(content.InhabitantModel.Needs.Select(n => n.Id)), content.Objects.PropertyVocabulary));
     }
 
-    /// <summary>What an adult at (0,0) begins that knows nuts, sees an unknown stone close by and remembers a meal at <paramref name="spot"/>.</summary>
     /// <summary>The shipped content without search_remembered_curve - from files, the brain reads its curves when it is made.</summary>
     private static ContentSet WithoutTheCurve()
     {
@@ -214,6 +213,7 @@ public sealed class MealPlaceTests
         }
     }
 
+    /// <summary>What an adult at (0,0) begins that knows nuts, sees an unknown stone close by and remembers a meal at <paramref name="spot"/>.</summary>
     private static (string Action, Position? Aim) Chosen(double hunger, Position? spot, ContentSet content)
     {
         var world = new GlassWorld.Simulation.World(3, content.Calendar);
