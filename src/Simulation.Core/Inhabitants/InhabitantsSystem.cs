@@ -1312,6 +1312,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         SeeEachOther(world);
         NoteNear(world);
         Bond();
+        WakeByCrying(world); // A3324
         probe?.Leave(PartMeeting);
         foreach (var inhabitant in _ordered)
         {
@@ -2273,9 +2274,11 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     private string? PressingBelowNeglect(Inhabitant inhabitant, string action)
     {
         bool Below(Contracts.NeedModel n) => n.NeglectBelow > 0 && inhabitant.Needs.GetValueOrDefault(n.Id, 1.0) < n.NeglectBelow;
+        // A3324: a small child wakes for its thirst earlier than the others (data: crying.child_wakes).
+        bool Presses(Contracts.NeedModel n) => Below(n) || Crying?.WakesFor(inhabitant, n.Id) == true;
         return _model.Needs.Any(n => Below(n) && _brain.Serves(action, n.Id))
             ? null
-            : _model.Needs.FirstOrDefault(n => Below(n) && !_brain.Serves(action, n.Id))?.Id;
+            : _model.Needs.FirstOrDefault(n => Presses(n) && !_brain.Serves(action, n.Id))?.Id;
     }
 
     private void Act(World world, Inhabitant inhabitant)
