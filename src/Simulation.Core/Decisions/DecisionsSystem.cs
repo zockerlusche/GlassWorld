@@ -3017,6 +3017,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 Held = inhabitant.Held == thing.Id ? PerceivedObjectHeld.Hand
                     : inhabitant.Carried.Contains(thing.Id) ? PerceivedObjectHeld.Container
                     : null,
+                Inside = thing.In is { } standing && _objects.TryGet(standing, out _) ? standing : null, // A3315
                 OwnWork = OwnWorkOf?.Invoke(inhabitant, thing), // A3322
             });
         }

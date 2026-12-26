@@ -21,6 +21,7 @@ public sealed class ContainerRules
         _data = data;
         _catalog = catalog;
         _weightOf = weightOf;
+        ContentsStay = data.ContentsStay == true;
         _portions = data.Scoop.Portions.ToDictionary(p => p.Source, p => p.Portion, StringComparer.Ordinal);
     }
 
@@ -40,6 +41,12 @@ public sealed class ContainerRules
     private int? Hold(string containerTypeId) => _data.Amounts is null ? null : HoldMlOf?.Invoke(containerTypeId);
 
     private int? Portion(string typeId) => _data.Amounts is null ? null : PortionMlOf?.Invoke(typeId);
+
+    /// <summary>A3315: whether a container that is put down keeps what is in it; false = everything in it is put down beside it, as before.</summary>
+    public bool ContentsStay { get; init; }
+
+    /// <summary>A3315: whether a thing of this type is a portion of something that flows - without a container it seeps away.</summary>
+    public bool Flows(string typeId) => _data.Scoop.Portions.Any(p => p.Portion == typeId);
 
     /// <summary>A3232: how much of a portion there is, in millilitres (a whole one when nothing else is written on it); null for a thing that is no portion.</summary>
     public int? AmountMl(WorldObject thing)

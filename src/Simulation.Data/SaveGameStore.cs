@@ -24,7 +24,7 @@ public static class SaveGameStore
     public const string ContentFingerprintKey = "content_fingerprint";
 
     /// <summary>Schema version written by this code.</summary>
-    public const int SchemaVersion = 18;
+    public const int SchemaVersion = 19;
 
     private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
 
@@ -167,6 +167,11 @@ public static class SaveGameStore
         // 18 (A3232, D4718): how much of a portion there is, in millilitres. Files from before have none: each is a whole portion.
         """
         ALTER TABLE objects ADD COLUMN ml INTEGER;
+        """,
+
+        // 19 (A3315, D4922): the standing container a thing lies in. Files from before have none: everything lies beside, as it was saved.
+        """
+        ALTER TABLE objects ADD COLUMN inside TEXT;
         """,
     ];
 
@@ -922,7 +927,7 @@ public static class SaveGameStore
 
         foreach (var o in s.Objects)
         {
-            Insert(c, tx, "INSERT INTO objects VALUES($a,$b,$c,$d,$e)", (o.Id, o.TypeId, o.Position.X, o.Position.Z, o.Ml));
+            Insert(c, tx, "INSERT INTO objects VALUES($a,$b,$c,$d,$e,$f)", (o.Id, o.TypeId, o.Position.X, o.Position.Z, o.Ml, o.In));
         }
 
         foreach (var i in s.Inhabitants)
@@ -1164,7 +1169,7 @@ public static class SaveGameStore
             Query(c, "SELECT name, state, increment FROM streams ORDER BY name",
                 r => new KeyValuePair<string, PcgState>(r.GetString(0), new PcgState(ulong.Parse(r.GetString(1), CultureInfo.InvariantCulture), ulong.Parse(r.GetString(2), CultureInfo.InvariantCulture)))),
             long.Parse(meta["next_object"], CultureInfo.InvariantCulture),
-            Query(c, "SELECT id, type, x, z, ml FROM objects ORDER BY id", r => new WorldObject(r.GetString(0), r.GetString(1), new Position(r.GetDouble(2), r.GetDouble(3))) { Ml = r.IsDBNull(4) ? null : r.GetInt32(4) }),
+            Query(c, "SELECT id, type, x, z, ml, inside FROM objects ORDER BY id", r => new WorldObject(r.GetString(0), r.GetString(1), new Position(r.GetDouble(2), r.GetDouble(3))) { Ml = r.IsDBNull(4) ? null : r.GetInt32(4), In = r.IsDBNull(5) ? null : r.GetString(5) }),
             Query(c, "SELECT id, sex, grp, x, z, will_to_live, neglect_ticks, needs, moods, traits, activity, planned FROM inhabitants ORDER BY id",
                 r => new SavedInhabitant(
                     r.GetString(0),

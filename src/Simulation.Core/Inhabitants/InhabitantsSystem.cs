@@ -157,6 +157,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <summary>A3146: an inhabitant scooped a portion at a source into the container it holds (target = the portion, detail = the source).</summary>
     public const string Scooped = "scooped";
 
+    /// <summary>A3315: water without a container seeped away (target = the portion; the inhabitant who poured it out, or nobody).</summary>
+    public const string Seeped = "seeped";
+
     /// <summary>A3148: an inhabitant handed a thing to someone (inhabitant = giver, target = receiver, detail = the thing).</summary>
     public const string Given = "given";
 
@@ -274,6 +277,10 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                     {
                         _objects.SetHeld(thing, null);
                         _objects.Move(thing, gone.Position);
+                        if (Containers?.ContentsStay == true)
+                        {
+                            _objects.PutIn(thing, WorldObjects.PouredOut); // A3315: it finds its place with the next step
+                        }
                     }
 
                     holder.Carried.Clear();
@@ -284,6 +291,18 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 if (holder.Worn == gone.Id)
                 {
                     holder.Worn = null;
+                }
+            }
+        };
+
+        // A3315: a standing container that turned into something that holds nothing (burnt, worked on) keeps nothing in it.
+        _objects.TypeChanged += (_, now) =>
+        {
+            if (_objects.InsideOf(now.Id).Count > 0 && Containers?.IsContainer(now.TypeId) != true)
+            {
+                foreach (var thing in _objects.InsideOf(now.Id).ToList())
+                {
+                    _objects.PutIn(thing, WorldObjects.PouredOut);
                 }
             }
         };
@@ -1045,7 +1064,13 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         if (inhabitant.Held is null)
         {
-            return true;
+            // A3315: water out of a standing container only into another container, not into the bare hand.
+            return target.In is null || Containers?.Flows(target.TypeId) != true;
+        }
+
+        if (_objects.InsideOf(target.Id).Count > 0)
+        {
+            return false; // A3315: a container with things in it only into a free hand, as when it is handed on (GiveRefusal)
         }
 
         return Containers is { } rules && _objects.TryGet(inhabitant.Held, out var container) && rules.IsContainer(container.TypeId)
@@ -1217,17 +1242,50 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     // A3146: puts down what is in the held container at the inhabitant's feet, each thing reported.
     private void PutDownContents(World world, Inhabitant inhabitant, string action)
     {
-        foreach (var id in inhabitant.Carried)
+        foreach (var id in inhabitant.Carried.ToList())
         {
             _objects.SetHeld(id, null);
             _objects.Move(id, inhabitant.Position);
-            if (_objects.TryGet(id, out var thing))
+            if (_objects.TryGet(id, out var thing) && !SeepsAway(world, inhabitant, action, thing))
             {
                 Report(new WorldEvent(Dropped, world.Tick, inhabitant.Id, action, id) { TargetType = thing.TypeId });
             }
         }
 
         inhabitant.Carried.Clear();
+    }
+
+    /// <summary>
+    /// A3315 (GWTL #57877/#58384): water that is put down without a container seeps away - pouring out is putting down the water, not the
+    /// container. Only with the data's contents_stay; before, it lay there as a thing.
+    /// </summary>
+    private bool SeepsAway(World world, Inhabitant? inhabitant, string? action, WorldObject thing)
+    {
+        if (Containers is not { ContentsStay: true } rules || !rules.Flows(thing.TypeId))
+        {
+            return false;
+        }
+
+        Report(new WorldEvent(Seeped, world.Tick, inhabitant?.Id ?? string.Empty, action, thing.Id) { TargetType = thing.TypeId });
+        _objects.Remove(thing.Id);
+        return true;
+    }
+
+    // A3315: what lost its container since the last step (it burnt, fell apart, was put on): water seeps away, things lie where it stood.
+    private void FindPlaces(World world)
+    {
+        if (_objects.OutOfPlace.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var id in _objects.OutOfPlace.ToList())
+        {
+            if (_objects.TryGet(id, out var thing) && !SeepsAway(world, null, null, thing))
+            {
+                _objects.PutIn(id, null);
+            }
+        }
     }
 
     /// <summary>
@@ -1277,6 +1335,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     {
         ArgumentNullException.ThrowIfNull(world);
         var probe = world.Probe;
+        FindPlaces(world);
         HabitsMissed(world); // A1391 PR4 (B9 R12): a time of day that ended - habits of it that were not kept
         probe?.Enter(PartMeeting);
         if (_xs.Length < _ordered.Count)
@@ -4144,6 +4203,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             inhabitant.Held = target.Id;
             _objects.SetHeld(target.Id, inhabitant.Id);
             _objects.Move(target.Id, inhabitant.Position);
+            foreach (var inside in _objects.InsideOf(target.Id).ToList())
+            {
+                inhabitant.Carried.Add(inside); // A3315: what stood in it comes along
+                _objects.SetHeld(inside, inhabitant.Id);
+            }
+
             Report(new WorldEvent(PickedUp, world.Tick, inhabitant.Id, action, target.Id) { TargetType = target.TypeId });
             return true;
         }
@@ -4215,9 +4280,30 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             inhabitant.Held = null;
             _objects.SetHeld(target.Id, null);
             _objects.Move(target.Id, inhabitant.Position);
+            if (SeepsAway(world, inhabitant, action, target))
+            {
+                return true;
+            }
+
             RememberPutDown(world, inhabitant, target);
             Report(new WorldEvent(Dropped, world.Tick, inhabitant.Id, action, target.Id) { TargetType = target.TypeId });
-            PutDownContents(world, inhabitant, action); // A3146: the container put down, everything in it is put down
+            if (Containers?.ContentsStay == true)
+            {
+                // A3315: the container stands there with what is in it.
+                foreach (var inside in inhabitant.Carried)
+                {
+                    _objects.SetHeld(inside, null);
+                    _objects.Move(inside, inhabitant.Position);
+                    _objects.PutIn(inside, target.Id);
+                }
+
+                inhabitant.Carried.Clear();
+            }
+            else
+            {
+                PutDownContents(world, inhabitant, action); // A3146: the container put down, everything in it is put down
+            }
+
             return true;
         }
 
@@ -4226,6 +4312,11 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         {
             _objects.SetHeld(target.Id, null);
             _objects.Move(target.Id, inhabitant.Position);
+            if (SeepsAway(world, inhabitant, action, target))
+            {
+                return true;
+            }
+
             RememberPutDown(world, inhabitant, target);
             Report(new WorldEvent(Dropped, world.Tick, inhabitant.Id, action, target.Id) { TargetType = target.TypeId });
             return true;

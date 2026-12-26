@@ -57,6 +57,22 @@ public sealed class CarryStrength
             ? (int)Math.Clamp(((CarryKg(inhabitant) * (_data.LiftMaxShare ?? 1)) - LoadKg(inhabitant)) / kg * portionMl, 0, int.MaxValue)
             : null;
 
+    /// <summary>
+    /// A3315: whether the inhabitant can lift this thing with what is in it, by its strength and what it has with it - the same
+    /// limit as when it scoops (<see cref="CarriesMl"/>), so nobody lifts by setting down first what it could not have filled.
+    /// </summary>
+    public bool Lifts(Inhabitant inhabitant, WorldObject container)
+    {
+        ArgumentNullException.ThrowIfNull(container);
+        var kg = WeightOf(container) ?? 0;
+        foreach (var id in _objects.InsideOf(container.Id))
+        {
+            kg += _objects.TryGet(id, out var inside) ? WeightOf(inside) ?? 0 : 0;
+        }
+
+        return kg + LoadKg(inhabitant) <= (CarryKg(inhabitant) * (_data.LiftMaxShare ?? 1)) + 1e-9;
+    }
+
     /// <summary>The weight of a thing in kg: that of its type, for a portion by how much of it there is; null = none known.</summary>
     public double? WeightOf(WorldObject thing)
     {

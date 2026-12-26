@@ -3075,6 +3075,10 @@
       "text": "Scooped"
     },
     {
+      "key": "vocab.event.seeped",
+      "text": "Seeped away"
+    },
+    {
       "key": "vocab.event.picked_up",
       "text": "Picked up"
     },
