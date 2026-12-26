@@ -175,7 +175,7 @@
       "schema": "durability-settings"
     },
     {
-      "pattern": "family/*.json",
+      "pattern": "family/settings.json",
       "schema": "family-settings"
     },
     {
