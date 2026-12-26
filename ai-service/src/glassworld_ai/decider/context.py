@@ -186,7 +186,7 @@ def _build_values(
         # v30 (A3223): the remembered ones out of sight by the same rule as those in sight.
         values["farther"] = _farther(request, settings, who=who, nickname=nickname, kin=kin)
     if template.version >= 3:
-        values["body"] = _body(request, settings)
+        values["body"] = _body(request, settings, called)
         values["environment"] = _environment(
             request,
             vocab,
@@ -644,14 +644,36 @@ def _v2_values(
     }
 
 
-def _body(request: DecisionRequest, settings: dict[str, Any]) -> str:
+def _felt_word(felt: float, comfort: str | None, settings: dict[str, Any]) -> str:
+    """v38 (A3295, GWTL #57748): the word for the core's step, which knows this inhabitant's own
+    zone ([settings.comfort_words]), or its stronger word below a felt temperature
+    ([settings.comfort_stronger]). Without step or words: the limits of [settings.felt_words]."""
+    said = _table_of(settings, "comfort_words").get(comfort or "")
+    if said is None:
+        return _word(_bands(settings, "felt_words"), felt)
+    table: object = settings.get("comfort_stronger", {})
+    raw = cast(dict[str, object], table).get(comfort or "") if isinstance(table, dict) else None
+    if isinstance(raw, dict):
+        stronger = cast(dict[str, Any], raw)
+        if felt < float(stronger["below"]):
+            return str(stronger["word"])
+    return said
+
+
+def _body(
+    request: DecisionRequest,
+    settings: dict[str, Any],
+    called: Callable[[str], str | None] | None = None,
+) -> str:
     """Prompt v3 (B2540/B2543): what you wear, how warm you feel, how you feel. Only beliefs and
     felt states, never the truth or the cause."""
     inhabitant = request.inhabitant
     lines: list[str] = []
     felt = inhabitant.felt_temperature_c
     if felt is not None:
-        lines.append(f"- You feel {_word(_bands(settings, 'felt_words'), float(felt))}.")
+        comfort = getattr(request.environment, "comfort", None)
+        step = _id(comfort) if comfort is not None else None
+        lines.append(f"- You feel {_felt_word(float(felt), step, settings)}.")
     # v16 (A1793, Marcel 15a 'Waten bei Kaelte'): the core sends wet and in_water; earlier
     # versions never said them. Words from the data ([settings.body_lines]); no line = not shown.
     body_raw: object = settings.get("body_lines")
@@ -666,11 +688,16 @@ def _body(request: DecisionRequest, settings: dict[str, Any]) -> str:
     slots = cast(dict[str, str], slots_raw) if isinstance(slots_raw, dict) else {}
     if inhabitant.worn == []:  # sent and empty: wears nothing (absent = unknown, no line)
         lines.append("- You wear nothing.")
+    named = _table_of(settings, "worn_words").get("named")  # v38: with its own name for it
     for item in inhabitant.worn or []:
         slot = _id(item.slot)
+        thing = _humanize(_id(item.type_id))
+        name = (called(_id(item.type_id)) if called and named else None) or ""
+        if named and (name := name.replace('"', "").strip()):
+            thing = Template(named).safe_substitute(thing=thing, name=name)
         believed = ", ".join(_humanize(_id(p)) for p in item.properties)
         lines.append(
-            f"- You wear {_humanize(_id(item.type_id))} {slots.get(slot, slot)}"
+            f"- You wear {thing} {slots.get(slot, slot)}"
             + (f" (you think it is {believed})" if believed else "")
         )
     severity = _bands(settings, "severity_words")
