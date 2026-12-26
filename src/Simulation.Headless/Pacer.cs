@@ -7,10 +7,9 @@ namespace GlassWorld.Simulation.Headless;
 /// <list type="bullet">
 /// <item><c>--tick-ms N</c> (N &gt; 0): every tick takes at least N ms (833 ≈ the game at normal speed).</item>
 /// <item><c>--tick-ms 0</c> (default): as fast as possible while no AI call is running. While a question
-/// or job is out (live AI), ticks pass at the game's fastest speed (normal speed × the largest
-/// fast-forward factor of content/world/time.json, x16 = 52 ms per tick), so the run does not race
-/// through days while answers are on their way: the answer takes effect after the same number of ticks
-/// as in the game at that speed. With the mock nothing is ever running, so the run is as fast as before.</item>
+/// or job is out (live AI), ticks pass at the game's normal speed (833 ms per tick) or that of <c>--speed</c>,
+/// so the answer takes effect after the same number of ticks as in the game at that speed (A3305: at x16, the
+/// default before, it came a median of 81 game minutes late and the routine had long begun something else). With the mock nothing is ever running, so the run is as fast as before.</item>
 /// </list>
 /// </summary>
 internal sealed class Pacer(TimeSpan fixedInterval, TimeSpan busyInterval, Func<TimeSpan> clock, Action<TimeSpan> sleep)

@@ -104,14 +104,15 @@ real time per tick is chosen differently:
 
 - `--tick-ms N` (N > 0): every tick takes at least N ms (833 = the game at normal speed, 52 = at x16).
 - `--tick-ms 0` (default): as fast as possible while no question or job is out with the AI; while one is
-  out (live only), ticks pass at the game's fastest speed (normal speed × the largest fast-forward factor in
-  `content/world/time.json`, x16 = 52 ms per tick). So a run never races through days while answers are on
-  their way, and a live game day takes at most about 75 s of real time. With the mock nothing is
+  out (live only), ticks pass at the game's normal speed (833 ms per tick). So a run never races through days
+  while answers are on their way, and a live game day takes at most 20 minutes of real time. Until A3305 this was
+  the fastest speed (x16) while the core asked as at normal speed, a mix the game does not have: answers came a
+  median of 81 game minutes late (D4917). Numbers of live runs before and after are not comparable. With the mock nothing is
   ever out, so mock runs are exactly as fast and as deterministic as before.
 - `--speed N` (A1587, B2804): the game speed the run plays (1 or a fast-forward factor of `time.json`). The
   core gets it as the game's logged command `set_speed` (it paces the AI by it), and while a question or job is
-  out ticks pass at that speed (`--speed 1`: 833 ms per tick, `--speed 16`: 52 ms). Without it the core stays at
-  normal speed and busy ticks pass at the fastest speed, as before.
+  out ticks pass at that speed (`--speed 1`: 833 ms per tick, `--speed 16`: 52 ms). Without it both are at
+  normal speed.
 
 A live run is not reproducible from the seed alone; record it with `--save` and replay it.
 
