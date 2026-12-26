@@ -2367,6 +2367,9 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>A1392 PR2: whether a thing is a body or a grave - never a partner of another thing; set by the host.</summary>
     public Func<WorldObject, bool>? IsRemains { get; set; }
 
+    /// <summary>A3319: whether the body of one who died is covered; null for every other thing, a grave as well - set by the host.</summary>
+    public Func<WorldObject, bool?>? CoveredBody { get; set; }
+
     // A1392 PR2: the things without bodies and graves (never a partner of a combining action).
     private List<WorldObject> Untouchable(List<WorldObject> things) => IsRemains is { } isRemains && things.Exists(t => isRemains(t)) ? things.FindAll(t => !isRemains(t)) : things;
 
@@ -3001,6 +3004,9 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 ofType.Add(thing.TypeId, type);
             }
 
+            // A3319 (GWTL #58392): one sees of a body that it lies still, and whether somebody covered it.
+            var covered = _settings.RemainsInRequest == true ? CoveredBody?.Invoke(thing) : null;
+
             // Every perceived thing of one type shares the SAME list and label instance (the request is only
             // written out as JSON). Whoever edits a built request in place (trimming, a test helper) must copy
             // the list first, or the edit lands on every thing of that type.
@@ -3018,6 +3024,8 @@ public sealed partial class DecisionsSystem : IWorldSystem
                     : inhabitant.Carried.Contains(thing.Id) ? PerceivedObjectHeld.Container
                     : null,
                 OwnWork = OwnWorkOf?.Invoke(inhabitant, thing), // A3322
+                LyingStill = covered is null ? null : true,
+                Covered = covered == true ? true : null,
             });
         }
 

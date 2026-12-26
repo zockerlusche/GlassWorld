@@ -208,6 +208,13 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
     public bool IsRemains(WorldObject? thing) =>
         thing is not null && ((_data.BodyType is { } body && thing.TypeId == body) || (_data.GraveType is { } grave && thing.TypeId == grave));
 
+    /// <summary>A3319: whether the body of one who died is covered; null for every other thing, a grave as well.</summary>
+    public bool? CoveredBody(WorldObject thing)
+    {
+        ArgumentNullException.ThrowIfNull(thing);
+        return thing.TypeId == _data.BodyType && _remains.TryGetValue(thing.Id, out var r) ? r.Covered : null;
+    }
+
     /// <summary>
     /// A1392 PR2 (B2472): whether an action may take a thing as target as far as the dead are concerned - on a body or a grave
     /// only the data's remains actions, and those only there (the core's rule, at the offer, the answer and the doing).

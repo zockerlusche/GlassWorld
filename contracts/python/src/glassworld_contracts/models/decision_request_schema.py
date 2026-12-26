@@ -111,6 +111,14 @@ class PerceivedObject(BaseModel):
         None,
         description='A3322 (D4921): only for a thing THIS inhabitant built itself or helped to build; absent for every other thing (also from an older core). What it knows of its own doing, never a measure of the core and no advice.',
     )
+    lying_still: bool | None = Field(
+        None,
+        description='A3319 (GWTL #58392): someone who died lies here - as one sees it: lies still and does not answer. Only sent when true and while the decider settings have remains_in_request on, never for a grave. Optional.',
+    )
+    covered: bool | None = Field(
+        None,
+        description='A3319 (GWTL #57634): the one who lies here has been covered by somebody; everybody who sees it sees that. No bar and no advice. Only sent when true, together with lying_still. Optional.',
+    )
 
 
 class OptionTopic(BaseModel):
@@ -519,7 +527,7 @@ class PerceivedInhabitant(BaseModel):
     )
     lying_still: bool | None = Field(
         None,
-        description='B9 R16: lies still and does not answer; the core alone knows why. Optional.',
+        description='B9 R16: lies still and does not answer. The core never fills it: one who died is a thing (perception.objects.lying_still), one who sleeps has asleep. Optional.',
     )
     asleep: bool | None = Field(
         None,

@@ -185,6 +185,42 @@ public sealed class RemainsTests : IDisposable
         Assert.DoesNotContain(asked.Options, o => o.Action == "bury"); // it rests after the failure
     }
 
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void WhoSeesABodySeesThatItLiesStillAndWhetherItIsCovered(bool on, bool covered)
+    {
+        // A3319 (GWTL #57634/#58392): in 110 of 116 logged questions at a covered body nothing said that it was covered. Off in the data.
+        var port = new HoldingPort();
+        var (host, _, b, body) = Died(port, ContentWithoutLeisure.Value);
+        Assert.NotEqual(true, host.DeciderSettings.RemainsInRequest);
+        host.DeciderSettings.RemainsInRequest = on;
+        if (covered)
+        {
+            Do(host, b, "cover", body);
+        }
+
+        b.Beliefs.Set(Body, "edible", false, 1.0);
+        for (var t = 0; t < 2000 && host.Decisions.Open.Any(q => q.InhabitantId == b.Id); t++)
+        {
+            host.World.Step();
+        }
+
+        b.Planned = null;
+        port.Held.Clear();
+        var other = host.Objects.Spawn("flint", new Position(body.Position.X + 2, body.Position.Z));
+        Do(host, b, "bury", body); // no pit: it asks what else to do, with what it sees
+        var asked = Assert.Single(port.Held, r => r.Occasion == DecisionsSystem.ActionFailed);
+        var isCovered = Assert.Single(host.LifeEnd!.Remains).Covered;
+        Assert.True(!covered || isCovered, "it stays covered");
+        var seen = Assert.Single(asked.Perception.Objects, o => o.Id == body.Id);
+        Assert.Equal<(bool?, bool?)>((on ? true : null, on && isCovered ? true : null), (seen.LyingStill, seen.Covered));
+        var thing = Assert.Single(asked.Perception.Objects, o => o.Id == other.Id);
+        Assert.Equal<(bool?, bool?)>((null, null), (thing.LyingStill, thing.Covered));
+        Assert.Null(host.LifeEnd.CoveredBody(other));
+    }
+
     [Fact]
     public void CoveringKeepsABodyLongerButNeverBeyondTheLatestDay()
     {
