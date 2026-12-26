@@ -4,31 +4,31 @@
   "entries": [
     {
       "id": "box",
-      "description": "A block with straight sides."
+      "description": "A solid block with straight sides."
     },
     {
       "id": "cylinder",
-      "description": "A round rod or log."
+      "description": "A solid round rod or log."
     },
     {
       "id": "sphere",
-      "description": "A ball."
+      "description": "A solid ball."
     },
     {
       "id": "cone",
-      "description": "A round shape with a point."
+      "description": "A solid round shape with a point."
     },
     {
       "id": "wedge",
-      "description": "A shape thick at one end and thin at the other."
+      "description": "A solid shape, thick at one end and thin at the other."
     },
     {
       "id": "plank",
-      "description": "A flat, long board."
+      "description": "A solid, flat, long board."
     },
     {
       "id": "ring",
-      "description": "A round band with a hole."
+      "description": "A solid round band with a hole through the middle."
     },
     {
       "id": "hemisphere_open",
@@ -36,11 +36,11 @@
     },
     {
       "id": "tube_open",
-      "description": "A round wall with a floor, open at the top."
+      "description": "A hollow round tube with a floor, open at the top."
     },
     {
       "id": "box_open",
-      "description": "Four straight walls with a floor, open at the top."
+      "description": "A hollow box: four straight walls with a floor, open at the top."
     }
   ]
 }

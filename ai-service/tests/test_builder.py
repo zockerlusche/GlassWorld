@@ -38,6 +38,8 @@ from glassworld_ai.prompts import load_prompt
 from glassworld_ai.queue import ModelQueue
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.validation import ContractValidator
+from glassworld_ai.vocabulary import Vocabulary
+from glassworld_ai.words import ContextError, plain_id
 from glassworld_contracts import GenerationJob
 
 REPO = Path(__file__).resolve().parents[2]
@@ -651,3 +653,74 @@ def test_without_contact_a_hanging_part_is_not_sent_back(settings: Settings) -> 
     handler, log = _handler(settings, [_hanging()], 2)
     assert asyncio.run(handler(JOB)).attempts == 1
     assert [r["outcome"] for r in log.read()] == ["ok"]
+
+
+SHAPES = Vocabulary.load(REPO / "content/vocabulary").entries["shape"]
+HOLLOW = {"hemisphere_open", "tube_open", "box_open"}
+
+
+def test_v7_says_of_each_shape_whether_it_is_solid_or_hollow(settings: Settings) -> None:
+    """A3303 (GWTL #57519): one line per shape of the request, in its order, with the vocabulary's
+    words - and the vocabulary calls every shape either solid or hollow, as the core measures it."""
+    v7 = load_prompt(settings.prompts_dir, "builder/plan", 7)
+    text = v7.render(plan_values(JOB, v7, TEXTS, SHAPES)).user
+    asked = [plain_id(s) for s in JOB_DATA["payload"]["build_plan"]["shapes"]]
+    listed = text.split("## Shapes you can use\n")[1].split("\n\n")[0].splitlines()
+    assert listed == [f"- {i}: {SHAPES[i]}" for i in asked]
+    for shape, words in SHAPES.items():
+        assert ("hollow" in words.lower()) == (shape in HOLLOW), shape
+        assert ("solid" in words.lower()) == (shape not in HOLLOW), shape
+
+
+def test_v7_without_a_description_is_an_error_not_a_bare_name(settings: Settings) -> None:
+    v7 = load_prompt(settings.prompts_dir, "builder/plan", 7)
+    for shapes in (None, {i: t for i, t in SHAPES.items() if i != "ring"}):
+        with pytest.raises(ContextError, match=r"no description for the shapes .*ring"):
+            plan_values(JOB, v7, TEXTS, shapes)
+
+
+def test_v7_is_v5_plus_the_kit_and_the_room_and_names_no_solution(settings: Settings) -> None:
+    """GWTL #57519: tools and request only - no word about vessels, water or a smallest size; all
+    else, the feedback on a refused plan included, as in v5."""
+    told = _told({"trigger": "need", "want": "thirst"}, {"locale": "en", "text": "It may work."})
+    v5 = load_prompt(settings.prompts_dir, "builder/plan", 5)
+    v7 = load_prompt(settings.prompts_dir, "builder/plan", 7)
+    old, new = v5.system.splitlines(), v7.system.splitlines()
+    added = " ".join(line for line in new if line not in old)
+    assert "the size the inventor imagined" in added
+    assert "fills it" in added
+    for word in ("vessel", "cup", "bowl", "container", "water", "litre", "hold", "at least"):
+        assert word not in f"{added} {' '.join(SHAPES.values())}".lower(), word
+    before = v5.render(plan_values(told, v5, TEXTS, SHAPES)).user
+    after = v7.render(plan_values(told, v7, TEXTS, SHAPES)).user
+    parts = [t.split("## Shapes you can use\n") for t in (before, after)]
+    assert parts[0][0] == parts[1][0]
+    assert parts[0][1].split("\n\n", 1)[1] == parts[1][1].split("\n\n", 1)[1]
+    assert v5.settings["retry"] == v7.settings["retry"]
+    assert v5.settings["occasion"] == v7.settings["occasion"]
+
+
+def test_v9_is_v7_with_the_room_of_v5(settings: Settings) -> None:
+    """GWTL #57766: the candidate says what the kit is and nothing about the inventor's size."""
+    v5, v7, v9 = (load_prompt(settings.prompts_dir, "builder/plan", v) for v in (5, 7, 9))
+    added = [line for line in v9.system.splitlines() if line not in v5.system.splitlines()]
+    assert [line for line in added if line not in v7.system.splitlines()] == []
+    assert "fills it" in " ".join(added)
+    assert "inventor imagined" not in v9.system
+    assert set(v5.system.splitlines()) <= set(v9.system.splitlines())
+    told = _told({"trigger": "need", "want": "thirst"}, {"locale": "en", "text": "It may work."})
+    after = [v.render(plan_values(told, v, TEXTS, SHAPES)).user for v in (v7, v9)]
+    assert after[0] == after[1]
+    assert v7.settings == v9.settings
+
+
+@pytest.mark.parametrize(("base", "version"), [(5, 10), (9, 11)])
+def test_the_remark_is_all_that_v10_and_v11_add(
+    base: int, version: int, settings: Settings
+) -> None:
+    """A3320 (GWTL #57983/#58050): until a part hangs in the air both ask word for word alike."""
+    old, new = (load_prompt(settings.prompts_dir, "builder/plan", v) for v in (base, version))
+    assert (old.system, old.user) == (new.system, new.user)
+    retry = dict(new.settings["retry"])
+    assert "$problem" in retry.pop("remark")
+    assert {**new.settings, "retry": retry} == dict(old.settings)

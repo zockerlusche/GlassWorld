@@ -1625,6 +1625,7 @@ def _ollama_builder(settings: Settings, ollama: OllamaClient, app: FastAPI) -> O
         tolerance=bounds_tolerance(settings.content_dir),
         texts=_texts(settings),
         contact=loose_part_contact(settings.content_dir),
+        shapes=Vocabulary.load(settings.content_dir / "vocabulary").entries.get("shape"),
     )
 
 
