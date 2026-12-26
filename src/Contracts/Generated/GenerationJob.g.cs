@@ -177,6 +177,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("idea")]
         public InventionIdea? Idea { get; set; } = default!;
 
+        /// <summary>
+        /// A3269 (GWTL #55984, #57235): what this inhabitant made before for the same need and found out about it itself, newest first. Only things it invented and that were built; never what the core measured, no cause, no advice. Omitted when there is none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("earlier")]
+        public System.Collections.Generic.ICollection<EarlierThing>? Earlier { get; set; } = default!;
+
     }
 
     /// <summary>
@@ -224,6 +231,82 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("thought")]
         public Thought? Thought { get; set; } = default!;
+
+        /// <summary>
+        /// A3269 (GWTL #55984, #57235): what this inhabitant made before for the same need and found out about it itself, newest first. Only things it invented and that were built; never what the core measured, no cause, no advice. Omitted when there is none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("earlier")]
+        public System.Collections.Generic.ICollection<EarlierThing>? Earlier { get; set; } = default!;
+
+    }
+
+    /// <summary>
+    /// A3269: a thing the inhabitant invented and built before, and what it noticed about it itself.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class EarlierThing
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("type")]
+        public string Type { get; set; } = default!;
+
+        /// <summary>
+        /// What the inhabitant calls it.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("label")]
+        public LocalizedName? Label { get; set; } = default!;
+
+        /// <summary>
+        /// The kinds of things it was made of.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("made_of")]
+        public System.Collections.Generic.ICollection<NamedKind> MadeOf { get; set; } = new System.Collections.ObjectModel.Collection<NamedKind>();
+
+        /// <summary>
+        /// Only properties it expected of the thing (the invention's introduces) and found out itself.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("noticed")]
+        public System.Collections.Generic.ICollection<NoticedProperty> Noticed { get; set; } = new System.Collections.ObjectModel.Collection<NoticedProperty>();
+
+    }
+
+    /// <summary>
+    /// A3269: a kind of thing and, for an invention, what the inhabitant calls it.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class NamedKind
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("type")]
+        public string Type { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("label")]
+        public LocalizedName? Label { get; set; } = default!;
+
+    }
+
+    /// <summary>
+    /// A3269: whether a thing has a property, as the inhabitant found out itself.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class NoticedProperty
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("property")]
+        public string Property { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("value")]
+        public bool Value { get; set; } = default!;
+
+        /// <summary>
+        /// experienced (tried it) or seen (looked at it); never heard or guessed.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("source")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<KnowledgeSource>))]
+        public KnowledgeSource Source { get; set; } = default!;
 
     }
 

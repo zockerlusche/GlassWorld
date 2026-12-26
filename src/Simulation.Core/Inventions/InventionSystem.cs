@@ -656,6 +656,7 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
                     Materials = materials,
                     TechLevel = Milestones?.TechLevel ?? settings.TechLevel,
                     Limits = new InventionLimits { MaxSizeM = settings.Limits.MaxSizeM, MaxParts = settings.Limits.MaxParts, MaxRounds = settings.Limits.MaxRounds },
+                    Earlier = idea is null ? EarlierFor(inhabitant, want) : null,
                 },
             },
         };
@@ -881,7 +882,7 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         var idea = want.IdeaId is { } ideaId && _inhabitants.TryGet(want.InhabitantId, out var inhabitant)
             ? inhabitant.Ideas.Ideas.FirstOrDefault(i => i.Id == ideaId)?.Text
             : null;
-        return new PlanOccasion(want.IdeaId is null ? "need" : "idea", want.Want, idea, shown?.Text, shown?.Locale.ToString());
+        return new PlanOccasion(want.IdeaId is null ? NeedOccasion : "idea", want.Want, idea, shown?.Text, shown?.Locale.ToString());
     }
 
     /// <summary>B2487: a retryable failure keeps the wish and sends it again later with a new id; otherwise it closes.</summary>

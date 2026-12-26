@@ -56,6 +56,36 @@ class Spacing(BaseModel):
         ge=0.0,
         le=100.0,
     )
+    step_aside_action: str | None = Field(
+        None,
+        description='A3293: one standing awake in the way where a walker has no room to pass steps beside its line, if its life phase allows this action (one too small to walk stays); absent = nobody steps aside.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    squeeze_after_minutes: int | None = Field(
+        None,
+        description='A3293: a walk that has got no closer for this many game minutes (counted as for stall_minutes, below it) squeezes past those standing or lying in its way where there is no room beside them; 0 or absent = never. Walkers are never squeezed past.',
+        ge=0,
+        le=1440,
+    )
+    squeeze_anyway_after_minutes: int | None = Field(
+        None,
+        description='A3293: the same, later, also where there is room beside them but stepping aside did not get the walker past (between squeeze_after_minutes and stall_minutes, when the walk is given up); 0 or absent = never.',
+        ge=0,
+        le=1440,
+    )
+    squeeze_separation_m: float | None = Field(
+        None,
+        description='A3293: how near the squeezing walker may come to them (instead of min_separation_m, at most that; 0 = no distance kept, needed on a way one cell wide).',
+        ge=0.0,
+        le=5.0,
+    )
+    squeeze_pace: float | None = Field(
+        None,
+        description='A3293: the part of its step the walker makes on the tick it starts to squeeze past somebody (absent = 1).',
+        ge=0.1,
+        le=1.0,
+    )
     min_separation_m: float = Field(
         ...,
         description='No inhabitant ends a move closer than this to another: a walker that would is put on the nearest free spot beside the other (deterministic, no random draw). At most conversation_min_m, checked at load.',
