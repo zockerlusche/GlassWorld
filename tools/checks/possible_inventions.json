@@ -199,7 +199,21 @@
       "reason": "as above"
     },
     {
+      "path": "prompts/review/night.v14.toml",
+      "word": "haus",
+      "status": "ok",
+      "owner": "GW2",
+      "reason": "as above"
+    },
+    {
       "path": "prompts/dialogue/talk.v9.toml",
+      "word": "haus",
+      "status": "ok",
+      "owner": "GW2",
+      "reason": "as above"
+    },
+    {
+      "path": "prompts/dialogue/talk.v10.toml",
       "word": "haus",
       "status": "ok",
       "owner": "GW2",
