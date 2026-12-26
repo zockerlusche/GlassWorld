@@ -51,7 +51,7 @@ def test_decide_v30_says_what_v29_says_and_only_adds_two_words() -> None:
     assert {k: v for k, v in v30.settings.items() if k != "farther"} == {
         k: v for k, v in v29.settings.items() if k != "farther"
     }
-    assert SETTINGS.decider_prompt_version == 29  # inactive until measured (D4740)
+    assert SETTINGS.decider_prompt_version == 33  # v30 inactive (D4740)
 
 
 def test_decide_v30_calls_a_remembered_one_by_the_name_it_knows() -> None:

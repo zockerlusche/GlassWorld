@@ -88,5 +88,5 @@ def test_v29_says_nothing_of_departed() -> None:
     assert "Quirin" not in text and "someone you were close to" not in text
 
 
-def test_v29_stays_active_until_measured() -> None:
-    assert load_settings().decider_prompt_version == 29
+def test_v33_is_active() -> None:
+    assert load_settings().decider_prompt_version == 33
