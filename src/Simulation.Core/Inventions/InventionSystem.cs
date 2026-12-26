@@ -342,7 +342,7 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
             hasher.Write(r.TypeId).Write(r.RequestId).Write(r.InhabitantId).Write(r.Tick).Write(r.InventionJson).Write(r.SoundJson ?? string.Empty);
             if (r.Derived is { } derived)
             {
-                hasher.Write("derived").Write(derived.DensityPermille ?? -1);
+                hasher.Write("derived").Write(derived.DensityPermille ?? -1).Write(derived.HoldMl ?? -1);
             }
 
             foreach (var p in _types.TrueProperties(r.TypeId).Order(StringComparer.Ordinal))
@@ -459,7 +459,32 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         }
 
         RestoreBuilds(state);
+        MeasureOldHollows();
     }
+
+    /// <summary>
+    /// A3232 (GWTL #54711 (1)): things of a save from before the hollow was kept are measured now, from the plan they were built
+    /// by. Only the hollow - what the measures granted when the plan was accepted stays as it was.
+    /// </summary>
+    private void MeasureOldHollows()
+    {
+        if (TechGated || _rules.Derivation is not { } derivation)
+        {
+            return;
+        }
+
+        foreach (var record in _inventions.Values.Where(r => r.Derived is { HoldMl: null }).ToList())
+        {
+            if (_builds.TryGetValue(record.TypeId, out var task) && task.PlanJson is { } json && JsonSerializer.Deserialize<BuildPlan>(json, RecordJson) is { } plan)
+            {
+                _inventions[record.TypeId] = record with { Derived = record.Derived! with { HoldMl = derivation.HoldMl(plan, FluidOf) } };
+            }
+        }
+    }
+
+    /// <summary>A3232: what the largest hollow of an invented thing holds, in millilitres (0 = none); null when it was never measured.</summary>
+    /// <param name="typeId">The type.</param>
+    public int? HoldMlOf(string typeId) => _inventions.TryGetValue(typeId, out var record) ? record.Derived?.HoldMl : null;
 
     private static Invention Parse(InventionRecord record) =>
         JsonSerializer.Deserialize<Invention>(record.InventionJson, RecordJson)
