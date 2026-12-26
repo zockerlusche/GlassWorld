@@ -16,6 +16,8 @@ from glassworld_ai.words import humanize, plain_id
 from glassworld_contracts.models.mock_jobs_schema import MockJobs
 
 DATA_FILE = Path("ai") / "mock-jobs.json"
+# A3349: the contract's limit for a name (common.schema.json LocalizedName), not a balancing value.
+NAME_MAX_CHARS = 40
 
 
 @dataclass(frozen=True)
@@ -45,12 +47,14 @@ class MockWords:
     def names(self, material: str, labels: dict[str, str] | None = None) -> dict[str, str]:
         """The invention's name in every language of the data, {material} filled in with the
         material in that language (A3097): its own label (an invented thing), else the name of its
-        kind in the data, else its id in words - never the bare id in another language."""
+        kind in the data, else its id in words - never the bare id in another language. A thing
+        made of a thing made of a thing gets no longer name than the contract allows (A3349)."""
         names: dict[str, str] = {}
         for n in self.data.invention.names:
             locale = plain_id(n.locale)
             word = (labels or {}).get(locale) or self.things.get(locale, {}).get(material)
-            names[locale] = n.text.replace("{material}", word or humanize(material))
+            name = n.text.replace("{material}", word or humanize(material))
+            names[locale] = name[:NAME_MAX_CHARS].rstrip()
         return names
 
 
