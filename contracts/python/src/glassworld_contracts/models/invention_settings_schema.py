@@ -103,6 +103,12 @@ class InventionSettings(BaseModel):
         ge=1,
         le=16,
     )
+    earlier_max: int | None = Field(
+        None,
+        description='A3269: at most this many things the inhabitant made before for the same need go with an invention and a plan job, newest first. Absent or 0 = none.',
+        ge=0,
+        le=8,
+    )
     require_base_function: bool | None = Field(
         None,
         description='Final check point 11 (D827 R31): when true, an invention without a base function is refused (missing_base_function). False while the guard does not map things yet; a base function that is not in the list is always refused.',

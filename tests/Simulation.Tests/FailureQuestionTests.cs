@@ -96,6 +96,38 @@ public sealed class FailureQuestionTests
     }
 
     [Fact]
+    public void SomeoneWhoFellAsleepIsOfferedAgainOnceAwakeAndNothingIsAsked()
+    {
+        // A3297 (GWTL #57312): sleep passes by itself - the talk it ended neither rests nor asks a question.
+        var (host, port, thing) = World();
+        var joro = host.Inhabitants.Get("inh-000001");
+        var other = NewInhabitant("inh-000002", new Position(3, 0));
+        host.Inhabitants.Add(other);
+        joro.Needs["company"] = 0.2;
+        other.Needs["sleep"] = 0.1;
+        var sleep = Content.Value.InhabitantModel.Togetherness!.SleepAction;
+        other.Activity = new Activity(sleep, null, other.Position, 1_000);
+        var events = new List<WorldEvent>();
+        host.Inhabitants.Reported += events.Add;
+
+        joro.Activity = new Activity("talk_to", other.Id, other.Position, null);
+        host.World.Step();
+        var cancelled = Assert.Single(events, e => e.Kind == InhabitantsSystem.ActionCancelled && e.InhabitantId == joro.Id);
+        Assert.Equal(("talk_to", other.Id, InhabitantsSystem.ListenerAsleep), (cancelled.Action, cancelled.TargetId, cancelled.Detail));
+        Assert.DoesNotContain(host.Decisions.Open, q => q.Kind == DecisionsSystem.ActionFailed);
+        Assert.Empty(joro.Resting);
+
+        // Awake again: the next question, whatever it is about, offers the talk.
+        other.Activity = new Activity("idle", null, other.Position, 1_000_000);
+        joro.Activity = new Activity("idle", null, joro.Position, 1_000_000);
+        Fail(host, thing, InhabitantsSystem.TooHigh);
+        host.World.Step();
+        var question = Assert.Single(host.Decisions.Open, q => q.Kind == DecisionsSystem.ActionFailed);
+        var request = ContractSerializer.Deserialize<DecisionRequest>(Assert.Single(port.Sent, s => s.Id == question.RequestId).Json);
+        Assert.Contains(request.Options, o => o.Action == "talk_to" && o.Target == other.Id);
+    }
+
+    [Fact]
     public void AFailureQuestionIsReadBackFromItsSubject()
     {
         var failure = DecisionsSystem.FailureOf("failed:talk_to|-|listener_asleep")!;
@@ -132,22 +164,27 @@ public sealed class FailureQuestionTests
     {
         var port = new RecordingPort();
         var host = SimulationHost.CreateEmpty(ContentCopy.Value, 21, port, "de");
-        var model = Content.Value.InhabitantModel;
-        var joro = new Inhabitant(
-            "inh-000001",
-            "female",
-            1,
-            new Position(0, 0),
-            model.Needs.ToDictionary(n => n.Id, _ => 1.0, StringComparer.Ordinal),
-            model.Moods.ToDictionary(m => m.Id, m => m.Baseline, StringComparer.Ordinal),
-            model.Start.Traits.ToDictionary(t => t.Id, t => (t.Min + t.Max) / 2, StringComparer.Ordinal),
-            model.WillToLive.Start);
+        var joro = NewInhabitant("inh-000001", new Position(0, 0));
         host.Inhabitants.Add(joro);
         joro.Name = "Joro";
         joro.Activity = new Activity("idle", null, joro.Position, 1_000_000);
         var thing = host.Objects.Spawn("apple", new Position(1, 0));
         joro.Beliefs.Set("apple", "edible", true, 1.0);
         return (host, port, thing);
+    }
+
+    private static Inhabitant NewInhabitant(string id, Position at)
+    {
+        var model = Content.Value.InhabitantModel;
+        return new Inhabitant(
+            id,
+            "female",
+            1,
+            at,
+            model.Needs.ToDictionary(n => n.Id, _ => 1.0, StringComparer.Ordinal),
+            model.Moods.ToDictionary(m => m.Id, m => m.Baseline, StringComparer.Ordinal),
+            model.Start.Traits.ToDictionary(t => t.Id, t => (t.Min + t.Max) / 2, StringComparer.Ordinal),
+            model.WillToLive.Start);
     }
 
     /// <summary>The shipped content without the free-moment question, so only the failure asks (it would take the room and the decider).</summary>
