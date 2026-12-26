@@ -78,13 +78,33 @@ def test_a_faithful_sentence_is_said(own: str, locale: str, said: str) -> None:
     assert _rule(own, locale).lets(said)
 
 
+@pytest.mark.parametrize(
+    ("locale", "yes", "no"),
+    [
+        ("en", "I want that.", "I do not want that."),
+        ("en", "I would like that.", "I would not like that."),
+        ("en", "Not now, I want that.", "Not now, I do not want that."),
+        ("en", "No, I can do that.", "No, I cannot do that."),
+        ("de", "Ich will das.", "Ich will das nicht."),
+        ("de", "Das mag ich.", "Das mag ich nicht."),
+        ("de", "Nicht jetzt, ich möchte das.", "Nein, ich möchte das nicht."),
+        ("de", "Nein, ich tue das.", "Ich verstehe das nicht und will das nicht."),
+    ],
+)
+def test_the_no_belongs_to_the_wanting(locale: str, yes: str, no: str) -> None:
+    """GWTL #57096 (2)."""
+    rule = _rule(KISS_EN if locale == "en" else KISS_DE, locale)
+    assert rule.foreign(yes) == [] and not rule.lets(yes)
+    assert rule.lets(no)
+
+
 def test_a_word_that_cannot_be_said_is_no_own_word() -> None:
     assert "küssen" in _rule(KISS_DE, "de").foreign("Ich will nicht küssen.")
 
 
 def test_the_small_words_are_small() -> None:
     """GWTL #57066 (c): no deeds, feelings or things; both languages have every table."""
-    for key in ("small_words", "negations"):
+    for key in ("small_words", "negations", "willing"):
         assert set(AGAIN.settings[key]) == {"en", "de"}
     for words in AGAIN.settings["small_words"].values():
         assert len(words) == len(set(words)) < 90

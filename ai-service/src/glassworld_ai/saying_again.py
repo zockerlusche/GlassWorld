@@ -53,6 +53,7 @@ class Faithful:
     cores: frozenset[str]  # of the refusal's own words: they may come in another form
     negations: tuple[str, ...]  # words; '*' stands for the rest of one ("kein*", "*n't")
     refuses: bool  # the refusal itself has a negation
+    willing: frozenset[str]  # 'want', 'can': the no belongs to them
 
     @classmethod
     def to(cls, own: str, marked: str, settings: Mapping[str, Any], locale: str) -> Faithful:
@@ -62,9 +63,10 @@ class Faithful:
         named = cast(Mapping[str, Mapping[str, object]], settings["words"])[locale]
         said_for_it = [w for key in ("deed", "thing") for w in words_of(str(named[key]))]
         negations = tuple(_words(settings, "negations", locale))
+        willing = frozenset(_words(settings, "willing", locale))
         its_own = words_of(marked)
         cores = frozenset(_core(w) for w in its_own)
-        rule = cls(frozenset({*small, *said_for_it, *its_own}), cores, negations, False)
+        rule = cls(frozenset({*small, *said_for_it, *its_own}), cores, negations, False, willing)
         return replace(rule, refuses=rule.count(own) > 0)
 
     def _negates(self, word: str) -> bool:
@@ -90,8 +92,16 @@ class Faithful:
         parts = [self.count(part) for part in _PART.split(said)]
         return not self.refuses or (sum(parts) > 0 and max(parts) == 1)
 
+    def wants_it(self, said: str) -> bool:
+        """'Not now, I want that': the no stands in another part than the wanting - a yes."""
+        return any(
+            not self.count(part) and not self.willing.isdisjoint(words_of(part))
+            for part in _PART.split(said)
+        )
+
     def lets(self, said: str) -> bool:
-        return self.keeps_no(said) and not self.foreign(said)
+        """A sentence said for the refusal; of its own first sentence only keeps_no is asked."""
+        return self.keeps_no(said) and not self.wants_it(said) and not self.foreign(said)
 
 
 def _words(settings: Mapping[str, Any], key: str, locale: str) -> list[str]:

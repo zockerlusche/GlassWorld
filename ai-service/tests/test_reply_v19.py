@@ -37,8 +37,8 @@ V19 = load_prompt(REPO / "prompts", "conversation/reply", 19)
 GUARD = TextGuard.from_file(REPO / "content/safety/rules.json")
 
 
-NO_OR_NOT = "The inhabitant decided: it "
-NO = "The inhabitant decided: it says no, it does not want this"
+NO_OR_NOT = "The inhabitant decided: "
+NO = "The inhabitant decided: no, it does not want this"
 NOT_UNDERSTOOD = "The inhabitant decided: it did not understand the voice"
 
 

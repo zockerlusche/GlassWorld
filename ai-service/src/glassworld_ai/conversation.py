@@ -1247,7 +1247,7 @@ class OllamaConversation:
         sayable = [
             w for w in foreign if self._guard.marked(w, _TAKEN) == w and self._sayable(request, w)
         ]
-        lost = not faithful.keeps_no(said)
+        lost = not faithful.keeps_no(said) or faithful.wants_it(said)
         note = [Template(notes["foreign"]).substitute(words=", ".join(sayable))] if sayable else []
         note += [notes["no"]] if lost else []
         why = [f"foreign:{','.join(foreign)}"] if foreign else []
