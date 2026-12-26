@@ -53,7 +53,7 @@ BOWL: dict[str, Any] = {
         {"process": "dry", "materials": ["clay_lump"]},
     ],
     "introduces": ["container"],
-    "tech_level": "building",
+    "tech_level": "shaping",
 }
 
 

@@ -65,7 +65,7 @@ def _bowl(keys: ThingKeys, kind: str) -> dict[str, Any]:
             {"process": "dry", "materials": [key]},
         ],
         "introduces": ["container"],
-        "tech_level": "building",
+        "tech_level": "shaping",
     }
 
 
