@@ -53,7 +53,7 @@ BOWL: dict[str, Any] = {
         {"process": "dry", "materials": ["clay_lump"]},
     ],
     "introduces": ["container"],
-    "tech_level": "building",
+    "tech_level": "shaping",
 }
 
 
@@ -160,7 +160,7 @@ def test_approved_invention_with_sound(settings: Settings) -> None:
     ]["enum"]
     assert material_enum == ["clay_lump", "dry_branch"]
     levels = sent[0]["format"]["properties"]["invention"]["properties"]["tech_level"]["enum"]
-    assert levels == ["gathering", "shaping", "building"]
+    assert levels == ["gathering", "shaping"]
 
 
 def test_downsize_uses_the_guards_invention(settings: Settings) -> None:
