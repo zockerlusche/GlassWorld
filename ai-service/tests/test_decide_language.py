@@ -87,6 +87,13 @@ def test_the_check_leaves_an_english_thought(thought: str) -> None:
     assert wrong_language(thought, "en", V36.settings) is None
 
 
+def test_no_word_both_languages_share_counts_as_foreign() -> None:
+    """GWTL #57436: 'die', 'was', 'war', 'hat', 'so' ... are English words too."""
+    shared = "die was war man hat so warm hand still wild kind arm in an am bin also will gut wind"
+    foreign = {str(w) for w in V36.settings["thought_check"]["foreign_words"]["en"]}
+    assert not foreign & set(shared.split())
+
+
 def test_the_made_up_words_of_the_form_are_never_shown() -> None:
     form = V36.settings["thought_form"]["en"].lower()
     for word in ("wumple", "snubble"):
