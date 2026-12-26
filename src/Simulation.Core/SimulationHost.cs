@@ -1317,6 +1317,8 @@ public sealed class SimulationHost
             var carrying = carry;
             inhabitants.Reported += carry.Observe;
             inhabitants.InArms = id => carrying.CarrierOf(id) is not null;
+            inhabitants.InArmsOf = carry.HeldBy;
+            inhabitants.OwnWalkOf = carry.OwnWalkOf;
             inhabitants.CarryRefusal = carry.Refusal;
             if (crossing is not null)
             {
@@ -1331,6 +1333,11 @@ public sealed class SimulationHost
             var thingRefusal = decisions.ThingRefusal;
             decisions.ThingRefusal = (who, action, thing) => thingRefusal?.Invoke(who, action, thing) ?? inhabitants.ArmsRefusal(who, action, thing?.Id);
             world.Add(carry);
+        }
+        else if (content.Carry is { } off)
+        {
+            // The routine's lines for it stand in the data already: while nobody carries, nobody is offered it.
+            inhabitants.CarryRefusal = (_, action, _) => action == off.TakeAction || action == off.SetDownAction ? GlassWorld.Simulation.Family.CarrySystem.NotCarried : null;
         }
 
         if (arrival is not null && familySystem is not null)

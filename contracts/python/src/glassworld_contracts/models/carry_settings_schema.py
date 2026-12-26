@@ -12,6 +12,21 @@ from . import common_schema
 type KgByStage = Annotated[float, Field(..., gt=0.0, le=100.0)]
 
 
+class OwnWalk(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    pace: float = Field(
+        ..., description='Part of the usual walking pace.', gt=0.0, le=1.0
+    )
+    farthest_m: float = Field(
+        ...,
+        description='The longest way (m, the way walked, not the air line) it goes to a place to sleep; farther away it sleeps where it is. The way to dry ground and to room to lie down is free of this.',
+        gt=0.0,
+        le=1000.0,
+    )
+
+
 class CarrySettings(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -43,4 +58,15 @@ class CarrySettings(BaseModel):
         description='Actions (vocabulary action) one does with a child in the arms; for any other it sets the child down first.',
         max_length=64,
         min_length=1,
+    )
+    own_walk: dict[str, OwnWalk] | None = Field(
+        None,
+        description='A3219 step 2: how the small ones get about on their own feet, by life stage (vocabulary life_stage). It stands here and not with the life stages on purpose: enabled switches carrying and this together - small children who can hardly walk and whom nobody can carry would lie where they are. A stage without an entry walks as everybody.',
+        min_length=1,
+    )
+    rest_after_set_down_minutes: int | None = Field(
+        None,
+        description='A3219 step 2: for so many game minutes after setting a child down the same one does not take the same child up again, unless the child shows a new sign meanwhile (utility repetition.ends_on_new_sign). Everything else for the child stays offered. Omitted = no such rest.',
+        ge=1,
+        le=1440,
     )

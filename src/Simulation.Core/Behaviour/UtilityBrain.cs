@@ -125,6 +125,11 @@ public sealed class UtilityBrain
                 throw new InvalidDataException($"Utility consideration for '{c.Action}': relation own_child goes with out_of_sight, missed_full_hours and arrived_m (no need_of_target, no passes_on); kin_stages and missed_since only with own_child.");
             }
 
+            if (c.TargetInhabitant is { } small && !ArmsShape(small))
+            {
+                throw new InvalidDataException($"Utility consideration for '{c.Action}': alone_within_m and in_own_arms go with relation familiar and stages, without need_of_target, passes_on and each other; in_own_arms with exactly one of carried_full_hours and settled_within_m, which need it.");
+            }
+
             if (c.ByRelation is { Count: > 0 } && c.TargetInhabitant is null)
             {
                 throw new InvalidDataException($"Utility consideration for '{c.Action}': by_relation needs target_inhabitant.");
@@ -159,6 +164,19 @@ public sealed class UtilityBrain
                 throw new InvalidDataException($"Utility consideration for '{c.Action}' uses an unknown need or property.");
             }
         }
+    }
+
+    // A3219: a child lying alone, or the one in the own arms - each one shape, nothing mixed.
+    private static bool ArmsShape(InhabitantTarget t)
+    {
+        var inArms = t.InOwnArms == true;
+        if (inArms ? t.CarriedFullHours is null == t.SettledWithinM is null : t.CarriedFullHours is not null || t.SettledWithinM is not null)
+        {
+            return false;
+        }
+
+        return (!inArms && t.AloneWithinM is null)
+            || (inArms != t.AloneWithinM is not null && t.Relation == InhabitantTargetRelation.Familiar && t.Stages is { Count: > 0 } && t.NeedOfTarget is null && t.PassesOn != true);
     }
 
     /// <summary>The data in use.</summary>
@@ -376,6 +394,21 @@ public sealed class UtilityBrain
         /// <summary>A3261 (GWTL #56512): whether the first knows that the second died (its own knowledge, A3251); null = it knows of no death.</summary>
         public Func<string, string, bool>? KnowsDeath { get; set; }
 
+        /// <summary>A3219: the child an inhabitant carries in its arms and since which tick, or null; null = nobody carries anybody.</summary>
+        public Func<string, (string Child, long Since)?>? InArmsOf { get; set; }
+
+        /// <summary>A3219: whether somebody is carried in the arms; null = nobody is.</summary>
+        public Func<string, bool>? IsCarried { get; set; }
+
+        /// <summary>A3219: the actions done with the hands on somebody, on a sleeper too; null = none.</summary>
+        public IReadOnlySet<string>? HandsOn { get; set; }
+
+        /// <summary>A3219: whether one sees a sign of a need on somebody (A3220); null = nobody shows any.</summary>
+        public Func<Inhabitant, bool>? ShowsSign { get; set; }
+
+        /// <summary>A3219: whether a place lies under a shelter; null = none does.</summary>
+        public Func<Position, bool>? ShelteredAt { get; set; }
+
         /// <summary>A3218: an inhabitant by id (alive), or null.</summary>
         public Func<string, Inhabitant?>? InhabitantById { get; set; }
 
@@ -548,7 +581,19 @@ public sealed class UtilityBrain
             if (c.TargetInhabitant is { NeedOfTarget: { } ofTarget } aimed)
             {
                 // A1390 PR4 (B9 R9): the other's own need is the input (a baby's hunger) - a consideration, no rule.
-                Cared(inhabitant, c, aimed, curve, ofTarget, inSight ?? [], scratch.TypeOfThing, scratch.NeedAsSeen, options);
+                Cared(inhabitant, c, aimed, curve, ofTarget, inSight ?? [], scratch, options);
+                continue;
+            }
+
+            if (c.TargetInhabitant is { InOwnArms: true } carried)
+            {
+                InArms(inhabitant, c, carried, curve, urgency, inSight ?? [], scratch, options);
+                continue;
+            }
+
+            if (c.TargetInhabitant is { AloneWithinM: { } alone } lying)
+            {
+                LyingAlone(inhabitant, c, lying, alone, urgency, inSight ?? [], scratch, options);
                 continue;
             }
 
@@ -704,8 +749,9 @@ public sealed class UtilityBrain
     /// A1390 PR4 (B9 R9): a consideration whose input is the other's need - for every familiar one in sight in the data's stages
     /// and awake, weight x curve(its need) x the inhabitant's trait factors x nearness. Never for oneself.
     /// </summary>
-    private void Cared(Inhabitant inhabitant, Consideration c, InhabitantTarget aimed, Curve curve, string need, IReadOnlyList<Inhabitant> inSight, Func<string, string?>? typeOf, Func<Inhabitant, string, double?>? seen, List<Candidate> options)
+    private void Cared(Inhabitant inhabitant, Consideration c, InhabitantTarget aimed, Curve curve, string need, IReadOnlyList<Inhabitant> inSight, Scratch scratch, List<Candidate> options)
     {
+        var (typeOf, seen) = (scratch.TypeOfThing, scratch.NeedAsSeen);
         if (_familiarity is not { } familiarity)
         {
             return;
@@ -729,7 +775,8 @@ public sealed class UtilityBrain
         foreach (var other in inSight)
         {
             // A3218 (GWTL #54382): a sleeping child counts only in great need (the action's asleep_below); care does not wake it.
-            if (ReferenceEquals(other, inhabitant) || (familiarity.Asleep(other) && !_actions.ToSleeper(c.Action, other.Needs, n => seen?.Invoke(other, n))) || !familiarity.Familiar(inhabitant, other.Id)
+            // A3219: what is done with the hands on it (taking it up) does not wake it either.
+            if (ReferenceEquals(other, inhabitant) || (familiarity.Asleep(other) && scratch.HandsOn?.Contains(c.Action) != true && !_actions.ToSleeper(c.Action, other.Needs, n => seen?.Invoke(other, n))) || !familiarity.Familiar(inhabitant, other.Id)
                 || (aimed.Stages is { Count: > 0 } stages && (other.LifeStage is not { } stage || !stages.Contains(stage))))
             {
                 continue;
@@ -743,6 +790,61 @@ public sealed class UtilityBrain
             }
         }
     }
+
+    // A3219 (D4885): the action on every familiar small one in sight with nobody else beside it, as far as the inhabitant sees -
+    // itself and other small ones do not count as company for it. One in somebody's arms is not alone.
+    private void LyingAlone(Inhabitant inhabitant, Consideration c, InhabitantTarget aimed, double withinM, double urgency, IReadOnlyList<Inhabitant> inSight, Scratch scratch, List<Candidate> options)
+    {
+        if (_familiarity is not { } familiarity || urgency <= 0)
+        {
+            return;
+        }
+
+        foreach (var other in inSight)
+        {
+            if (ReferenceEquals(other, inhabitant) || !OfStages(aimed, other) || scratch.IsCarried?.Invoke(other.Id) == true
+                || (familiarity.Asleep(other) && scratch.HandsOn?.Contains(c.Action) != true) || !familiarity.Familiar(inhabitant, other.Id)
+                || inSight.Any(o => !ReferenceEquals(o, inhabitant) && !OfStages(aimed, o) && Distance(o.Position, other.Position) <= withinM))
+            {
+                continue;
+            }
+
+            options.Add(new Candidate(c.Action, other.Id, urgency * DistanceFactor(inhabitant.Position, other.Position)));
+        }
+    }
+
+    // A3219 (D4885): the action on the child in the own arms - by the time it has been carried, or while it is settled: no sign of a
+    // need on it, and somebody familiar the inhabitant sees is near with free arms, or the place is sheltered. No sign alone is not
+    // enough: it would lay the child back where it lay alone.
+    private void InArms(Inhabitant inhabitant, Consideration c, InhabitantTarget aimed, Curve curve, double urgency, IReadOnlyList<Inhabitant> inSight, Scratch scratch, List<Candidate> options)
+    {
+        if (scratch.InArmsOf?.Invoke(inhabitant.Id) is not { } held || scratch.InhabitantById?.Invoke(held.Child) is not { } child || !OfStages(aimed, child))
+        {
+            return;
+        }
+
+        double score;
+        if (aimed.CarriedFullHours is { } full)
+        {
+            var hours = scratch.Clock.PerHour > 0 ? Math.Max(0, scratch.Clock.Tick - held.Since) / (double)scratch.Clock.PerHour : 0;
+            score = c.Weight * curve.At(Math.Min(1.0, hours / full)) * TraitFactor(inhabitant, c) * (c.YieldsToNeeds ?? false ? Calm(inhabitant) : 1.0);
+        }
+        else
+        {
+            var settled = scratch.ShowsSign?.Invoke(child) != true
+                && (scratch.ShelteredAt?.Invoke(inhabitant.Position) == true
+                    || (_familiarity is { } familiarity && inSight.Any(o => !ReferenceEquals(o, inhabitant) && !OfStages(aimed, o) && familiarity.Familiar(inhabitant, o.Id)
+                        && scratch.InArmsOf.Invoke(o.Id) is null && Distance(o.Position, inhabitant.Position) <= aimed.SettledWithinM!.Value)));
+            score = settled ? urgency : 0;
+        }
+
+        if (score > 0)
+        {
+            options.Add(new Candidate(c.Action, child.Id, score));
+        }
+    }
+
+    private static bool OfStages(InhabitantTarget aimed, Inhabitant other) => other.LifeStage is { } stage && aimed.Stages?.Contains(stage) == true;
 
     // A3218 (GWTL #54360/#54382): the action on every child the inhabitant looks after (scratch.KinToLookAfter) in the stages that
     // it does not see now - scored by the hours since it last saw it (its own memory, LastSeen) over missed_full_hours, aimed at

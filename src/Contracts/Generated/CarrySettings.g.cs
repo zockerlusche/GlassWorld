@@ -13,6 +13,27 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     /// <summary>
+    /// How a small child gets about on its own.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class OwnWalk
+    {
+
+        /// <summary>
+        /// Part of the usual walking pace.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("pace")]
+        public double Pace { get; set; } = default!;
+
+        /// <summary>
+        /// The longest way (m, the way walked, not the air line) it goes to a place to sleep; farther away it sleeps where it is. The way to dry ground and to room to lie down is free of this.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("farthest_m")]
+        public double FarthestM { get; set; } = default!;
+
+    }
+
+    /// <summary>
     /// Data file content/family/carry.json (A3219, D4866, GWTL #57198): small children in the arms of others, as a frame. Whoever is strong enough may take one up and set it down, nobody must (B2460); a child in the arms goes where its carrier goes and is laid down on dry, free ground. Without the file or with enabled false nobody carries anybody. Placeholders (TL).
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -51,6 +72,20 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("allowed_actions")]
         public System.Collections.Generic.ICollection<string> AllowedActions { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        /// <summary>
+        /// A3219 step 2: how the small ones get about on their own feet, by life stage (vocabulary life_stage). It stands here and not with the life stages on purpose: enabled switches carrying and this together - small children who can hardly walk and whom nobody can carry would lie where they are. A stage without an entry walks as everybody.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("own_walk")]
+        public System.Collections.Generic.IDictionary<string, OwnWalk>? OwnWalk { get; set; } = default!;
+
+        /// <summary>
+        /// A3219 step 2: for so many game minutes after setting a child down the same one does not take the same child up again, unless the child shows a new sign meanwhile (utility repetition.ends_on_new_sign). Everything else for the child stays offered. Omitted = no such rest.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("rest_after_set_down_minutes")]
+        public int? RestAfterSetDownMinutes { get; set; } = default!;
 
     }
 }

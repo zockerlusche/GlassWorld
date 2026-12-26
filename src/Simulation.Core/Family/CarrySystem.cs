@@ -97,6 +97,16 @@ public sealed class CarrySystem : IWorldSystem, IOptionalWorldState
     /// <summary>The child somebody carries in the arms, or null.</summary>
     public string? ChildOf(string carrierId) => By(carrierId)?.Child;
 
+    /// <summary>The child somebody carries in the arms and since which tick, or null.</summary>
+    public (string Child, long Since)? HeldBy(string carrierId) => By(carrierId) is { } held ? (held.Child, held.Since) : null;
+
+    /// <summary>How a small child gets about on its own feet (data own_walk), or null for everybody else.</summary>
+    public OwnWalk? OwnWalkOf(Inhabitant who)
+    {
+        ArgumentNullException.ThrowIfNull(who);
+        return who.LifeStage is { } stage && _data.OwnWalk is { } walks && walks.TryGetValue(stage, out var walk) ? walk : null;
+    }
+
     /// <summary>
     /// The core's rule for taking up and setting down (other actions: null): why the inhabitant may not do it with that other, or
     /// null when it may.
@@ -253,6 +263,12 @@ public sealed class CarrySystem : IWorldSystem, IOptionalWorldState
         if (_inhabitants.TryGet(c.Child, out var child))
         {
             child.Position = place;
+        }
+
+        // Step 2: no to and fro - who set it down does not take it up again at once, unless the child shows a new sign.
+        if (_data.RestAfterSetDownMinutes is { } minutes && _inhabitants.TryGet(c.Carrier, out var carrier))
+        {
+            _inhabitants.RestFrom(carrier, _data.TakeAction, c.Child, world.Tick + Math.Max(1, minutes * (long)world.Calendar.Settings.TicksPerHour / 60));
         }
 
         _inhabitants.Report(new WorldEvent(SetDown, world.Tick, c.Carrier, _data.SetDownAction, c.Child) { Detail = why });

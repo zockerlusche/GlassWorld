@@ -1615,7 +1615,7 @@ public sealed class ContentSet
 
         var data = ContractSerializer.Deserialize<CarrySettings>(File.ReadAllText(path));
         var (actions, stages) = (Ids(vocabularies, VocabularyKind.Action), Ids(vocabularies, VocabularyKind.Life_stage));
-        var unknown = data.AllowedActions.Append(data.TakeAction).Append(data.SetDownAction).Where(a => !actions.Contains(a)).Concat(data.KgByStage.Keys.Where(s => !stages.Contains(s))).ToList();
+        var unknown = data.AllowedActions.Append(data.TakeAction).Append(data.SetDownAction).Where(a => !actions.Contains(a)).Concat(data.KgByStage.Keys.Concat(data.OwnWalk?.Keys ?? []).Where(s => !stages.Contains(s))).ToList();
         if (unknown.Count > 0)
         {
             throw new InvalidDataException($"Carrying names what the vocabulary does not have [{string.Join(", ", unknown)}].");
