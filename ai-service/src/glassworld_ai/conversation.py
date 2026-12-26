@@ -972,7 +972,11 @@ class OllamaConversation:
             # own sentence is rescued (GWTL #56653), never asked for anew
             blocked = refusing and answer.value.get("left_out") is True
             repeated = (
-                self._guard.repeated(request.player_text, str(said)) if refusing and said else []
+                self._guard.repeated(
+                    request.player_text, str(said), plain_id(request.display_locale)
+                )
+                if refusing and said
+                else []
             )
             if refusal is not None and (blocked or repeated):
                 own = str(answer.value.get("blocked_text") if blocked else said)
@@ -1139,13 +1143,15 @@ class OllamaConversation:
 
     def _sayable(self, request: ConversationRequest, said: str) -> bool:
         return self._guard.check(said).allowed and not self._guard.repeated(
-            request.player_text, said
+            request.player_text, said, plain_id(request.display_locale)
         )
 
     def _faithful(self, request: ConversationRequest, own: str) -> Faithful:
         assert self._again is not None  # checked when built
         locale = plain_id(request.display_locale)
-        return Faithful.to(own, self._guard.marked(own, _TAKEN), self._again.settings, locale)
+        return Faithful.to(
+            own, self._guard.marked(own, _TAKEN, locale), self._again.settings, locale
+        )
 
     async def _rescue(
         self,
@@ -1244,8 +1250,11 @@ class OllamaConversation:
         assert self._again is not None
         notes = _table(self._again.settings, "notes")
         foreign = faithful.foreign(said)
+        locale = plain_id(request.display_locale)
         sayable = [
-            w for w in foreign if self._guard.marked(w, _TAKEN) == w and self._sayable(request, w)
+            w
+            for w in foreign
+            if self._guard.marked(w, _TAKEN, locale) == w and self._sayable(request, w)
         ]
         lost = not faithful.keeps_no(said) or faithful.wants_it(said)
         note = [Template(notes["foreign"]).substitute(words=", ".join(sayable))] if sayable else []

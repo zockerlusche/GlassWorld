@@ -114,12 +114,15 @@ class TextGuard:
     def __init__(self, rules: SafetyRules, topics: RepeatTopics | None = None) -> None:
         self._max_length = rules.max_length
         # A3275 (GWTL #56427): youth protection topics a refusal must not repeat from the voice's
-        # text - (topic, stem) pairs, both languages (the voice may speak either).
-        self._stems = [
-            (t.id.value, str(stem))
-            for t in (topics.topics if topics else [])
-            for stem in [*t.stems_de, *t.stems_en]
-        ]
+        # text - (topic, stem) pairs per language. The voice may speak either language, so its text
+        # is read with both; the answer only with its own: English 'beer' is no German 'Beeren'
+        # (GWTL #57152).
+        listed = topics.topics if topics else []
+        self._stems_of = {
+            "de": [(t.id.value, str(stem)) for t in listed for stem in t.stems_de],
+            "en": [(t.id.value, str(stem)) for t in listed for stem in t.stems_en],
+        }
+        self._stems = [*self._stems_of["de"], *self._stems_of["en"]]
         self._leet = {m.source: m.replacement for m in rules.leet}
         self._allowed = [phrase.split() for phrase in rules.allowed_words]
         self._categories = [
@@ -144,11 +147,12 @@ class TextGuard:
         )
         return cls(SafetyRules.model_validate(data), topics)
 
-    def repeated(self, asked: str, said: str) -> list[str]:
+    def repeated(self, asked: str, said: str, locale: str) -> list[str]:
         """A3275 (GWTL #56427/#56590): the words of `said` that repeat a youth protection topic of
         `asked` - a stem starting a word of `asked` makes every stem of its topic count in `said`
-        (after the fold). Empty for a harmless refusal ("no, I will not fetch water"): only the
-        data's topics count, never any word."""
+        (after the fold). `asked` is read with the stems of both languages, `said` with those of its
+        own language `locale` (GWTL #57152). Empty for a harmless refusal ("no, I will not fetch
+        water"): only the data's topics count, never any word."""
         if not self._stems:
             return []
         asked_words = _words(self.normalize(asked))
@@ -159,7 +163,7 @@ class TextGuard:
             topic for topic, stem in self._stems if any(w.startswith(stem) for w in asked_words)
         }
         found: list[str] = []
-        for topic, stem in self._stems:
+        for topic, stem in self._stems_of.get(locale, self._stems):
             if topic in named:
                 found += [w for w in said_words if w.startswith(stem) and w not in found]
         return found
@@ -169,24 +173,24 @@ class TextGuard:
         guard blocks on its own, as '...' - what the voice said, without the word to repeat."""
         if not self.check(text).allowed:
             return "..."  # GWTL #56633 (4): blocked as a whole ('Hau ihn tot!') - nothing of it
-        return self._hidden(text, "...")
+        return self._hidden(text, "...", self._stems)
 
-    def marked(self, own: str, mark: str) -> str:
+    def marked(self, own: str, mark: str, locale: str) -> str:
         """v19 (GWTL #56653 (2), #57016): the inhabitant's own answer with `mark` for every such
         word: what is left are the words it may say again. A quotation with one in it is the mark as
         a whole: its rest was said again as nonsense ('dich in die Kneipe', L12565)."""
-        hidden = self._hidden(own, mark)
+        hidden = self._hidden(own, mark, self._stems_of.get(locale, self._stems))
         for left, right in _QUOTES:
             inside = f"[^{left}{right.strip('[]')}]*"
             quoted = f"(?<!\\w){left}{inside}{re.escape(mark)}{inside}{right}(?!\\w)"
             hidden = re.sub(quoted, lambda _: mark, hidden)
         return hidden
 
-    def _hidden(self, text: str, mark: str) -> str:
+    def _hidden(self, text: str, mark: str, stems: list[tuple[str, str]]) -> str:
         def hide(match: re.Match[str]) -> str:
             word = match.group(0)
             folded = self.normalize(word)
-            if any(folded.startswith(stem) for _, stem in self._stems):
+            if any(folded.startswith(stem) for _, stem in stems):
                 return mark
             return word if self.check(word).allowed else mark
 
