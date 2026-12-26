@@ -163,6 +163,41 @@
         }
       }
     },
+    "OutOfReachMemory": {
+      "description": "A3318 (GWTL #57772): what the inhabitant could not get at - it hangs too high, or no way leads there - it remembers for that one thing at the first try: for the routine every action that fails for this reason there, and going to the remembered place of the thing, weighs weight times as much. Ends when it sees that the thing hangs or lies otherwise, when it gets at it, and after forget_hours; it does not count while the inhabitant could reach as high as the thing hung (up in a crown), nor for a missing way elsewhere_m from where it found none. A weight, no ban; what it sees, may be offered and may think of stays.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "forget_hours",
+        "weight",
+        "elsewhere_m"
+      ],
+      "properties": {
+        "enabled": {
+          "description": "Whether anything of it is remembered.",
+          "type": "boolean"
+        },
+        "forget_hours": {
+          "description": "Game hours after the last vain try until it is forgotten.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10000
+        },
+        "weight": {
+          "description": "Factor on the score.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "elsewhere_m": {
+          "description": "How far (m) from the place where it found no way it may look for one again.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        }
+      }
+    },
     "RepetitionLimit": {
       "description": "Ends repeating without effect (W1696): when an inhabitant does the same action on the same target at about the same spot this many times in a row and none of them changed a need, mood, belief or relation by at least min_effect, the action rests for a while; it is neither chosen nor offered to the decider, and an answer still waiting for it is dropped. Optional: without it nothing rests.",
       "type": "object",
@@ -209,6 +244,9 @@
         },
         "fruitless": {
           "$ref": "#/$defs/FruitlessTargets"
+        },
+        "out_of_reach": {
+          "$ref": "#/$defs/OutOfReachMemory"
         },
         "ends_on_new_sign": {
           "description": "A3220 (GWTL #55405/#56989): true = a rest on another inhabitant, and that the action was fruitless there, end as soon as the one who tried sees or hears a NEW sign (aging phase signs) on that inhabitant - one that was not there when the action began to rest, or that was gone since and is back. A sign that lasts is not new. Its own perception, never the true need. Default false.",

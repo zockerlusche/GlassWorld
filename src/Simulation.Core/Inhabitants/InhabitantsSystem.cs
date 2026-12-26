@@ -2524,10 +2524,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 // A try out of reach changes nothing, like a use without effect (W1696): tried again and again, the
                 // action rests on that thing for the data's hours - the routine chose the same high apple every minute.
                 CountRepeat(world, inhabitant, activity, changed: false);
+                RememberUnreached(world, inhabitant, target, AboveCm?.Invoke(target.Id), null);
                 inhabitant.Activity = null;
                 return;
             }
 
+            GotAt(inhabitant, activity.Action, target);
             if (listener is not null)
             {
                 KeepConversationDistance(inhabitant, listener);
@@ -3296,6 +3298,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         _scoring.KnowsDeath = KnowsDeath; // A3261
         _scoring.Walkable = Routes is { } walk ? walk.Connected : null;
         _scoring.Clock = (tick, _ticksPerHour);
+        _scoring.UnreachedWeight = _brain.Weights.Repetition?.OutOfReach is { Enabled: true } ? UnreachedWeight : null; // A3318
     }
 
     /// <summary>
@@ -3391,6 +3394,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             perceived.RemoveAll(o => isRemains(o)); // A1392 PR2: the routine never takes a body or a grave as target
         }
 
+        SeeUnreached(world, inhabitant, perceived);
         var options = _brain.Candidates(inhabitant, perceived, givenUp, searching, _brain.AimsAtInhabitants ? InSight(inhabitant) : null, _scoring);
         if (RuntimeNeeds is { Added.Count: > 0 } runtime)
         {
@@ -3406,6 +3410,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         // A1392 PR4 (R14): after a pain it already knew, what it did then weighs less for a while (pain data).
         WeighFruitless(world, inhabitant, options); // A3121: where it brought nothing counts behind
+        WeighUnreached(inhabitant, options); // A3318: what it could not get at counts far behind
 
         if (CarefulFactor is { } careful)
         {
@@ -3911,6 +3916,11 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         {
             Detail = found.Status == Map.PathStatus.Unreachable ? Unreachable : NoRouteInBudget,
         });
+        if (activity.TargetId is { } id && _objects.TryGet(id, out var thing))
+        {
+            RememberUnreached(world, inhabitant, thing, null, inhabitant.Position);
+        }
+
         inhabitant.Activity = null;
         return null;
     }
