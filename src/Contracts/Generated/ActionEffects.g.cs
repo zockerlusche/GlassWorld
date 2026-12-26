@@ -229,6 +229,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("requires_any")]
         public System.Collections.Generic.ICollection<string>? RequiresAny { get; set; } = default!;
 
+        /// <summary>
+        /// A3279: the rule does not apply to a target that has any of these true properties (e.g. rooted: a living tree is felled first, never built in whole); omitted = none. A try on such a target teaches the excluding properties it has.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("excludes_any")]
+        public System.Collections.Generic.ICollection<string>? ExcludesAny { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("consumes_target")]
         public bool ConsumesTarget { get; set; } = default!;
 

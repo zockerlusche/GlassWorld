@@ -3738,6 +3738,13 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     public IReadOnlyList<string>? AskedBy(string action) =>
         _actions.Rules(action).FirstOrDefault(r => r.RequiresAny is { Count: > 0 })?.RequiresAny?.ToList();
 
+    /// <summary>
+    /// A3279: the properties that keep the action's rules off a thing (excludes_any, in the data's order, e.g. rooted for a
+    /// building step); empty when there are none.
+    /// </summary>
+    public IReadOnlyList<string> ExcludedBy(string action) =>
+        [.. _actions.Rules(action).SelectMany(r => r.ExcludesAny ?? []).Distinct(StringComparer.Ordinal)];
+
     private void Learn(World world, Inhabitant inhabitant, string action, string typeId)
     {
         Experience(world.Tick, inhabitant, action, typeId, _actions.Rules(action).Select(r => r.RequiresProperty).OfType<string>().Distinct(StringComparer.Ordinal));
@@ -3748,6 +3755,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             // is then the truth (a spring: neither portable nor building material).
             var has = any.Where(p => _objects.Catalog.HasProperty(typeId, p)).ToList();
             Experience(world.Tick, inhabitant, action, typeId, has.Count > 0 ? has : any);
+        }
+
+        // A3279: what kept the rule off the thing (a tree is rooted) is learned by the try as well.
+        if (ExcludedBy(action).Where(p => _objects.Catalog.HasProperty(typeId, p)).ToList() is { Count: > 0 } excluded)
+        {
+            Experience(world.Tick, inhabitant, action, typeId, excluded);
         }
     }
 

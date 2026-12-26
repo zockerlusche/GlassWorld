@@ -249,6 +249,12 @@ class EffectRule(BaseModel):
         max_length=4,
         min_length=2,
     )
+    excludes_any: list[common_schema.VocabId] | None = Field(
+        None,
+        description='A3279: the rule does not apply to a target that has any of these true properties (e.g. rooted: a living tree is felled first, never built in whole); omitted = none. A try on such a target teaches the excluding properties it has.',
+        max_length=4,
+        min_length=1,
+    )
     consumes_target: bool
     marks: str | None = Field(
         None,
