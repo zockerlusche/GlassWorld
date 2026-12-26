@@ -3527,6 +3527,18 @@
       "text": "Medium"
     },
     {
+      "key": "vocab.sign.restless",
+      "text": "Restless"
+    },
+    {
+      "key": "vocab.sign.cries",
+      "text": "Cries"
+    },
+    {
+      "key": "vocab.sign.shivers",
+      "text": "Shivers"
+    },
+    {
       "key": "vocab.animal_state.calm",
       "text": "Calm"
     },

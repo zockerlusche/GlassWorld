@@ -46,6 +46,7 @@ class Kind(StrEnum):
     body_part = 'body_part'
     mark = 'mark'
     feature = 'feature'
+    sign = 'sign'
 
 
 class Target(StrEnum):

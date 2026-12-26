@@ -276,7 +276,7 @@ namespace GlassWorld.Contracts
         public double DistanceM { get; set; } = default!;
 
         /// <summary>
-        /// Signs others can SEE (vocabulary sign: limping, lying down, pale; which felt condition shows which sign is core data), never the cause (B2543). Optional until the core sends it.
+        /// Signs others can SEE (vocabulary sign: e.g. restless, cries, shivers; which phase shows which sign is core data, life/aging.json, A3220), never the cause (B2543). Optional; absent = nothing to see.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("visible_conditions")]
@@ -360,6 +360,13 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("distance_m")]
         public double DistanceM { get; set; } = default!;
+
+        /// <summary>
+        /// A3220 (GWTL #55393): the sign (vocabulary sign) heard from there, e.g. cries - one hears that it is crying, never who cries or why. Optional; absent = nothing one could name.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("sign")]
+        public string? Sign { get; set; } = default!;
 
     }
 

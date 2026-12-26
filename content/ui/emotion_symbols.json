@@ -13,7 +13,9 @@
     { "id": "stars", "shape": "star", "fill": "#ffe066", "size_m": 0.12 },
     { "id": "storm_cloud", "shape": "storm_cloud", "fill": "#8a8f9e", "size_m": 0.28 },
     { "id": "plaster", "shape": "plaster", "fill": "#f2c79a", "size_m": 0.2 },
-    { "id": "sick_face", "shape": "sick_face", "fill": "#9fd27a", "size_m": 0.24 }
+    { "id": "sick_face", "shape": "sick_face", "fill": "#9fd27a", "size_m": 0.24 },
+    { "id": "restless", "shape": "zigzag", "fill": "#e8b04a", "size_m": 0.2 },
+    { "id": "shiver", "shape": "zigzag", "fill": "#a9d8f5", "size_m": 0.2 }
   ],
   "triggers": [
     { "symbol": "bulb", "event": "invented", "mood": null, "condition": null, "mode": "once", "threshold": 0, "cooldown_s": 5 },
@@ -31,6 +33,9 @@
     { "symbol": "stars", "event": null, "mood": null, "condition": "bruise", "mode": "holds", "threshold": 0, "cooldown_s": 0 },
     { "symbol": "sick_face", "event": null, "mood": null, "condition": "cold", "mode": "holds", "threshold": 0, "cooldown_s": 0 },
     { "symbol": "sick_face", "event": null, "mood": null, "condition": "stomach_ache", "mode": "holds", "threshold": 0, "cooldown_s": 0 },
-    { "symbol": "sick_face", "event": null, "mood": null, "condition": "fever", "mode": "holds", "threshold": 0, "cooldown_s": 0 }
+    { "symbol": "sick_face", "event": null, "mood": null, "condition": "fever", "mode": "holds", "threshold": 0, "cooldown_s": 0 },
+    { "symbol": "restless", "event": null, "mood": null, "condition": null, "sign": "restless", "mode": "repeats", "threshold": 0, "cooldown_s": 30 },
+    { "symbol": "tear", "event": null, "mood": null, "condition": null, "sign": "cries", "mode": "repeats", "threshold": 0, "cooldown_s": 20 },
+    { "symbol": "shiver", "event": null, "mood": null, "condition": null, "sign": "shivers", "mode": "repeats", "threshold": 0, "cooldown_s": 30 }
   ]
 }

@@ -367,6 +367,12 @@ public sealed class UtilityBrain
         /// </summary>
         public Func<Inhabitant, IReadOnlyList<(string Id, bool Own)>>? KinToLookAfter { get; set; }
 
+        /// <summary>
+        /// A3220 (GWTL #55405): what one sees of another's need (its signs) - null for one that shows no signs, then the need itself
+        /// counts. Null = nobody shows signs. Set by the caller.
+        /// </summary>
+        public Func<Inhabitant, string, double?>? NeedAsSeen { get; set; }
+
         /// <summary>A3261 (GWTL #56512): whether the first knows that the second died (its own knowledge, A3251); null = it knows of no death.</summary>
         public Func<string, string, bool>? KnowsDeath { get; set; }
 
@@ -555,7 +561,7 @@ public sealed class UtilityBrain
             if (c.TargetInhabitant is { NeedOfTarget: { } ofTarget } aimed)
             {
                 // A1390 PR4 (B9 R9): the other's own need is the input (a baby's hunger) - a consideration, no rule.
-                Cared(inhabitant, c, aimed, curve, ofTarget, inSight ?? [], scratch.TypeOfThing, options);
+                Cared(inhabitant, c, aimed, curve, ofTarget, inSight ?? [], scratch.TypeOfThing, scratch.NeedAsSeen, options);
                 continue;
             }
 
@@ -711,7 +717,7 @@ public sealed class UtilityBrain
     /// A1390 PR4 (B9 R9): a consideration whose input is the other's need - for every familiar one in sight in the data's stages
     /// and awake, weight x curve(its need) x the inhabitant's trait factors x nearness. Never for oneself.
     /// </summary>
-    private void Cared(Inhabitant inhabitant, Consideration c, InhabitantTarget aimed, Curve curve, string need, IReadOnlyList<Inhabitant> inSight, Func<string, string?>? typeOf, List<Candidate> options)
+    private void Cared(Inhabitant inhabitant, Consideration c, InhabitantTarget aimed, Curve curve, string need, IReadOnlyList<Inhabitant> inSight, Func<string, string?>? typeOf, Func<Inhabitant, string, double?>? seen, List<Candidate> options)
     {
         if (_familiarity is not { } familiarity)
         {
@@ -736,13 +742,14 @@ public sealed class UtilityBrain
         foreach (var other in inSight)
         {
             // A3218 (GWTL #54382): a sleeping child counts only in great need (the action's asleep_below); care does not wake it.
-            if (ReferenceEquals(other, inhabitant) || (familiarity.Asleep(other) && !_actions.ToSleeper(c.Action, other.Needs)) || !familiarity.Familiar(inhabitant, other.Id)
+            if (ReferenceEquals(other, inhabitant) || (familiarity.Asleep(other) && !_actions.ToSleeper(c.Action, other.Needs, n => seen?.Invoke(other, n))) || !familiarity.Familiar(inhabitant, other.Id)
                 || (aimed.Stages is { Count: > 0 } stages && (other.LifeStage is not { } stage || !stages.Contains(stage))))
             {
                 continue;
             }
 
-            var score = c.Weight * curve.At(other.Needs.GetValueOrDefault(need, 1.0)) * TraitFactor(inhabitant, c) * DistanceFactor(inhabitant.Position, other.Position) * calm;
+            // A3220: whoever shows signs is judged by them, as the decider sees it - never by the true need.
+            var score = c.Weight * curve.At(seen?.Invoke(other, need) ?? other.Needs.GetValueOrDefault(need, 1.0)) * TraitFactor(inhabitant, c) * DistanceFactor(inhabitant.Position, other.Position) * calm;
             if (score > 0)
             {
                 options.Add(new Candidate(c.Action, other.Id, score, Partner: partner));
@@ -777,7 +784,7 @@ public sealed class UtilityBrain
             if (inSight.Any(o => ReferenceEquals(o, child)))
             {
                 if (near && inhabitant.LastNear.TryGetValue(id, out var wasNear) && Distance(inhabitant.Position, child.Position) > aimed.ArrivedM!.Value
-                    && (_familiarity is not { } familiar || !familiar.Asleep(child) || _actions.ToSleeper(c.Action, child.Needs)))
+                    && (_familiarity is not { } familiar || !familiar.Asleep(child) || _actions.ToSleeper(c.Action, child.Needs, n => scratch.NeedAsSeen?.Invoke(child, n))))
                 {
                     var missing = c.Weight * curve.At(Math.Min(1.0, Math.Max(0, scratch.Clock.Tick - wasNear) / (double)scratch.Clock.PerHour / aimed.MissedFullHours!.Value)) * TraitFactor(inhabitant, c);
                     if (missing > 0)

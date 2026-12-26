@@ -100,7 +100,7 @@ public partial class FeelingSymbols : Node3D
         }
 
         // Nothing over a figure lying asleep (Marcel 15a, like the thoughts and dots, D1112 #8): not its moods, not its events.
-        var subjects = _host.Inhabitants.All.Where(i => !Lying(i.Id)).Select(i => new SymbolSubject(i.Id, i.Moods, NoConditions)).ToList();
+        var subjects = _host.Inhabitants.All.Where(i => !Lying(i.Id)).Select(i => new SymbolSubject(i.Id, i.Moods, NoConditions) { Signs = _host.Inhabitants.SignsOf(i) }).ToList();
         Show(_planner.Update(_clock, events.Where(e => !Lying(e.InhabitantId)), subjects));
     }
 
