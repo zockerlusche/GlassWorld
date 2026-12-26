@@ -29,7 +29,7 @@ class InventionTrigger(BaseModel):
     )
     need_below: float = Field(
         ...,
-        description='Need satisfaction below this counts as lack (0 = unsatisfied, 1 = satisfied).',
+        description='Need satisfaction below this counts as lack (0 = unsatisfied, 1 = satisfied), as a share of the range the need can reach: with a floor (comfort_zone.floor of the inhabitant model) 0 is that floor.',
         ge=0.0,
         le=1.0,
     )

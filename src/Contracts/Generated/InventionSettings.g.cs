@@ -20,7 +20,7 @@ namespace GlassWorld.Contracts
     {
 
         /// <summary>
-        /// Need satisfaction below this counts as lack (0 = unsatisfied, 1 = satisfied).
+        /// Need satisfaction below this counts as lack (0 = unsatisfied, 1 = satisfied), as a share of the range the need can reach: with a floor (comfort_zone.floor of the inhabitant model) 0 is that floor.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("need_below")]
         public double NeedBelow { get; set; } = default!;
