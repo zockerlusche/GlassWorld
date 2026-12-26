@@ -13,7 +13,7 @@ public sealed record SavedRegion(int Index, int OffsetX, int OffsetZ, long Tick,
 public sealed record SavedBelief(string TypeId, string PropertyId, bool Value, double Confidence, string Source = KnowledgeSources.Experienced, string? ToldBy = null, long Tick = 0, int? Depth = null);
 
 /// <summary>A remembered place as saved (TL #19921).</summary>
-public sealed record SavedPlace(string ObjectId, string TypeId, Position Position, long Tick);
+public sealed record SavedPlace(string ObjectId, string TypeId, Position Position, long Tick, bool UsedUp = false);
 
 /// <summary>How a place felt to an inhabitant, as saved (B5 R32).</summary>
 public sealed record SavedFeltPlace(string Place, string Felt, long Tick);
@@ -323,7 +323,7 @@ public static class StateCodec
                 i.Appearance,
                 [.. i.Relationships.All.Select(r => new SavedRelation(r.Other, r.Relation.Affection, r.Relation.Trust, r.Relation.Respect))],
                 i.SearchSince.Count > 0 ? new Dictionary<string, long>(i.SearchSince, StringComparer.Ordinal) : null,
-                i.Places.Count > 0 ? [.. i.Places.Select(p => new SavedPlace(p.Key, p.Value.TypeId, p.Value.Position, p.Value.Tick))] : null,
+                i.Places.Count > 0 ? [.. i.Places.Select(p => new SavedPlace(p.Key, p.Value.TypeId, p.Value.Position, p.Value.Tick, p.Value.UsedUp))] : null,
                 i.Repeat,
                 i.Resting.Count > 0 ? [.. i.Resting] : null,
                 i.Name,
@@ -542,7 +542,7 @@ public static class StateCodec
 
             foreach (var place in saved.Places ?? [])
             {
-                inhabitant.Places[place.ObjectId] = new PlaceMemory(place.TypeId, place.Position, place.Tick);
+                inhabitant.Places[place.ObjectId] = new PlaceMemory(place.TypeId, place.Position, place.Tick, place.UsedUp);
             }
 
             foreach (var seen in saved.LastSeen ?? [])

@@ -39,6 +39,7 @@ public sealed class UtilityBrain
     // A3231: the sleep place lines (sleep_place) - offered only between nightfall and bedtime, by Candidates alone.
     private readonly (Consideration Data, Curve Curve)[] _sleepPlaces;
     private readonly IReadOnlyDictionary<string, double> _neglectBelow;
+    private readonly Dictionary<Consideration, Curve> _rememberedCurves = []; // A3312
     private readonly Familiarity? _familiarity;
     private readonly ActionRules _actions;
     private readonly Curve? _runtimeCurve;
@@ -144,6 +145,16 @@ public sealed class UtilityBrain
             {
                 // A3261: looking where it remembers what would help - the data says how near and fresh weigh and when it has looked there.
                 throw new InvalidDataException($"Utility consideration for '{c.Action}': search_remembered needs a search_action (not with out_of_sight) and search_remembered_half_m, search_remembered_half_hours and search_arrived_m.");
+            }
+
+            if (c.SearchRememberedCurve is { } remembered)
+            {
+                if (c.SearchRemembered != true || c.TargetProperty is null || c.Need is null)
+                {
+                    throw new InvalidDataException($"Utility consideration for '{c.Action}': search_remembered_curve needs search_remembered, a target_property and a need.");
+                }
+
+                _rememberedCurves[c] = new Curve(remembered);
             }
 
             if (c.RequiresAlso is not null && (c.TargetProperty is null || c.SearchAction is not null))
@@ -385,6 +396,9 @@ public sealed class UtilityBrain
         /// <summary>A3218: the world's tick now and its ticks per hour - for the hours since an inhabitant last saw another.</summary>
         public (long Tick, long PerHour) Clock { get; set; }
 
+        /// <summary>A3312: for how many ticks a spot where something was used up does not lead (it was just there).</summary>
+        public long UsedUpRestTicks { get; set; }
+
         internal List<Candidate> Options { get; } = [];
 
         internal Dictionary<string, int> Types { get; } = new(StringComparer.Ordinal);
@@ -607,7 +621,17 @@ public sealed class UtilityBrain
                 // The inhabitant knows of a kind of thing that would help: the need's urgency drives looking
                 // for it further away (the data names the action), instead of waiting where nothing turns up.
                 var key = SearchKey(c);
-                var score = urgency * known * Weights.SearchWeight * (c.Need is { } need && scratch.SearchFactor is { } factor ? factor(inhabitant.Id, need) : 1.0);
+                var asked = c.Need is { } need && scratch.SearchFactor is { } factor ? factor(inhabitant.Id, need) : 1.0;
+                var score = urgency * known * Weights.SearchWeight * asked;
+
+                // A3261 (GWTL #55621): first where it remembers such a thing (Destination), only without one at random nearby.
+                var place = c.SearchRemembered == true && !givenUp.Contains(key) ? RememberedThing(inhabitant, c, scratch)?.Place : null;
+                if (place is { } there && _rememberedCurves.TryGetValue(c, out var way))
+                {
+                    // A3312: in need the way to what it knows weighs by its own curve, by how sure it is of the thing there.
+                    score = Math.Max(score, urgency * BelievedFactor(inhabitant, there.TypeId, c.TargetProperty) * way.At(inhabitant.Needs.GetValueOrDefault(c.Need!, 1.0)) * asked);
+                }
+
                 if (score > bestInSight)
                 {
                     searching?.Add(key);
@@ -615,8 +639,7 @@ public sealed class UtilityBrain
 
                 if (!givenUp.Contains(key))
                 {
-                    // A3261 (GWTL #55621): first where it remembers such a thing (Destination), only without one at random nearby.
-                    options.Add(new Candidate(search, null, score, key, Destination: c.SearchRemembered == true ? RememberedPlace(inhabitant, c, scratch) : null));
+                    options.Add(new Candidate(search, null, score, key, Destination: place?.Position));
                 }
             }
         }
@@ -1191,7 +1214,25 @@ public sealed class UtilityBrain
     /// forgets the place once it stands there, search_arrived_m). The best by belief x nearness x freshness; places it stands at do not lead
     /// (looked there), nor ones it cannot walk to. Null = no such place: the search goes at random nearby.
     /// </summary>
+    /// <remarks>A3312: for the measurement also asked by <see cref="NearestKnown"/>.</remarks>
     private Position? RememberedPlace(Inhabitant inhabitant, Consideration c, Scratch scratch) => RememberedThing(inhabitant, c, scratch)?.Place.Position;
+
+    /// <summary>A3312: how far away (m) the remembered place is that this action's search would go to, or null (none known) - for the trace only.</summary>
+    public double? NearestKnown(Inhabitant inhabitant, string action, Scratch scratch)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        ArgumentNullException.ThrowIfNull(scratch);
+        var line = Array.Find(_considerations, l => l.Data.Action == action && l.Data is { SearchRemembered: true, TargetProperty: not null }).Data;
+        return line is not null && RememberedPlace(inhabitant, line, scratch) is { } at ? Distance(inhabitant.Position, at) : null;
+    }
+
+    /// <summary>A3312: whether a search for what this action needs would be led by a thing of the type - the inhabitant believes it helps and it has nothing it avoids.</summary>
+    public bool LeadsSearch(Inhabitant inhabitant, string action, string typeId)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        return Array.Exists(_considerations, l => l.Data.Action == action && l.Data is { SearchRemembered: true, TargetProperty: { } property }
+            && BelievedFactor(inhabitant, typeId, property) * AvoidFactor(inhabitant, typeId, l.Data.AvoidProperties) > 0);
+    }
 
     /// <summary>
     /// A3266 (GWTL #57277): the remembered places the decider may choose to go to - for each need below <paramref name="needBelow"/> the
@@ -1239,6 +1280,7 @@ public sealed class UtilityBrain
     /// <summary>Whether a remembered place is one to go to: not where it stands (looked there), and it can walk there.</summary>
     private bool LeadsAnywhere(Inhabitant inhabitant, PlaceMemory place, Scratch scratch) =>
         Weights.SearchArrivedM is { } arrived && Distance(inhabitant.Position, place.Position) > arrived
+        && (!place.UsedUp || scratch.Clock.Tick - place.Tick >= scratch.UsedUpRestTicks)
         && (scratch.Walkable is not { } walkable || walkable(inhabitant.Position, place.Position));
 
     /// <summary>A3261/A3266: the remembered thing behind <see cref="RememberedPlace"/>, with its id.</summary>

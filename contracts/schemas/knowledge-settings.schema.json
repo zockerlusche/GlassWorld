@@ -756,6 +756,16 @@
           "description": "A2049 (B2540): place_memory_max is multiplied by this trait factor (rounded, at least 1) - an orderly one keeps more places in mind. Absent = 1.",
           "$ref": "common.schema.json#/$defs/TraitCurve"
         },
+        "used_up_remembered": {
+          "description": "A3312 (D4911): where it used a thing up that helped it (ate what it now believes edible) and that lay there, it remembers the spot, so a search can lead back. Going there is its own finding out: seeing nothing of the kind there it forgets the spot. Absent = what is used up leaves no place (as before).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rest_hours", "same_place_m"],
+          "properties": {
+            "rest_hours": { "description": "For so many game hours the spot neither leads nor is looked at again: it was just there.", "type": "number", "minimum": 0, "maximum": 1000 },
+            "same_place_m": { "description": "Spots of the same type within this distance (m) are one place: the newest stands for them, so many meals at one bush do not push other places out.", "type": "number", "minimum": 0, "maximum": 1000 }
+          }
+        },
         "put_down_remembered": {
           "description": "A2049 (B2540): where it puts a thing down it remembers, with this chance times the trait factor (rolled from the seed) - an untidy one may lose track of what it laid down. Absent = not remembered at the put-down (as before).",
           "type": "object",

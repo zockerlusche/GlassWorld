@@ -97,7 +97,8 @@ public sealed record TriedInVain(string Action, string Kinds, long Until)
 /// <param name="TypeId">Object type.</param>
 /// <param name="Position">Where it stood.</param>
 /// <param name="Tick">When the inhabitant saw it there.</param>
-public readonly record struct PlaceMemory(string TypeId, Position Position, long Tick);
+/// <param name="UsedUp">A3312: the inhabitant used the thing up there (a meal) - it knows it is gone and remembers the spot for what else may be there.</param>
+public readonly record struct PlaceMemory(string TypeId, Position Position, long Tick, bool UsedUp = false);
 
 /// <summary>How a place felt to an inhabitant the last time (B5 R32, D1099): a feeling of the vocabulary felt, when.</summary>
 /// <param name="Felt">Feeling id (vocabulary felt).</param>
@@ -426,6 +427,10 @@ public sealed class Inhabitant
             foreach (var (objectId, place) in Places)
             {
                 hasher.Write(objectId).Write(place.TypeId).Write(place.Position.X).Write(place.Position.Z).Write(place.Tick);
+                if (place.UsedUp)
+                {
+                    hasher.Write("used_up"); // A3312: only with the data's used_up_remembered
+                }
             }
         }
 

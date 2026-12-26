@@ -55,7 +55,16 @@ public sealed record WorldEvent(string Kind, long Tick, string InhabitantId, str
 
     /// <summary>A1390 PR5 (B9 R29, A2): what an event of the family came from - requests, the core's check, the stream and its draw.</summary>
     public EventCauses? Causes { get; init; }
+
+    /// <summary>A3312: with action_started that is a first try - what the inhabitant had instead, for the trace; null for every other event. Not state.</summary>
+    public TryKnown? Known { get; init; }
 }
+
+/// <summary>A3312 (GWTL #57703): what stood against a first try - whether it remembered a place with something that helps, and what it could see.</summary>
+/// <param name="PlaceM">How far away that place is in metres, or null when it remembered none.</param>
+/// <param name="SightM">How far it sees now, in metres.</param>
+/// <param name="Dark">Whether it is dark where it is.</param>
+public sealed record TryKnown(double? PlaceM, double SightM, bool Dark);
 
 /// <summary>
 /// A1390 PR5 (B9 R29, A2): the cause chain of an event - the decider's requests it rests on (an action the routine chose is
@@ -1986,6 +1995,15 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         return depends.Count > 0 && depends.All(property => !inhabitant.Beliefs.TryGet(typeId, property, out _));
     }
 
+    private TryKnown KnownInstead(World world, Inhabitant inhabitant, string action)
+    {
+        ScratchForMissed(world.Tick);
+        return new TryKnown(
+            _brain.NearestKnown(inhabitant, action, _scoring),
+            Sight.MetresAt(_brain.Weights.PerceptionRadiusM, inhabitant.Position),
+            Sight.DarkAt(inhabitant.Position));
+    }
+
     /// <summary>
     /// Whether an inhabitant is asleep (the one definition, data: togetherness.sleep_action of the inhabitant
     /// model, once that action has started): nobody addresses a sleeper (B2466), so the rule checker cancels
@@ -2556,10 +2574,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             }
 
             inhabitant.Activity = activity with { RemainingTicks = SkilledDuration(inhabitant, activity.Action, timing.DurationTicks), Route = null };
+            var tries = target is not null && Tries(inhabitant, activity.Action, target.TypeId);
             Report(new WorldEvent(ActionStarted, world.Tick, inhabitant.Id, activity.Action, activity.TargetId)
             {
                 TargetType = target?.TypeId,
-                Detail = target is not null && Tries(inhabitant, activity.Action, target.TypeId) ? Try
+                Known = tries ? KnownInstead(world, inhabitant, activity.Action) : null,
+                Detail = tries ? Try
                     : string.Equals(activity.Action, _model.Togetherness?.SleepAction, StringComparison.Ordinal) && AtBedtime(world) ? Bedtime : null,
             });
             Imprint(world, inhabitant, activity, target, listener);
@@ -3272,7 +3292,11 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         _scoring.KnowsDeath = KnowsDeath; // A3261
         _scoring.Walkable = Routes is { } walk ? walk.Connected : null;
         _scoring.Clock = (tick, _ticksPerHour);
+        _scoring.UsedUpRestTicks = UsedUpRestTicks; // A3312
     }
+
+    // A3312: always from the data, so a loaded world goes on like the one that was saved.
+    private long UsedUpRestTicks => Knowledge?.Looking?.UsedUpRemembered is { } rule ? (long)Math.Round(rule.RestHours * _ticksPerHour, MidpointRounding.AwayFromZero) : 0;
 
     /// <summary>
     /// A3218 (GWTL #54360/#54382 point 4): the children an inhabitant looks after - its own living children, and, while neither
@@ -3542,7 +3566,10 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         List<string>? gone = null;
         foreach (var (objectId, place) in inhabitant.Places)
         {
-            if (DistanceSquared(inhabitant.Position, place.Position) <= near && !aim.Exists(o => string.Equals(o.Id, objectId, StringComparison.Ordinal)))
+            // A3312: a spot where it used the thing up - it was just there, and later anything of that kind in sight keeps it.
+            if (DistanceSquared(inhabitant.Position, place.Position) <= near && (place.UsedUp
+                ? world.Tick - place.Tick >= UsedUpRestTicks && !aim.Exists(o => string.Equals(o.TypeId, place.TypeId, StringComparison.Ordinal))
+                : !aim.Exists(o => string.Equals(o.Id, objectId, StringComparison.Ordinal))))
             {
                 (gone ??= []).Add(objectId);
             }
@@ -4023,8 +4050,13 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             }
             if (applying.Any(r => r.ConsumesTarget))
             {
+                var lay = _objects.HeldBy(target.Id) is null;
                 _objects.UseUp(target.Id);
                 changed = true;
+                if (lay && !_objects.TryGet(target.Id, out _))
+                {
+                    RememberUsedUp(world, inhabitant, activity.Action, target);
+                }
             }
             else if (applying.Count > 0 && Knowledge?.Looking is { } memory)
             {
@@ -4428,6 +4460,26 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <summary>A2049 (B2540): how many places the inhabitant keeps in mind - the data's number times its trait factor, at least 1.</summary>
     private static int PlaceMemoryMax(KnowledgeLooking looking, Inhabitant inhabitant) =>
         Math.Max(1, (int)Math.Round(looking.PlaceMemoryMax * TraitFactor.Of(looking.PlaceMemoryMaxByTrait, inhabitant.Traits)));
+
+    /// <summary>
+    /// A3312 (D4911): where it used up a thing that helped it - ate what it now believes edible - it remembers the spot (the data's
+    /// used_up_remembered); of the same kind close by only the newest, so many meals at one bush are one place.
+    /// </summary>
+    private void RememberUsedUp(World world, Inhabitant inhabitant, string action, WorldObject thing)
+    {
+        if (Knowledge?.Looking is not { UsedUpRemembered: { } rule } looking || !_brain.LeadsSearch(inhabitant, action, thing.TypeId))
+        {
+            return;
+        }
+
+        foreach (var id in inhabitant.Places.Where(p => p.Value.UsedUp && p.Value.TypeId == thing.TypeId
+            && DistanceSquared(p.Value.Position, thing.Position) <= rule.SamePlaceM * rule.SamePlaceM).Select(p => p.Key).ToList())
+        {
+            inhabitant.Places.Remove(id);
+        }
+
+        inhabitant.RememberPlace(thing.Id, new PlaceMemory(thing.TypeId, thing.Position, world.Tick, UsedUp: true), PlaceMemoryMax(looking, inhabitant));
+    }
 
     /// <summary>
     /// A2049 (B2540): where it put a thing down it remembers - with the data's chance times its trait factor, rolled from the

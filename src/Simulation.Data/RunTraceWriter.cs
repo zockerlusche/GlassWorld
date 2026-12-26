@@ -216,6 +216,18 @@ public sealed class RunTraceWriter : IDisposable
             }
 
             WriteOptional(json, "request_id", e.RequestId);
+            if (e.Known is { } known)
+            {
+                json.WriteStartObject("known"); // A3312: what stood against a first try
+                if (known.PlaceM is { } away)
+                {
+                    json.WriteNumber("place_m", Math.Round(away, 1));
+                }
+
+                json.WriteNumber("sight_m", Math.Round(known.SightM, 1));
+                json.WriteBoolean("dark", known.Dark);
+                json.WriteEndObject();
+            }
 
             // A1390 PR5 (B9 R29, A2): an event's cause chain, for tools/trace_events.
             if (e.Causes is { } causes)

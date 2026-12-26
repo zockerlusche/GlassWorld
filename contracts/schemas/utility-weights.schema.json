@@ -401,6 +401,13 @@
           "description": "A3261 (GWTL #55621): with search_action - look first where it remembers what would help, then at random nearby. With target_property: the place of a thing it believes has the property and nothing it avoids (its own place memory, never the world's truth); with target_inhabitant: where it last saw one of that relation. Near before far and fresh before old (search_remembered_half_m, search_remembered_half_hours); a place it has looked at without finding it does not lead again (search_arrived_m). Only in search_remembered_stages. Absent or false = at random nearby only.",
           "type": "boolean"
         },
+        "search_remembered_curve": {
+          "description": "A3312 (D4911, GWTL #57685): with search_remembered and a target_property - the weight of the way to a remembered place by the value of the need, points [need value, weight], instead of search_weight where it is higher; times how sure the inhabitant is that the thing there helps. Above unknown_target_belief someone in need goes to what it knows before it tries something unknown; without such a place nothing changes and it tries as before. Absent = search_weight.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 16,
+          "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 1 } }
+        },
         "target_inhabitant": {
           "description": "Another inhabitant as the target (W1744): the action (vocabulary target inhabitant) is offered on every other inhabitant in sight that the inhabitant has met, that stands in this relation to it and that is not asleep, scored urgency x the distance factor (distance_falloff). The inhabitant acts on its own relationships only. Needs target_property null, no avoid_properties and no novelty_curve. Absent or null = no inhabitant target.",
           "anyOf": [

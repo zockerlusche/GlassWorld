@@ -131,7 +131,8 @@ public static class InhabitantStates
         (string ObjectId, PlaceMemory Place)? latest = null;
         foreach (var (objectId, place) in inhabitant.Places)
         {
-            if (place.TypeId == typeId && (latest is null || place.Tick > latest.Value.Place.Tick))
+            // A3312: a spot where it ate one up is no place where one stands - the requests stay as they were.
+            if (place.TypeId == typeId && !place.UsedUp && (latest is null || place.Tick > latest.Value.Place.Tick))
             {
                 latest = (objectId, place);
             }
