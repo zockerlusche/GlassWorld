@@ -129,6 +129,13 @@ namespace GlassWorld.Contracts
         public PerceivedObjectHeld? Held { get; set; } = default!;
 
         /// <summary>
+        /// A3315 (D4922): the id of the container standing there that the thing lies in, for everyone who sees it. Absent = in none (also from an older core); what is in the container this inhabitant holds is told by 'held'.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("inside")]
+        public string? Inside { get; set; } = default!;
+
+        /// <summary>
         /// A3322 (D4921): only for a thing THIS inhabitant built itself or helped to build; absent for every other thing (also from an older core). What it knows of its own doing, never a measure of the core and no advice.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

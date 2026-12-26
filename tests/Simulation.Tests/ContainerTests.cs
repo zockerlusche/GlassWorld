@@ -378,6 +378,8 @@ public sealed class ContainerTests
         host.Inhabitants.Add(b);
         Busy(b);
         Assert.False(host.Inhabitants.MayTake(b, Thing(host, water))); // not into the bare hand
+        Do(host, b, "pick_up", water);
+        Assert.Null(b.Held);
         foreach (var left in new[] { 900, 600 })
         {
             b.Needs["thirst"] = 0.2;
@@ -448,8 +450,9 @@ public sealed class ContainerTests
         Assert.Contains(events, e => e.Kind == InhabitantsSystem.CannotLift && e.TargetId == jug && e.Detail == StoresSystem.TooHeavy);
 
         host.Objects.SetAmount(water, 500);
+        events.Clear();
         Do(host, a, "pick_up", jug);
-        Assert.Equal(jug, a.Held);
+        Assert.True(a.Held == jug, string.Join(" | ", events.Select(e => $"{e.Tick} {e.Kind} {e.InhabitantId} {e.Action} {e.TargetId} {e.Detail}")));
     }
 
     [Fact]

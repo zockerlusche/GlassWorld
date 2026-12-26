@@ -48,6 +48,13 @@ namespace GlassWorld.Contracts
         public Amounts? Amounts { get; set; } = default!;
 
         /// <summary>
+        /// A3315 (D4922): whether a container that is put down keeps what is in it: whoever sees it can take or use what is in it, whoever lifts it takes it along, and water without a container seeps away. Absent or false = everything in it is put down beside it and water lies there as a thing, as before.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("contents_stay")]
+        public bool? ContentsStay { get; set; } = default!;
+
+        /// <summary>
         /// Scooping at a water source: the holding action on a source of the list, with a held container that has needs_property, puts one portion of the source's portion type into the container (not while the source has run dry).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("scoop")]

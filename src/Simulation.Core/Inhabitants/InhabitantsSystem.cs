@@ -4198,7 +4198,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     private bool HoldOrRelease(World world, Inhabitant inhabitant, string action, WorldObject target)
     {
         var timing = _actions.Timing(action);
-        if (timing.Holds && inhabitant.Held is null && _objects.HeldBy(target.Id) is null && _objects.TryGet(target.Id, out _))
+        if (timing.Holds && inhabitant.Held is null && MayTake(inhabitant, target) && _objects.TryGet(target.Id, out _))
         {
             inhabitant.Held = target.Id;
             _objects.SetHeld(target.Id, inhabitant.Id);
@@ -4257,6 +4257,11 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             {
                 PutDownContents(world, inhabitant, action); // A3146: a container put on keeps nothing in it
                 inhabitant.Held = null;
+            }
+
+            foreach (var inside in _objects.InsideOf(target.Id).ToList())
+            {
+                _objects.PutIn(inside, WorldObjects.PouredOut); // A3315: put on from the ground it keeps nothing in it either
             }
 
             inhabitant.Worn = target.Id;
