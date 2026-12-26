@@ -1,5 +1,5 @@
-"""A3320 (GWTL #57768, #57787): the inventor is not told to think small - v15 changes that one line of
-v12, v16 the two places more that push the same way. Nothing else, and no word about shelter."""
+"""A3320 (GWTL #57768, #57787): the inventor is not told to think small - v15 changes that one line
+of v12, v16 the two places more that push the same way. Nothing else, and no word about shelter."""
 
 from __future__ import annotations
 
