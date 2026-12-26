@@ -350,6 +350,30 @@ public sealed class RunTests : IDisposable
         Assert.StartsWith("AI_SERVICE_UNAVAILABLE ", lines.Single(), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(null, 833)] // A3305: the core asks as at normal speed, so the ticks pass at normal speed too
+    [InlineData("1", 833)]
+    [InlineData("4", 208)]
+    public void WhileAQuestionIsOutTheWorldRunsAtTheGamesSpeed(string? speed, int expectedMs)
+    {
+        var sleeps = new List<TimeSpan>();
+        var now = TimeSpan.Zero;
+        var command = new RunCommand
+        {
+            Connect = (_, _) => new DelayedConnection(delayTicks: 5),
+            Clock = () => now,
+            Sleep = w =>
+            {
+                sleeps.Add(w);
+                now += w;
+            },
+        };
+        var (code, _) = Run(command, ["--days", "1", "--quiet", "--ai", "live", "--until", "question_answered:1", .. speed is null ? Array.Empty<string>() : ["--speed", speed]]);
+        Assert.Equal(ExitCodes.Ok, code);
+        Assert.NotEmpty(sleeps);
+        Assert.All(sleeps, s => Assert.Equal(expectedMs, (int)Math.Round(s.TotalMilliseconds)));
+    }
+
     [Fact]
     public void LiveStyleAnswersArriveWhileTheWorldRunsOnAndThePortIsClosedAtTheEnd()
     {
@@ -395,7 +419,7 @@ public sealed class RunTests : IDisposable
     {
         var fake = new DelayedConnection(delayTicks: 1) { FailAfterReceives = 50 };
         var output = new StringWriter();
-        var command = new RunCommand { Connect = (_, _) => fake };
+        var command = new RunCommand { Connect = (_, _) => fake, BusyTickInterval = TimeSpan.Zero };
         Assert.Throws<InvalidOperationException>(() => command.Run(HeadlessOptions.Parse(["--days", "1", "--quiet", "--content", Content]), output, CancellationToken.None));
         Assert.True(fake.Disposed);
         Assert.Contains("FINAL hash=", output.ToString(), StringComparison.Ordinal);
