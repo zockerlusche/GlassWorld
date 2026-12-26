@@ -667,9 +667,6 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <summary>A3219: the child an inhabitant carries in its arms and since which tick, or null. Set by the host.</summary>
     public Func<string, (string Child, long Since)?>? InArmsOf { get; set; }
 
-    /// <summary>A3219 step 2: how a small child gets about on its own feet (pace, farthest way to a place to sleep); null = as everybody. Set by the host.</summary>
-    public Func<Inhabitant, OwnWalk?>? OwnWalkOf { get; set; }
-
     /// <summary>
     /// A3219 step 2: an action on somebody rests for the inhabitant until a tick, unless that one shows a new sign meanwhile
     /// (repetition.ends_on_new_sign) - the signs it shows now end nothing.
@@ -1921,13 +1918,6 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             spot = apart > 1e-9 ? new Position(at.X + (dx / apart * lie), at.Z + (dz / apart * lie)) : new Position(at.X + lie, at.Z);
         }
 
-        // A3219 step 2: a small child goes only so far on its own feet - by the air line first, by the way below. To dry ground it may.
-        var farthest = OwnWalkOf?.Invoke(inhabitant)?.FarthestM;
-        if (farthest is { } reach && Distance(inhabitant.Position, spot) > reach)
-        {
-            return null;
-        }
-
         var aheadTicks = (Distance(inhabitant.Position, spot) / step * (together.LeaveAheadFactor ?? 1.5)) + ((together.LeaveAheadMinutes ?? 10) * _ticksPerHour / 60.0);
         if (leaveAhead && ticksLeft is { } left && left > aheadTicks)
         {
@@ -1936,7 +1926,6 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         if (together.DryGroundWithinM is { } within && DryGroundNear?.Invoke(spot, within) is { } dry)
         {
-            farthest = dry == spot ? farthest : null;
             spot = dry;
         }
 
@@ -1972,7 +1961,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 from = point;
             }
 
-            if ((ticksLeft is { } until && length / step > until) || length > farthest)
+            if (ticksLeft is { } until && length / step > until)
             {
                 return null;
             }
@@ -3969,8 +3958,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <summary>Metres the inhabitant walks this tick on flat ground, by its gait (data, F5264).</summary>
     // B5 R6: the comfort pace applies to the inhabitant being updated in this tick (Act runs in that loop); asked for
     // anyone else (planning a route budget outside the loop) the pace factor is 1 (review GW3 #435).
-    private double StepOf(Inhabitant inhabitant) => _gaits.MetresPerTick(GaitOf(inhabitant) ?? _gaits.Data.DefaultGait) * PaceFactor(inhabitant)
-        * (OwnWalkOf?.Invoke(inhabitant)?.Pace ?? 1.0); // A3219 step 2: small children are slow on their own feet
+    private double StepOf(Inhabitant inhabitant) => _gaits.MetresPerTick(GaitOf(inhabitant) ?? _gaits.Data.DefaultGait) * PaceFactor(inhabitant);
 
     private static double Distance(Position a, Position b) => Math.Sqrt(((b.X - a.X) * (b.X - a.X)) + ((b.Z - a.Z) * (b.Z - a.Z)));
 

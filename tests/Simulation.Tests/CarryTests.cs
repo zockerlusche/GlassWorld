@@ -370,7 +370,7 @@ public sealed class CarryTests : IDisposable
     public void InTheArmsAChildRestsSleepsAndTalksButNeverSetsOff()
     {
         // The control first: bored on the ground, the same toddler sets off by its own routine. The data let a toddler only sleep
-        // and rest today (aging.json), and it walks slowly (carry.json own_walk) - here it may do everything, so that it is the arms that hold it and not its life phase.
+        // and rest today (aging.json) - here it may do everything, so that it is the arms that hold it and not its life phase.
         var (host, carrier, child, _) = World();
         child.LifeStage = "toddler";
         Assert.Contains(BoredFor(host, carrier, child, 300), e => e.Kind == InhabitantsSystem.ActionStarted && e.Action is "wander" or "play" or "explore");

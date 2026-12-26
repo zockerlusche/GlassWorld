@@ -24,9 +24,5 @@
     "found_settlement",
     "join_settlement"
   ],
-  "own_walk": {
-    "baby": { "pace": 0.2, "farthest_m": 3 },
-    "toddler": { "pace": 0.5, "farthest_m": 15 }
-  },
   "rest_after_set_down_minutes": 60
 }

@@ -100,13 +100,6 @@ public sealed class CarrySystem : IWorldSystem, IOptionalWorldState
     /// <summary>The child somebody carries in the arms and since which tick, or null.</summary>
     public (string Child, long Since)? HeldBy(string carrierId) => By(carrierId) is { } held ? (held.Child, held.Since) : null;
 
-    /// <summary>How a small child gets about on its own feet (data own_walk), or null for everybody else.</summary>
-    public OwnWalk? OwnWalkOf(Inhabitant who)
-    {
-        ArgumentNullException.ThrowIfNull(who);
-        return who.LifeStage is { } stage && _data.OwnWalk is { } walks && walks.TryGetValue(stage, out var walk) ? walk : null;
-    }
-
     /// <summary>Puts down what an inhabitant has in the hand, as putting down always does; null: a full hand takes nobody up. Set by the host.</summary>
     public Action<World, Inhabitant, string>? EmptyHand { get; init; }
 

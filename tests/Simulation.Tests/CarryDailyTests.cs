@@ -155,105 +155,13 @@ public sealed class CarryDailyTests
         Assert.Contains(Options(host, one), o => o.Action == TakeUp && o.TargetId == child.Id);
     }
 
-    [Theory]
-    [InlineData("baby", 0.2)]
-    [InlineData("toddler", 0.5)]
-    [InlineData("child", 1.0)]
-    public void TheSmallOnesAreSlowOnTheirOwnFeet(string stage, double pace)
-    {
-        var usual = Walked("adult");
-        Assert.True(usual > 0);
-        Assert.Equal(pace, Walked(stage) / usual, 2);
-    }
-
-    [Theory]
-    [InlineData("baby", 2.0, true)]
-    [InlineData("baby", 6.0, false)]
-    [InlineData("toddler", 12.0, true)]
-    [InlineData("toddler", 20.0, false)]
-    [InlineData("adult", 20.0, true)]
-    public void APlaceToSleepIsOnlyAsFarAsTheSmallOnesWalk(string stage, double metres, bool reached)
-    {
-        var (host, _, child, _) = World();
-        child.LifeStage = stage;
-        host.Inhabitants.DryGroundNear = null;
-        var bed = new Position(child.Position.X + metres, child.Position.Z);
-        Assert.Equal(reached, host.Inhabitants.SleepSpot(host.World, child, bed, 0.1, null, leaveAhead: false) is not null);
-    }
-
     [Fact]
-    public void TheWayCountsNotTheAirLineButToDryGroundItIsFree()
-    {
-        // On the island: a place near by the air line whose way round (a rock, a cliff, water) is longer than a toddler walks.
-        var host = SimulationHost.CreateGeneratedWorld(CarryTests.Carrying.Value, 7, new MockDecisionPort(), "de", "start_island", inhabitants: 2);
-        host.World.Run(1);
-        var child = host.Inhabitants.All.Last();
-        var routes = host.Inhabitants.Routes!;
-        var farthest = host.Content.Carry!.OwnWalk!["toddler"].FarthestM;
-        host.Inhabitants.DryGroundNear = null;
-        Position? bed = null;
-        foreach (var from in host.Objects.All.Select(o => o.Position).Where(routes.Standable))
-        {
-            foreach (var (x, z) in new[] { (10.0, 0.0), (0.0, 10.0), (-10.0, 0.0), (0.0, -10.0) })
-            {
-                var to = new Position(from.X + x, from.Z + z);
-                if (routes.Standable(to) && routes.Connected(from, to) && WayOf(routes, from, to) > farthest + 1)
-                {
-                    (child.Position, bed) = (from, to);
-                    break;
-                }
-            }
-
-            if (bed is not null)
-            {
-                break;
-            }
-        }
-
-        Assert.NotNull(bed);
-        child.LifeStage = "adult";
-        Assert.NotNull(host.Inhabitants.SleepSpot(host.World, child, bed.Value, 0.1, null, leaveAhead: false));
-        child.LifeStage = "toddler";
-        Assert.Null(host.Inhabitants.SleepSpot(host.World, child, bed.Value, 0.1, null, leaveAhead: false));
-        host.Inhabitants.DryGroundNear = (_, _) => bed;
-        Assert.Equal(bed, host.Inhabitants.SleepSpot(host.World, child, child.Position, 0.1, null, leaveAhead: false));
-    }
-
-    private static double WayOf(Map.IRouteFinder routes, Position from, Position to)
-    {
-        if (routes.Find(from, to) is not { Status: Map.PathStatus.Found } route)
-        {
-            return 0;
-        }
-
-        var (length, at) = (0.0, from);
-        foreach (var point in route.Waypoints)
-        {
-            length += Math.Sqrt(((point.X - at.X) * (point.X - at.X)) + ((point.Z - at.Z) * (point.Z - at.Z)));
-            at = point;
-        }
-
-        return length;
-    }
-
-    [Fact]
-    public void ToDryGroundASmallOneMayGoFarther()
-    {
-        var (host, _, child, _) = World();
-        var dry = new Position(child.Position.X + 8, child.Position.Z);
-        host.Inhabitants.DryGroundNear = (_, _) => dry;
-        Assert.Equal(dry, host.Inhabitants.SleepSpot(host.World, child, child.Position, 0.5, null, leaveAhead: false));
-    }
-
-    [Fact]
-    public void SwitchedOffTheRoutineOffersNothingOfItAndTheSmallOnesWalkAsBefore()
+    public void SwitchedOffTheRoutineOffersNothingOfIt()
     {
         var (host, one, child, other) = World(ContentDirectory);
         other.Position = new Position(child.Position.X + 25, child.Position.Z);
         child.Needs["company"] = 0.1;
         Assert.DoesNotContain(Options(host, one), o => o.Action is TakeUp or SetDown);
-        Assert.Null(host.Inhabitants.OwnWalkOf);
-        Assert.NotNull(host.Inhabitants.SleepSpot(host.World, child, new Position(child.Position.X + 20, child.Position.Z), 0.1, null, leaveAhead: false));
     }
 
     [Theory]
@@ -351,20 +259,6 @@ public sealed class CarryDailyTests
 
         Assert.Null(host.Carry.CarrierOf(child.Id));
         one.Activity = new Activity("idle", null, one.Position, 10_000);
-    }
-
-    // How far one of a life stage gets in the first tick of a stroll.
-    private static double Walked(string stage)
-    {
-        var (host, _, child, other) = World();
-        host.Inhabitants.PhaseAllows = (_, _) => true;
-        child.LifeStage = stage;
-        child.Position = new Position(child.Position.X + 12, child.Position.Z); // nobody near keeps a distance from it
-        other.Position = new Position(child.Position.X + 25, child.Position.Z);
-        var from = child.Position;
-        child.Activity = new Activity("wander", null, new Position(from.X, from.Z + 2000), null);
-        host.World.Step();
-        return Math.Sqrt(((child.Position.X - from.X) * (child.Position.X - from.X)) + ((child.Position.Z - from.Z) * (child.Position.Z - from.Z)));
     }
 
     private static string Copy()

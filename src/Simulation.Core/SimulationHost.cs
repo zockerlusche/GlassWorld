@@ -1322,7 +1322,6 @@ public sealed class SimulationHost
             inhabitants.Reported += carry.Observe;
             inhabitants.InArms = id => carrying.CarrierOf(id) is not null;
             inhabitants.InArmsOf = carry.HeldBy;
-            inhabitants.OwnWalkOf = carry.OwnWalkOf;
             inhabitants.CarryRefusal = carry.Refusal;
             if (crossing is not null)
             {
