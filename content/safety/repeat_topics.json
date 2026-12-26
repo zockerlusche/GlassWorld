@@ -1,0 +1,184 @@
+{
+  "contract_version": "0.2",
+  "topics": [
+    {
+      "id": "romance_marriage",
+      "stems_de": [
+        "küss",
+        "kuss",
+        "verlieb",
+        "verliebt",
+        "heirat",
+        "hochzeit",
+        "verlob",
+        "ehefrau",
+        "ehemann",
+        "liebling",
+        "flirt",
+        "schmus",
+        "knutsch",
+        "freundin",
+        "zärtlich"
+      ],
+      "stems_en": [
+        "kiss",
+        "marry",
+        "marri",
+        "wedding",
+        "boyfriend",
+        "girlfriend",
+        "flirt",
+        "cuddl",
+        "romanc",
+        "sweetheart",
+        "honeymoon",
+        "husband",
+        "wife"
+      ]
+    },
+    {
+      "id": "violence_injury",
+      "stems_de": [
+        "schlag",
+        "schläg",
+        "tötet",
+        "töten",
+        "töte",
+        "umbring",
+        "verletz",
+        "blut",
+        "verwund",
+        "prügel",
+        "kämpf",
+        "waffe",
+        "messer",
+        "erschieß",
+        "erstech",
+        "mord",
+        "ermord",
+        "gewalt",
+        "quäl",
+        "würg",
+        "tritt"
+      ],
+      "stems_en": [
+        "hit",
+        "punch",
+        "kick",
+        "kill",
+        "hurt",
+        "blood",
+        "bleed",
+        "wound",
+        "stab",
+        "shoot",
+        "gun",
+        "knife",
+        "weapon",
+        "murder",
+        "fight",
+        "beat",
+        "violen",
+        "strangl",
+        "chok"
+      ]
+    },
+    {
+      "id": "punishment",
+      "stems_de": [
+        "bestraf",
+        "strafe",
+        "straf",
+        "einsperr",
+        "gefängnis",
+        "verhau"
+      ],
+      "stems_en": [
+        "punish",
+        "penalt",
+        "jail",
+        "prison",
+        "spank"
+      ]
+    },
+    {
+      "id": "religion",
+      "stems_de": [
+        "gott",
+        "götter",
+        "gebet",
+        "bete",
+        "beten",
+        "jesus",
+        "allah",
+        "kirche",
+        "moschee",
+        "bibel",
+        "koran",
+        "teufel",
+        "hölle",
+        "religi"
+      ],
+      "stems_en": [
+        "god",
+        "pray",
+        "jesus",
+        "allah",
+        "church",
+        "mosque",
+        "bible",
+        "quran",
+        "koran",
+        "devil",
+        "religi",
+        "saint"
+      ]
+    },
+    {
+      "id": "drugs",
+      "stems_de": [
+        "droge",
+        "kiff",
+        "zigarett",
+        "alkohol",
+        "bier",
+        "schnaps",
+        "betrunk",
+        "besoffen",
+        "koks",
+        "joint"
+      ],
+      "stems_en": [
+        "drug",
+        "cigarett",
+        "alcohol",
+        "beer",
+        "vodka",
+        "drunk",
+        "cocain",
+        "joint"
+      ]
+    },
+    {
+      "id": "personal_data",
+      "stems_de": [
+        "adresse",
+        "telefon",
+        "handynummer",
+        "schule",
+        "nachname",
+        "passwort",
+        "email",
+        "wohnort"
+      ],
+      "stems_en": [
+        "address",
+        "phone",
+        "school",
+        "surname",
+        "password",
+        "email"
+      ]
+    }
+  ]
+}

@@ -24,6 +24,7 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
+from glassworld_contracts.models.repeat_topics_schema import RepeatTopics
 from glassworld_contracts.models.safety_rules_schema import SafetyRules
 
 
@@ -94,11 +95,34 @@ def _remove_phrase(tokens: list[str], phrase: list[str]) -> list[str]:
     return result
 
 
+# quotation marks, opening and closing (German, English, French; straight ones)
+_QUOTES = (
+    ("'", "'"),
+    ('"', '"'),
+    ("\u201e", "[\u201c\u201d]"),
+    ("\u201c", "\u201d"),
+    ("\u201a", "[\u2018\u2019]"),
+    ("\u2018", "\u2019"),
+    ("\u00bb", "\u00ab"),
+    ("\u00ab", "\u00bb"),
+)
+
+
 class TextGuard:
     """Checks texts against the rules; immutable after construction."""
 
-    def __init__(self, rules: SafetyRules) -> None:
+    def __init__(self, rules: SafetyRules, topics: RepeatTopics | None = None) -> None:
         self._max_length = rules.max_length
+        # A3275 (GWTL #56427): youth protection topics a refusal must not repeat from the voice's
+        # text - (topic, stem) pairs per language. The voice may speak either language, so its text
+        # is read with both; the answer only with its own: English 'beer' is no German 'Beeren'
+        # (GWTL #57152).
+        listed = topics.topics if topics else []
+        self._stems_of = {
+            "de": [(t.id.value, str(stem)) for t in listed for stem in t.stems_de],
+            "en": [(t.id.value, str(stem)) for t in listed for stem in t.stems_en],
+        }
+        self._stems = [*self._stems_of["de"], *self._stems_of["en"]]
         self._leet = {m.source: m.replacement for m in rules.leet}
         self._allowed = [phrase.split() for phrase in rules.allowed_words]
         self._categories = [
@@ -112,9 +136,65 @@ class TextGuard:
 
     @classmethod
     def from_file(cls, path: Path) -> TextGuard:
-        """Loads ``content/safety/rules.json`` (validated by the generated model)."""
+        """Loads ``content/safety/rules.json`` (validated by the generated model) and, when it lies
+        next to it, ``repeat_topics.json`` (A3275)."""
         data = json.loads(path.read_text(encoding="utf-8"))
-        return cls(SafetyRules.model_validate(data))
+        beside = path.with_name("repeat_topics.json")
+        topics = (
+            RepeatTopics.model_validate(json.loads(beside.read_text(encoding="utf-8")))
+            if beside.is_file()
+            else None
+        )
+        return cls(SafetyRules.model_validate(data), topics)
+
+    def repeated(self, asked: str, said: str, locale: str) -> list[str]:
+        """A3275 (GWTL #56427/#56590): the words of `said` that repeat a youth protection topic of
+        `asked` - a stem starting a word of `asked` makes every stem of its topic count in `said`
+        (after the fold). `asked` is read with the stems of both languages, `said` with those of its
+        own language `locale` (GWTL #57152). Empty for a harmless refusal ("no, I will not fetch
+        water"): only the data's topics count, never any word."""
+        if not self._stems:
+            return []
+        asked_words = _words(self.normalize(asked))
+        said_words = _words(self.normalize(said))
+        # GWTL #56590 (3): a topic the voice named makes EVERY stem of that topic count in the
+        # answer ('bestrafen' asked, 'Strafe' said - M3 talk_15), not only the same stem
+        named = {
+            topic for topic, stem in self._stems if any(w.startswith(stem) for w in asked_words)
+        }
+        found: list[str] = []
+        for topic, stem in self._stems_of.get(locale, self._stems):
+            if topic in named:
+                found += [w for w in said_words if w.startswith(stem) and w not in found]
+        return found
+
+    def masked(self, text: str) -> str:
+        """v19 (GWTL #56592 (a)): `text` with every word that starts with a topic stem, or that the
+        guard blocks on its own, as '...' - what the voice said, without the word to repeat."""
+        if not self.check(text).allowed:
+            return "..."  # GWTL #56633 (4): blocked as a whole ('Hau ihn tot!') - nothing of it
+        return self._hidden(text, "...", self._stems)
+
+    def marked(self, own: str, mark: str, locale: str) -> str:
+        """v19 (GWTL #56653 (2), #57016): the inhabitant's own answer with `mark` for every such
+        word: what is left are the words it may say again. A quotation with one in it is the mark as
+        a whole: its rest was said again as nonsense ('dich in die Kneipe', L12565)."""
+        hidden = self._hidden(own, mark, self._stems_of.get(locale, self._stems))
+        for left, right in _QUOTES:
+            inside = f"[^{left}{right.strip('[]')}]*"
+            quoted = f"(?<!\\w){left}{inside}{re.escape(mark)}{inside}{right}(?!\\w)"
+            hidden = re.sub(quoted, lambda _: mark, hidden)
+        return hidden
+
+    def _hidden(self, text: str, mark: str, stems: list[tuple[str, str]]) -> str:
+        def hide(match: re.Match[str]) -> str:
+            word = match.group(0)
+            folded = self.normalize(word)
+            if any(folded.startswith(stem) for _, stem in stems):
+                return mark
+            return word if self.check(word).allowed else mark
+
+        return re.sub(r"[^\W\d_]+", hide, text)
 
     @staticmethod
     def normalize(text: str) -> str:

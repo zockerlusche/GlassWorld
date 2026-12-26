@@ -115,9 +115,10 @@ def test_an_adjective_or_verb_is_a_noun_only_after_a_determiner() -> None:
 
 
 def test_no_prompt_but_reply_v18_switches_the_new_rules_on() -> None:
-    """Inactive (GWTL #55678 PR A); reply v18 (PR B) switches them on, measured first."""
+    """Inactive (GWTL #55678 PR A); reply v18 (PR B) switches them on, measured first; reply v19
+    (A3275) is built on v18 and keeps them."""
     for path in PROMPTS.rglob("*.toml"):
-        if path.name == "reply.v18.toml":
+        if path.name in ("reply.v18.toml", "reply.v19.toml"):
             continue
         text = path.read_text(encoding="utf-8")
         for key in ("everyday_words", "determiner_nouns", "own_name_known"):
