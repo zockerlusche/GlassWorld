@@ -1179,6 +1179,12 @@ public sealed class SimulationHost
             };
             inhabitants.Containers = rules;
             objects.LeftAfterUse = thing => rules.AmountMl(thing) is { } ml && rules.SipMl is { } sip ? ml - sip : null;
+            if (content.Body?.Stores is { } bodyMeasures)
+            {
+                // The strength is a measure of the body, whether its stores are switched on or not.
+                var strength = new CarryStrength(bodyMeasures, objects, content.Objects) { RootOf = typeId => processes?.RootOf(typeId), ShareOf = rules.ShareOf };
+                inhabitants.CarriesMl = (who, portion) => rules.PortionMlOf(portion) is { } whole ? strength.CarriesMl(who, portion, whole) : null;
+            }
         }
 
         // A1816 (D1203 v3 layer 2): the body's stores - only with the switch on; off, the world and its hashes stay as they were.
@@ -1194,11 +1200,6 @@ public sealed class SimulationHost
             };
             world.Add(stores);
             inhabitants.LiftRefusal = stores.LiftRefusal;
-            if (inhabitants.Containers?.PortionMlOf is { } portionMl)
-            {
-                var strength = stores;
-                inhabitants.CarriesMl = (who, portion) => portionMl(portion) is { } whole ? strength.CarriesMl(who, portion, whole) : null;
-            }
             if (familySystem is not null)
             {
                 familySystem.HealthOf = stores.Health; // A1390 PR3: a wish for a child needs health (only measured with the stores)

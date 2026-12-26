@@ -27,7 +27,7 @@ public sealed class StoresSystem : IWorldSystem, IOptionalWorldState
     private readonly BodyStores _data;
     private readonly InhabitantsSystem _inhabitants;
     private readonly WorldObjects _objects;
-    private readonly ObjectCatalog _catalog;
+    private readonly CarryStrength _strength;
     private readonly GaitTable _gaits;
     private readonly int _ticksPerHour;
     private readonly SortedDictionary<string, (int Stamina, int Health)> _stores = new(StringComparer.Ordinal);
@@ -38,7 +38,7 @@ public sealed class StoresSystem : IWorldSystem, IOptionalWorldState
         _data = data ?? throw new ArgumentNullException(nameof(data));
         _inhabitants = inhabitants ?? throw new ArgumentNullException(nameof(inhabitants));
         _objects = objects ?? throw new ArgumentNullException(nameof(objects));
-        _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
+        _strength = new CarryStrength(data, objects, catalog) { RootOf = t => RootOf?.Invoke(t), ShareOf = t => ShareOf?.Invoke(t) ?? 1 };
         _gaits = gaits ?? throw new ArgumentNullException(nameof(gaits));
         _ticksPerHour = Math.Max(1, ticksPerHour);
         _inhabitants.Reported += Observe;
@@ -98,7 +98,7 @@ public sealed class StoresSystem : IWorldSystem, IOptionalWorldState
     public double CarryKg(Inhabitant inhabitant)
     {
         ArgumentNullException.ThrowIfNull(inhabitant);
-        return inhabitant.LifeStage is { } stage && _data.CarryKg.TryGetValue(stage, out var kg) ? kg : _data.DefaultCarryKg;
+        return _strength.CarryKg(inhabitant);
     }
 
     /// <summary>
@@ -125,34 +125,12 @@ public sealed class StoresSystem : IWorldSystem, IOptionalWorldState
     }
 
     /// <summary>A3219: what the inhabitant has with it in kg - in the hand, in the held container and on the body (things without a weight count nothing).</summary>
-    public double LoadKg(Inhabitant inhabitant)
-    {
-        ArgumentNullException.ThrowIfNull(inhabitant);
-        var kg = 0.0;
-        foreach (var id in inhabitant.Carried.Append(inhabitant.Held).Append(inhabitant.Worn))
-        {
-            kg += id is not null && _objects.TryGet(id, out var thing) ? WeightOf(thing) ?? 0 : 0;
-        }
-
-        return kg;
-    }
+    public double LoadKg(Inhabitant inhabitant) => _strength.LoadKg(inhabitant);
 
     /// <summary>A3232: how much of a whole portion a thing is (set by the host); null = every thing is whole.</summary>
     public Func<WorldObject, double>? ShareOf { get; init; }
 
-    /// <summary>A3232 (GWTL #54711 (2)): how many millilitres of a portion the inhabitant can still take on, by its strength and what it has with it; null for a portion without a weight.</summary>
-    public int? CarriesMl(Inhabitant inhabitant, string portion, int portionMl) =>
-        WeightOf(portion) is > 0 and var kg ? (int)Math.Clamp(((CarryKg(inhabitant) * (_data.LiftMaxShare ?? 1)) - LoadKg(inhabitant)) / kg * portionMl, 0, int.MaxValue) : null;
-
-    // A3232: a portion weighs what there is of it.
-    private double? WeightOf(WorldObject thing) => WeightOf(thing.TypeId) is { } kg ? kg * (ShareOf?.Invoke(thing) ?? 1) : null;
-
-    /// <summary>The weight of a type in kg: its catalog value, for a process variant the value of its root; null = none known.</summary>
-    private double? WeightOf(string typeId)
-    {
-        var source = _catalog.Contains(typeId) ? typeId : RootOf?.Invoke(typeId);
-        return source is not null && _catalog.Contains(source) ? _catalog.Params(source).WeightKg : null;
-    }
+    private double? WeightOf(WorldObject thing) => _strength.WeightOf(thing);
 
     /// <summary>Detail of a cancelled action: the thing is heavier than the inhabitant can lift (E10).</summary>
     public const string TooHeavy = "too_heavy";

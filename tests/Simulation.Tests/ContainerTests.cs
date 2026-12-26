@@ -253,11 +253,12 @@ public sealed class ContainerTests
     public void NobodyScoopsMoreThanItCanCarry()
     {
         var (host, a) = World(60_000);
-        var strength = host.Stores!.CarryKg(a);
+        Assert.Null(host.Stores); // the limit does not hang on the switch of the body's stores
+        var body = new CarryStrength(Content.Value.Body!.Stores!, host.Objects, Content.Value.Objects) { ShareOf = host.Inhabitants.Containers!.ShareOf };
+        var strength = body.CarryKg(a);
         var (water, spring) = Scoop(host, a);
         Assert.InRange(Amount(host, water)!.Value, (int)(strength * 1000) - 200, (int)(strength * 1000)); // 1 l = 1 kg, the shell weighs 0.1 kg
-        Assert.InRange(host.Stores.LoadKg(a), strength - 0.01, strength + 1e-6);
-        Assert.InRange(host.Stores.LoadShare(a), 0.99, 1.0);
+        Assert.InRange(body.LoadKg(a), strength - 0.01, strength + 1e-6);
         Assert.False(host.Inhabitants.MayTake(a, spring));
     }
 
@@ -355,7 +356,7 @@ public sealed class ContainerTests
     private static int? Amount(SimulationHost host, string id) => host.Objects.TryGet(id, out var thing) ? host.Inhabitants.Containers!.AmountMl(thing) : null;
 
     /// <summary>The world's container rules with a shell that holds this much; null = its hollow is not known, it counts by number.</summary>
-    private static ContainerRules Rules(SimulationHost host, int? holdMl)
+    internal static ContainerRules Rules(SimulationHost host, int? holdMl)
     {
         var rules = host.Inhabitants.Containers!;
         return new ContainerRules(Content.Value.Containers!, host.Objects.Catalog, t => Content.Value.Objects.Contains(t) ? Content.Value.Objects.Params(t).WeightKg : null)
@@ -403,6 +404,11 @@ public sealed class ContainerTests
         var who = Person("inh-000001", new Position(0, 0));
         host.Inhabitants.Add(who);
         Busy(who);
+        if (holdMl is not null)
+        {
+            Take(host, who, Container);
+        }
+
         return (host, who);
     }
 
