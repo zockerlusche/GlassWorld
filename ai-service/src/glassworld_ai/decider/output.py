@@ -122,11 +122,19 @@ def parse_choice(
     )
 
 
+# A3329 (GWTL, L12918): the answer format's sign for "no value", written as a word. 13 of the 219
+# recorded names were "null"; the child would have been called "Null".
+NO_VALUE_WORDS = frozenset({"null", "none"})
+
+
 def readable_name(text: str | None) -> str | None:
-    """B9 R11: one word in Latin letters, first letter upper case ("tavi" -> "Tavi"), or None."""
+    """B9 R11: one word in Latin letters, first letter upper case ("tavi" -> "Tavi"), or None -
+    also for the word "null" (A3329)."""
     if not text:
         return None
     word = text.strip()
     if not word.isascii() or not word.isalpha() or not 2 <= len(word) <= 16:
+        return None
+    if word.lower() in NO_VALUE_WORDS:
         return None
     return word[0].upper() + word[1:].lower()
