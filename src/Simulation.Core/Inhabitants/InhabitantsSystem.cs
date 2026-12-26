@@ -665,14 +665,38 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     public Func<World, Inhabitant, string, string?>? FreeArms { get; set; }
 
     // A3219: everybody but the children in somebody's arms, in id order, as the tick began (one laid down in it counts from the next).
-    private IReadOnlyList<Inhabitant> OnTheGround => InArms is null ? _ordered : _onTheGround;
-    private IReadOnlyList<Inhabitant> _onTheGround = [];
+    // A List on purpose: going through it allocates nothing, as before (GWTL #57442).
+    private List<Inhabitant> OnTheGround => InArms is null ? _ordered : _onTheGround;
+    private readonly List<Inhabitant> _onTheGround = [];
 
     /// <summary>
     /// A3219: the actions done with the hands on somebody (taking a child up, setting it down) - from the action's own reach, not
     /// the conversation distance, and on a sleeper too: it is not addressed and sleeps on. Set by the host; null: none.
     /// </summary>
     public IReadOnlySet<string>? HandsOn { get; set; }
+
+    /// <summary>
+    /// A3219 (GWTL #57442): why a child in somebody's arms cannot do an action from there - its target is out of reach, or
+    /// without a target it happens elsewhere (the data's destination: strolling, exploring, playing about) - or null. For the
+    /// routine, the decider's options and at the doing; null for everybody on the ground.
+    /// </summary>
+    public string? ArmsRefusal(Inhabitant inhabitant, string action, string? targetId)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        if (InArms?.Invoke(inhabitant.Id) != true || !_actions.HasTiming(action))
+        {
+            return null;
+        }
+
+        if (targetId is null)
+        {
+            return _actions.Timing(action) is { RandomNearby: false, Frontier: false } ? null : HeldInArms;
+        }
+
+        var other = _inhabitants.GetValueOrDefault(targetId);
+        var at = other?.Position ?? (_objects.TryGet(targetId, out var lying) ? lying.Position : inhabitant.Position);
+        return Distance(inhabitant.Position, at) > ReachOf(action, other) ? HeldInArms : null;
+    }
 
     /// <summary>A3219: whether nobody on the ground is nearer to a spot than the limit.</summary>
     public bool HasRoomAt(Position spot, double limit) =>
@@ -1247,7 +1271,14 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         if (InArms is { } inArms)
         {
-            _onTheGround = [.. _ordered.Where(i => !inArms(i.Id))];
+            _onTheGround.Clear();
+            foreach (var inhabitant in _ordered)
+            {
+                if (!inArms(inhabitant.Id))
+                {
+                    _onTheGround.Add(inhabitant);
+                }
+            }
         }
 
         ReleaseHeldThoughts(world);
@@ -2365,9 +2396,10 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             var from = inhabitant.Position;
             world.Probe?.Enter(PartWalk);
             var inArms = InArms?.Invoke(inhabitant.Id) == true;
-            if (inArms && activity.TargetId is not null && Distance(inhabitant.Position, destination) > ReachOf(activity.Action, listener))
+            if (inArms && (ArmsRefusal(inhabitant, activity.Action, activity.TargetId) is not null
+                || (activity.TargetId is not null && Distance(inhabitant.Position, destination) > ReachOf(activity.Action, listener))))
             {
-                // A3219: whatever is out of reach stays so while it is carried (without this it would count as arrived everywhere).
+                // A3219: whatever is elsewhere stays so while it is carried (without this it would count as arrived everywhere).
                 world.Probe?.Leave(PartWalk);
                 Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = HeldInArms });
                 inhabitant.Activity = null;
@@ -2853,15 +2885,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             return false; // A3219
         }
 
-        // A3219: a child in somebody's arms is offered only what it can reach from there.
-        if (targetId is not null && InArms?.Invoke(inhabitant.Id) == true)
+        if (ArmsRefusal(inhabitant, action, targetId) is not null)
         {
-            var other = _inhabitants.GetValueOrDefault(targetId);
-            var at = other?.Position ?? (_objects.TryGet(targetId, out var lying) ? lying.Position : inhabitant.Position);
-            if (Distance(inhabitant.Position, at) > ReachOf(action, other))
-            {
-                return false;
-            }
+            return false; // A3219
         }
 
         if (Refusal is not { } refusal)

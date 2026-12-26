@@ -252,6 +252,58 @@ public sealed class CarryTests : IDisposable
         Assert.DoesNotContain(events, e => e.InhabitantId == child.Id && e.Detail == InhabitantsSystem.HeldInArms);
     }
 
+    [Theory]
+    [InlineData("wander")]
+    [InlineData("explore")]
+    [InlineData("play")]
+    public void WhatHappensElsewhereIsNeitherOfferedNorDoneInTheArms(string action)
+    {
+        // GWTL #57442: without this a carried child would count as arrived at once - a far place explored without going there.
+        var (host, carrier, child, _) = World();
+        child.LifeStage = "toddler";
+        Assert.Null(host.Inhabitants.ArmsRefusal(child, action, null));
+        TakesUp(host, carrier, child);
+        carrier.Activity = new Activity("idle", null, carrier.Position, 200);
+        Assert.Equal(InhabitantsSystem.HeldInArms, host.Inhabitants.ArmsRefusal(child, action, null));
+        Assert.Equal(InhabitantsSystem.HeldInArms, host.Decisions.ThingRefusal!(child, action, null));
+        Assert.Null(host.Inhabitants.ArmsRefusal(carrier, action, null));
+
+        var events = Listen(host);
+        child.Activity = new Activity(action, null, new Position(child.Position.X + 9, child.Position.Z), null);
+        host.World.Step();
+        Assert.Contains(events, e => e.InhabitantId == child.Id && e.Kind == InhabitantsSystem.ActionCancelled && e.Action == action && e.Detail == InhabitantsSystem.HeldInArms);
+        Assert.DoesNotContain(events, e => e.InhabitantId == child.Id && e.Action == action && e.Kind == InhabitantsSystem.ActionStarted);
+    }
+
+    [Fact]
+    public void InTheArmsAChildRestsSleepsAndTalksButNeverSetsOff()
+    {
+        var (host, carrier, child, _) = World();
+        child.LifeStage = "toddler";
+        TakesUp(host, carrier, child);
+        var events = Listen(host);
+        foreach (var action in new[] { "idle", "sleep", "sing" })
+        {
+            Assert.Null(host.Inhabitants.ArmsRefusal(child, action, null));
+        }
+
+        Assert.Null(host.Inhabitants.ArmsRefusal(child, "talk_to", carrier.Id));
+        carrier.Activity = new Activity("idle", null, carrier.Position, 10_000);
+        child.Activity = null;
+        for (var tick = 0; tick < 600; tick++)
+        {
+            host.World.Step();
+            Assert.Equal(carrier.Id, host.Carry!.CarrierOf(child.Id));
+            Assert.Equal(carrier.Position, child.Position);
+        }
+
+        var done = events.Where(e => e.InhabitantId == child.Id && e.Kind == InhabitantsSystem.ActionStarted).Select(e => e.Action).ToList();
+        Assert.NotEmpty(done); // its own routine finds what can be done there
+        Assert.DoesNotContain("wander", done);
+        Assert.DoesNotContain("explore", done);
+        Assert.DoesNotContain(events, e => e.InhabitantId == child.Id && e.Detail == InhabitantsSystem.HeldInArms); // never even chosen
+    }
+
     [Fact]
     public void ASaveWhileCarryingGoesOnAlikeAndAnImpossibleOneIsRefused()
     {

@@ -1324,7 +1324,10 @@ public sealed class SimulationHost
             inhabitants.FreeArms = carry.FreeArms;
             inhabitants.HandsOn = new HashSet<string>([carryData.TakeAction, carryData.SetDownAction], StringComparer.Ordinal);
             var otherRefusal = decisions.Refusal;
-            decisions.Refusal = (who, action, other) => otherRefusal?.Invoke(who, action, other) ?? carrying.Refusal(who, action, other?.Id);
+            decisions.Refusal = (who, action, other) => otherRefusal?.Invoke(who, action, other) ?? carrying.Refusal(who, action, other?.Id)
+                ?? (other is null ? null : inhabitants.ArmsRefusal(who, action, other.Id));
+            var thingRefusal = decisions.ThingRefusal;
+            decisions.ThingRefusal = (who, action, thing) => thingRefusal?.Invoke(who, action, thing) ?? inhabitants.ArmsRefusal(who, action, thing?.Id);
             world.Add(carry);
         }
 
