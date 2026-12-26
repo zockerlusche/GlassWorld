@@ -653,6 +653,56 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     public Func<string, bool>? Aboard { get; set; }
 
     /// <summary>
+    /// A3219: whether a small child is in somebody's arms - it does not walk then (it rests and sleeps where it is) and nobody
+    /// keeps a distance from it. Set by the host; null: nobody ever is.
+    /// </summary>
+    public Func<string, bool>? InArms { get; set; }
+
+    /// <summary>A3219: the core's refusal of taking up and setting down a child (who, action, target); set by the host.</summary>
+    public Func<Inhabitant, string, string?, string?>? CarryRefusal { get; set; }
+
+    /// <summary>A3219: one about to begin an action lays down the child it carries when the arms are needed; a reason when it cannot. Set by the host.</summary>
+    public Func<World, Inhabitant, string, string?>? FreeArms { get; set; }
+
+    // A3219: everybody but the children in somebody's arms, in id order, as the tick began (one laid down in it counts from the next).
+    // A List on purpose: going through it allocates nothing, as before (GWTL #57442).
+    private List<Inhabitant> OnTheGround => InArms is null ? _ordered : _onTheGround;
+    private readonly List<Inhabitant> _onTheGround = [];
+
+    /// <summary>
+    /// A3219: the actions done with the hands on somebody (taking a child up, setting it down) - from the action's own reach, not
+    /// the conversation distance, and on a sleeper too: it is not addressed and sleeps on. Set by the host; null: none.
+    /// </summary>
+    public IReadOnlySet<string>? HandsOn { get; set; }
+
+    /// <summary>
+    /// A3219 (GWTL #57442): why a child in somebody's arms cannot do an action from there - its target is out of reach, or
+    /// without a target it happens elsewhere (the data's destination: strolling, exploring, playing about) - or null. For the
+    /// routine, the decider's options and at the doing; null for everybody on the ground.
+    /// </summary>
+    public string? ArmsRefusal(Inhabitant inhabitant, string action, string? targetId)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        if (InArms?.Invoke(inhabitant.Id) != true || !_actions.HasTiming(action))
+        {
+            return null;
+        }
+
+        if (targetId is null)
+        {
+            return _actions.Timing(action) is { RandomNearby: false, Frontier: false } ? null : HeldInArms;
+        }
+
+        var other = _inhabitants.GetValueOrDefault(targetId);
+        var at = other?.Position ?? (_objects.TryGet(targetId, out var lying) ? lying.Position : inhabitant.Position);
+        return Distance(inhabitant.Position, at) > ReachOf(action, other) ? HeldInArms : null;
+    }
+
+    /// <summary>A3219: whether nobody on the ground is nearer to a spot than the limit.</summary>
+    public bool HasRoomAt(Position spot, double limit) =>
+        !_ordered.Any(o => InArms?.Invoke(o.Id) != true && Distance(o.Position, spot) < limit - 1e-9);
+
+    /// <summary>
     /// A1393 PR2b (B9 R23): the core's refusal of an action on a target for an inhabitant standing at a place (world, who,
     /// action, target, place) - a reason, or null when the action may be done there. The routine offers nothing refused (the place
     /// is the target's, where it would stand), and the doing checks it again where it stands. Set by the host; null: nothing refused.
@@ -920,6 +970,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// the place is forgotten, the try it was for is dropped.
     /// </summary>
     public const string NotWhereKnown = "not_where_known";
+
+    /// <summary>A3219: a child in somebody's arms wants something out of its reach - it does not walk there.</summary>
+    public const string HeldInArms = "held_in_arms";
 
     /// <summary>A3273: detail of <see cref="ActionCancelled"/> for the try whose partner did not end up in the hand.</summary>
     public const string NotFetched = "not_fetched";
@@ -1216,6 +1269,18 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             _zs[i] = at.Z;
         }
 
+        if (InArms is { } inArms)
+        {
+            _onTheGround.Clear();
+            foreach (var inhabitant in _ordered)
+            {
+                if (!inArms(inhabitant.Id))
+                {
+                    _onTheGround.Add(inhabitant);
+                }
+            }
+        }
+
         ReleaseHeldThoughts(world);
         var together = Together();
         Meet(world);
@@ -1378,7 +1443,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         // No room aside: give way to a walker with the lower id in the way (never to one standing still,
         // which would only send it back and forth).
         var back = new Position(from.X - dx, from.Z - dz);
-        if (_ordered.Any(other => !ReferenceEquals(other, mover) && string.CompareOrdinal(other.Id, mover.Id) < 0 && Walking(other) && !Clear(mover, other, from, to))
+        if (OnTheGround.Any(other => !ReferenceEquals(other, mover) && string.CompareOrdinal(other.Id, mover.Id) < 0 && Walking(other) && !Clear(mover, other, from, to))
             && Walkable(from, back) && PathClear(mover, from, back))
         {
             mover.Position = back;
@@ -1405,7 +1470,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         var from = inhabitant.Position;
         bool Free(Position spot) =>
-            Walkable(from, spot) && Routes?.Clear(spot) != false && !_ordered.Any(o => !ReferenceEquals(o, inhabitant) && Distance(o.Position, spot) < apart)
+            Walkable(from, spot) && Routes?.Clear(spot) != false && !OnTheGround.Any(o => !ReferenceEquals(o, inhabitant) && Distance(o.Position, spot) < apart)
             && (DryGroundNear?.Invoke(spot, within) is not { } dry || dry == spot);
         var c = Math.Sqrt(0.5);
         (double X, double Z)[] directions = [(1, 0), (c, c), (0, 1), (-c, c), (-1, 0), (-c, -c), (0, -1), (c, -c)];
@@ -1464,7 +1529,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             ((ux - uz) * c, (uz + ux) * c), ((ux + uz) * c, (uz - ux) * c),
             ((-ux - uz) * c, (-uz + ux) * c), ((-ux + uz) * c, (-uz - ux) * c),
         ];
-        foreach (var other in _ordered)
+        foreach (var other in OnTheGround)
         {
             if (ReferenceEquals(other, walker) || Walking(other) || Clear(walker, other, from, to) || IsAsleep(other)
                 || PhaseAllows?.Invoke(other, step) == false || Aboard?.Invoke(other.Id) == true)
@@ -1582,7 +1647,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
     /// <summary>Whether somebody who does not walk is closer to a spot of the inhabitant than the limit.</summary>
     private bool Touches(Inhabitant inhabitant, Position at, double limit) =>
-        _ordered.Any(o => !ReferenceEquals(o, inhabitant) && !Walking(o) && Distance(o.Position, at) < limit - 1e-9);
+        OnTheGround.Any(o => !ReferenceEquals(o, inhabitant) && !Walking(o) && Distance(o.Position, at) < limit - 1e-9);
 
     /// <summary>Whether the inhabitant is on its way somewhere (an action without a running duration and a destination elsewhere).</summary>
     private static bool Walking(Inhabitant inhabitant) =>
@@ -1595,7 +1660,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// </summary>
     private bool PathClear(Inhabitant mover, Position from, Position to, bool squeezes = false)
     {
-        foreach (var other in _ordered)
+        foreach (var other in OnTheGround)
         {
             if (!ReferenceEquals(other, mover) && !Clear(mover, other, from, to, squeezes))
             {
@@ -2298,7 +2363,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         // A3218 (GWTL #54382): an action that may go to a sleeper in great need (care, asleep_below) is given up only once the
         // actor sees that the other sleeps and needs nothing so badly - out of sight it cannot know.
-        if (listener is not null && activity.RemainingTicks is null && IsAsleep(listener)
+        if (listener is not null && activity.RemainingTicks is null && IsAsleep(listener) && HandsOn?.Contains(activity.Action) != true
             && !_actions.ToSleeper(activity.Action, listener.Needs, need => NeedAsSeen(listener, need))
             && (_actions.Timing(activity.Action).AsleepBelow is null || Sees(inhabitant, listener)))
         {
@@ -2330,7 +2395,18 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             var destination = target is not null && activity.Then is null && !(target.Id == inhabitant.Held && PutsAway(activity.Action)) ? target.Position : activity.Destination;
             var from = inhabitant.Position;
             world.Probe?.Enter(PartWalk);
-            var there = MoveTowards(world, inhabitant, destination, ReachOf(activity.Action, listener));
+            var inArms = InArms?.Invoke(inhabitant.Id) == true;
+            if (inArms && (ArmsRefusal(inhabitant, activity.Action, activity.TargetId) is not null
+                || (activity.TargetId is not null && Distance(inhabitant.Position, destination) > ReachOf(activity.Action, listener))))
+            {
+                // A3219: whatever is elsewhere stays so while it is carried (without this it would count as arrived everywhere).
+                world.Probe?.Leave(PartWalk);
+                Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = HeldInArms });
+                inhabitant.Activity = null;
+                return;
+            }
+
+            var there = inArms || MoveTowards(world, inhabitant, destination, ReachOf(activity.Action, listener));
             world.Probe?.Leave(PartWalk);
             if (!there)
             {
@@ -2344,6 +2420,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
             // A1498 (B2828): nobody lies down in the water - one about to sleep on a wet cell goes to dry ground first.
             if (target is null && listener is null && string.Equals(activity.Action, _model.Togetherness?.SleepAction, StringComparison.Ordinal)
+                && !inArms
                 && _model.Togetherness?.DryGroundWithinM is { } within && DryGroundNear?.Invoke(inhabitant.Position, within) is { } dry
                 && dry != inhabitant.Position)
             {
@@ -2354,7 +2431,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             // A3293 (GWTL #57175): nobody lies down in somebody else either - one who squeezed to a place without room for two (a
             // niche somebody lies before) goes on to the nearest free spot and sleeps there.
             if (target is null && listener is null && string.Equals(activity.Action, _model.Togetherness?.SleepAction, StringComparison.Ordinal)
-                && RoomToLie(inhabitant) is { } room)
+                && !inArms && RoomToLie(inhabitant) is { } room)
             {
                 inhabitant.Activity = activity with { Destination = room, Route = null };
                 return;
@@ -2434,6 +2511,14 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             {
                 // B2681: one with a pressing need below its threshold does not lie down, whoever chose the sleep.
                 Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, null) { Detail = KeptAwakeBy + "/" + pressing });
+                inhabitant.Activity = null;
+                return;
+            }
+
+            if ((CarryRefusal?.Invoke(inhabitant, activity.Action, activity.TargetId) ?? FreeArms?.Invoke(world, inhabitant, activity.Action)) is { } armsRefused)
+            {
+                // A3219: not to be taken up or set down here, or both arms are needed and there is no place for the child.
+                Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = armsRefused });
                 inhabitant.Activity = null;
                 return;
             }
@@ -2795,6 +2880,16 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             return false;
         }
 
+        if (CarryRefusal?.Invoke(inhabitant, action, targetId) is not null)
+        {
+            return false; // A3219
+        }
+
+        if (ArmsRefusal(inhabitant, action, targetId) is not null)
+        {
+            return false; // A3219
+        }
+
         if (Refusal is not { } refusal)
         {
             return true;
@@ -2822,7 +2917,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// (W1691), else the action's reach.
     /// </summary>
     private double ReachOf(string action, Inhabitant? listener) =>
-        listener is not null && Space is { } space ? space.ConversationMaxM : _actions.Timing(action).ReachM;
+        listener is not null && Space is { } space && HandsOn?.Contains(action) != true ? space.ConversationMaxM : _actions.Timing(action).ReachM;
 
     /// <summary>
     /// Whether a step from <paramref name="from"/> to <paramref name="to"/> stays on walkable ground - and, A1502 (B2611),
@@ -2895,7 +2990,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         var (ux, uz) = (dx / length, dz / length);
         var (rx, rz) = (-uz, ux);
         var threatened = false;
-        foreach (var other in _ordered)
+        foreach (var other in OnTheGround)
         {
             if (ReferenceEquals(other, walker) || ReferenceEquals(other, walkingTo))
             {
@@ -2938,7 +3033,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         for (var round = 0; round < 3; round++)
         {
             Inhabitant? other = null;
-            foreach (var o in _ordered)
+            foreach (var o in OnTheGround)
             {
                 if (!ReferenceEquals(o, mover) && Distance(o.Position, mover.Position) < limit)
                 {
@@ -3013,7 +3108,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <summary>Whether anybody but the two stands closer to a spot than the limit.</summary>
     private bool Crowded(Position spot, Inhabitant mover, Inhabitant other, double limit)
     {
-        foreach (var o in _ordered)
+        foreach (var o in OnTheGround)
         {
             if (!ReferenceEquals(o, mover) && !ReferenceEquals(o, other) && Distance(o.Position, spot) < limit)
             {
@@ -3677,7 +3772,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             var leftOut = false;
             bool Taken(Position point)
             {
-                foreach (var other in _ordered)
+                foreach (var other in OnTheGround)
                 {
                     if (!ReferenceEquals(other, walker) && Distance(other.Position, point) < limit && !Walking(other))
                     {

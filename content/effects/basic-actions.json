@@ -52,6 +52,8 @@
     { "action": "sail", "destination": "here", "duration_minutes": 5, "reach_m": 1.5 },
     { "action": "found_settlement", "destination": "here", "duration_minutes": 10, "reach_m": 0 },
     { "action": "join_settlement", "destination": "here", "duration_minutes": 5, "reach_m": 4 },
+    { "action": "take_up", "destination": "here", "duration_minutes": 1, "reach_m": 1.0, "decider_option": false },
+    { "action": "set_down", "destination": "here", "duration_minutes": 1, "reach_m": 1.0, "decider_option": false },
     { "action": "talk_to", "destination": "here", "duration_minutes": 10, "reach_m": 2 },
     { "action": "combine", "destination": "here", "duration_minutes": 10, "reach_m": 1.5, "partners": { "reach_m": 2.0, "max_options": 4, "known_only": true, "fetch_with": "pick_up" } },
     { "action": "add_fuel", "destination": "here", "duration_minutes": 2, "reach_m": 1.5, "partners": { "reach_m": 2.0, "max_options": 4, "feeds": true } },
@@ -121,6 +123,8 @@
     { "action": "join_settlement", "requires_property": null, "consumes_target": false, "effects": [
       { "kind": "need", "id": "company", "delta": 0.05, "listener_share": 0.5 }
     ] },
+    { "action": "take_up", "requires_property": null, "consumes_target": false, "effects": [] },
+    { "action": "set_down", "requires_property": null, "consumes_target": false, "effects": [] },
     { "action": "dig", "requires_property": null, "consumes_target": false, "effects": [
       { "kind": "need", "id": "cleanliness", "delta": -0.04 }
     ] },

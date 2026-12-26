@@ -63,6 +63,8 @@
     { "id": "perform_custom", "reserved": true, "description": "Do what one does the same way at the same time as before.", "target": "none" },
     { "id": "found_settlement", "no_invention": true, "description": "Make the place where you stand a new home for good, far from where you lived.", "target": "none" },
     { "id": "join_settlement", "no_invention": true, "description": "Go to live for good at the new home of another inhabitant.", "target": "inhabitant" },
+    { "id": "take_up", "reserved": true, "no_invention": true, "description": "Take a baby or a small child up into the arms and carry it along.", "target": "inhabitant" },
+    { "id": "set_down", "reserved": true, "no_invention": true, "description": "Lay the child one carries down on dry ground beside oneself.", "target": "inhabitant" },
     { "id": "sail", "no_invention": true, "description": "Travel over the water to a far shore on a thing that floats and carries.", "target": "object" },
     { "id": "dig", "description": "Dig into the ground where you stand.", "target": "none" }
   ]

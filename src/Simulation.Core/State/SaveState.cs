@@ -232,6 +232,9 @@ public sealed record SaveState(
     /// <summary>A1393 PR2b: who is on the water (null when nobody is).</summary>
     public IReadOnlyList<Map.Voyage>? Voyages { get; init; }
 
+    /// <summary>A3219: who carries which small child (null while nobody does).</summary>
+    public IReadOnlyList<Family.CarriedChild>? CarriedChildren { get; init; }
+
     /// <summary>A1393 PR4: the settlements (null while there is none).</summary>
     public IReadOnlyList<Map.Settlement>? Settlements { get; init; }
     /// <summary>A1576: things worn by use (null = none, older saves).</summary>
@@ -387,6 +390,7 @@ public static class StateCodec
             Dug = host.Digging is { HasState: true } digging ? digging.Capture() : null,
             Voyages = host.Crossing is { HasState: true } crossing ? crossing.Capture() : null,
             Settlements = host.Settlements is { HasState: true } settled ? settled.Capture() : null,
+            CarriedChildren = host.Carry?.ToSave(),
             Used = host.Durability?.CaptureUses() is { Count: > 0 } used ? used : null,
             Marks = host.ThingMarks is { HasState: true } marks ? marks.Capture() : null,
             Wet = host.Body is { HasState: true } body ? body.Capture() : null,
@@ -636,6 +640,7 @@ public static class StateCodec
         host.Digging?.Restore(state.Dug);
         host.Crossing?.Restore(state.Voyages);
         host.Settlements?.Restore(state.Settlements);
+        host.Carry?.Restore(state.CarriedChildren);
         host.Body?.Restore(state.Wet);
         host.Activities?.Restore(state.Activities);
         host.Census?.Restore(state.Census, state.CensusLostToday ?? 0);
