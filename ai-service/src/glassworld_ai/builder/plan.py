@@ -358,18 +358,39 @@ def _check_extent(
 
 
 def plan_values(
-    job: GenerationJob, template: PromptTemplate, texts: TextCatalog | None = None
+    job: GenerationJob,
+    template: PromptTemplate,
+    texts: TextCatalog | None = None,
+    shapes: Mapping[str, str] | None = None,
 ) -> dict[str, str]:
     """A3215: with thing_words = "names" the materials by neutral keys with their display names.
-    A3206 v5: the inventor's occasion and own thought as sections of a prompt that asks for them."""
+    A3206 v5: the inventor's occasion and own thought as sections of a prompt that asks for them.
+    A3303 v7: with shape_words = "described" each shape with its description (``shapes``: the
+    vocabulary's, id -> text)."""
     return named_values(
         template.settings,
         texts,
         lambda: {
             **_plan_values(job, material_keys(job, template)),
             **occasion_values(_payload(job), template.settings),
+            **shape_values(_payload(job), template.settings, shapes),
         },
     )
+
+
+def shape_values(
+    payload: Any, settings: Mapping[str, Any], shapes: Mapping[str, str] | None
+) -> dict[str, str]:
+    """A3303 (GWTL #57519): $shapes as one line per shape with what the vocabulary says about it;
+    a shape without a description is an error, never a bare name. Without shape_words the prompt
+    keeps its plain list."""
+    if settings.get("shape_words") != "described":
+        return {}
+    ids = [plain_id(s) for s in payload.shapes]
+    missing = [i for i in ids if not (shapes or {}).get(i)]
+    if missing:
+        raise ContextError(f"no description for the shapes {', '.join(missing)}")
+    return {"shapes": "\n".join(f"- {i}: {cast(Mapping[str, str], shapes)[i]}" for i in ids)}
 
 
 def occasion_values(payload: Any, settings: Mapping[str, Any]) -> dict[str, str]:
@@ -450,8 +471,10 @@ class OllamaBuilder:
         log: CallLog,
         tolerance: float,
         texts: TextCatalog | None = None,
+        shapes: Mapping[str, str] | None = None,
     ) -> None:
         self._texts = texts  # A3215: display names of kinds of things
+        self._shapes = shapes  # A3303: the vocabulary's description of each shape
         self._client, self._queue, self._template, self._settings, self._log = (
             client,
             queue,
@@ -472,7 +495,9 @@ class OllamaBuilder:
             )
         keys = material_keys(job, self._template)
         schema = plan_schema(payload, keys)
-        rendered = self._template.render(plan_values(job, self._template, self._texts))
+        rendered = self._template.render(
+            plan_values(job, self._template, self._texts, self._shapes)
+        )
         answer = await ask_model(
             role=ROLE,
             job=job,

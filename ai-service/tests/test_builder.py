@@ -34,6 +34,8 @@ from glassworld_ai.prompts import load_prompt
 from glassworld_ai.queue import ModelQueue
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.validation import ContractValidator
+from glassworld_ai.vocabulary import Vocabulary
+from glassworld_ai.words import ContextError, plain_id
 from glassworld_contracts import GenerationJob
 
 REPO = Path(__file__).resolve().parents[2]
@@ -509,3 +511,48 @@ def test_the_service_plans_with_v5() -> None:
     config = tomllib.loads((REPO / "ai-service/config.toml").read_text("utf-8"))
     assert config["builder_prompt"] == "builder/plan"
     assert config["builder_prompt_version"] == 5
+
+
+SHAPES = Vocabulary.load(REPO / "content/vocabulary").entries["shape"]
+HOLLOW = {"hemisphere_open", "tube_open", "box_open"}
+
+
+def test_v7_says_of_each_shape_whether_it_is_solid_or_hollow(settings: Settings) -> None:
+    """A3303 (GWTL #57519): one line per shape of the request, in its order, with the vocabulary's
+    words - and the vocabulary calls every shape either solid or hollow, as the core measures it."""
+    v7 = load_prompt(settings.prompts_dir, "builder/plan", 7)
+    text = v7.render(plan_values(JOB, v7, TEXTS, SHAPES)).user
+    asked = [plain_id(s) for s in JOB_DATA["payload"]["build_plan"]["shapes"]]
+    listed = text.split("## Shapes you can use\n")[1].split("\n\n")[0].splitlines()
+    assert listed == [f"- {i}: {SHAPES[i]}" for i in asked]
+    for shape, words in SHAPES.items():
+        assert ("hollow" in words.lower()) == (shape in HOLLOW), shape
+        assert ("solid" in words.lower()) == (shape not in HOLLOW), shape
+
+
+def test_v7_without_a_description_is_an_error_not_a_bare_name(settings: Settings) -> None:
+    v7 = load_prompt(settings.prompts_dir, "builder/plan", 7)
+    for shapes in (None, {i: t for i, t in SHAPES.items() if i != "ring"}):
+        with pytest.raises(ContextError, match=r"no description for the shapes .*ring"):
+            plan_values(JOB, v7, TEXTS, shapes)
+
+
+def test_v7_is_v5_plus_the_kit_and_the_room_and_names_no_solution(settings: Settings) -> None:
+    """GWTL #57519: tools and request only - no word about vessels, water or a smallest size; all
+    else, the feedback on a refused plan included, as in v5."""
+    told = _told({"trigger": "need", "want": "thirst"}, {"locale": "en", "text": "It may work."})
+    v5 = load_prompt(settings.prompts_dir, "builder/plan", 5)
+    v7 = load_prompt(settings.prompts_dir, "builder/plan", 7)
+    old, new = v5.system.splitlines(), v7.system.splitlines()
+    added = " ".join(line for line in new if line not in old)
+    assert "the size the inventor imagined" in added
+    assert "fills it" in added
+    for word in ("vessel", "cup", "bowl", "container", "water", "litre", "hold", "at least"):
+        assert word not in f"{added} {' '.join(SHAPES.values())}".lower(), word
+    before = v5.render(plan_values(told, v5, TEXTS, SHAPES)).user
+    after = v7.render(plan_values(told, v7, TEXTS, SHAPES)).user
+    parts = [t.split("## Shapes you can use\n") for t in (before, after)]
+    assert parts[0][0] == parts[1][0]
+    assert parts[0][1].split("\n\n", 1)[1] == parts[1][1].split("\n\n", 1)[1]
+    assert v5.settings["retry"] == v7.settings["retry"]
+    assert v5.settings["occasion"] == v7.settings["occasion"]

@@ -1623,6 +1623,7 @@ def _ollama_builder(settings: Settings, ollama: OllamaClient, app: FastAPI) -> O
         log=_builder_log(settings),
         tolerance=bounds_tolerance(settings.content_dir),
         texts=_texts(settings),
+        shapes=Vocabulary.load(settings.content_dir / "vocabulary").entries.get("shape"),
     )
 
 
