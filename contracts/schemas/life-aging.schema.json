@@ -49,9 +49,146 @@
       "items": {
         "$ref": "#/$defs/LifePhase"
       }
+    },
+    "crying": {
+      "$ref": "#/$defs/Crying"
     }
   },
   "$defs": {
+    "Crying": {
+      "description": "A3324 (GWTL #57855, D4920): need in the sleep of the small ones. Two parts, each with its own switch: they wake for a need earlier than others, and a sign that is heard (crying) can wake sleepers. Omitted = neither.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "child_wakes",
+        "wakes_sleepers"
+      ],
+      "properties": {
+        "child_wakes": {
+          "$ref": "#/$defs/ChildWakes"
+        },
+        "wakes_sleepers": {
+          "$ref": "#/$defs/WakesSleepers"
+        }
+      }
+    },
+    "ChildWakes": {
+      "description": "In these life phases a need below this value ends the sleep and keeps from it, in place of the inhabitant model's neglect_below where that is lower; whoever is exhausted sleeps all the same.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "stages",
+        "needs",
+        "below"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "stages": {
+          "description": "Life phases (vocabulary life_stage).",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
+        },
+        "needs": {
+          "description": "Need ids (vocabulary need).",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
+        },
+        "below": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "WakesSleepers": {
+      "description": "While somebody shows a sign that is heard (signs: heard_m), every sleeper within that range may wake: chance x by_distance x by_trust x by_sleep, drawn every every_minutes from its own random stream. What the woken one does then is its own choice.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "every_minutes",
+        "chance",
+        "by_distance",
+        "by_trust",
+        "by_sleep"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "every_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1440
+        },
+        "chance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "by_distance": {
+          "description": "Points [metres, factor] with ascending metres.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 16,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000
+            }
+          }
+        },
+        "by_trust": {
+          "description": "Points [the sleeper's trust in the one it hears, factor].",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 16,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "by_sleep": {
+          "description": "Points [the sleeper's own need sleep, factor]: the exhausted sleep on.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 16,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        }
+      }
+    },
     "NeedSigns": {
       "description": "A3220: the signs of one group of needs. The lowest need of the group decides; of the levels it is below, the lowest one shows.",
       "type": "object",

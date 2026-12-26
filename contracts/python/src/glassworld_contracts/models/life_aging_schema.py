@@ -18,6 +18,74 @@ class StartAgeYears(BaseModel):
     max: float = Field(..., ge=0.0, le=200.0)
 
 
+class ChildWakes(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    enabled: bool
+    stages: list[common_schema.VocabId] = Field(
+        ...,
+        description='Life phases (vocabulary life_stage).',
+        max_length=12,
+        min_length=1,
+    )
+    needs: list[common_schema.VocabId] = Field(
+        ..., description='Need ids (vocabulary need).', max_length=16, min_length=1
+    )
+    below: float = Field(..., gt=0.0, le=1.0)
+
+
+type ByDistanceItemItem = Annotated[float, Field(..., ge=0.0, le=1000.0)]
+
+
+type ByDistanceItem = Annotated[
+    list[ByDistanceItemItem], Field(..., max_length=2, min_length=2)
+]
+
+
+type ByTrustItemItem = Annotated[float, Field(..., ge=0.0, le=1.0)]
+
+
+type ByTrustItem = Annotated[
+    list[ByTrustItemItem], Field(..., max_length=2, min_length=2)
+]
+
+
+type BySleepItemItem = Annotated[float, Field(..., ge=0.0, le=1.0)]
+
+
+type BySleepItem = Annotated[
+    list[BySleepItemItem], Field(..., max_length=2, min_length=2)
+]
+
+
+class WakesSleepers(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    enabled: bool
+    every_minutes: int = Field(..., ge=1, le=1440)
+    chance: float = Field(..., ge=0.0, le=1.0)
+    by_distance: list[ByDistanceItem] = Field(
+        ...,
+        description='Points [metres, factor] with ascending metres.',
+        max_length=16,
+        min_length=2,
+    )
+    by_trust: list[ByTrustItem] = Field(
+        ...,
+        description="Points [the sleeper's trust in the one it hears, factor].",
+        max_length=16,
+        min_length=2,
+    )
+    by_sleep: list[BySleepItem] = Field(
+        ...,
+        description="Points [the sleeper's own need sleep, factor]: the exhausted sleep on.",
+        max_length=16,
+        min_length=2,
+    )
+
+
 class SignLevel(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -55,6 +123,14 @@ class SignLevel(BaseModel):
 type Action = Annotated[
     str, Field(..., max_length=64, pattern='^(\\*|[a-z][a-z0-9_]*)$')
 ]
+
+
+class Crying(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    child_wakes: ChildWakes
+    wakes_sleepers: WakesSleepers
 
 
 class NeedSigns(BaseModel):
@@ -127,3 +203,4 @@ class LifeAging(BaseModel):
         max_length=12,
         min_length=1,
     )
+    crying: Crying | None = None
