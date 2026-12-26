@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
@@ -50,6 +51,39 @@ def bounds_tolerance(content_dir: Path) -> float:
     """The core's tolerance for the plan's overall extent (content/build/settings.json)."""
     data = json.loads((content_dir / "build/settings.json").read_text(encoding="utf-8"))
     return float(data["bounds_tolerance"])
+
+
+@dataclass(frozen=True)
+class Contact:
+    """The core's measures for 'these two parts touch' (content/invention/base_functions.json)."""
+
+    contact_mm: int
+    cell_mm: int
+    max_cells_per_edge: int
+    open_wall_mm: int
+    fluid: frozenset[str] = frozenset()  # kinds of things that flow: they bear nothing
+
+
+def loose_part_contact(content_dir: Path) -> Contact | None:
+    """A3320: how near parts must be to touch, or None while the data do not ask for the remark
+    (content/build/settings.json, `loose_part_feedback`)."""
+    data = json.loads((content_dir / "build/settings.json").read_text(encoding="utf-8"))
+    if data.get("loose_part_feedback") is not True:
+        return None
+    path = content_dir / "invention/base_functions.json"
+    m = json.loads(path.read_text(encoding="utf-8"))["derive"]
+    catalog = json.loads((content_dir / "objects/start-catalog.json").read_text(encoding="utf-8"))
+    return Contact(
+        int(m["contact_mm"]),
+        int(m["cell_mm"]),
+        int(m["max_cells_per_edge"]),
+        int(m["open_wall_mm"]),
+        frozenset(
+            str(t["id"])
+            for t in catalog["types"]
+            if cast(dict[str, Any], t.get("params") or {}).get("fluid") is True
+        ),
+    )
 
 
 def _payload(job: GenerationJob) -> Any:
@@ -357,6 +391,103 @@ def _check_extent(
         raise InvalidOutputError(". ".join(axes))
 
 
+type _Box = tuple[tuple[int, int, int], tuple[int, int, int]]  # lowest and highest corner in mm
+_OPEN_SHAPES = ("box_open", "tube_open", "hemisphere_open")
+
+
+def _solids(part: dict[str, Any], contact: Contact, cell: int) -> list[_Box]:
+    """The part as boxes: its own box, or floor and four walls for a shell, because what floats in
+    a hollow touches nothing. A round hollow counts only as the box that fits into it, and a shell
+    open to the side or turned askew as solid: in doubt the parts touch."""
+    (x, y, z), (rx, ry, rz) = reach_mm(part)
+    whole: _Box = ((x - rx, y - ry, z - rz), (x + rx, y + ry, z + rz))
+    side = part.get("open_to") or "up"
+    square = _away(float(part["rotation_y_deg"])) % 90 == 0
+    shape = part.get("shape")
+    if shape not in _OPEN_SHAPES or side == "side" or not square:
+        return [whole]
+    own = part.get("wall_m")
+    wall = max(_away(float(own) * 1000) if own else contact.open_wall_mm, 2 * cell)
+    ix, iz, floor = rx - wall, rz - wall, wall
+    if shape == "tube_open":
+        ix, iz = ix * 7 // 10, iz * 7 // 10
+    elif shape == "hemisphere_open":
+        ix, iz, floor = ix * 6 // 10, iz * 6 // 10, max(wall, ry)  # its hollow at half its depth
+    if ix <= 0 or iz <= 0 or floor >= 2 * ry:
+        return [whole]
+    lo, hi = whole
+    slab: _Box = (
+        ((lo[0], hi[1] - floor, lo[2]), hi)
+        if side == "down"
+        else (lo, (hi[0], lo[1] + floor, hi[2]))
+    )
+    return [
+        slab,
+        (lo, (x - ix, hi[1], hi[2])),
+        ((x + ix, lo[1], lo[2]), hi),
+        (lo, (hi[0], hi[1], z - iz)),
+        ((lo[0], lo[1], z + iz), hi),
+    ]
+
+
+def _touch(a: list[_Box], b: list[_Box], near: int, cell: int) -> bool:
+    """Whether two parts face each other across at most `near` along one axis, as the core looks."""
+    for alo, ahi in a:
+        for blo, bhi in b:
+            gaps = sorted(max(blo[n] - ahi[n], alo[n] - bhi[n]) for n in range(3))
+            if gaps[1] <= cell and gaps[2] <= near:
+                return True
+    return False
+
+
+def loose_parts(parts: list[dict[str, Any]], contact: Contact) -> list[str]:
+    """A3320 (GWTL #57795/#57796): one remark per part that nothing joins to the ground - the core
+    leaves such parts out when it measures what a thing is (PlanGeometry.Bearing). What flows
+    bears nothing there and is never named here.
+
+    Counted with boxes instead of the core's raster and milder in doubt: a round or a turned part
+    may pass here and still be left out there. The ground is the lowest part, as in the core.
+    Says only what is so, never what to change."""
+    if not parts:
+        return []
+    boxes: list[_Box] = []
+    for part in parts:
+        (x, y, z), (rx, ry, rz) = reach_mm(part)
+        boxes.append(((x - rx, y - ry, z - rz), (x + rx, y + ry, z + rz)))
+    longest = max(max(hi[a] for _, hi in boxes) - min(lo[a] for lo, _ in boxes) for a in range(3))
+    cell = max(contact.cell_mm, -(-longest // contact.max_cells_per_edge))
+    # The core lets so many empty cells pass; a gap may lose the rest of a cell in the raster.
+    near = -(-contact.contact_mm // cell) * cell + cell - 1
+    solids = [_solids(part, contact, cell) for part in parts]
+    ground = max(0, min(lo[1] for lo, _ in boxes))
+    bears = [i for i, part in enumerate(parts) if part.get("material") not in contact.fluid]
+    joined = {i for i in bears if boxes[i][0][1] <= ground + near}
+    todo = list(joined)
+    while todo:
+        at = todo.pop()
+        for i in bears:
+            if i not in joined and _touch(solids[at], solids[i], near, cell):
+                joined.add(i)
+                todo.append(i)
+    return [_hangs(i, parts, boxes) for i in bears if i not in joined]
+
+
+def _hangs(index: int, parts: list[dict[str, Any]], boxes: list[_Box]) -> str:
+    lo, hi = boxes[index]
+    fact = (
+        f"part {index + 1} ({parts[index].get('shape', '?')}) hangs in the air: it reaches from "
+        f"y {_metres(lo[1])} to {_metres(hi[1])} m and nothing joins it to the ground"
+    )
+    below = [i for i, (_, top) in enumerate(boxes) if i != index and top[1] <= lo[1]]
+    if below:
+        i = max(below, key=lambda b: boxes[b][1][1])
+        fact += (
+            f"; the highest part below it, part {i + 1} ({parts[i].get('shape', '?')}), "
+            f"ends at y {_metres(boxes[i][1][1])} m"
+        )
+    return fact
+
+
 def plan_values(
     job: GenerationJob, template: PromptTemplate, texts: TextCatalog | None = None
 ) -> dict[str, str]:
@@ -450,7 +581,9 @@ class OllamaBuilder:
         log: CallLog,
         tolerance: float,
         texts: TextCatalog | None = None,
+        contact: Contact | None = None,
     ) -> None:
+        self._contact = contact  # A3320: None = nothing is said about loose parts
         self._texts = texts  # A3215: display names of kinds of things
         self._client, self._queue, self._template, self._settings, self._log = (
             client,
@@ -473,6 +606,7 @@ class OllamaBuilder:
         keys = material_keys(job, self._template)
         schema = plan_schema(payload, keys)
         rendered = self._template.render(plan_values(job, self._template, self._texts))
+        contact = self._contact
         answer = await ask_model(
             role=ROLE,
             job=job,
@@ -484,6 +618,7 @@ class OllamaBuilder:
             queue=self._queue,
             settings=self._settings,
             log=self._log,
+            remarks=None if contact is None else lambda plan: loose_parts(plan["parts"], contact),
         )
         return JobOutcome(
             {"build_plan": with_ids(answer.value, keys)},

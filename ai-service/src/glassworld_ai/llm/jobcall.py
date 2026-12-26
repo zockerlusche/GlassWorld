@@ -61,6 +61,27 @@ class Answer[T]:
     latency_ms: int
 
 
+@dataclass(frozen=True)
+class _Kept[T]:
+    """A valid answer with remarks (A3320), used when no better one comes."""
+
+    value: T
+    raw: str
+    remarks: int
+    tokens: tuple[int | None, int | None]
+
+
+def _with_feedback(
+    rendered: RenderedPrompt, answer: str, feedback: str, problem: str
+) -> list[ChatMessage]:
+    return [
+        ChatMessage("system", rendered.system),
+        ChatMessage("user", rendered.user),
+        ChatMessage("assistant", answer),
+        ChatMessage("user", Template(feedback).safe_substitute(problem=problem)),
+    ]
+
+
 def fail(code: str, message: str) -> JobFailedError:
     return JobFailedError(code, message, retryable=code in RETRYABLE_CODES)
 
@@ -92,6 +113,7 @@ async def ask_model[T](
     deadline: float | None = None,
     feedback: str | None = None,
     detail_of: Callable[[T], str | None] | None = None,
+    remarks: Callable[[T], list[str]] | None = None,
 ) -> Answer[T]:
     """Ask until `parse` accepts an answer (1 + max_retries attempts) or a hard error occurs.
 
@@ -100,11 +122,16 @@ async def ask_model[T](
     prompt's settings) a refused answer and the reason go back to the model on the next
     attempt instead of asking the same question again with another seed only. `detail_of` gives
     the log line of an accepted answer its detail (e.g. what the checks left out).
+    `remarks` (A3320) names what a valid answer could do better. While attempts are left it goes
+    back to the model like a refusal, but the answer is kept: when nothing better comes - or
+    nothing at all, the model gone in between - the kept answer with the fewest remarks (the
+    later one on a tie) is taken. So a remark never costs a valid answer.
     """
     started = time.monotonic()
     messages = [ChatMessage("system", rendered.system), ChatMessage("user", rendered.user)]
     attempts = 1 + settings.max_retries
     last_problem = ""
+    kept: _Kept[T] | None = None
     for attempt in range(1, attempts + 1):
         seed = (job.seed + attempt - 1) % 2_147_483_648
         call_started = time.monotonic()
@@ -165,18 +192,28 @@ async def ask_model[T](
             raise fail("model_unavailable", "service is stopping") from error
         except OllamaRequestError as error:
             record("error", None, str(error))
+            if kept is not None:
+                break
             raise fail("internal", str(error)) from error
         except QueueFullError as error:
             record("overloaded", None, str(error))
+            if kept is not None:
+                break
             raise fail("overloaded", "model queue is full") from error
         except (DeadlineExpiredError, httpx.TimeoutException) as error:
             record("timeout", None, type(error).__name__)
+            if kept is not None:
+                break
             raise fail("timeout", "model call took too long") from error
         except OllamaUnavailableError as error:
             record("unavailable", None, str(error))
+            if kept is not None:
+                break
             raise fail("model_unavailable", str(error)) from error
         except httpx.HTTPError as error:
             record("unavailable", None, type(error).__name__)
+            if kept is not None:
+                break
             raise fail("model_unavailable", f"Ollama error: {type(error).__name__}") from error
         except OllamaResponseError as error:
             record("error", None, str(error))
@@ -189,15 +226,27 @@ async def ask_model[T](
             record("invalid", result.content, str(error), usage)
             last_problem = str(error)
             if feedback is not None:
-                messages = [
-                    ChatMessage("system", rendered.system),
-                    ChatMessage("user", rendered.user),
-                    ChatMessage("assistant", result.content),
-                    ChatMessage("user", Template(feedback).safe_substitute(problem=last_problem)),
-                ]
+                messages = _with_feedback(rendered, result.content, feedback, last_problem)
             continue
+        better = remarks(value) if remarks is not None else []
+        if better:
+            if kept is None or len(better) <= kept.remarks:
+                kept = _Kept(value, result.content, len(better), usage)
+            last_problem = ". ".join(better)
+            if attempt < attempts:
+                record("improvable", result.content, last_problem, usage)
+                if feedback is not None:
+                    messages = _with_feedback(rendered, result.content, feedback, last_problem)
+                continue
+            if kept.raw != result.content:
+                record("improvable", result.content, last_problem, usage)
+            break
         record("ok", result.content, detail_of(value) if detail_of is not None else None, usage)
         return Answer(value, attempt, int((time.monotonic() - started) * 1000))
+    if kept is not None:
+        # The row a replay finds: the answer that is used, whichever attempt it came from.
+        record("ok", kept.raw, f"kept with {kept.remarks} remarks", kept.tokens)
+        return Answer(kept.value, attempts, int((time.monotonic() - started) * 1000))
     raise fail("invalid_model_output", f"no valid answer after {attempts} attempts: {last_problem}")
 
 
