@@ -77,7 +77,8 @@ public sealed class RunTraceTests : IDisposable
     public void TheSnapshotSaysHowWarmTheAirIsAndWhatEachFeelsOfIt()
     {
         // A3305: the warmth need stops at its floor, so only the felt temperature shows in winter whether something helps.
-        var host = SimulationHost.CreatePlaceholderWorld(ContentDirectory, 21, new MockDecisionPort(), "de");
+        // On the island: the placeholder world has no climate, so nothing is written there.
+        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 21, new MockDecisionPort(), "de", "start_island");
         using (var trace = RunTraceWriter.Start(host, _folder, ContentDirectory, force: true))
         {
             for (var i = 0; i < 3 * host.World.Calendar.Settings.TicksPerHour; i++)
