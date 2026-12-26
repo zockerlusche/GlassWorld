@@ -69,6 +69,7 @@ class _Kept[T]:
     raw: str
     remarks: int
     tokens: tuple[int | None, int | None]
+    record: Callable[..., None]  # writes its log row with the seed it came from
 
 
 def _with_feedback(
@@ -231,7 +232,7 @@ async def ask_model[T](
         better = remarks(value) if remarks is not None else []
         if better:
             if kept is None or len(better) <= kept.remarks:
-                kept = _Kept(value, result.content, len(better), usage)
+                kept = _Kept(value, result.content, len(better), usage, record)
             last_problem = ". ".join(better)
             if attempt < attempts:
                 record("improvable", result.content, last_problem, usage)
@@ -245,7 +246,8 @@ async def ask_model[T](
         return Answer(value, attempt, int((time.monotonic() - started) * 1000))
     if kept is not None:
         # The row a replay finds: the answer that is used, whichever attempt it came from.
-        record("ok", kept.raw, f"kept with {kept.remarks} remarks", kept.tokens)
+        detail = f"kept with {kept.remarks} remarks"
+        kept.record("ok", kept.raw, detail, kept.tokens, attempt=attempts)
         return Answer(kept.value, attempts, int((time.monotonic() - started) * 1000))
     raise fail("invalid_model_output", f"no valid answer after {attempts} attempts: {last_problem}")
 

@@ -243,6 +243,13 @@ namespace GlassWorld.Contracts
         public double BoundsTolerance { get; set; } = default!;
 
         /// <summary>
+        /// A3320: whether the AI service tells the builder which parts of its plan hang in the air (joined to the ground by no part), so it may put them right while it has attempts left. A plan is never refused for it. Missing = no.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("loose_part_feedback")]
+        public bool? LoosePartFeedback { get; set; } = default!;
+
+        /// <summary>
         /// Action (vocabulary, with timing and effects in content/effects) by which the builder uses up one material object for a step.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("step_action")]

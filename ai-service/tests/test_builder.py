@@ -619,7 +619,11 @@ def test_no_plan_is_lost_for_a_hanging_part(
         )
     outcome = asyncio.run(handler(JOB))
     assert outcome.result == {"build_plan": json.loads(_hanging())}
-    assert next(r for r in log.read() if r["outcome"] == "ok")["raw_output"] == _hanging()
+    rows = log.read()
+    used = next(r for r in rows if r["outcome"] == "ok")
+    assert used["raw_output"] == _hanging()
+    # The row names the seed the plan came from; of two alike the later one is taken.
+    assert (used["seed"] == rows[0]["seed"]) == (second != "hanging")
     template = load_prompt(settings.prompts_dir, "builder/plan", 5)
     assert asyncio.run(ReplayBuilder(log, TOLERANCE, template)(JOB)).result == outcome.result
 
