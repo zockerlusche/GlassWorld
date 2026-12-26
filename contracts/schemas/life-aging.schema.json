@@ -52,6 +52,72 @@
     }
   },
   "$defs": {
+    "NeedSigns": {
+      "description": "A3220: the signs of one group of needs. The lowest need of the group decides; of the levels it is below, the lowest one shows.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "needs",
+        "levels"
+      ],
+      "properties": {
+        "needs": {
+          "description": "Need ids (vocabulary need) that show alike, so the sign does not tell which one it is.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
+        },
+        "levels": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/SignLevel"
+          }
+        }
+      }
+    },
+    "SignLevel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sign",
+        "below",
+        "reads_as"
+      ],
+      "properties": {
+        "sign": {
+          "description": "What one sees (vocabulary sign).",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "below": {
+          "description": "The sign shows while the lowest need of the group is below this value.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "reads_as": {
+          "description": "The need value (0..1) the routine of whoever sees the sign takes for each need of the group, in place of the true one.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "asleep": {
+          "description": "true = the level counts only while the inhabitant sleeps (a restless sleep); omitted or false = only while it is awake.",
+          "type": "boolean"
+        },
+        "heard_m": {
+          "description": "How far the sign is heard beyond sight, in metres (crying): an outline with the sign, direction and distance, never who. Omitted = only seen.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        }
+      }
+    },
     "LifePhase": {
       "type": "object",
       "additionalProperties": false,
@@ -72,6 +138,15 @@
         "learns_from_words": {
           "description": "A3220 (GWTL #55393): whether an inhabitant in this phase takes knowledge from words - what another passes on by warn, show or teach (knowledge passing, kept as heard). false = such actions bring it nothing and are not offered towards it; its own looking and experience stay. Default true.",
           "type": "boolean"
+        },
+        "signs": {
+          "description": "A3220 (B2543, GWTL #55393): what others can see or hear of an inhabitant in this phase that lacks something - per group of needs at most one sign, never the cause and never a number. Where a phase has signs, whoever looks after it (routine and decider alike) goes by the signs, not by the true needs; a need in no group shows nothing. Omitted = the phase shows no signs.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/NeedSigns"
+          }
         },
         "decides": {
           "description": "A1390 PR4 (B9 R9): whether the decider is asked for an inhabitant in this phase; false = the routine alone within the phase's actions (a baby). Default true.",

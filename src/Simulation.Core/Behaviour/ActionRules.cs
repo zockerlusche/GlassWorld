@@ -191,14 +191,15 @@ public sealed class ActionRules
     /// <summary>
     /// A3218 (GWTL #54382): whether the action may go to (and be done on) a listener with these needs (<paramref name="listenerNeeds"/>) while it sleeps - one of
     /// the needs the action raises in a listener (need effects with listener_only or a listener_share) is below the action's
-    /// asleep_below. Without asleep_below never (B2466: nobody addresses a sleeper).
+    /// asleep_below. Without asleep_below never (B2466: nobody addresses a sleeper). A3220: <paramref name="asSeen"/> gives what one
+    /// sees of a need (its sign) in place of the need itself; null for a listener that shows no signs.
     /// </summary>
-    public bool ToSleeper(string action, IReadOnlyDictionary<string, double> listenerNeeds)
+    public bool ToSleeper(string action, IReadOnlyDictionary<string, double> listenerNeeds, Func<string, double?>? asSeen = null)
     {
         ArgumentNullException.ThrowIfNull(listenerNeeds);
         return Timing(action).AsleepBelow is { } below
             && Rules(action).SelectMany(r => r.Effects).Any(e => e.Kind == EffectKind.Need && (e.ListenerOnly == true || e.ListenerShare is > 0)
-                && listenerNeeds.TryGetValue(e.Id, out var value) && value < below);
+                && listenerNeeds.TryGetValue(e.Id, out var value) && (asSeen?.Invoke(e.Id) ?? value) < below);
     }
 
     /// <summary>True if the action has rules that need a target.</summary>

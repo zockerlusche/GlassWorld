@@ -392,7 +392,7 @@
           "minimum": 0
         },
         "visible_conditions": {
-          "description": "Signs others can SEE (vocabulary sign: limping, lying down, pale; which felt condition shows which sign is core data), never the cause (B2543). Optional until the core sends it.",
+          "description": "Signs others can SEE (vocabulary sign: e.g. restless, cries, shivers; which phase shows which sign is core data, life/aging.json, A3220), never the cause (B2543). Optional; absent = nothing to see.",
           "type": "array",
           "maxItems": 8,
           "uniqueItems": true,
@@ -512,6 +512,10 @@
           "type": "number",
           "minimum": 0,
           "maximum": 10000
+        },
+        "sign": {
+          "description": "A3220 (GWTL #55393): the sign (vocabulary sign) heard from there, e.g. cries - one hears that it is crying, never who cries or why. Optional; absent = nothing one could name.",
+          "$ref": "common.schema.json#/$defs/VocabId"
         }
       }
     },

@@ -1888,7 +1888,10 @@ public sealed partial class DecisionsSystem : IWorldSystem
                     // A1390 PR2: a family action (proposing, parting) has the family rules as its only purpose - it passes
                     // no knowledge, so a spoken word alone never offers it.
                     var familyAction = IsFamilyAction?.Invoke(action) == true;
-                    foreach (var other in awake)
+                    // A3220 (GWTL #55405): a sleeper that shows a sign the action would help with is offered as well - by what one
+                    // sees, as the routine goes by it; without signs (or signs_in_request) a sleeper is never offered.
+                    var sleepers = familyAction && _settings.SignsInRequest == true ? others.Where(o => _inhabitants.CallsInSleep(action, o)).Take(knowledge.RequestMaxInhabitants).ToList() : [];
+                    foreach (var other in sleepers.Count == 0 ? awake : [.. awake, .. sleepers])
                     {
                         var family = familyAction && FamilyOffers?.Invoke(asker, action, other) == true;
                         (string TypeId, string PropertyId, Belief Belief)? carried = null;
@@ -2478,6 +2481,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                         DistanceM = Distance(inhabitant.Position, i.Position),
                         Called = CalledOf(inhabitant, i),
                         LifeStage = i.LifeStage,
+                        VisibleConditions = _settings.SignsInRequest == true && _inhabitants.SignsOf(i) is { Count: > 0 } signs ? [.. signs] : null, // A3220 (B2543): what one sees, never why
                     })],
 
                 // A1691 (B5 R34/R35): what shows only as an outline beyond its sight, and where it last saw the others.
@@ -2617,13 +2621,48 @@ public sealed partial class DecisionsSystem : IWorldSystem
             Heard(inhabitant, sight, hearing, found);
         }
 
-        return [.. found.OrderBy(f => f.Distance).ThenBy(f => f.Id, StringComparer.Ordinal).Take(data.MaxOutlines)
+        // A3220: a sign one hears (crying) is never cut by nearer trees; without signs the nearest, as before.
+        var signs = SignsHeard(inhabitant, sight, data.Hearing, found);
+        return [.. found.OrderBy(f => signs.ContainsKey(f.Id) ? 0 : 1).ThenBy(f => f.Distance).ThenBy(f => f.Id, StringComparer.Ordinal).Take(data.MaxOutlines)
+            .OrderBy(f => f.Distance).ThenBy(f => f.Id, StringComparer.Ordinal)
             .Select(f => new PerceivedOutline
             {
                 Size = f.Size,
                 Direction = DirectionOf(inhabitant.Position, f.At),
                 DistanceM = Math.Round(f.Distance / data.RoundToM, MidpointRounding.AwayFromZero) * data.RoundToM,
+                Sign = signs.GetValueOrDefault(f.Id),
             })];
+    }
+
+    /// <summary>
+    /// A3220 (GWTL #55393): the signs heard from inhabitants beyond sight (aging signs with heard_m, e.g. crying) by inhabitant id -
+    /// one hears what it is, never who. One heard but not seen as an outline yet is added with the heard size.
+    /// </summary>
+    private Dictionary<string, string> SignsHeard(Inhabitant inhabitant, double sight, Contracts.PerceptionHearing? hearing, List<(double Distance, string Size, Position At, string Id)> found)
+    {
+        var heardFrom = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (hearing is null || _settings.SignsInRequest != true || _inhabitants.Signs is not { } signs)
+        {
+            return heardFrom;
+        }
+
+        foreach (var other in _inhabitants.Ordered)
+        {
+            var distance = Distance(inhabitant.Position, other.Position);
+            if (ReferenceEquals(other, inhabitant) || distance <= sight
+                || signs.Heard(other, _inhabitants.IsAsleep(other)) is not { } heard || distance > heard.RangeM)
+            {
+                continue;
+            }
+
+            heardFrom.Add(other.Id, heard.Sign);
+            if (!found.Exists(f => f.Id == other.Id))
+            {
+                found.Add((distance, hearing.Size, other.Position, other.Id));
+            }
+        }
+
+        return heardFrom;
     }
 
     /// <summary>

@@ -1315,6 +1315,18 @@ public sealed class ContentSet
         var problems = aging.Phases.Where(p => !stages.Contains(p.Id)).Select(p => $"unknown life stage '{p.Id}'")
             .Concat(aging.Phases.SelectMany(p => p.Actions.Where(a => a != "*" && !actions.Contains(a)).Select(a => $"phase '{p.Id}' allows unknown action '{a}'")))
             .ToList();
+        // A3220: signs name known needs and signs; a need shows in one group only, a level once per state (awake, asleep).
+        var needs = Ids(vocabularies, VocabularyKind.Need);
+        var signs = Ids(vocabularies, VocabularyKind.Sign);
+        foreach (var phase in aging.Phases)
+        {
+            var groups = phase.Signs ?? [];
+            problems.AddRange(groups.SelectMany(g => g.Needs).Where(n => !needs.Contains(n)).Select(n => $"phase '{phase.Id}' shows signs of unknown need '{n}'"));
+            problems.AddRange(groups.SelectMany(g => g.Levels).Where(l => !signs.Contains(l.Sign)).Select(l => $"phase '{phase.Id}' shows unknown sign '{l.Sign}'"));
+            problems.AddRange(groups.SelectMany(g => g.Needs).GroupBy(n => n, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => $"phase '{phase.Id}' has need '{g.Key}' in two sign groups"));
+            problems.AddRange(groups.SelectMany(g => g.Levels.GroupBy(l => (l.Below, l.Asleep ?? false)).Where(l => l.Count() > 1)).Select(l => $"phase '{phase.Id}' has two sign levels below {l.Key.Below}"));
+        }
+
         if (aging.Phases.Min(p => p.FromYears) != 0)
         {
             problems.Add("the first phase must start at 0 years");

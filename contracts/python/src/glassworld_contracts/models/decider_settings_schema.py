@@ -256,6 +256,10 @@ class DeciderSettings(BaseModel):
         ge=0,
         le=8,
     )
+    signs_in_request: bool | None = Field(
+        None,
+        description='A3220 (GWTL #56989): whether requests to the decider carry the signs others show (perception.inhabitants.visible_conditions, outlines.sign) and offer care for a sleeper that shows one. false = requests stay as without signs; routine, rest and picture use the signs either way. Default false.',
+    )
     ask_cooldown_hours: int = Field(
         ...,
         description='Game hours before the same inhabitant asks about the same subject again.',

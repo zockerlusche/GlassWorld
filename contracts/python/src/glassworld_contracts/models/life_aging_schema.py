@@ -7,6 +7,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import common_schema
+
 
 class StartAgeYears(BaseModel):
     model_config = ConfigDict(
@@ -16,9 +18,56 @@ class StartAgeYears(BaseModel):
     max: float = Field(..., ge=0.0, le=200.0)
 
 
+class SignLevel(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    sign: str = Field(
+        ...,
+        description='What one sees (vocabulary sign).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    below: float = Field(
+        ...,
+        description='The sign shows while the lowest need of the group is below this value.',
+        gt=0.0,
+        le=1.0,
+    )
+    reads_as: float = Field(
+        ...,
+        description='The need value (0..1) the routine of whoever sees the sign takes for each need of the group, in place of the true one.',
+        ge=0.0,
+        le=1.0,
+    )
+    asleep: bool | None = Field(
+        None,
+        description='true = the level counts only while the inhabitant sleeps (a restless sleep); omitted or false = only while it is awake.',
+    )
+    heard_m: float | None = Field(
+        None,
+        description='How far the sign is heard beyond sight, in metres (crying): an outline with the sign, direction and distance, never who. Omitted = only seen.',
+        gt=0.0,
+        le=1000.0,
+    )
+
+
 type Action = Annotated[
     str, Field(..., max_length=64, pattern='^(\\*|[a-z][a-z0-9_]*)$')
 ]
+
+
+class NeedSigns(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    needs: list[common_schema.VocabId] = Field(
+        ...,
+        description='Need ids (vocabulary need) that show alike, so the sign does not tell which one it is.',
+        max_length=16,
+        min_length=1,
+    )
+    levels: list[SignLevel] = Field(..., max_length=8, min_length=1)
 
 
 class LifePhase(BaseModel):
@@ -35,6 +84,12 @@ class LifePhase(BaseModel):
     learns_from_words: bool | None = Field(
         None,
         description='A3220 (GWTL #55393): whether an inhabitant in this phase takes knowledge from words - what another passes on by warn, show or teach (knowledge passing, kept as heard). false = such actions bring it nothing and are not offered towards it; its own looking and experience stay. Default true.',
+    )
+    signs: list[NeedSigns] | None = Field(
+        None,
+        description='A3220 (B2543, GWTL #55393): what others can see or hear of an inhabitant in this phase that lacks something - per group of needs at most one sign, never the cause and never a number. Where a phase has signs, whoever looks after it (routine and decider alike) goes by the signs, not by the true needs; a need in no group shows nothing. Omitted = the phase shows no signs.',
+        max_length=8,
+        min_length=1,
     )
     decides: bool | None = Field(
         None,
