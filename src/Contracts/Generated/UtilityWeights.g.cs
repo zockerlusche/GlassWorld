@@ -202,11 +202,18 @@ namespace GlassWorld.Contracts
         public double? ArrivedM { get; set; } = default!;
 
         /// <summary>
-        /// A3219: only others of the stages with nobody else beside them - the inhabitant sees nobody within this distance (m) of them but itself and others of the stages. A sleeping one counts for an action done with the hands. Needs relation familiar and stages, and no need_of_target; the curve's input is the consideration's need as usual.
+        /// A3219: only others of the stages with nobody else beside them - the inhabitant sees nobody of minded_by_stages but itself within this distance (m) of them. A sleeping one counts for an action done with the hands. Needs relation familiar, stages and minded_by_stages, and no need_of_target; the curve's input is the consideration's need as usual.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("alone_within_m")]
         public double? AloneWithinM { get; set; } = default!;
+
+        /// <summary>
+        /// A3219 (GWTL #57679): with alone_within_m and settled_within_m - the life stages (vocabulary life_stage) of those who count as company for a small child; one beside a sibling that is a child itself lies alone.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("minded_by_stages")]
+        public System.Collections.Generic.ICollection<string>? MindedByStages { get; set; } = default!;
 
         /// <summary>
         /// A3219: only the child the inhabitant carries in its own arms. Needs relation familiar and stages, and exactly one of carried_full_hours and settled_within_m. Omitted = false.
@@ -223,7 +230,7 @@ namespace GlassWorld.Contracts
         public double? CarriedFullHours { get; set; } = default!;
 
         /// <summary>
-        /// A3219: with in_own_arms - only while the child shows no sign of a need and is not left alone by it: the inhabitant sees another familiar to itself within this distance (m), awake or asleep, not of the stages and with no child in the arms, or the place is sheltered.
+        /// A3219: with in_own_arms - only while the child shows no sign of a need and is not left alone by it: the inhabitant sees another familiar to itself within this distance (m), awake or asleep, of minded_by_stages (needed with it) and with no child in the arms, or the place is sheltered.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("settled_within_m")]

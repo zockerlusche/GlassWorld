@@ -303,10 +303,20 @@
           "maximum": 50
         },
         "alone_within_m": {
-          "description": "A3219: only others of the stages with nobody else beside them - the inhabitant sees nobody within this distance (m) of them but itself and others of the stages. A sleeping one counts for an action done with the hands. Needs relation familiar and stages, and no need_of_target; the curve's input is the consideration's need as usual.",
+          "description": "A3219: only others of the stages with nobody else beside them - the inhabitant sees nobody of minded_by_stages but itself within this distance (m) of them. A sleeping one counts for an action done with the hands. Needs relation familiar, stages and minded_by_stages, and no need_of_target; the curve's input is the consideration's need as usual.",
           "type": "number",
           "exclusiveMinimum": 0,
           "maximum": 100
+        },
+        "minded_by_stages": {
+          "description": "A3219 (GWTL #57679): with alone_within_m and settled_within_m - the life stages (vocabulary life_stage) of those who count as company for a small child; one beside a sibling that is a child itself lies alone.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/VocabId"
+          }
         },
         "in_own_arms": {
           "description": "A3219: only the child the inhabitant carries in its own arms. Needs relation familiar and stages, and exactly one of carried_full_hours and settled_within_m. Omitted = false.",
@@ -319,7 +329,7 @@
           "maximum": 48
         },
         "settled_within_m": {
-          "description": "A3219: with in_own_arms - only while the child shows no sign of a need and is not left alone by it: the inhabitant sees another familiar to itself within this distance (m), awake or asleep, not of the stages and with no child in the arms, or the place is sheltered.",
+          "description": "A3219: with in_own_arms - only while the child shows no sign of a need and is not left alone by it: the inhabitant sees another familiar to itself within this distance (m), awake or asleep, of minded_by_stages (needed with it) and with no child in the arms, or the place is sheltered.",
           "type": "number",
           "exclusiveMinimum": 0,
           "maximum": 100

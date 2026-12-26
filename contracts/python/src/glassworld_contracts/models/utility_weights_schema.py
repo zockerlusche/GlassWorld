@@ -170,9 +170,15 @@ class InhabitantTarget(BaseModel):
     )
     alone_within_m: float | None = Field(
         None,
-        description="A3219: only others of the stages with nobody else beside them - the inhabitant sees nobody within this distance (m) of them but itself and others of the stages. A sleeping one counts for an action done with the hands. Needs relation familiar and stages, and no need_of_target; the curve's input is the consideration's need as usual.",
+        description="A3219: only others of the stages with nobody else beside them - the inhabitant sees nobody of minded_by_stages but itself within this distance (m) of them. A sleeping one counts for an action done with the hands. Needs relation familiar, stages and minded_by_stages, and no need_of_target; the curve's input is the consideration's need as usual.",
         gt=0.0,
         le=100.0,
+    )
+    minded_by_stages: list[common_schema.VocabId] | None = Field(
+        None,
+        description='A3219 (GWTL #57679): with alone_within_m and settled_within_m - the life stages (vocabulary life_stage) of those who count as company for a small child; one beside a sibling that is a child itself lies alone.',
+        max_length=8,
+        min_length=1,
     )
     in_own_arms: bool | None = Field(
         None,
@@ -186,7 +192,7 @@ class InhabitantTarget(BaseModel):
     )
     settled_within_m: float | None = Field(
         None,
-        description='A3219: with in_own_arms - only while the child shows no sign of a need and is not left alone by it: the inhabitant sees another familiar to itself within this distance (m), awake or asleep, not of the stages and with no child in the arms, or the place is sheltered.',
+        description='A3219: with in_own_arms - only while the child shows no sign of a need and is not left alone by it: the inhabitant sees another familiar to itself within this distance (m), awake or asleep, of minded_by_stages (needed with it) and with no child in the arms, or the place is sheltered.',
         gt=0.0,
         le=100.0,
     )

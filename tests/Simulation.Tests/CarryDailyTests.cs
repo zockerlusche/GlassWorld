@@ -37,11 +37,13 @@ public sealed class CarryDailyTests
         Assert.Equal(offered, Options(host, one).Any(o => o.Action == TakeUp && o.TargetId == child.Id));
     }
 
-    [Fact]
-    public void AnotherSmallChildIsNoCompanyForOneThatLiesAlone()
+    [Theory]
+    [InlineData("toddler")]
+    [InlineData("child")] // a sibling that is a child itself (GWTL #57679)
+    public void WhoIsSmallItselfIsNoCompanyForOneThatLiesAlone(string stage)
     {
         var (host, one, child, other) = World();
-        other.LifeStage = "toddler";
+        other.LifeStage = stage;
         other.Position = new Position(child.Position.X + 4, child.Position.Z);
         Assert.Contains(Options(host, one), o => o.Action == TakeUp && o.TargetId == child.Id);
     }
@@ -99,6 +101,8 @@ public sealed class CarryDailyTests
     [InlineData(25.0, "adult", null, true, true)] // quiet, under a shelter
     [InlineData(3.0, "adult", "warmth", false, false)] // it shows a need
     [InlineData(3.0, "toddler", null, false, false)] // another small one looks after nobody
+    [InlineData(3.0, "child", null, false, false)] // nor does a sibling that is a child itself (GWTL #57679)
+    [InlineData(3.0, "youth", null, false, true)]
     public void ASettledChildIsSetDownWhereItIsNotLeftAlone(double otherM, string stage, string? need, bool sheltered, bool offered)
     {
         var (host, one, child, other) = World();
@@ -257,6 +261,8 @@ public sealed class CarryDailyTests
     [InlineData("\"in_own_arms\": true, \"carried_full_hours\": 4", "\"in_own_arms\": true, \"carried_full_hours\": 4, \"settled_within_m\": 5")]
     [InlineData("\"in_own_arms\": true, \"carried_full_hours\": 4", "\"carried_full_hours\": 4")]
     [InlineData("\"alone_within_m\": 10", "\"alone_within_m\": 10, \"need_of_target\": \"company\"")]
+    [InlineData("\"carried_full_hours\": 4", "\"carried_full_hours\": 4, \"minded_by_stages\": [\"adult\"]")]
+    [InlineData("\"settled_within_m\": 5, \"minded_by_stages\": [\"youth\", \"adult\", \"elder\"]", "\"settled_within_m\": 5")]
     [InlineData("\"alone_within_m\": 10", "\"alone_within_m\": 10, \"in_own_arms\": true, \"settled_within_m\": 5")]
     public void AMixedShapeIsRefusedAtLoading(string from, string to)
     {
@@ -299,6 +305,7 @@ public sealed class CarryDailyTests
             (who.Activity, who.Planned, who.Held) = (new Activity("idle", null, who.Position, 10_000), null, null);
         }
 
+        (one.LifeStage, other.LifeStage) = ("adult", "adult");
         return (host, one, child, other);
     }
 

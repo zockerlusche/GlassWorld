@@ -127,7 +127,7 @@ public sealed class UtilityBrain
 
             if (c.TargetInhabitant is { } small && !ArmsShape(small))
             {
-                throw new InvalidDataException($"Utility consideration for '{c.Action}': alone_within_m and in_own_arms go with relation familiar and stages, without need_of_target, passes_on and each other; in_own_arms with exactly one of carried_full_hours and settled_within_m, which need it.");
+                throw new InvalidDataException($"Utility consideration for '{c.Action}': alone_within_m and in_own_arms go with relation familiar and stages, without need_of_target, passes_on and each other; in_own_arms with exactly one of carried_full_hours and settled_within_m, which need it; minded_by_stages with alone_within_m and settled_within_m, and only there.");
             }
 
             if (c.ByRelation is { Count: > 0 } && c.TargetInhabitant is null)
@@ -171,6 +171,11 @@ public sealed class UtilityBrain
     {
         var inArms = t.InOwnArms == true;
         if (inArms ? t.CarriedFullHours is null == t.SettledWithinM is null : t.CarriedFullHours is not null || t.SettledWithinM is not null)
+        {
+            return false;
+        }
+
+        if (t.MindedByStages is { Count: > 0 } != (t.AloneWithinM is not null || t.SettledWithinM is not null))
         {
             return false;
         }
@@ -792,7 +797,7 @@ public sealed class UtilityBrain
     }
 
     // A3219 (D4885): the action on every familiar small one in sight with nobody else beside it, as far as the inhabitant sees -
-    // itself and other small ones do not count as company for it. One in somebody's arms is not alone.
+    // itself and whoever is not of the data's minded_by_stages do not count as company for it. One in somebody's arms is not alone.
     private void LyingAlone(Inhabitant inhabitant, Consideration c, InhabitantTarget aimed, double withinM, double urgency, IReadOnlyList<Inhabitant> inSight, Scratch scratch, List<Candidate> options)
     {
         if (_familiarity is not { } familiarity || urgency <= 0)
@@ -804,7 +809,7 @@ public sealed class UtilityBrain
         {
             if (ReferenceEquals(other, inhabitant) || !OfStages(aimed, other) || scratch.IsCarried?.Invoke(other.Id) == true
                 || (familiarity.Asleep(other) && scratch.HandsOn?.Contains(c.Action) != true) || !familiarity.Familiar(inhabitant, other.Id)
-                || inSight.Any(o => !ReferenceEquals(o, inhabitant) && !OfStages(aimed, o) && Distance(o.Position, other.Position) <= withinM))
+                || inSight.Any(o => !ReferenceEquals(o, inhabitant) && Minds(aimed, o) && Distance(o.Position, other.Position) <= withinM))
             {
                 continue;
             }
@@ -833,7 +838,7 @@ public sealed class UtilityBrain
         {
             var settled = scratch.ShowsSign?.Invoke(child) != true
                 && (scratch.ShelteredAt?.Invoke(inhabitant.Position) == true
-                    || (_familiarity is { } familiarity && inSight.Any(o => !ReferenceEquals(o, inhabitant) && !OfStages(aimed, o) && familiarity.Familiar(inhabitant, o.Id)
+                    || (_familiarity is { } familiarity && inSight.Any(o => !ReferenceEquals(o, inhabitant) && Minds(aimed, o) && familiarity.Familiar(inhabitant, o.Id)
                         && scratch.InArmsOf.Invoke(o.Id) is null && Distance(o.Position, inhabitant.Position) <= aimed.SettledWithinM!.Value)));
             score = settled ? urgency : 0;
         }
@@ -845,6 +850,10 @@ public sealed class UtilityBrain
     }
 
     private static bool OfStages(InhabitantTarget aimed, Inhabitant other) => other.LifeStage is { } stage && aimed.Stages?.Contains(stage) == true;
+
+    // Whether somebody counts as company for a small child (the data's minded_by_stages): one lying beside a sibling that is a child
+    // itself lies alone, and is not laid down with it (GWTL #57679).
+    private static bool Minds(InhabitantTarget aimed, Inhabitant other) => other.LifeStage is { } stage && aimed.MindedByStages?.Contains(stage) == true;
 
     // A3218 (GWTL #54360/#54382): the action on every child the inhabitant looks after (scratch.KinToLookAfter) in the stages that
     // it does not see now - scored by the hours since it last saw it (its own memory, LastSeen) over missed_full_hours, aimed at
