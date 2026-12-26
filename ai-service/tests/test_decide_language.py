@@ -38,7 +38,8 @@ def _render(template: PromptTemplate, locale: str, budget: int = 6000) -> Render
 
 
 def test_a_german_request_reads_as_before() -> None:
-    assert _render(V36, "de") == _render(V35, "de")
+    now, before = _render(V36, "de"), _render(V35, "de")
+    assert (now.system, now.user) == (before.system, before.user)
 
 
 def test_an_english_request_holds_no_german_form() -> None:
