@@ -291,6 +291,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("signs_in_request")]
         public bool? SignsInRequest { get; set; } = default!;
 
+        /// <summary>
+        /// A3322 (D4921, GWTL #57860): whether a request tells an inhabitant of a thing in sight that it built it itself, what for and whether it has used it since (perception.objects.own_work), and whether the core keeps who worked on a building. false = nothing is kept and requests stay as without. Default false.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("own_work_in_request")]
+        public bool? OwnWorkInRequest { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("remembered_places")]
         public RememberedPlaces? RememberedPlaces { get; set; } = default!;
