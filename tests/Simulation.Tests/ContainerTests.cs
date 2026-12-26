@@ -449,10 +449,15 @@ public sealed class ContainerTests
         Assert.Equal([water], host.Objects.InsideOf(jug));
         Assert.Contains(events, e => e.Kind == InhabitantsSystem.CannotLift && e.TargetId == jug && e.Detail == StoresSystem.TooHeavy);
 
+        // Emptier it can be lifted. For the one who tried in vain the action rests on it for a while, as after every vain try; another lifts it.
         host.Objects.SetAmount(water, 500);
-        events.Clear();
-        Do(host, a, "pick_up", jug);
-        Assert.True(a.Held == jug, string.Join(" | ", events.Select(e => $"{e.Tick} {e.Kind} {e.InhabitantId} {e.Action} {e.TargetId} {e.Detail}")));
+        Assert.Contains(a.Resting, r => r.Action == "pick_up" && r.TargetId == jug);
+        var b = Person("inh-000002", new Position(0.4, 0.4));
+        host.Inhabitants.Add(b);
+        Busy(b);
+        Do(host, b, "pick_up", jug);
+        Assert.Equal(jug, b.Held);
+        Assert.Equal([water], b.Carried);
     }
 
     [Fact]
