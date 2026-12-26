@@ -31,7 +31,7 @@ public sealed class CarrySystem : IWorldSystem, IOptionalWorldState
     /// <summary>Refusal: somebody carries it already.</summary>
     public const string CarriedAlready = "carried_already";
 
-    /// <summary>Refusal: both arms are needed, and something is in the hand or another child in the arms.</summary>
+    /// <summary>Refusal: both arms are needed, and another child is in them or something it cannot put down now is in the hand.</summary>
     public const string ArmsFull = "arms_full";
 
     /// <summary>Refusal: the child is heavier than what it can carry, together with all else it carries.</summary>
@@ -97,6 +97,15 @@ public sealed class CarrySystem : IWorldSystem, IOptionalWorldState
     /// <summary>The child somebody carries in the arms, or null.</summary>
     public string? ChildOf(string carrierId) => By(carrierId)?.Child;
 
+    /// <summary>The child somebody carries in the arms and since which tick, or null.</summary>
+    public (string Child, long Since)? HeldBy(string carrierId) => By(carrierId) is { } held ? (held.Child, held.Since) : null;
+
+    /// <summary>Puts down what an inhabitant has in the hand, as putting down always does; null: a full hand takes nobody up. Set by the host.</summary>
+    public Action<World, Inhabitant, string>? EmptyHand { get; init; }
+
+    /// <summary>Whether an inhabitant keeps what it holds for itself now (a pressing need of its own); null: never. Set by the host.</summary>
+    public Func<Inhabitant, bool>? KeepsHeld { get; init; }
+
     /// <summary>
     /// The core's rule for taking up and setting down (other actions: null): why the inhabitant may not do it with that other, or
     /// null when it may.
@@ -113,7 +122,7 @@ public sealed class CarrySystem : IWorldSystem, IOptionalWorldState
     }
 
     /// <summary>
-    /// A3219: somebody is about to begin an action - one that needs the arms (not in the data's allowed_actions) lays the child
+    /// A3219: somebody is about to begin an action - to take a child up it puts down what is in its hand (GWTL #57723); one that needs the arms (not in the data's allowed_actions) lays the child
     /// down first. Without a place for it the child stays in the arms: a sleeper sleeps on with it, any other action is refused
     /// with the reason.
     /// </summary>
@@ -121,6 +130,12 @@ public sealed class CarrySystem : IWorldSystem, IOptionalWorldState
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(who);
+        if (who.Held is not null && string.Equals(action, _data.TakeAction, StringComparison.Ordinal))
+        {
+            EmptyHand?.Invoke(world, who, action);
+            return null;
+        }
+
         if (By(who.Id) is not { } held || _data.AllowedActions.Contains(action, StringComparer.Ordinal)
             || string.Equals(action, _data.TakeAction, StringComparison.Ordinal) || string.Equals(action, _data.SetDownAction, StringComparison.Ordinal))
         {
@@ -161,7 +176,9 @@ public sealed class CarrySystem : IWorldSystem, IOptionalWorldState
                 continue;
             }
 
-            if (Refusal(who, action, target) is { } why)
+            // Somebody may have put a thing into its hand meanwhile: then the arms are not free after all.
+            var given = who.Held is not null && string.Equals(action, _data.TakeAction, StringComparison.Ordinal) ? ArmsFull : null;
+            if ((given ?? Refusal(who, action, target)) is { } why)
             {
                 _inhabitants.Report(new WorldEvent(InhabitantsSystem.ActionCancelled, world.Tick, whoId, action, target) { Detail = why });
                 continue;
@@ -255,6 +272,12 @@ public sealed class CarrySystem : IWorldSystem, IOptionalWorldState
             child.Position = place;
         }
 
+        // Step 2: no to and fro - who set it down does not take it up again at once, unless the child shows a new sign.
+        if (_data.RestAfterSetDownMinutes is { } minutes && _inhabitants.TryGet(c.Carrier, out var carrier))
+        {
+            _inhabitants.RestFrom(carrier, _data.TakeAction, c.Child, world.Tick + Math.Max(1, minutes * (long)world.Calendar.Settings.TicksPerHour / 60));
+        }
+
         _inhabitants.Report(new WorldEvent(SetDown, world.Tick, c.Carrier, _data.SetDownAction, c.Child) { Detail = why });
     }
 
@@ -270,8 +293,9 @@ public sealed class CarrySystem : IWorldSystem, IOptionalWorldState
             return CarriedAlready;
         }
 
+        // What is in the hand is put down first, unless its own need is pressing: then it keeps what it holds and sees to itself.
         // A child that is carried itself, or on a craft, takes nobody up; nobody takes one off a craft.
-        if (who.Held is not null || By(who.Id) is not null || Of(who.Id) is not null || Aboard?.Invoke(who.Id) == true || Aboard?.Invoke(child.Id) == true)
+        if ((who.Held is not null && (EmptyHand is null || KeepsHeld?.Invoke(who) == true)) || By(who.Id) is not null || Of(who.Id) is not null || Aboard?.Invoke(who.Id) == true || Aboard?.Invoke(child.Id) == true)
         {
             return ArmsFull;
         }

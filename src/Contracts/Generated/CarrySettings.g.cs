@@ -52,5 +52,12 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("allowed_actions")]
         public System.Collections.Generic.ICollection<string> AllowedActions { get; set; } = new System.Collections.ObjectModel.Collection<string>();
 
+        /// <summary>
+        /// A3219 step 2: for so many game minutes after setting a child down the same one does not take the same child up again, unless the child shows a new sign meanwhile (utility repetition.ends_on_new_sign). Everything else for the child stays offered. Omitted = no such rest.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("rest_after_set_down_minutes")]
+        public int? RestAfterSetDownMinutes { get; set; } = default!;
+
     }
 }

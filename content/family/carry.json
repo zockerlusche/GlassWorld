@@ -9,6 +9,7 @@
   },
   "allowed_actions": [
     "idle",
+    "inspect",
     "wander",
     "explore",
     "approach",
@@ -22,5 +23,6 @@
     "sail",
     "found_settlement",
     "join_settlement"
-  ]
+  ],
+  "rest_after_set_down_minutes": 60
 }

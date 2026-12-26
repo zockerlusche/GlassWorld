@@ -168,6 +168,34 @@ class InhabitantTarget(BaseModel):
         gt=0.0,
         le=50.0,
     )
+    alone_within_m: float | None = Field(
+        None,
+        description="A3219: only others of the stages with nobody else beside them - the inhabitant sees nobody of minded_by_stages but itself within this distance (m) of them. A sleeping one counts for an action done with the hands. Needs relation familiar, stages and minded_by_stages, and no need_of_target; the curve's input is the consideration's need as usual.",
+        gt=0.0,
+        le=100.0,
+    )
+    minded_by_stages: list[common_schema.VocabId] | None = Field(
+        None,
+        description='A3219 (GWTL #57679): with alone_within_m and settled_within_m - the life stages (vocabulary life_stage) of those who count as company for a small child; one beside a sibling that is a child itself lies alone.',
+        max_length=8,
+        min_length=1,
+    )
+    in_own_arms: bool | None = Field(
+        None,
+        description='A3219: only the child the inhabitant carries in its own arms. Needs relation familiar and stages, and exactly one of carried_full_hours and settled_within_m. Omitted = false.',
+    )
+    carried_full_hours: float | None = Field(
+        None,
+        description="A3219: with in_own_arms - the curve's input is the hours it has carried the child over this (at most 1).",
+        gt=0.0,
+        le=48.0,
+    )
+    settled_within_m: float | None = Field(
+        None,
+        description='A3219: with in_own_arms - only while the child shows no sign of a need and is not left alone by it: the inhabitant sees another familiar to itself within this distance (m), awake or asleep, of minded_by_stages (needed with it) and with no child in the arms, or the place is sheltered.',
+        gt=0.0,
+        le=100.0,
+    )
     missed_since: MissedSince | None = Field(
         None,
         description='A3218 (GWTL #54626): with out_of_sight - what the hours count from. seen = since the inhabitant last saw the child (A1691 last seen); the line is only for children out of sight. near = since it was last within arrived_m of the child (saved and hashed per child it looks after; a save without it counts from the load), also while the child is in sight - aimed at the child itself when in sight, else at where it saw it last. Where the same action on the same child is also offered through a need of the child, the stronger option counts. Omitted = seen.',

@@ -1311,14 +1311,17 @@ public sealed class SimulationHost
             carry = new Family.CarrySystem(carryData, inhabitants)
             {
                 StrengthKg = stores is null ? null : stores.CarryKg,
-                LoadKg = stores is null ? null : stores.LoadKg,
+                LoadKg = stores is null ? null : stores.WornKg,
                 Aboard = crossing is null ? null : crossing.Aboard,
                 PlaceBeside = at => laying.SetDownSpot(at, spot => inhabitants.HasRoomAt(spot, apart)),
                 SleepAction = content.InhabitantModel.Togetherness?.SleepAction,
+                EmptyHand = inhabitants.PutDownHeld,
+                KeepsHeld = inhabitants.InNeed,
             };
             var carrying = carry;
             inhabitants.Reported += carry.Observe;
             inhabitants.InArms = id => carrying.CarrierOf(id) is not null;
+            inhabitants.InArmsOf = carry.HeldBy;
             inhabitants.CarryRefusal = carry.Refusal;
             if (crossing is not null)
             {
@@ -1333,6 +1336,11 @@ public sealed class SimulationHost
             var thingRefusal = decisions.ThingRefusal;
             decisions.ThingRefusal = (who, action, thing) => thingRefusal?.Invoke(who, action, thing) ?? inhabitants.ArmsRefusal(who, action, thing?.Id);
             world.Add(carry);
+        }
+        else if (content.Carry is { } off)
+        {
+            // The routine's lines for it stand in the data already: while nobody carries, nobody is offered it.
+            inhabitants.CarryRefusal = (_, action, _) => action == off.TakeAction || action == off.SetDownAction ? GlassWorld.Simulation.Family.CarrySystem.NotCarried : null;
         }
 
         if (arrival is not null && familySystem is not null)

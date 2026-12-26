@@ -44,3 +44,9 @@ class CarrySettings(BaseModel):
         max_length=64,
         min_length=1,
     )
+    rest_after_set_down_minutes: int | None = Field(
+        None,
+        description='A3219 step 2: for so many game minutes after setting a child down the same one does not take the same child up again, unless the child shows a new sign meanwhile (utility repetition.ends_on_new_sign). Everything else for the child stays offered. Omitted = no such rest.',
+        ge=1,
+        le=1440,
+    )
