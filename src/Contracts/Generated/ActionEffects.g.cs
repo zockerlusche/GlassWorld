@@ -193,6 +193,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("feeds")]
         public bool? Feeds { get; set; } = default!;
 
+        /// <summary>
+        /// A3273 (GWTL #56198/#56202): a partner thing beyond reach_m that the inhabitant sees or remembers is offered too, mixed with the near ones, while its hand is free and it does not itself believe the partner cannot be carried (false for every property the rules of this action require); chosen, it first does this action (one that holds) on the partner at the place it knows and then the try. Omitted = only partners within reach_m.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("fetch_with")]
+        public string? FetchWith { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -221,6 +228,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("requires_any")]
         public System.Collections.Generic.ICollection<string>? RequiresAny { get; set; } = default!;
+
+        /// <summary>
+        /// A3279: the rule does not apply to a target that has any of these true properties (e.g. rooted: a living tree is felled first, never built in whole); omitted = none. A try on such a target teaches the excluding properties it has.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("excludes_any")]
+        public System.Collections.Generic.ICollection<string>? ExcludesAny { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("consumes_target")]
         public bool ConsumesTarget { get; set; } = default!;

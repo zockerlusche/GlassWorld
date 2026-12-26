@@ -2371,12 +2371,60 @@ public sealed partial class DecisionsSystem : IWorldSystem
             }
         }
 
+        // A3273 (GWTL #56198/#56202): with a free hand, a kind of which no piece lies within reach of the subject comes with its
+        // nearest piece the asker sees or remembers - chosen, it fetches that first (FetchWith). Not a piece it believes cannot be
+        // carried (false for every property the fetching action's rules require): its own belief; what it does not know it may
+        // try, and learns. Near and far are mixed from the seed below, never far behind near; each pair of kinds once, near first.
+        if (timing.FetchWith is { } fetch && asker.Held is null && _inhabitants.PhaseAllows?.Invoke(asker, fetch) != false)
+        {
+            var carriedBy = _actions.RequiredProperties(fetch);
+            foreach (var from in subjects)
+            {
+                nearest.Clear();
+                foreach (var thing in things)
+                {
+                    if (thing.Id == from.Id || atHand.Contains(thing.Id) || !Knows(thing.TypeId) || BelievesNone(asker, thing.TypeId, carriedBy))
+                    {
+                        continue;
+                    }
+
+                    var distance = Distance(from.Position, thing.Position);
+                    if (distance <= timing.PartnerReachM || !_inhabitants.MayTake(asker, thing))
+                    {
+                        continue;
+                    }
+
+                    if (!nearest.TryGetValue(thing.TypeId, out var best) || distance < best.Distance
+                        || (distance == best.Distance && string.CompareOrdinal(thing.Id, best.Thing.Id) < 0))
+                    {
+                        nearest[thing.TypeId] = (thing, distance);
+                    }
+                }
+
+                foreach (var (kind, (partner, _)) in nearest)
+                {
+                    var kinds = TriedInVain.KindsOf([from.TypeId, kind]);
+                    if (pairs.Add(kinds))
+                    {
+                        (TriedInVain.Remembers(asker, action, kinds, tick) ? tried : untried).Add((from.Id, partner.Id));
+                    }
+                }
+            }
+        }
+
         var seed = unchecked((orderSeed * 31) + 3272);
         Shuffle(untried, seed);
         Shuffle(tried, seed);
         untried.AddRange(tried);
         return untried.Count > timing.PartnerOptions ? untried.GetRange(0, timing.PartnerOptions) : untried;
     }
+
+    /// <summary>
+    /// A3273: whether the inhabitant believes a type lacks every one of these properties (its own beliefs; one it knows nothing
+    /// about, or no property asked, never counts). Like <see cref="GlassWorld.Simulation.Inventions.InventionSystem.BelievedNeverBuilt"/>.
+    /// </summary>
+    private static bool BelievesNone(Inhabitant inhabitant, string type, IReadOnlyList<string> properties) =>
+        properties.Count > 0 && properties.All(p => inhabitant.Beliefs.TryGet(type, p, out var belief) && !belief.Value);
 
     /// <summary>W1696: an action that rests after repeats without effect (for this target, or here) is not offered.</summary>
     private bool Rests(Inhabitant asker, string action, string? targetId, long tick) =>
@@ -2973,6 +3021,15 @@ public sealed partial class DecisionsSystem : IWorldSystem
         var decided = sleepSpot is { } bedSpot
             ? new Activity(action, null, bedSpot, null, DecidedTick: world.Tick, RequestId: message.RequestId) // A3231: the spot, not the one beside it
             : new Activity(action, targetId, destination, null, DecidedTick: world.Tick, Partners: with.Count > 0 ? with : null, RequestId: message.RequestId);
+        if (with is [var far] && _actions.Timing(action) is { FetchWith: { } fetch } partnered && resolved?.Thing is { } subject
+            && inhabitant.Held != far && !inhabitant.Carried.Contains(far) && _objects.TryGet(far, out var partner)
+            && Distance(subject.Position, partner.Position) > partnered.PartnerReachM)
+        {
+            // A3273 (GWTL #56198): a partner beyond reach is fetched first - to where the inhabitant knows it now - and the try
+            // follows once it is in the hand. Nothing new: the holding action and the try, each with the core's checks.
+            decided = new Activity(fetch, far, partner.Position, null, DecidedTick: world.Tick, RequestId: message.RequestId, Then: decided);
+        }
+
         if (inhabitant.Activity?.RemainingTicks is not null)
         {
             // An action is in progress (e.g. sleeping): the answer waits, it never breaks it off.

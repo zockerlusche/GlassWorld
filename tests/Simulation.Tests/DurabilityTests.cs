@@ -22,11 +22,12 @@ public sealed class DurabilityTests
     {
         var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 23, new MockDecisionPort(), "de", "start_island");
 
-        // After the first tick: things put into the running world, away from the inhabitants (nobody eats the apple).
+        // After the first tick: things put into the running world, far from the inhabitants (nobody eats the apple). Beyond
+        // sight (60 m): at 40 m a hungry one came by and ate it once A3273 had changed the course of this world.
         host.World.Run(1);
         var far = host.Inhabitants.All.First().Position;
-        var apple = host.Objects.Spawn("apple", new Position(far.X + 40, far.Z));
-        var stone = host.Objects.Spawn("fieldstone", new Position(far.X + 41, far.Z));
+        var apple = host.Objects.Spawn("apple", new Position(far.X + 300, far.Z));
+        var stone = host.Objects.Spawn("fieldstone", new Position(far.X + 301, far.Z));
         var hours = Content.Value.Durability!.Classes.First(c => c.Id == "firm_fruit").BaseHours!.Value;
         var life = (long)hours * host.World.Calendar.Settings.TicksPerHour;
 
