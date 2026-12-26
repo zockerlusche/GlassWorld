@@ -74,6 +74,30 @@ public sealed class RunTraceTests : IDisposable
     }
 
     [Fact]
+    public void TheSnapshotSaysHowWarmTheAirIsAndWhatEachFeelsOfIt()
+    {
+        // A3305: the warmth need stops at its floor, so only the felt temperature shows in winter whether something helps.
+        // On the island: the placeholder world has no climate, so nothing is written there.
+        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 21, new MockDecisionPort(), "de", "start_island");
+        using (var trace = RunTraceWriter.Start(host, _folder, ContentDirectory, force: true))
+        {
+            for (var i = 0; i < 3 * host.World.Calendar.Settings.TicksPerHour; i++)
+            {
+                host.World.Step();
+            }
+        }
+
+        var last = ReadDay(Path.Combine(_folder, "trace", "day-0001.jsonl")).Last(l => l.GetProperty("t").GetString() == "snapshot");
+        Assert.Equal(host.World.Tick, last.GetProperty("tick").GetInt64());
+        Assert.All(last.GetProperty("inhabitants").EnumerateArray(), line =>
+        {
+            var who = host.Inhabitants.Get(line.GetProperty("id").GetString()!);
+            Assert.Equal(host.Inhabitants.FeltTenthC(host.World, who)!.Value / 10.0, line.GetProperty("felt_c").GetDouble(), 6);
+            Assert.Equal(host.Inhabitants.AirAt!(host.World, who.Position)!.Value.TemperatureTenthC / 10.0, line.GetProperty("air_c").GetDouble(), 6);
+        });
+    }
+
+    [Fact]
     public void TheDataSwitchDecidesUnlessARunForcesIt()
     {
         var host = SimulationHost.CreatePlaceholderWorld(ContentDirectory, 3, new MockDecisionPort(), "de");

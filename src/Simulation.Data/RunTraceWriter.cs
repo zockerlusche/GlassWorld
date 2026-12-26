@@ -21,7 +21,7 @@ namespace GlassWorld.Simulation.Data;
 /// <item><c>ai</c>: every decider and job log entry - request_id, log kind, note; for a decision request the offered
 /// options, for a response the chosen option, rationale and thought, for jobs the answer JSON.</item>
 /// <item><c>snapshot</c>: every <c>snapshot_every_hours</c> game hours all inhabitants (position, activity, held, worn,
-/// needs, life phase) and all things that are held or portable (id, type, position, held by).</item>
+/// the air there and what it feels of it, needs, life phase) and all things that are held or portable (id, type, position, held by).</item>
 /// <item>Anything a caller adds through <see cref="Note"/> (the game: sounds with their source).</item>
 /// </list>
 /// Days before yesterday are packed to <c>.jsonl.gz</c>. A world loaded again appends to its day files.
@@ -270,15 +270,15 @@ public sealed class RunTraceWriter : IDisposable
         if (_lastSnapshotHour < 0 || hour - _lastSnapshotHour >= Math.Max(1, _settings.SnapshotEveryHours))
         {
             _lastSnapshotHour = hour;
-            WriteSnapshot(world.Tick);
+            WriteSnapshot(world);
         }
 
         _writer?.Flush();
     }
 
-    private void WriteSnapshot(long tick)
+    private void WriteSnapshot(World world)
     {
-        Write(tick, "snapshot", json =>
+        Write(world.Tick, "snapshot", json =>
         {
             json.WriteStartArray("inhabitants");
             foreach (var who in _host.Inhabitants.All)
@@ -292,6 +292,15 @@ public sealed class RunTraceWriter : IDisposable
                 WriteOptional(json, "held", who.Held);
                 WriteOptional(json, "worn", who.Worn);
                 WriteOptional(json, "life_stage", who.LifeStage);
+
+                // A3305: the air where it is and what it feels of it (clothing, fire, shelter, others near, wind, wetness). The warmth need
+                // has a floor, so in winter it cannot show whether something helps.
+                if (_host.Inhabitants.AirAt?.Invoke(world, who.Position) is { } air && _host.Inhabitants.FeltTenthC(world, who) is { } felt)
+                {
+                    json.WriteNumber("air_c", air.TemperatureTenthC / 10.0);
+                    json.WriteNumber("felt_c", felt / 10.0);
+                }
+
                 json.WriteStartObject("needs");
                 foreach (var (need, value) in who.Needs)
                 {
