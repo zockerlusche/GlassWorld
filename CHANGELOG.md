@@ -9,7 +9,7 @@ Each release gets its own section (version and date); until then changes collect
 
 ### Changed
 
-- A request to the decider can say of the body of one who died that it lies still and whether it is covered, switched off (A3319, D4952, GWTL #58392): `perception.objects.lying_still` and `covered`, `content/decider/settings.json` remains_in_request. No prompt reads it yet.
+- A request to the decider can say of the body of one who died that it lies still, whether it is covered and - only to somebody who knew the one who lies there - who it is, switched off (A3319, D4952, GWTL #58392/#58461): `perception.objects.lying_still`, `covered`, `who` and `called`, `content/decider/settings.json` remains_in_request. No prompt reads it yet.
 - An invented thing is a vessel from 0.1 l on, about a cupped hand, before 0.2 l (A3232, `min_hold_l`): a small vessel gives a small sip now, so it need not hold a whole portion.
 - What one could not get at is remembered for that thing (A3318, GWTL #57772/#58302): a fruit or an egg that hangs too high, or a thing no way leads to, weighs little for the routine after the first vain try (`content/behaviour/utility.json` repetition.out_of_reach) - until it is seen to hang or lie otherwise, until one reaches higher or looks for a way from elsewhere, or until it is forgotten. The search for food passes over it as well, and the decider is offered it last. A weight, no ban (B2460). In 22 worlds the vain second tries fell from 2733 to 183.
 - The stand-in for the AI's jobs keeps an invention's name within the contract's 40 characters (A3349): a thing made of a thing made of a thing ("Ding aus Ding aus ...") got 41, and 3 of 88 measuring runs stopped there. The service's stand-in and the headless one, with one shared case.

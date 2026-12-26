@@ -216,6 +216,14 @@
         "covered": {
           "description": "A3319 (GWTL #57634): the one who lies here has been covered by somebody; everybody who sees it sees that. No bar and no advice. Only sent when true, together with lying_still. Optional.",
           "type": "boolean"
+        },
+        "who": {
+          "description": "A3319 (GWTL #58461): the inhabitant that lies here, only for an asker that knew it (a relationship); absent for everybody else. It says nothing of a death. Only sent together with lying_still. Optional.",
+          "$ref": "common.schema.json#/$defs/EntityId"
+        },
+        "called": {
+          "description": "A3319 (GWTL #58461): how THIS inhabitant called the one who lies here - as for one in sight (A3223): a proper name it knew, else a feature label, else absent. Never a name it did not know (B2462). Only sent together with who. Optional.",
+          "$ref": "#/$defs/CalledAs"
         }
       }
     },

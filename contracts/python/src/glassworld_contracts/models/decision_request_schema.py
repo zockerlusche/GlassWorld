@@ -75,52 +75,6 @@ class Held(StrEnum):
     container = 'container'
 
 
-class PerceivedObject(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    id: str = Field(
-        ...,
-        description='Id of an object or inhabitant instance in the world, assigned by the core.',
-        max_length=64,
-        pattern='^[a-z][a-z0-9_-]*$',
-    )
-    type: str = Field(
-        ...,
-        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
-        max_length=64,
-        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
-    )
-    distance_m: float = Field(..., ge=0.0)
-    known_properties: list[common_schema.KnownProperty]
-    above_m: float | None = Field(
-        None,
-        description="D1105 H2: how high the thing is above the ground, in metres (a fruit in a tree's crown); absent = on the ground. What one sees; whether it can be reached is the core's (H3).",
-        ge=0.0,
-        le=100.0,
-    )
-    label: common_schema.LocalizedName | None = Field(
-        None,
-        description="What THIS inhabitant calls this kind of thing (type), by its own knowledge only: the inhabitants' name of an invention it believes anything about (it invented it, built it, tried it, looked at it, was told about it). Absent when it knows nothing of it, and for things the data name (the id is the vocabulary key, i18n key vocab.object.<id>). Never a truth the inhabitant does not know; resolved when the message is built. Optional (absent also from an older core).",
-    )
-    held: Held | None = Field(
-        None,
-        description="A3277 (GWTL #56582): this inhabitant has the thing with it - 'hand' = in its hand, 'container' = in the container it holds. Absent = lying there (distance_m 0 alone does not say it). What it knows of itself, never of others. Optional (absent also from an older core).",
-    )
-    own_work: OwnWork | None = Field(
-        None,
-        description='A3322 (D4921): only for a thing THIS inhabitant built itself or helped to build; absent for every other thing (also from an older core). What it knows of its own doing, never a measure of the core and no advice.',
-    )
-    lying_still: bool | None = Field(
-        None,
-        description='A3319 (GWTL #58392): someone who died lies here - as one sees it: lies still and does not answer. Only sent when true and while the decider settings have remains_in_request on, never for a grave. Optional.',
-    )
-    covered: bool | None = Field(
-        None,
-        description='A3319 (GWTL #57634): the one who lies here has been covered by somebody; everybody who sees it sees that. No bar and no advice. Only sent when true, together with lying_still. Optional.',
-    )
-
-
 class OptionTopic(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -459,6 +413,62 @@ class BuildPlace(BaseModel):
     near: common_schema.LocalizedName | None = Field(
         None,
         description='The name the builder knows for a thing near the place, or absent.',
+    )
+
+
+class PerceivedObject(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(
+        ...,
+        description='Id of an object or inhabitant instance in the world, assigned by the core.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_-]*$',
+    )
+    type: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    distance_m: float = Field(..., ge=0.0)
+    known_properties: list[common_schema.KnownProperty]
+    above_m: float | None = Field(
+        None,
+        description="D1105 H2: how high the thing is above the ground, in metres (a fruit in a tree's crown); absent = on the ground. What one sees; whether it can be reached is the core's (H3).",
+        ge=0.0,
+        le=100.0,
+    )
+    label: common_schema.LocalizedName | None = Field(
+        None,
+        description="What THIS inhabitant calls this kind of thing (type), by its own knowledge only: the inhabitants' name of an invention it believes anything about (it invented it, built it, tried it, looked at it, was told about it). Absent when it knows nothing of it, and for things the data name (the id is the vocabulary key, i18n key vocab.object.<id>). Never a truth the inhabitant does not know; resolved when the message is built. Optional (absent also from an older core).",
+    )
+    held: Held | None = Field(
+        None,
+        description="A3277 (GWTL #56582): this inhabitant has the thing with it - 'hand' = in its hand, 'container' = in the container it holds. Absent = lying there (distance_m 0 alone does not say it). What it knows of itself, never of others. Optional (absent also from an older core).",
+    )
+    own_work: OwnWork | None = Field(
+        None,
+        description='A3322 (D4921): only for a thing THIS inhabitant built itself or helped to build; absent for every other thing (also from an older core). What it knows of its own doing, never a measure of the core and no advice.',
+    )
+    lying_still: bool | None = Field(
+        None,
+        description='A3319 (GWTL #58392): someone who died lies here - as one sees it: lies still and does not answer. Only sent when true and while the decider settings have remains_in_request on, never for a grave. Optional.',
+    )
+    covered: bool | None = Field(
+        None,
+        description='A3319 (GWTL #57634): the one who lies here has been covered by somebody; everybody who sees it sees that. No bar and no advice. Only sent when true, together with lying_still. Optional.',
+    )
+    who: str | None = Field(
+        None,
+        description='A3319 (GWTL #58461): the inhabitant that lies here, only for an asker that knew it (a relationship); absent for everybody else. It says nothing of a death. Only sent together with lying_still. Optional.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_-]*$',
+    )
+    called: CalledAs | None = Field(
+        None,
+        description='A3319 (GWTL #58461): how THIS inhabitant called the one who lies here - as for one in sight (A3223): a proper name it knew, else a feature label, else absent. Never a name it did not know (B2462). Only sent together with who. Optional.',
     )
 
 

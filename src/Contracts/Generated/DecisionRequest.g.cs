@@ -149,6 +149,20 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("covered")]
         public bool? Covered { get; set; } = default!;
 
+        /// <summary>
+        /// A3319 (GWTL #58461): the inhabitant that lies here, only for an asker that knew it (a relationship); absent for everybody else. It says nothing of a death. Only sent together with lying_still. Optional.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("who")]
+        public string? Who { get; set; } = default!;
+
+        /// <summary>
+        /// A3319 (GWTL #58461): how THIS inhabitant called the one who lies here - as for one in sight (A3223): a proper name it knew, else a feature label, else absent. Never a name it did not know (B2462). Only sent together with who. Optional.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("called")]
+        public CalledAs? Called { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]

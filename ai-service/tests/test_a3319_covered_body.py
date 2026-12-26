@@ -1,5 +1,5 @@
-"""A3319 (D4952): a request may say of a body that it lies still and is covered. No released
-prompt has a word for it yet, so every one of them reads as measured."""
+"""A3319 (D4952): a request may say of a body that it lies still, is covered and who it is.
+No released prompt has a word for it yet, so every one of them reads as measured."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def test_no_released_prompt_changes_its_text_for_a_covered_body(version: int) ->
     told = [
         o.pop(field, None)
         for o in before["perception"]["objects"]
-        for field in ("lying_still", "covered")
+        for field in ("lying_still", "covered", "who", "called")
     ]
     assert any(told)
 

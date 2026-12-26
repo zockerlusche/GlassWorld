@@ -208,11 +208,11 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
     public bool IsRemains(WorldObject? thing) =>
         thing is not null && ((_data.BodyType is { } body && thing.TypeId == body) || (_data.GraveType is { } grave && thing.TypeId == grave));
 
-    /// <summary>A3319: whether the body of one who died is covered; null for every other thing, a grave as well.</summary>
-    public bool? CoveredBody(WorldObject thing)
+    /// <summary>A3319: the body of one who died that a thing is; null for every other thing, a grave as well.</summary>
+    public SavedRemains? BodyAt(WorldObject thing)
     {
         ArgumentNullException.ThrowIfNull(thing);
-        return thing.TypeId == _data.BodyType && _remains.TryGetValue(thing.Id, out var r) ? r.Covered : null;
+        return thing.TypeId == _data.BodyType && _remains.TryGetValue(thing.Id, out var r) ? r : null;
     }
 
     /// <summary>
