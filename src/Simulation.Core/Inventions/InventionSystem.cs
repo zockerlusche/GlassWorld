@@ -511,12 +511,14 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
                 continue;
             }
 
-            var rests = Resting(world, inhabitant.Id);
+            var allRest = Rests(inhabitant.Id, world.Tick);
+            var ideasRest = Rests(inhabitant.Id + IdeaRest, world.Tick);
             (string Need, double Value, long Since)? lack = null;
             foreach (var (need, level) in inhabitant.Needs)
             {
                 var value = InReach(level, _inhabitants.NeedFloor(need));
                 var key = inhabitant.Id + "|" + need;
+                var rests = Rests(key, world.Tick);
                 if (value >= trigger.NeedBelow)
                 {
                     _below.Remove(key);
@@ -524,20 +526,20 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
                 }
 
                 var since = _below.TryAdd(key, world.Tick) ? world.Tick : _below[key];
-                if (world.Tick - since >= (long)trigger.HoursBelow * ticksPerHour && !rests.Contains(key)
+                if (world.Tick - since >= (long)trigger.HoursBelow * ticksPerHour && !rests
                     && (lack is not { } deepest || value < deepest.Value || (value.Equals(deepest.Value) && since < deepest.Since)))
                 {
                     lack = (need, value, since);
                 }
             }
 
-            if (rests.Contains(inhabitant.Id) || _wants.ContainsKey(inhabitant.Id) || _wants.Count >= trigger.MaxOpen)
+            if (allRest || _wants.ContainsKey(inhabitant.Id) || _wants.Count >= trigger.MaxOpen)
             {
                 continue;
             }
 
             // B2687 step 2 (R28): without a lack, a ripe idea of its own may become the wish - once per idea; ideas rest among themselves.
-            var idea = lack is null && !rests.Contains(inhabitant.Id + IdeaRest) ? RipeIdea(inhabitant, trigger.IdeaRipeAt) : null;
+            var idea = lack is null && !ideasRest ? RipeIdea(inhabitant, trigger.IdeaRipeAt) : null;
             if (lack is null && idea is null)
             {
                 continue;
@@ -560,21 +562,21 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         }
     }
 
-    // The cooldowns of an inhabitant still running, by their key; those that are over are dropped.
-    private List<string> Resting(World world, string inhabitantId)
+    // Whether a cooldown still runs; one that is over is dropped. Looked up by its key: this is asked every tick (GWTL #57643).
+    private bool Rests(string key, long tick)
     {
-        if (_cooldowns.Count == 0)
+        if (!_cooldowns.TryGetValue(key, out var until))
         {
-            return [];
+            return false;
         }
 
-        var own = CooldownsOf(inhabitantId);
-        foreach (var key in own.Where(k => _cooldowns[k] <= world.Tick))
+        if (tick < until)
         {
-            _cooldowns.Remove(key);
+            return true;
         }
 
-        return [.. own.Where(_cooldowns.ContainsKey)];
+        _cooldowns.Remove(key);
+        return false;
     }
 
     private List<string> CooldownsOf(string inhabitantId) =>
