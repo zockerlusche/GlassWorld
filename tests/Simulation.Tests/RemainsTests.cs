@@ -20,7 +20,8 @@ public sealed class RemainsTests : IDisposable
 {
     private const string Body = "test_body";
     private const string Grave = "test_grave";
-    private static readonly Lazy<string> Content = new(CopyContentWithRemains);
+    private static readonly Lazy<string> Content = new(() => CopyContentWithRemains());
+    private static readonly Lazy<string> ContentWithoutLeisure = new(() => CopyContentWithRemains(leisure: false));
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "gw-remains-" + Guid.NewGuid().ToString("N"));
 
     public RemainsTests() => Directory.CreateDirectory(_directory);
@@ -161,10 +162,11 @@ public sealed class RemainsTests : IDisposable
         // A3221 (GWTL #57461): in three worlds with the real AI digging and burying were never options of the same question. An offer
         // only: what the pit is good for the inhabitant finds out itself.
         var port = new HoldingPort();
-        var (host, _, b, body) = Died(port);
+        var (host, _, b, body) = Died(port, ContentWithoutLeisure.Value);
         host.Decisions.HereRefusal = (_, action) => action == "dig" && !diggable ? "no_tool" : null;
 
-        // Nothing else asked or chosen: a question that is held back meanwhile (A1487) goes out later without its thing.
+        // Nothing else asked or chosen, and no free-moment question in the same step: a question that is held back (A1487) goes
+        // out later without its thing.
         for (var t = 0; t < 2000 && host.Decisions.Open.Any(q => q.InhabitantId == b.Id); t++)
         {
             host.World.Step();
@@ -278,9 +280,9 @@ public sealed class RemainsTests : IDisposable
     }
 
     // Two adults; the first fades until it dies - the second is left with its body.
-    private static (SimulationHost Host, string DeadId, Inhabitant Left, WorldObject Body) Died(IDecisionPort? port = null)
+    private static (SimulationHost Host, string DeadId, Inhabitant Left, WorldObject Body) Died(IDecisionPort? port = null, string? content = null)
     {
-        var host = SimulationHost.CreateEmpty(Content.Value, 5, port ?? new SilentPort(), "de");
+        var host = SimulationHost.CreateEmpty(content ?? Content.Value, 5, port ?? new SilentPort(), "de");
         var model = host.Content.InhabitantModel;
         for (var i = 1; i <= 2; i++)
         {
@@ -305,7 +307,7 @@ public sealed class RemainsTests : IDisposable
     }
 
     // The shipped content with a body and a grave type of the test (no properties) named in the death data.
-    private static string CopyContentWithRemains()
+    private static string CopyContentWithRemains(bool leisure = true)
     {
         var source = Path.Combine(TestData.Root, "content");
         var target = Path.Combine(Path.GetTempPath(), "glassworld-remains-content-" + Path.GetRandomFileName());
@@ -330,6 +332,14 @@ public sealed class RemainsTests : IDisposable
         death["grave_type"] = Grave;
         death["neglect_ends_life"] = true; // F5767 = B: off in the shipped data, on for the test death
         File.WriteAllText(deathPath, death.ToJsonString());
+        if (!leisure)
+        {
+            var settingsPath = Path.Combine(target, "decider", "settings.json");
+            var settings = JsonNode.Parse(File.ReadAllText(settingsPath))!.AsObject();
+            settings["triggers"]!.AsArray().Single(t => (string?)t!["kind"] == "leisure")!["enabled"] = false;
+            File.WriteAllText(settingsPath, settings.ToJsonString());
+        }
+
         return target;
     }
 
