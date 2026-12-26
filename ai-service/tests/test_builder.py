@@ -587,7 +587,7 @@ def _hanging() -> str:
 def test_a_hanging_part_goes_back_to_the_builder_once(settings: Settings, tmp_path: Path) -> None:
     sent: list[dict[str, Any]] = []
     answers = [_hanging(), json.dumps(GOOD)]
-    handler, log = _handler(settings, answers, 5, sent, _contact(tmp_path))
+    handler, log = _handler(settings, answers, 2, sent, _contact(tmp_path))
     outcome = asyncio.run(handler(JOB))
     assert outcome.result == {"build_plan": GOOD}
     assert outcome.attempts == 2
@@ -601,7 +601,7 @@ def test_no_plan_is_lost_for_a_hanging_part(
 ) -> None:
     """Whatever the second attempt brings, the first plan stands, and a replay finds it."""
     answers = {"hanging": [_hanging(), _hanging()], "invalid": [_hanging(), "{}"], "gone": []}
-    handler, log = _handler(settings, answers[second], 5, None, _contact(tmp_path))
+    handler, log = _handler(settings, answers[second], 2, None, _contact(tmp_path))
     if second == "gone":
         calls = iter([_hanging()])
 
@@ -624,11 +624,11 @@ def test_no_plan_is_lost_for_a_hanging_part(
     assert used["raw_output"] == _hanging()
     # The row names the seed the plan came from; of two alike the later one is taken.
     assert (used["seed"] == rows[0]["seed"]) == (second != "hanging")
-    template = load_prompt(settings.prompts_dir, "builder/plan", 5)
+    template = load_prompt(settings.prompts_dir, "builder/plan", 2)
     assert asyncio.run(ReplayBuilder(log, TOLERANCE, template)(JOB)).result == outcome.result
 
 
 def test_without_contact_a_hanging_part_is_not_sent_back(settings: Settings) -> None:
-    handler, log = _handler(settings, [_hanging()], 5)
+    handler, log = _handler(settings, [_hanging()], 2)
     assert asyncio.run(handler(JOB)).attempts == 1
     assert [r["outcome"] for r in log.read()] == ["ok"]
