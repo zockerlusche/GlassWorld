@@ -135,6 +135,28 @@ public sealed class FailureQuestionTests
         Assert.Null(DecisionsSystem.FailureOf("type:apple"));
     }
 
+    [Theory]
+    [InlineData("eat")] // needs a thing
+    [InlineData("no_such_action")]
+    public void WhatAFailureOffersBesidesMustBeAKnownActionWithoutATarget(string action)
+    {
+        var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
+        settings.Failures!.OptionsAfter!["no_pit"] = [action];
+        var wrong = Assert.Throws<InvalidDataException>(() => SimulationHost.Assemble(Content.Value, settings, new World(3, Content.Value.Calendar), new RecordingPort(), "de"));
+        Assert.Contains(action, wrong.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EveryReasonTheDataNameIsOneTheCoreGives()
+    {
+        // The reasons are constants of the core, no vocabulary: a reason nobody gives would silently do nothing.
+        var given = typeof(DecisionsSystem).Assembly.GetTypes()
+            .SelectMany(t => t.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static))
+            .Where(f => f.IsLiteral && f.FieldType == typeof(string)).Select(f => (string)f.GetRawConstantValue()!).ToHashSet(StringComparer.Ordinal);
+        var failures = Decider.Value.Failures!;
+        Assert.All(failures.OptionsAfter!.Keys.Concat(failures.TransientReasons).Concat(failures.RestOnlyReasons ?? []), r => Assert.Contains(r, given));
+    }
+
     private static void Fail(SimulationHost host, WorldObject thing, string? reason) =>
         host.Inhabitants.Report(new WorldEvent(InhabitantsSystem.ActionCancelled, host.World.Tick, "inh-000001", "eat", thing.Id) { Detail = reason });
 

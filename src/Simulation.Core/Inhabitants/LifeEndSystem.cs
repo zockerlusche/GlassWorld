@@ -507,9 +507,16 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
 
     private long FadeTicks => (long)_data.BodyFadesAfterDays * _ticksPerDay;
 
+    // A3221 (GWTL #57461): covering starts the fading anew, but at the data's latest day after the death the body is gone - it
+    // never makes the time shorter.
+    private long FadesAfterCovering(long now, SavedRemains r) =>
+        _data.BodyFadesAtLatestAfterDays is { } latest && DeathOf(r.Who) is { } death
+            ? Math.Max(r.FadesAt ?? 0, Math.Min(now + FadeTicks, death.Tick + ((long)latest * _ticksPerDay)))
+            : now + FadeTicks;
+
     /// <summary>
     /// A1392 PR2: a remains action was carried out - the world answers only as the data say: waking brings no answer (it is
-    /// noticed), covering covers (and the body counts as tended: its fading starts anew), burying needs a pit near and makes
+    /// noticed), covering covers (and the body counts as tended: its fading starts anew, up to the data's latest day), burying needs a pit near and makes
     /// the body a grave (which stays), a stone marks a grave. Visiting changes nothing here (grief: PR3).
     /// </summary>
     public void Done(World world, string inhabitantId, string action, WorldObject thing)
@@ -539,7 +546,7 @@ public sealed class LifeEndSystem : IWorldSystem, IOptionalWorldState
                 _inhabitants.Report(new WorldEvent(WokeNone, world.Tick, inhabitantId, action, thing.Id) { Detail = r.Who, TargetType = thing.TypeId });
                 break;
             case Cover:
-                _remains[thing.Id] = r with { Covered = true, FadesAt = world.Tick + FadeTicks };
+                _remains[thing.Id] = r with { Covered = true, FadesAt = FadesAfterCovering(world.Tick, r) };
                 _inhabitants.Report(new WorldEvent(Covered, world.Tick, inhabitantId, action, thing.Id) { Detail = r.Who, TargetType = thing.TypeId });
                 break;
             case Bury when _data.GraveType is { } graveType:
