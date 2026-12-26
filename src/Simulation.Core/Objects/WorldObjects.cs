@@ -16,6 +16,12 @@ public sealed record WorldObject(string Id, string TypeId, Position Position)
 {
     /// <summary>A3232: how much of a portion there is, in millilitres; null = a whole one, and for every thing that is no portion.</summary>
     public int? Ml { get; init; }
+
+    /// <summary>
+    /// A3315: the container standing in the world this thing lies in; null = in none. What is in a HELD container is known by its
+    /// holder (Inhabitant.Carried). A container that is not there (gone, or <see cref="WorldObjects.PouredOut"/>) = it lost its place.
+    /// </summary>
+    public string? In { get; init; }
 }
 
 /// <summary>The objects of one type that are in the world right now, in id order.</summary>
@@ -41,6 +47,13 @@ public sealed class WorldObjects : IWorldSystem
     // Index, not state (it follows from the inhabitants' Held, AK1a): which inhabitant holds a thing.
     private readonly Dictionary<string, string> _heldBy = new(StringComparer.Ordinal);
     private readonly List<List<WorldObject>> _lists = [];
+
+    // Index, not state (it follows from WorldObject.In, A3315): what lies in a container, in id order, and what lies in one that is not there.
+    private readonly Dictionary<string, List<string>> _inside = new(StringComparer.Ordinal);
+    private readonly SortedSet<string> _outOfPlace = new(StringComparer.Ordinal);
+
+    /// <summary>A3315: the place of a thing that was in a container which holds nothing any more (put on, changed).</summary>
+    public const string PouredOut = "";
 
     /// <summary>Creates the registry for a type truth (the world's catalog, or a content catalog in tests).</summary>
     public WorldObjects(ITypeTruth catalog) => Catalog = catalog;
@@ -135,6 +148,7 @@ public sealed class WorldObjects : IWorldSystem
         else
         {
             _heldBy[id] = inhabitantId;
+            PutIn(id, null); // A3315: taken out of the container it stood in
         }
     }
 
@@ -154,12 +168,82 @@ public sealed class WorldObjects : IWorldSystem
             return true;
         }
 
-        var moved = obj with { Position = to };
-        _objects[id] = moved;
-        var ofType = OfType(obj.TypeId);
-        ofType[Place(ofType, id)] = moved;
-        _ordered[Place(_ordered, id)] = moved;
+        Replace(obj with { Position = to });
+
+        // A3315: what is in it goes along, whoever moves it (a raft, the player's hand).
+        foreach (var inside in InsideOf(id))
+        {
+            Move(inside, to);
+        }
+
         return true;
+    }
+
+    /// <summary>A3315: what lies in a container standing in the world, in id order (empty for every other thing).</summary>
+    public IReadOnlyList<string> InsideOf(string containerId) => _inside.TryGetValue(containerId, out var inside) ? inside : [];
+
+    /// <summary>A3315: the things whose container is not there any more, in id order - whoever looks after them gives them a place.</summary>
+    public IReadOnlyCollection<string> OutOfPlace => _outOfPlace;
+
+    /// <summary>A3315: says in which container a thing lies (null = in none). Its place is the caller's. False when it is not there.</summary>
+    public bool PutIn(string id, string? containerId)
+    {
+        if (!_objects.TryGetValue(id, out var obj))
+        {
+            return false;
+        }
+
+        if (obj.In != containerId)
+        {
+            NotInside(obj);
+            var changed = obj with { In = containerId };
+            Replace(changed);
+            NoteInside(changed);
+        }
+
+        return true;
+    }
+
+    private void NoteInside(WorldObject obj)
+    {
+        if (obj.In is not { } container)
+        {
+            return;
+        }
+
+        if (!_inside.TryGetValue(container, out var inside))
+        {
+            _inside[container] = inside = [];
+        }
+
+        inside.Insert(~inside.BinarySearch(obj.Id, StringComparer.Ordinal), obj.Id);
+        if (!_objects.ContainsKey(container))
+        {
+            _outOfPlace.Add(obj.Id);
+        }
+    }
+
+    private void NotInside(WorldObject obj)
+    {
+        if (obj.In is not { } container)
+        {
+            return;
+        }
+
+        _outOfPlace.Remove(obj.Id);
+        if (_inside.TryGetValue(container, out var inside) && inside.Remove(obj.Id) && inside.Count == 0)
+        {
+            _inside.Remove(container);
+        }
+    }
+
+    // The same thing with something else written on it: id, type and order stay.
+    private void Replace(WorldObject changed)
+    {
+        _objects[changed.Id] = changed;
+        var ofType = OfType(changed.TypeId);
+        ofType[Place(ofType, changed.Id)] = changed;
+        _ordered[Place(_ordered, changed.Id)] = changed;
     }
 
     /// <summary>A3232: writes how much of a portion there is (more than nothing). False when it is not there.</summary>
@@ -171,11 +255,7 @@ public sealed class WorldObjects : IWorldSystem
             return false;
         }
 
-        var changed = obj with { Ml = ml };
-        _objects[id] = changed;
-        var ofType = OfType(obj.TypeId);
-        ofType[Place(ofType, id)] = changed;
-        _ordered[Place(_ordered, id)] = changed;
+        Replace(obj with { Ml = ml });
         return true;
     }
 
@@ -195,8 +275,11 @@ public sealed class WorldObjects : IWorldSystem
 
         Removed?.Invoke(obj);
 
+        // Read again: a listener may have written on it.
+        NotInside(_objects[id]);
         _objects.Remove(id);
         _heldBy.Remove(id);
+        _outOfPlace.UnionWith(InsideOf(id)); // A3315: the container is gone, what was in it is not
 
         var ofType = OfType(obj.TypeId);
         ofType.RemoveAt(Place(ofType, id));
@@ -238,6 +321,8 @@ public sealed class WorldObjects : IWorldSystem
         ArgumentNullException.ThrowIfNull(obj);
         _objects.Add(obj.Id, obj);
         Index(obj);
+        NoteInside(obj);
+        _outOfPlace.ExceptWith(InsideOf(obj.Id)); // A3315: the container itself may come after what is in it
         NextNumber = Math.Max(NextNumber, nextNumber);
     }
 
@@ -309,6 +394,11 @@ public sealed class WorldObjects : IWorldSystem
             if (obj.Ml is { } ml)
             {
                 hasher.Write("ml").Write(ml); // A3232: only for a portion with an amount
+            }
+
+            if (obj.In is { } container)
+            {
+                hasher.Write("in").Write(container); // A3315: only for a thing in a standing container
             }
         }
     }

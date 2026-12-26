@@ -3075,6 +3075,10 @@
       "text": "Geschöpft"
     },
     {
+      "key": "vocab.event.seeped",
+      "text": "Versickert"
+    },
+    {
       "key": "vocab.event.picked_up",
       "text": "Aufgehoben"
     },
