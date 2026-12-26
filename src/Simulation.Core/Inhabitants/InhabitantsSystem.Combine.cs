@@ -178,7 +178,7 @@ public sealed partial class InhabitantsSystem
 
         foreach (var slot in rule.Consumes.Distinct().Order())
         {
-            _objects.Remove(things[assignment[slot]].Id);
+            _objects.UseUp(things[assignment[slot]].Id); // A3232: of a jug of water one use, not all of it
         }
 
         foreach (var typeId in rule.Creates)

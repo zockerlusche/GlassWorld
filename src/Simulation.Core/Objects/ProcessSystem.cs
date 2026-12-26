@@ -409,7 +409,7 @@ public sealed class ProcessSystem : IWorldSystem, IOptionalWorldState
         foreach (var index in consumed.Order())
         {
             var used = things[index];
-            _objects.Remove(used.Id);
+            _objects.UseUp(used.Id); // A3232: of a jug of water one use, not all of it
             changed = true;
 
             // A1830: what stays in the ground (a felled tree leaves its stump), at the thing's place.
