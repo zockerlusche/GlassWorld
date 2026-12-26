@@ -926,7 +926,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 Slot = body.WornSlot,
                 TypeId = worn.TypeId,
                 Properties = [.. inhabitant.Beliefs.About(worn.TypeId).Where(b => b.Belief.Value)
-                    .OrderByDescending(b => b.Belief.Confidence).ThenBy(b => b.Property, StringComparer.Ordinal).Take(MaxWornProperties).Select(b => b.Property)],
+                    .OrderByDescending(b => b.Belief.Confidence).ThenBy(b => b.PropertyId, StringComparer.Ordinal).Take(MaxWornProperties).Select(b => b.PropertyId)],
                 Label = _inhabitants.TypeLabelOf(inhabitant, worn.TypeId),
             },
         ];

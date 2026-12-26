@@ -141,6 +141,24 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
+    /// A3316 (GWTL #57740): whether a request says how warm it feels to the inhabitant (inhabitant.felt_temperature_c: air, clothing, fire, shelter, wind, wetness) what it wears, by its own belief (inhabitant.worn; absent when it wears nothing), and how deep it stands in water (environment.in_water; absent on dry land). Absent or not enabled = requests stay as they were.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class BodyInRequest
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("enabled")]
+        public bool Enabled { get; set; } = default!;
+
+        /// <summary>
+        /// The slot the one worn thing is told with (the core knows no parts of the body for clothing; the prompt has the words, slot_names).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("worn_slot")]
+        public string WornSlot { get; set; } = default!;
+
+    }
+
+    /// <summary>
     /// A3266 (GWTL #57277): going to a place it remembers as an option of the decider - for a need, the one place the routine would look at too (utility data: search_remembered), from the inhabitant's own memory and belief; only while nothing in sight is believed to help. Absent or not enabled = never offered, requests stay as they were.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -294,6 +312,10 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("remembered_places")]
         public RememberedPlaces? RememberedPlaces { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("body_in_request")]
+        public BodyInRequest? BodyInRequest { get; set; } = default!;
 
         /// <summary>
         /// Game hours before the same inhabitant asks about the same subject again.

@@ -94,7 +94,7 @@ public sealed class BodyInRequestTests
         Assert.Null(host.Decisions.WaterDepthOf!(who)); // who sails does not stand in the sea
     }
 
-    private static double Warmth(InhabitantState state) => state.Needs.Single(n => n.Need == "warmth").Value;
+    private static double Warmth(InhabitantState state) => state.Needs.Single(n => n.Id == "warmth").Value;
 
     private static DeciderSettings Settings() =>
         ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
