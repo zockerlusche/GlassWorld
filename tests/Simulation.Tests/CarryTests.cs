@@ -20,7 +20,7 @@ public sealed class CarryTests : IDisposable
     private const string TakeUp = "take_up";
     private const string SetDown = "set_down";
     private static readonly string ContentDirectory = Path.Combine(TestData.Root, "content");
-    private static readonly Lazy<string> Carrying = new(CopyContentWithCarrying);
+    internal static readonly Lazy<string> Carrying = new(CopyContentWithCarrying);
     private static readonly Lazy<ContentSet> Content = new(() => ContentSet.Load(Carrying.Value));
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "gw-carry-" + Guid.NewGuid().ToString("N"));
 
