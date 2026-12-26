@@ -550,6 +550,13 @@ public sealed class SimulationHost
         var jobs = jobPort is null ? null : new JobRouter(jobPort);
         var inventions = new InventionSystem(content.Inventions, inhabitants, objects, types, content.Brain.Weights.PerceptionRadiusM, jobs?.Rest, displayLocale) { ValidateRequests = options.ValidateRequests, Knowledge = content.Knowledge };
         decisions.InventedName = typeId => inventions.Invention(typeId)?.Name;
+        if (settings.OwnWorkInRequest == true)
+        {
+            // A3322 (D4921): whoever built a thing knows that it did, what for and whether it has tried it.
+            inventions.KeepsMakers = true;
+            decisions.OwnWorkOf = inventions.OwnWorkOf;
+        }
+
         // A1750 (B2768): an old request keeps only its fingerprint (the save and the memory stay small).
         var fullRequestTicks = settings.RequestLogFullHours is { } fullHours ? (long)fullHours * world.Calendar.Settings.TicksPerHour : (long?)null;
         decisions.Log.FullRequestTicks = fullRequestTicks;
