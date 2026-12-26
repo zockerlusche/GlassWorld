@@ -208,6 +208,10 @@ class BuildSettings(BaseModel):
         ge=1.0,
         le=10.0,
     )
+    loose_part_feedback: bool | None = Field(
+        None,
+        description='A3320: whether the AI service tells the builder which parts of its plan hang in the air (joined to the ground by no part), so it may put them right while it has attempts left. A plan is never refused for it. Missing = no.',
+    )
     step_action: str = Field(
         ...,
         description='Action (vocabulary, with timing and effects in content/effects) by which the builder uses up one material object for a step.',
