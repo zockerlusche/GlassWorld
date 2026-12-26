@@ -384,7 +384,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
     private readonly IDecisionPort _port;
     private readonly TextGuard _guard;
     private string _displayLocale;
-    private readonly IReadOnlyDictionary<string, VocabularyEntryTarget> _actionTargets;
+    private readonly Dictionary<string, VocabularyEntryTarget> _actionTargets;
     private ILookup<long, PlayerCommand>? _replayCommands;
     private long _counter;
 
@@ -399,6 +399,14 @@ public sealed partial class DecisionsSystem : IWorldSystem
         ArgumentNullException.ThrowIfNull(actionVocabulary);
         _guard = guard ?? throw new ArgumentNullException(nameof(guard));
         _actionTargets = actionVocabulary.Entries.ToDictionary(e => e.Id, e => e.Target ?? VocabularyEntryTarget.None, StringComparer.Ordinal);
+        // A3221: what a failure's question offers besides are known actions without a target (they happen where one stands).
+        var unfit = (settings.Failures?.OptionsAfter?.Values.SelectMany(a => a) ?? [])
+            .Where(a => !_actionTargets.TryGetValue(a, out var aimed) || aimed != VocabularyEntryTarget.None).Distinct(StringComparer.Ordinal).ToList();
+        if (unfit.Count > 0)
+        {
+            throw new InvalidDataException($"Decider settings: failures.options_after names what is no action without a target [{string.Join(", ", unfit)}].");
+        }
+
         _settings = settings;
         _inhabitants = inhabitants;
         _objects = objects;
@@ -813,6 +821,15 @@ public sealed partial class DecisionsSystem : IWorldSystem
     // A1794: what a free moment leaves out of its options - set by Send for every leisure request, also one held back and
     // sent later or sent again (review GW3 #531).
     private ICollection<string>? _notOffered;
+
+    // A3221: what the question being built offers besides, after the failure it is about (failures.options_after).
+    private IEnumerable<string> _offeredBesides = [];
+
+    /// <summary>
+    /// A3221 (GWTL #57461): why an action without a target would bring nothing where the inhabitant stands, or null; asked for the
+    /// additional options after a failure (failures.options_after). Set by the host, null: nothing is known to refuse.
+    /// </summary>
+    public Func<Inhabitant, string, string?>? HereRefusal { get; set; }
 
     private void AskAtLeisure(World world, LeisureSettings leisure)
     {
@@ -1539,7 +1556,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
             ? Shuffled(sites(inhabitant.Id, subject), OrderSeed(world.Seed, questionId))
             : OfTwo(kind) && ProposalOptions is { } proposal
             ? Shuffled(proposal(kind, inhabitant.Id, subject), OrderSeed(world.Seed, questionId))
-            : BuildOptionsFor(kind, inhabitant, target, world.Tick, others, things, OrderSeed(world.Seed, questionId), out partners, out remembered);
+            : BuildOptionsFor(kind, subject, inhabitant, target, world.Tick, others, things, OrderSeed(world.Seed, questionId), out partners, out remembered);
         probe?.Leave(PartRequestOptions);
         if (options.Count == 0)
         {
@@ -1769,9 +1786,10 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// and it does not rest after repeats without effect (W1696).
     /// </summary>
     /// <summary>The options of a question of this kind: a free moment leaves out the data's not_offered (A1794).</summary>
-    private List<(string OptionId, string Action, string? TargetId)> BuildOptionsFor(string kind, Inhabitant asker, WorldObject? target, long tick, List<Inhabitant> others, List<WorldObject> things, int orderSeed, out IReadOnlyDictionary<string, IReadOnlyList<string>>? partners, out IReadOnlyDictionary<string, string>? remembered)
+    private List<(string OptionId, string Action, string? TargetId)> BuildOptionsFor(string kind, string subject, Inhabitant asker, WorldObject? target, long tick, List<Inhabitant> others, List<WorldObject> things, int orderSeed, out IReadOnlyDictionary<string, IReadOnlyList<string>>? partners, out IReadOnlyDictionary<string, string>? remembered)
     {
         _notOffered = kind == Leisure ? _settings.Leisure?.NotOffered : null;
+        _offeredBesides = kind == ActionFailed && FailureOf(subject) is { } failure && _settings.Failures?.OptionsAfter is { } after && after.TryGetValue(failure.Reason, out var besides) ? besides : [];
         try
         {
             return BuildOptions(asker, target, tick, others, things, orderSeed, out partners, out remembered);
@@ -1779,6 +1797,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
         finally
         {
             _notOffered = null;
+            _offeredBesides = [];
         }
     }
 
@@ -2004,6 +2023,17 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 default:
                     // Other inhabitant actions follow with B3/B9; object actions need a subject.
                     break;
+            }
+        }
+
+        // A3221 (GWTL #57461): after a failure what the data offer besides for its reason, where the core would let it succeed -
+        // whether it helps, and with what, the inhabitant finds out itself (B2460). First, so the limit never cuts it; shuffled below.
+        foreach (var action in _offeredBesides)
+        {
+            if (!raw.Concat(first).Any(o => o.Action == action && o.TargetId is null) && !Rests(asker, action, null, tick)
+                && ActionAllowed?.Invoke(asker, action) != false && ThingRefusal?.Invoke(asker, action, null) is null && HereRefusal?.Invoke(asker, action) is null)
+            {
+                first.Add((action, null, null));
             }
         }
 

@@ -233,6 +233,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("ask_again_after_hours")]
         public double AskAgainAfterHours { get; set; } = default!;
 
+        /// <summary>
+        /// A3221 (GWTL #57461): reason code -&gt; actions without a target (vocabulary) that the question about that failure offers beside the usual options, whatever the needs suggest - each only where the core would let it succeed right there. An offer only: no weight, no order (the options are shuffled), nothing is done for the inhabitant (B2460). Omitted = none.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("options_after")]
+        public System.Collections.Generic.IDictionary<string, System.Collections.Generic.ICollection<string>>? OptionsAfter { get; set; } = default!;
+
     }
 
     /// <summary>
