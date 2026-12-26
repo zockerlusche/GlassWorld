@@ -165,8 +165,9 @@ public sealed class RemainsTests : IDisposable
         var (host, _, b, body) = Died(port, ContentWithoutLeisure.Value);
         host.Decisions.HereRefusal = (_, action) => action == "dig" && !diggable ? "no_tool" : null;
 
-        // Nothing else asked or chosen, and no free-moment question in the same step: a question that is held back (A1487) goes
-        // out later without its thing.
+        // Nothing else asked in the same step - no free moment, and it already believes something about a body: a question that is
+        // held back (A1487) goes out later without its thing.
+        b.Beliefs.Set(Body, "edible", false, 1.0);
         for (var t = 0; t < 2000 && host.Decisions.Open.Any(q => q.InhabitantId == b.Id); t++)
         {
             host.World.Step();
