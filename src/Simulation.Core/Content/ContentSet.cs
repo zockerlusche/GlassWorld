@@ -1340,6 +1340,13 @@ public sealed class ContentSet
             problems.AddRange(groups.SelectMany(g => g.Levels.GroupBy(l => (l.Below, l.Asleep ?? false)).Where(l => l.Count() > 1)).Select(l => $"phase '{phase.Id}' has two sign levels below {l.Key.Below}"));
         }
 
+        // A3324: who wakes early and by what.
+        if (aging.Crying is { } crying)
+        {
+            problems.AddRange(crying.ChildWakes.Stages.Where(s => !stages.Contains(s)).Select(s => $"crying names unknown life stage '{s}'"));
+            problems.AddRange(crying.ChildWakes.Needs.Where(n => !needs.Contains(n)).Select(n => $"crying names unknown need '{n}'"));
+        }
+
         if (aging.Phases.Min(p => p.FromYears) != 0)
         {
             problems.Add("the first phase must start at 0 years");
