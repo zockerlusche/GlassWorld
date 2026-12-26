@@ -901,6 +901,40 @@ public sealed partial class DecisionsSystem : IWorldSystem
         return state;
     }
 
+    /// <summary>
+    /// A3316 (GWTL #57740, B2543): how warm it feels to the inhabitant - the felt value its warmth need uses, so clothing, a fire or a
+    /// shelter show in it - and what it wears with what it BELIEVES of that kind, the surest first. Wearing nothing says nothing.
+    /// Only with the data's switch (body_in_request).
+    /// </summary>
+    private void WithBody(World world, Inhabitant inhabitant, InhabitantState state)
+    {
+        if (_settings.BodyInRequest is not { Enabled: true } body)
+        {
+            return;
+        }
+
+        state.FeltTemperatureC = _inhabitants.FeltTenthC(world, inhabitant) is { } felt ? felt / 10.0 : null;
+        if (inhabitant.Worn is not { } id || !_objects.TryGet(id, out var worn))
+        {
+            return;
+        }
+
+        state.Worn =
+        [
+            new WornItem
+            {
+                Slot = body.WornSlot,
+                TypeId = worn.TypeId,
+                Properties = [.. inhabitant.Beliefs.About(worn.TypeId).Where(b => b.Belief.Value)
+                    .OrderByDescending(b => b.Belief.Confidence).ThenBy(b => b.Property, StringComparer.Ordinal).Take(MaxWornProperties).Select(b => b.Property)],
+                Label = _inhabitants.TypeLabelOf(inhabitant, worn.TypeId),
+            },
+        ];
+    }
+
+    /// <summary>A3316: the most properties told of a worn thing (the contract's maxItems of WornItem.properties).</summary>
+    private const int MaxWornProperties = 8;
+
     /// <summary>A2405: an inhabitant's callings and life record (set by the host); null = nothing counted.</summary>
     public Func<string, (IReadOnlyList<string> Callings, IReadOnlyList<Inhabitants.LifeDay> Life)>? LifeOf { get; set; }
 
@@ -2530,6 +2564,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
         var seed = world.Random.Get("decisions/seed").NextInt(0, int.MaxValue);
         var named = NamedBy(options, partners); // A3276: what the options aim at is always described
         var state = WithLife(WithFelt(InhabitantStates.Of(inhabitant, Knowledge, things.Select(o => o.TypeId), others.Select(i => i.Id), _inhabitants.LabelOf, _inhabitants.TypeLabelOf, _inhabitants.NeedLabelOf, _inhabitants.UnsureOf), inhabitant.Id), inhabitant.Id);
+        WithBody(world, inhabitant, state);
         return new DecisionRequest
         {
             ContractVersion = ContractInfo.Version,

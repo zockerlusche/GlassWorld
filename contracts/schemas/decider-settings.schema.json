@@ -15,6 +15,7 @@
     "release_options_max": { "description": "A3277 (GWTL #56582): in a question without a subject (a free moment) the decider may be offered to put down what the inhabitant has with it - the held thing first, then the last thing put into its held container, only what the core can put down now - at most this many options. Only an offer: no weight, no time limit, never done for it (B2460, B2578). Omitted or 0 = not offered (as before).", "type": "integer", "minimum": 0, "maximum": 8 },
     "signs_in_request": { "description": "A3220 (GWTL #56989): whether requests to the decider carry the signs others show (perception.inhabitants.visible_conditions, outlines.sign) and offer care for a sleeper that shows one. false = requests stay as without signs; routine, rest and picture use the signs either way. Default false.", "type": "boolean" },
     "remembered_places": { "$ref": "#/$defs/RememberedPlaces" },
+    "body_in_request": { "$ref": "#/$defs/BodyInRequest" },
     "ask_cooldown_hours": { "description": "Game hours before the same inhabitant asks about the same subject again.", "type": "integer", "minimum": 0, "maximum": 1000 },
     "choice_protection_hours": { "description": "One thing at a time (A1487): while a question of an inhabitant is with the decider, or a choice the decider made for it is queued or under way (walking there or doing it), no further question of that inhabitant goes to the decider - it opens with its question mark and is asked once the inhabitant is free again, if what raised it still holds (the thing or the other still in sight and not understood); otherwise it lapses (question_failed, detail lapsed) and the trigger raises it anew when it sees the thing again. This value is the time limit in game hours: it bounds what has no end of its own - a question that is out with the decider, the walk to a chosen target, a choice queued behind a walk; older than this they no longer hold anything back. An action that runs ends by its duration, and with it the wait of a choice queued behind it, so these need no limit. Exceptions: triggers with interrupts, and a choice that serves none of the needs below their neglect_below (inhabitant model). Omitted or 0 = questions are never held back (as before).", "type": "number", "minimum": 0, "maximum": 1000 },
     "max_requests_per_step": { "description": "At most this many requests go to the decider in one step (tick), whatever raised them: new questions, questions that waited (held back) and questions sent again after an error or after loading a save. What is over waits with its question mark and goes out in the next steps, in the order it would have gone. The places of a step are taken in this order: questions due to be sent again (after an error or a load), then questions that waited, then new ones - so while the AI service keeps failing, retries can fill a step and the others wait longer. Bounds the one step in which many questions fall due together - all held-back questions at the end of choice_protection_hours, every open question after loading a save. Omitted = no limit (as before).", "type": "integer", "minimum": 1, "maximum": 1000 },
@@ -93,6 +94,16 @@
         "not_offered": { "description": "A1794 (D1212): actions a free moment does not offer - leisure is for doing something; standing idle stays the routine's fallback. Omitted = all the needs suggest.", "type": "array", "maxItems": 16, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/VocabId" } },
         "every_hours_by_trait": { "description": "D1086: every_hours is divided by this trait factor (a higher factor = free moments come more often). Omitted = the same for all.", "$ref": "common.schema.json#/$defs/TraitCurve" },
         "needs_at_least_by_trait": { "description": "D1086: needs_at_least is multiplied by this trait factor (a lower factor = a free moment already with less strength). Omitted = the same for all.", "$ref": "common.schema.json#/$defs/TraitCurve" }
+      }
+    },
+    "BodyInRequest": {
+      "description": "A3316 (GWTL #57740): whether a request says how warm it feels to the inhabitant (inhabitant.felt_temperature_c: air, clothing, fire, shelter, wind, wetness) and what it wears, by its own belief (inhabitant.worn; absent when it wears nothing). Absent or not enabled = requests stay as they were.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "worn_slot"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "worn_slot": { "description": "The slot the one worn thing is told with (the core knows no parts of the body for clothing; the prompt has the words, slot_names).", "$ref": "common.schema.json#/$defs/VocabId" }
       }
     },
     "RememberedPlaces": {
