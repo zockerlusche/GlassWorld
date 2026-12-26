@@ -633,6 +633,7 @@ public sealed class SimulationHost
         decisions.SleepPlacesFor = who => inhabitants.SleepPlaceTargets(world, who); // A3231: the routine's sleep places, for the decider
         decisions.RememberedPlacesFor = (who, below, most) => inhabitants.RememberedTargets(world, who, below, most); // A3266: the routine's, for the decider
         decisions.StillRemembered = (who, thingId) => inhabitants.StillRemembered(world, who, thingId);
+        decisions.HelpInSight = (who, things, needs, below, possible) => inhabitants.HelpInSight(world, who, things, needs, below, possible); // A3327
         inhabitants.Feeding = (w, _, fireId, fuelId) => fire.Feed(w, fireId, fuelId);
         inhabitants.ComfortLevels = content.Vocabularies.TryGetValue(VocabularyKind.Comfort_level, out var comfortLevels)
             ? [.. comfortLevels.Entries.Select(e => e.Id)]
