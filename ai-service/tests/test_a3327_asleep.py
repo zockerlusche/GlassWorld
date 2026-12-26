@@ -24,7 +24,7 @@ ASLEEP: dict[str, Any] = json.loads(
 )
 
 
-@pytest.mark.parametrize("version", [33, 34, 35, 36])
+@pytest.mark.parametrize("version", [33, 34, 35, 36, 38])
 def test_no_released_prompt_changes_its_text_for_a_sleeper(version: int) -> None:
     template = load_prompt(REPO / "prompts", "decider/decide", version)
     awake = copy.deepcopy(ASLEEP)
