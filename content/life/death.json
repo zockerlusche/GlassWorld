@@ -22,6 +22,7 @@
     "departed_max": 8
   },
   "body_fades_after_days": 3,
+  "body_fades_at_latest_after_days": 7,
   "body_type": "departed",
   "grave_type": "grave"
 }

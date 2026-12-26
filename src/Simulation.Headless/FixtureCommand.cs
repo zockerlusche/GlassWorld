@@ -51,7 +51,7 @@ internal static class FixtureCommand
         var seed = DefaultSeed;
         var content = ContentFolder.Find();
         var maxDays = DefaultMaxDays;
-        var untilBorn = false;
+        var until = FixtureUntil.EveryPart;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -71,7 +71,12 @@ internal static class FixtureCommand
                 case "--until-born":
                     // A3218 (GWTL #54357): a world from the birth on, for measuring - saved at the first full hour after the
                     // fixture's child is born, whatever other part is still missing.
-                    untilBorn = true;
+                    until = FixtureUntil.Born;
+                    break;
+                case "--until-body":
+                    // A3221 (GWTL #57132): a world from the grandmother's death on, for measuring whether the dead are buried
+                    // without the direction - saved in the tick her body lies there; nobody was sent to dig or bury.
+                    until = FixtureUntil.Body;
                     break;
                 default:
                     throw new ArgumentException($"unknown fixture argument '{args[i]}'");
@@ -83,14 +88,20 @@ internal static class FixtureCommand
             throw new ArgumentException("fixture needs --out FILE");
         }
 
-        var result = Make(content, seed, maxDays, output, untilBorn);
-        if (untilBorn && result.Host.Family is not { Births.Count: > 1 })
+        var result = Make(content, seed, maxDays, output, until);
+        if (until == FixtureUntil.Born && result.Host.Family is not { Births.Count: > 1 })
         {
             output.WriteLine($"FIXTURE_INCOMPLETE missing=birth tick={result.Host.World.Tick.ToString(CultureInfo.InvariantCulture)}");
             return ExitCodes.AcceptanceFailed;
         }
 
-        if (!untilBorn && result.Missing.Count > 0)
+        if (until == FixtureUntil.Body && result.Body is null)
+        {
+            output.WriteLine($"FIXTURE_INCOMPLETE missing=body tick={result.Host.World.Tick.ToString(CultureInfo.InvariantCulture)}");
+            return ExitCodes.AcceptanceFailed;
+        }
+
+        if (until == FixtureUntil.EveryPart && result.Missing.Count > 0)
         {
             output.WriteLine($"FIXTURE_INCOMPLETE missing={string.Join(',', result.Missing)} tick={result.Host.World.Tick.ToString(CultureInfo.InvariantCulture)}");
             return ExitCodes.AcceptanceFailed;
@@ -111,12 +122,17 @@ internal static class FixtureCommand
             output.WriteLine(line);
         }
 
+        if (until == FixtureUntil.Body)
+        {
+            output.WriteLine(result.Body);
+        }
+
         output.WriteLine($"FIXTURE_SAVE {path} hash={hash} tick={result.Host.World.Tick.ToString(CultureInfo.InvariantCulture)}");
         return ExitCodes.Ok;
     }
 
     /// <summary>The fixture's world and what it shows (<see cref="FixtureResult.Missing"/> empty = every part reached).</summary>
-    public static FixtureResult Make(string content, ulong seed, int maxDays, TextWriter? progress = null, bool untilBorn = false)
+    public static FixtureResult Make(string content, ulong seed, int maxDays, TextWriter? progress = null, FixtureUntil until = FixtureUntil.EveryPart)
     {
         var decisions = new FixtureDecisionPort(ContractSerializer.Deserialize<MockWeights>(File.ReadAllText(Path.Combine(content, MockDecisionPort.WeightsFile))));
         var jobs = new FixtureJobPort(MockJobPort.FromContent(content));
@@ -136,8 +152,14 @@ internal static class FixtureCommand
             decisions.Burying = (body, pit, reach);
         }
         var hour = host.World.Calendar.Settings.TicksPerHour;
-        bool Done() => untilBorn ? host.Family is { Births.Count: > 1 } : parts.All;
-        while (host.World.Tick < limit && burial.Failed is null && (host.World.Tick % hour != 0 || !Done()))
+        bool Done() => until switch
+        {
+            // At once, not at the full hour: from the next tick on the fixed answers of the burial phase would dig and bury.
+            FixtureUntil.Body => burial.Body() is not null,
+            FixtureUntil.Born => host.World.Tick % hour == 0 && host.Family is { Births.Count: > 1 },
+            _ => host.World.Tick % hour == 0 && parts.All,
+        };
+        while (host.World.Tick < limit && burial.Failed is null && !Done())
         {
             decisions.Phase = parts.Phase();
             if (host.World.Tick % hour == 0)
@@ -160,7 +182,7 @@ internal static class FixtureCommand
 
         // A3218 (GWTL #54544 (2)): a step of the burial direction the core refused ends the fixture at once, with its name and reason.
         var missing = burial.Failed is { } failed ? [$"burial_step:{failed}", .. parts.Missing()] : parts.Missing();
-        return new FixtureResult(host, decisions, jobs, missing, parts.Lines());
+        return new FixtureResult(host, decisions, jobs, missing, parts.Lines(), burial.BodyLine());
     }
 
     private static SimulationHostFactory Factory(string content, ContentSet set, IDecisionPort decisions, IJobPort jobs)
@@ -436,7 +458,7 @@ internal sealed class BurialDirector(SimulationHost host, FixtureCommand.Cast ca
 
     public void Step()
     {
-        if (host.Content.Death is not { BodyType: { } bodyType, GraveType: { } graveType, BuryNeeds: { } pitType, BuryReachM: { } reach }
+        if (host.Content.Death is not { BodyType: not null, GraveType: { } graveType, BuryNeeds: { } pitType, BuryReachM: { } reach }
             || host.Map is not { } map || host.Content.Digging is not { } digging)
         {
             return;
@@ -467,8 +489,7 @@ internal sealed class BurialDirector(SimulationHost host, FixtureCommand.Cast ca
             return;
         }
 
-        var body = host.Objects.All.FirstOrDefault(o => o.TypeId == bodyType && host.LifeEnd!.Remains.Any(r => r.Thing == o.Id && r.Who == _cast.Grandmother));
-        if (body is not null)
+        if (Body() is { } body)
         {
             // (2) Dig beside her until a pit is in reach, then bury her.
             var pit = host.Objects.All.Any(o => o.TypeId == pitType && Distance(o.Position, body.Position) <= reach);
@@ -496,6 +517,29 @@ internal sealed class BurialDirector(SimulationHost host, FixtureCommand.Cast ca
                 _stoneBy.Add(setter.Id);
             }
         }
+    }
+
+    /// <summary>The grandmother's body, or null while she lives and once it is gone or buried.</summary>
+    public WorldObject? Body() =>
+        host.Content.Death?.BodyType is { } bodyType
+            ? host.Objects.All.FirstOrDefault(o => o.TypeId == bodyType && host.LifeEnd!.Remains.Any(r => r.Thing == o.Id && r.Who == _cast.Grandmother))
+            : null;
+
+    /// <summary>
+    /// A3221 (GWTL #57132 (1)): where the body lies, in the words the measuring needs - whether a hand can dig right there and
+    /// anywhere within the burial's reach, and how many pits lie within it already. Null without a body.
+    /// </summary>
+    public string? BodyLine()
+    {
+        if (Body() is not { } body || host.Content.Death is not { BuryNeeds: { } pitType, BuryReachM: { } reach } || host.Map is not { } map || host.Content.Digging is not { } digging)
+        {
+            return null;
+        }
+
+        var pits = host.Objects.All.Count(o => o.TypeId == pitType && Distance(o.Position, body.Position) <= reach);
+        var here = Diggable(map, digging, body.Position, body.Position, 0, 0) is not null;
+        var near = Diggable(map, digging, body.Position, body.Position, 0, reach) is not null;
+        return string.Create(CultureInfo.InvariantCulture, $"FIXTURE_BODY {body.Id} of={_cast.Grandmother} x={body.Position.X:0.##} z={body.Position.Z:0.##} by_hand_here={(here ? "yes" : "no")} by_hand_in_reach={(near ? "yes" : "no")} pits_in_reach={pits}");
     }
 
     // The nearest living grown relative of the grandmother (her partner, daughter, son-in-law), not one of those in `but`.
@@ -543,7 +587,21 @@ internal sealed class BurialDirector(SimulationHost host, FixtureCommand.Cast ca
 /// <param name="Jobs">The job port it was made with.</param>
 /// <param name="Missing">Parts not reached (empty = every one).</param>
 /// <param name="Lines">One line per part.</param>
-internal sealed record FixtureResult(SimulationHost Host, IDecisionPort Decisions, IJobPort Jobs, IReadOnlyList<string> Missing, IReadOnlyList<string> Lines);
+/// <param name="Body">A3221: where the grandmother's body lies, or null while none does.</param>
+internal sealed record FixtureResult(SimulationHost Host, IDecisionPort Decisions, IJobPort Jobs, IReadOnlyList<string> Missing, IReadOnlyList<string> Lines, string? Body = null);
+
+/// <summary>What the fixture's world is run to.</summary>
+internal enum FixtureUntil
+{
+    /// <summary>Every part is there (the Godot smoke's save).</summary>
+    EveryPart,
+
+    /// <summary>The fixture's child is born (A3218).</summary>
+    Born,
+
+    /// <summary>The grandmother's body lies there (A3221).</summary>
+    Body,
+}
 
 /// <summary>
 /// A3175: the mock decider (its shared pick rule, B34 R26) with the fixture's weights per phase - nobody sails off with the boat,

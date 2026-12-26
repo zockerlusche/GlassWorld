@@ -135,6 +135,36 @@ public sealed class DiggingSystem : IWorldSystem, IOptionalWorldState
         }
     }
 
+    /// <summary>
+    /// A3221: why digging would bring nothing where the inhabitant stands, with what it holds (no ground, water, no tool) - the
+    /// same rule as at the doing - or null when it would.
+    /// </summary>
+    public string? Refusal(string who)
+    {
+        if (_digger(who) is not { } digger || _map.GridAt(digger.At) is not { } grid || grid.Grid.Underground is not { } underground
+            || grid.Grid.Cell(grid.X, grid.Z).Water != WaterKind.None)
+        {
+            return NoGround;
+        }
+
+        var cell = _map.WorldCellOf(digger.At);
+        var depth = _depth.GetValueOrDefault(cell);
+        if (depth >= underground.Cell(grid.X, grid.Z).GroundwaterDepth * _heightUnitMm / 10)
+        {
+            return PitAt(cell) is null ? null : WaterReached; // wet ground: the first dig is a waterhole at once
+        }
+
+        return ByHandOrTool(depth, underground.SoilAt(grid.X, grid.Z), digger.HeldType) ? null : NoTool;
+    }
+
+    // Whether the layer at a depth gives way to the hand, or the digger holds a tool.
+    private bool ByHandOrTool(int depth, string soil, string? heldType)
+    {
+        var layer = _data.Layers.FirstOrDefault(l => depth < l.UntilCm) ?? _data.Layers.Last();
+        return (heldType is { } held && _objects.Catalog.Contains(held) && _objects.Catalog.HasProperty(held, _data.ToolProperty))
+            || (layer.ByHand == true && layer.NotByHandOn?.Contains(soil, StringComparer.Ordinal) != true);
+    }
+
     private void Dig(World world, string who)
     {
         // A1393 PR2a: on the grid the digger stands on (the start island or a reached region's own underground); the holes are
@@ -169,9 +199,8 @@ public sealed class DiggingSystem : IWorldSystem, IOptionalWorldState
         }
 
         var layer = _data.Layers.FirstOrDefault(l => depth < l.UntilCm) ?? _data.Layers.Last();
-        var tool = digger.HeldType is { } held && _objects.Catalog.Contains(held) && _objects.Catalog.HasProperty(held, _data.ToolProperty);
         var soil = underground.SoilAt(grid.X, grid.Z);
-        if (!tool && (layer.ByHand != true || layer.NotByHandOn?.Contains(soil, StringComparer.Ordinal) == true))
+        if (!ByHandOrTool(depth, soil, digger.HeldType))
         {
             _report(new WorldEvent(DigFailed, world.Tick, who, _data.Action, pit?.Id) { Detail = NoTool });
             return;
