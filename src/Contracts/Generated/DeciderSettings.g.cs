@@ -247,6 +247,13 @@ namespace GlassWorld.Contracts
         public int? RequestLogFullHours { get; set; } = default!;
 
         /// <summary>
+        /// A3277 (GWTL #56582): in a question without a subject (a free moment) the decider may be offered to put down what the inhabitant has with it - the held thing first, then the last thing put into its held container, only what the core can put down now - at most this many options. Only an offer: no weight, no time limit, never done for it (B2460, B2578). Omitted or 0 = not offered (as before).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("release_options_max")]
+        public int? ReleaseOptionsMax { get; set; } = default!;
+
+        /// <summary>
         /// A3220 (GWTL #56989): whether requests to the decider carry the signs others show (perception.inhabitants.visible_conditions, outlines.sign) and offer care for a sleeper that shows one. false = requests stay as without signs; routine, rest and picture use the signs either way. Default false.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

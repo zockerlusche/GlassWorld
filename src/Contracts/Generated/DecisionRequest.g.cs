@@ -90,6 +90,14 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("label")]
         public LocalizedName? Label { get; set; } = default!;
 
+        /// <summary>
+        /// A3277 (GWTL #56582): this inhabitant has the thing with it - 'hand' = in its hand, 'container' = in the container it holds. Absent = lying there (distance_m 0 alone does not say it). What it knows of itself, never of others. Optional (absent also from an older core).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("held")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<PerceivedObjectHeld>))]
+        public PerceivedObjectHeld? Held { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -669,6 +677,20 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("feeling")]
         public UnknownFeeling? Feeling { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public enum PerceivedObjectHeld
+    {
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("hand")]
+        Hand = 0,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("container")]
+        Container = 1,
+
 
     }
 }

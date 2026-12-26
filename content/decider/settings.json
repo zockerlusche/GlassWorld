@@ -10,6 +10,7 @@
   "retry_after_minutes": 30,
   "throughput": { "day_share": 0.5, "fallback_job_ms": 2000, "benchmark_poll_s": 30, "benchmark_poll_max": 20, "min_per_hour": 1, "answer_within_minutes": 60, "levels_by_speed": [{ "speed": 1, "up_to_level": 4 }, { "speed": 4, "up_to_level": 3 }, { "speed": 16, "up_to_level": 2 }], "near_followed_m": 15, "first_kinds": ["unknown_object", "unknown_inhabitant", "build_stuck"] },
   "request_log_full_hours": 24,
+  "release_options_max": 2,
   "triggers": [
     { "kind": "unknown_object", "enabled": true },
     { "kind": "noticed_player", "enabled": true, "interrupts": true },

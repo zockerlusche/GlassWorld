@@ -19,6 +19,7 @@ namespace GlassWorld.Simulation.Tests;
 public sealed class GiveTests(ITestOutputHelper output)
 {
     private const string Give = "give";
+    private const string Drop = "drop";
     private static readonly string ContentDirectory = Path.Combine(TestData.Root, "content");
     private static readonly Lazy<ContentSet> Content = new(() => ContentSet.Load(ContentDirectory));
 
@@ -361,6 +362,72 @@ public sealed class GiveTests(ITestOutputHelper output)
             var things = string.Join(", ", routine.GroupBy(g => g.TargetType ?? "-").OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key} {g.Count()}"));
             output.WriteLine($"seed {seed}, {inhabitants} inhabitants{(family ? ", all familiar" : "")}, {days} days: routine {routine.Count} gives [{things}], eaten/drunk by the receiver {used}; decider {given.Count - routine.Count}; back to the giver {back} (by the routine {routineBack}); refused [{refused}]");
         }
+    }
+
+    [Fact]
+    public void WhatItHasWithItIsToldAsHeldAndPuttingItDownIsOfferedHeldFirstThenTheLastPutIn()
+    {
+        // A3277 (GWTL #56582): the request says what is in its hand and what in its held container (distance 0 alone fits a
+        // thing at its feet too), and a question without a subject offers putting it down - the held thing first, then
+        // the last thing put in, at most the data's release_options_max (2). Only an offer; carried out as the core does.
+        var port = new HoldingPort();
+        var (host, a, b) = Pair(port);
+        var shell = Take(host, a, "shell");
+        var first = host.Objects.Spawn("apple", a.Position);
+        var last = host.Objects.Spawn("apple", a.Position);
+        DoAction(host, a, "pick_up", first.Id);
+        DoAction(host, a, "pick_up", last.Id);
+        var lying = host.Objects.Spawn("apple", a.Position); // at its feet, not with it
+        a.OwnPlace = a.Position;
+        a.Activity = null;
+
+        var request = Asked(host, port, a);
+        Assert.Equal(PerceivedObjectHeld.Hand, request.Perception.Objects.Single(o => o.Id == shell.Id).Held);
+        Assert.Equal(PerceivedObjectHeld.Container, request.Perception.Objects.Single(o => o.Id == first.Id).Held);
+        Assert.Equal(PerceivedObjectHeld.Container, request.Perception.Objects.Single(o => o.Id == last.Id).Held);
+        Assert.All(request.Perception.Objects.Where(o => o.Id == lying.Id), o => Assert.Null(o.Held));
+        // Which ones, not in which order: the options go out shuffled (OrderSeed). The first apple stays unoffered (two at most).
+        Assert.Equal(new HashSet<string?> { shell.Id, last.Id }, request.Options.Where(o => o.Action == Drop).Select(o => o.Target).ToHashSet());
+
+        var option = request.Options.Single(o => o.Action == Drop && o.Target == last.Id);
+        port.Answer(request, option);
+        for (var i = 0; i < 2000 && a.Carried.Contains(last.Id); i++)
+        {
+            host.World.Step();
+        }
+
+        Assert.Equal([first.Id], a.Carried);
+        Assert.Equal(shell.Id, a.Held);
+        Assert.Null(host.Objects.HeldBy(last.Id));
+    }
+
+    [Fact]
+    public void WithEmptyHandsNothingIsOfferedToPutDown()
+    {
+        var port = new HoldingPort();
+        var (host, a, _) = Pair(port);
+        host.Objects.Spawn("apple", a.Position);
+        a.OwnPlace = a.Position;
+        a.Activity = null;
+
+        var request = Asked(host, port, a);
+        Assert.DoesNotContain(request.Options, o => o.Action == Drop);
+        Assert.All(request.Perception.Objects, o => Assert.Null(o.Held));
+    }
+
+    private static DecisionRequest Asked(SimulationHost host, HoldingPort port, Inhabitant who)
+    {
+        var before = port.Held.Count;
+        host.Decisions.Submit(new PlayerCommand(DecisionsSystem.InhabitantClicked, who.Id));
+        DecisionRequest? request = null;
+        for (var i = 0; i < 200 && request is null; i++)
+        {
+            host.World.Step();
+            request = port.Held.Skip(before).FirstOrDefault(r => r.Inhabitant.Id == who.Id);
+        }
+
+        Assert.NotNull(request);
+        return request!;
     }
 
     private static bool Believes(Inhabitant who, string type, string property) => who.Beliefs.TryGet(type, property, out var b) && b.Value;
