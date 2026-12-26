@@ -134,7 +134,7 @@ public sealed class FunctionDerivation
 
         if (geometry.SolidCells == 0)
         {
-            return new Derived([], null, notes);
+            return new Derived([], null, notes, 0);
         }
 
         var materials = parts.Select(p => truth(p.Material)).ToList();
@@ -190,7 +190,7 @@ public sealed class FunctionDerivation
             {
                 // The largest single hollow one can put something into (GWTL #54287 (5)): a box closed all round holds
                 // nothing one can reach - it still floats by its hollow above.
-                holds &= Held().Where(h => h.OpenTop).Select(h => h.Cells).DefaultIfEmpty(0).Max() * cell >= Litres(litres);
+                holds &= Largest(Held()) * cell >= Litres(litres);
             }
 
             if (derive.Room == true)
@@ -243,10 +243,26 @@ public sealed class FunctionDerivation
             }
         }
 
-        return new Derived([.. granted], wholeDensity, notes);
+        return new Derived([.. granted], wholeDensity, notes, Millilitres(Largest(Held()) * cell));
 
         long Litres(double l) => (long)Math.Round(l * MicroLitre, MidpointRounding.AwayFromZero);
     }
+
+    /// <summary>A3232: how much the largest hollow of a plan holds that one can put something into, in millilitres (0 = none).</summary>
+    /// <param name="plan">The accepted plan.</param>
+    /// <param name="fluid">Whether a material type flows; a flowing part is left out as in <see cref="Derive"/>.</param>
+    public int HoldMl(BuildPlan plan, Func<string, bool>? fluid = null)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var parts = plan.Parts.ToList();
+        var geometry = PlanGeometry.Of(plan, Settings).Bearing(i => fluid?.Invoke(parts[i].Material) == true, Settings.ContactMm).Bearing;
+        return geometry.SolidCells == 0 ? 0 : Millilitres(Largest(geometry.Held(_ => true)) * geometry.CellVolumeMm3);
+    }
+
+    // The cells of the largest hollow open at the top; whether its walls keep water in does not matter here.
+    private static long Largest(IEnumerable<PlanGeometry.Hollow> held) => held.Where(h => h.OpenTop).Select(h => h.Cells).DefaultIfEmpty(0).Max();
+
+    private static int Millilitres(long mm3) => (int)Math.Min(int.MaxValue, mm3 / 1000);
 }
 
 /// <summary>What the core measured of a built thing (A3206): kept with the invention, never measured again.</summary>
@@ -256,4 +272,8 @@ public sealed class FunctionDerivation
 /// Why a measure made no statement (<c>function:no_density</c>) and which parts were left out (<c>parts:loose=n</c>: hanging
 /// in the air, <c>parts:fluid=n</c>: flowing).
 /// </param>
-public sealed record Derived(IReadOnlyList<string> Granted, int? DensityPermille, IReadOnlyList<string> Notes);
+/// <param name="HoldMl">
+/// A3232: what its largest hollow open at the top holds, in millilitres (0 = none); null in a save from before, measured from
+/// the kept plan when it is loaded.
+/// </param>
+public sealed record Derived(IReadOnlyList<string> Granted, int? DensityPermille, IReadOnlyList<string> Notes, int? HoldMl = null);

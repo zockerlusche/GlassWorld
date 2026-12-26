@@ -8,6 +8,36 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class Amounts(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    fill_share: float = Field(
+        ...,
+        description='Share of the hollow that is filled when scooping (carried to the brim it spills); what is in it already takes its room.',
+        gt=0.0,
+        le=1.0,
+    )
+    item_fill_share: float = Field(
+        ...,
+        description='Share of the hollow that things may take up (between loose things stays air).',
+        gt=0.0,
+        le=1.0,
+    )
+    sip_l: float = Field(
+        ...,
+        description='How much one use of a portion takes at most, in litres (drinking once, washing once); the rest stays.',
+        ge=0.001,
+        le=100.0,
+    )
+    unknown_item_l: float = Field(
+        ...,
+        description='Room a thing takes when neither its volume nor weight and density are known, in litres.',
+        ge=0.001,
+        le=100.0,
+    )
+
+
 class Portion(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -59,15 +89,19 @@ class ContainerSettings(BaseModel):
     )
     capacity_items: int = Field(
         ...,
-        description='How many things fit in one container at a time (portions included).',
+        description='How many things fit in one container at a time (portions included). With amounts only for a container whose hollow is not known.',
         ge=1,
         le=64,
     )
     max_item_kg: float = Field(
         ...,
-        description="A thing goes in only up to this weight (catalog params.weight_kg, for a process variant its root's); a thing without a weight counts as small.",
+        description="A thing goes in only up to this weight (catalog params.weight_kg, for a process variant its root's); a thing without a weight counts as small. With amounts only for a container whose hollow is not known.",
         ge=0.01,
         le=100.0,
+    )
+    amounts: Amounts | None = Field(
+        None,
+        description="A3232: how much fits by the hollow of the container (measured from an invention's plan, catalog params.hold_l) instead of by number. Without it every container counts as before.",
     )
     scoop: Scoop = Field(
         ...,
