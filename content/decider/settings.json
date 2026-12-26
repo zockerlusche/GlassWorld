@@ -4,6 +4,7 @@
   "max_open_questions": 2,
   "ask_cooldown_hours": 6,
   "signs_in_request": false,
+  "own_work_in_request": false,
   "remembered_places": { "enabled": false, "need_below": 0.5, "max": 2 },
   "need_options": { "enabled": false, "needs": ["thirst", "hunger"], "need_below": 0.5 },
   "asleep_in_request": false,
