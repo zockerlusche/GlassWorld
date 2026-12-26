@@ -36,7 +36,9 @@ public sealed class FixtureCommandTests : IDisposable
     // A3293: nobody is shut in behind somebody in a narrow place, and nobody is sent to sleep where a tree stands - walks differ: a
     // new hash and a changed world (CI of #923 on main with A3277, head df3b3740).
     // A3297: a talk ended because the other fell asleep neither rests nor asks a question - new hash (CI of #926, head 75276281).
-    private const string Golden = "77abb75d27bad6a5afcd44f82d5e1ce2abb2f543dfc1e8129eaa356470a5a0fc";
+    // A3232: the measured hollow of an invented thing is part of the state - new hash, the same world: without that one value the
+    // hash is main's 77abb75d (L12813).
+    private const string Golden = "7dc839a8dbd0e3063b54c3d9ff0061397ebb6138d0ff42bd3e6c69b75705c97c";
 
     private static readonly string Content = ContentFolder.Find();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "gw-fixture-" + Guid.NewGuid().ToString("N"));

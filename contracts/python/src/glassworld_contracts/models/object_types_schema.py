@@ -163,6 +163,24 @@ class ObjectParams(BaseModel):
         ge=0.0,
         le=10000.0,
     )
+    volume_l: float | None = Field(
+        None,
+        description='How much room it takes, in litres (A3232), when weight_kg and density_permille do not give it: a heap with the air in it, a bundle.',
+        ge=0.0,
+        le=100000.0,
+    )
+    hold_l: float | None = Field(
+        None,
+        description="What it holds when it is a container, in litres (A3232): the largest hollow one can put something into. An invented thing's is measured from its plan.",
+        ge=0.0,
+        le=10000.0,
+    )
+    portion_l: float | None = Field(
+        None,
+        description='How many litres one whole portion of it is (A3232): the effects of using it are written for this much, a smaller amount brings its share. Only things with it can be there in part.',
+        ge=0.001,
+        le=100.0,
+    )
 
 
 class ObjectType(BaseModel):

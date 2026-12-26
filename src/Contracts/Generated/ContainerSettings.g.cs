@@ -29,22 +29,59 @@ namespace GlassWorld.Contracts
         public string Property { get; set; } = default!;
 
         /// <summary>
-        /// How many things fit in one container at a time (portions included).
+        /// How many things fit in one container at a time (portions included). With amounts only for a container whose hollow is not known.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("capacity_items")]
         public int CapacityItems { get; set; } = default!;
 
         /// <summary>
-        /// A thing goes in only up to this weight (catalog params.weight_kg, for a process variant its root's); a thing without a weight counts as small.
+        /// A thing goes in only up to this weight (catalog params.weight_kg, for a process variant its root's); a thing without a weight counts as small. With amounts only for a container whose hollow is not known.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("max_item_kg")]
         public double MaxItemKg { get; set; } = default!;
+
+        /// <summary>
+        /// A3232: how much fits by the hollow of the container (measured from an invention's plan, catalog params.hold_l) instead of by number. Without it every container counts as before.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("amounts")]
+        public Amounts? Amounts { get; set; } = default!;
 
         /// <summary>
         /// Scooping at a water source: the holding action on a source of the list, with a held container that has needs_property, puts one portion of the source's portion type into the container (not while the source has run dry).
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("scoop")]
         public Scoop Scoop { get; set; } = new Scoop();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Amounts
+    {
+
+        /// <summary>
+        /// Share of the hollow that is filled when scooping (carried to the brim it spills); what is in it already takes its room.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("fill_share")]
+        public double FillShare { get; set; } = default!;
+
+        /// <summary>
+        /// Share of the hollow that things may take up (between loose things stays air).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("item_fill_share")]
+        public double ItemFillShare { get; set; } = default!;
+
+        /// <summary>
+        /// How much one use of a portion takes at most, in litres (drinking once, washing once); the rest stays.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("sip_l")]
+        public double SipL { get; set; } = default!;
+
+        /// <summary>
+        /// Room a thing takes when neither its volume nor weight and density are known, in litres.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("unknown_item_l")]
+        public double UnknownItemL { get; set; } = default!;
 
     }
 

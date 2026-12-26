@@ -453,6 +453,24 @@ public sealed class PlanGeometryTests
         return (watch.Elapsed.TotalMilliseconds, (self.TotalProcessorTime - before).TotalMilliseconds);
     }
 
+    [Fact]
+    public void WhatAThingHoldsIsMeasuredInMillilitresAndTheSameWhenMeasuredAlone()
+    {
+        // A3232: inside 8 x 8 cm and 9 cm high above the bottom; with a lid, without a bottom or as a slab nothing goes in.
+        var cup = Box("wood", 0.10, 0.10, 0.10, 0.01, top: false);
+        Assert.Equal(576, Derive(cup).HoldMl);
+        var thimble = Box("wood", 0.04, 0.04, 0.04, 0.01, top: false);
+        Assert.InRange(Derive(thimble).HoldMl!.Value, 1, 20);
+        Assert.Equal(0, Derive(Box("wood", 0.10, 0.10, 0.10, 0.01, top: true)).HoldMl);
+        Assert.Equal(0, Derive(Box("wood", 0.10, 0.10, 0.10, 0.01, top: false, bottom: false)).HoldMl);
+        Assert.Equal(0, Derive(new BuildPlan { Parts = [Part("plank", "wood", 0.3, 0.05, 0.3, 0, 0.025, 0)] }).HoldMl);
+
+        foreach (var plan in new[] { cup, thimble, Box("wood", 0.10, 0.10, 0.10, 0.01, top: true) })
+        {
+            Assert.Equal(Derive(plan).HoldMl, Derivation.HoldMl(plan, Flowing));
+        }
+    }
+
     private static Derived Derive(BuildPlan plan) =>
         Derivation.Derive(plan, t => Materials[t].Properties.ToFrozenSet(StringComparer.Ordinal), t => Materials[t].Density, Flowing);
 

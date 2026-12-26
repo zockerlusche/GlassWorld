@@ -3,6 +3,7 @@
   "property": "container",
   "capacity_items": 6,
   "max_item_kg": 1.0,
+  "amounts": { "fill_share": 0.8, "item_fill_share": 0.6, "sip_l": 0.3, "unknown_item_l": 0.2 },
   "scoop": {
     "needs_property": "waterproof",
     "portions": [

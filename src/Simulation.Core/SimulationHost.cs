@@ -1192,11 +1192,30 @@ public sealed class SimulationHost
         // A3146: what a held container can do - only with its data; without, a hand holds one thing as before.
         if (content.Containers is { } containerData)
         {
-            inhabitants.Containers = new ContainerRules(containerData, objects.Catalog, typeId =>
+            ObjectParams? ParamsOf(string typeId)
             {
                 var source = content.Objects.Contains(typeId) ? typeId : processes?.RootOf(typeId);
-                return source is not null && content.Objects.Contains(source) ? content.Objects.Params(source).WeightKg : null;
-            });
+                return source is not null && content.Objects.Contains(source) ? content.Objects.Params(source) : null;
+            }
+
+            static int? Ml(double? litres) => litres is { } l ? (int)Math.Round(l * 1000, MidpointRounding.AwayFromZero) : null;
+            var rules = new ContainerRules(containerData, objects.Catalog, typeId => ParamsOf(typeId)?.WeightKg)
+            {
+                // A3232: an invented thing's hollow as measured, a changed thing's that of what it was made from, else the catalog's.
+                HoldMlOf = typeId => inventions.HoldMlOf(typeId) ?? (processes?.RootOf(typeId) is { } root ? inventions.HoldMlOf(root) : null) ?? Ml(ParamsOf(typeId)?.HoldL),
+                PortionMlOf = typeId => Ml(ParamsOf(typeId)?.PortionL),
+                VolumeMlOf = typeId => ParamsOf(typeId) is not { } p ? null
+                    : p.VolumeL is { } litres ? Ml(litres)
+                    : p.WeightKg is { } kg && p.DensityPermille is > 0 and var density ? Ml(kg * 1000 / density) : null,
+            };
+            inhabitants.Containers = rules;
+            objects.LeftAfterUse = thing => rules.AmountMl(thing) is { } ml && rules.SipMl is { } sip ? ml - sip : null;
+            if (content.Body?.Stores is { } bodyMeasures)
+            {
+                // The strength is a measure of the body, whether its stores are switched on or not.
+                var strength = new CarryStrength(bodyMeasures, objects, content.Objects) { RootOf = typeId => processes?.RootOf(typeId), ShareOf = rules.ShareOf };
+                inhabitants.CarriesMl = (who, portion) => rules.PortionMlOf(portion) is { } whole ? strength.CarriesMl(who, portion, whole) : null;
+            }
         }
 
         // A1816 (D1203 v3 layer 2): the body's stores - only with the switch on; off, the world and its hashes stay as they were.
@@ -1207,6 +1226,7 @@ public sealed class SimulationHost
             stores = new StoresSystem(storesData, inhabitants, objects, content.Objects, content.Gaits, world.Calendar.Settings.TicksPerHour)
             {
                 RootOf = typeId => processes?.RootOf(typeId),
+                ShareOf = inhabitants.Containers is { } portions ? portions.ShareOf : null,
                 Holds = action => content.Actions.HasTiming(action) && content.Actions.Timing(action).Holds,
             };
             world.Add(stores);
