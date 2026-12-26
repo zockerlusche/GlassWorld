@@ -108,6 +108,28 @@ public sealed class EmotionSymbolTests
     }
 
     [Fact]
+    public void ASignShowsShortlyPausesAndShowsAgainWhileItLasts()
+    {
+        // A3220 (B2472, GWTL #55393 point 4): crying may last for hours, its symbol not - short, a pause from the data, again.
+        var planner = New();
+        var trigger = Data.Triggers.Single(t => t.Sign == "cries");
+        var crying = new SymbolSubject("inh-000007", new Dictionary<string, double>(), []) { Signs = ["cries"] };
+        var shown = Assert.Single(planner.Update(0, [], [crying]));
+        Assert.Equal((trigger.Symbol, SymbolMotion.Rise), (shown.Symbol, shown.Motion));
+        Assert.Empty(planner.Update(Data.Rise.DurationS + 0.1, [], [crying]));
+        Assert.True(trigger.CooldownS >= 3 * Data.Rise.DurationS, "mostly pause");
+        Assert.Single(planner.Update(trigger.CooldownS + 0.1, [], [crying]));
+        Assert.Empty(planner.Update(3 * trigger.CooldownS, [], [Calm("inh-000007")]));
+    }
+
+    [Fact]
+    public void EverySignOfTheVocabularyHasASymbol()
+    {
+        var signs = JsonNode.Parse(File.ReadAllText(Path.Combine(TestPaths.Root, "content", "vocabulary", "signs.json")))!["entries"]!.AsArray().Select(e => (string)e!["id"]!);
+        Assert.Equal(signs.Order(StringComparer.Ordinal), Data.Triggers.Select(t => t.Sign).OfType<string>().Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void TheGriefForAPartnerOrChildLetsATearRiseAfterTheFirstVisitAndNotOnceItHasEased()
     {
         // GWTL #53809/#53817 (TL, B2649): quiet grief is to be seen, softly. The usual way (L11475): the mourner sees the grave,

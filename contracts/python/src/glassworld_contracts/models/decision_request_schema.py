@@ -201,6 +201,12 @@ class PerceivedOutline(BaseModel):
     distance_m: float = Field(
         ..., description='Distance in metres, rounded by the core.', ge=0.0, le=10000.0
     )
+    sign: str | None = Field(
+        None,
+        description='A3220 (GWTL #55393): the sign (vocabulary sign) heard from there, e.g. cries - one hears that it is crying, never who cries or why. Optional; absent = nothing one could name.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
 
 
 class PerceivedAnimal(BaseModel):
@@ -419,7 +425,7 @@ class PerceivedInhabitant(BaseModel):
     distance_m: float = Field(..., ge=0.0)
     visible_conditions: list[common_schema.VocabId] | None = Field(
         None,
-        description='Signs others can SEE (vocabulary sign: limping, lying down, pale; which felt condition shows which sign is core data), never the cause (B2543). Optional until the core sends it.',
+        description='Signs others can SEE (vocabulary sign: e.g. restless, cries, shivers; which phase shows which sign is core data, life/aging.json, A3220), never the cause (B2543). Optional; absent = nothing to see.',
         max_length=8,
     )
     called: CalledAs | None = Field(

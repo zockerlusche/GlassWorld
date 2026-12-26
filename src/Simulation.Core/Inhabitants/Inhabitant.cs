@@ -43,7 +43,14 @@ public sealed record RepeatRun(string Action, string? TargetId, Position Place, 
 /// <param name="TargetId">Target id, or null for an action without a target.</param>
 /// <param name="Place">Where the run without effect ended.</param>
 /// <param name="Until">First tick at which it may be chosen again.</param>
-public sealed record RestingAction(string Action, string? TargetId, Position Place, long Until);
+public sealed record RestingAction(string Action, string? TargetId, Position Place, long Until)
+{
+    /// <summary>
+    /// A3220: the signs its target (an inhabitant) showed when it began to rest and has shown ever since, as far as the one it rests
+    /// for saw, joined by '+' (empty = none); null when not kept.
+    /// </summary>
+    public string? Signs { get; init; }
+}
 
 /// <summary>
 /// A3121 (GWTL #52092): a target on which an action rested after repeats without effect - the inhabitant's own
@@ -52,7 +59,11 @@ public sealed record RestingAction(string Action, string? TargetId, Position Pla
 /// <param name="Action">The action that brought nothing.</param>
 /// <param name="TargetId">Its target.</param>
 /// <param name="Until">Tick at which it is forgotten.</param>
-public sealed record FruitlessTarget(string Action, string TargetId, long Until);
+public sealed record FruitlessTarget(string Action, string TargetId, long Until)
+{
+    /// <summary>A3220: as <see cref="RestingAction.Signs"/>; null when not kept.</summary>
+    public string? Signs { get; init; }
+}
 
 /// <summary>
 /// A3272 (GWTL #56186, D4787): kinds of things the inhabitant itself put together and nothing came of it - its own
@@ -524,6 +535,10 @@ public sealed class Inhabitant
             foreach (var r in Resting)
             {
                 hasher.Write(r.Action).Write(r.TargetId ?? string.Empty).Write(r.Place.X).Write(r.Place.Z).Write(r.Until);
+                if (r.Signs is { } signs)
+                {
+                    hasher.Write("signs").Write(signs); // A3220: only where kept, so other states keep their hashes
+                }
             }
         }
 
@@ -540,6 +555,10 @@ public sealed class Inhabitant
             foreach (var f in Fruitless)
             {
                 hasher.Write(f.Action).Write(f.TargetId).Write(f.Until);
+                if (f.Signs is { } signs)
+                {
+                    hasher.Write("signs").Write(signs); // A3220: only where kept
+                }
             }
         }
 

@@ -1052,6 +1052,7 @@ public sealed class SimulationHost
             inhabitants.PhaseAllows = aging.Allows; // A1390 PR4: the routine keeps to the life phase as well (a baby sleeps and rests)
             inhabitants.LearnsFromWords = aging.LearnsFromWords; // A3220: no knowledge from words in the phases the data say so
             decisions.Decides = aging.Decides; // A1390 PR4: nobody asks the decider for a baby
+            inhabitants.Signs = new SignRules(agingData) is { Any: true } signs ? signs : null; // A3220: what others see of who lacks something
         }
 
         // A1390 (B9 R7, R25): the family frame - romantic actions only between those who may court and are not close kin,

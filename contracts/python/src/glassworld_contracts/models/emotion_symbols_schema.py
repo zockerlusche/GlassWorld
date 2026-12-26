@@ -54,6 +54,7 @@ class Shape(StrEnum):
     storm_cloud = 'storm_cloud'
     plaster = 'plaster'
     sick_face = 'sick_face'
+    zigzag = 'zigzag'
 
 
 class EmotionSymbol(BaseModel):
@@ -82,6 +83,7 @@ class Mode(StrEnum):
     once = 'once'
     rises = 'rises'
     holds = 'holds'
+    repeats = 'repeats'
 
 
 class Over(StrEnum):
@@ -108,6 +110,12 @@ class EmotionTrigger(BaseModel):
     )
     condition: common_schema.VocabId | None = Field(
         ..., description='Condition id (B2543, core from GW1), or null.'
+    )
+    sign: str | None = Field(
+        None,
+        description='A3220: a sign the core shows of an inhabitant (vocabulary sign: restless, cries, shivers); omitted = none. Only with mode repeats.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
     mode: Mode
     threshold: float = Field(
