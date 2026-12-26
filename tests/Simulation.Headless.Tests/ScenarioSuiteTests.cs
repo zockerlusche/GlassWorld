@@ -127,8 +127,9 @@ public sealed class ScenarioSuiteTests : IDisposable
             problems.Add($"replay: {replay.Line}");
         }
 
-        Golden(name, hash);
+        // First: a new end hash must not hide a world that ends differently from its save or its log.
         Assert.True(problems.Count == 0, $"{name}: {string.Join("; ", problems)}");
+        Golden(name, hash);
     }
 
     private static void Same(List<string> problems, IReadOnlyList<(string Part, string Hash)> expected, SimulationHost host, string what)
