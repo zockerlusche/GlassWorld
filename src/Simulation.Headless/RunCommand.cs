@@ -53,7 +53,7 @@ internal sealed class RunCommand
     /// <summary>Sleeps for pacing, rounded up to whole milliseconds (tests record instead).</summary>
     public Action<TimeSpan> Sleep { get; init; } = wait => Thread.Sleep(TimeSpan.FromMilliseconds(Math.Ceiling(wait.TotalMilliseconds)));
 
-    /// <summary>Real time per tick while an AI call is running (null = the game's fastest speed from the data).</summary>
+    /// <summary>Real time per tick while an AI call is running (null = the game's normal speed, or that of --speed).</summary>
     public TimeSpan? BusyTickInterval { get; init; }
 
     /// <summary>Monotonic clock for pacing (tests pass a fake that only moves when they sleep).</summary>
@@ -187,7 +187,6 @@ internal sealed class RunCommand
         }
 
         var calendar = host.World.Calendar;
-        var fastest = calendar.Settings.FastForwardFactors.DefaultIfEmpty(1).Max();
 
         // A1587 (B2804): the speed the run plays reaches the core as the game's logged command, and AI calls take
         // the real time they would take at that speed.
@@ -198,7 +197,7 @@ internal sealed class RunCommand
 
         var pacer = new Pacer(
             TimeSpan.FromMilliseconds(options.TickMs),
-            BusyTickInterval ?? TimeSpan.FromSeconds(calendar.RealSecondsPerTickAtNormalSpeed / Math.Max(1, options.Speed ?? fastest)),
+            BusyTickInterval ?? TimeSpan.FromSeconds(calendar.RealSecondsPerTickAtNormalSpeed / Math.Max(1, options.Speed ?? 1)),
             Clock,
             Sleep);
 

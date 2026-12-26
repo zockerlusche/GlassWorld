@@ -239,6 +239,12 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// </summary>
     public Func<Inhabitant, double, int, IReadOnlyList<(string Action, string ThingId, PlaceMemory Place)>>? RememberedPlacesFor { get; set; }
 
+    /// <summary>
+    /// A3327 (GWTL #57894): the things in sight the asker believes to help against its pressing needs, one per need (InhabitantsSystem.HelpInSight):
+    /// asker, things in sight, needs, below which value, whether an action on a thing may be offered. Null = none. Set by the host.
+    /// </summary>
+    public Func<Inhabitant, IReadOnlyList<WorldObject>, IReadOnlyCollection<string>, double, Func<string, WorldObject, bool>, IReadOnlyList<(string Action, string ThingId)>>? HelpInSight { get; set; }
+
     /// <summary>A3266: where the asker still remembers a thing, or null when going there leads nowhere any more. Set by the host.</summary>
     public Func<Inhabitant, string, Position?>? StillRemembered { get; set; }
 
@@ -900,6 +906,40 @@ public sealed partial class DecisionsSystem : IWorldSystem
 
         return state;
     }
+
+    /// <summary>
+    /// A3316 (GWTL #57740, B2543): how warm it feels to the inhabitant - the felt value its warmth need uses, so clothing, a fire or a
+    /// shelter show in it - and what it wears with what it BELIEVES of that kind, the surest first. Wearing nothing says nothing.
+    /// Only with the data's switch (body_in_request).
+    /// </summary>
+    private void WithBody(World world, Inhabitant inhabitant, InhabitantState state)
+    {
+        if (_settings.BodyInRequest is not { Enabled: true } body)
+        {
+            return;
+        }
+
+        state.FeltTemperatureC = _inhabitants.FeltTenthC(world, inhabitant) is { } felt ? felt / 10.0 : null;
+        if (inhabitant.Worn is not { } id || !_objects.TryGet(id, out var worn))
+        {
+            return;
+        }
+
+        state.Worn =
+        [
+            new WornItem
+            {
+                Slot = body.WornSlot,
+                TypeId = worn.TypeId,
+                Properties = [.. inhabitant.Beliefs.About(worn.TypeId).Where(b => b.Belief.Value)
+                    .OrderByDescending(b => b.Belief.Confidence).ThenBy(b => b.PropertyId, StringComparer.Ordinal).Take(MaxWornProperties).Select(b => b.PropertyId)],
+                Label = _inhabitants.TypeLabelOf(inhabitant, worn.TypeId),
+            },
+        ];
+    }
+
+    /// <summary>A3316: the most properties told of a worn thing (the contract's maxItems of WornItem.properties).</summary>
+    private const int MaxWornProperties = 8;
 
     /// <summary>A2405: an inhabitant's callings and life record (set by the host); null = nothing counted.</summary>
     public Func<string, (IReadOnlyList<string> Callings, IReadOnlyList<Inhabitants.LifeDay> Life)>? LifeOf { get; set; }
@@ -2037,6 +2077,15 @@ public sealed partial class DecisionsSystem : IWorldSystem
             }
         }
 
+        // A3327 (GWTL #57894): one who is thirsty and sees water may choose to drink, whatever the question is about - before, only the
+        // routine could (19 of 19 recorded questions of thirsty ones with known water in sight). First, so the limit never cuts it; the same
+        // checks as for the subject's own options, each thing and action once.
+        if (_settings.NeedOptions is { Enabled: true } pressing
+            && HelpInSight?.Invoke(asker, things, [.. pressing.Needs], pressing.NeedBelow, (action, thing) => MayActOn(asker, action, thing, tick)) is { Count: > 0 } help)
+        {
+            first.AddRange(help.Where(h => !raw.Concat(first).Any(o => o.Action == h.Action && o.TargetId == h.ThingId)).Select(h => (h.Action, (string?)h.ThingId, (string?)null)).ToList());
+        }
+
         // A3231 (GWTL #55389): between nightfall and bedtime the places the routine would go to sleep at, beside their target (an own
         // child, a familiar one, a thing it believes shelters or warms) - the same places as the routine's, never more; the spot is
         // fixed when the answer comes, and the walk does not follow the one it lies down beside.
@@ -2087,6 +2136,13 @@ public sealed partial class DecisionsSystem : IWorldSystem
             : null;
         return [.. kept.Select(o => (o.OptionId, o.Action, o.TargetId))];
     }
+
+    // A3327: what a question about this very thing would check before it offers the action on it.
+    private bool MayActOn(Inhabitant asker, string action, WorldObject thing, long tick) =>
+        _actions.OfferedActions.Contains(action) && _notOffered?.Contains(action) != true
+        && ActionAllowed?.Invoke(asker, action) != false && ThingRefusal?.Invoke(asker, action, thing) is null
+        && RemainsAllow?.Invoke(action, thing) != false && !Rests(asker, action, thing.Id, tick) && Fits(asker, _actions.Timing(action), thing)
+        && OffersOn?.Invoke(action, thing) != false && OffersFor?.Invoke(asker, action, thing) != false;
 
     /// <summary>
     /// A3266 (GWTL #57277): says at each option that goes to a remembered place what the inhabitant remembers: the kind of thing, how far and
@@ -2335,6 +2391,18 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>B5 R30: whether an inhabitant is wet (environment.wet); null = not stated. Set by the host.</summary>
     public Func<Inhabitant, bool>? IsWet { get; set; }
 
+    /// <summary>Water one can stand in (vocabulary water_depth).</summary>
+    public const string ShallowWater = "shallow";
+
+    /// <summary>Water deeper than one wades in (vocabulary water_depth).</summary>
+    public const string DeepWater = "deep";
+
+    /// <summary>
+    /// A3316 (B5 R41): how deep an inhabitant stands in water (<see cref="ShallowWater"/>, <see cref="DeepWater"/>), null when it
+    /// stands in none. Set by the host; asked only with the data's body_in_request.
+    /// </summary>
+    public Func<Inhabitant, string?>? WaterDepthOf { get; set; }
+
     /// <summary>A3223 PR A2: the record of a dead inhabitant (LifeEndSystem), or null; set by the host. Null: nobody dies.</summary>
     public Func<string, SavedDeath?>? DeathOf { get; set; }
 
@@ -2536,6 +2604,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
         var seed = world.Random.Get("decisions/seed").NextInt(0, int.MaxValue);
         var named = NamedBy(options, partners); // A3276: what the options aim at is always described
         var state = WithLife(WithFelt(InhabitantStates.Of(inhabitant, Knowledge, things.Select(o => o.TypeId), others.Select(i => i.Id), _inhabitants.LabelOf, _inhabitants.TypeLabelOf, _inhabitants.NeedLabelOf, _inhabitants.UnsureOf), inhabitant.Id), inhabitant.Id);
+        WithBody(world, inhabitant, state);
         return new DecisionRequest
         {
             ContractVersion = ContractInfo.Version,
@@ -2563,6 +2632,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
 
                 // B5 R30 (GW2 #25455): whether it is wet; the prompt says it in words (v15), without a hint what to do.
                 Wet = IsWet?.Invoke(inhabitant),
+                InWater = _settings.BodyInRequest?.Enabled == true ? WaterDepthOf?.Invoke(inhabitant) : null, // A3316: absent on dry land
             },
             Perception = new Perception
             {
@@ -2580,6 +2650,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                         Called = CalledOf(inhabitant, i),
                         LifeStage = i.LifeStage,
                         VisibleConditions = _settings.SignsInRequest == true && _inhabitants.SignsOf(i) is { Count: > 0 } signs ? [.. signs] : null, // A3220 (B2543): what one sees, never why
+                        Asleep = _settings.AsleepInRequest == true && _inhabitants.IsAsleep(i) ? true : null, // A3327: one sees that, too
                     })],
 
                 // A1691 (B5 R34/R35): what shows only as an outline beyond its sight, and where it last saw the others.

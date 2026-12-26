@@ -355,6 +355,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("lying_still")]
         public bool? LyingStill { get; set; } = default!;
 
+        /// <summary>
+        /// A3327 (GWTL #57894): sleeps, as one sees it. Only sent when true and while the decider settings have asleep_in_request on. Optional.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("asleep")]
+        public bool? Asleep { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]

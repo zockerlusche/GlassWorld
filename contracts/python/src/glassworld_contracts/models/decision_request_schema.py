@@ -521,6 +521,10 @@ class PerceivedInhabitant(BaseModel):
         None,
         description='B9 R16: lies still and does not answer; the core alone knows why. Optional.',
     )
+    asleep: bool | None = Field(
+        None,
+        description='A3327 (GWTL #57894): sleeps, as one sees it. Only sent when true and while the decider settings have asleep_in_request on. Optional.',
+    )
 
 
 class Perception(BaseModel):
