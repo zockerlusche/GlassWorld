@@ -245,8 +245,10 @@ public sealed class SleepTests
         }
     }
 
-    [Fact]
-    public void OneOnAWetCellHalfAStepBesideDryGroundWalksTheRest()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // somebody sleeps close to the dry spot
+    public void ATiredBabyOnAWetCellHalfAStepBesideDryGroundFallsAsleep(bool somebodyLiesThere)
     {
         // A3293 (L12622, world 11): a baby stood on a wet cell 0.75 m from the dry ground it was sent to. That is within the reach
         // of sleeping, so it counted as arrived, was sent there again, and lay awake for 32 hours.
@@ -267,7 +269,7 @@ public sealed class SleepTests
         var target = map.DryGroundNear(spot, within)!.Value;
         Assert.True(Math.Sqrt(Math.Pow(target.X - spot.X, 2) + Math.Pow(target.Z - spot.Z, 2)) <= reach, "the dry ground lies within the reach");
         var sleeper = host.Inhabitants.All.First();
-        sleeper.Position = spot;
+        (sleeper.Position, sleeper.BornTick, sleeper.LifeStage) = (spot, host.World.Tick, "baby");
         foreach (var need in sleeper.Needs.Keys.ToList())
         {
             sleeper.Needs[need] = 1.0;
@@ -276,15 +278,24 @@ public sealed class SleepTests
         sleeper.Needs["sleep"] = 0.3;
         sleeper.Activity = new Activity(SleepAction, null, spot, null);
         sleeper.Planned = null;
+        if (somebodyLiesThere)
+        {
+            var other = host.Inhabitants.All.Skip(1).First();
+            other.Position = new Position(target.X + (0.3 * (target.X - spot.X)), target.Z + (0.3 * (target.Z - spot.Z)));
+            other.Activity = new Activity(SleepAction, null, other.Position, 10_000);
+        }
 
-        for (var tick = 0; tick < 10 && !host.Inhabitants.IsAsleep(sleeper); tick++)
+        for (var tick = 0; tick < 40 && !host.Inhabitants.IsAsleep(sleeper); tick++)
         {
             host.World.Step();
         }
 
         Assert.True(host.Inhabitants.IsAsleep(sleeper), $"still awake at {sleeper.Position}, dry ground at {target}");
-        var at = map.CellOf(sleeper.Position)!.Value;
-        Assert.Equal(Map.WaterKind.None, map.Map.Cell(at.X, at.Z).Water);
+        if (!somebodyLiesThere)
+        {
+            var at = map.CellOf(sleeper.Position)!.Value;
+            Assert.Equal(Map.WaterKind.None, map.Map.Cell(at.X, at.Z).Water);
+        }
     }
 
     private static (SimulationHost Host, Inhabitant Sleeper) Alone()

@@ -84,6 +84,18 @@ public sealed class FailureQuestionTests
     }
 
     [Fact]
+    public void AJammedWayToSleepDoesNotForbidSleeping()
+    {
+        // A3293 (GWTL #57162): without a target there is nothing to turn to - only the way failed.
+        var (host, _, _) = World();
+        host.Decisions.ObserveFailure(new WorldEvent(InhabitantsSystem.ActionCancelled, host.World.Tick, "inh-000001", "sleep", null) { Detail = InhabitantsSystem.Blocked });
+        host.World.Step();
+
+        Assert.Empty(host.Inhabitants.Get("inh-000001").Resting);
+        Assert.DoesNotContain(host.Decisions.Open, q => q.Kind == DecisionsSystem.ActionFailed);
+    }
+
+    [Fact]
     public void AFailureQuestionIsReadBackFromItsSubject()
     {
         var failure = DecisionsSystem.FailureOf("failed:talk_to|-|listener_asleep")!;

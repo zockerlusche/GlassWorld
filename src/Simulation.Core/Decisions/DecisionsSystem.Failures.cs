@@ -76,14 +76,17 @@ public sealed partial class DecisionsSystem
                 continue;
             }
 
-            if (restTicks > 0)
+            // A3293 (GWTL #57162): the rest after a jammed way turns the inhabitant to another target. An action without one has
+            // none to turn to - it was the way that failed, not the sleep: resting it kept a tired baby awake for six hours each time.
+            var restOnly = failures.RestOnlyReasons?.Contains(reason) == true;
+            if (restTicks > 0 && !(restOnly && targetId is null))
             {
                 inhabitant.Resting.RemoveAll(r => r.Action == action && r.TargetId == targetId);
                 inhabitant.Resting.Add(new RestingAction(action, targetId, inhabitant.Position, world.Tick + restTicks));
             }
 
             // TL B2821: some reasons only rest (a jammed way) - a question per jam would be noise.
-            if (failures.RestOnlyReasons?.Contains(reason) == true)
+            if (restOnly)
             {
                 continue;
             }
