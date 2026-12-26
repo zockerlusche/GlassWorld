@@ -17,6 +17,7 @@
     "remembered_places": { "$ref": "#/$defs/RememberedPlaces" },
     "need_options": { "$ref": "#/$defs/NeedOptions" },
     "asleep_in_request": { "description": "A3327 (GWTL #57894): whether a request says of those in sight who sleeps (perception.inhabitants.asleep) - one sees that, and nobody can talk to a sleeper. Default false: requests stay as they were.", "type": "boolean" },
+    "body_in_request": { "$ref": "#/$defs/BodyInRequest" },
     "ask_cooldown_hours": { "description": "Game hours before the same inhabitant asks about the same subject again.", "type": "integer", "minimum": 0, "maximum": 1000 },
     "choice_protection_hours": { "description": "One thing at a time (A1487): while a question of an inhabitant is with the decider, or a choice the decider made for it is queued or under way (walking there or doing it), no further question of that inhabitant goes to the decider - it opens with its question mark and is asked once the inhabitant is free again, if what raised it still holds (the thing or the other still in sight and not understood); otherwise it lapses (question_failed, detail lapsed) and the trigger raises it anew when it sees the thing again. This value is the time limit in game hours: it bounds what has no end of its own - a question that is out with the decider, the walk to a chosen target, a choice queued behind a walk; older than this they no longer hold anything back. An action that runs ends by its duration, and with it the wait of a choice queued behind it, so these need no limit. Exceptions: triggers with interrupts, and a choice that serves none of the needs below their neglect_below (inhabitant model). Omitted or 0 = questions are never held back (as before).", "type": "number", "minimum": 0, "maximum": 1000 },
     "max_requests_per_step": { "description": "At most this many requests go to the decider in one step (tick), whatever raised them: new questions, questions that waited (held back) and questions sent again after an error or after loading a save. What is over waits with its question mark and goes out in the next steps, in the order it would have gone. The places of a step are taken in this order: questions due to be sent again (after an error or a load), then questions that waited, then new ones - so while the AI service keeps failing, retries can fill a step and the others wait longer. Bounds the one step in which many questions fall due together - all held-back questions at the end of choice_protection_hours, every open question after loading a save. Omitted = no limit (as before).", "type": "integer", "minimum": 1, "maximum": 1000 },
@@ -106,6 +107,16 @@
         "enabled": { "type": "boolean" },
         "needs": { "description": "The needs it is offered for, at most one thing each.", "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/VocabId" } },
         "need_below": { "description": "Offered only for a need below this value (0 = urgent, 1 = satisfied). The same as remembered_places.need_below in the shipped data: a remembered place is offered where nothing in sight helps.", "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+      }
+    },
+    "BodyInRequest": {
+      "description": "A3316 (GWTL #57740): whether a request says how warm it feels to the inhabitant (inhabitant.felt_temperature_c: air, clothing, fire, shelter, wind, wetness) what it wears, by its own belief (inhabitant.worn; absent when it wears nothing), and how deep it stands in water (environment.in_water; absent on dry land). Absent or not enabled = requests stay as they were.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "worn_slot"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "worn_slot": { "description": "The slot the one worn thing is told with (the core knows no parts of the body for clothing; the prompt has the words, slot_names).", "$ref": "common.schema.json#/$defs/VocabId" }
       }
     },
     "RememberedPlaces": {

@@ -164,6 +164,19 @@ class NeedOptions(BaseModel):
     )
 
 
+class BodyInRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    enabled: bool
+    worn_slot: str = Field(
+        ...,
+        description='The slot the one worn thing is told with (the core knows no parts of the body for clothing; the prompt has the words, slot_names).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+
+
 class RememberedPlaces(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -315,6 +328,7 @@ class DeciderSettings(BaseModel):
         None,
         description='A3327 (GWTL #57894): whether a request says of those in sight who sleeps (perception.inhabitants.asleep) - one sees that, and nobody can talk to a sleeper. Default false: requests stay as they were.',
     )
+    body_in_request: BodyInRequest | None = None
     ask_cooldown_hours: int = Field(
         ...,
         description='Game hours before the same inhabitant asks about the same subject again.',
