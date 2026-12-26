@@ -506,20 +506,7 @@ public sealed class UtilityBrain
         var nearInSight = new List<int>();
         foreach (var (c, curve, novelty) in _considerations)
         {
-            // K4 (review GW1 #436): only while the inhabitant feels the data's sensation (put on only when too cold).
-            if (c.WhenFelt is { } felt && scratch.Feels?.Invoke(inhabitant, felt) != true)
-            {
-                continue;
-            }
-
-            // A3158 (B9 R28): only while it expects a child soon itself (it was told so) - a possibility, never a script.
-            if (c.WhenExpecting == true && scratch.ExpectsSoon?.Invoke(inhabitant) != true)
-            {
-                continue;
-            }
-
-            // A3231 (GWTL #55389): only between nightfall and bedtime.
-            if (c.WhenBeforeBedtime == true && scratch.BeforeBedtime?.Invoke() != true)
+            if (!Applies(inhabitant, c, scratch))
             {
                 continue;
             }
@@ -830,6 +817,16 @@ public sealed class UtilityBrain
             options.Add(new Candidate(c.Action, id, score * DistanceFactor(inhabitant.Position, seen.Position), Destination: seen.Position));
         }
     }
+
+    /// <summary>
+    /// Whether a line counts now by its conditions. K4 (review GW1 #436): only while the inhabitant feels the data's sensation (put on only
+    /// when too cold). A3158 (B9 R28): only while it expects a child soon itself (it was told so) - a possibility, never a script.
+    /// A3231 (GWTL #55389): only between nightfall and bedtime.
+    /// </summary>
+    private static bool Applies(Inhabitant inhabitant, Consideration c, Scratch scratch) =>
+        (c.WhenFelt is not { } felt || scratch.Feels?.Invoke(inhabitant, felt) == true)
+        && (c.WhenExpecting != true || scratch.ExpectsSoon?.Invoke(inhabitant) == true)
+        && (c.WhenBeforeBedtime != true || scratch.BeforeBedtime?.Invoke() == true);
 
     /// <summary>
     /// A3231 (GWTL #55389): the sleep places the routine would offer now that have a target (an own child, a familiar one, a thing) -
@@ -1194,20 +1191,69 @@ public sealed class UtilityBrain
     /// forgets the place once it stands there, search_arrived_m). The best by belief x nearness x freshness; places it stands at do not lead
     /// (looked there), nor ones it cannot walk to. Null = no such place: the search goes at random nearby.
     /// </summary>
-    private Position? RememberedPlace(Inhabitant inhabitant, Consideration c, Scratch scratch)
+    private Position? RememberedPlace(Inhabitant inhabitant, Consideration c, Scratch scratch) => RememberedThing(inhabitant, c, scratch)?.Place.Position;
+
+    /// <summary>
+    /// A3266 (GWTL #57277): the remembered places the decider may choose to go to - for each need below <paramref name="needBelow"/> the
+    /// one place the routine would look at (<see cref="RememberedThing"/>), while nothing in sight is believed to help and the routine has not given the
+    /// search up. The most pressing need first, each thing once, at most <paramref name="most"/>. Only memory and belief, never the world's truth.
+    /// </summary>
+    public List<(string Action, string ThingId, PlaceMemory Place)> RememberedTargets(Inhabitant inhabitant, IReadOnlyList<WorldObject> perceived, IReadOnlySet<string> givenUp, Scratch scratch, double needBelow, int most)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        ArgumentNullException.ThrowIfNull(perceived);
+        ArgumentNullException.ThrowIfNull(givenUp);
+        ArgumentNullException.ThrowIfNull(scratch);
+        var found = new List<(string Action, string ThingId, PlaceMemory Place)>();
+        foreach (var (c, _, _) in _considerations
+            .Where(line => line.Data is { SearchRemembered: true, SearchAction: not null, TargetProperty: not null, Need: not null } && inhabitant.Needs.GetValueOrDefault(line.Data.Need, 1.0) < needBelow)
+            .OrderBy(line => inhabitant.Needs.GetValueOrDefault(line.Data.Need!, 1.0)))
+        {
+            if (found.Count >= most)
+            {
+                break;
+            }
+
+            if (Applies(inhabitant, c, scratch) && !givenUp.Contains(SearchKey(c))
+                && !perceived.Any(o => BelievedFactor(inhabitant, o.TypeId, c.TargetProperty!) * AvoidFactor(inhabitant, o.TypeId, c.AvoidProperties) > 0)
+                && RememberedThing(inhabitant, c, scratch) is { } thing && !found.Exists(f => f.ThingId == thing.Id))
+            {
+                found.Add((c.SearchAction!, thing.Id, thing.Place));
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>
+    /// A3266: where the inhabitant remembers a thing, if going there still leads anywhere (it remembers it, does not stand there, can walk
+    /// there); else null. The same tests as <see cref="RememberedThing"/>.
+    /// </summary>
+    public Position? StillRemembered(Inhabitant inhabitant, string thingId, Scratch scratch)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        ArgumentNullException.ThrowIfNull(scratch);
+        return inhabitant.Places.TryGetValue(thingId, out var place) && LeadsAnywhere(inhabitant, place, scratch) ? place.Position : null;
+    }
+
+    /// <summary>Whether a remembered place is one to go to: not where it stands (looked there), and it can walk there.</summary>
+    private bool LeadsAnywhere(Inhabitant inhabitant, PlaceMemory place, Scratch scratch) =>
+        Weights.SearchArrivedM is { } arrived && Distance(inhabitant.Position, place.Position) > arrived
+        && (scratch.Walkable is not { } walkable || walkable(inhabitant.Position, place.Position));
+
+    /// <summary>A3261/A3266: the remembered thing behind <see cref="RememberedPlace"/>, with its id.</summary>
+    private (string Id, PlaceMemory Place)? RememberedThing(Inhabitant inhabitant, Consideration c, Scratch scratch)
     {
         if (c.TargetProperty is not { } property || inhabitant.Places.Count == 0 || !SearchesRemembered(inhabitant))
         {
             return null;
         }
 
-        var arrived = Weights.SearchArrivedM!.Value;
-        Position? best = null;
+        (string Id, PlaceMemory Place)? best = null;
         var bestScore = 0.0;
-        foreach (var place in inhabitant.Places.Values)
+        foreach (var (id, place) in inhabitant.Places)
         {
-            if (Distance(inhabitant.Position, place.Position) <= arrived
-                || (scratch.Walkable is { } walkable && !walkable(inhabitant.Position, place.Position)))
+            if (!LeadsAnywhere(inhabitant, place, scratch))
             {
                 continue;
             }
@@ -1215,7 +1261,7 @@ public sealed class UtilityBrain
             var score = BelievedFactor(inhabitant, place.TypeId, property) * AvoidFactor(inhabitant, place.TypeId, c.AvoidProperties) * RememberedWeight(inhabitant, place.Position, place.Tick, scratch);
             if (score > bestScore)
             {
-                best = place.Position;
+                best = (id, place);
                 bestScore = score;
             }
         }

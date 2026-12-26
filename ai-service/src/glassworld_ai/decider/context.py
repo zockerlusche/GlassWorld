@@ -777,6 +777,8 @@ def _option_line(
     settings: dict[str, Any] | None = None,
 ) -> str:
     option_id = _id(option.option_id)
+    if back := _remembered_place(option, called, settings or {}, locale):
+        return f"- {option_id}: {back}"
     own = _table_of(settings or {}, "action_descriptions").get(_id(option.action))
     # v23 (A3121): the prompt's own words for an action where it has them, else the vocabulary's
     action = (
@@ -794,6 +796,41 @@ def _option_line(
     together = f" with {', '.join(partners)}" if partners else ""
     about = _topic(getattr(option, "topic", None), called, locale) if locale else ""
     return f"- {option_id}: {action} -> {what}{together}{about}"
+
+
+def _remembered_place(
+    option: Any,
+    called: Callable[[str], str | None] | None,
+    settings: dict[str, Any],
+    locale: str | None,
+) -> str:
+    """v36 (A3266, GWTL #57277): an option that goes to a remembered place, in one short line - what
+    it saw there, how far, where, how long ago and at most ``max_beliefs`` things it believes of
+    that kind, the surest first. Its memory and belief only; words from the data
+    ([settings.remembered_place]), nothing about whether to go. Empty without the field or words."""
+    place: Any = getattr(option, "remembered", None)
+    words = _table_of(settings, "remembered_place")
+    if place is None or "line" not in words:
+        return ""
+    kind = _id(place.type)
+    label: object = getattr(place.label, locale, None) if place.label and locale else None
+    name = str(label or (called(kind) if called else None) or "").replace('"', "").strip()
+    beliefs = sorted(
+        (k for k in place.known_properties if k.value),
+        key=lambda k: (-k.confidence, _id(k.property)),
+    )[: int(words.get("max_beliefs", "3"))]
+    direction = _id(place.direction)
+    return Template(words["line"]).safe_substitute(
+        thing=_humanize(kind) + (f' ("{name}")' if name else ""),
+        distance=_metres(place.distance_m),
+        direction=_table_of(settings, "direction_words").get(direction, _humanize(direction)),
+        ago=_ago(place.hours_ago, _table_of(settings, "farther")),
+        believed=Template(words.get("believed", "")).safe_substitute(
+            beliefs=", ".join(_humanize(_id(k.property)) for k in beliefs)
+        )
+        if beliefs
+        else "",
+    )
 
 
 def _place(option: Any, settings: dict[str, Any], locale: str) -> str:

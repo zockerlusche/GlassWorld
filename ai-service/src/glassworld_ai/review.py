@@ -69,6 +69,7 @@ from glassworld_ai.texts import TextCatalog
 from glassworld_ai.words import (
     UNSURE,
     ContextError,
+    bands,
     given_names,
     humanize,
     inhabitant_text,
@@ -79,6 +80,7 @@ from glassworld_ai.words import (
     unsure,
     worth_saying,
 )
+from glassworld_ai.words import word as band_word
 from glassworld_contracts import GenerationJob
 
 ROLE = "review"
@@ -254,6 +256,16 @@ def _level(value: float) -> str:
     return "low" if value < 0.3 else "medium" if value < 0.7 else "high"
 
 
+def _need_word(value: float, settings: dict[str, Any]) -> str:
+    """v14 (A3308): the word for a need by [settings.need_words] (data); the versions before,
+    which stay as released, do not carry them and use the levels of the traits."""
+    return (
+        band_word(bands(settings, "need_words"), value)
+        if "need_words" in settings
+        else _level(value)
+    )
+
+
 def callings(job: GenerationJob) -> list[tuple[str, str | None]]:
     """A1651: the inhabitant's callings (field, name or None), in the order the core found them."""
     raw: object = getattr(review_payload(job), "callings", None)
@@ -354,7 +366,9 @@ def _build_values(
         for key, idea in ideas(job).items()
     ]
     things = [f"- {key}" for key in day_things(job, texts, settings)]
-    needs = ", ".join(f"{humanize(plain_id(n.id))} {_level(float(n.value))}" for n in payload.needs)
+    needs = ", ".join(
+        f"{humanize(plain_id(n.id))} {_need_word(float(n.value), settings)}" for n in payload.needs
+    )
     traits = ", ".join(
         f"{humanize(plain_id(t.id))} {_level(float(t.value))}" for t in payload.traits
     )

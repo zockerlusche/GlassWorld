@@ -22,8 +22,12 @@ namespace GlassWorld.Simulation.Decisions;
 /// <param name="Json">GWTL #50680 (D3723 B10 equation b, like A3066 for the night jobs): the request line as it was sent - after
 /// loading it goes out again as it was (same request id, same content), so the loaded world goes on like one never saved.
 /// Not hashed: it follows from the hashed state at its tick. Null for a question never sent and in save games from before.</param>
-public sealed record OpenQuestion(string Id, string InhabitantId, string Kind, string Subject, string RequestId, long AskedTick, IReadOnlyList<(string OptionId, string Action, string? TargetId)> Options, long? RetryAtTick = null, IReadOnlyDictionary<string, IReadOnlyList<string>>? Partners = null, string? Json = null)
+/// <param name="Remembered">A3266: option id → the thing whose remembered place that option goes to; null when no option has one.</param>
+public sealed record OpenQuestion(string Id, string InhabitantId, string Kind, string Subject, string RequestId, long AskedTick, IReadOnlyList<(string OptionId, string Action, string? TargetId)> Options, long? RetryAtTick = null, IReadOnlyDictionary<string, IReadOnlyList<string>>? Partners = null, string? Json = null, IReadOnlyDictionary<string, string>? Remembered = null)
 {
+    /// <summary>A3266: the thing whose remembered place an option goes to; null for all others.</summary>
+    public string? RememberedOf(string optionId) => Remembered?.GetValueOrDefault(optionId);
+
     /// <summary>The things an option uses together with its target (combine, B2687); empty for all others.</summary>
     public IReadOnlyList<string> PartnersOf(string optionId) =>
         Partners is not null && Partners.TryGetValue(optionId, out var partners) ? partners : [];
@@ -228,6 +232,15 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// action, target, spot - empty outside the time between nightfall and bedtime. Null = none. Set by the host.
     /// </summary>
     public Func<Inhabitant, IReadOnlyList<(string Action, string TargetId, Position Spot)>>? SleepPlacesFor { get; set; }
+
+    /// <summary>
+    /// A3266 (GWTL #57277): the remembered places the asker may choose to go to (InhabitantsSystem.RememberedTargets), for needs below the given
+    /// value and at most the given number. Null = none. Set by the host; asked only while the data's remembered_places are on.
+    /// </summary>
+    public Func<Inhabitant, double, int, IReadOnlyList<(string Action, string ThingId, PlaceMemory Place)>>? RememberedPlacesFor { get; set; }
+
+    /// <summary>A3266: where the asker still remembers a thing, or null when going there leads nowhere any more. Set by the host.</summary>
+    public Func<Inhabitant, string, Position?>? StillRemembered { get; set; }
 
     /// <summary>A2839: the remembered places' distances are rounded to this many metres in the request.</summary>
     public double FeltRoundToM { get; set; } = 1;
@@ -975,6 +988,12 @@ public sealed partial class DecisionsSystem : IWorldSystem
                         hasher.Write(partner);
                     }
                 }
+
+                // A3266: only where an option goes to a remembered place, so questions without keep their hashes.
+                if (q.RememberedOf(optionId) is { } thingId)
+                {
+                    hasher.Write("remembered").Write(thingId);
+                }
             }
         }
 
@@ -1530,13 +1549,14 @@ public sealed partial class DecisionsSystem : IWorldSystem
         _passable.Clear();
         LastUndescribed = 0;
         IReadOnlyDictionary<string, IReadOnlyList<string>>? partners = null;
+        IReadOnlyDictionary<string, string>? remembered = null;
         var options = kind == BuildStuck && StuckOptions is { } stuck
             ? Shuffled(stuck(inhabitant.Id, subject), OrderSeed(world.Seed, questionId))
             : kind == BuildSite && SiteOptions is { } sites
             ? Shuffled(sites(inhabitant.Id, subject), OrderSeed(world.Seed, questionId))
             : OfTwo(kind) && ProposalOptions is { } proposal
             ? Shuffled(proposal(kind, inhabitant.Id, subject), OrderSeed(world.Seed, questionId))
-            : BuildOptionsFor(kind, subject, inhabitant, target, world.Tick, others, things, OrderSeed(world.Seed, questionId), out partners);
+            : BuildOptionsFor(kind, subject, inhabitant, target, world.Tick, others, things, OrderSeed(world.Seed, questionId), out partners, out remembered);
         probe?.Leave(PartRequestOptions);
         if (options.Count == 0)
         {
@@ -1559,6 +1579,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
 
         probe?.Enter(PartRequestBuild);
         var request = BuildRequest(world, inhabitant, requestId, options, others, things, partners);
+        DescribeRemembered(world, inhabitant, request, remembered);
         if (kind == BuildStuck)
         {
             request.Building = StuckContext?.Invoke(inhabitant.Id, subject);
@@ -1632,7 +1653,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
         Log.Add(new DecisionLogEntry(DecisionLogKind.Request, requestId, world.Tick, json, LastUndescribed > 0 ? string.Create(CultureInfo.InvariantCulture, $"undescribed_options:{LastUndescribed}") : null));
         _port.Send(requestId, json);
         probe?.Leave(PartRequest);
-        return new OpenQuestion(questionId, inhabitant.Id, kind, subject, requestId, world.Tick, options, Partners: partners, Json: json);
+        return new OpenQuestion(questionId, inhabitant.Id, kind, subject, requestId, world.Tick, options, Partners: partners, Json: json, Remembered: remembered);
     }
 
     /// <summary>Sends a question again after a retryable error, with the current state and a new request id.</summary>
@@ -1765,13 +1786,13 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// and it does not rest after repeats without effect (W1696).
     /// </summary>
     /// <summary>The options of a question of this kind: a free moment leaves out the data's not_offered (A1794).</summary>
-    private List<(string OptionId, string Action, string? TargetId)> BuildOptionsFor(string kind, string subject, Inhabitant asker, WorldObject? target, long tick, List<Inhabitant> others, List<WorldObject> things, int orderSeed, out IReadOnlyDictionary<string, IReadOnlyList<string>>? partners)
+    private List<(string OptionId, string Action, string? TargetId)> BuildOptionsFor(string kind, string subject, Inhabitant asker, WorldObject? target, long tick, List<Inhabitant> others, List<WorldObject> things, int orderSeed, out IReadOnlyDictionary<string, IReadOnlyList<string>>? partners, out IReadOnlyDictionary<string, string>? remembered)
     {
         _notOffered = kind == Leisure ? _settings.Leisure?.NotOffered : null;
         _offeredBesides = kind == ActionFailed && FailureOf(subject) is { } failure && _settings.Failures?.OptionsAfter is { } after && after.TryGetValue(failure.Reason, out var besides) ? besides : [];
         try
         {
-            return BuildOptions(asker, target, tick, others, things, orderSeed, out partners);
+            return BuildOptions(asker, target, tick, others, things, orderSeed, out partners, out remembered);
         }
         finally
         {
@@ -1780,7 +1801,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
         }
     }
 
-    private List<(string OptionId, string Action, string? TargetId)> BuildOptions(Inhabitant asker, WorldObject? target, long tick, List<Inhabitant> others, List<WorldObject> things, int orderSeed, out IReadOnlyDictionary<string, IReadOnlyList<string>>? partners)
+    private List<(string OptionId, string Action, string? TargetId)> BuildOptions(Inhabitant asker, WorldObject? target, long tick, List<Inhabitant> others, List<WorldObject> things, int orderSeed, out IReadOnlyDictionary<string, IReadOnlyList<string>>? partners, out IReadOnlyDictionary<string, string>? remembered)
     {
         List<Inhabitant>? awake = null;
         var raw = new List<(string Action, string? TargetId, string? Partner)>();
@@ -2048,13 +2069,53 @@ public sealed partial class DecisionsSystem : IWorldSystem
         // D1025: the cut keeps the intended option and the data's order of importance; what is sent is shuffled per
         // question (from the world seed and the question id, the same when it is sent again), so the position in the
         // list says nothing - a model tends to take the first option.
-        var cut = raw.Take(MaxOptions).ToList();
+        // A3266 (GWTL #57277): last, with the room that is left - a remembered place never pushes another option out. Only where the plain
+        // action is offered too (looking around for it), like a sleep place; the way there is the inhabitant's memory, not a target.
+        var places = _settings.RememberedPlaces is { Enabled: true } offered
+            ? RememberedPlacesFor?.Invoke(asker, offered.NeedBelow, offered.Max).Where(p => raw.Exists(r => r.TargetId is null && string.Equals(r.Action, p.Action, StringComparison.Ordinal)))
+            : null;
+        var cut = raw.Select(o => (o.Action, o.TargetId, o.Partner, ThingId: (string?)null))
+            .Concat(places?.Select(p => (p.Action, TargetId: (string?)null, Partner: (string?)null, ThingId: (string?)p.ThingId)) ?? [])
+            .Take(MaxOptions).ToList();
         Shuffle(cut, orderSeed);
-        var kept = cut.Select((o, i) => (OptionId: string.Create(CultureInfo.InvariantCulture, $"o{i + 1}"), o.Action, o.TargetId, o.Partner)).ToList();
+        var kept = cut.Select((o, i) => (OptionId: string.Create(CultureInfo.InvariantCulture, $"o{i + 1}"), o.Action, o.TargetId, o.Partner, o.ThingId)).ToList();
+        remembered = kept.Any(o => o.ThingId is not null)
+            ? kept.Where(o => o.ThingId is not null).ToDictionary(o => o.OptionId, o => o.ThingId!, StringComparer.Ordinal)
+            : null;
         partners = kept.Any(o => o.Partner is not null)
             ? kept.Where(o => o.Partner is not null).ToDictionary(o => o.OptionId, o => (IReadOnlyList<string>)[o.Partner!], StringComparer.Ordinal)
             : null;
         return [.. kept.Select(o => (o.OptionId, o.Action, o.TargetId))];
+    }
+
+    /// <summary>
+    /// A3266 (GWTL #57277): says at each option that goes to a remembered place what the inhabitant remembers: the kind of thing, how far and
+    /// where, how long ago it saw it, and what it believes of the kind (which may be wrong or out of date) - never what is there now.
+    /// </summary>
+    private void DescribeRemembered(World world, Inhabitant inhabitant, DecisionRequest request, IReadOnlyDictionary<string, string>? remembered)
+    {
+        if (remembered is null)
+        {
+            return;
+        }
+
+        var ticksPerHour = Math.Max(1, world.Calendar.Settings.TicksPerHour);
+        var round = Perception is { RoundToM: > 0 } data ? data.RoundToM : 1;
+        foreach (var option in request.Options)
+        {
+            if (remembered.TryGetValue(option.OptionId, out var thingId) && inhabitant.Places.TryGetValue(thingId, out var place))
+            {
+                option.Remembered = new RememberedPlace
+                {
+                    Type = place.TypeId,
+                    DistanceM = Math.Round(Distance(inhabitant.Position, place.Position) / round) * round,
+                    Direction = DirectionOf(inhabitant.Position, place.Position),
+                    HoursAgo = (int)Math.Min(1_000_000, (world.Tick - place.Tick) / ticksPerHour),
+                    KnownProperties = [.. inhabitant.Beliefs.About(place.TypeId).Take(32).Select(b => new KnownProperty { Property = b.PropertyId, Value = b.Belief.Value, Confidence = b.Belief.Confidence })],
+                    Label = _inhabitants.TypeLabelOf(inhabitant, place.TypeId),
+                };
+            }
+        }
     }
 
     /// <summary>A3276: options left out of the last built request because nothing in it would describe their target.</summary>
@@ -3039,6 +3100,19 @@ public sealed partial class DecisionsSystem : IWorldSystem
             sleepSpot = bed.Spot;
         }
 
+        // A3266 (GWTL #57277): a remembered place the decider chose is checked again now - it still remembers it, is not there yet, can walk there.
+        Position? rememberedPlace = null;
+        if (question.RememberedOf(response.OptionId) is { } thingId)
+        {
+            rememberedPlace = StillRemembered?.Invoke(inhabitant, thingId);
+            if (rememberedPlace is null)
+            {
+                Log.Add(new DecisionLogEntry(DecisionLogKind.Discarded, message.RequestId, world.Tick, message.Json, ReplayNotes.RememberedPlaceGone));
+                Close(world, question, "question_failed", ReplayNotes.RememberedPlaceGone);
+                return;
+            }
+        }
+
         // A3231: lying down beside someone passes nothing on and is no family rule - nothing more to check for a sleep place.
         if (sleepSpot is null && IsFamilyAction?.Invoke(action) == true)
         {
@@ -3079,7 +3153,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
         }
 
         Log.Add(new DecisionLogEntry(DecisionLogKind.Response, message.RequestId, world.Tick, message.Json, null));
-        var destination = resolved?.Position ?? frontier ?? inhabitant.Position;
+        var destination = resolved?.Position ?? rememberedPlace ?? frontier ?? inhabitant.Position;
         if (IsFamilyAction?.Invoke(action) == true && resolved?.Inhabitant is { } unseen && !PerceivedInhabitants(inhabitant).Contains(unseen)
             && inhabitant.LastSeen.TryGetValue(unseen.Id, out var lastSeen))
         {

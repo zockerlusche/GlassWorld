@@ -91,8 +91,9 @@ public sealed record SavedIdeas(long Counter, IReadOnlyList<Idea> Ideas, IReadOn
 /// <summary>An open question as saved.</summary>
 public sealed record SavedQuestion(string Id, string InhabitantId, string Kind, string Subject, string RequestId, long AskedTick, IReadOnlyList<SavedOption> Options, long? RetryAtTick, string? Json = null);
 
-/// <summary>An offered option as saved; <paramref name="Partners"/> = the things it uses with its target (combine, B2687), null for all others.</summary>
-public sealed record SavedOption(string OptionId, string Action, string? TargetId, IReadOnlyList<string>? Partners = null);
+/// <summary>An offered option as saved; <paramref name="Partners"/> = the things it uses with its target (combine, B2687), null for all others.
+/// <paramref name="Remembered"/> = the thing whose remembered place it goes to (A3266), null for all others.</summary>
+public sealed record SavedOption(string OptionId, string Action, string? TargetId, IReadOnlyList<string>? Partners = null, [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Remembered = null);
 
 /// <summary>
 /// The complete simulation state as plain data (no IO in the core). Simulation.Data stores it
@@ -348,7 +349,7 @@ public static class StateCodec
                 i.LastNear.Count > 0 ? [.. i.LastNear.Select(n => new SavedNear(n.Key, n.Value))] : null,
                 i.TriedInVain.Count > 0 ? [.. i.TriedInVain] : null))],
             counter,
-            [.. questions.Select(q => new SavedQuestion(q.Id, q.InhabitantId, q.Kind, q.Subject, q.RequestId, q.AskedTick, [.. q.Options.Select(o => new SavedOption(o.OptionId, o.Action, o.TargetId, q.PartnersOf(o.OptionId) is { Count: > 0 } p ? p : null))], q.RetryAtTick, q.Json))],
+            [.. questions.Select(q => new SavedQuestion(q.Id, q.InhabitantId, q.Kind, q.Subject, q.RequestId, q.AskedTick, [.. q.Options.Select(o => new SavedOption(o.OptionId, o.Action, o.TargetId, q.PartnersOf(o.OptionId) is { Count: > 0 } p ? p : null, q.RememberedOf(o.OptionId)))], q.RetryAtTick, q.Json))],
             lastAsked,
             [.. host.Decisions.Log.Entries],
             host.Map?.Island.PresetId,
@@ -591,7 +592,8 @@ public static class StateCodec
             state.Questions.Select(q => new OpenQuestion(
                 q.Id, q.InhabitantId, q.Kind, q.Subject, q.RequestId, q.AskedTick, [.. q.Options.Select(o => (o.OptionId, o.Action, o.TargetId))], q.RetryAtTick,
                 q.Options.Any(o => o.Partners is { Count: > 0 }) ? q.Options.Where(o => o.Partners is { Count: > 0 }).ToDictionary(o => o.OptionId, o => o.Partners!, StringComparer.Ordinal) : null,
-                q.Json)),
+                q.Json,
+                q.Options.Any(o => o.Remembered is not null) ? q.Options.Where(o => o.Remembered is not null).ToDictionary(o => o.OptionId, o => o.Remembered!, StringComparer.Ordinal) : null)),
             state.LastAsked,
             state.DecisionLog);
         host.Player.Restore(state.Player);

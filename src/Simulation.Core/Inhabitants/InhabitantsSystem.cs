@@ -3192,6 +3192,53 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         return _brain.SleepPlaceTargets(inhabitant, perceived, InSight(inhabitant), _scoring, _model.Togetherness?.SleepPlaceOptions is { } most ? (int)most : 3);
     }
 
+    /// <summary>
+    /// A3266 (GWTL #57277): the remembered places the decider may choose now (<see cref="UtilityBrain.RememberedTargets"/>) - the same places as the
+    /// routine's, from the inhabitant's own memory and belief.
+    /// </summary>
+    public IReadOnlyList<(string Action, string ThingId, PlaceMemory Place)> RememberedTargets(World world, Inhabitant inhabitant, double needBelow, int most)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        if (inhabitant.Places.Count == 0)
+        {
+            return [];
+        }
+
+        var perceived = new List<WorldObject>();
+        AddInAim(inhabitant, perceived);
+        if (Routes is { } reachable)
+        {
+            perceived.RemoveAll(o => !reachable.Connected(inhabitant.Position, o.Position));
+        }
+
+        if (IsRemains is { } isRemains)
+        {
+            perceived.RemoveAll(o => isRemains(o));
+        }
+
+        _scoring.Feels = Feels;
+        _scoring.ExpectsSoon = ExpectsSoon;
+        ScratchForSleep(world);
+        ScratchForMissed(world.Tick);
+        return _brain.RememberedTargets(inhabitant, perceived, SearchesGivenUp(world, inhabitant), _scoring, needBelow, most);
+    }
+
+    /// <summary>A3266: where the inhabitant still remembers the thing, or null when going there leads nowhere any more (<see cref="UtilityBrain.StillRemembered"/>).</summary>
+    public Position? StillRemembered(World world, Inhabitant inhabitant, string thingId)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ScratchForMissed(world.Tick);
+        return _brain.StillRemembered(inhabitant, thingId, _scoring);
+    }
+
+    /// <summary>The searches given up for now: running longer than the data's hours without an end (search_give_up_hours).</summary>
+    private HashSet<string> SearchesGivenUp(World world, Inhabitant inhabitant)
+    {
+        var giveUpTicks = (long)(_brain.Weights.SearchGiveUpHours * _ticksPerHour);
+        return inhabitant.SearchSince.Where(s => world.Tick - s.Value >= giveUpTicks).Select(s => s.Key).ToHashSet(StringComparer.Ordinal);
+    }
+
     private void ScratchForMissed(long tick)
     {
         _scoring.KinToLookAfter = FamilyOf is null ? null : KinToLookAfter;
@@ -3278,8 +3325,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         // Looking further away gives up after the data's hours, until the need is met or something that
         // seems as good is in sight again (review GW3 #118: no endless search for what is gone).
-        var giveUpTicks = (long)(_brain.Weights.SearchGiveUpHours * _ticksPerHour);
-        var givenUp = inhabitant.SearchSince.Where(s => world.Tick - s.Value >= giveUpTicks).Select(s => s.Key).ToHashSet(StringComparer.Ordinal);
+        var givenUp = SearchesGivenUp(world, inhabitant);
         var searching = new HashSet<string>(StringComparer.Ordinal);
         // The options as the brain makes them, not sorted: the best one that the rules below let through is
         // looked for (UtilityBrain.Compare is the order a sorted list would have), and a rule is asked only
