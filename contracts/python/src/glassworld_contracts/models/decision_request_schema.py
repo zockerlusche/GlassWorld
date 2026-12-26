@@ -113,6 +113,10 @@ class PerceivedObject(BaseModel):
         max_length=64,
         pattern='^[a-z][a-z0-9_-]*$',
     )
+    seeps: bool | None = Field(
+        None,
+        description='A3315 (GW2 #58456): true = this thing, in the container this inhabitant holds, seeps away and is gone when it is put down instead of the container (water). Absent = it lies there afterwards like any thing, or nothing is known (also from an older core). What anyone sees of water, no advice.',
+    )
     own_work: OwnWork | None = Field(
         None,
         description='A3322 (D4921): only for a thing THIS inhabitant built itself or helped to build; absent for every other thing (also from an older core). What it knows of its own doing, never a measure of the core and no advice.',

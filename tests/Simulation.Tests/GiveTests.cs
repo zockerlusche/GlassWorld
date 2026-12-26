@@ -364,6 +364,41 @@ public sealed class GiveTests(ITestOutputHelper output)
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ThatWaterSeepsAwayWhenItIsPutDownIsToldOnlyOfWaterInTheOwnJugAndOnlyWhenItIsSo(bool contentsStay)
+    {
+        // A3315 (GW2 #58456): told exactly when the hand would pour it out - not of a thing beside it in the jug, not of the source.
+        var port = new HoldingPort();
+        var (host, a, _) = Pair(port);
+        host.Inhabitants.Containers = ContainerTests.Rules(host, 3000, contentsStay);
+        var shell = Take(host, a, "shell");
+        var apple = host.Objects.Spawn("apple", a.Position);
+        DoAction(host, a, "pick_up", apple.Id);
+        var spring = host.Objects.Spawn("spring_water", a.Position);
+        DoAction(host, a, "pick_up", spring.Id);
+        Assert.Equal(2, a.Carried.Count);
+        var water = a.Carried[1];
+        a.OwnPlace = a.Position;
+        a.Activity = null;
+
+        var request = Asked(host, port, a);
+        Assert.Equal(contentsStay ? true : null, request.Perception.Objects.Single(o => o.Id == water).Seeps);
+        Assert.Contains(request.Perception.Objects, o => o.Id == shell.Id);
+        Assert.All(request.Perception.Objects.Where(o => o.Id != water), o => Assert.Null(o.Seeps));
+        Assert.Contains(request.Options, o => o.Action == Drop && o.Target == water);
+
+        port.Answer(request, request.Options.Single(o => o.Action == Drop && o.Target == water));
+        for (var i = 0; i < 2000 && a.Carried.Contains(water); i++)
+        {
+            host.World.Step();
+        }
+
+        Assert.Equal([apple.Id], a.Carried);
+        Assert.Equal(!contentsStay, host.Objects.TryGet(water, out _)); // what was told is what happens
+    }
+
     [Fact]
     public void WhatItHasWithItIsToldAsHeldAndPuttingItDownIsOfferedHeldFirstThenTheLastPutIn()
     {

@@ -1261,7 +1261,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// </summary>
     private bool SeepsAway(World world, Inhabitant? inhabitant, string? action, WorldObject thing)
     {
-        if (Containers is not { ContentsStay: true } rules || !rules.Flows(thing.TypeId))
+        if (!SeepsWhenPutDown(thing))
         {
             return false;
         }
@@ -1269,6 +1269,13 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         Report(new WorldEvent(Seeped, world.Tick, inhabitant?.Id ?? string.Empty, action, thing.Id) { TargetType = thing.TypeId });
         _objects.Remove(thing.Id);
         return true;
+    }
+
+    /// <summary>A3315: whether this thing seeps away when it is put down without a container - the request says it, the hand does it.</summary>
+    public bool SeepsWhenPutDown(WorldObject thing)
+    {
+        ArgumentNullException.ThrowIfNull(thing);
+        return Containers is { ContentsStay: true } rules && rules.Flows(thing.TypeId);
     }
 
     // A3315: what lost its container since the last step (it burnt, fell apart, was put on): water seeps away, things lie where it stood.
