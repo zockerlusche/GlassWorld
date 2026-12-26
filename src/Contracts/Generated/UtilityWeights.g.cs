@@ -266,6 +266,13 @@ namespace GlassWorld.Contracts
         public string? SearchAction { get; set; } = default!;
 
         /// <summary>
+        /// A3261 (GWTL #55621): with search_action - look first where it remembers what would help, then at random nearby. With target_property: the place of a thing it believes has the property and nothing it avoids (its own place memory, never the world's truth); with target_inhabitant: where it last saw one of that relation. Near before far and fresh before old (search_remembered_half_m, search_remembered_half_hours); a place it has looked at without finding it does not lead again (search_arrived_m). Only in search_remembered_stages. Absent or false = at random nearby only.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("search_remembered")]
+        public bool? SearchRemembered { get; set; } = default!;
+
+        /// <summary>
         /// Another inhabitant as the target (W1744): the action (vocabulary target inhabitant) is offered on every other inhabitant in sight that the inhabitant has met, that stands in this relation to it and that is not asleep, scored urgency x the distance factor (distance_falloff). The inhabitant acts on its own relationships only. Needs target_property null, no avoid_properties and no novelty_curve. Absent or null = no inhabitant target.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -443,6 +450,34 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("search_give_up_hours")]
         public double SearchGiveUpHours { get; set; } = default!;
+
+        /// <summary>
+        /// A3261 (GWTL #55621): with search_remembered - how far a remembered place may be and still lead the search: at this distance (m) it counts half as much as one right here, at twice the distance a third (factor 1 / (1 + distance / this)); nothing is cut off. Needed by search_remembered (checked at load).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("search_remembered_half_m")]
+        public double? SearchRememberedHalfM { get; set; } = default!;
+
+        /// <summary>
+        /// A3261: with search_remembered - how old a memory may be and still lead the search: a place last seen this many game hours ago counts half as much as one seen just now (factor 1 / (1 + hours / this)). Needed by search_remembered (checked at load).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("search_remembered_half_hours")]
+        public double? SearchRememberedHalfHours { get; set; } = default!;
+
+        /// <summary>
+        /// A3261: within this distance (m) of a remembered place the inhabitant has looked there. A thing it remembers there and does not see is forgotten (its own finding out: it walks to its memory, never to the truth); another inhabitant it last saw there and does not see makes the spot fruitless for the search for the data's repetition.fruitless forget_hours. Needed by search_remembered (checked at load).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("search_arrived_m")]
+        public double? SearchArrivedM { get; set; } = default!;
+
+        /// <summary>
+        /// A3261: the life stages (vocabulary life_stage) that look at remembered places first; the others keep searching at random nearby (children follow the grown-ups, GWTL #55621 point 7). Omitted = every stage.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("search_remembered_stages")]
+        public System.Collections.Generic.ICollection<string>? SearchRememberedStages { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("repetition")]

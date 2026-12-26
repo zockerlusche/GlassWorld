@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, replace
-from typing import ClassVar, Protocol
+from typing import Any, ClassVar, Protocol
 
 import httpx
 
@@ -23,6 +23,7 @@ from glassworld_ai.decider.output import (
     readable_name,
 )
 from glassworld_ai.decider.thoughts import ThoughtMemory, thought_problem, wrong_language
+from glassworld_ai.decider.window import TokenRatio, Window, fit
 from glassworld_ai.grounding import (
     checks_nouns,
     general_words,
@@ -123,6 +124,8 @@ class ModelSettings:
     num_ctx: int
     char_budget: int
     max_retries: int
+    # A3278: the prompt always fits num_ctx minus the answer (None = as before, tests and replay)
+    window: Window | None = None
 
 
 class OllamaDecider:
@@ -148,6 +151,31 @@ class OllamaDecider:
         self._texts = texts
         self._shown = ThoughtMemory()
         self._typical = TypicalDuration()
+        window = settings.window
+        self._ratio = (
+            TokenRatio(window.tokens_per_char, window.learn_from_tokens, window.tokens_per_char_max)
+            if window is not None
+            else None
+        )
+
+    def _fitted(self, request: DecisionRequest, limit: int | None = None) -> tuple[Any, str | None]:
+        """A3278: the rendered prompt, fitted into the window when the data sets one."""
+
+        def render(asked: DecisionRequest) -> Any:
+            return self._template.render(
+                build_values(
+                    asked, self._template, self._vocab, self._settings.char_budget, self._texts
+                )
+            )
+
+        window = self._settings.window
+        if window is None or self._ratio is None:
+            return render(request), None
+        fitted = fit(request, render, window, self._ratio, limit)
+        note = fitted.fits_note
+        if fitted.estimate > (window.prompt_tokens if limit is None else limit):
+            note = (note + "; " if note else "") + f"window_still_over:{fitted.estimate}"
+        return fitted.rendered, note
 
     def forget_shown(self) -> None:
         """A3235 (GWTL #56146): a test set starts every case and run with nothing shown before -
@@ -261,11 +289,7 @@ class OllamaDecider:
 
     async def decide(self, request: DecisionRequest, deadline: float) -> DecisionResponse:
         started = time.monotonic()
-        rendered = self._template.render(
-            build_values(
-                request, self._template, self._vocab, self._settings.char_budget, self._texts
-            )
-        )
+        rendered, window_note = self._fitted(request)
         option_ids = [_plain(o.option_id) for o in request.options]
         schema = output_schema(
             option_ids,
@@ -290,15 +314,14 @@ class OllamaDecider:
                 seed: int = seed,
                 attempt: int = attempt,
                 at: float = call_started,
+                version: str = rendered.version,
             ) -> None:
-                self._record(
-                    request, rendered.version, seed, attempt, at, outcome, raw, detail, tokens
-                )
+                self._record(request, version, seed, attempt, at, outcome, raw, detail, tokens)
 
-            async def call(seed: int = seed) -> ChatResult:
+            async def call(seed: int = seed, sent: list[ChatMessage] = messages) -> ChatResult:
                 began = time.monotonic()
                 answer = await self._client.chat(
-                    messages,
+                    sent,
                     schema=schema,
                     seed=seed,
                     temperature=self._settings.temperature,
@@ -343,6 +366,25 @@ class OllamaDecider:
                 last_problem = str(error)
                 continue
             usage = (result.prompt_tokens, result.output_tokens)
+            if self._ratio is not None:
+                self._ratio.note(result.prompt_tokens, len(rendered.system) + len(rendered.user))
+            if result.done_reason == "length":
+                # A3278: the answer ran into the end of the window - never the same prompt again,
+                # a shorter one (the ratio has just learned this prompt's real length).
+                window = self._settings.window
+                cut = f"num_ctx {self._settings.num_ctx}" + (
+                    f"; {window_note}" if window_note else ""
+                )
+                log("truncated", result.content, cut, usage)
+                last_problem = "the answer was cut off at the end of the model window"
+                if window is not None:
+                    told = min(result.prompt_tokens or window.prompt_tokens, window.prompt_tokens)
+                    rendered, window_note = self._fitted(request, told - window.output_tokens // 2)
+                    messages = [
+                        ChatMessage("system", rendered.system),
+                        ChatMessage("user", rendered.user),
+                    ]
+                continue
             try:
                 choice = parse_choice(result.content, schema, hidden_ids(request))
             except InvalidModelOutputError as error:
@@ -369,6 +411,8 @@ class OllamaDecider:
                 note = (f"{note}; " if note else "") + f"thought left out (language '{foreign}')"
 
             choice = self._b9_fields(request, choice)
+            if window_note:
+                note = (f"{note}; " if note else "") + window_note
             log("ok", result.content, note or None, usage)
             return _response(
                 request,

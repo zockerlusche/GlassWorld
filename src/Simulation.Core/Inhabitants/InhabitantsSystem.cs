@@ -692,6 +692,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// <summary>A1392 PR2: whether a thing is a body or a grave - the routine never takes one as a target; set by the host.</summary>
     public Func<WorldObject, bool>? IsRemains { get; set; }
 
+    /// <summary>
+    /// A3261 (GWTL #56512): whether one knows that another died (LifeEndSystem.KnowsDeath, A3251); set by the host. A search for company
+    /// skips the spot where it last saw a dead one only once it knows of the death - before, it goes there and finds nobody (or the grave).
+    /// </summary>
+    public Func<string, string, bool>? KnowsDeath { get; set; }
+
     /// <summary>Routes on the island map (B2 R10); null on worlds without a map, where walking is straight.</summary>
     public Map.IRouteFinder? Routes { get; init; }
 
@@ -886,6 +892,15 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
     /// <summary>Detail of a cancelled action whose partner thing is gone or out of reach of its target (combine, B2687).</summary>
     public const string PartnerGone = "partner_gone";
+
+    /// <summary>
+    /// A3273: detail of <see cref="ActionCancelled"/> - the thing it went to fetch is not where it knew it (gone, taken, moved):
+    /// the place is forgotten, the try it was for is dropped.
+    /// </summary>
+    public const string NotWhereKnown = "not_where_known";
+
+    /// <summary>A3273: detail of <see cref="ActionCancelled"/> for the try whose partner did not end up in the hand.</summary>
+    public const string NotFetched = "not_fetched";
 
     /// <summary>Event: something came of using things together (combine, B2687); target = the new thing, detail = the rule.</summary>
     public const string Combined = "combined";
@@ -2039,7 +2054,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         {
             if (ResolveTarget(activity.TargetId) is not { } resolved)
             {
-                Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId));
+                Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = activity.Then is null ? null : NotWhereKnown });
+                ForgetFetched(inhabitant, activity);
                 inhabitant.Activity = null;
                 return;
             }
@@ -2052,6 +2068,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             if (target is not null && _objects.HeldBy(target.Id) is { } holder && holder != inhabitant.Id)
             {
                 Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = HeldByOther });
+                ForgetFetched(inhabitant, activity);
                 inhabitant.Activity = null;
                 return;
             }
@@ -2102,7 +2119,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         {
             var timing = _actions.Timing(activity.Action);
             // A2396: a held thing being put away goes along to the activity's place (its own place), not where the thing is.
-            var destination = target is not null && !(target.Id == inhabitant.Held && PutsAway(activity.Action)) ? target.Position : activity.Destination;
+            // A3273: a partner being fetched is looked for where the inhabitant knew it, not where it truly is.
+            var destination = target is not null && activity.Then is null && !(target.Id == inhabitant.Held && PutsAway(activity.Action)) ? target.Position : activity.Destination;
             var from = inhabitant.Position;
             world.Probe?.Enter(PartWalk);
             var there = MoveTowards(world, inhabitant, destination, ReachOf(activity.Action, listener));
@@ -2126,6 +2144,16 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 return;
             }
 
+            if (activity.Then is not null && target is not null && Distance(target.Position, activity.Destination) > ReachOf(activity.Action, null))
+            {
+                // A3273 (GWTL #56202): arrived where it knew the partner, which is not there any more - the place is forgotten and
+                // the try it was for is dropped (the decider decides anew, from what it sees now).
+                Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = NotWhereKnown });
+                ForgetFetched(inhabitant, activity);
+                inhabitant.Activity = null;
+                return;
+            }
+
             if (listener is not null && !seen)
             {
                 // Arrived where it last saw the other, who is not there any more: nothing to say to nobody.
@@ -2134,7 +2162,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 return;
             }
 
-            if (!_actions.Timing(activity.Action).Gives && !PartnersReady(activity, target))
+            if (!_actions.Timing(activity.Action).Gives && !PartnersReady(inhabitant, activity, target))
             {
                 // B2687: the rule checker at the start - the partner thing must still lie within reach.
                 Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = PartnerGone });
@@ -2311,7 +2339,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             return;
         }
 
-        if (!timingNow.Gives && !PartnersReady(activity, target))
+        if (!timingNow.Gives && !PartnersReady(inhabitant, activity, target))
         {
             // B2687: and again at the end - someone may have taken or eaten the partner meanwhile; then
             // nothing is used up and nothing comes of it.
@@ -2370,6 +2398,28 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         var limit = CountRepeat(world, inhabitant, activity, changed: !ActionOutcomes.WithoutEffect(outcome));
         Report(new WorldEvent(ActionFinished, world.Tick, inhabitant.Id, activity.Action, activity.TargetId) { Detail = limit ? RepeatLimit : null, TargetType = target?.TypeId ?? species, Outcome = outcome, RequestId = activity.RequestId });
         inhabitant.Activity = null;
+        if (activity.Then is { } then)
+        {
+            // A3273: the fetched partner in the hand - the try it was fetched for follows, its walk's time limit from now. Not in
+            // the hand (it could not be carried, the hand was full): the try is dropped, without consequences like any cancel.
+            if (activity.TargetId is { } fetched && inhabitant.Held == fetched)
+            {
+                inhabitant.Activity = then.DecidedTick is null ? then : then with { DecidedTick = world.Tick };
+            }
+            else
+            {
+                Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, then.Action, then.TargetId) { Detail = NotFetched });
+            }
+        }
+    }
+
+    /// <summary>A3273: a thing it went to fetch and did not find where it knew it - that place is no longer a place it knows.</summary>
+    private static void ForgetFetched(Inhabitant inhabitant, Activity activity)
+    {
+        if (activity.Then is not null && activity.TargetId is { } id)
+        {
+            inhabitant.Places.Remove(id);
+        }
     }
 
     /// <summary>
@@ -2757,6 +2807,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     {
         _scoring.KinToLookAfter = FamilyOf is null ? null : KinToLookAfter;
         _scoring.InhabitantById ??= id => TryGet(id, out var who) ? who : null;
+        _scoring.KnowsDeath = KnowsDeath; // A3261
         _scoring.Walkable = Routes is { } walk ? walk.Connected : null;
         _scoring.Clock = (tick, _ticksPerHour);
     }
@@ -2832,6 +2883,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
             perceived.RemoveRange(kept, perceived.Count - kept);
         }
+
+        LookedWhereRemembered(world, inhabitant, perceived); // A3261
 
         // Looking further away gives up after the data's hours, until the need is met or something that
         // seems as good is in sight again (review GW3 #118: no endless search for what is gone).
@@ -3009,6 +3062,61 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         }
 
         return new Activity(best.Action, null, destination, null);
+    }
+
+    /// <summary>
+    /// A3261 (GWTL #55621 point 3, #56505): standing where it remembers something (search_arrived_m), the inhabitant sees whether it is
+    /// there - its own finding out, the search walks to its memory, never to the truth. A thing it remembers there and does not see
+    /// (not in its aim) is forgotten, so the next remembered place leads; another inhabitant it last saw there and does not see makes the
+    /// spot fruitless for the search (repetition.fruitless forget_hours). Without search_arrived_m nothing changes.
+    /// </summary>
+    private void LookedWhereRemembered(World world, Inhabitant inhabitant, List<WorldObject> aim)
+    {
+        if (_brain.Weights.SearchArrivedM is not { } arrived)
+        {
+            return;
+        }
+
+        var near = arrived * arrived;
+        List<string>? gone = null;
+        foreach (var (objectId, place) in inhabitant.Places)
+        {
+            if (DistanceSquared(inhabitant.Position, place.Position) <= near && !aim.Exists(o => string.Equals(o.Id, objectId, StringComparison.Ordinal)))
+            {
+                (gone ??= []).Add(objectId);
+            }
+        }
+
+        foreach (var objectId in gone ?? [])
+        {
+            inhabitant.Places.Remove(objectId);
+        }
+
+        if (_brain.LastSeenSearches.Count == 0 || _brain.Weights.Repetition?.Fruitless is not { } fruitless || inhabitant.LastSeen.Count == 0)
+        {
+            return;
+        }
+
+        List<Inhabitant>? inSight = null;
+        foreach (var (otherId, seen) in inhabitant.LastSeen)
+        {
+            if (DistanceSquared(inhabitant.Position, seen.Position) > near)
+            {
+                continue;
+            }
+
+            inSight ??= InSight(inhabitant);
+            if (inSight.Exists(o => string.Equals(o.Id, otherId, StringComparison.Ordinal)))
+            {
+                continue;
+            }
+
+            foreach (var search in _brain.LastSeenSearches)
+            {
+                inhabitant.Fruitless.RemoveAll(f => f.TargetId == otherId && string.Equals(f.Action, search, StringComparison.Ordinal));
+                inhabitant.Fruitless.Add(new FruitlessTarget(search, otherId, world.Tick + Math.Max(1, (long)Math.Round(fruitless.ForgetHours * _ticksPerHour))));
+            }
+        }
     }
 
     /// <summary>
@@ -3466,9 +3574,18 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             if (activity.Partners is { Count: > 0 })
             {
                 // A1379: fuel into a fire, else things used together (B2687).
-                changed |= _actions.Timing(activity.Action).Feeds
-                    ? Feeding?.Invoke(world, inhabitant, target.Id, activity.Partners[0]) ?? false
-                    : Combine(world, inhabitant, activity, target);
+                if (_actions.Timing(activity.Action).Feeds)
+                {
+                    changed |= Feeding?.Invoke(world, inhabitant, target.Id, activity.Partners[0]) ?? false;
+                }
+                else
+                {
+                    // A3272: the kinds before the try (what comes of it may use them up or change them).
+                    var kinds = KindsOfTry(target, activity.Partners);
+                    var made = Combine(world, inhabitant, activity, target);
+                    RememberTry(world, inhabitant, activity.Action, kinds, made);
+                    changed |= made;
+                }
             }
         }
 
@@ -3621,6 +3738,13 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     public IReadOnlyList<string>? AskedBy(string action) =>
         _actions.Rules(action).FirstOrDefault(r => r.RequiresAny is { Count: > 0 })?.RequiresAny?.ToList();
 
+    /// <summary>
+    /// A3279: the properties that keep the action's rules off a thing (excludes_any, in the data's order, e.g. rooted for a
+    /// building step); empty when there are none.
+    /// </summary>
+    public IReadOnlyList<string> ExcludedBy(string action) =>
+        [.. _actions.Rules(action).SelectMany(r => r.ExcludesAny ?? []).Distinct(StringComparer.Ordinal)];
+
     private void Learn(World world, Inhabitant inhabitant, string action, string typeId)
     {
         Experience(world.Tick, inhabitant, action, typeId, _actions.Rules(action).Select(r => r.RequiresProperty).OfType<string>().Distinct(StringComparer.Ordinal));
@@ -3631,6 +3755,12 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             // is then the truth (a spring: neither portable nor building material).
             var has = any.Where(p => _objects.Catalog.HasProperty(typeId, p)).ToList();
             Experience(world.Tick, inhabitant, action, typeId, has.Count > 0 ? has : any);
+        }
+
+        // A3279: what kept the rule off the thing (a tree is rooted) is learned by the try as well.
+        if (ExcludedBy(action).Where(p => _objects.Catalog.HasProperty(typeId, p)).ToList() is { Count: > 0 } excluded)
+        {
+            Experience(world.Tick, inhabitant, action, typeId, excluded);
         }
     }
 

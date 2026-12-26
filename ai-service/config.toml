@@ -37,6 +37,16 @@ decider_prompt_version = 29   # A3215 (F5830 = B, GWTL #54270): kinds of things 
 temperature = 0.7          # technical start value, decided by TL (AMW #18519)
 num_ctx = 5120              # A1824 (TL #28694): +5 fps in the 4K late game; largest prompt seen 4085 tokens (decider, B4b night)
 prompt_char_budget = 6000
+# A3278 (GWTL #56488, L12349): the decider's prompt always fits num_ctx minus its answer and a reserve -
+# 5101 + 19 tokens filled the window and two decisions were lost. Largest decider answer seen 119
+# tokens (L12349). The ratio is a start; the service learns the real one from each answer.
+decider_window_output_tokens = 200
+decider_window_reserve_tokens = 64
+decider_window_tokens_per_char = 0.32       # L12349: 154 decide v29 prompts, tokens/char median 0.296, max 0.314
+decider_window_tokens_per_char_max = 0.35   # GWTL #56501: the learned ratio never above (start + 10 %)
+decider_window_learn_from_tokens = 2000     # GWTL #56501: learned only from prompts this long
+# left out first to last; short_targets = fewer known properties per thing (the true, most certain stay)
+decider_window_trim = ["far_things", "far_animals", "outlines", "old_people", "old_places", "short_targets"]
 max_retries = 2            # engineering handbook: at most two retries
 queue_size = 64
 question_prompt = "question/ask"   # B4a S2; backend follows decider_backend (ollama/mock/replay)

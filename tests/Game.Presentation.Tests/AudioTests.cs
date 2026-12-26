@@ -24,6 +24,22 @@ public sealed class AudioTests
     private static readonly Lazy<SoundLibrary> Library = new(() => SoundLibrary.FromJson(MapJson, RecipesJson));
 
     [Fact]
+    public void ASoundRenderedAheadOnOtherThreadsIsTheSameAsOneRenderedWhenItPlays()
+    {
+        // A3256: the game renders synth-only sounds on a worker before they play; RenderFresh must give the same samples
+        // as Render and may run beside it (it reads only the recipes).
+        var library = SoundLibrary.FromJson(MapJson, RecipesJson);
+        var sounds = new[] { ("action.use", 3), ("action.idle", 0), ("signal.knock_glass", 2), ("ambience.meadow", 0) };
+        var ahead = sounds.AsParallel().AsOrdered().Select(s => library.RenderFresh(s.Item1, s.Item2, 7)).ToList();
+        for (var i = 0; i < sounds.Length; i++)
+        {
+            Assert.Equal(library.Render(sounds[i].Item1, sounds[i].Item2, 7), ahead[i]);
+        }
+
+        Assert.NotEqual(library.RenderFresh("action.use", 3, 7), library.RenderFresh("action.use", 2, 7));
+    }
+
+    [Fact]
     public void EverySoundHasTheSameLoudnessTarget()
     {
         // Marcel W1645: one integrated target for all sounds (data), peak only as the limit.

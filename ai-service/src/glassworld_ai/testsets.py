@@ -35,6 +35,7 @@ from glassworld_ai.config import load_settings
 from glassworld_ai.conversation import Conversationalist, OllamaConversation, again_prompt
 from glassworld_ai.decider.backends import Decider, DecisionError, ModelSettings, OllamaDecider
 from glassworld_ai.decider.output import readable_name
+from glassworld_ai.decider.window import Window
 from glassworld_ai.grounding import load_names, word_kinds
 from glassworld_ai.jobs import JobFailedError
 from glassworld_ai.llm.jobcall import ModelCallSettings
@@ -366,6 +367,7 @@ async def _main(args: argparse.Namespace) -> int:
                 settings.num_ctx,
                 settings.prompt_char_budget,
                 settings.max_retries,
+                Window.from_settings(settings),  # A3278: as in the game
             ),
             log=CallLog(args.out / "calls.jsonl"),
             texts=texts,

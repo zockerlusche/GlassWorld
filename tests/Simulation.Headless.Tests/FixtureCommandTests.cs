@@ -27,7 +27,9 @@ public sealed class FixtureCommandTests : IDisposable
     // another holds in its hand (eat, inspect, pick_up, put_on, wash; 29 options in 6 requests before #895, diagnosis
     // L12318) are no longer offered, so the mock no longer picks them: a new hash and a changed world (CI of #911 after
     // merging main with #895, head e41f3363).
-    private const string Golden = "5aa04eca2c02d81699641ebc6ae8ea587bcb12aa5f421f94e570dc186d16ff69";
+    // A3279: what is rooted is no building part - the hazel bush is rooted, a building step takes no tree or bush: a new hash
+    // and a changed world (CI of #917 on main with A3273, head 6f518180).
+    private const string Golden = "a6597d8706b5792a171df7e54fc5febd6c66625897561dee701e6532f66c0f71";
 
     private static readonly string Content = ContentFolder.Find();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "gw-fixture-" + Guid.NewGuid().ToString("N"));

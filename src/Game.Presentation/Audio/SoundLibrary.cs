@@ -114,13 +114,7 @@ public sealed class SoundLibrary
             return cached;
         }
 
-        var seed = SplitMix64.SeedOf($"{worldSeed}/{soundId}/{variant}");
-        var pcm = RetroSynth.Render(_recipes[soundId], SampleRate, Recipes.Peak, seed);
-        if (Loudness is { } target)
-        {
-            pcm = Normalise(pcm, target, _recipes[soundId].Bus == SynthRecipeBus.Ambience ? target.LoopDbfs : target.OneShotDbfs);
-        }
-
+        var pcm = RenderFresh(soundId, variant, worldSeed);
         _cache[(soundId, variant, worldSeed)] = pcm;
         _cacheOrder.Enqueue((soundId, variant, worldSeed));
         while (_cacheOrder.Count > _cacheLimit)
@@ -129,6 +123,19 @@ public sealed class SoundLibrary
         }
 
         return pcm;
+    }
+
+    /// <summary>
+    /// A3256: rendered PCM of one variant without the cache - the same samples as <see cref="Render"/>; it only reads the
+    /// recipes, so it may run on another thread (sounds rendered ahead, beside the game).
+    /// </summary>
+    public short[] RenderFresh(string soundId, int variant, ulong worldSeed)
+    {
+        var seed = SplitMix64.SeedOf($"{worldSeed}/{soundId}/{variant}");
+        var pcm = RetroSynth.Render(_recipes[soundId], SampleRate, Recipes.Peak, seed);
+        return Loudness is { } target
+            ? Normalise(pcm, target, _recipes[soundId].Bus == SynthRecipeBus.Ambience ? target.LoopDbfs : target.OneShotDbfs)
+            : pcm;
     }
 
     /// <summary>Gated loudness of a rendered sound (dBFS).</summary>
