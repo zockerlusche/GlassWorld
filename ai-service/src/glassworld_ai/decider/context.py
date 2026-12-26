@@ -560,13 +560,22 @@ def _v2_values(
         # v29 (A3215, GWTL #54524): people and things in memories and habits by what this
         # inhabitant knows - never an id read as words ('person 'inh-0002'').
 
-        def about(subject: Any) -> str:
+        def named(subject: Any) -> str:
             return subject_as_known(subject, settings, person, seen_objects)
 
     else:
 
-        def about(subject: Any) -> str:
+        def named(subject: Any) -> str:
             return subject_name(subject, settings)
+
+    # A3277 (GWTL #56559): an animal kind in a memory is told in the prompt's words, never by its
+    # id ('sheep': the inhabitants have no word for animals, D763); without them as before.
+    animal = _table_of(settings, "animals").get("kind")
+
+    def about(subject: Any) -> str:
+        if animal and _id(subject.kind) == "type" and _id(subject.id) in vocab.animal_kinds:
+            return animal
+        return named(subject)
 
     memory_lines += [
         f"- recently: {_humanize(_id(e.kind))}"

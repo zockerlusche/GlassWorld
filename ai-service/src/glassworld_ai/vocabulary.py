@@ -26,6 +26,9 @@ class Vocabulary:
     # R26 (B9-1b, GW1 #439), the second guard: the actions the core can carry out (with timing in
     # content/effects); None = not known (loaded without the effects), every action counts
     timed_actions: frozenset[str] | None = None
+    # A3277 (GWTL #56559): the animal kinds (content/nature/animals.json) - a memory can name one,
+    # and the inhabitants have no word for them (D763)
+    animal_kinds: frozenset[str] = frozenset()
 
     def ids(self, kind: str) -> list[str]:
         return sorted(self.entries.get(kind, {}))
@@ -84,7 +87,16 @@ class Vocabulary:
             no_invention=no_invention,
             silent_when_false=frozenset(silent),
             timed_actions=_timed_actions(directory.parent / "effects"),
+            animal_kinds=_animal_kinds(directory.parent / "nature" / "animals.json"),
         )
+
+
+def _animal_kinds(path: Path) -> frozenset[str]:
+    """The species ids of content/nature/animals.json; none without that file."""
+    if not path.is_file():
+        return frozenset()
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    return frozenset(str(s["id"]) for s in data["species"])
 
 
 def _timed_actions(directory: Path) -> frozenset[str] | None:
