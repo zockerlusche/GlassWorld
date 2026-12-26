@@ -123,6 +123,10 @@
       "schema": "safety-rules"
     },
     {
+      "pattern": "safety/repeat_topics.json",
+      "schema": "repeat-topics"
+    },
+    {
       "pattern": "player/favor.json",
       "schema": "favor-settings"
     },

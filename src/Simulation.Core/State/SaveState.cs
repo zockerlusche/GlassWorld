@@ -70,7 +70,8 @@ public sealed record SavedInhabitant(
     string? Origin = null,
     IReadOnlyList<string>? Carried = null,
     IReadOnlyList<SavedNickname>? Nicknames = null,
-    IReadOnlyList<SavedNear>? LastNear = null);
+    IReadOnlyList<SavedNear>? LastNear = null,
+    IReadOnlyList<TriedInVain>? TriedInVain = null);
 
 /// <summary>A3218 (GWTL #54626): when an inhabitant was last near a child it looks after, as saved.</summary>
 public sealed record SavedNear(string Other, long Tick);
@@ -341,7 +342,8 @@ public static class StateCodec
                 i.Origin,
                 i.Carried.Count > 0 ? [.. i.Carried] : null,
                 i.Nicknames.Count > 0 ? [.. i.Nicknames.Select(n => new SavedNickname(n.Key, n.Value.Feature, n.Value.Heard, n.Value.Tick))] : null,
-                i.LastNear.Count > 0 ? [.. i.LastNear.Select(n => new SavedNear(n.Key, n.Value))] : null))],
+                i.LastNear.Count > 0 ? [.. i.LastNear.Select(n => new SavedNear(n.Key, n.Value))] : null,
+                i.TriedInVain.Count > 0 ? [.. i.TriedInVain] : null))],
             counter,
             [.. questions.Select(q => new SavedQuestion(q.Id, q.InhabitantId, q.Kind, q.Subject, q.RequestId, q.AskedTick, [.. q.Options.Select(o => new SavedOption(o.OptionId, o.Action, o.TargetId, q.PartnersOf(o.OptionId) is { Count: > 0 } p ? p : null))], q.RetryAtTick, q.Json))],
             lastAsked,
@@ -530,6 +532,7 @@ public static class StateCodec
 
             inhabitant.Resting.AddRange(saved.Resting ?? []);
             inhabitant.Fruitless.AddRange(saved.Fruitless ?? []);
+            inhabitant.TriedInVain.AddRange(saved.TriedInVain ?? []);
             inhabitant.Origin = saved.Origin;
 
             foreach (var place in saved.Places ?? [])

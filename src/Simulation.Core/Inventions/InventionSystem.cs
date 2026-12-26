@@ -590,6 +590,7 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         var radius = _inhabitants.Sight.Metres(_perceptionRadiusM);
         var radiusSquared = radius * radius;
         var asked = _inhabitants.AskedBy(Build.Settings.StepAction);
+        var excluded = _inhabitants.ExcludedBy(Build.Settings.StepAction);
         return [.. _objects.All
             .Where(MayBeMaterial)
             .Select(o => (o, d: Square(o.Position.X - inhabitant.Position.X) + Square(o.Position.Z - inhabitant.Position.Z)))
@@ -598,7 +599,7 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
             .ThenBy(x => x.o.Id, StringComparer.Ordinal)
             .Select(x => x.o.TypeId)
             .Distinct(StringComparer.Ordinal)
-            .Where(type => !BelievedNeverBuilt(inhabitant, type, asked))
+            .Where(type => !BelievedNeverBuilt(inhabitant, type, asked, excluded))
             .Take(_rules.Settings.MaxMaterials)
             .Select(type => new ObservedThing
             {
@@ -616,9 +617,11 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
     /// A3265 (GWTL #55629/#55659): a material the inhabitant believes lacks every property a building step asks one of (not
     /// portable and no building material - learned by trying a spring) is not one it thinks of for an invention. What it
     /// does not know never leaves a material out (B2578: a felled trunk believed not portable stays). Its own belief.
+    /// A3279: so is one it believes has a property that keeps the step off it (<paramref name="excluded"/>: a tree is rooted).
     /// </summary>
-    internal static bool BelievedNeverBuilt(Inhabitant inhabitant, string type, IReadOnlyList<string>? asked) =>
-        asked is { Count: > 0 } && asked.All(p => inhabitant.Beliefs.TryGet(type, p, out var belief) && !belief.Value);
+    internal static bool BelievedNeverBuilt(Inhabitant inhabitant, string type, IReadOnlyList<string>? asked, IReadOnlyList<string>? excluded = null) =>
+        (asked is { Count: > 0 } && asked.All(p => inhabitant.Beliefs.TryGet(type, p, out var belief) && !belief.Value))
+        || (excluded is { Count: > 0 } && excluded.Any(p => inhabitant.Beliefs.TryGet(type, p, out var belief) && belief.Value));
 
     private OpenWant Submit(World world, Inhabitant inhabitant, string want, List<ObservedThing> materials, Idea? idea = null)
     {

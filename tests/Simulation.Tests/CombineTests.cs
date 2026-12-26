@@ -197,7 +197,7 @@ public sealed class CombineTests
         var pyrite = host.Objects.Spawn("pyrite", new Position(2, 0));
         host.Objects.Spawn("flint", new Position(3.5, 0));
         host.Objects.Spawn("dry_grass", new Position(2.5, 0));
-        host.Objects.Spawn("flint", new Position(30, 0));
+        var farFlint = host.Objects.Spawn("flint", new Position(30, 0));
 
         // known_only (R39, GW2 D979): the inhabitant believes something about these kinds of things.
         var beliefs = host.Inhabitants.Get(Actor).Beliefs;
@@ -215,14 +215,15 @@ public sealed class CombineTests
             Assert.NotEqual(option.Target, Assert.Single(option.Partners));
         }
 
-        // Per question and target: only partners within reach (the nearest are chosen; their order in the request is
-        // shuffled, D1025); the far flint never.
+        // Per question and target: partners within reach (their order in the request is shuffled, D1025) - and beyond it
+        // only what it would fetch first (A3273): a kind with no piece within reach of the target, here the far flint for the
+        // near one (flint with flint). Never for pyrite or grass, which have the near flint.
         var positions = host.Objects.All.ToDictionary(o => o.Id, o => o.Position, StringComparer.Ordinal);
-        foreach (var group in offers.GroupBy(o => (o.Request.RequestId, o.Option.Target)))
+        foreach (var (_, option) in offers)
         {
-            var target = positions[group.Key.Target!];
-            var distances = group.Select(o => Distance(target, positions[o.Option.Partners.Single()])).ToList();
-            Assert.All(distances, d => Assert.True(d <= 2.0));
+            var partner = option.Partners.Single();
+            var d = Distance(positions[option.Target!], positions[partner]);
+            Assert.True(d <= 2.0 || (partner == farFlint.Id && TypeOf(option.Target!) == "flint"), $"{TypeOf(option.Target!)} with {TypeOf(partner)} at {d:0.0} m");
         }
 
         // Offered by reach, not by truth (R39): a pair that fits no rule is offered as well.

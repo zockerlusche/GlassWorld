@@ -57,11 +57,11 @@ def test_v18_is_v17_with_the_name_lines_the_switches_and_the_note() -> None:
     assert all(grounding[k] is True for k in switches)
 
 
-def test_v18_is_active() -> None:
+def test_v18_was_active_until_v19() -> None:
     """GWTL #56127: switched on after L12249 met every target fixed before it (v2, v17 and v18
     alternating in one quiet window: right 73 = 73, without a sentence 20 -> 4, lost to the
-    deadline 0, told 0)."""
-    assert load_settings(REPO / "ai-service/config.toml").conversation_prompt_version == 18
+    deadline 0, told 0); v19 has its text (A3275, GWTL #57118)."""
+    assert load_settings(REPO / "ai-service/config.toml").conversation_prompt_version == 19
 
 
 def test_the_prompt_says_its_own_name_and_nothing_without_one() -> None:

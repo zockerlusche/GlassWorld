@@ -1828,16 +1828,16 @@ public sealed partial class DecisionsSystem : IWorldSystem
                             break;
                         }
 
-                        // B2687: an action that uses a second thing (combine) once per thing within reach of the
-                        // subject, nearest first - never by whether a rule fits (R39): what comes of it is the
-                        // world's truth, whether one tries is the inhabitant's. Nothing near, no option.
+                        // B2687: an action that uses a second thing (combine) with things within reach of the subject -
+                        // never by whether a rule fits (R39): what comes of it is the world's truth, whether one tries is
+                        // the inhabitant's. Nothing near, no option. A3272: one partner per kind, the untried first (PairsOffered).
                         // R39 (GW2 D979): with known_only only things the asker already believes something about.
                         if (withOthers.KnownOnly && !asker.Beliefs.About(target.TypeId).Any())
                         {
                             break;
                         }
 
-                        foreach (var partner in PartnersNear(target, Untouchable(things), withOthers, withOthers.KnownOnly ? asker : null))
+                        foreach (var (_, partner) in PairsOffered(action, asker, target, Untouchable(things), withOthers, orderSeed, tick))
                         {
                             (isIntended ? first : raw).Add((action, target.Id, partner));
                         }
@@ -1937,27 +1937,11 @@ public sealed partial class DecisionsSystem : IWorldSystem
                     break;
                 case VocabularyEntryTarget.Object when target is null && _actions.Timing(action) is { PartnerOptions: > 0, KnownOnly: true, Feeds: false } free:
                     // R39, GW2 D979, TL TH142: without a subject (a free moment) pairs of things the asker already
-                    // believes something about, nearest to it first, each with its partners nearest to it - so
-                    // putting known things together comes up when there is time, not only at an unknown thing.
-                    // A pair counts once: B with A is not offered again after A with B (review GW1 #365).
-                    var offered = new HashSet<(string, string)>();
-                    foreach (var subject in things.Where(o => asker.Beliefs.About(o.TypeId).Any()))
+                    // believes something about - so putting known things together comes up when there is time, not only
+                    // at an unknown thing. A3272: kinds, not the nearest pieces, and each pair of kinds once (PairsOffered).
+                    foreach (var (subject, partner) in PairsOffered(action, asker, null, Untouchable(things), free, orderSeed, tick))
                     {
-                        if (offered.Count >= free.PartnerOptions || Rests(asker, action, subject.Id, tick))
-                        {
-                            continue;
-                        }
-
-                        foreach (var partner in PartnersNear(subject, Untouchable(things), free, asker))
-                        {
-                            if (offered.Count >= free.PartnerOptions || offered.Contains((partner, subject.Id)))
-                            {
-                                continue;
-                            }
-
-                            offered.Add((subject.Id, partner));
-                            (isIntended ? first : raw).Add((action, subject.Id, partner));
-                        }
+                        (isIntended ? first : raw).Add((action, subject, partner));
                     }
 
                     break;
@@ -2189,10 +2173,6 @@ public sealed partial class DecisionsSystem : IWorldSystem
         }
     }
 
-    /// <summary>
-    /// Things in sight within the action's partner reach of the subject, nearest to it first (ties by id),
-    /// at most the data's number (B2687). The same in every run: the order depends on positions and ids only.
-    /// </summary>
     /// <summary>Whether a thing is burning and takes fuel (A1379; set by the host from the fires), or null = never.</summary>
     public Func<WorldObject, bool>? TakesFuel { get; set; }
 
@@ -2267,13 +2247,162 @@ public sealed partial class DecisionsSystem : IWorldSystem
         return list.Count > 0 ? list : null;
     }
 
-    private static IEnumerable<string> PartnersNear(WorldObject target, List<WorldObject> things, Behaviour.ActionTimingInfo timing, Inhabitant? knower = null) =>
-        things.Where(o => o.Id != target.Id && (knower is null || knower.Beliefs.About(o.TypeId).Any()))
-            .Select(o => (o.Id, Distance: Distance(target.Position, o.Position)))
-            .Where(o => o.Distance <= timing.PartnerReachM)
-            .OrderBy(o => o.Distance).ThenBy(o => o.Id, StringComparer.Ordinal)
-            .Take(timing.PartnerOptions)
-            .Select(o => o.Id);
+    /// <summary>A3272: the pairs an action with a partner would offer this asker now (what it sees, the question's seed); for tests.</summary>
+    internal List<(string Subject, string Partner)> PairsFor(string action, Inhabitant asker, WorldObject? subject, int orderSeed, long tick) =>
+        PairsOffered(action, asker, subject, Untouchable(Perceived(asker)), _actions.Timing(action), orderSeed, tick);
+
+    /// <summary>
+    /// A3272 (GWTL #56186, D4787): the pairs of things an action with a partner (combine) offers, at most the data's number.
+    /// <list type="bullet">
+    /// <item>Per KIND at most one partner: the piece of that kind nearest to the subject within the partner reach. Its own kind
+    /// stays allowed (stone on stone) with another piece of it, and counts as one kind. What the asker holds or carries in its
+    /// container is at hand: it comes along to the subject, so it is a partner wherever the subject lies (B2578: it can bring
+    /// the flint to the wood).</item>
+    /// <item>Without a subject (a free moment) the subjects are kinds too - the piece of each known kind nearest to the asker -
+    /// and each pair of kinds counts once, whichever is the subject.</item>
+    /// <item>The kinds the asker itself put together in vain (<see cref="TriedInVain"/>) come behind the untried ones -
+    /// seldom, never taken away: heat, wetness or a tool may change what comes of them.</item>
+    /// <item>Within each of the two groups the order is mixed from the question's seed, not by distance, and the data's number
+    /// is taken from the front. Never by whether a rule fits (R39), never by what a thing is good for; fruit is a kind like any.</item>
+    /// </list>
+    /// The same in every run: the choice depends on positions, ids, the asker's memory and the seed only.
+    /// </summary>
+    private List<(string Subject, string Partner)> PairsOffered(string action, Inhabitant asker, WorldObject? subject, List<WorldObject> things, Behaviour.ActionTimingInfo timing, int orderSeed, long tick)
+    {
+        var known = new Dictionary<string, bool>(StringComparer.Ordinal);
+        bool Knows(string typeId)
+        {
+            if (!timing.KnownOnly)
+            {
+                return true;
+            }
+
+            if (!known.TryGetValue(typeId, out var knows))
+            {
+                known[typeId] = knows = asker.Beliefs.About(typeId).Any();
+            }
+
+            return knows;
+        }
+
+        var atHand = new HashSet<string>(asker.Carried, StringComparer.Ordinal);
+        if (asker.Held is { } held)
+        {
+            atHand.Add(held);
+        }
+
+        var subjects = new List<WorldObject>();
+        if (subject is not null)
+        {
+            subjects.Add(subject);
+        }
+        else
+        {
+            // Things come nearest to the asker first: the first piece of a kind that does not rest is its subject - a piece that
+            // rests after repeats without effect never shuts out its kind (GWTL #56409).
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var thing in things)
+            {
+                if (Knows(thing.TypeId) && !Rests(asker, action, thing.Id, tick) && seen.Add(thing.TypeId))
+                {
+                    subjects.Add(thing);
+                }
+            }
+
+            subjects.Sort((a, b) => string.CompareOrdinal(a.TypeId, b.TypeId));
+        }
+
+        var untried = new List<(string Subject, string Partner)>();
+        var tried = new List<(string Subject, string Partner)>();
+        var pairs = new HashSet<string>(StringComparer.Ordinal);
+        var nearest = new SortedDictionary<string, (WorldObject Thing, double Distance)>(StringComparer.Ordinal);
+        foreach (var from in subjects)
+        {
+            nearest.Clear();
+            foreach (var thing in things)
+            {
+                if (thing.Id == from.Id || !Knows(thing.TypeId))
+                {
+                    continue;
+                }
+
+                var distance = atHand.Contains(thing.Id) ? 0.0 : Distance(from.Position, thing.Position);
+                if (distance > timing.PartnerReachM)
+                {
+                    continue;
+                }
+
+                if (!nearest.TryGetValue(thing.TypeId, out var best) || distance < best.Distance
+                    || (distance == best.Distance && string.CompareOrdinal(thing.Id, best.Thing.Id) < 0))
+                {
+                    nearest[thing.TypeId] = (thing, distance);
+                }
+            }
+
+            foreach (var (kind, (partner, _)) in nearest)
+            {
+                var kinds = TriedInVain.KindsOf([from.TypeId, kind]);
+                if (pairs.Add(kinds))
+                {
+                    (TriedInVain.Remembers(asker, action, kinds, tick) ? tried : untried).Add((from.Id, partner.Id));
+                }
+            }
+        }
+
+        // A3273 (GWTL #56198/#56202): with a free hand, a kind of which no piece lies within reach of the subject comes with its
+        // nearest piece the asker sees or remembers - chosen, it fetches that first (FetchWith). Not a piece it believes cannot be
+        // carried (false for every property the fetching action's rules require): its own belief; what it does not know it may
+        // try, and learns. Near and far are mixed from the seed below, never far behind near; each pair of kinds once, near first.
+        if (timing.FetchWith is { } fetch && asker.Held is null && _inhabitants.PhaseAllows?.Invoke(asker, fetch) != false)
+        {
+            var carriedBy = _actions.RequiredProperties(fetch);
+            foreach (var from in subjects)
+            {
+                nearest.Clear();
+                foreach (var thing in things)
+                {
+                    if (thing.Id == from.Id || atHand.Contains(thing.Id) || !Knows(thing.TypeId) || BelievesNone(asker, thing.TypeId, carriedBy))
+                    {
+                        continue;
+                    }
+
+                    var distance = Distance(from.Position, thing.Position);
+                    if (distance <= timing.PartnerReachM || !_inhabitants.MayTake(asker, thing))
+                    {
+                        continue;
+                    }
+
+                    if (!nearest.TryGetValue(thing.TypeId, out var best) || distance < best.Distance
+                        || (distance == best.Distance && string.CompareOrdinal(thing.Id, best.Thing.Id) < 0))
+                    {
+                        nearest[thing.TypeId] = (thing, distance);
+                    }
+                }
+
+                foreach (var (kind, (partner, _)) in nearest)
+                {
+                    var kinds = TriedInVain.KindsOf([from.TypeId, kind]);
+                    if (pairs.Add(kinds))
+                    {
+                        (TriedInVain.Remembers(asker, action, kinds, tick) ? tried : untried).Add((from.Id, partner.Id));
+                    }
+                }
+            }
+        }
+
+        var seed = unchecked((orderSeed * 31) + 3272);
+        Shuffle(untried, seed);
+        Shuffle(tried, seed);
+        untried.AddRange(tried);
+        return untried.Count > timing.PartnerOptions ? untried.GetRange(0, timing.PartnerOptions) : untried;
+    }
+
+    /// <summary>
+    /// A3273: whether the inhabitant believes a type lacks every one of these properties (its own beliefs; one it knows nothing
+    /// about, or no property asked, never counts). Like <see cref="GlassWorld.Simulation.Inventions.InventionSystem.BelievedNeverBuilt"/>.
+    /// </summary>
+    private static bool BelievesNone(Inhabitant inhabitant, string type, IReadOnlyList<string> properties) =>
+        properties.Count > 0 && properties.All(p => inhabitant.Beliefs.TryGet(type, p, out var belief) && !belief.Value);
 
     /// <summary>W1696: an action that rests after repeats without effect (for this target, or here) is not offered.</summary>
     private bool Rests(Inhabitant asker, string action, string? targetId, long tick) =>
@@ -2865,6 +2994,15 @@ public sealed partial class DecisionsSystem : IWorldSystem
         var decided = sleepSpot is { } bedSpot
             ? new Activity(action, null, bedSpot, null, DecidedTick: world.Tick, RequestId: message.RequestId) // A3231: the spot, not the one beside it
             : new Activity(action, targetId, destination, null, DecidedTick: world.Tick, Partners: with.Count > 0 ? with : null, RequestId: message.RequestId);
+        if (with is [var far] && _actions.Timing(action) is { FetchWith: { } fetch } partnered && resolved?.Thing is { } subject
+            && inhabitant.Held != far && !inhabitant.Carried.Contains(far) && _objects.TryGet(far, out var partner)
+            && Distance(subject.Position, partner.Position) > partnered.PartnerReachM)
+        {
+            // A3273 (GWTL #56198): a partner beyond reach is fetched first - to where the inhabitant knows it now - and the try
+            // follows once it is in the hand. Nothing new: the holding action and the try, each with the core's checks.
+            decided = new Activity(fetch, far, partner.Position, null, DecidedTick: world.Tick, RequestId: message.RequestId, Then: decided);
+        }
+
         if (inhabitant.Activity?.RemainingTicks is not null)
         {
             // An action is in progress (e.g. sleeping): the answer waits, it never breaks it off.

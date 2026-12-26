@@ -53,7 +53,7 @@
     { "action": "found_settlement", "destination": "here", "duration_minutes": 10, "reach_m": 0 },
     { "action": "join_settlement", "destination": "here", "duration_minutes": 5, "reach_m": 4 },
     { "action": "talk_to", "destination": "here", "duration_minutes": 10, "reach_m": 2 },
-    { "action": "combine", "destination": "here", "duration_minutes": 10, "reach_m": 1.5, "partners": { "reach_m": 2.0, "max_options": 4, "known_only": true } },
+    { "action": "combine", "destination": "here", "duration_minutes": 10, "reach_m": 1.5, "partners": { "reach_m": 2.0, "max_options": 4, "known_only": true, "fetch_with": "pick_up" } },
     { "action": "add_fuel", "destination": "here", "duration_minutes": 2, "reach_m": 1.5, "partners": { "reach_m": 2.0, "max_options": 4, "feeds": true } },
     { "action": "put_on", "destination": "here", "duration_minutes": 2, "reach_m": 1.5, "wears": true },
     { "action": "take_off", "destination": "here", "duration_minutes": 1, "reach_m": 0, "unwears": true }
@@ -126,7 +126,7 @@
     ] },
     { "action": "write", "requires_property": null, "consumes_target": false, "effects": [] },
     { "action": "read", "requires_property": null, "consumes_target": false, "effects": [] },
-    { "action": "build_step", "requires_property": null, "requires_any": ["portable", "building_material"], "consumes_target": true, "effects": [
+    { "action": "build_step", "requires_property": null, "requires_any": ["portable", "building_material"], "excludes_any": ["rooted"], "consumes_target": true, "effects": [
       { "kind": "need", "id": "purpose", "delta": 0.05 },
       { "kind": "need", "id": "cleanliness", "delta": -0.03 }
     ] },

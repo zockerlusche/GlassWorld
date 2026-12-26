@@ -47,11 +47,47 @@ public sealed partial class InhabitantsSystem
     /// </summary>
     public Func<World, Inhabitant, string, string, bool>? Feeding { get; set; }
 
+    /// <summary>A3272: the key of the kinds of a try - its target and the partners that are still there.</summary>
+    private string KindsOfTry(WorldObject target, IReadOnlyList<string> partners)
+    {
+        var kinds = new List<string>(partners.Count + 1) { target.TypeId };
+        foreach (var id in partners)
+        {
+            if (_objects.TryGet(id, out var partner))
+            {
+                kinds.Add(partner.TypeId);
+            }
+        }
+
+        return TriedInVain.KindsOf(kinds);
+    }
+
+    /// <summary>
+    /// A3272 (GWTL #56186, D4787): a try that was carried out to its end keeps, for the inhabitant, whether these kinds brought
+    /// nothing - until forgotten (data: repetition.fruitless.forget_hours) or until they bring something; then it is gone. A try
+    /// cancelled on the way (the partner gone, out of reach) never gets here and counts for nothing. Its own experience only:
+    /// the offer puts such kinds behind the untried ones, it never takes them away.
+    /// </summary>
+    private void RememberTry(World world, Inhabitant inhabitant, string action, string kinds, bool made)
+    {
+        if (inhabitant.TriedInVain.Count > 0)
+        {
+            inhabitant.TriedInVain.RemoveAll(t => t.Until <= world.Tick || (t.Action == action && t.Kinds == kinds));
+        }
+
+        if (!made && _brain.Weights.Repetition?.Fruitless is { } fruitless)
+        {
+            inhabitant.TriedInVain.Add(new TriedInVain(action, kinds, world.Tick + Math.Max(1, (long)Math.Round(fruitless.ForgetHours * _ticksPerHour))));
+        }
+    }
+
     /// <summary>
     /// Whether every partner thing of the activity is still there, is not the target itself, appears once
-    /// and lies within the action's partner reach of the target. True for activities without partners.
+    /// and lies within the action's partner reach of the target - or is in the actor's hand or held container: what it holds
+    /// comes along (B2578, A3272). Its place follows the actor only after the walk step of the tick, so on arrival it would
+    /// still lie where the actor was a minute ago. True for activities without partners.
     /// </summary>
-    private bool PartnersReady(Activity activity, WorldObject? target)
+    private bool PartnersReady(Inhabitant actor, Activity activity, WorldObject? target)
     {
         if (activity.Partners is not { Count: > 0 } partners)
         {
@@ -66,7 +102,12 @@ public sealed partial class InhabitantsSystem
         var reach = _actions.HasTiming(activity.Action) ? _actions.Timing(activity.Action).PartnerReachM : 0;
         foreach (var id in partners)
         {
-            if (id == target.Id || !_objects.TryGet(id, out var partner) || Distance(target.Position, partner.Position) > reach)
+            if (id == target.Id || !_objects.TryGet(id, out var partner))
+            {
+                return false;
+            }
+
+            if (actor.Held != id && !actor.Carried.Contains(id) && Distance(target.Position, partner.Position) > reach)
             {
                 return false;
             }
