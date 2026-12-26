@@ -223,6 +223,7 @@ public sealed class SimulationHost
         Weather.WeatherSystem? weather = null;
         string? climate = null;
         var seaLevel = 0;
+        var wadingDepth = 0;
         var dropPer100Height = 0;
         var startDropTenthC = 0;
         WorldPresetExploration? sight = null;
@@ -343,6 +344,7 @@ public sealed class SimulationHost
             }
 
             seaLevel = preset.Terrain.SeaLevel;
+            wadingDepth = preset.Water.ShallowMaxDepth;
             sight = preset.Exploration;
 
             // Weather of the world's climate (B2 R13; the chosen one, else the preset's); worlds without a preset (placeholder) have none.
@@ -951,6 +953,26 @@ public sealed class SimulationHost
         if (content.Body is { } bodyData && map is not null && weather is not null)
         {
             var bodyWeather = weather;
+
+            // A1793: a cell with water wets who stands in it - a sea cell only while the tide covers it (review GW2
+            // #518: the flats the ebb leaves dry do not wet; the same rule as the tide's walk layer). The depth in height
+            // units now, null out of the water.
+            int? WaterOver(Position at)
+            {
+                if (map.GridAt(at) is not { } on || on.Grid.Cell(on.X, on.Z) is not { Water: not WaterKind.None } cell)
+                {
+                    return null;
+                }
+
+                if (cell.Water != WaterKind.Salt || map.Tides is not { Active: true } tides)
+                {
+                    return cell.WaterDepth;
+                }
+
+                var depth = cell.WaterDepth + tides.LevelUnitsAt(world.Tick);
+                return depth > 0 ? depth : null;
+            }
+
             body = new BodySystem(bodyData, inhabitants, objects, content.Objects, world.Calendar.Settings.TicksPerHour)
             {
                 AirAt = AirAt,
@@ -961,10 +983,7 @@ public sealed class SimulationHost
                 // A1731: the reflex steps back only where one can walk - A1502: and not into a trunk or a rock.
                 Walkable = (from, to) => map.Connected(from, to) && map.KeepsOut(from, to),
 
-                // A1793: a cell with water wets who stands in it - a sea cell only while the tide covers it (review GW2
-                // #518: the flats the ebb leaves dry do not wet; the same rule as the tide's walk layer).
-                InWater = at => map.GridAt(at) is { } at2 && at2.Grid.Cell(at2.X, at2.Z) is { Water: not WaterKind.None } water
-                    && (water.Water != WaterKind.Salt || map.Tides is not { Active: true } tides || water.WaterDepth + tides.LevelUnitsAt(world.Tick) > 0),
+                InWater = at => WaterOver(at) is not null,
             };
 
             // A2839 (D3723 B14): the place memory is read by the decider - its request lists the places it remembers.
@@ -997,6 +1016,10 @@ public sealed class SimulationHost
             var wetFrom = bodyData.Wetness.WetFromPermille ?? 1;
             var wetBody = body;
             decisions.IsWet = inhabitant => wetBody.WetPermille(inhabitant.Id) >= wetFrom;
+
+            // A3316: how deep it stands in water - deep above the depth of the map one wades in; nobody aboard stands in it.
+            decisions.WaterDepthOf = inhabitant => inhabitants.Aboard?.Invoke(inhabitant.Id) == true || WaterOver(inhabitant.Position) is not { } depth ? null
+                : depth > wadingDepth ? DecisionsSystem.DeepWater : DecisionsSystem.ShallowWater;
             world.Add(body);
         }
 
