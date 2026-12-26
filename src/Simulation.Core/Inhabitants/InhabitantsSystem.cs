@@ -1233,7 +1233,8 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                     inhabitant.Activity = activity with { Route = planned.Route };
                 }
 
-                if (!passing)
+                // Arrived, it makes room again: nobody lies down or works in somebody else.
+                if (!passing || !Walking(inhabitant))
                 {
                     Separate(inhabitant);
                 }
@@ -2270,6 +2271,14 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 && _model.Togetherness?.DryGroundWithinM is { } within && DryGroundNear?.Invoke(inhabitant.Position, within) is { } dry
                 && dry != inhabitant.Position)
             {
+                if (dry == activity.Destination)
+                {
+                    // A3293: sent there already, and within the action's reach it counts as arrived on the wet cell still - it walks
+                    // the rest. A baby lay awake 32 hours half a step beside the dry ground: each walk to bed was given up as stuck.
+                    MoveTowards(world, inhabitant, dry, 0);
+                    return;
+                }
+
                 inhabitant.Activity = activity with { Destination = dry, Route = null };
                 return;
             }

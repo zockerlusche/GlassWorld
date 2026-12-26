@@ -409,6 +409,21 @@ public sealed class SpacingTests
     }
 
     [Fact]
+    public void WhoSqueezesToAPlaceInsideSomebodyMakesRoomAgainThere()
+    {
+        // L12622: 56 times in 25 worlds two slept in each other for up to ten hours - the last step of a squeeze ended there.
+        var (world, inhabitants, _) = NewWorldWithObjects(new Position(9.5, 0.5), new Position(10.3, 0.5), new Corridor());
+        var (walker, sleeper) = (inhabitants.Get("inh-000001"), inhabitants.Get("inh-000002"));
+        sleeper.Activity = new Activity(Content.InhabitantModel.Togetherness!.SleepAction, null, sleeper.Position, 10_000);
+        walker.Activity = new Activity("idle", null, new Position(10.6, 0.5), null);
+
+        RunUntil(world, () => walker.Activity?.RemainingTicks is not null);
+
+        Assert.True(Distance(walker.Position, sleeper.Position) >= Space.MinSeparationM - 1e-6, $"{walker.Position} / {sleeper.Position}");
+        Assert.Equal(new Position(10.3, 0.5), sleeper.Position);
+    }
+
+    [Fact]
     public void ASaveInTheMiddleOfSqueezingPastGoesOnAlike()
     {
         // GWTL #57085: what the squeezing needs is the walk itself (since when it is stuck) - saved and hashed with it.

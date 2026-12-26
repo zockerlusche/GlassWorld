@@ -245,6 +245,48 @@ public sealed class SleepTests
         }
     }
 
+    [Fact]
+    public void OneOnAWetCellHalfAStepBesideDryGroundWalksTheRest()
+    {
+        // A3293 (L12622, world 11): a baby stood on a wet cell 0.75 m from the dry ground it was sent to. That is within the reach
+        // of sleeping, so it counted as arrived, was sent there again, and lay awake for 32 hours.
+        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 23, new MockDecisionPort(), "de", "start_island");
+        TestData.AcquaintStartPairs(host.Inhabitants.All);
+        var map = host.Map!;
+        var within = Content.InhabitantModel.Togetherness!.DryGroundWithinM!.Value;
+        var reach = Content.Actions.Timing(SleepAction).ReachM;
+        var spot = (
+            from z in Enumerable.Range(0, map.Map.DepthCells)
+            from x in Enumerable.Range(0, map.Map.WidthCells)
+            let cell = map.Map.Cell(x, z)
+            where cell.Water == Map.WaterKind.Fresh && cell.WalkCost != Map.MapCell.Blocked
+            let centre = map.CentreOf(x, z)
+            let dry = map.DryGroundNear(centre, within)
+            where dry is not null && dry != centre && Math.Abs(dry.Value.X - centre.X) + Math.Abs(dry.Value.Z - centre.Z) < 1.01
+            select new Position(centre.X + (0.3 * (dry.Value.X - centre.X)), centre.Z + (0.3 * (dry.Value.Z - centre.Z)))).First();
+        var target = map.DryGroundNear(spot, within)!.Value;
+        Assert.True(Math.Sqrt(Math.Pow(target.X - spot.X, 2) + Math.Pow(target.Z - spot.Z, 2)) <= reach, "the dry ground lies within the reach");
+        var sleeper = host.Inhabitants.All.First();
+        sleeper.Position = spot;
+        foreach (var need in sleeper.Needs.Keys.ToList())
+        {
+            sleeper.Needs[need] = 1.0;
+        }
+
+        sleeper.Needs["sleep"] = 0.3;
+        sleeper.Activity = new Activity(SleepAction, null, spot, null);
+        sleeper.Planned = null;
+
+        for (var tick = 0; tick < 10 && !host.Inhabitants.IsAsleep(sleeper); tick++)
+        {
+            host.World.Step();
+        }
+
+        Assert.True(host.Inhabitants.IsAsleep(sleeper), $"still awake at {sleeper.Position}, dry ground at {target}");
+        var at = map.CellOf(sleeper.Position)!.Value;
+        Assert.Equal(Map.WaterKind.None, map.Map.Cell(at.X, at.Z).Water);
+    }
+
     private static (SimulationHost Host, Inhabitant Sleeper) Alone()
     {
         var host = SimulationHost.CreateEmpty(ContentDirectory, 3, new MockDecisionPort(), "de");
