@@ -140,7 +140,7 @@
           "maximum": 10000
         },
         "cooldown_hours": {
-          "description": "Game hours before the same inhabitant wants to invent again after a wish closed.",
+          "description": "Game hours before the same inhabitant wants to invent again for the same need after a wish closed; for another need it may, a ripe idea waits for all.",
           "type": "integer",
           "minimum": 0,
           "maximum": 100000

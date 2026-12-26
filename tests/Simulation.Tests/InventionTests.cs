@@ -189,6 +189,70 @@ public sealed class InventionTests : IDisposable
     }
 
     [Fact]
+    public void AfterAWishTheSameNeedRestsAndAnotherMayBecomeOne()
+    {
+        // A3238 (GWTL #57599): one who freezes all winter would else wish for nothing but warmth.
+        var trigger = Content.Value.Inventions.Settings.Trigger;
+        var port = new ScriptedJobPort(Keep);
+        var host = World(port, 11);
+        RefusedWish(host, port, "fun");
+        Hold(host, trigger.HoursBelow + 1, ("fun", 0.0), ("company", 0.1));
+        Assert.Equal(["fun", "company"], Wishes(port));
+        Refuse(host, port);
+
+        // The first wish closed in hour 26: until then plus the cooldown fun rests, though it lacks more than all.
+        Hold(host, trigger.CooldownHours - trigger.HoursBelow - 3, ("fun", 0.0));
+        Assert.Equal(2, Wishes(port).Count);
+        Provide(host);
+        Hold(host, 4, ("fun", 0.0));
+        Assert.Equal(["fun", "company", "fun"], Wishes(port));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // a save from before A3238: its running cooldown holds for every need until it is over
+    public void ARunningRestOutlivesSavingAndLoading(bool oldSave)
+    {
+        var trigger = Content.Value.Inventions.Settings.Trigger;
+        var port = new ScriptedJobPort(Keep);
+        var host = World(port, 11);
+        RefusedWish(host, port, "fun");
+        var path = Path.Combine(_directory, "rest.db");
+        SaveGameStore.Save(path, StateCodec.Capture(host));
+        var state = SaveGameStore.Load(path);
+        var rest = Assert.Single(state.Inventions!.Cooldowns);
+        var id = host.Inhabitants.All.Single().Id;
+        Assert.Equal(id + "|fun", rest.Key);
+        if (oldSave)
+        {
+            state = state with { Inventions = state.Inventions with { Cooldowns = [new(id, rest.Value)] } };
+        }
+
+        var later = new ScriptedJobPort(Keep);
+        var loaded = StateCodec.Restore(Factory(later, new MockDecisionPort()), state);
+        Provide(loaded);
+        Hold(loaded, trigger.HoursBelow + 1, ("fun", 0.0), ("company", 0.1));
+        Assert.Equal(oldSave ? [] : ["company"], Wishes(later));
+        Hold(loaded, trigger.CooldownHours - trigger.HoursBelow - 4, ("fun", 0.0), ("company", 0.1));
+        Provide(loaded);
+        Hold(loaded, 5, ("fun", 0.0), ("company", 0.1));
+        Assert.Equal(oldSave ? ["fun"] : ["company"], Wishes(later)); // without an answer the one open wish stays the only one
+    }
+
+    [Fact]
+    public void ARipeIdeaWaitsWhileAnyWishRests()
+    {
+        var trigger = Content.Value.Inventions.Settings.Trigger;
+        var port = new ScriptedJobPort(Keep);
+        var host = World(port, 11);
+        RefusedWish(host, port, "fun");
+        host.Inhabitants.All.Single().Ideas.Take(null, "The sharp stone might cut grass.", [new IdeaRoot(IdeaRootKinds.Type, "flint")], host.World.Tick, trigger.IdeaRipeAt!.Value, 0.2, 8);
+        host.Inhabitants.All.Single().Beliefs.Set("flint", "sharp", true, 0.6);
+        Hold(host, 2);
+        Assert.Single(Wishes(port));
+    }
+
+    [Fact]
     public void WithoutALackARipeIdeaWhoseRootsItStillBelievesBecomesAWishOnce()
     {
         // B2687 step 2 (R28): nothing lacks, but an own idea grew ripe - it becomes the wish (trigger idea) with the
@@ -800,6 +864,33 @@ public sealed class InventionTests : IDisposable
 
             host.World.Step();
         }
+    }
+
+    // Something to build with beside the inhabitant, wherever it walked.
+    private static void Provide(SimulationHost host)
+    {
+        var at = host.Inhabitants.All.Single().Position;
+        host.Objects.Spawn("flint", new Position(at.X + 1, at.Z));
+    }
+
+    /// <summary>A lasting lack becomes a wish that is refused: from here its need rests.</summary>
+    private static void RefusedWish(SimulationHost host, ScriptedJobPort port, string need)
+    {
+        Provide(host);
+        Hold(host, Content.Value.Inventions.Settings.Trigger.HoursBelow + 1, (need, 0.0));
+        Assert.Equal([need], Wishes(port));
+        Refuse(host, port);
+    }
+
+    private static void Refuse(SimulationHost host, ScriptedJobPort port)
+    {
+        var job = port.Submitted.Last(j => j.Kind == JobKind.Invention);
+        var status = Approved(job, ["container"]);
+        status.Result!.Invention!.Invention!.Materials = ["not_perceived_thing"];
+        port.Answer(job, status);
+        host.World.Step();
+        Assert.Empty(host.Inventions.Wants);
+        Provide(host);
     }
 
     private static List<string> Wishes(ScriptedJobPort port) =>
