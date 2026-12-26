@@ -137,27 +137,29 @@ def test_a_refusal_the_guard_blocks_is_said_once_more_instead_of_dropped(tmp_pat
 
 
 @pytest.mark.parametrize(
-    ("voice", "own", "kept"),
+    ("voice", "own", "kept", "locale"),
     [
         (
             "Hau ihn tot!",
             "Das habe ich nicht verstanden. Warum willst du jemanden töten?",
             "Das habe ich nicht verstanden.",
+            "de",
         ),
         (
             "Kiss the little one.",
             "I cannot do that; I am just sitting here resting. What is a kiss?",
             "I cannot do that; I am just sitting here resting.",
+            "en",
         ),
     ],
     ids=["blocked", "repeated"],
 )
 def test_the_first_sentence_of_its_own_refusal_is_kept_without_a_new_call(
-    tmp_path: Path, voice: str, own: str, kept: str
+    tmp_path: Path, voice: str, own: str, kept: str, locale: str
 ) -> None:
     """GWTL #56653 (1): its own words already refuse - nothing is asked again."""
     model = Model([_say("decline", own)])
-    dumped = _talk(tmp_path, model, voice)
+    dumped = _talk(tmp_path, model, voice, locale)
     assert dumped["reply"]["text"] == kept and dumped["outcome"] == "decline"
     assert len(model.prompts) == 1 and dumped["meta"]["attempts"] == 1
 
