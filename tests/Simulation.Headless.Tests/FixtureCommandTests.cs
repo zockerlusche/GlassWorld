@@ -96,6 +96,22 @@ public sealed class FixtureCommandTests : IDisposable
     }
 
     [Fact]
+    public void UntilTheBodyLiesThereNobodyWasSentToDigOrBury()
+    {
+        // A3221: the world for measuring whether the dead are buried without the fixture's direction.
+        var path = Path.Combine(_folder, "body.sqlite");
+        var output = new StringWriter();
+        Assert.Equal(ExitCodes.Ok, FixtureCommand.Run(["--out", path, "--until-body"], output));
+
+        var saved = SaveGameStore.Load(path);
+        var line = Assert.Single(output.ToString().Split('\n'), l => l.StartsWith("FIXTURE_BODY ", StringComparison.Ordinal));
+        Assert.Matches("by_hand_here=(yes|no) by_hand_in_reach=(yes|no) pits_in_reach=[0-9]+", line);
+        Assert.Contains(saved.Objects, o => o.TypeId == "departed");
+        Assert.DoesNotContain(saved.Objects, o => o.TypeId == "grave");
+        Assert.DoesNotContain(saved.Inhabitants, i => i.Activity?.Action == "bury");
+    }
+
+    [Fact]
     public void WithoutAnOutputFileTheCommandSaysWhatItNeeds()
     {
         Assert.Throws<ArgumentException>(() => FixtureCommand.Run([], new StringWriter()));
