@@ -191,7 +191,7 @@ namespace GlassWorld.Contracts
         public System.Collections.Generic.ICollection<string> TransientReasons { get; set; } = new System.Collections.ObjectModel.Collection<string>();
 
         /// <summary>
-        /// Reason codes that rest the action on its target but ask nothing (TL B2821: blocked - a jammed way; the rest turns them to another target, a question per jam would be noise). Omitted = none.
+        /// Reason codes that rest the action on its target but ask nothing (TL B2821: blocked - a jammed way; the rest turns them to another target, a question per jam would be noise). An action without a target, such as sleeping, does not rest for them: only its way failed (A3293). Omitted = none.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("rest_only_reasons")]

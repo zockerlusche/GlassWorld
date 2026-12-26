@@ -426,15 +426,16 @@ public sealed class SpacingTests
     [Fact]
     public void WhoFindsNoRoomToSleepInANookGoesToTheNextFreeSpotAndStaysThere()
     {
-        // GWTL #57175: a nook too small for two, a child asleep before it - no shuffling to and fro, no lying in each other.
+        // GWTL #57175: it squeezed into a nook too small for two, a child asleep before it - no shuffling to and fro, no lying in
+        // each other.
         var nook = new Nook();
-        var (world, inhabitants, _) = NewWorldWithObjects(new Position(3.5, 0.5), new Position(1.1, 0.5), nook);
+        var (world, inhabitants, _) = NewWorldWithObjects(new Position(0.5, 0.5), new Position(1.1, 0.5), nook);
         var (walker, child) = (inhabitants.Get("inh-000001"), inhabitants.Get("inh-000002"));
         child.Activity = new Activity(Content.InhabitantModel.Togetherness!.SleepAction, null, child.Position, 10_000);
         walker.Needs["sleep"] = 0.1;
         var starts = 0;
         inhabitants.Reported += e => starts += e.Kind == InhabitantsSystem.ActionStarted && e.InhabitantId == walker.Id ? 1 : 0;
-        walker.Activity = new Activity(Content.InhabitantModel.Togetherness!.SleepAction, null, new Position(0.5, 0.5), null);
+        walker.Activity = new Activity(Content.InhabitantModel.Togetherness!.SleepAction, null, walker.Position, null);
 
         RunUntil(world, () => inhabitants.IsAsleep(walker), 60);
 

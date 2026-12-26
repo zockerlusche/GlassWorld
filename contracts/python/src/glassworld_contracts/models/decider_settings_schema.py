@@ -202,7 +202,7 @@ class Failures(BaseModel):
     )
     rest_only_reasons: list[RestOnlyReason] | None = Field(
         None,
-        description='Reason codes that rest the action on its target but ask nothing (TL B2821: blocked - a jammed way; the rest turns them to another target, a question per jam would be noise). Omitted = none.',
+        description='Reason codes that rest the action on its target but ask nothing (TL B2821: blocked - a jammed way; the rest turns them to another target, a question per jam would be noise). An action without a target, such as sleeping, does not rest for them: only its way failed (A3293). Omitted = none.',
     )
     rest_hours: float = Field(
         ...,

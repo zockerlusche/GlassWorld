@@ -1369,12 +1369,13 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             return heading;
         }
 
+        var c = Math.Sqrt(0.5);
+        (double X, double Z)[] directions = [(1, 0), (c, c), (0, 1), (-c, c), (-1, 0), (-c, -c), (0, -1), (c, -c)];
         for (var radius = apart / 2; radius <= within; radius += apart / 2)
         {
-            for (var step = 0; step < 16; step++)
+            foreach (var (x, z) in directions)
             {
-                var angle = step * Math.PI / 8;
-                var spot = new Position(from.X + (radius * Math.Cos(angle)), from.Z + (radius * Math.Sin(angle)));
+                var spot = new Position(from.X + (radius * x), from.Z + (radius * z));
                 if (Free(spot))
                 {
                     return spot;
