@@ -60,7 +60,7 @@ def _ask(
     return response.json(), log.read()
 
 
-@pytest.mark.parametrize("name", [None, "blauer Knubbel"])
+@pytest.mark.parametrize("name", [None, "null", "blauer Knubbel"])
 def test_naming_without_a_readable_name_is_asked_again(
     settings: Settings, name: str | None
 ) -> None:
