@@ -2363,6 +2363,18 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>B5 R30: whether an inhabitant is wet (environment.wet); null = not stated. Set by the host.</summary>
     public Func<Inhabitant, bool>? IsWet { get; set; }
 
+    /// <summary>Water one can stand in (vocabulary water_depth).</summary>
+    public const string ShallowWater = "shallow";
+
+    /// <summary>Water deeper than one wades in (vocabulary water_depth).</summary>
+    public const string DeepWater = "deep";
+
+    /// <summary>
+    /// A3316 (B5 R41): how deep an inhabitant stands in water (<see cref="ShallowWater"/>, <see cref="DeepWater"/>), null when it
+    /// stands in none. Set by the host; asked only with the data's body_in_request.
+    /// </summary>
+    public Func<Inhabitant, string?>? WaterDepthOf { get; set; }
+
     /// <summary>A3223 PR A2: the record of a dead inhabitant (LifeEndSystem), or null; set by the host. Null: nobody dies.</summary>
     public Func<string, SavedDeath?>? DeathOf { get; set; }
 
@@ -2592,6 +2604,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
 
                 // B5 R30 (GW2 #25455): whether it is wet; the prompt says it in words (v15), without a hint what to do.
                 Wet = IsWet?.Invoke(inhabitant),
+                InWater = _settings.BodyInRequest?.Enabled == true ? WaterDepthOf?.Invoke(inhabitant) : null, // A3316: absent on dry land
             },
             Perception = new Perception
             {

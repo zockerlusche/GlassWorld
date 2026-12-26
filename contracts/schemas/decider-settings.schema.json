@@ -97,7 +97,7 @@
       }
     },
     "BodyInRequest": {
-      "description": "A3316 (GWTL #57740): whether a request says how warm it feels to the inhabitant (inhabitant.felt_temperature_c: air, clothing, fire, shelter, wind, wetness) and what it wears, by its own belief (inhabitant.worn; absent when it wears nothing). Absent or not enabled = requests stay as they were.",
+      "description": "A3316 (GWTL #57740): whether a request says how warm it feels to the inhabitant (inhabitant.felt_temperature_c: air, clothing, fire, shelter, wind, wetness) what it wears, by its own belief (inhabitant.worn; absent when it wears nothing), and how deep it stands in water (environment.in_water; absent on dry land). Absent or not enabled = requests stay as they were.",
       "type": "object",
       "additionalProperties": false,
       "required": ["enabled", "worn_slot"],

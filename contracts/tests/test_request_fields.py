@@ -19,8 +19,7 @@ NOT_FILLED = {
     "InhabitantState.culture": "comes with the culture entries (A3103)",
     "SettlementContext.sayings": "comes with the culture entries (A3103)",
     "InhabitantState.vitals": "the core has it, the request does not carry it",
-    "EnvironmentState.in_water": "the body system knows it, the request does not carry it",
-    "PerceivedInhabitant.lying_still": "the prompt has the words, the core does not say it",
+    "PerceivedInhabitant.lying_still": "comes with the covered body (after A3219)",
 }
 
 NOT_READ = {
@@ -33,7 +32,7 @@ NOT_READ = {
     "PerceivedAnimal.species": "left out on purpose: the inhabitants have no word for it (D763)",
     "Place.x_m": "a place is told by distance and direction",
     "Place.z_m": "a place is told by distance and direction",
-    "EnvironmentState.comfort": "felt_temperature_c says it (A3316)",
+    "EnvironmentState.comfort": "the next decide version reads it (GW2, #57748)",
     "EnvironmentState.light": "time of day and sight say it",
     "PerceivedObject.above_m": "that a thing hangs high is not told",
 }
