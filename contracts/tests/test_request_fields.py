@@ -35,6 +35,7 @@ NOT_READ = {
     "EnvironmentState.comfort": "the next decide version reads it (GW2, #57748)",
     "EnvironmentState.light": "time of day and sight say it",
     "PerceivedObject.above_m": "that a thing hangs high is not told",
+    "PerceivedInhabitant.asleep": "the decide version after v38 reads it (A3327, #57894)",
 }
 
 
