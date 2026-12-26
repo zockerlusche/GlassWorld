@@ -1311,10 +1311,12 @@ public sealed class SimulationHost
             carry = new Family.CarrySystem(carryData, inhabitants)
             {
                 StrengthKg = stores is null ? null : stores.CarryKg,
-                LoadKg = stores is null ? null : stores.LoadKg,
+                LoadKg = stores is null ? null : stores.WornKg,
                 Aboard = crossing is null ? null : crossing.Aboard,
                 PlaceBeside = at => laying.SetDownSpot(at, spot => inhabitants.HasRoomAt(spot, apart)),
                 SleepAction = content.InhabitantModel.Togetherness?.SleepAction,
+                EmptyHand = inhabitants.PutDownHeld,
+                KeepsHeld = inhabitants.InNeed,
             };
             var carrying = carry;
             inhabitants.Reported += carry.Observe;

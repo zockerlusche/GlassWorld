@@ -1206,6 +1206,24 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         return Lacks is not { } lacks || !shared.Any(p => lacks(world, source, p));
     }
 
+    /// <summary>Puts down what the inhabitant has in the hand at its feet; it remembers the place as the data say. An empty hand: nothing.</summary>
+    public void PutDownHeld(World world, Inhabitant inhabitant, string action)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        if (inhabitant.Held is not { } id || !_objects.TryGet(id, out var thing))
+        {
+            return;
+        }
+
+        inhabitant.Held = null;
+        _objects.SetHeld(id, null);
+        _objects.Move(id, inhabitant.Position);
+        RememberPutDown(world, inhabitant, thing);
+        Report(new WorldEvent(Dropped, world.Tick, inhabitant.Id, action, id) { TargetType = thing.TypeId });
+        PutDownContents(world, inhabitant, action); // A3146: the container put down, everything in it is put down
+    }
+
     // A3146: puts down what is in the held container at the inhabitant's feet, each thing reported.
     private void PutDownContents(World world, Inhabitant inhabitant, string action)
     {
@@ -2258,11 +2276,21 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     public bool StaleByNeglect(Inhabitant inhabitant, string action)
     {
         ArgumentNullException.ThrowIfNull(inhabitant);
-        var neglected = _model.Needs.Where(n => n.NeglectBelow > 0 && inhabitant.Needs.GetValueOrDefault(n.Id, 1.0) < n.NeglectBelow).Select(n => n.Id).ToList();
+        var neglected = Neglected(inhabitant).ToList();
         return neglected.Count > 0
             && _actions.OfferedActions.Contains(action, StringComparer.Ordinal)
             && !neglected.Any(need => _brain.Serves(action, need));
     }
+
+    /// <summary>A3219: whether a need of the inhabitant is below its neglect threshold (neglect_below of the inhabitant model).</summary>
+    public bool InNeed(Inhabitant inhabitant)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        return Neglected(inhabitant).Any();
+    }
+
+    private IEnumerable<string> Neglected(Inhabitant inhabitant) =>
+        _model.Needs.Where(n => n.NeglectBelow > 0 && inhabitant.Needs.GetValueOrDefault(n.Id, 1.0) < n.NeglectBelow).Select(n => n.Id);
 
     /// <summary>
     /// B2681 (W1938): the pressing need that keeps an inhabitant from sleeping (<paramref name="action"/>) or wakes
@@ -4162,12 +4190,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         if (timing.Releases && inhabitant.Held == target.Id)
         {
-            inhabitant.Held = null;
-            _objects.SetHeld(target.Id, null);
-            _objects.Move(target.Id, inhabitant.Position);
-            RememberPutDown(world, inhabitant, target);
-            Report(new WorldEvent(Dropped, world.Tick, inhabitant.Id, action, target.Id) { TargetType = target.TypeId });
-            PutDownContents(world, inhabitant, action); // A3146: the container put down, everything in it is put down
+            PutDownHeld(world, inhabitant, action);
             return true;
         }
 

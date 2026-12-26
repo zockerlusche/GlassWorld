@@ -156,16 +156,80 @@ public sealed class CarryTests : IDisposable
     }
 
     [Fact]
-    public void WhoHoldsSomethingOrIsNoSmallChildIsRefusedWithItsReason()
+    public void WhoIsNoSmallChildOrCarriesNoneIsRefusedWithItsReason()
     {
         var (host, carrier, child, other) = World();
         Assert.Equal(CarrySystem.NotCarried, host.Carry!.Refusal(carrier, TakeUp, other.Id));
         Assert.Equal(CarrySystem.CarriesNone, host.Carry.Refusal(carrier, SetDown, child.Id));
-        carrier.Held = host.Objects.Spawn("apple", carrier.Position).Id;
-        Assert.Equal(CarrySystem.ArmsFull, host.Carry.Refusal(carrier, TakeUp, child.Id));
-        carrier.Held = null;
         Assert.Null(host.Carry.Refusal(carrier, TakeUp, child.Id));
         Assert.Null(host.Carry.Refusal(carrier, "eat", child.Id));
+    }
+
+    [Fact]
+    public void WhatIsInTheHandIsPutDownWithAllThatIsInItWhenAChildIsTakenUp()
+    {
+        // GWTL #57723 A: a container counts as everything else, and what was in it lies there with it (A3146), nothing is lost.
+        var (host, carrier, child, _) = World();
+        var (shell, apple) = (Hold(host, carrier, "shell"), host.Objects.Spawn("apple", carrier.Position));
+        carrier.Carried.Add(apple.Id);
+        host.Objects.SetHeld(apple.Id, carrier.Id);
+        var events = Listen(host);
+        TakesUp(host, carrier, child);
+
+        Assert.Null(carrier.Held);
+        Assert.Empty(carrier.Carried);
+        Assert.Equal([shell.Id, apple.Id], events.Where(e => e.Kind == InhabitantsSystem.Dropped && e.InhabitantId == carrier.Id && e.Action == TakeUp).Select(e => e.TargetId));
+        Assert.All([shell.Id, apple.Id], id =>
+        {
+            Assert.Null(host.Objects.HeldBy(id));
+            Assert.True(host.Objects.TryGet(id, out var lying));
+            Assert.True(Distance(lying.Position, carrier.Position) < 1.0);
+        });
+    }
+
+    [Theory]
+    [InlineData("hunger")]
+    [InlineData("thirst")]
+    public void InNeedItselfOneKeepsWhatItHoldsAndTakesNobodyUp(string need)
+    {
+        var (host, carrier, child, _) = World();
+        var apple = Hold(host, carrier, "apple");
+        Assert.Null(host.Carry!.Refusal(carrier, TakeUp, child.Id));
+        carrier.Needs[need] = 0.1;
+        Assert.Equal(CarrySystem.ArmsFull, host.Carry.Refusal(carrier, TakeUp, child.Id));
+        carrier.Activity = new Activity(TakeUp, child.Id, child.Position, null);
+        host.World.Run(3);
+        Assert.Equal(apple.Id, carrier.Held);
+        Assert.Null(host.Carry.CarrierOf(child.Id));
+    }
+
+    [Fact]
+    public void AThingPutIntoTheHandWhileOneTakesAChildUpKeepsTheArmsFull()
+    {
+        var (host, carrier, child, _) = World();
+        var events = Listen(host);
+        carrier.Activity = new Activity(TakeUp, child.Id, child.Position, null);
+        for (var tick = 0; tick < 5 && carrier.Activity is not { RemainingTicks: not null }; tick++)
+        {
+            host.World.Step();
+        }
+
+        var apple = Hold(host, carrier, "apple");
+        host.World.Run(3);
+        Assert.Contains(events, e => e.Kind == InhabitantsSystem.ActionCancelled && e.InhabitantId == carrier.Id && e.Action == TakeUp && e.Detail == CarrySystem.ArmsFull);
+        Assert.Null(host.Carry!.CarrierOf(child.Id));
+        Assert.Equal(apple.Id, carrier.Held);
+    }
+
+    [Theory]
+    [InlineData("inspect", true)] // GWTL #57723 B: one looks at a thing with the child in the arms
+    [InlineData("pick_up", false)] // but takes nothing up
+    public void LookingAtAThingKeepsTheChildInTheArmsPickingUpDoesNot(string action, bool keeps)
+    {
+        var (host, carrier, child, _) = World();
+        TakesUp(host, carrier, child);
+        Assert.Null(host.Carry!.FreeArms(host.World, carrier, action));
+        Assert.Equal(keeps ? carrier.Id : null, host.Carry.CarrierOf(child.Id));
     }
 
     [Theory]
@@ -387,6 +451,14 @@ public sealed class CarryTests : IDisposable
         }
 
         return (host, carrier, child, other);
+    }
+
+    private static WorldObject Hold(SimulationHost host, Inhabitant who, string type)
+    {
+        var thing = host.Objects.Spawn(type, who.Position);
+        host.Objects.SetHeld(thing.Id, who.Id);
+        who.Held = thing.Id;
+        return thing;
     }
 
     private static void TakesUp(SimulationHost host, Inhabitant carrier, Inhabitant child)

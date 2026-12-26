@@ -117,17 +117,11 @@ public sealed class StoresSystem : IWorldSystem, IOptionalWorldState
         return carry > 0 ? kg / carry : 0;
     }
 
-    /// <summary>A3219: what the inhabitant has with it in kg - in the hand, in the held container and on the body (things without a weight count nothing).</summary>
-    public double LoadKg(Inhabitant inhabitant)
+    /// <summary>A3219: what the inhabitant has on the body in kg, beside what is in the hand (a thing without a weight counts nothing).</summary>
+    public double WornKg(Inhabitant inhabitant)
     {
         ArgumentNullException.ThrowIfNull(inhabitant);
-        var kg = 0.0;
-        foreach (var id in inhabitant.Carried.Append(inhabitant.Held).Append(inhabitant.Worn))
-        {
-            kg += id is not null && _objects.TryGet(id, out var thing) ? WeightOf(thing.TypeId) ?? 0 : 0;
-        }
-
-        return kg;
+        return inhabitant.Worn is { } id && _objects.TryGet(id, out var worn) ? WeightOf(worn.TypeId) ?? 0 : 0;
     }
 
     /// <summary>The weight of a type in kg: its catalog value, for a process variant the value of its root; null = none known.</summary>
