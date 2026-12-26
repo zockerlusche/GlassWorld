@@ -44,8 +44,20 @@ public sealed partial class BuildingTests
         Assert.Empty(ContractValidator.Validate("generation-job", port.Json[second.RequestId]));
         IsTheFailedBowl(second.Payload.Invention.Earlier, typeId);
 
-        port.Answer(second, Approved(second));
+        // It has moved on meanwhile: the new thing is made of something it sees now, else the core refuses it.
+        var approved = Approved(second);
+        var next = approved.Result!.Invention!.Invention!;
+        next.Materials = [second.Payload.Invention.Materials.First(m => m.Type != typeId).Type];
+        foreach (var step in next.Steps)
+        {
+            step.Materials = [.. next.Materials];
+        }
+
+        port.Answer(second, approved);
         host.World.Step();
+        Assert.True(
+            port.Submitted.Count(j => j.Kind == JobKind.Build_plan) == 2,
+            "no second plan job; job log: " + string.Join(" | ", host.Inventions.Log.Entries.Select(e => $"{e.Kind}:{e.Note}")));
         var plan = port.Submitted.Last(j => j.Kind == JobKind.Build_plan);
         Assert.Empty(ContractValidator.Validate("generation-job", port.Json[plan.RequestId]));
         IsTheFailedBowl(plan.Payload.BuildPlan!.Earlier, typeId); // the thing to be built now is not among them

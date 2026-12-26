@@ -71,7 +71,9 @@ def test_the_inventor_hears_what_it_made_before_and_noticed(
         ).lower()
     )
     assert "inv_" not in text and "inv 0" not in text
-    assert "\n\n\n" not in text
+    # No blank line of its own: v12 has one too, where the empty feedback stands.
+    before = _invent(_without(data, "invention"), 12)
+    assert text.count("\n\n\n") == before.count("\n\n\n")
 
 
 def test_the_planner_hears_the_same_in_the_third_person() -> None:
