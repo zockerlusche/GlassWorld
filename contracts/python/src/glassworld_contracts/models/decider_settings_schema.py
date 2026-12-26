@@ -145,6 +145,38 @@ class LeisureSettings(BaseModel):
     )
 
 
+class NeedOptions(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    enabled: bool
+    needs: list[common_schema.VocabId] = Field(
+        ...,
+        description='The needs it is offered for, at most one thing each.',
+        max_length=8,
+        min_length=1,
+    )
+    need_below: float = Field(
+        ...,
+        description='Offered only for a need below this value (0 = urgent, 1 = satisfied). The same as remembered_places.need_below in the shipped data: a remembered place is offered where nothing in sight helps.',
+        gt=0.0,
+        le=1.0,
+    )
+
+
+class BodyInRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    enabled: bool
+    worn_slot: str = Field(
+        ...,
+        description='The slot the one worn thing is told with (the core knows no parts of the body for clothing; the prompt has the words, slot_names).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+
+
 class RememberedPlaces(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -291,6 +323,12 @@ class DeciderSettings(BaseModel):
         description='A3220 (GWTL #56989): whether requests to the decider carry the signs others show (perception.inhabitants.visible_conditions, outlines.sign) and offer care for a sleeper that shows one. false = requests stay as without signs; routine, rest and picture use the signs either way. Default false.',
     )
     remembered_places: RememberedPlaces | None = None
+    need_options: NeedOptions | None = None
+    asleep_in_request: bool | None = Field(
+        None,
+        description='A3327 (GWTL #57894): whether a request says of those in sight who sleeps (perception.inhabitants.asleep) - one sees that, and nobody can talk to a sleeper. Default false: requests stay as they were.',
+    )
+    body_in_request: BodyInRequest | None = None
     ask_cooldown_hours: int = Field(
         ...,
         description='Game hours before the same inhabitant asks about the same subject again.',

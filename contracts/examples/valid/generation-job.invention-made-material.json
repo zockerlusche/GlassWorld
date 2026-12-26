@@ -147,9 +147,9 @@
           }
         }
       ],
-      "tech_level": "building",
+      "tech_level": "shaping",
       "limits": {
-        "max_size_m": 1.0,
+        "max_size_m": 3,
         "max_parts": 12,
         "max_rounds": 2
       }
