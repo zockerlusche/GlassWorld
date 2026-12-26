@@ -1731,6 +1731,10 @@
       "text": "Dig"
     },
     {
+      "key": "vocab.base_function.reach_up",
+      "text": "Reach what hangs high"
+    },
+    {
       "key": "vocab.base_function.enclose_fire",
       "text": "Keep heat in"
     },

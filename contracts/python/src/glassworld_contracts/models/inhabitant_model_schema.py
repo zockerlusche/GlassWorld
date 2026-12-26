@@ -165,16 +165,6 @@ class ReachWithHeld(BaseModel):
     )
 
 
-class Reach(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    height_cm: int = Field(..., ge=0, le=1000)
-    actions: list[common_schema.VocabId] = Field(..., max_length=32)
-    by_body: ReachByBody | None = None
-    with_held: ReachWithHeld | None = None
-
-
 class MoodDriver(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -475,6 +465,16 @@ class NeedModel(BaseModel):
     )
     decay_when: NeedDecayWhen | None = None
     rises_in_rain: NeedRisesInRain | None = None
+
+
+class Reach(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    height_cm: int = Field(..., ge=0, le=1000)
+    actions: list[common_schema.VocabId] = Field(..., max_length=32)
+    by_body: ReachByBody | None = None
+    with_held: ReachWithHeld | None = None
 
 
 class ComfortZone(BaseModel):
