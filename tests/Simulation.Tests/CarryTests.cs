@@ -278,30 +278,43 @@ public sealed class CarryTests : IDisposable
     [Fact]
     public void InTheArmsAChildRestsSleepsAndTalksButNeverSetsOff()
     {
+        // The control first: bored on the ground, the same toddler sets off by its own routine. The data let a toddler only sleep
+        // and rest today (aging.json) - here it may do everything, so that it is the arms that hold it and not its life phase.
         var (host, carrier, child, _) = World();
         child.LifeStage = "toddler";
+        Assert.Contains(BoredFor(host, carrier, child, 60), e => e.Kind == InhabitantsSystem.ActionStarted && e.Action is "wander" or "play" or "explore");
+
+        (host, carrier, child, _) = World();
+        child.LifeStage = "toddler";
         TakesUp(host, carrier, child);
-        var events = Listen(host);
         foreach (var action in new[] { "idle", "sleep", "sing" })
         {
             Assert.Null(host.Inhabitants.ArmsRefusal(child, action, null));
         }
 
         Assert.Null(host.Inhabitants.ArmsRefusal(child, "talk_to", carrier.Id));
-        carrier.Activity = new Activity("idle", null, carrier.Position, 10_000);
+        var events = BoredFor(host, carrier, child, 600);
+        Assert.Equal(carrier.Id, host.Carry!.CarrierOf(child.Id));
+        Assert.Equal(carrier.Position, child.Position);
+        Assert.Contains(events, e => e.Kind == InhabitantsSystem.ActionStarted); // its own routine finds what can be done there
+        Assert.DoesNotContain(events, e => e.Kind == InhabitantsSystem.ActionStarted && e.Action is "wander" or "play" or "explore");
+        Assert.DoesNotContain(events, e => e.Detail == InhabitantsSystem.HeldInArms); // never even chosen
+    }
+
+    // What the child's own routine does while nothing is any fun and its carrier (or whoever is beside it) stands still.
+    private static List<WorldEvent> BoredFor(SimulationHost host, Inhabitant beside, Inhabitant child, int ticks)
+    {
+        host.Inhabitants.PhaseAllows = (_, _) => true;
+        beside.Activity = new Activity("idle", null, beside.Position, 10_000);
         child.Activity = null;
-        for (var tick = 0; tick < 600; tick++)
+        var events = Listen(host);
+        for (var tick = 0; tick < ticks; tick++)
         {
+            child.Needs["fun"] = 0.0;
             host.World.Step();
-            Assert.Equal(carrier.Id, host.Carry!.CarrierOf(child.Id));
-            Assert.Equal(carrier.Position, child.Position);
         }
 
-        var done = events.Where(e => e.InhabitantId == child.Id && e.Kind == InhabitantsSystem.ActionStarted).Select(e => e.Action).ToList();
-        Assert.NotEmpty(done); // its own routine finds what can be done there
-        Assert.DoesNotContain("wander", done);
-        Assert.DoesNotContain("explore", done);
-        Assert.DoesNotContain(events, e => e.InhabitantId == child.Id && e.Detail == InhabitantsSystem.HeldInArms); // never even chosen
+        return [.. events.Where(e => e.InhabitantId == child.Id)];
     }
 
     [Fact]
