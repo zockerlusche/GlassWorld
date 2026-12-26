@@ -620,7 +620,10 @@ class OllamaBuilder:
             queue=self._queue,
             settings=self._settings,
             log=self._log,
-            remarks=None if contact is None else lambda plan: loose_parts(plan["parts"], contact),
+            # The materials by their ids, not the prompt's neutral keys: what flows bears nothing.
+            remarks=None
+            if contact is None
+            else lambda plan: loose_parts(with_ids(plan, keys)["parts"], contact),
         )
         return JobOutcome(
             {"build_plan": with_ids(answer.value, keys)},
