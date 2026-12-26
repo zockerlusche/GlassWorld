@@ -1229,6 +1229,43 @@ public sealed class UtilityBrain
     }
 
     /// <summary>
+    /// A3327 (GWTL #57894): for each of the needs below <paramref name="needBelow"/> the nearest of the things the inhabitant believes to help
+    /// (the considerations' target_property) and nothing it avoids, that <paramref name="possible"/> lets it act on. The most pressing need
+    /// first. Only its belief, never the world's truth: what it does not know of a kind it does not count on here, and what it takes for bad is
+    /// not offered as help, however unsure it is of that.
+    /// </summary>
+    public List<(string Action, string ThingId)> HelpInSight(Inhabitant inhabitant, IReadOnlyList<WorldObject> things, IReadOnlyCollection<string> needs, double needBelow, Func<string, WorldObject, bool> possible, Scratch scratch)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        ArgumentNullException.ThrowIfNull(things);
+        ArgumentNullException.ThrowIfNull(needs);
+        ArgumentNullException.ThrowIfNull(possible);
+        ArgumentNullException.ThrowIfNull(scratch);
+        var found = new List<(string Action, string ThingId)>();
+        foreach (var need in needs.Where(n => inhabitant.Needs.GetValueOrDefault(n, 1.0) < needBelow)
+            .OrderBy(n => inhabitant.Needs.GetValueOrDefault(n, 1.0)).ThenBy(n => n, StringComparer.Ordinal))
+        {
+            var lines = _considerations.Where(line => line.Novelty is null && line.Data is { TargetProperty: not null, TargetInhabitant: null }
+                && string.Equals(line.Data.Need, need, StringComparison.Ordinal) && Applies(inhabitant, line.Data, scratch)).Select(line => line.Data).ToList();
+            var nearest = things
+                .SelectMany(thing => lines.Where(c => Helps(inhabitant, thing.TypeId, c)).Select(c => (c.Action, Thing: thing)))
+                .OrderBy(o => Distance(inhabitant.Position, o.Thing.Position)).ThenBy(o => o.Thing.Id, StringComparer.Ordinal)
+                .FirstOrDefault(o => possible(o.Action, o.Thing));
+            if (nearest.Thing is { } best && !found.Contains((nearest.Action, best.Id)))
+            {
+                found.Add((nearest.Action, best.Id));
+            }
+        }
+
+        return found;
+    }
+
+    private static bool Helps(Inhabitant inhabitant, string typeId, Consideration c) =>
+        BelievedFactor(inhabitant, typeId, c.TargetProperty!) > 0
+        && (c.RequiresAlso is not { } also || BelievedFactor(inhabitant, typeId, also) > 0)
+        && c.AvoidProperties.All(p => BelievedFactor(inhabitant, typeId, p) <= 0);
+
+    /// <summary>
     /// A3266: where the inhabitant remembers a thing, if going there still leads anywhere (it remembers it, does not stand there, can walk
     /// there); else null. The same tests as <see cref="RememberedThing"/>.
     /// </summary>
