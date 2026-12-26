@@ -95,6 +95,33 @@ public sealed class CarryTests : IDisposable
     }
 
     [Fact]
+    public void WhoSleepsWithTheChildInTheArmsLiesDownWhereItStands()
+    {
+        // On the island, just the two of them, no place to lay the child down: the child in the arms is nobody one lies too close
+        // to - otherwise the carrier would go on looking for room, taking the reason along.
+        var host = SimulationHost.CreateGeneratedWorld(Carrying.Value, 7, new MockDecisionPort(), "de", "start_island", inhabitants: 2);
+        host.World.Run(1);
+        var (carrier, child) = (host.Inhabitants.All.First(), host.Inhabitants.All.Last());
+        child.LifeStage = "baby";
+        child.Position = carrier.Position;
+        host.Carry!.Restore([new CarriedChild(carrier.Id, child.Id, host.World.Tick)]);
+        host.Family!.FreeToLie = (_, _) => false;
+        foreach (var need in carrier.Needs.Keys.ToList())
+        {
+            carrier.Needs[need] = 1.0;
+        }
+
+        carrier.Needs["sleep"] = 0.1;
+        var at = carrier.Position;
+        carrier.Activity = new Activity(host.Content.InhabitantModel.Togetherness!.SleepAction, null, at, null);
+        host.World.Run(4);
+
+        Assert.True(host.Inhabitants.IsAsleep(carrier), $"{at} -> {carrier.Position}, {carrier.Activity}");
+        Assert.Equal(at, carrier.Position);
+        Assert.Equal(carrier.Id, host.Carry.CarrierOf(child.Id));
+    }
+
+    [Fact]
     public void WithoutAPlaceTheChildStaysInTheArmsAndTheReasonIsSaid()
     {
         var (host, carrier, child, _) = World();
