@@ -66,6 +66,17 @@ public sealed record FruitlessTarget(string Action, string TargetId, long Until)
 }
 
 /// <summary>
+/// A3318 (GWTL #57772): a thing the inhabitant could not get at - its own experience, remembered until <paramref name="Until"/>
+/// (data: repetition.out_of_reach) or until it sees that the thing hangs or lies otherwise.
+/// </summary>
+/// <param name="TargetId">The thing.</param>
+/// <param name="Until">Tick at which it is forgotten.</param>
+/// <param name="At">Where the thing was.</param>
+/// <param name="AboveCm">How high it hung when that was too high; null: no way led there.</param>
+/// <param name="From">Where the inhabitant stood when it found no way; null: it hung too high.</param>
+public sealed record UnreachedThing(string TargetId, long Until, Position At, int? AboveCm, Position? From);
+
+/// <summary>
 /// A3272 (GWTL #56186, D4787): kinds of things the inhabitant itself put together and nothing came of it - its own
 /// experience, kept until <paramref name="Until"/> (data: repetition.fruitless.forget_hours). Never what the world knows.
 /// </summary>
@@ -249,6 +260,9 @@ public sealed class Inhabitant
 
     /// <summary>Targets on which an action brought nothing (A3121, data: repetition.fruitless), in the order they were found.</summary>
     public List<FruitlessTarget> Fruitless { get; } = [];
+
+    /// <summary>Things it could not get at (A3318, data: repetition.out_of_reach), in the order it found that out.</summary>
+    public List<UnreachedThing> Unreached { get; } = [];
 
     /// <summary>Kinds put together in vain (A3272), in the order they were tried; the offer puts them behind the untried.</summary>
     public List<TriedInVain> TriedInVain { get; } = [];
@@ -558,6 +572,20 @@ public sealed class Inhabitant
                 if (f.Signs is { } signs)
                 {
                     hasher.Write("signs").Write(signs); // A3220: only where kept
+                }
+            }
+        }
+
+        // A3318: things out of reach only while there are any, so states without them keep their hashes.
+        if (Unreached.Count > 0)
+        {
+            hasher.Write("unreached").Write(Unreached.Count);
+            foreach (var u in Unreached)
+            {
+                hasher.Write(u.TargetId).Write(u.Until).Write(u.At.X).Write(u.At.Z).Write(u.AboveCm ?? -1);
+                if (u.From is { } from)
+                {
+                    hasher.Write(from.X).Write(from.Z);
                 }
             }
         }

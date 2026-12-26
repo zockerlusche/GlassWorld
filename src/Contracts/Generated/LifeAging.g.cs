@@ -13,6 +13,84 @@ namespace GlassWorld.Contracts
     #pragma warning disable // Disable all warnings
 
     /// <summary>
+    /// A3324 (GWTL #57855, D4920): need in the sleep of the small ones. Two parts, each with its own switch: they wake for a need earlier than others, and a sign that is heard (crying) can wake sleepers. Omitted = neither.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class Crying
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("child_wakes")]
+        public ChildWakes ChildWakes { get; set; } = new ChildWakes();
+
+        [System.Text.Json.Serialization.JsonPropertyName("wakes_sleepers")]
+        public WakesSleepers WakesSleepers { get; set; } = new WakesSleepers();
+
+    }
+
+    /// <summary>
+    /// In these life phases a need below this value ends the sleep and keeps from it, in place of the inhabitant model's neglect_below where that is lower; whoever is exhausted sleeps all the same.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class ChildWakes
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("enabled")]
+        public bool Enabled { get; set; } = default!;
+
+        /// <summary>
+        /// Life phases (vocabulary life_stage).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("stages")]
+        public System.Collections.Generic.ICollection<string> Stages { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        /// <summary>
+        /// Need ids (vocabulary need).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("needs")]
+        public System.Collections.Generic.ICollection<string> Needs { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("below")]
+        public double Below { get; set; } = default!;
+
+    }
+
+    /// <summary>
+    /// While somebody shows a sign that is heard (signs: heard_m), every sleeper within that range may wake: chance x by_distance x by_trust x by_sleep, drawn every every_minutes from its own random stream. What the woken one does then is its own choice.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class WakesSleepers
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("enabled")]
+        public bool Enabled { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("every_minutes")]
+        public int EveryMinutes { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("chance")]
+        public double Chance { get; set; } = default!;
+
+        /// <summary>
+        /// Points [metres, factor] with ascending metres.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("by_distance")]
+        public System.Collections.Generic.ICollection<System.Collections.Generic.ICollection<double>> ByDistance { get; set; } = new System.Collections.ObjectModel.Collection<System.Collections.Generic.ICollection<double>>();
+
+        /// <summary>
+        /// Points [the sleeper's trust in the one it hears, factor].
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("by_trust")]
+        public System.Collections.Generic.ICollection<System.Collections.Generic.ICollection<double>> ByTrust { get; set; } = new System.Collections.ObjectModel.Collection<System.Collections.Generic.ICollection<double>>();
+
+        /// <summary>
+        /// Points [the sleeper's own need sleep, factor]: the exhausted sleep on.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("by_sleep")]
+        public System.Collections.Generic.ICollection<System.Collections.Generic.ICollection<double>> BySleep { get; set; } = new System.Collections.ObjectModel.Collection<System.Collections.Generic.ICollection<double>>();
+
+    }
+
+    /// <summary>
     /// A3220: the signs of one group of needs. The lowest need of the group decides; of the levels it is below, the lowest one shows.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -135,6 +213,10 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("phases")]
         public System.Collections.Generic.ICollection<LifePhase> Phases { get; set; } = new System.Collections.ObjectModel.Collection<LifePhase>();
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("crying")]
+        public Crying? Crying { get; set; } = default!;
 
     }
 

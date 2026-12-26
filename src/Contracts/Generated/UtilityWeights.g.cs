@@ -59,6 +59,39 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
+    /// A3318 (GWTL #57772): what the inhabitant could not get at - it hangs too high, or no way leads there - it remembers for that one thing at the first try: for the routine every action that fails for this reason there, and going to the remembered place of the thing, weighs weight times as much. Ends when it sees that the thing hangs or lies otherwise, when it gets at it, and after forget_hours; it does not count while the inhabitant could reach as high as the thing hung (up in a crown), nor for a missing way elsewhere_m from where it found none. A weight, no ban; what it sees, may be offered and may think of stays.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class OutOfReachMemory
+    {
+
+        /// <summary>
+        /// Whether anything of it is remembered.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("enabled")]
+        public bool Enabled { get; set; } = default!;
+
+        /// <summary>
+        /// Game hours after the last vain try until it is forgotten.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("forget_hours")]
+        public double ForgetHours { get; set; } = default!;
+
+        /// <summary>
+        /// Factor on the score.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("weight")]
+        public double Weight { get; set; } = default!;
+
+        /// <summary>
+        /// How far (m) from the place where it found no way it may look for one again.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("elsewhere_m")]
+        public double ElsewhereM { get; set; } = default!;
+
+    }
+
+    /// <summary>
     /// Ends repeating without effect (W1696): when an inhabitant does the same action on the same target at about the same spot this many times in a row and none of them changed a need, mood, belief or relation by at least min_effect, the action rests for a while; it is neither chosen nor offered to the decider, and an answer still waiting for it is dropped. Optional: without it nothing rests.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -99,6 +132,10 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("fruitless")]
         public FruitlessTargets? Fruitless { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("out_of_reach")]
+        public OutOfReachMemory? OutOfReach { get; set; } = default!;
 
         /// <summary>
         /// A3220 (GWTL #55405/#56989): true = a rest on another inhabitant, and that the action was fruitless there, end as soon as the one who tried sees or hears a NEW sign (aging phase signs) on that inhabitant - one that was not there when the action began to rest, or that was gone since and is back. A sign that lasts is not new. Its own perception, never the true need. Default false.
