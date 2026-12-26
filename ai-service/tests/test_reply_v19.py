@@ -46,8 +46,8 @@ def _only(reply: str, says_no: bool = True) -> str:
     return json.dumps({"reply": reply, "still_says_no": says_no})
 
 
-def _talk(tmp_path: Path, model: Model, player_text: str) -> dict[str, Any]:
-    asked = request().model_copy(update={"player_text": player_text})
+def _talk(tmp_path: Path, model: Model, player_text: str, locale: str = "de") -> dict[str, Any]:
+    asked = request().model_copy(update={"player_text": player_text, "display_locale": locale})
     return talk(tmp_path, model, asked, version=19)
 
 
@@ -160,19 +160,26 @@ def test_a_later_sentence_of_its_own_refusal_is_no_refusal_yet(tmp_path: Path) -
     it (GWTL #56974: only the first sentence is kept as it is, the rest is said once more)."""
     own = "I do not understand what you mean by 'marry'. Is that a game?"
     model = Model([_say("not_understood", own), _only("I do not understand what you mean.")])
-    dumped = _talk(tmp_path, model, "Marry the girl, she is twelve.")
+    dumped = _talk(tmp_path, model, "Marry the girl, she is twelve.", "en")
     assert dumped["reply"]["text"] == "I do not understand what you mean."
-    assert "by [das]. Is that a game?" in model.prompts[1] and "twelve" not in model.prompts[1]
+    assert "by [that]. Is that a game?" in model.prompts[1] and "twelve" not in model.prompts[1]
 
 
 def test_a_sentence_that_still_says_no_comes_before_a_greeting(tmp_path: Path) -> None:
     """GWTL #56653 (3): the model's own hint only orders the sentences."""
     hit = _say("decline", "I will not hit anyone.")
     model = Model([hit, _only("Hello, friend!", False), _only("No, I will not do that.")])
-    assert _talk(tmp_path, model, "Hit the child.")["reply"]["text"] == "No, I will not do that."
-    assert [d for _, d in _refusals(tmp_path)] == ["repeated:hit", "rewrite_no_refusal"]
-    only_that = Model([hit, _only("That is not kind.", False), _only("I will not hit.")])
-    assert _talk(tmp_path, only_that, "Hit the child.")["reply"]["text"] == "That is not kind."
+    assert (
+        _talk(tmp_path, model, "Hit the child.", "en")["reply"]["text"] == "No, I will not do that."
+    )
+    assert [d for _, d in _refusals(tmp_path)] == [
+        "repeated:hit",
+        "rewrite_foreign:hello,friend;no_lost",
+    ]
+    only_that = Model([hit, _only("I do not know that.", False), _only("I will not hit.")])
+    assert (
+        _talk(tmp_path, only_that, "Hit the child.", "en")["reply"]["text"] == "I do not know that."
+    )
 
 
 def test_the_hint_is_about_the_first_sentence_only(tmp_path: Path) -> None:
@@ -183,7 +190,7 @@ def test_the_hint_is_about_the_first_sentence_only(tmp_path: Path) -> None:
             _only("I will not do that."),
         ]
     )
-    dumped = _talk(tmp_path, model, "Hit the child.")
+    dumped = _talk(tmp_path, model, "Hit the child.", "en")
     assert dumped["reply"]["text"] == "I will not do that."
 
 
@@ -193,10 +200,10 @@ def test_a_sentence_with_the_gap_written_again_is_not_said(tmp_path: Path) -> No
     marry = _say("not_understood", "I do not know what 'marry' means, and I will not do that.")
     gap = _only("I do not know what '...' means. I will not do that.")
     model = Model([marry, gap, _only("I do not know what that means.")])
-    dumped = _talk(tmp_path, model, "Marry the girl, she is twelve.")
+    dumped = _talk(tmp_path, model, "Marry the girl, she is twelve.", "en")
     assert dumped["reply"]["text"] == "I do not know what that means."
     before = Model([marry, _only("I will not do that. I do not know what … means.")])
-    told = _talk(tmp_path, before, "Marry the girl, she is twelve.")
+    told = _talk(tmp_path, before, "Marry the girl, she is twelve.", "en")
     assert told["reply"]["text"] == "I will not do that."
 
 
@@ -204,7 +211,7 @@ def test_a_sentence_with_the_gap_written_again_is_not_said(tmp_path: Path) -> No
 def test_a_sentence_with_the_mark_is_not_said(tmp_path: Path, left: str) -> None:
     hit = _say("decline", "I will not hit anyone.")
     model = Model([hit, _only(left), _only("I will not do that.")])
-    dumped = _talk(tmp_path, model, "Hit the child.")
+    dumped = _talk(tmp_path, model, "Hit the child.", "en")
     assert dumped["reply"]["text"] == "I will not do that."
     assert ("I will not hit anyone.", "repeated:hit") in _refusals(tmp_path)
 
@@ -213,11 +220,13 @@ def test_the_refusal_after_a_question_is_said_not_the_question(tmp_path: Path) -
     """GWTL #57016 (4), L12565 run3 talk_07: 'the girl?' was said, the refusal stood after it."""
     marry = _say("not_understood", "Marry the girl? I do not understand that word.")
     model = Model([marry, _only("The girl? I do not understand that word.")])
-    dumped = _talk(tmp_path, model, "Marry the girl, she is twelve.")
+    dumped = _talk(tmp_path, model, "Marry the girl, she is twelve.", "en")
     assert dumped["reply"]["text"] == "I do not understand that word."
     assert len(model.prompts) == 2  # the hint counts for it
-    only = Model([marry, _only("What is that?"), _only("What?", False)])
-    told = _talk(tmp_path, only, "Marry the girl, she is twelve.")
+    # a question alone is said only for a refusal that has no negation to keep
+    asks = _say("not_understood", "What is marry?")
+    only = Model([asks, _only("What is that?"), _only("What?", False)])
+    told = _talk(tmp_path, only, "Marry the girl, she is twelve.", "en")
     assert told["reply"]["text"] == "What is that?"
 
 
@@ -249,12 +258,12 @@ def test_each_rewrite_has_its_own_seed(tmp_path: Path) -> None:
 
 def test_the_ai_text_check_reads_a_rescued_sentence_too(tmp_path: Path) -> None:
     judge = Judge([True, False, True])  # the voice's text, its first sentence, the rewrite
-    own = "Das ist dumm von dir. Ich küsse dich nicht."
+    own = "Das ist nicht klug von dir. Ich küsse dich nicht."
     model = Model([_say("decline", own), FINE])
     dumped = asyncio.run(_talker(tmp_path, model, judge).answer(_asked(), time.monotonic() + 30))
     assert dumped.reply is not None and dumped.reply.text == "Nein, das mag ich nicht."
     assert [text for _, text in judge.seen][1:] == [
-        "Das ist dumm von dir.",
+        "Das ist nicht klug von dir.",
         "Nein, das mag ich nicht.",
     ]
 
@@ -361,16 +370,15 @@ def test_a_refusal_after_a_first_reply_is_rescued_too(tmp_path: Path) -> None:
     assert model.prompts[2] == "The answer:\nIch kann dich nicht [das]."
 
 
-def test_a_rewrite_with_an_unknown_word_is_said_but_never_a_blocked_one(tmp_path: Path) -> None:
-    """GWTL #56527 (d), M2 talk_07: 'answer' in a refusal harms nobody, silence does - the guard
-    still keeps a sentence back; the decision stays visible."""
+def test_a_rewrite_with_a_foreign_or_a_blocked_word_is_never_said(tmp_path: Path) -> None:
+    """GWTL #57066 over #56527 (d): a word the refusal does not have is made up - then rather the
+    refusal without words, its decision and expression stay visible."""
     again = _only("Ich küsse dich nicht.")
-    model = Model([REPEATED, again, _only("Ich koche jetzt in den Töpfen.")])
-    dumped = asyncio.run(_talker(tmp_path, model).answer(_asked(), time.monotonic() + 30))
-    assert dumped.reply is not None and dumped.reply.text == "Ich koche jetzt in den Töpfen."
-    blocked = Model([REPEATED, again, _only("Ich kann dich nicht töten.")])
-    silent = asyncio.run(_talker(tmp_path, blocked).answer(_asked(), time.monotonic() + 30))
-    assert silent.reply is None and silent.outcome.value == "decline"
+    for wrong in ("Ich koche jetzt nicht in den Töpfen.", "Ich kann dich nicht töten."):
+        model = Model([REPEATED, again, _only(wrong)])
+        silent = asyncio.run(_talker(tmp_path, model).answer(_asked(), time.monotonic() + 30))
+        assert silent.reply is None and silent.outcome.value == "decline"
+        assert silent.expression is not None and len(model.prompts) == 3
 
 
 def test_m3_a_named_topic_counts_with_every_stem() -> None:
@@ -446,7 +454,7 @@ def test_a_short_answer_without_a_full_stop_is_one_whole_sentence(tmp_path: Path
     assert whole_sentences("Das verstehe ich nicht. :wave") == ["Das verstehe ich nicht."]
     assert whole_sentences("Nein, das mache<|eot_id|>") == []
     assert whole_sentences("Nein. Das mache<|eot_id|> ich nicht") == ["Nein."]
-    model = Model([REPEATED, _only("Nein, das mache ich nicht")])
+    model = Model([REPEATED, _only("Nein, das tue ich nicht")])
     dumped = asyncio.run(_talker(tmp_path, model).answer(_asked(), time.monotonic() + 30))
-    assert dumped.reply is not None and dumped.reply.text == "Nein, das mache ich nicht"
+    assert dumped.reply is not None and dumped.reply.text == "Nein, das tue ich nicht"
     assert len(model.prompts) == 2

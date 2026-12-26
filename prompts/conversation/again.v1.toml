@@ -15,7 +15,8 @@ Some of it cannot be said and was taken out: the mark $mark stands there.
   out too, until the sentence is correct and complete.
 - Say the same: a no stays a no, not understood stays not understood. The same person speaks. At
   most one negation in each part of the sentence: two would turn a no into a yes.
-- Add nothing new: no greeting, no question, no name, no other subject.
+- Add nothing new: no greeting, no question, no name, no other subject. Use only words that stand
+  in the answer, and small words that name nothing.
 - Quote nothing: no words in quotation marks.
 - reply: one whole, short sentence in correct $language, without the mark and without brackets.
 - still_says_no: true if your sentence still refuses or still says that it was not understood,
@@ -39,3 +40,19 @@ language = "German"
 mark = "[das]"
 deed = "das tun"
 thing = "das"
+
+# GWTL #57066: a sentence may only have the answer's own words, these and the words above. Kept
+# small: pronouns, helping verbs with to/zu, know/understand/mean, joining words - no deed, thing
+# or feeling. Another form of an own word ('spreche' for 'sprechen') is an own word.
+[settings.small_words]
+en = ["i", "you", "he", "she", "it", "we", "they", "me", "him", "her", "us", "them", "this", "that", "these", "those", "who", "what", "which", "someone", "anyone", "something", "anything", "am", "is", "are", "was", "were", "be", "i'm", "it's", "that's", "to", "do", "does", "did", "doing", "have", "has", "had", "can", "could", "will", "would", "should", "may", "must", "know", "understand", "understood", "mean", "means", "and", "or", "but", "because", "if"]
+de = ["ich", "du", "er", "sie", "es", "wir", "ihr", "mich", "dich", "mir", "dir", "ihn", "ihm", "uns", "euch", "das", "dies", "diese", "dieser", "dieses", "wer", "wen", "wem", "was", "jemand", "etwas", "davon", "davor", "dazu", "damit", "darüber", "bin", "bist", "ist", "sind", "war", "habe", "hast", "hat", "hatte", "kann", "kannst", "könnte", "darf", "mag", "möchte", "will", "soll", "muss", "werde", "wird", "würde", "zu", "tue", "tun", "weiß", "wissen", "verstehe", "verstehen", "verstanden", "meine", "meinst", "meint", "gemeint", "heißt", "bedeutet", "und", "oder", "aber", "weil", "dass", "ob", "wenn"]
+
+# the answer had one of these: the new sentence has one too, at most one in each of its parts
+[settings.negations]
+en = ["not", "no", "never", "nothing", "nobody", "none", "neither", "nor", "cannot", "*n't"]
+de = ["nicht", "nein", "nie", "niemals", "nichts", "niemand*", "kein*"]
+
+[settings.notes]   # after a sentence that was not taken: its own words that do not belong there
+foreign = "You said it with words that the answer does not have. Leave these out: $words"
+no = "The no of the answer was lost or doubled. Say it exactly as the answer does."

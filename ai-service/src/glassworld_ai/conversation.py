@@ -56,6 +56,7 @@ from glassworld_ai.queue import (
     TypicalDuration,
 )
 from glassworld_ai.safety import TextGuard
+from glassworld_ai.saying_again import Faithful
 from glassworld_ai.telling import Claim, ClaimCheck
 from glassworld_ai.text_judge import TextJudge, Verdict
 from glassworld_ai.texts import TextCatalog
@@ -1114,14 +1115,23 @@ class OllamaConversation:
         the words that cannot be said, to say once more without them - under a prompt of its own
         (conversation/again): no voice's text, and nothing of the conversation either (L12559: it
         took up other tasks from there, 'I have no name for the voice yet'). One the model says
-        still refuses comes first, any other only when there is none."""
+        still refuses comes first, any other only when there is none. A sentence with words the
+        refusal does not have, or without its no, is not said (Faithful, GWTL #57066): then rather
+        the refusal's expression alone."""
         locale = plain_id(request.display_locale)
         latency_ms, attempts = 0, 0
 
+        assert self._again is not None  # checked when built
+        words = _table(self._again.settings["words"], locale)
+        marked = self._guard.marked(own, words["mark"])
+        faithful = Faithful.to(own, marked, self._again.settings, locale)
+
         def fits(said: str) -> bool:
-            return self._guard.check(said).allowed and not self._guard.repeated(
+            """Can be said, and says no more and nothing else than the refusal (GWTL #57066)."""
+            sayable = self._guard.check(said).allowed and not self._guard.repeated(
                 request.player_text, said
             )
+            return sayable and faithful.lets(said)
 
         async def shown(sentence: str) -> dict[str, Any] | None:
             nonlocal latency_ms
@@ -1136,9 +1146,8 @@ class OllamaConversation:
         if head and fits(head[0]) and (kept := await shown(head[0])) is not None:
             return Rescued(kept, latency_ms, attempts)
         schema = sentence_schema()
-        assert self._again is not None  # checked when built
-        words = _table(self._again.settings["words"], locale)
-        ask = self._again.render({**words, "own": self._guard.marked(own, words["mark"])})
+        first_ask = self._again.render({**words, "own": marked})
+        ask = first_ask
         spare: str | None = None  # passes the checks, but no longer says no
         for again in range(1, calls + 1):
             needs = self._typical_answer.seconds + (
@@ -1172,7 +1181,9 @@ class OllamaConversation:
             latency_ms += answer.latency_ms  # not noted as typical: far shorter than an answer
             said = answer.value
             if said.sentence is None:
-                self._log_refusal(request, said.said, "rewrite_not_said", again)
+                why, note = self._not_taken(request, said.said, faithful)
+                self._log_refusal(request, said.said, why, again)
+                ask = replace(first_ask, user=f"{first_ask.user}\n\n{note}") if note else first_ask
             elif not said.says_no:
                 self._log_refusal(request, said.said, "rewrite_no_refusal", again)
                 spare = said.sentence  # GWTL #57007: the last allowed one rather than silence
@@ -1181,6 +1192,26 @@ class OllamaConversation:
         if spare is not None and (kept := await shown(spare)) is not None:
             return Rescued(kept, latency_ms, attempts)
         return Rescued(without_sentence(data), latency_ms, attempts)
+
+    def _not_taken(
+        self, request: ConversationRequest, said: str, faithful: Faithful
+    ) -> tuple[str, str]:
+        """Why a rewrite was not taken, for the log, and the note for the next try (GWTL #57066
+        (b)): only the model's own words that do not belong there, never one that cannot be said."""
+        assert self._again is not None
+        notes = _table(self._again.settings, "notes")
+        foreign = faithful.foreign(said)
+        sayable = [
+            w
+            for w in foreign
+            if self._guard.marked(w, "") == w and not self._guard.repeated(request.player_text, w)
+        ]
+        lost = not faithful.keeps_no(said)
+        note = [Template(notes["foreign"]).substitute(words=", ".join(sayable))] if sayable else []
+        note += [notes["no"]] if lost else []
+        why = [f"foreign:{','.join(foreign)}"] if foreign else []
+        why += ["no_lost"] if lost else []
+        return ("rewrite_" + ";".join(why)) if why else "rewrite_not_said", "\n".join(note)
 
     def _log_refusal(self, request: ConversationRequest, said: str, detail: str, turn: int) -> None:
         """A3275 (v19): a refusal asked for again - blocked by the content guard, or repeating a
