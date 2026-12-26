@@ -154,6 +154,32 @@ public sealed class OutOfReachMemoryTests
     }
 
     [Fact]
+    public void OfTwoFruitsInSightTheOneItFoundNoWayToIsOfferedLastButStaysOffered()
+    {
+        // GWTL #57922: what helps against a pressing need, for the decider (A3327).
+        var host = SimulationHost.CreateEmpty(Remembering.Value, 5, new SilentPort(), "de");
+        var model = host.Content.InhabitantModel;
+        var who = new Inhabitant("inh-000001", "female", 25, new Position(0, 0), model.Needs.ToDictionary(n => n.Id, _ => 1.0, StringComparer.Ordinal),
+            model.Moods.ToDictionary(m => m.Id, m => m.Baseline, StringComparer.Ordinal),
+            model.Start.Traits.ToDictionary(t => t.Id, t => (t.Min + t.Max) / 2, StringComparer.Ordinal), 1.0)
+        { LifeStage = "adult" };
+        host.Inhabitants.Add(who);
+        who.Beliefs.Set("apple", "edible", true, 0.9);
+        who.Needs["hunger"] = 0.2;
+        var near = host.Objects.Spawn("apple", new Position(3, 0));
+        var far = host.Objects.Spawn("apple", new Position(9, 0));
+        (string, string) Offered(params WorldObject[] things) => Assert.Single(host.Inhabitants.HelpInSight(host.World, who, things, ["hunger"], 0.5, (_, _) => true));
+        Assert.Equal(("eat", near.Id), Offered(near, far));
+
+        who.Unreached.Add(new UnreachedThing(near.Id, host.World.Tick + 10_000, near.Position, null, who.Position));
+        Assert.Equal(("eat", far.Id), Offered(near, far));
+        Assert.Equal(("eat", near.Id), Offered(near)); // nothing else: no ban
+
+        who.Unreached[0] = who.Unreached[0] with { From = new Position(200, 0) };
+        Assert.Equal(("eat", near.Id), Offered(near, far)); // from elsewhere it may look for a way again
+    }
+
+    [Fact]
     public void SwitchedOffInTheDataNothingIsRemembered()
     {
         var (host, who, high) = Island(ContentDirectory);

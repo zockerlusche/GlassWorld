@@ -1249,7 +1249,8 @@ public sealed class UtilityBrain
                 && string.Equals(line.Data.Need, need, StringComparison.Ordinal) && Applies(inhabitant, line.Data, scratch)).Select(line => line.Data).ToList();
             var nearest = things
                 .SelectMany(thing => lines.Where(c => Helps(inhabitant, thing.TypeId, c)).Select(c => (c.Action, Thing: thing)))
-                .OrderBy(o => Distance(inhabitant.Position, o.Thing.Position)).ThenBy(o => o.Thing.Id, StringComparer.Ordinal)
+                .OrderBy(o => Unreached(inhabitant, o.Action, o.Thing.Id, scratch) < 1) // A3318: what it could not get at only when there is nothing else
+                .ThenBy(o => Distance(inhabitant.Position, o.Thing.Position)).ThenBy(o => o.Thing.Id, StringComparer.Ordinal)
                 .FirstOrDefault(o => possible(o.Action, o.Thing));
             if (nearest.Thing is { } best && !found.Contains((nearest.Action, best.Id)))
             {

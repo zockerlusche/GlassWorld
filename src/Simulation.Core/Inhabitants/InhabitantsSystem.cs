@@ -2496,7 +2496,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 // A try out of reach changes nothing, like a use without effect (W1696): tried again and again, the
                 // action rests on that thing for the data's hours - the routine chose the same high apple every minute.
                 CountRepeat(world, inhabitant, activity, changed: false);
-                RememberUnreached(world, inhabitant, target, above, null);
+                RememberUnreached(world, inhabitant, target, AboveCm?.Invoke(target.Id), null);
                 inhabitant.Activity = null;
                 return;
             }
