@@ -38,7 +38,7 @@ NOT_READ = {
     "OwnWork.for_need": "the decide version after v38 reads it (A3322, D4921)",
     "OwnWork.for_idea": "the decide version after v38 reads it (A3322, D4921)",
     "OwnWork.tried": "the decide version after v38 reads it (A3322, D4921)",
-    "PerceivedObject.covered": "the decide version after v38 reads it, with lying_still of a thing (A3319)",
+    "PerceivedObject.covered": "the decide version after v38 reads it (A3319, D4952)",
 }
 
 

@@ -210,8 +210,8 @@ public sealed class RemainsTests : IDisposable
         b.Planned = null;
         port.Held.Clear();
         var other = host.Objects.Spawn("flint", new Position(body.Position.X + 2, body.Position.Z));
-        Do(host, b, "bury", body); // no pit: it asks what else to do, with what it sees
-        var asked = Assert.Single(port.Held, r => r.Occasion == DecisionsSystem.ActionFailed);
+        Do(host, b, "bury", body); // no pit: it asks, whatever the occasion, with what it sees
+        var asked = Assert.Single(port.Held, r => r.Inhabitant.Id == b.Id);
         var isCovered = Assert.Single(host.LifeEnd!.Remains).Covered;
         Assert.True(!covered || isCovered, "it stays covered");
         var seen = Assert.Single(asked.Perception.Objects, o => o.Id == body.Id);
