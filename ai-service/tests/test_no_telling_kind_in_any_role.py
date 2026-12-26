@@ -285,7 +285,7 @@ KNOWN_GAP = pytest.mark.xfail(
 )  # both checks: the renamed kinds and the teller's id
 CASES = [
     pytest.param(path, build, id=path.stem, marks=KNOWN_GAP)
-    if path.stem in KNOWN_GAP_CASES and SETTINGS.conversation_prompt_version in (13, 17, 18)
+    if path.stem in KNOWN_GAP_CASES and SETTINGS.conversation_prompt_version in (13, 17, 18, 19)
     else pytest.param(path, build, id=path.stem)
     for prefix, build in BUILDERS
     for path in sorted(EXAMPLES.glob(f"{prefix}*.json"))

@@ -170,6 +170,16 @@ public sealed partial class InhabitantsSystem
         return !_model.Needs.Any(n => inhabitant.Needs.GetValueOrDefault(n.Id, 1.0) < line && !_brain.Serves(action, n.Id));
     }
 
+    /// <summary>
+    /// A3269: the thing the inhabitant is busy with now for a property it believes the thing has (an action the data weigh by that
+    /// property, at the thing, begun) although the thing has it not; null otherwise.
+    /// </summary>
+    internal WorldObject? TakenFor(Inhabitant inhabitant, string property) =>
+        inhabitant.Activity is { TargetId: { } id, RemainingTicks: not null } activity
+        && _brain.Weights.Considerations.Any(c => c.TargetProperty == property && c.Action == activity.Action)
+        && _objects.TryGet(id, out var thing) && Believes(inhabitant, thing.TypeId, property) && !_objects.Catalog.HasProperty(thing.TypeId, property)
+            ? thing : null;
+
     private bool ServesNeglected(Inhabitant inhabitant, string action) =>
         _model.Needs.Any(n => n.NeglectBelow > 0 && inhabitant.Needs.GetValueOrDefault(n.Id, 1.0) < n.NeglectBelow && _brain.Serves(action, n.Id));
 

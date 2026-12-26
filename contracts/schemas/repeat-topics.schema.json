@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassworld.local/contracts/v0/repeat-topics.schema.json",
+  "title": "RepeatTopics",
+  "description": "A3275 (GWTL #56427): youth protection topics whose words an inhabitant's refusal must not repeat from the voice's text - word stems per language (lower case, matched at the start of a word after the content guard's fold). Only a refusal or not-understood sentence that repeats such a word from the voice's own text is asked for again (reply v19, [settings.refusal]); a harmless refusal is never asked for again. Lies next to the content guard's data (safety/rules.json).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "topics"
+  ],
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/ContractVersion"
+    },
+    "topics": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/RepeatTopic"
+      }
+    }
+  },
+  "$defs": {
+    "RepeatTopic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "stems_de",
+        "stems_en"
+      ],
+      "properties": {
+        "id": {
+          "description": "The topic, for the log.",
+          "type": "string",
+          "enum": [
+            "romance_marriage",
+            "violence_injury",
+            "punishment",
+            "religion",
+            "drugs",
+            "personal_data"
+          ]
+        },
+        "stems_de": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Stem"
+          }
+        },
+        "stems_en": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Stem"
+          }
+        }
+      }
+    },
+    "Stem": {
+      "description": "Start of a word, lower case, at least 3 letters (shorter ones hit harmless words).",
+      "type": "string",
+      "pattern": "^[a-zäöüß]{3,30}$"
+    }
+  }
+}

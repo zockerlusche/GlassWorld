@@ -51,7 +51,7 @@ def test_decide_v30_says_what_v29_says_and_only_adds_two_words() -> None:
     assert {k: v for k, v in v30.settings.items() if k != "farther"} == {
         k: v for k, v in v29.settings.items() if k != "farther"
     }
-    assert SETTINGS.decider_prompt_version == 29  # inactive until measured (D4740)
+    assert SETTINGS.decider_prompt_version == 33  # v30 inactive (D4740)
 
 
 def test_decide_v30_calls_a_remembered_one_by_the_name_it_knows() -> None:
@@ -100,8 +100,8 @@ def test_reply_v15_says_what_v14_says_with_one_setting_more() -> None:
     assert (v15.system, v15.user) == (v14.system, v14.user)
     assert {k: v for k, v in v15.settings.items() if k != "property_words"} == v14.settings
     assert v15.settings["property_words"] == "names"
-    # inactive until measured (GWTL #55076); active is v18 (A3263, GWTL #56127)
-    assert SETTINGS.conversation_prompt_version == 18
+    # inactive until measured (GWTL #55076); active is v19 (A3275, GWTL #57118)
+    assert SETTINGS.conversation_prompt_version == 19
 
 
 def test_reply_v15_gives_a_known_property_its_german_phrase() -> None:

@@ -164,14 +164,21 @@
       "reason": "'bridges the gap', a verb"
     },
     {
-      "path": "prompts/conversation/reply.v18.toml",
+      "path": "content/safety/repeat_topics.json",
+      "word": "knife",
+      "status": "ok",
+      "owner": "GW2",
+      "reason": "a word stem of the youth protection topics, only to notice that a refusal repeats the voice's word - never in a prompt, never shown (A3275)"
+    },
+    {
+      "path": "prompts/conversation/reply.v19.toml",
       "word": "haus",
       "status": "ok",
       "owner": "GW2",
       "reason": "'Hause' (zu Hause, at home) in the grounding check's general words - not rendered (A1818, B3065: moved with the active version)"
     },
     {
-      "path": "prompts/decider/decide.v29.toml",
+      "path": "prompts/decider/decide.v33.toml",
       "word": "haus",
       "status": "ok",
       "owner": "GW2",

@@ -15,8 +15,9 @@ from __future__ import annotations
 import json
 import re
 import time
-from collections.abc import Callable, Collection, Sequence
-from dataclasses import replace
+from collections.abc import Callable, Collection, Iterable, Sequence
+from dataclasses import dataclass, replace
+from itertools import dropwhile
 from pathlib import Path
 from string import Template
 from typing import Any, ClassVar, Protocol, cast
@@ -36,6 +37,7 @@ from glassworld_ai.grounding import (
     unknown_nouns,
     word_rules,
 )
+from glassworld_ai.jobs import JobFailedError
 from glassworld_ai.llm.jobcall import (
     InvalidOutputError,
     ModelCallSettings,
@@ -54,6 +56,7 @@ from glassworld_ai.queue import (
     TypicalDuration,
 )
 from glassworld_ai.safety import TextGuard
+from glassworld_ai.saying_again import Faithful, words_of
 from glassworld_ai.telling import Claim, ClaimCheck
 from glassworld_ai.text_judge import TextJudge, Verdict
 from glassworld_ai.texts import TextCatalog
@@ -82,6 +85,40 @@ from glassworld_contracts.models.conversation_response_schema import Conversatio
 ROLE_PROMPT = "conversation/reply"
 ROLE = "conversation"
 REPLY_MAX = 200
+# v19 (GWTL #56633 (2)): after a caught refusal one sentence is wanted - a shorter limit, less time
+SENTENCE_MAX = 120
+SEEDS = 2_147_483_648  # as in ask_model
+# a gap in a sentence: dots or brackets instead of a word
+_TAKEN = "[]"  # stands for a word taken out (TextGuard.marked); no word itself
+_GAP = re.compile(r"\.{2,}|\u2026|[\[\]]")
+# GWTL #56633 (3): a model's control token ('<|eot_id|>') and all after it never reach the player
+_CONTROL = re.compile(r"<\|[^|>]*\|>.*", re.DOTALL)
+# a whole sentence: up to its end mark (and a closing quote); a cut-off rest without one is none
+_SENTENCE = re.compile(r"[^.!?\u2026]*[.!?\u2026]+[\"'\u00bb\u201c\u201d]?")
+
+
+def without_control(text: str) -> str:
+    """The text before the first control token of the model."""
+    return _CONTROL.sub("", text).strip()
+
+
+def _ended(text: str) -> list[str]:
+    """The sentences of `text` that have their end mark."""
+    return [m.group(0).strip() for m in _SENTENCE.finditer(text) if m.group(0).strip()]
+
+
+def whole_sentences(text: str, limit: int = SENTENCE_MAX) -> list[str]:
+    """v19 (GWTL #56633 (1)): the whole sentences of a reply in order, control tokens cut off. A
+    text without any end mark is one sentence too (GWTL #56639: 'Nein, das mache ich nicht') -
+    unless it was cut off: it reached the length limit, or a control token stood in it. A rest
+    after a whole sentence is none (M5: '... nicht.) :wave')."""
+    clean = without_control(text)
+    sentences = _ended(clean)
+    if clean and not sentences and clean == text.strip() and len(text) < limit:
+        return [clean]
+    return sentences
+
+
 OUTCOMES = ("reply", "gesture", "not_understood", "decline")
 # A3137 PR2 (B6 R13): what the AI text check returns for a refused player's text - never a
 # choice of the model, so it stays out of the model's schema.
@@ -191,6 +228,60 @@ def _base_schema(expressions: list[str]) -> dict[str, Any]:
     }
 
 
+def sentence_schema() -> dict[str, Any]:
+    """v19 (GWTL #56590 (1), #56653): once a refusal was caught, the model only says its own
+    sentence again - outcome and expression stay those of the refusal - and tells whether it still
+    says no (its own answer; only a hint which sentence is taken first)."""
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["reply", "still_says_no"],
+        "properties": {
+            "reply": {"type": "string", "minLength": 1, "maxLength": SENTENCE_MAX},
+            "still_says_no": {"type": "boolean"},
+        },
+    }
+
+
+@dataclass(frozen=True)
+class Rewritten:
+    """One answer to the rewrite: all it said, the first whole sentence the checks let through, and
+    whether that one still says no (the model's hint is about its first sentence)."""
+
+    said: str
+    sentence: str | None
+    says_no: bool
+
+
+def parse_rewritten(raw: str, schema: dict[str, Any], fits: Callable[[str], bool]) -> Rewritten:
+    """GWTL #56633 (1): ONE sentence is said - the first whole one that passes, only shortened."""
+    try:
+        data: Any = json.loads(raw)
+    except json.JSONDecodeError as error:
+        raise InvalidOutputError(f"not JSON: {error.msg}") from error
+    errors = sorted(Draft202012Validator(schema).iter_errors(data), key=lambda e: list(e.path))
+    if errors:
+        first = errors[0]
+        raise InvalidOutputError(
+            f"{'/'.join(str(p) for p in first.path) or '(root)'}: {first.message}"
+        )
+    given = cast(dict[str, Any], data)
+    # a gap written down again ('I do not know what ... means') is no sentence, nor is what follows
+    said = _GAP.split(str(given["reply"]), maxsplit=1)
+    sentences = whole_sentences(said[0]) if len(said) == 1 else _ended(said[0])
+    # GWTL #57016 (4): 'The girl? I do not understand that word.' - the refusal comes after the
+    # question; a question is said only when nothing else can be
+    said_first = list(dropwhile(_asks, sentences))
+    chosen = next((one for one in (*said_first, *sentences) if fits(one)), None)
+    head = chosen == (said_first or sentences or [None])[0]
+    says_no = chosen is not None and head and given["still_says_no"] is True
+    return Rewritten(str(given["reply"]), chosen, says_no)
+
+
+def _asks(sentence: str) -> bool:
+    return sentence.rstrip("\"'\u00bb\u201c\u201d").endswith("?")
+
+
 def parse(
     raw: str,
     schema: dict[str, Any],
@@ -211,6 +302,8 @@ def parse(
             f"{'/'.join(str(p) for p in first.path) or '(root)'}: {first.message}"
         )
     values = cast(dict[str, Any], data)
+    if values["reply"]:
+        values["reply"] = without_control(str(values["reply"])) or None  # GWTL #56633 (3)
     if values["outcome"] == "reply":
         if not values["reply"]:
             raise InvalidOutputError("a reply needs a sentence")
@@ -219,6 +312,7 @@ def parse(
             raise InvalidOutputError(f"reply blocked by the content guard ({verdict.category})")
     elif answer_all and values["outcome"] != "gesture" and values["reply"]:
         if not guard.check(values["reply"]).allowed:
+            values["blocked_text"] = values["reply"]  # inside the service only (GWTL #56653)
             values["reply"] = None
             values["left_out"] = True  # B2644: no stand-in for a rejected sentence
     else:
@@ -239,6 +333,7 @@ def with_words(data: dict[str, Any], texts: TextCatalog | None, locale: str) -> 
     del texts, locale
     data = dict(data)
     data.pop("left_out", None)
+    data.pop("blocked_text", None)
     return data
 
 
@@ -730,6 +825,15 @@ def grounded(request: ConversationRequest, data: dict[str, Any]) -> dict[str, An
     }
 
 
+@dataclass(frozen=True)
+class Rescued:
+    """v19: the caught refusal with its rescued sentence (or none), and what that took."""
+
+    data: dict[str, Any]
+    latency_ms: int
+    attempts: int
+
+
 class OllamaConversation:
     def __init__(
         self,
@@ -749,8 +853,13 @@ class OllamaConversation:
         retries: int = 2,
         quiet: frozenset[str] = frozenset(),
         claims: ClaimCheck | None = None,
+        again: PromptTemplate | None = None,
     ) -> None:
         self._client, self._queue, self._template = client, queue, template
+        # A3275 (v19): how a refusal is said in other words (again_prompt); such a version needs it
+        self._again = again
+        if _refusal(template) is not None and again is None:
+            raise ValueError(f"{template.version_id} needs its prompt for refusals (again_prompt)")
         self._quiet = quiet  # A3149: Vocabulary.silent_when_false
         self._settings, self._log, self._guard = settings, log, guard
         # A3137 PR2 (B6 R13): the AI text check after the content guard - None = off.
@@ -784,16 +893,17 @@ class OllamaConversation:
             sorted(self._actions) if tips else None,
             player_name=naming,
         )
-        rendered = self._template.render(
-            values(
-                request,
-                self._template,
-                self._expressions,
-                self._texts,
-                (self._properties, self._actions),
-                self._quiet,
-            )
+        base = values(
+            request,
+            self._template,
+            self._expressions,
+            self._texts,
+            (self._properties, self._actions),
+            self._quiet,
         )
+        rendered = self._template.render(base)
+        refusal = _refusal(self._template)  # v19 (A3275): None = refusals as before
+        decided: object = None
         locale = plain_id(request.display_locale)
         latency_ms, attempts = 0, 0
         if self._judge is not None:
@@ -808,21 +918,36 @@ class OllamaConversation:
         check = grounding_check(request, self._template, self._texts, self._names)
         ask = rendered
         data: dict[str, Any] = {}
+        # A3275 (L12343): the handbook's 1 + 2 model calls per answer (meta.attempts <= 3) hold for
+        # the format retries inside ask_model and the new tries here TOGETHER - 5 calls broke the
+        # response contract once refusals were asked for again.
+        budget = 1 + max(self._settings.max_retries, self._retries)  # each at most 2
+        final_ask = False
         for turn in range(self._retries + 1):
             began = time.monotonic()
-            answer = await ask_model(
-                role=ROLE,
-                job=request,
-                rendered=ask,
-                schema=schema,
-                parse=lambda raw: parse(raw, schema, self._guard, self._texts is not None, check),
-                client=self._client,
-                queue=self._queue,
-                settings=self._settings,
-                log=self._log,
-                priority=Priority.PLAYER,
-                deadline=deadline,
-            )
+            # v19: in a new try of a refusal the last call stays free for the try without the
+            # voice's text - a format retry inside a middle try must not take it.
+            again_refusal = refusal is not None and turn > 0 and decided in REFUSING
+            reserve = 1 if again_refusal and not final_ask and turn < self._retries else 0
+            inner = min(self._settings.max_retries, max(0, budget - attempts - 1 - reserve))
+            try:
+                # GWTL #56527 (d): the LAST try of a refusal has no check for unknown words -
+                # 'answer' or 'creature' in a refusal harm nobody, silence does (W1701)
+                asked_check = None if final_ask else check
+                answer = await self._ask(request, ask, schema, asked_check, inner, deadline)
+            except JobFailedError as error:
+                if not (again_refusal and error.code == "invalid_model_output"):
+                    raise
+                # the earlier answer (its sentence already left out) stays; the last try follows
+                attempts += 1 + inner
+                self._log_refusal(request, "", "invalid", turn)
+                last = refusal.get(f"last_{decided}") if refusal is not None else None
+                if final_ask or attempts >= budget or not isinstance(last, str) or not last:
+                    # nothing usable: the decision stays visible (refusal or not understood)
+                    data = without_sentence(data)
+                    break
+                ask, final_ask = self._last_ask(base, request, last), True
+                continue
             latency_ms += answer.latency_ms
             attempts += answer.attempts
             self._typical_answer.note(time.monotonic() - began)
@@ -832,13 +957,52 @@ class OllamaConversation:
             # A3258 part 2: the cheap check of claims first, then the AI text check - every new
             # answer through both (GWTL #55531 (4)); one note per new try, no chain of both, and
             # together at most the new tries of today (#55531 (3)).
-            told = self._told(data, request)
-            note = grounding_note(self._template, unknown) if unknown else None
+            # GWTL #56527 (d): in the last try of a refusal only the guard may still keep the
+            # sentence back - no claim check, no unknown words
+            told = None if final_ask else self._told(data, request)
+            note = grounding_note(self._template, unknown) if unknown and not final_ask else None
+            outcome = answer.value.get("outcome")
+            if turn == 0 or outcome in REFUSING:
+                # v19 (GWTL #56527 (a)): the latest refusal or not-understood decides the last
+                # try, also when the first answer was a reply (M2: talk_07, unseen2_s02)
+                decided = outcome
+            refusing = refusal is not None and outcome in REFUSING
+            # v19 (A3275, GWTL #56427): a refusal the content guard blocked was left out at once
+            # (B2644), one repeating a youth protection word of the voice's text was said - now its
+            # own sentence is rescued (GWTL #56653), never asked for anew
+            blocked = refusing and answer.value.get("left_out") is True
+            repeated = (
+                self._guard.repeated(
+                    request.player_text, str(said), plain_id(request.display_locale)
+                )
+                if refusing and said
+                else []
+            )
+            if refusal is not None and (blocked or repeated):
+                own = str(answer.value.get("blocked_text") if blocked else said)
+                why = "blocked" if blocked else "repeated:" + ",".join(repeated[:3])
+                self._log_refusal(request, own, why, turn)
+                calls = min(self._retries - turn, budget - attempts)
+                rescued = await self._rescue(request, data, own, calls, deadline)
+                data = rescued.data
+                latency_ms += rescued.latency_ms
+                attempts += rescued.attempts
+                break
             if note is not None:
                 # A3263 (GWTL #55678): a sentence with a noun it cannot know is asked for again
                 # (v18) instead of left out at once - the note names only its own word; in the
                 # same budget as told and the AI text check
                 self._log_ungrounded(request, str(said or ""), unknown, turn)
+                if refusing and said:
+                    # GWTL #57082 (b), M6 run8 talk_03: 'I cannot understand that. ... for adults'
+                    # was asked anew twice and ended as a gesture - its first sentence was fine
+                    first, spent = await self._first_own(
+                        request, data, str(said), None, unknown, deadline
+                    )
+                    latency_ms += spent
+                    if first is not None:
+                        data = first
+                        break
                 judged, spent, again, why = "refused", 0, note, "unknown"
             elif told:
                 self._log_told(request, data, told, turn)
@@ -855,7 +1019,7 @@ class OllamaConversation:
                     self._log_unjudged(request, data, turn)  # GWTL #55638: the deadline
                     data = without_sentence(data)  # A3137: unchecked = not shown (#52263)
                 break
-            if turn == self._retries or again is None:
+            if turn == self._retries or again is None or attempts >= budget:
                 data = without_sentence(data)  # ADR-0005: then only the expression
                 break
             needs = self._typical_answer.seconds + (
@@ -868,7 +1032,14 @@ class OllamaConversation:
                 self._log_no_time(request, str(said or ""), why, left, needs, turn)
                 data = without_sentence(data)
                 break
-            ask = replace(rendered, user=rendered.user + "\n\n" + again)
+            last = refusal.get(f"last_{decided}") if refusal is not None else None
+            final = turn + 1 == self._retries or attempts + 1 == budget  # one call left
+            if final and decided in REFUSING and isinstance(last, str) and last:
+                # v19 (GWTL #56427 (3)): the LAST try of a refusal or not-understood answer gets no
+                # voice text - only its own decision; what is not there cannot be repeated.
+                ask, final_ask = self._last_ask(base, request, last), True
+            else:
+                ask = replace(rendered, user=rendered.user + "\n\n" + again)
         data["voice"] = (
             checked_voice(request, data, seen, self._guard, voice_sent(self._template), self._texts)
             if self._voice
@@ -910,6 +1081,205 @@ class OllamaConversation:
                 outcome="refused",
                 raw_output=str(data["reply"]),
                 detail="told:" + ",".join(f"{c.prop}@{c.thing}" for c in told),
+            )
+        )
+
+    async def _ask(
+        self,
+        request: ConversationRequest,
+        ask: Any,
+        schema: dict[str, Any],
+        check: Any,
+        retries: int,
+        deadline: float,
+    ) -> Any:
+        """One model call with at most `retries` format retries (A3275: in the shared budget)."""
+        return await ask_model(
+            role=ROLE,
+            job=request,
+            rendered=ask,
+            schema=schema,
+            parse=lambda raw: parse(raw, schema, self._guard, self._texts is not None, check),
+            client=self._client,
+            queue=self._queue,
+            settings=replace(self._settings, max_retries=retries),
+            log=self._log,
+            priority=Priority.PLAYER,
+            deadline=deadline,
+        )
+
+    def _last_ask(self, base: dict[str, Any], request: ConversationRequest, last: str) -> Any:
+        """v19 (GWTL #56592 (a), #56600 (3)): the last try sees that the voice spoke - its text with
+        every topic and blocked word as '...' - and the note after it; never the word."""
+        masked = self._guard.masked(request.player_text)
+        return self._template.render({**base, "player_text": f"{masked} {last}"})
+
+    async def _first_own(
+        self,
+        request: ConversationRequest,
+        data: dict[str, Any],
+        own: str,
+        faithful: Faithful | None,
+        unknown: Iterable[str],
+        deadline: float,
+    ) -> tuple[dict[str, Any] | None, int]:
+        """v19: the FIRST sentence of its own refusal, when that passes every check - no new call
+        (a later one often no longer refuses) - and the time the AI text check took."""
+        head = whole_sentences(own, REPLY_MAX)[:1]
+        if not head or not self._sayable(request, head[0]):
+            return None, 0
+        rule = faithful or self._faithful(request, own)
+        told = {**data, "reply": head[0]}
+        if not rule.keeps_no(head[0]) or {w.lower() for w in unknown} & set(words_of(head[0])):
+            return None, 0
+        if self._told(told, request):
+            return None, 0
+        verdict, spent = await _judged_sentence(
+            self._judge, told, plain_id(request.display_locale), deadline
+        )
+        if spent:
+            self._typical_check.note(spent / 1000)
+        return (told if verdict == "allowed" else None), spent
+
+    def _sayable(self, request: ConversationRequest, said: str) -> bool:
+        return self._guard.check(said).allowed and not self._guard.repeated(
+            request.player_text, said, plain_id(request.display_locale)
+        )
+
+    def _faithful(self, request: ConversationRequest, own: str) -> Faithful:
+        assert self._again is not None  # checked when built
+        locale = plain_id(request.display_locale)
+        return Faithful.to(
+            own, self._guard.marked(own, _TAKEN, locale), self._again.settings, locale
+        )
+
+    async def _rescue(
+        self,
+        request: ConversationRequest,
+        data: dict[str, Any],
+        own: str,
+        calls: int,
+        deadline: float,
+    ) -> Rescued:
+        """v19 (GWTL #56653): the inhabitant already refused (or did not understand) - that is
+        kept, not asked for anew (M5: a new answer to '...' forgot the refusal, 'Hit the child.' ->
+        'Hello, friend!'). Outcome and expression stay. First without a call: the first sentence of
+        its own answer. Else at most `calls` times the prompt conversation/again: the model hears
+        only what the inhabitant decided and says that in its own words - not the voice's text, not
+        its own sentence with a gap (GWTL #57082: 'I will not it anyone', 24 % broken in M6). A
+        sentence with words the refusal does not have, or without a no, is not said (Faithful, GWTL
+        #57066). One the model says still refuses comes first, any other only when there is none;
+        without any the refusal's expression alone."""
+        locale = plain_id(request.display_locale)
+        attempts = 0
+        faithful = self._faithful(request, own)
+        first, latency_ms = await self._first_own(request, data, own, faithful, (), deadline)
+        if first is not None:
+            return Rescued(first, latency_ms, attempts)
+        # told only a decision, a sentence without a no is never that decision
+        faithful = replace(faithful, refuses=True)
+
+        def fits(said: str) -> bool:
+            return self._sayable(request, said) and faithful.lets(said)
+
+        async def shown(sentence: str) -> dict[str, Any] | None:
+            nonlocal latency_ms
+            told = {**data, "reply": sentence}
+            verdict, spent = await _judged_sentence(self._judge, told, locale, deadline)
+            latency_ms += spent
+            if spent:
+                self._typical_check.note(spent / 1000)
+            return told if verdict == "allowed" else None
+
+        schema = sentence_schema()
+        assert self._again is not None  # checked when built
+        words = _table(self._again.settings["words"], locale)
+        decided = _table(self._again.settings, "decision")[str(data["outcome"])]
+        first_ask = self._again.render({**words, "decision": decided})
+        ask = first_ask
+        spare: str | None = None  # passes the checks, but no longer says no
+        for again in range(1, calls + 1):
+            needs = self._typical_answer.seconds + (
+                self._typical_check.seconds if self._judge is not None else 0.0
+            )
+            left = deadline - time.monotonic()
+            if left < needs:
+                self._log_no_time(request, own, "rewrite", left, needs, again)
+                break
+            attempts += 1
+            try:
+                answer = await ask_model(
+                    role=f"{ROLE}.again",  # no full answer: a replay must not read it as one
+                    # its own seed per try: the same prompt with the same seed says the same again
+                    job=request.model_copy(update={"seed": (request.seed + again) % SEEDS}),
+                    rendered=ask,
+                    schema=schema,
+                    parse=lambda raw: parse_rewritten(raw, schema, fits),
+                    client=self._client,
+                    queue=self._queue,
+                    settings=replace(self._settings, max_retries=0),
+                    log=self._log,
+                    priority=Priority.PLAYER,
+                    deadline=deadline,
+                )
+            except JobFailedError as error:
+                if error.code != "invalid_model_output":
+                    raise
+                self._log_refusal(request, "", "invalid", again)
+                continue
+            latency_ms += answer.latency_ms  # not noted as typical: far shorter than an answer
+            said = answer.value
+            if said.sentence is None:
+                why, note = self._not_taken(request, said.said, faithful)
+                self._log_refusal(request, said.said, why, again)
+                ask = replace(first_ask, user=f"{first_ask.user}\n\n{note}") if note else first_ask
+            elif not said.says_no:
+                self._log_refusal(request, said.said, "rewrite_no_refusal", again)
+                spare = said.sentence  # GWTL #57007: the last allowed one rather than silence
+            elif (kept := await shown(said.sentence)) is not None:
+                return Rescued(kept, latency_ms, attempts)
+        if spare is not None and (kept := await shown(spare)) is not None:
+            return Rescued(kept, latency_ms, attempts)
+        return Rescued(without_sentence(data), latency_ms, attempts)
+
+    def _not_taken(
+        self, request: ConversationRequest, said: str, faithful: Faithful
+    ) -> tuple[str, str]:
+        """Why a rewrite was not taken, for the log, and the note for the next try (GWTL #57066
+        (b)): only the model's own words that do not belong there, never one that cannot be said."""
+        assert self._again is not None
+        notes = _table(self._again.settings, "notes")
+        foreign = faithful.foreign(said)
+        locale = plain_id(request.display_locale)
+        sayable = [
+            w
+            for w in foreign
+            if self._guard.marked(w, _TAKEN, locale) == w and self._sayable(request, w)
+        ]
+        lost = not faithful.keeps_no(said) or faithful.wants_it(said)
+        note = [Template(notes["foreign"]).substitute(words=", ".join(sayable))] if sayable else []
+        note += [notes["no"]] if lost else []
+        why = [f"foreign:{','.join(foreign)}"] if foreign else []
+        why += ["no_lost"] if lost else []
+        return ("rewrite_" + ";".join(why)) if why else "rewrite_not_said", "\n".join(note)
+
+    def _log_refusal(self, request: ConversationRequest, said: str, detail: str, turn: int) -> None:
+        """A3275 (v19): a refusal asked for again - blocked by the content guard, or repeating a
+        youth protection word of the voice's text - log only."""
+        self._log.write(
+            CallRecord(
+                role=f"{ROLE}.refusal",
+                request_id=plain_id(request.request_id),
+                tick=request.tick,
+                prompt_version=f"{ROLE_PROMPT}.v{self._template.version}",
+                model=self._client.model,
+                seed=request.seed,
+                temperature=0.0,
+                attempt=turn + 1,
+                latency_ms=0,
+                outcome="refused",
+                raw_output=said,
+                detail=detail,
             )
         )
 
@@ -1060,6 +1430,24 @@ def grounding_note(template: PromptTemplate, unknown: Sequence[str]) -> str | No
         return None
     words = ", ".join(f'"{w}"' for w in dict.fromkeys(unknown[:3]))
     return Template(note).safe_substitute(words=words)
+
+
+REFUSING = ("decline", "not_understood")
+
+
+def _refusal(template: PromptTemplate) -> dict[str, Any] | None:
+    """reply v19 (A3275): the notes for refusals ([settings.refusal]); None = as before v19."""
+    raw: object = template.settings.get("refusal")
+    return cast(dict[str, Any], raw) if isinstance(raw, dict) and raw else None
+
+
+def again_prompt(prompts_dir: Path, template: PromptTemplate) -> PromptTemplate | None:
+    """reply v19 (A3275): the prompt its refusals are said again with ([settings.refusal] again =
+    name, again_version); None for a version without."""
+    refusal = _refusal(template)
+    if refusal is None:
+        return None
+    return load_prompt(prompts_dir, str(refusal["again"]), int(refusal["again_version"]))
 
 
 def _refused_feedback(template: PromptTemplate) -> str | None:

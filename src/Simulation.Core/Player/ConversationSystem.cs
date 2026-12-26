@@ -508,11 +508,10 @@ public sealed class ConversationSystem : IWorldSystem, IOptionalWorldState
     {
         var known = (InhabitantStates.Of(inhabitant, _knowledge, seen, [], null, _inhabitants.TypeLabelOf, unsure: _inhabitants.UnsureOf).Knowledge ?? []).Take(KnowledgeMax).ToList();
         var seenTypes = seen.ToHashSet(StringComparer.Ordinal);
-        var visible = _knowledge.Looking?.VisibleProperties.ToHashSet(StringComparer.Ordinal) ?? [];
         known.AddRange(inhabitant.Beliefs.All
 
             // As in the first part: what a thing is not by its look says little and would crowd out the rest.
-            .Where(b => !seenTypes.Contains(b.TypeId) && (b.Belief.Value || !visible.Contains(b.PropertyId)))
+            .Where(b => !seenTypes.Contains(b.TypeId) && !InhabitantStates.SaysLittle(_knowledge, b.PropertyId, b.Belief))
             .OrderByDescending(b => b.Belief.Tick)
             .ThenBy(b => b.TypeId, StringComparer.Ordinal)
             .ThenBy(b => b.PropertyId, StringComparer.Ordinal)

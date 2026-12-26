@@ -372,6 +372,13 @@ public sealed partial class BodySystem : IWorldSystem, IOptionalWorldState
                 {
                     _inhabitants.Experience(world.Tick, inhabitant, action, shelter.TypeId, [experience.Property]);
                 }
+                else if (experience.Felt == BodyExperienceFelt.Wet_under && AirAt?.Invoke(world, inhabitant.Position) is { Precipitation: true }
+                    && WetPermille(inhabitant.Id) >= (_data.Wetness.WetFromPermille ?? 1) && ShelterOf(inhabitant.Position) is null
+                    && _inhabitants.TakenFor(inhabitant, experience.Property) is { } supposed)
+                {
+                    // A3269: it went there because it held the thing for a shelter, and is wet. Experience writes the truth.
+                    _inhabitants.Experience(world.Tick, inhabitant, action, supposed.TypeId, [experience.Property]);
+                }
             }
         }
     }

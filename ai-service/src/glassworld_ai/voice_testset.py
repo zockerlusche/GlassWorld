@@ -37,7 +37,12 @@ from pydantic import BaseModel, ConfigDict
 
 from glassworld_ai.calllog import CallLog
 from glassworld_ai.config import load_settings
-from glassworld_ai.conversation import Conversationalist, OllamaConversation, values
+from glassworld_ai.conversation import (
+    Conversationalist,
+    OllamaConversation,
+    again_prompt,
+    values,
+)
 from glassworld_ai.grounding import general_words, load_names
 from glassworld_ai.jobs import JobFailedError
 from glassworld_ai.llm.jobcall import ModelCallSettings
@@ -669,6 +674,7 @@ async def _main(args: argparse.Namespace) -> int:
             client=client,
             queue=queue,
             template=template,
+            again=again_prompt(settings.prompts_dir, template),
             settings=calls,
             judge=judge,
             retries=settings.text_guard_reply_retries,
