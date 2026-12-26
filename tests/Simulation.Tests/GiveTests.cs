@@ -476,6 +476,7 @@ public sealed class GiveTests(ITestOutputHelper output)
     private static (SimulationHost Host, Inhabitant A, Inhabitant B) Pair(IDecisionPort? port = null)
     {
         var host = SimulationHost.CreateEmpty(ContentDirectory, 43, port ?? new MockDecisionPort(), "de");
+        host.Inhabitants.Containers = ContainerTests.Rules(host, null); // a shell that counts by number (A3232: by its hollow no apple fits)
         var model = Content.Value.InhabitantModel;
         Inhabitant Person(string id, double x)
         {

@@ -12,7 +12,11 @@ public readonly record struct Position(double X, double Z);
 /// <param name="Id">Entity id, e.g. <c>obj-000042</c>; assigned once, never reused.</param>
 /// <param name="TypeId">Object type id.</param>
 /// <param name="Position">Where it lies.</param>
-public sealed record WorldObject(string Id, string TypeId, Position Position);
+public sealed record WorldObject(string Id, string TypeId, Position Position)
+{
+    /// <summary>A3232: how much of a portion there is, in millilitres; null = a whole one, and for every thing that is no portion.</summary>
+    public int? Ml { get; init; }
+}
 
 /// <summary>The objects of one type that are in the world right now, in id order.</summary>
 /// <param name="TypeId">Object type id.</param>
@@ -158,6 +162,29 @@ public sealed class WorldObjects : IWorldSystem
         return true;
     }
 
+    /// <summary>A3232: writes how much of a portion there is (more than nothing). False when it is not there.</summary>
+    public bool SetAmount(string id, int ml)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ml);
+        if (!_objects.TryGetValue(id, out var obj))
+        {
+            return false;
+        }
+
+        var changed = obj with { Ml = ml };
+        _objects[id] = changed;
+        var ofType = OfType(obj.TypeId);
+        ofType[Place(ofType, id)] = changed;
+        _ordered[Place(_ordered, id)] = changed;
+        return true;
+    }
+
+    /// <summary>A3232: what is left of a thing after one use, in millilitres (set by the host); null = one use takes it whole.</summary>
+    public Func<WorldObject, int?>? LeftAfterUse { get; set; }
+
+    /// <summary>A3232: uses a thing up once - a larger portion loses one use's worth and stays, everything else leaves the world. False when it is not there.</summary>
+    public bool UseUp(string id) => _objects.TryGetValue(id, out var obj) && (LeftAfterUse?.Invoke(obj) is > 0 and var left ? SetAmount(id, left) : Remove(id));
+
     /// <summary>Removes an object (used up, eaten …). Its id is never given out again.</summary>
     public bool Remove(string id)
     {
@@ -279,6 +306,10 @@ public sealed class WorldObjects : IWorldSystem
         foreach (var obj in _ordered)
         {
             hasher.Write(obj.Id).Write(obj.TypeId).Write(obj.Position.X).Write(obj.Position.Z);
+            if (obj.Ml is { } ml)
+            {
+                hasher.Write("ml").Write(ml); // A3232: only for a portion with an amount
+            }
         }
     }
 }

@@ -329,6 +329,7 @@ public sealed class LearnByUseTests : IDisposable
     private static (SimulationHost Host, Inhabitant A, List<WorldEvent> Events) World(IDecisionPort? port = null)
     {
         var host = SimulationHost.CreateEmpty(ContentDirectory, 41, port ?? new MockDecisionPort(), "de");
+        host.Inhabitants.Containers = ContainerTests.Rules(host, null); // a shell that counts by number (A3232: by its hollow no apple fits)
         host.Types.Register(FailedBowl, ["crafted", "portable"]);
         host.Types.Register("inv_plain_thing", ["crafted", "portable"]);
         var who = Someone("inh-000001", new Position(0, 0));
