@@ -415,7 +415,7 @@ public sealed class SpacingTests
         var (world, inhabitants, _) = NewWorldWithObjects(new Position(9.5, 0.5), new Position(10.3, 0.5), new Corridor());
         var (walker, sleeper) = (inhabitants.Get("inh-000001"), inhabitants.Get("inh-000002"));
         sleeper.Activity = new Activity(Content.InhabitantModel.Togetherness!.SleepAction, null, sleeper.Position, 10_000);
-        walker.Activity = new Activity("idle", null, new Position(12.2, 0.5), null); // its last squeezing step ends beside the sleeper
+        walker.Activity = new Activity("wander", null, new Position(10.6, 0.5), null); // 0.3 m from the sleeper: its last step ends in it
 
         RunUntil(world, () => walker.Activity?.RemainingTicks is not null);
 
