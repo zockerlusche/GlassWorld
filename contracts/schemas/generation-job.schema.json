@@ -250,6 +250,15 @@
         "idea": {
           "description": "Only with trigger 'idea' (B2578, B4b R28 ripe idea, A1585): the inhabitant's own idea that is ripe - its id, the short English text and what it is built on (subjects of its own knowledge). The inventor answers it and the guard checks the answer against it. Absent otherwise.",
           "$ref": "#/$defs/InventionIdea"
+        },
+        "earlier": {
+          "description": "A3269 (GWTL #55984, #57235): what this inhabitant made before for the same need and found out about it itself, newest first. Only things it invented and that were built; never what the core measured, no cause, no advice. Omitted when there is none.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/EarlierThing"
+          }
         }
       }
     },
@@ -319,6 +328,89 @@
         "thought": {
           "description": "A3206 builder v5 (GWTL #55957): the inventor's own thought about its invention as the invention answer gave it, only when it passed the content guard (B2466) - the text the player saw. Omitted without one.",
           "$ref": "common.schema.json#/$defs/Thought"
+        },
+        "earlier": {
+          "description": "A3269 (GWTL #55984, #57235): what this inhabitant made before for the same need and found out about it itself, newest first. Only things it invented and that were built; never what the core measured, no cause, no advice. Omitted when there is none.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/EarlierThing"
+          }
+        }
+      }
+    },
+    "EarlierThing": {
+      "description": "A3269: a thing the inhabitant invented and built before, and what it noticed about it itself.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "made_of",
+        "noticed"
+      ],
+      "properties": {
+        "type": {
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "label": {
+          "description": "What the inhabitant calls it.",
+          "$ref": "common.schema.json#/$defs/LocalizedName"
+        },
+        "made_of": {
+          "description": "The kinds of things it was made of.",
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "$ref": "#/$defs/NamedKind"
+          }
+        },
+        "noticed": {
+          "description": "Only properties it expected of the thing (the invention's introduces) and found out itself.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/NoticedProperty"
+          }
+        }
+      }
+    },
+    "NamedKind": {
+      "description": "A3269: a kind of thing and, for an invention, what the inhabitant calls it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "label": {
+          "$ref": "common.schema.json#/$defs/LocalizedName"
+        }
+      }
+    },
+    "NoticedProperty": {
+      "description": "A3269: whether a thing has a property, as the inhabitant found out itself.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "property",
+        "value",
+        "source"
+      ],
+      "properties": {
+        "property": {
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
+        "value": {
+          "type": "boolean"
+        },
+        "source": {
+          "description": "experienced (tried it) or seen (looked at it); never heard or guessed.",
+          "$ref": "common.schema.json#/$defs/KnowledgeSource"
         }
       }
     },

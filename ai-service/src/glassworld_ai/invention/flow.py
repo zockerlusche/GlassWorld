@@ -25,6 +25,7 @@ from typing import Any, Protocol, cast
 from jsonschema import Draft202012Validator
 
 from glassworld_ai.calllog import CallLog
+from glassworld_ai.earlier import earlier_section
 from glassworld_ai.jobs import JobOutcome
 from glassworld_ai.llm.jobcall import (
     InvalidOutputError,
@@ -565,6 +566,7 @@ def _inventor_values(
     )
     return {
         "why": why,
+        "earlier": earlier_section(payload, settings, plain_id(job.display_locale)),  # A3269
         "character": character,
         "materials": _materials_text(
             payload,

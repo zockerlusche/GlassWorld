@@ -44,6 +44,36 @@ class OpenWallM(BaseModel):
     max_share: float = Field(..., gt=0.0, le=0.5)
 
 
+class NamedKind(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    type: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    label: common_schema.LocalizedName | None = None
+
+
+class NoticedProperty(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    property: str = Field(
+        ...,
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    value: bool
+    source: common_schema.KnowledgeSource = Field(
+        ...,
+        description='experienced (tried it) or seen (looked at it); never heard or guessed.',
+    )
+
+
 class BuildOccasion(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -305,69 +335,27 @@ class QuestionPayload(BaseModel):
     )
 
 
-class InventionPayload(BaseModel):
+class EarlierThing(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    trigger: Trigger
-    want: str = Field(
+    type: str = Field(
         ...,
-        description="Need or action the inhabitant has no solution for (vocabulary need or action). With trigger 'idea' it is only the least satisfied need for the record: the prompts (inventor v5, guard v4) take the idea as what is wanted and do not say this want (review GW1 #333).",
+        description='Language-neutral vocabulary id (English snake_case, dot-separated namespaces).',
         max_length=64,
         pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
     )
-    subject: common_schema.Subject | None = Field(
-        ..., description='Thing that was found, if the trigger is find.'
+    label: common_schema.LocalizedName | None = Field(
+        None, description='What the inhabitant calls it.'
     )
-    inhabitant: common_schema.InhabitantState
-    materials: list[common_schema.ObservedThing] = Field(
+    made_of: list[NamedKind] = Field(
+        ..., description='The kinds of things it was made of.', max_length=16
+    )
+    noticed: list[NoticedProperty] = Field(
         ...,
-        description='Things in reach as the inhabitant sees them.',
-        max_length=16,
+        description="Only properties it expected of the thing (the invention's introduces) and found out itself.",
+        max_length=12,
         min_length=1,
-    )
-    tech_level: str = Field(
-        ...,
-        description='Highest tech level the world allows now.',
-        max_length=64,
-        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
-    )
-    limits: InventionLimits
-    idea: InventionIdea | None = Field(
-        None,
-        description="Only with trigger 'idea' (B2578, B4b R28 ripe idea, A1585): the inhabitant's own idea that is ripe - its id, the short English text and what it is built on (subjects of its own knowledge). The inventor answers it and the guard checks the answer against it. Absent otherwise.",
-    )
-
-
-class BuildPlanPayload(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    invention: common_schema.Invention
-    shapes: list[common_schema.VocabId] = Field(
-        ...,
-        description='Part shapes of the construction kit (data).',
-        max_length=32,
-        min_length=1,
-    )
-    colors: list[common_schema.VocabId] = Field(
-        ...,
-        description='Palette colours allowed (look data).',
-        max_length=64,
-        min_length=1,
-    )
-    max_parts: int = Field(..., ge=2, le=64)
-    open_wall_m: OpenWallM | None = Field(
-        None,
-        description="A3206: limits for an open shape's wall (from build/kit.json): at least min metres, at most max_share of the part's smallest edge.",
-    )
-    occasion: BuildOccasion | None = Field(
-        None,
-        description="A3206 builder v5 (GWTL #55957): why the inventor made the thing - its trigger, the need or action it wanted and, with trigger 'idea', its own idea's text, as its invention job said them. Omitted when the core does not know it (a plan asked for before).",
-    )
-    thought: common_schema.Thought | None = Field(
-        None,
-        description="A3206 builder v5 (GWTL #55957): the inventor's own thought about its invention as the invention answer gave it, only when it passed the content guard (B2466) - the text the player saw. Omitted without one.",
     )
 
 
@@ -563,6 +551,84 @@ class DialogueSpeaker(BaseModel):
     last_thought: common_schema.GeneratedText | None = Field(
         None,
         description='Its latest shown thought, so the talk can start from what is on its mind. Optional.',
+    )
+
+
+class InventionPayload(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    trigger: Trigger
+    want: str = Field(
+        ...,
+        description="Need or action the inhabitant has no solution for (vocabulary need or action). With trigger 'idea' it is only the least satisfied need for the record: the prompts (inventor v5, guard v4) take the idea as what is wanted and do not say this want (review GW1 #333).",
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    subject: common_schema.Subject | None = Field(
+        ..., description='Thing that was found, if the trigger is find.'
+    )
+    inhabitant: common_schema.InhabitantState
+    materials: list[common_schema.ObservedThing] = Field(
+        ...,
+        description='Things in reach as the inhabitant sees them.',
+        max_length=16,
+        min_length=1,
+    )
+    tech_level: str = Field(
+        ...,
+        description='Highest tech level the world allows now.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    limits: InventionLimits
+    idea: InventionIdea | None = Field(
+        None,
+        description="Only with trigger 'idea' (B2578, B4b R28 ripe idea, A1585): the inhabitant's own idea that is ripe - its id, the short English text and what it is built on (subjects of its own knowledge). The inventor answers it and the guard checks the answer against it. Absent otherwise.",
+    )
+    earlier: list[EarlierThing] | None = Field(
+        None,
+        description='A3269 (GWTL #55984, #57235): what this inhabitant made before for the same need and found out about it itself, newest first. Only things it invented and that were built; never what the core measured, no cause, no advice. Omitted when there is none.',
+        max_length=8,
+        min_length=1,
+    )
+
+
+class BuildPlanPayload(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    invention: common_schema.Invention
+    shapes: list[common_schema.VocabId] = Field(
+        ...,
+        description='Part shapes of the construction kit (data).',
+        max_length=32,
+        min_length=1,
+    )
+    colors: list[common_schema.VocabId] = Field(
+        ...,
+        description='Palette colours allowed (look data).',
+        max_length=64,
+        min_length=1,
+    )
+    max_parts: int = Field(..., ge=2, le=64)
+    open_wall_m: OpenWallM | None = Field(
+        None,
+        description="A3206: limits for an open shape's wall (from build/kit.json): at least min metres, at most max_share of the part's smallest edge.",
+    )
+    occasion: BuildOccasion | None = Field(
+        None,
+        description="A3206 builder v5 (GWTL #55957): why the inventor made the thing - its trigger, the need or action it wanted and, with trigger 'idea', its own idea's text, as its invention job said them. Omitted when the core does not know it (a plan asked for before).",
+    )
+    thought: common_schema.Thought | None = Field(
+        None,
+        description="A3206 builder v5 (GWTL #55957): the inventor's own thought about its invention as the invention answer gave it, only when it passed the content guard (B2466) - the text the player saw. Omitted without one.",
+    )
+    earlier: list[EarlierThing] | None = Field(
+        None,
+        description='A3269 (GWTL #55984, #57235): what this inhabitant made before for the same need and found out about it itself, newest first. Only things it invented and that were built; never what the core measured, no cause, no advice. Omitted when there is none.',
+        max_length=8,
+        min_length=1,
     )
 
 

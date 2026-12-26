@@ -115,6 +115,7 @@
     ]
   },
   "max_materials": 12,
+  "earlier_max": 3,
   "living_properties": [],
   "require_base_function": false,
   "material_transfer": ["hard", "burnable", "long_lasting", "waterproof", "insulating"],
