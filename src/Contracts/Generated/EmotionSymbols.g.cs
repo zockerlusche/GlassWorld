@@ -92,7 +92,7 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
-    /// When a symbol shows. Exactly one of event, mood or condition is set. event and a mood with mode 'rises' give a short rising symbol (with cooldown); a mood with mode 'holds' and a condition give a circling symbol while they last.
+    /// When a symbol shows. Exactly one of event, mood, condition or sign is set. event and a mood with mode 'rises' give a short rising symbol (with cooldown); a mood with mode 'holds' and a condition give a circling symbol while they last; a sign (mode 'repeats') gives the short symbol again after each cooldown while it shows.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class EmotionTrigger
@@ -118,6 +118,13 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("condition")]
         public string? Condition { get; set; } = default!;
+
+        /// <summary>
+        /// A3220: a sign the core shows of an inhabitant (vocabulary sign: restless, cries, shivers); omitted = none. Only with mode repeats.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("sign")]
+        public string? Sign { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("mode")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<EmotionTriggerMode>))]
@@ -223,6 +230,10 @@ namespace GlassWorld.Contracts
         Sick_face = 7,
 
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("zigzag")]
+        Zigzag = 8,
+
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -239,6 +250,10 @@ namespace GlassWorld.Contracts
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("holds")]
         Holds = 2,
+
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("repeats")]
+        Repeats = 3,
 
 
     }

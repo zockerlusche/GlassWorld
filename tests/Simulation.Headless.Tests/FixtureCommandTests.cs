@@ -29,7 +29,9 @@ public sealed class FixtureCommandTests : IDisposable
     // merging main with #895, head e41f3363).
     // A3279: what is rooted is no building part - the hazel bush is rooted, a building step takes no tree or bush: a new hash
     // and a changed world (CI of #917 on main with A3273, head 6f518180).
-    private const string Golden = "a6597d8706b5792a171df7e54fc5febd6c66625897561dee701e6532f66c0f71";
+    // A3220 PR 2: a baby or toddler shows signs and others go by them - the family cares at other times: a new hash and a
+    // changed world, ready two hours later (CI of #919, head 2e0a777a).
+    private const string Golden = "64f040f1410e0052ed23354fc86c46bb64f805638aa17c611102e8689d0e0b55";
 
     private static readonly string Content = ContentFolder.Find();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "gw-fixture-" + Guid.NewGuid().ToString("N"));

@@ -101,6 +101,13 @@ namespace GlassWorld.Contracts
         public FruitlessTargets? Fruitless { get; set; } = default!;
 
         /// <summary>
+        /// A3220 (GWTL #55405/#56989): true = a rest on another inhabitant, and that the action was fruitless there, end as soon as the one who tried sees or hears a NEW sign (aging phase signs) on that inhabitant - one that was not there when the action began to rest, or that was gone since and is back. A sign that lasts is not new. Its own perception, never the true need. Default false.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("ends_on_new_sign")]
+        public bool? EndsOnNewSign { get; set; } = default!;
+
+        /// <summary>
         /// A2049 (Invariant 18): max_repeats_without_effect is multiplied by this trait factor (rounded, at least 1) - a patient one tries more often before it rests. Absent = 1.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

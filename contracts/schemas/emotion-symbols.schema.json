@@ -154,7 +154,8 @@
             "star",
             "storm_cloud",
             "plaster",
-            "sick_face"
+            "sick_face",
+            "zigzag"
           ]
         },
         "fill": {
@@ -170,7 +171,7 @@
       }
     },
     "EmotionTrigger": {
-      "description": "When a symbol shows. Exactly one of event, mood or condition is set. event and a mood with mode 'rises' give a short rising symbol (with cooldown); a mood with mode 'holds' and a condition give a circling symbol while they last.",
+      "description": "When a symbol shows. Exactly one of event, mood, condition or sign is set. event and a mood with mode 'rises' give a short rising symbol (with cooldown); a mood with mode 'holds' and a condition give a circling symbol while they last; a sign (mode 'repeats') gives the short symbol again after each cooldown while it shows.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -219,12 +220,17 @@
             }
           ]
         },
+        "sign": {
+          "description": "A3220: a sign the core shows of an inhabitant (vocabulary sign: restless, cries, shivers); omitted = none. Only with mode repeats.",
+          "$ref": "common.schema.json#/$defs/VocabId"
+        },
         "mode": {
           "type": "string",
           "enum": [
             "once",
             "rises",
-            "holds"
+            "holds",
+            "repeats"
           ]
         },
         "threshold": {

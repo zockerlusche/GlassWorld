@@ -259,5 +259,9 @@ namespace GlassWorld.Contracts
         Feature = 35,
 
 
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("sign")]
+        Sign = 36,
+
+
     }
 }

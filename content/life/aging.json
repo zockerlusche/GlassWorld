@@ -10,6 +10,23 @@
       "from_years": 0,
       "decides": false,
       "learns_from_words": false,
+      "signs": [
+        {
+          "needs": ["hunger", "thirst", "company"],
+          "levels": [
+            { "sign": "restless", "below": 0.6, "reads_as": 0.5 },
+            { "sign": "cries", "below": 0.3, "reads_as": 0.15, "heard_m": 40 },
+            { "sign": "restless", "below": 0.3, "reads_as": 0.25, "asleep": true }
+          ]
+        },
+        {
+          "needs": ["warmth"],
+          "levels": [
+            { "sign": "shivers", "below": 0.6, "reads_as": 0.4 },
+            { "sign": "shivers", "below": 0.35, "reads_as": 0.25, "asleep": true }
+          ]
+        }
+      ],
       "actions": [
         "sleep",
         "idle"
@@ -20,6 +37,23 @@
       "from_years": 1,
       "decides": false,
       "learns_from_words": false,
+      "signs": [
+        {
+          "needs": ["hunger", "thirst", "company"],
+          "levels": [
+            { "sign": "restless", "below": 0.6, "reads_as": 0.5 },
+            { "sign": "cries", "below": 0.3, "reads_as": 0.15, "heard_m": 40 },
+            { "sign": "restless", "below": 0.3, "reads_as": 0.25, "asleep": true }
+          ]
+        },
+        {
+          "needs": ["warmth"],
+          "levels": [
+            { "sign": "shivers", "below": 0.6, "reads_as": 0.4 },
+            { "sign": "shivers", "below": 0.35, "reads_as": 0.25, "asleep": true }
+          ]
+        }
+      ],
       "actions": [
         "sleep",
         "idle"
