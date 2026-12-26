@@ -1188,6 +1188,10 @@
           "items": {
             "$ref": "#/$defs/VocabId"
           }
+        },
+        "label": {
+          "description": "A3316: what the inhabitant calls this kind of thing (an invention it knows), like KnowledgeEntry.label; absent = the data name the type, or it knows no name.",
+          "$ref": "#/$defs/LocalizedName"
         }
       }
     },

@@ -901,6 +901,40 @@ public sealed partial class DecisionsSystem : IWorldSystem
         return state;
     }
 
+    /// <summary>
+    /// A3316 (GWTL #57740, B2543): how warm it feels to the inhabitant - the felt value its warmth need uses, so clothing, a fire or a
+    /// shelter show in it - and what it wears with what it BELIEVES of that kind, the surest first. Wearing nothing says nothing.
+    /// Only with the data's switch (body_in_request).
+    /// </summary>
+    private void WithBody(World world, Inhabitant inhabitant, InhabitantState state)
+    {
+        if (_settings.BodyInRequest is not { Enabled: true } body)
+        {
+            return;
+        }
+
+        state.FeltTemperatureC = _inhabitants.FeltTenthC(world, inhabitant) is { } felt ? felt / 10.0 : null;
+        if (inhabitant.Worn is not { } id || !_objects.TryGet(id, out var worn))
+        {
+            return;
+        }
+
+        state.Worn =
+        [
+            new WornItem
+            {
+                Slot = body.WornSlot,
+                TypeId = worn.TypeId,
+                Properties = [.. inhabitant.Beliefs.About(worn.TypeId).Where(b => b.Belief.Value)
+                    .OrderByDescending(b => b.Belief.Confidence).ThenBy(b => b.PropertyId, StringComparer.Ordinal).Take(MaxWornProperties).Select(b => b.PropertyId)],
+                Label = _inhabitants.TypeLabelOf(inhabitant, worn.TypeId),
+            },
+        ];
+    }
+
+    /// <summary>A3316: the most properties told of a worn thing (the contract's maxItems of WornItem.properties).</summary>
+    private const int MaxWornProperties = 8;
+
     /// <summary>A2405: an inhabitant's callings and life record (set by the host); null = nothing counted.</summary>
     public Func<string, (IReadOnlyList<string> Callings, IReadOnlyList<Inhabitants.LifeDay> Life)>? LifeOf { get; set; }
 
@@ -2329,6 +2363,18 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>B5 R30: whether an inhabitant is wet (environment.wet); null = not stated. Set by the host.</summary>
     public Func<Inhabitant, bool>? IsWet { get; set; }
 
+    /// <summary>Water one can stand in (vocabulary water_depth).</summary>
+    public const string ShallowWater = "shallow";
+
+    /// <summary>Water deeper than one wades in (vocabulary water_depth).</summary>
+    public const string DeepWater = "deep";
+
+    /// <summary>
+    /// A3316 (B5 R41): how deep an inhabitant stands in water (<see cref="ShallowWater"/>, <see cref="DeepWater"/>), null when it
+    /// stands in none. Set by the host; asked only with the data's body_in_request.
+    /// </summary>
+    public Func<Inhabitant, string?>? WaterDepthOf { get; set; }
+
     /// <summary>A3223 PR A2: the record of a dead inhabitant (LifeEndSystem), or null; set by the host. Null: nobody dies.</summary>
     public Func<string, SavedDeath?>? DeathOf { get; set; }
 
@@ -2530,6 +2576,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
         var seed = world.Random.Get("decisions/seed").NextInt(0, int.MaxValue);
         var named = NamedBy(options, partners); // A3276: what the options aim at is always described
         var state = WithLife(WithFelt(InhabitantStates.Of(inhabitant, Knowledge, things.Select(o => o.TypeId), others.Select(i => i.Id), _inhabitants.LabelOf, _inhabitants.TypeLabelOf, _inhabitants.NeedLabelOf, _inhabitants.UnsureOf), inhabitant.Id), inhabitant.Id);
+        WithBody(world, inhabitant, state);
         return new DecisionRequest
         {
             ContractVersion = ContractInfo.Version,
@@ -2557,6 +2604,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
 
                 // B5 R30 (GW2 #25455): whether it is wet; the prompt says it in words (v15), without a hint what to do.
                 Wet = IsWet?.Invoke(inhabitant),
+                InWater = _settings.BodyInRequest?.Enabled == true ? WaterDepthOf?.Invoke(inhabitant) : null, // A3316: absent on dry land
             },
             Perception = new Perception
             {
