@@ -80,10 +80,18 @@ public sealed class MealPlaceTests
             host.World.Step();
             Assert.Contains("obj-900000", a.Places.Keys); // it was just there
 
-            a.Places["obj-900000"] = new PlaceMemory(Nut, a.Position, host.World.Tick - RestTicks(host), UsedUp: true);
-            a.Activity = null;
-            host.World.Step();
-            Assert.Equal(more, a.Places.ContainsKey("obj-900000"));
+            // It looks around whenever it chooses for itself; a step in which a decision's answer comes in is none, so give it a few.
+            a.Places["obj-900000"] = new PlaceMemory(Nut, new Position(0, 0), host.World.Tick - RestTicks(host), UsedUp: true);
+            var did = new List<string>();
+            for (var i = 0; i < 20 && a.Places.ContainsKey("obj-900000"); i++)
+            {
+                a.Position = new Position(0, 0);
+                a.Activity = null;
+                host.World.Step();
+                did.Add(a.Activity?.Action ?? "-");
+            }
+
+            Assert.True(more == a.Places.ContainsKey("obj-900000"), $"more in sight: {more}, did {string.Join(' ', did)}");
         }
     }
 
@@ -98,13 +106,7 @@ public sealed class MealPlaceTests
         Assert.Equal("eat", Chosen(0.5, spot, Shipped.Value).Action);
 
         // Without the curve (the switch) the place alone changes nothing: what GWTL's finding was.
-        var off = ContentSet.Load(ContentDirectory);
-        foreach (var line in off.Brain.Weights.Considerations)
-        {
-            line.SearchRememberedCurve = null;
-        }
-
-        Assert.Equal("eat", Chosen(0.05, spot, off).Action);
+        Assert.Equal("eat", Chosen(0.05, spot, WithoutTheCurve()).Action);
     }
 
     [Fact]
@@ -186,6 +188,32 @@ public sealed class MealPlaceTests
     }
 
     /// <summary>What an adult at (0,0) begins that knows nuts, sees an unknown stone close by and remembers a meal at <paramref name="spot"/>.</summary>
+    /// <summary>The shipped content without search_remembered_curve - from files, the brain reads its curves when it is made.</summary>
+    private static ContentSet WithoutTheCurve()
+    {
+        var copy = Path.Combine(Path.GetTempPath(), "gw-meal-place-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(ContentDirectory, "*", SearchOption.AllDirectories))
+            {
+                var target = Path.Combine(copy, Path.GetRelativePath(ContentDirectory, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(file, target);
+            }
+
+            var path = Path.Combine(copy, "behaviour", "utility.json");
+            var data = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+            var cut = data["considerations"]!.AsArray().Count(line => line!.AsObject().Remove("search_remembered_curve"));
+            Assert.True(cut > 0);
+            File.WriteAllText(path, data.ToJsonString());
+            return ContentSet.Load(copy);
+        }
+        finally
+        {
+            Directory.Delete(copy, recursive: true);
+        }
+    }
+
     private static (string Action, Position? Aim) Chosen(double hunger, Position? spot, ContentSet content)
     {
         var world = new GlassWorld.Simulation.World(3, content.Calendar);

@@ -190,6 +190,14 @@ class InhabitantTarget(BaseModel):
     )
 
 
+type SearchRememberedCurveItemItem = Annotated[float, Field(..., ge=0.0, le=1.0)]
+
+
+type SearchRememberedCurveItem = Annotated[
+    list[SearchRememberedCurveItemItem], Field(..., max_length=2, min_length=2)
+]
+
+
 class ByStageItem(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -314,6 +322,12 @@ class Consideration(BaseModel):
     search_remembered: bool | None = Field(
         None,
         description="A3261 (GWTL #55621): with search_action - look first where it remembers what would help, then at random nearby. With target_property: the place of a thing it believes has the property and nothing it avoids (its own place memory, never the world's truth); with target_inhabitant: where it last saw one of that relation. Near before far and fresh before old (search_remembered_half_m, search_remembered_half_hours); a place it has looked at without finding it does not lead again (search_arrived_m). Only in search_remembered_stages. Absent or false = at random nearby only.",
+    )
+    search_remembered_curve: list[SearchRememberedCurveItem] | None = Field(
+        None,
+        description='A3312 (D4911, GWTL #57685): with search_remembered and a target_property - the weight of the way to a remembered place by the value of the need, points [need value, weight], instead of search_weight where it is higher; times how sure the inhabitant is that the thing there helps. Above unknown_target_belief someone in need goes to what it knows before it tries something unknown; without such a place nothing changes and it tries as before. Absent = search_weight.',
+        max_length=16,
+        min_length=2,
     )
     target_inhabitant: InhabitantTarget | None = Field(
         None,

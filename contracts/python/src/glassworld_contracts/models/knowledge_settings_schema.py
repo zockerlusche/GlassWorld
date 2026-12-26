@@ -240,6 +240,24 @@ class KnowledgeNaming(BaseModel):
     )
 
 
+class UsedUpRemembered(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    rest_hours: float = Field(
+        ...,
+        description='For so many game hours the spot neither leads nor is looked at again: it was just there.',
+        ge=0.0,
+        le=1000.0,
+    )
+    same_place_m: float = Field(
+        ...,
+        description='Spots of the same type within this distance (m) are one place: the newest stands for them, so many meals at one bush do not push other places out.',
+        ge=0.0,
+        le=1000.0,
+    )
+
+
 class PutDownRemembered(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -630,6 +648,10 @@ class KnowledgeLooking(BaseModel):
     place_memory_max_by_trait: common_schema.TraitCurve | None = Field(
         None,
         description='A2049 (B2540): place_memory_max is multiplied by this trait factor (rounded, at least 1) - an orderly one keeps more places in mind. Absent = 1.',
+    )
+    used_up_remembered: UsedUpRemembered | None = Field(
+        None,
+        description='A3312 (D4911): where it used a thing up that helped it (ate what it now believes edible) and that lay there, it remembers the spot, so a search can lead back. Going there is its own finding out: seeing nothing of the kind there it forgets the spot. Absent = what is used up leaves no place (as before).',
     )
     put_down_remembered: PutDownRemembered | None = Field(
         None,

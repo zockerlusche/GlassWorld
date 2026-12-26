@@ -589,6 +589,13 @@ namespace GlassWorld.Contracts
         public TraitCurve? PlaceMemoryMaxByTrait { get; set; } = default!;
 
         /// <summary>
+        /// A3312 (D4911): where it used a thing up that helped it (ate what it now believes edible) and that lay there, it remembers the spot, so a search can lead back. Going there is its own finding out: seeing nothing of the kind there it forgets the spot. Absent = what is used up leaves no place (as before).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("used_up_remembered")]
+        public UsedUpRemembered? UsedUpRemembered { get; set; } = default!;
+
+        /// <summary>
         /// A2049 (B2540): where it puts a thing down it remembers, with this chance times the trait factor (rolled from the seed) - an untidy one may lose track of what it laid down. Absent = not remembered at the put-down (as before).
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -1029,6 +1036,24 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonStringEnumMemberName("why")]
         Why = 4,
 
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class UsedUpRemembered
+    {
+
+        /// <summary>
+        /// For so many game hours the spot neither leads nor is looked at again: it was just there.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("rest_hours")]
+        public double RestHours { get; set; } = default!;
+
+        /// <summary>
+        /// Spots of the same type within this distance (m) are one place: the newest stands for them, so many meals at one bush do not push other places out.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("same_place_m")]
+        public double SamePlaceM { get; set; } = default!;
 
     }
 

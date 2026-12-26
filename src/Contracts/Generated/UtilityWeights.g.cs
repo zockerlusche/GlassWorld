@@ -280,6 +280,13 @@ namespace GlassWorld.Contracts
         public bool? SearchRemembered { get; set; } = default!;
 
         /// <summary>
+        /// A3312 (D4911, GWTL #57685): with search_remembered and a target_property - the weight of the way to a remembered place by the value of the need, points [need value, weight], instead of search_weight where it is higher; times how sure the inhabitant is that the thing there helps. Above unknown_target_belief someone in need goes to what it knows before it tries something unknown; without such a place nothing changes and it tries as before. Absent = search_weight.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("search_remembered_curve")]
+        public System.Collections.Generic.ICollection<System.Collections.Generic.ICollection<double>>? SearchRememberedCurve { get; set; } = default!;
+
+        /// <summary>
         /// Another inhabitant as the target (W1744): the action (vocabulary target inhabitant) is offered on every other inhabitant in sight that the inhabitant has met, that stands in this relation to it and that is not asleep, scored urgency x the distance factor (distance_falloff). The inhabitant acts on its own relationships only. Needs target_property null, no avoid_properties and no novelty_curve. Absent or null = no inhabitant target.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
