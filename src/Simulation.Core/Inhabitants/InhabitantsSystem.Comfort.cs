@@ -393,6 +393,10 @@ public sealed partial class InhabitantsSystem
         return shift;
     }
 
+    /// <summary>The lowest value the world lets a need fall to (the data's floor of the comfort zone for its need); 0 for every other.</summary>
+    internal double NeedFloor(string need) =>
+        _model.ComfortZone is { Floor: { } floor } comfort && string.Equals(comfort.Need, need, StringComparison.Ordinal) ? floor : 0.0;
+
     /// <summary>
     /// One tick of air on the comfort need: inside the zone it recovers, below or above it sinks by the
     /// data's loss per hour and degree outside (times the factors of a running action and of precipitation),

@@ -29,7 +29,7 @@ class InventionTrigger(BaseModel):
     )
     need_below: float = Field(
         ...,
-        description='Need satisfaction below this counts as lack (0 = unsatisfied, 1 = satisfied).',
+        description='Need satisfaction below this counts as lack (0 = unsatisfied, 1 = satisfied), as a share of the range the need can reach: with a floor (comfort_zone.floor of the inhabitant model) 0 is that floor.',
         ge=0.0,
         le=1.0,
     )
@@ -41,7 +41,7 @@ class InventionTrigger(BaseModel):
     )
     cooldown_hours: int = Field(
         ...,
-        description='Game hours before the same inhabitant wants to invent again after a wish closed.',
+        description='Game hours before the same inhabitant wants to invent again out of the same occasion after a wish closed: each need rests by itself, ripe ideas rest among themselves.',
         ge=0,
         le=100000,
     )
