@@ -49,6 +49,28 @@ def test_an_english_request_holds_no_german_form() -> None:
     assert 'in direct speech with "you"' in system
 
 
+# every detail of the core's events action_cancelled, out_of_reach and dig_failed that asks the AI
+# (InhabitantsSystem, LifeEndSystem, StoresSystem, DiggingSystem, CrossingSystem, SettlementSystem)
+REASONS = """too_high too_smooth out_of_reach no_walkable_step listener_asleep listener_out_of_sight
+partner_gone unreachable no_route_in_budget not_where_known not_fetched too_heavy no_tool no_ground
+water_reached no_pit remains_protected not_in_hand receiver_asleep receiver_stage hands_full
+not_a_craft not_at_shore weather needs on_the_water craft_away no_room life_stage child_unattended
+founded_before not_on_land near_a_settlement near_home content_here no_settlement settlement_closed
+already_there only_with_family"""
+
+
+@pytest.mark.parametrize("reason", REASONS.split())
+def test_a_failure_is_told_in_a_sentence_never_as_the_code(reason: str) -> None:
+    """GWTL #57463: 'it did not work: no pit' told nothing."""
+    data: dict[str, Any] = copy.deepcopy(BASE)
+    data["occasion"] = "action_failed"
+    data["failure"] = {"action": "inspect", "reason": reason}
+    request = DecisionRequest.model_validate(data)
+    user = V36.render(build_values(request, V36, VOCAB, 6000, TEXTS)).user
+    line = next(row for row in user.splitlines() if "it did not work" in row)
+    assert line.endswith(f"it did not work: {V36.settings['failure_reasons'][reason]}.")
+
+
 def test_every_language_of_the_prompt_has_its_form() -> None:
     assert set(V36.settings["thought_form"]) == set(V36.settings["language_names"])
 
