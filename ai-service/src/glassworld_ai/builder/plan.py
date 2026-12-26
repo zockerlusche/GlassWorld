@@ -607,13 +607,15 @@ class OllamaBuilder:
         schema = plan_schema(payload, keys)
         rendered = self._template.render(plan_values(job, self._template, self._texts))
         contact = self._contact
+        retry = cast(dict[str, Any], self._template.settings.get("retry", {}))
         answer = await ask_model(
             role=ROLE,
             job=job,
             rendered=rendered,
             schema=schema,
             parse=lambda raw: parse_plan(raw, schema, payload, self._tolerance),
-            feedback=cast(dict[str, Any], self._template.settings.get("retry", {})).get("feedback"),
+            feedback=retry.get("feedback"),
+            remark=retry.get("remark"),  # A3320: a plan with a remark is valid, not refused
             client=self._client,
             queue=self._queue,
             settings=self._settings,

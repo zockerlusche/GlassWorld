@@ -115,6 +115,7 @@ async def ask_model[T](
     feedback: str | None = None,
     detail_of: Callable[[T], str | None] | None = None,
     remarks: Callable[[T], list[str]] | None = None,
+    remark: str | None = None,
 ) -> Answer[T]:
     """Ask until `parse` accepts an answer (1 + max_retries attempts) or a hard error occurs.
 
@@ -126,13 +127,15 @@ async def ask_model[T](
     `remarks` (A3320) names what a valid answer could do better. While attempts are left it goes
     back to the model like a refusal, but the answer is kept: when nothing better comes - or
     nothing at all, the model gone in between - the kept answer with the fewest remarks (the
-    later one on a tie) is taken. So a remark never costs a valid answer.
+    later one on a tie) is taken. So a remark never costs a valid answer. It is told with the
+    sentence `remark` (with $problem, too), or with `feedback` when the prompt has none.
     """
     started = time.monotonic()
     messages = [ChatMessage("system", rendered.system), ChatMessage("user", rendered.user)]
     attempts = 1 + settings.max_retries
     last_problem = ""
     kept: _Kept[T] | None = None
+    improve = remark if remark is not None else feedback
     for attempt in range(1, attempts + 1):
         seed = (job.seed + attempt - 1) % 2_147_483_648
         call_started = time.monotonic()
@@ -236,8 +239,8 @@ async def ask_model[T](
             last_problem = ". ".join(better)
             if attempt < attempts:
                 record("improvable", result.content, last_problem, usage)
-                if feedback is not None:
-                    messages = _with_feedback(rendered, result.content, feedback, last_problem)
+                if improve is not None:
+                    messages = _with_feedback(rendered, result.content, improve, last_problem)
                 continue
             if kept.raw != result.content:
                 record("improvable", result.content, last_problem, usage)

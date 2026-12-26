@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import dataclasses
 import json
 import os
 from pathlib import Path
@@ -592,7 +593,25 @@ def test_a_hanging_part_goes_back_to_the_builder_once(settings: Settings, tmp_pa
     assert outcome.result == {"build_plan": GOOD}
     assert outcome.attempts == 2
     assert [r["outcome"] for r in log.read()] == ["improvable", "ok"]
-    assert "hangs in the air" in sent[1]["messages"][-1]["content"]
+    # Without a sentence of its own the prompt's sentence for a refused plan is used.
+    assert sent[1]["messages"][-1]["content"].startswith("That plan was refused: part ")
+
+
+def test_the_prompt_may_say_that_the_plan_is_valid(settings: Settings, tmp_path: Path) -> None:
+    """GWTL #57983: a plan with a hanging part is not refused - only an invalid one is."""
+    remark = "That plan can be built, but $problem. You may send it again."
+    for first, said in ((_hanging(), "That plan can be built, but part "), ("{}", "refused")):
+        sent: list[dict[str, Any]] = []
+        handler, _ = _handler(settings, [first, json.dumps(GOOD)], 2, sent, _contact(tmp_path))
+        template = handler._template  # pyright: ignore[reportPrivateUsage]
+        retry = {**template.settings["retry"], "remark": remark}
+        handler._template = dataclasses.replace(  # pyright: ignore[reportPrivateUsage]
+            template, settings={**template.settings, "retry": retry}
+        )
+        assert asyncio.run(handler(JOB)).result == {"build_plan": GOOD}
+        told = sent[1]["messages"][-1]["content"]
+        assert said in told
+        assert ("can be built" in told) == (first != "{}")
 
 
 @pytest.mark.parametrize("second", ["hanging", "invalid", "gone"])
