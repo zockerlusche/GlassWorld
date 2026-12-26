@@ -1,5 +1,5 @@
-"""A3325 (GWTL #57881): whoever chooses to name a child and gives no name is asked again. In 15 of 21
-recorded answers without a name the reason spoke of something else and the option was a slip - so
+"""A3325 (GWTL #57881): whoever chooses to name a child and gives no name is asked again. In 15 of
+21 recorded answers without a name the reason spoke of something else and the option was a slip - so
 the whole choice is open again and no name is ever forced."""
 
 from __future__ import annotations
@@ -11,13 +11,13 @@ from typing import Any
 
 import httpx
 import pytest
-
-from conftest import post
-from glassworld_ai.config import Settings
 from test_decide import (
     _ollama_answer,  # pyright: ignore[reportPrivateUsage]
     _ollama_app,  # pyright: ignore[reportPrivateUsage]
 )
+
+from conftest import post
+from glassworld_ai.config import Settings
 
 REPO = Path(__file__).resolve().parents[2]
 
