@@ -424,12 +424,15 @@ def _farther(
         return directions.get(_id(direction), _humanize(_id(direction)))
 
     sizes = _table_of(settings, "outline_sizes")
+    heard = _table_of(settings, "sign_heard")
     lines = [
         Template(words["outline"]).safe_substitute(
             size=sizes.get(_id(o.size), _humanize(_id(o.size))),
             distance=_metres(o.distance_m),
             direction=where(o.direction),
         )
+        # A3295 (B2543): a sign heard from there, in the prompt's words - never who or why
+        + (f"; {heard[sign]}" if (sign := _id(getattr(o, "sign", None) or "")) in heard else "")
         for o in sorted(
             getattr(perception, "outlines", None) or [],
             key=lambda o: (o.distance_m, _id(o.size), _id(o.direction)),
@@ -592,6 +595,7 @@ def _v2_values(
     ]
     relations = {_id(r.other): r for r in inhabitant.relationships}
     people_lines: list[str] = []
+    sign_words = _table_of(settings, "sign_words")
     for other in sorted(request.perception.inhabitants, key=lambda p: (p.distance_m, _id(p.id))):
         other_id = _id(other.id)
         relation = relations.get(other_id)
@@ -606,7 +610,8 @@ def _v2_values(
                 f"trust them {_word(relation_words, relation.trust)}, "
                 f"respect them {_word(relation_words, relation.respect)}"
             )
-        seen = [_humanize(_id(c)) for c in other.visible_conditions or []]
+        # A3295: in the prompt's words (sign_words); a prompt without them shows the id's words
+        seen = [sign_words.get(_id(c), _humanize(_id(c))) for c in other.visible_conditions or []]
         looks = f"; you notice: {', '.join(seen)}" if signs and seen else ""  # signs (B2543)
         # B9 (v5 fields, optional): the name this inhabitant knows, a child, someone lying still.
         label = _called_label(getattr(other, "called", None), tie, who, nickname)
