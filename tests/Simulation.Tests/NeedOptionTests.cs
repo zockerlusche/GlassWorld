@@ -4,6 +4,7 @@ using GlassWorld.Simulation.Content;
 using GlassWorld.Simulation.Decisions;
 using GlassWorld.Simulation.Inhabitants;
 using GlassWorld.Simulation.Objects;
+using GlassWorld.Simulation.State;
 
 namespace GlassWorld.Simulation.Tests;
 
@@ -202,7 +203,7 @@ public sealed class NeedOptionTests
     private static Inhabitant Add(SimulationHost host, string id, Position at)
     {
         var model = ContentSet.Load(ContentDirectory).InhabitantModel;
-        var who = new Inhabitant(id, "female", 1, at, model.Needs.ToDictionary(n => n.Id, _ => 1.0, StringComparer.Ordinal), model.Moods.ToDictionary(m => m.Id, m => m.Baseline, StringComparer.Ordinal), model.Start.Traits.ToDictionary(t => t.Id, t => (t.Min + t.Max) / 2, StringComparer.Ordinal))
+        var who = new Inhabitant(id, "female", 1, at, model.Needs.ToDictionary(n => n.Id, _ => 1.0, StringComparer.Ordinal), model.Moods.ToDictionary(m => m.Id, m => m.Baseline, StringComparer.Ordinal), model.Start.Traits.ToDictionary(t => t.Id, t => (t.Min + t.Max) / 2, StringComparer.Ordinal), model.WillToLive.Start)
         {
             LifeStage = "adult",
         };

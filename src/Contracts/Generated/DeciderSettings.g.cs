@@ -141,6 +141,30 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
+    /// A3327 (GWTL #57894): what helps against a pressing need as an option of the decider, whatever the question is about - for each named need below need_below the nearest thing in sight the inhabitant believes to help (utility data: target_property, avoid_properties) and can get at. Its belief, never the truth; only an offer. Absent or not enabled = object actions are offered on the subject of the question only, as before.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class NeedOptions
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("enabled")]
+        public bool Enabled { get; set; } = default!;
+
+        /// <summary>
+        /// The needs it is offered for, at most one thing each.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("needs")]
+        public System.Collections.Generic.ICollection<string> Needs { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        /// <summary>
+        /// Offered only for a need below this value (0 = urgent, 1 = satisfied). The same as remembered_places.need_below in the shipped data: a remembered place is offered where nothing in sight helps.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("need_below")]
+        public double NeedBelow { get; set; } = default!;
+
+    }
+
+    /// <summary>
     /// A3316 (GWTL #57740): whether a request says how warm it feels to the inhabitant (inhabitant.felt_temperature_c: air, clothing, fire, shelter, wind, wetness) what it wears, by its own belief (inhabitant.worn; absent when it wears nothing), and how deep it stands in water (environment.in_water; absent on dry land). Absent or not enabled = requests stay as they were.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -312,6 +336,17 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("remembered_places")]
         public RememberedPlaces? RememberedPlaces { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("need_options")]
+        public NeedOptions? NeedOptions { get; set; } = default!;
+
+        /// <summary>
+        /// A3327 (GWTL #57894): whether a request says of those in sight who sleeps (perception.inhabitants.asleep) - one sees that, and nobody can talk to a sleeper. Default false: requests stay as they were.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("asleep_in_request")]
+        public bool? AsleepInRequest { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("body_in_request")]
