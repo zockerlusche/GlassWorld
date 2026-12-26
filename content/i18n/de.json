@@ -3307,6 +3307,10 @@
       "text": "Zurückgezuckt"
     },
     {
+      "key": "vocab.event.tried_in_vain",
+      "text": "Hat nicht geklappt"
+    },
+    {
       "key": "vocab.event.out_of_reach",
       "text": "Nicht erreichbar"
     },
