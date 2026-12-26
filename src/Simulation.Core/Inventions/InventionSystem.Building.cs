@@ -350,6 +350,9 @@ public sealed partial class InventionSystem
                     Thought = task.Occasion is { Thought: { } text, ThoughtLocale: { } locale }
                         ? new Thought { Locale = Enum.Parse<Locale>(locale, ignoreCase: true), Text = text }
                         : null,
+                    Earlier = task.Occasion is { Trigger: NeedOccasion } needed && _inhabitants.TryGet(task.InhabitantId, out var maker)
+                        ? EarlierFor(maker, needed.Want)
+                        : null,
                 },
             },
         };

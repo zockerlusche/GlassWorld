@@ -20,6 +20,7 @@ from typing import Any, cast
 from jsonschema import Draft202012Validator
 
 from glassworld_ai.calllog import CallLog
+from glassworld_ai.earlier import earlier_section
 from glassworld_ai.jobs import JobFailedError, JobOutcome
 from glassworld_ai.llm.jobcall import (
     InvalidOutputError,
@@ -385,12 +386,15 @@ def occasion_values(payload: Any, settings: Mapping[str, Any]) -> dict[str, str]
 
     occasion = getattr(payload, "occasion", None)
     thought = getattr(payload, "thought", None)
-    values = {"occasion": "", "thought": ""}
+    # A3269 (v6): what the inventor made before for the same need and noticed about it itself.
+    values = {"occasion": "", "thought": "", "earlier": earlier_section(payload, settings, "en")}
     if occasion is not None:
         trigger = str(getattr(occasion.trigger, "value", occasion.trigger))
         want = humanize(plain_id(occasion.want))
         if trigger == "idea" and occasion.idea:
             told = words["idea"].replace("{idea}", " ".join(str(occasion.idea).split()))
+        elif trigger == "idea" and "idea_untold" in words:
+            told = words["idea_untold"]  # A3269 (v6): an idea no longer remembered is no lack
         else:
             told = words["found" if trigger == "found" else "need"].replace("{want}", want)
         values["occasion"] = section("occasion_heading", told)
