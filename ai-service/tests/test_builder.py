@@ -556,3 +556,17 @@ def test_v7_is_v5_plus_the_kit_and_the_room_and_names_no_solution(settings: Sett
     assert parts[0][1].split("\n\n", 1)[1] == parts[1][1].split("\n\n", 1)[1]
     assert v5.settings["retry"] == v7.settings["retry"]
     assert v5.settings["occasion"] == v7.settings["occasion"]
+
+
+def test_v9_is_v7_with_the_room_of_v5(settings: Settings) -> None:
+    """GWTL #57766: the candidate says what the kit is and nothing about the inventor's size."""
+    v5, v7, v9 = (load_prompt(settings.prompts_dir, "builder/plan", v) for v in (5, 7, 9))
+    added = [line for line in v9.system.splitlines() if line not in v5.system.splitlines()]
+    assert [line for line in added if line not in v7.system.splitlines()] == []
+    assert "fills it" in " ".join(added)
+    assert "inventor imagined" not in v9.system
+    assert set(v5.system.splitlines()) <= set(v9.system.splitlines())
+    told = _told({"trigger": "need", "want": "thirst"}, {"locale": "en", "text": "It may work."})
+    after = [v.render(plan_values(told, v, TEXTS, SHAPES)).user for v in (v7, v9)]
+    assert after[0] == after[1]
+    assert v7.settings == v9.settings
