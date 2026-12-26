@@ -15,7 +15,7 @@ namespace GlassWorld.Simulation.Tests;
 public sealed class OutOfReachMemoryTests
 {
     private static readonly string ContentDirectory = Path.Combine(TestData.Root, "content");
-    private static readonly Lazy<string> Remembering = new(CopyWithMemory);
+    private static readonly Lazy<string> SwitchedOff = new(CopyWithoutMemory);
 
     [Fact]
     public void AfterOneVainTryTheHighAppleWeighsLittleAndEverythingElseAsBefore()
@@ -157,7 +157,7 @@ public sealed class OutOfReachMemoryTests
     public void OfTwoFruitsInSightTheOneItFoundNoWayToIsOfferedLastButStaysOffered()
     {
         // GWTL #57922: what helps against a pressing need, for the decider (A3327).
-        var host = SimulationHost.CreateEmpty(Remembering.Value, 5, new SilentPort(), "de");
+        var host = SimulationHost.CreateEmpty(ContentDirectory, 5, new SilentPort(), "de");
         var model = host.Content.InhabitantModel;
         var who = new Inhabitant("inh-000001", "female", 25, new Position(0, 0), model.Needs.ToDictionary(n => n.Id, _ => 1.0, StringComparer.Ordinal),
             model.Moods.ToDictionary(m => m.Id, m => m.Baseline, StringComparer.Ordinal),
@@ -182,7 +182,7 @@ public sealed class OutOfReachMemoryTests
     [Fact]
     public void SwitchedOffInTheDataNothingIsRemembered()
     {
-        var (host, who, high) = Island(ContentDirectory);
+        var (host, who, high) = Island(SwitchedOff.Value);
         Assert.False(host.Content.Brain.Weights.Repetition!.OutOfReach!.Enabled);
         Try(host, who, "eat", high);
         Assert.Empty(who.Unreached);
@@ -210,7 +210,7 @@ public sealed class OutOfReachMemoryTests
     // The start island: a hungry one 5 m from an apple above its reach that it sees; patient, so that one vain try rests nothing yet.
     private static (SimulationHost Host, Inhabitant Who, WorldObject High) Island(string? content = null)
     {
-        var host = SimulationHost.CreateGeneratedWorld(content ?? Remembering.Value, 23, new SilentPort(), "de", "start_island");
+        var host = SimulationHost.CreateGeneratedWorld(content ?? ContentDirectory, 23, new SilentPort(), "de", "start_island");
         host.World.Run(1);
         var reach = host.Content.InhabitantModel.Reach!.HeightCm;
         var routes = host.Inhabitants.Routes!;
@@ -281,7 +281,7 @@ public sealed class OutOfReachMemoryTests
 
     private static double Distance(Position a, Position b) => Math.Sqrt(((a.X - b.X) * (a.X - b.X)) + ((a.Z - b.Z) * (a.Z - b.Z)));
 
-    private static string CopyWithMemory()
+    private static string CopyWithoutMemory()
     {
         var copy = Path.Combine(Path.GetTempPath(), "gw-unreached-content-" + Guid.NewGuid().ToString("N"));
         foreach (var file in Directory.GetFiles(ContentDirectory, "*.json", SearchOption.AllDirectories))
@@ -293,9 +293,9 @@ public sealed class OutOfReachMemoryTests
 
         var utility = Path.Combine(copy, "behaviour", "utility.json");
         var text = File.ReadAllText(utility);
-        const string Off = "\"out_of_reach\": { \"enabled\": false";
-        Assert.Contains(Off, text, StringComparison.Ordinal);
-        File.WriteAllText(utility, text.Replace(Off, "\"out_of_reach\": { \"enabled\": true", StringComparison.Ordinal));
+        const string On = "\"out_of_reach\": { \"enabled\": true";
+        Assert.Contains(On, text, StringComparison.Ordinal);
+        File.WriteAllText(utility, text.Replace(On, "\"out_of_reach\": { \"enabled\": false", StringComparison.Ordinal));
         return copy;
     }
 
