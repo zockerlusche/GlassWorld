@@ -75,7 +75,7 @@ public interface IRuntimeCatalog
 /// <summary>Complete state of the invention system (save games).</summary>
 /// <param name="Counter">Request counter.</param>
 /// <param name="Below">Since which tick a need of an inhabitant has been below the threshold ("inhabitant|need").</param>
-/// <param name="Cooldowns">Tick until which an inhabitant does not wish again.</param>
+/// <param name="Cooldowns">Tick until which an inhabitant does not wish again for a need ("inhabitant|need") or out of an idea ("inhabitant|#idea"); the inhabitant alone (saves before A3238) = for any.</param>
 /// <param name="Wants">Open wishes.</param>
 /// <param name="Inventions">Inventions in type id order.</param>
 /// <param name="Log">Job log.</param>
@@ -154,6 +154,9 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
 
     private readonly SortedDictionary<string, long> _below = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, long> _cooldowns = new(StringComparer.Ordinal);
+
+    // The cooldown key of wishes out of ideas; no need id starts with '#'.
+    private const string IdeaRest = "|#idea";
     private readonly SortedDictionary<string, OpenWant> _wants = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, InventionRecord> _inventions = new(StringComparer.Ordinal);
     private readonly InventionRules _rules;
@@ -489,7 +492,13 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         }
     }
 
-    /// <summary>A lasting lack without an open wish becomes a wish (data: threshold, duration, cooldown, limit).</summary>
+    /// <summary>
+    /// A lasting lack without an open wish becomes a wish (data: threshold, duration, cooldown, limit). A3238 (GWTL #57548):
+    /// the threshold is a share of the range a need can reach - one the world never lets below a floor (cold, from the data)
+    /// is as lacking at that floor as another at 0. The deepest lack counts, of equally deep ones the one that lasts longest.
+    /// The cooldown is the occasion's (GWTL #57599/#57607), a need's or that of ideas: who freezes all winter may still wish
+    /// for something against another lack or make an idea of its own real.
+    /// </summary>
     private void Trigger(World world)
     {
         var trigger = _rules.Settings.Trigger;
@@ -502,10 +511,14 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
                 continue;
             }
 
-            (string Need, double Value)? lack = null;
-            foreach (var (need, value) in inhabitant.Needs)
+            var allRest = Rests(inhabitant.Id, world.Tick);
+            var ideasRest = Rests(inhabitant.Id + IdeaRest, world.Tick);
+            (string Need, double Value, long Since)? lack = null;
+            foreach (var (need, level) in inhabitant.Needs)
             {
+                var value = InReach(level, _inhabitants.NeedFloor(need));
                 var key = inhabitant.Id + "|" + need;
+                var rests = Rests(key, world.Tick);
                 if (value >= trigger.NeedBelow)
                 {
                     _below.Remove(key);
@@ -513,29 +526,20 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
                 }
 
                 var since = _below.TryAdd(key, world.Tick) ? world.Tick : _below[key];
-                if (world.Tick - since >= (long)trigger.HoursBelow * ticksPerHour && (lack is null || value < lack.Value.Value))
+                if (world.Tick - since >= (long)trigger.HoursBelow * ticksPerHour && !rests
+                    && (lack is not { } deepest || value < deepest.Value || (value.Equals(deepest.Value) && since < deepest.Since)))
                 {
-                    lack = (need, value);
+                    lack = (need, value, since);
                 }
             }
 
-            if (_cooldowns.TryGetValue(inhabitant.Id, out var until))
-            {
-                if (world.Tick < until)
-                {
-                    continue;
-                }
-
-                _cooldowns.Remove(inhabitant.Id);
-            }
-
-            if (_wants.ContainsKey(inhabitant.Id) || _wants.Count >= trigger.MaxOpen)
+            if (allRest || _wants.ContainsKey(inhabitant.Id) || _wants.Count >= trigger.MaxOpen)
             {
                 continue;
             }
 
-            // B2687 step 2 (R28): without a lack, a ripe idea of its own may become the wish - once per idea.
-            var idea = lack is null ? RipeIdea(inhabitant, trigger.IdeaRipeAt) : null;
+            // B2687 step 2 (R28): without a lack, a ripe idea of its own may become the wish - once per idea; ideas rest among themselves.
+            var idea = lack is null && !ideasRest ? RipeIdea(inhabitant, trigger.IdeaRipeAt) : null;
             if (lack is null && idea is null)
             {
                 continue;
@@ -557,6 +561,29 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
             _inhabitants.Report(new WorldEvent(Wanted, world.Tick, inhabitant.Id, want, null));
         }
     }
+
+    // Whether a cooldown still runs; one that is over is dropped. Looked up by its key: this is asked every tick (GWTL #57643).
+    private bool Rests(string key, long tick)
+    {
+        if (!_cooldowns.TryGetValue(key, out var until))
+        {
+            return false;
+        }
+
+        if (tick < until)
+        {
+            return true;
+        }
+
+        _cooldowns.Remove(key);
+        return false;
+    }
+
+    private List<string> CooldownsOf(string inhabitantId) =>
+        [.. _cooldowns.Keys.Where(k => string.Equals(k, inhabitantId, StringComparison.Ordinal) || k.StartsWith(inhabitantId + "|", StringComparison.Ordinal))];
+
+    // Where a need stands between the lowest value it can reach (0) and satisfied (1); without a floor the need's own value.
+    private static double InReach(double value, double floor) => floor is > 0 and < 1 ? Math.Max(0.0, value - floor) / (1 - floor) : value;
 
     /// <summary>
     /// The oldest idea not tried yet whose strength reached the data's value and whose roots the inhabitant still
@@ -940,7 +967,11 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
             _below.Remove(key);
         }
 
-        _cooldowns.Remove(inhabitantId);
+        foreach (var key in CooldownsOf(inhabitantId))
+        {
+            _cooldowns.Remove(key);
+        }
+
         _wants.Remove(inhabitantId);
         foreach (var task in _builds.Values.Where(b => b.BuiltObjectId is null && !b.GaveUp && (b.InhabitantId == inhabitantId || b.Helper == inhabitantId)).ToList())
         {
@@ -975,8 +1006,8 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
     public void LeaveTheGone(Func<string, bool> lives)
     {
         ArgumentNullException.ThrowIfNull(lives);
-        var ids = _below.Keys.Select(k => k[..k.IndexOf('|', StringComparison.Ordinal)])
-            .Concat(_cooldowns.Keys).Concat(_wants.Keys)
+        var ids = _below.Keys.Concat(_cooldowns.Keys).Select(k => k.Split('|')[0])
+            .Concat(_wants.Keys)
             .Concat(_builds.Values.Where(b => b.BuiltObjectId is null && !b.GaveUp).SelectMany(b => b.Helper is { } helper ? new[] { b.InhabitantId, helper } : [b.InhabitantId]))
             .Distinct(StringComparer.Ordinal).Where(id => !lives(id)).Order(StringComparer.Ordinal).ToList();
         foreach (var id in ids)
@@ -993,7 +1024,7 @@ public sealed partial class InventionSystem : IWorldSystem, IOptionalWorldState,
         }
 
         _wants.Remove(want.InhabitantId);
-        _cooldowns[want.InhabitantId] = world.Tick + ((long)_rules.Settings.Trigger.CooldownHours * world.Calendar.Settings.TicksPerHour);
+        _cooldowns[want.InhabitantId + (want.IdeaId is null ? "|" + want.Want : IdeaRest)] = world.Tick + ((long)_rules.Settings.Trigger.CooldownHours * world.Calendar.Settings.TicksPerHour);
         if (eventKind is not null)
         {
             _inhabitants.Report(new WorldEvent(eventKind, world.Tick, want.InhabitantId, want.Want, null));

@@ -120,6 +120,150 @@ public sealed class InventionTests : IDisposable
         Assert.Equal("comfort", job!.Payload.Invention!.Want);
     }
 
+    [Theory]
+    [InlineData(0.0, 1, true)] // as cold as the world lets it get
+    [InlineData(0.14, 1, true)] // just inside the threshold, as a share of what warmth can reach
+    [InlineData(0.16, 1, false)] // just outside
+    [InlineData(0.0, -1, false)] // not long enough
+    public void FreezingForLongBecomesAWishThoughWarmthNeverFallsToTheThreshold(double share, int hoursMore, bool wishes)
+    {
+        // A3238 (GWTL #57548): the air never pushes warmth below the data's floor, so the threshold counts on the range above it.
+        var port = new ScriptedJobPort(Keep);
+        var host = World(port, 11);
+        var floor = host.Content.InhabitantModel.ComfortZone!.Floor!.Value;
+        var trigger = Content.Value.Inventions.Settings.Trigger;
+        Assert.True(floor > trigger.NeedBelow, "the plain value never gets below the threshold");
+        Hold(host, trigger.HoursBelow + hoursMore, ("warmth", floor + (share * (1 - floor))));
+        Hold(host, 2);
+        Assert.Equal(wishes ? ["warmth"] : [], Wishes(port));
+    }
+
+    [Fact]
+    public void AnotherNeedKeepsItsThresholdAndTheFloorIsTheDatas()
+    {
+        var trigger = Content.Value.Inventions.Settings.Trigger;
+        foreach (var (need, value, floor, wishes) in new[]
+        {
+            ("hunger", trigger.NeedBelow + 0.01, 0.3, false),
+            ("hunger", trigger.NeedBelow - 0.01, 0.3, true),
+            ("warmth", 0.3, 0.1, false),
+            ("warmth", 0.1, 0.1, true),
+            ("warmth", 0.3, 0.0, false),
+        })
+        {
+            var port = new ScriptedJobPort(Keep);
+            var host = World(port, 11);
+            host.Content.InhabitantModel.ComfortZone!.Floor = floor;
+            Hold(host, trigger.HoursBelow + 1, (need, value));
+            Assert.Equal(wishes ? [need] : [], Wishes(port));
+        }
+    }
+
+    [Theory]
+    [InlineData(0.0, 0.05, false, "warmth")] // at its floor it lacks more than a need just above 0
+    [InlineData(0.1, 0.05, false, "hunger")]
+    [InlineData(0.0, 0.0, false, "warmth")] // equally deep: the one that lasts longer
+    [InlineData(0.0, 0.0, true, "hunger")]
+    public void OfSeveralLacksTheDeepestInItsReachCountsThenTheLongest(double coldShare, double hunger, bool hungerFirst, string want)
+    {
+        var port = new ScriptedJobPort(Keep);
+        var host = World(port, 11);
+        var floor = host.Content.InhabitantModel.ComfortZone!.Floor!.Value;
+        var cold = ("warmth", floor + (coldShare * (1 - floor)));
+        var hungry = ("hunger", hunger);
+
+        // Nothing to build with yet: both lacks last long enough before one of them can become the wish.
+        foreach (var thing in host.Objects.All.ToList())
+        {
+            host.Objects.Remove(thing.Id);
+        }
+
+        var hours = Content.Value.Inventions.Settings.Trigger.HoursBelow;
+        Hold(host, 3, hungerFirst ? hungry : cold);
+        Hold(host, hours + 1, cold, hungry);
+        Assert.Empty(Wishes(port));
+        var at = host.Inhabitants.All.Single().Position;
+        host.Objects.Spawn("flint", new Position(at.X + 1, at.Z));
+        Hold(host, 1, cold, hungry);
+        Assert.Equal([want], Wishes(port));
+    }
+
+    [Fact]
+    public void AfterAWishTheSameNeedRestsAndAnotherMayBecomeOne()
+    {
+        // A3238 (GWTL #57599): one who freezes all winter would else wish for nothing but warmth.
+        var trigger = Content.Value.Inventions.Settings.Trigger;
+        var port = new ScriptedJobPort(Keep);
+        var host = World(port, 11);
+        RefusedWish(host, port, "cleanliness");
+        Hold(host, trigger.HoursBelow + 1, ("cleanliness", 0.0), ("company", 0.1));
+        Assert.Equal(["cleanliness", "company"], Wishes(port));
+        Refuse(host, port);
+
+        // The first wish closed in hour 26: until then plus the cooldown cleanliness rests, though it lacks more than all.
+        Hold(host, trigger.CooldownHours - trigger.HoursBelow - 3, ("cleanliness", 0.0));
+        Assert.Equal(2, Wishes(port).Count);
+        Provide(host);
+        Hold(host, 4, ("cleanliness", 0.0));
+        Assert.Equal(["cleanliness", "company", "cleanliness"], Wishes(port));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // a save from before A3238: its running cooldown holds for every need until it is over
+    public void ARunningRestOutlivesSavingAndLoading(bool oldSave)
+    {
+        var trigger = Content.Value.Inventions.Settings.Trigger;
+        var port = new ScriptedJobPort(Keep);
+        var host = World(port, 11);
+        RefusedWish(host, port, "cleanliness");
+        var path = Path.Combine(_directory, "rest.db");
+        SaveGameStore.Save(path, StateCodec.Capture(host));
+        var state = SaveGameStore.Load(path);
+        var rest = Assert.Single(state.Inventions!.Cooldowns);
+        var id = host.Inhabitants.All.Single().Id;
+        Assert.Equal(id + "|cleanliness", rest.Key);
+        if (oldSave)
+        {
+            state = state with { Inventions = state.Inventions with { Cooldowns = [new(id, rest.Value)] } };
+        }
+
+        var later = new ScriptedJobPort(Keep);
+        var loaded = StateCodec.Restore(Factory(later, new MockDecisionPort()), state);
+        Provide(loaded);
+        Hold(loaded, trigger.HoursBelow + 1, ("cleanliness", 0.0), ("company", 0.1));
+        Assert.Equal(oldSave ? [] : ["company"], Wishes(later));
+        Hold(loaded, trigger.CooldownHours - trigger.HoursBelow - 4, ("cleanliness", 0.0), ("company", 0.1));
+        Provide(loaded);
+        Hold(loaded, 5, ("cleanliness", 0.0), ("company", 0.1));
+        Assert.Equal(oldSave ? ["cleanliness"] : ["company"], Wishes(later)); // without an answer the one open wish stays the only one
+    }
+
+    [Fact]
+    public void ARipeIdeaIsNotHeldUpByTheRestOfFreezingOnlyByThatOfAnotherIdea()
+    {
+        // GWTL #57607: with one rest for all, the winter would lock every idea.
+        var trigger = Content.Value.Inventions.Settings.Trigger;
+        var port = new ScriptedJobPort(Keep);
+        var host = World(port, 11);
+        var cold = ("warmth", host.Content.InhabitantModel.ComfortZone!.Floor!.Value);
+        Provide(host);
+        Hold(host, trigger.HoursBelow + 1, cold);
+        Refuse(host, port);
+        var inhabitant = host.Inhabitants.All.Single();
+        void Idea(string text) => inhabitant.Ideas.Take(null, text, [new IdeaRoot(IdeaRootKinds.Type, "flint")], host.World.Tick, trigger.IdeaRipeAt!.Value, 0.2, 8);
+        inhabitant.Beliefs.Set("flint", "sharp", true, 0.8);
+        Idea("The sharp stone might cut grass.");
+        Hold(host, 1, cold);
+        Assert.Equal([InventionPayloadTrigger.Need, InventionPayloadTrigger.Idea], Occasions(port));
+        Refuse(host, port);
+
+        inhabitant.Beliefs.Set("flint", "sharp", true, 0.8);
+        Idea("The sharp stone might scrape bark.");
+        Hold(host, 2, cold);
+        Assert.Equal(2, Occasions(port).Count);
+    }
+
     [Fact]
     public void WithoutALackARipeIdeaWhoseRootsItStillBelievesBecomesAWishOnce()
     {
@@ -713,6 +857,59 @@ public sealed class InventionTests : IDisposable
         var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
         return new SimulationHostFactory(ContentSet.Load(ContentDirectory), settings, decisions, "de", jobs);
     }
+
+    /// <summary>Runs game hours with the given needs held at their values and every other satisfied.</summary>
+    private static void Hold(SimulationHost host, int hours, params (string Need, double Value)[] held)
+    {
+        var inhabitant = host.Inhabitants.All.Single();
+        for (var i = 0; i < hours * host.World.Calendar.Settings.TicksPerHour; i++)
+        {
+            foreach (var need in inhabitant.Needs.Keys.ToList())
+            {
+                inhabitant.Needs[need] = 1.0;
+            }
+
+            foreach (var (need, value) in held)
+            {
+                inhabitant.Needs[need] = value;
+            }
+
+            host.World.Step();
+        }
+    }
+
+    // Something to build with beside the inhabitant, wherever it walked.
+    private static void Provide(SimulationHost host)
+    {
+        var at = host.Inhabitants.All.Single().Position;
+        host.Objects.Spawn("flint", new Position(at.X + 1, at.Z));
+    }
+
+    /// <summary>A lasting lack becomes a wish that is refused: from here its need rests.</summary>
+    private static void RefusedWish(SimulationHost host, ScriptedJobPort port, string need)
+    {
+        Provide(host);
+        Hold(host, Content.Value.Inventions.Settings.Trigger.HoursBelow + 1, (need, 0.0));
+        Assert.Equal([need], Wishes(port));
+        Refuse(host, port);
+    }
+
+    private static void Refuse(SimulationHost host, ScriptedJobPort port)
+    {
+        var job = port.Submitted.Last(j => j.Kind == JobKind.Invention);
+        var status = Approved(job, ["container"]);
+        status.Result!.Invention!.Invention!.Materials = ["not_perceived_thing"];
+        port.Answer(job, status);
+        host.World.Step();
+        Assert.Empty(host.Inventions.Wants);
+        Provide(host);
+    }
+
+    private static List<InventionPayloadTrigger> Occasions(ScriptedJobPort port) =>
+        [.. port.Submitted.Where(j => j.Kind == JobKind.Invention).Select(j => j.Payload.Invention!.Trigger)];
+
+    private static List<string> Wishes(ScriptedJobPort port) =>
+        [.. port.Submitted.Where(j => j.Kind == JobKind.Invention).Select(j => j.Payload.Invention!.Want)];
 
     internal static void RunUntilJob(SimulationHost host, ScriptedJobPort port)
     {
