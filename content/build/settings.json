@@ -6,6 +6,7 @@
   "give_up_after_hours": 48,
   "max_plan_attempts": 3,
   "bounds_tolerance": 1.5,
+  "loose_part_feedback": false,
   "step_action": "build_step",
   "use_action": "use",
   "min_need_to_build": 0.3,
