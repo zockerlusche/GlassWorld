@@ -265,6 +265,9 @@ public static class ReplayNotes
     /// <summary>A3231: a sleep place the decider chose could no longer be reached before bedtime, or was no longer one, when the answer came.</summary>
     public const string SleepPlaceGone = "sleep_place_gone";
 
+    /// <summary>A3266: a remembered place the decider chose led nowhere any more when the answer came (forgotten, already there, no way).</summary>
+    public const string RememberedPlaceGone = "remembered_place_gone";
+
     /// <summary>An action at the frontier (B2-6 R14) had no unseen land left to walk to when the answer came.</summary>
     public const string NothingToExplore = "nothing_to_explore";
 }

@@ -179,6 +179,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("place")]
         public BuildPlace? Place { get; set; } = default!;
 
+        /// <summary>
+        /// A3266: this option goes to a place the inhabitant remembers (its target stays null) - what it remembers and believes, never what is there now. Absent for every other option.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("remembered")]
+        public RememberedPlace? Remembered { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -548,6 +555,49 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("z")]
         public double? Z { get; set; } = default!;
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class RememberedPlace
+    {
+
+        /// <summary>
+        /// The kind of thing it saw there.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("type")]
+        public string Type { get; set; } = default!;
+
+        /// <summary>
+        /// How far from here (m), rounded by the core.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("distance_m")]
+        public double DistanceM { get; set; } = default!;
+
+        /// <summary>
+        /// An id of the vocabulary 'direction': where it is, seen from here.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("direction")]
+        public string Direction { get; set; } = default!;
+
+        /// <summary>
+        /// Whole game hours since the inhabitant last saw the thing there.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("hours_ago")]
+        public int HoursAgo { get; set; } = default!;
+
+        /// <summary>
+        /// What the inhabitant believes about this kind of thing - may be wrong or out of date.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("known_properties")]
+        public System.Collections.Generic.ICollection<KnownProperty> KnownProperties { get; set; } = new System.Collections.ObjectModel.Collection<KnownProperty>();
+
+        /// <summary>
+        /// What this inhabitant calls this kind of thing, as in PerceivedObject. Absent for what the data name.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("label")]
+        public LocalizedName? Label { get; set; } = default!;
 
     }
 

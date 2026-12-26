@@ -372,6 +372,45 @@ class FailedAction(BaseModel):
     z: float | None = Field(None, description='Where it failed (m), rounded to 0.1.')
 
 
+class RememberedPlace(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    type: str = Field(
+        ...,
+        description='The kind of thing it saw there.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    distance_m: float = Field(
+        ...,
+        description='How far from here (m), rounded by the core.',
+        ge=0.0,
+        le=100000.0,
+    )
+    direction: str = Field(
+        ...,
+        description="An id of the vocabulary 'direction': where it is, seen from here.",
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    hours_ago: int = Field(
+        ...,
+        description='Whole game hours since the inhabitant last saw the thing there.',
+        ge=0,
+        le=1000000,
+    )
+    known_properties: list[common_schema.KnownProperty] = Field(
+        ...,
+        description='What the inhabitant believes about this kind of thing - may be wrong or out of date.',
+        max_length=32,
+    )
+    label: common_schema.LocalizedName | None = Field(
+        None,
+        description='What this inhabitant calls this kind of thing, as in PerceivedObject. Absent for what the data name.',
+    )
+
+
 class BuildPlace(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -419,6 +458,10 @@ class Option(BaseModel):
     place: BuildPlace | None = Field(
         None,
         description="Only for occasion 'build_site' (A1373, D827 R15): the place this option would build at - where, how far from the builder, and the name the builder knows for a thing near it (its own name, never a type id; absent when it knows none there). Absent otherwise.",
+    )
+    remembered: RememberedPlace | None = Field(
+        None,
+        description='A3266: this option goes to a place the inhabitant remembers (its target stays null) - what it remembers and believes, never what is there now. Absent for every other option.',
     )
 
 
