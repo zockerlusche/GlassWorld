@@ -28,7 +28,9 @@ class CallRecord:
     temperature: float
     attempt: int
     latency_ms: int
-    outcome: str  # "ok" | "invalid" | "timeout" | "unavailable" | "error" | "cancelled"
+    # "ok" | "invalid" | "improvable" (valid, asked again: A3320) | "timeout" | "unavailable" |
+    # "error" | "cancelled"
+    outcome: str
     raw_output: str | None
     request: dict[str, object] | None = None
     detail: str | None = None

@@ -36,6 +36,25 @@ public sealed class PlanGeometryTests
         }
     }
 
+    [Fact]
+    public void TheLoosePartsMatchTheContractsTestVectors()
+    {
+        // A3320 (D4916): the AI service tells the builder which parts hang in the air; never about a plan this finds all joined.
+        using var file = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(TestData.Root, "contracts", "testvectors", "loose-parts.json")));
+        var settings = Derivation.Settings;
+        var types = Content.Value.Objects;
+        var vectors = file.RootElement.GetProperty("vectors").EnumerateArray().ToList();
+        Assert.NotEmpty(vectors);
+        foreach (var vector in vectors)
+        {
+            var parts = vector.GetProperty("parts").EnumerateArray().Select(p => System.Text.Json.JsonSerializer.Deserialize<BuildPart>(p.GetRawText())!).ToList();
+            var (_, loose, _, _) = PlanGeometry.Of(new BuildPlan { Parts = parts }, settings)
+                .Bearing(i => types.Contains(parts[i].Material) && types.Params(parts[i].Material).Fluid == true, settings.ContactMm);
+            Assert.True(vector.GetProperty("core_loose").GetInt32() == loose, vector.GetProperty("description").GetString() + ": " + loose);
+            Assert.True(loose > 0 || vector.GetProperty("service_names").GetArrayLength() == 0, vector.GetProperty("description").GetString());
+        }
+    }
+
     private static readonly Dictionary<string, (string[] Properties, int? Density)> Materials = new(StringComparer.Ordinal)
     {
         ["wood"] = (["burnable", "building_material"], 600),

@@ -25,6 +25,7 @@ from glassworld_ai.decider.backends import (
 from glassworld_ai.llm.ollama import OllamaClient
 from glassworld_ai.prompts import load_prompt
 from glassworld_ai.queue import ModelQueue
+from glassworld_ai.texts import TextCatalog
 from glassworld_ai.validation import ContractValidator
 from glassworld_ai.vocabulary import Vocabulary
 from glassworld_contracts import DecisionRequest, DecisionResponse
@@ -60,6 +61,7 @@ def _ollama_app(
     retries: int = 2,
     queue_size: int = 8,
     version: int = 1,
+    texts: TextCatalog | None = None,
 ) -> tuple[FastAPI, CallLog]:
     log = CallLog(settings.log_dir / "decider.jsonl")
     client = OllamaClient(
@@ -77,6 +79,7 @@ def _ollama_app(
             temperature=0.7, num_ctx=8192, char_budget=6000, max_retries=retries
         ),
         log=log,
+        texts=texts,
     )
     return make_app(settings, decider=decider), log
 

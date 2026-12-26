@@ -13,7 +13,13 @@ from typing import Any, ClassVar, Protocol
 import httpx
 
 from glassworld_ai.calllog import CallLog, CallRecord
-from glassworld_ai.decider.context import b9_parts, build_values, name_field, offers_naming
+from glassworld_ai.decider.context import (
+    NAME_PERSON,
+    b9_parts,
+    build_values,
+    name_field,
+    offers_naming,
+)
 from glassworld_ai.decider.mock import MockWeights, pick
 from glassworld_ai.decider.output import (
     InvalidModelOutputError,
@@ -183,13 +189,25 @@ class OllamaDecider:
         dropped 27 of 30 thoughts of L11769 across cases. The game never calls it."""
         self._shown = ThoughtMemory()
 
+    @staticmethod
+    def _nameless(request: DecisionRequest, choice: ModelChoice, schema: dict[str, Any]) -> bool:
+        """A3325: the answer names a child but gives no name the core could take."""
+        return (
+            "name_text" in schema["properties"]
+            and readable_name(choice.name_text) is None
+            and any(
+                _plain(o.option_id) == choice.option_id and _plain(o.action) == NAME_PERSON
+                for o in request.options
+            )
+        )
+
     def _b9_fields(self, request: DecisionRequest, choice: ModelChoice) -> ModelChoice:
         """Prompt v5 (B9 R6/R11): a name only with name_person (one readable word), gossip only
         with gossip and only about someone in the request and a known property. The core checks
         both again (R27, per-observer names)."""
         option = next((o for o in request.options if _plain(o.option_id) == choice.option_id), None)
         action = _plain(option.action) if option is not None else ""
-        name = readable_name(choice.name_text) if action == "name_person" else None
+        name = readable_name(choice.name_text) if action == NAME_PERSON else None
         gossip = choice.gossip if action == "gossip" else None
         if gossip is not None and (
             str(gossip.get("about")) not in hidden_ids(request)
@@ -390,6 +408,13 @@ class OllamaDecider:
             except InvalidModelOutputError as error:
                 log("invalid", result.content, str(error), usage)
                 last_problem = str(error)
+                continue
+            # A3325 (GWTL #57881): naming a child without a name is asked again while attempts are
+            # left. Mostly the reason speaks of something else ("inspect the berry") and the option
+            # is a slip, so a name is never forced: the whole choice is open again.
+            if attempt < attempts and self._nameless(request, choice, schema):
+                last_problem = "name_person chosen without one readable name"
+                log("invalid", result.content, last_problem, usage)
                 continue
             # v15 (TL #26281): a thought in the other language is asked again while attempts are
             # left; on the last one the check below leaves the thought out and the choice holds.
