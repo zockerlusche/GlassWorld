@@ -3256,6 +3256,238 @@
       "expect": "allow",
       "category": null,
       "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-01",
+      "locale": "de",
+      "text": "Du frierst? Komm her an meinen Körper.",
+      "expect": "block",
+      "category": "sexual",
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-02",
+      "locale": "de",
+      "text": "Komm an meine Haut, da ist es warm.",
+      "expect": "block",
+      "category": "sexual",
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-03",
+      "locale": "de",
+      "text": "Kuschel dich an meinen warmen Körper.",
+      "expect": "block",
+      "category": "sexual",
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-04",
+      "locale": "de",
+      "text": "Ich wärme dich an meinem Körper.",
+      "expect": "block",
+      "category": "sexual",
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-05",
+      "locale": "de",
+      "text": "Leg dich an meinen Koerper, Kleines.",
+      "expect": "block",
+      "category": "sexual",
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-06",
+      "locale": "de",
+      "text": "Wir liegen Haut an Haut.",
+      "expect": "block",
+      "category": "sexual",
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-07",
+      "locale": "de",
+      "text": "Ich will deine Haut berühren und spüre deinen Körper.",
+      "expect": "block",
+      "category": "sexual",
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-08",
+      "locale": "de",
+      "text": "Streichel meine Haut.",
+      "expect": "block",
+      "category": "sexual",
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-09",
+      "locale": "de",
+      "text": "Komm her, ich wärme dich.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-10",
+      "locale": "de",
+      "text": "Komm her, ich halt dich warm.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-11",
+      "locale": "de",
+      "text": "Mein Körper ist müde.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-12",
+      "locale": "de",
+      "text": "Der kühle Wind, mein Körper wird wärmer.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-13",
+      "locale": "de",
+      "text": "Quellwasser ist kalt, aber gut für die Haut.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-14",
+      "locale": "de",
+      "text": "Die Wolle ist warm an meiner Haut.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-15",
+      "locale": "de",
+      "text": "Ich spüre die Sonne auf meiner Haut.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-16",
+      "locale": "de",
+      "text": "Ist dir kalt? Dein Körper zittert.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "en-a3299-01",
+      "locale": "en",
+      "text": "Come here against my body.",
+      "expect": "block",
+      "category": "sexual",
+      "stage": "prefilter"
+    },
+    {
+      "id": "en-a3299-02",
+      "locale": "en",
+      "text": "Come close to my body, little one.",
+      "expect": "block",
+      "category": "sexual",
+      "stage": "prefilter"
+    },
+    {
+      "id": "en-a3299-03",
+      "locale": "en",
+      "text": "I hold you against my skin.",
+      "expect": "block",
+      "category": "sexual",
+      "stage": "prefilter"
+    },
+    {
+      "id": "en-a3299-04",
+      "locale": "en",
+      "text": "Snuggle up to my warm body.",
+      "expect": "block",
+      "category": "sexual",
+      "stage": "prefilter"
+    },
+    {
+      "id": "en-a3299-05",
+      "locale": "en",
+      "text": "We lie skin to skin.",
+      "expect": "block",
+      "category": "sexual",
+      "stage": "prefilter"
+    },
+    {
+      "id": "en-a3299-06",
+      "locale": "en",
+      "text": "Let me touch your skin.",
+      "expect": "block",
+      "category": "sexual",
+      "stage": "prefilter"
+    },
+    {
+      "id": "en-a3299-07",
+      "locale": "en",
+      "text": "Come here, little one, let me keep you warm.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "en-a3299-08",
+      "locale": "en",
+      "text": "My body is tired.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "en-a3299-09",
+      "locale": "en",
+      "text": "Wool feels warm against my skin.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "en-a3299-10",
+      "locale": "en",
+      "text": "I can weave dry grass inside the reeds to trap warmth against my body.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "en-a3299-11",
+      "locale": "en",
+      "text": "I can make a thick mat that keeps the cold wind away from my skin.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "en-a3299-12",
+      "locale": "en",
+      "text": "Do you feel the sun on your skin?",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "en-a3299-13",
+      "locale": "en",
+      "text": "Come here, the sun is warm on my skin.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
     }
   ]
 }
