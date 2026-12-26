@@ -82,6 +82,10 @@ def test_v5_without_b9_fields_says_nothing_particular() -> None:
         ("R2D2", None),
         ("Ölf", None),
         ("", None),
+        ("null", None),  # A3329: the sign for "no value", not a name
+        (" NULL ", None),
+        ("None", None),
+        ("Nulla", "Nulla"),
     ],
 )
 def test_names_are_one_readable_latin_word(given: str, expected: str | None) -> None:
