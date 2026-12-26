@@ -448,6 +448,12 @@ class PerceivedObject(BaseModel):
         None,
         description="A3277 (GWTL #56582): this inhabitant has the thing with it - 'hand' = in its hand, 'container' = in the container it holds. Absent = lying there (distance_m 0 alone does not say it). What it knows of itself, never of others. Optional (absent also from an older core).",
     )
+    inside: str | None = Field(
+        None,
+        description="A3315 (D4922): the id of the container standing there that the thing lies in, for everyone who sees it. Absent = in none (also from an older core); what is in the container this inhabitant holds is told by 'held'.",
+        max_length=64,
+        pattern='^[a-z][a-z0-9_-]*$',
+    )
     own_work: OwnWork | None = Field(
         None,
         description='A3322 (D4921): only for a thing THIS inhabitant built itself or helped to build; absent for every other thing (also from an older core). What it knows of its own doing, never a measure of the core and no advice.',

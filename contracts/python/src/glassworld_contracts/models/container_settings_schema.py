@@ -103,6 +103,10 @@ class ContainerSettings(BaseModel):
         None,
         description="A3232: how much fits by the hollow of the container (measured from an invention's plan, catalog params.hold_l) instead of by number. Without it every container counts as before.",
     )
+    contents_stay: bool | None = Field(
+        None,
+        description='A3315 (D4922): whether a container that is put down keeps what is in it: whoever sees it can take or use what is in it, whoever lifts it takes it along, and water without a container seeps away. Absent or false = everything in it is put down beside it and water lies there as a thing, as before.',
+    )
     scoop: Scoop = Field(
         ...,
         description="Scooping at a water source: the holding action on a source of the list, with a held container that has needs_property, puts one portion of the source's portion type into the container (not while the source has run dry).",

@@ -289,8 +289,10 @@ public sealed class PlayerSystem : IWorldSystem
 
         if (_rules.Hand is not { } hand || command.ObjectId is not { } id || !_objects.TryGet(id, out var thing)
             || !_objects.Catalog.HasProperty(thing.TypeId, hand.MovableProperty) || _objects.HeldBy(id) is not null
-            || _inhabitants.All.Any(i => i.Worn == id))
+            || _inhabitants.All.Any(i => i.Worn == id)
+            || thing.In is not null)
         {
+            // A3315: what stands in a container is moved with the container.
             return new CommandResult(false, ReasonNotMovable);
         }
 
@@ -313,7 +315,7 @@ public sealed class PlayerSystem : IWorldSystem
 
         var near = new List<WorldObject>();
         _objects.Within(to, hand.FreeRadiusM, near);
-        if (near.Any(o => o.Id != id))
+        if (near.Any(o => o.Id != id && o.In != id))
         {
             return new CommandResult(false, ReasonPlaceTaken);
         }
