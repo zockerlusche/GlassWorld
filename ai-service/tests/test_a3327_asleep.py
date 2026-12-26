@@ -1,5 +1,5 @@
-"""A3327 (GWTL #57894): a request may say of somebody in sight that they sleep. No released prompt has
-a word for it yet, so every one of them reads as measured."""
+"""A3327 (GWTL #57894): a request may say of somebody in sight that they sleep. No released
+prompt has a word for it yet, so every one of them reads as measured."""
 
 from __future__ import annotations
 
