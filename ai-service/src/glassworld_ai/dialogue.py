@@ -92,6 +92,12 @@ def _level(value: float) -> str:
     return "low" if value < 0.3 else "medium" if value < 0.7 else "high"
 
 
+def _pressing_below(settings: dict[str, Any]) -> float:
+    """v10 (A3308): below which value the talk names a need ([settings.need_line], data); the
+    versions before, which stay as released, do not carry it and were made with 0.3."""
+    return float(_table(settings, "need_line").get("pressing_below", 0.3))
+
+
 def _name_of(raw: Any, locale: str) -> str | None:
     if raw is None:
         return None
@@ -216,7 +222,8 @@ def _speaker_block(
         key=lambda m: -m[1],
     )
     lines.append(f"- feels: {', '.join(humanize(m) for m, _ in moods[:2]) or 'calm'}")
-    pressing = [humanize(plain_id(n.id)) for n in who.needs if float(n.value) < 0.3]
+    below = _pressing_below(settings)
+    pressing = [humanize(plain_id(n.id)) for n in who.needs if float(n.value) < below]
     if pressing:
         lines.append(f"- needs: {', '.join(pressing[:2])}")
     # The bond to the OTHER speaker (review GW3 #476: relationships hold up to 16, sorted by id).
