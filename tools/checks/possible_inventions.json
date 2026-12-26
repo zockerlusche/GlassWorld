@@ -164,7 +164,14 @@
       "reason": "'bridges the gap', a verb"
     },
     {
-      "path": "prompts/conversation/reply.v18.toml",
+      "path": "content/safety/repeat_topics.json",
+      "word": "knife",
+      "status": "ok",
+      "owner": "GW2",
+      "reason": "a word stem of the youth protection topics, only to notice that a refusal repeats the voice's word - never in a prompt, never shown (A3275)"
+    },
+    {
+      "path": "prompts/conversation/reply.v19.toml",
       "word": "haus",
       "status": "ok",
       "owner": "GW2",
