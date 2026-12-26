@@ -32,7 +32,6 @@ NOT_READ = {
     "PerceivedAnimal.species": "left out on purpose: the inhabitants have no word for it (D763)",
     "Place.x_m": "a place is told by distance and direction",
     "Place.z_m": "a place is told by distance and direction",
-    "EnvironmentState.comfort": "the next decide version reads it (GW2, #57748)",
     "EnvironmentState.light": "time of day and sight say it",
     "PerceivedObject.above_m": "that a thing hangs high is not told",
 }
