@@ -120,5 +120,23 @@ def test_a_worn_thing_is_told_by_the_own_name() -> None:
     assert label[language] not in before
 
 
+INVENTION = "inv_0123456789ab"
+
+
+@pytest.mark.parametrize("version", [33, 38])
+@pytest.mark.parametrize("named", [True, False])
+def test_a_worn_invention_is_never_told_by_its_id(version: int, named: bool) -> None:
+    """A3316: the core sends what the inhabitant calls it; without a name it is a made thing."""
+    worn: dict[str, Any] = {"slot": "body", "type_id": INVENTION, "properties": []}
+    if named:
+        worn["label"] = {"de": "Zottelhaut", "en": "Shagskin"}
+    values = _values(load_prompt(REPO / "prompts", "decider/decide", version), worn=[worn])
+    assert INVENTION not in "\n".join(values.values())
+    line = next(row for row in values["body"].splitlines() if row.startswith("- You wear "))
+    assert line.startswith("- You wear made thing")
+    if version == 38:
+        assert ("Zottelhaut" in line or "Shagskin" in line) == named
+
+
 def test_no_worn_field_says_nothing_about_clothes() -> None:
     assert "wear" not in _values(V38, 1.0, "cold")["body"]
