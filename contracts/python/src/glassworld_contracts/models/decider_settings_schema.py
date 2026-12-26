@@ -322,6 +322,10 @@ class DeciderSettings(BaseModel):
         None,
         description='A3220 (GWTL #56989): whether requests to the decider carry the signs others show (perception.inhabitants.visible_conditions, outlines.sign) and offer care for a sleeper that shows one. false = requests stay as without signs; routine, rest and picture use the signs either way. Default false.',
     )
+    own_work_in_request: bool | None = Field(
+        None,
+        description='A3322 (D4921, GWTL #57860): whether a request tells an inhabitant of a thing in sight that it built it itself, what for and whether it has used it since (perception.objects.own_work), and whether the core keeps who worked on a building. false = nothing is kept and requests stay as without. Default false.',
+    )
     remembered_places: RememberedPlaces | None = None
     need_options: NeedOptions | None = None
     asleep_in_request: bool | None = Field(

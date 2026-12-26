@@ -27,7 +27,7 @@ public sealed class StoresSystem : IWorldSystem, IOptionalWorldState
     private readonly BodyStores _data;
     private readonly InhabitantsSystem _inhabitants;
     private readonly WorldObjects _objects;
-    private readonly ObjectCatalog _catalog;
+    private readonly CarryStrength _strength;
     private readonly GaitTable _gaits;
     private readonly int _ticksPerHour;
     private readonly SortedDictionary<string, (int Stamina, int Health)> _stores = new(StringComparer.Ordinal);
@@ -38,7 +38,7 @@ public sealed class StoresSystem : IWorldSystem, IOptionalWorldState
         _data = data ?? throw new ArgumentNullException(nameof(data));
         _inhabitants = inhabitants ?? throw new ArgumentNullException(nameof(inhabitants));
         _objects = objects ?? throw new ArgumentNullException(nameof(objects));
-        _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
+        _strength = new CarryStrength(data, objects, catalog) { RootOf = t => RootOf?.Invoke(t), ShareOf = t => ShareOf?.Invoke(t) ?? 1 };
         _gaits = gaits ?? throw new ArgumentNullException(nameof(gaits));
         _ticksPerHour = Math.Max(1, ticksPerHour);
         _inhabitants.Reported += Observe;
@@ -98,7 +98,7 @@ public sealed class StoresSystem : IWorldSystem, IOptionalWorldState
     public double CarryKg(Inhabitant inhabitant)
     {
         ArgumentNullException.ThrowIfNull(inhabitant);
-        return inhabitant.LifeStage is { } stage && _data.CarryKg.TryGetValue(stage, out var kg) ? kg : _data.DefaultCarryKg;
+        return _strength.CarryKg(inhabitant);
     }
 
     /// <summary>
@@ -108,9 +108,16 @@ public sealed class StoresSystem : IWorldSystem, IOptionalWorldState
     public double LoadShare(Inhabitant inhabitant)
     {
         ArgumentNullException.ThrowIfNull(inhabitant);
-        if (inhabitant.Held is not { } held || !_objects.TryGet(held, out var thing) || WeightOf(thing.TypeId) is not { } kg)
+        if (inhabitant.Held is not { } held || !_objects.TryGet(held, out var thing))
         {
             return 0;
+        }
+
+        // A3232: and the water in the container it holds - with an amount it can be many kilograms (things in it count nothing, as before).
+        var kg = WeightOf(thing) ?? 0;
+        foreach (var id in inhabitant.Carried)
+        {
+            kg += _objects.TryGet(id, out var inside) && inside.Ml is not null ? WeightOf(inside) ?? 0 : 0;
         }
 
         var carry = CarryKg(inhabitant);
@@ -118,24 +125,12 @@ public sealed class StoresSystem : IWorldSystem, IOptionalWorldState
     }
 
     /// <summary>A3219: what the inhabitant has with it in kg - in the hand, in the held container and on the body (things without a weight count nothing).</summary>
-    public double LoadKg(Inhabitant inhabitant)
-    {
-        ArgumentNullException.ThrowIfNull(inhabitant);
-        var kg = 0.0;
-        foreach (var id in inhabitant.Carried.Append(inhabitant.Held).Append(inhabitant.Worn))
-        {
-            kg += id is not null && _objects.TryGet(id, out var thing) ? WeightOf(thing.TypeId) ?? 0 : 0;
-        }
+    public double LoadKg(Inhabitant inhabitant) => _strength.LoadKg(inhabitant);
 
-        return kg;
-    }
+    /// <summary>A3232: how much of a whole portion a thing is (set by the host); null = every thing is whole.</summary>
+    public Func<WorldObject, double>? ShareOf { get; init; }
 
-    /// <summary>The weight of a type in kg: its catalog value, for a process variant the value of its root; null = none known.</summary>
-    private double? WeightOf(string typeId)
-    {
-        var source = _catalog.Contains(typeId) ? typeId : RootOf?.Invoke(typeId);
-        return source is not null && _catalog.Contains(source) ? _catalog.Params(source).WeightKg : null;
-    }
+    private double? WeightOf(WorldObject thing) => _strength.WeightOf(thing);
 
     /// <summary>Detail of a cancelled action: the thing is heavier than the inhabitant can lift (E10).</summary>
     public const string TooHeavy = "too_heavy";
@@ -152,7 +147,7 @@ public sealed class StoresSystem : IWorldSystem, IOptionalWorldState
     {
         ArgumentNullException.ThrowIfNull(inhabitant);
         ArgumentNullException.ThrowIfNull(target);
-        if (_data.LiftMaxShare is not { } max || Holds?.Invoke(action) != true || WeightOf(target.TypeId) is not { } kg)
+        if (_data.LiftMaxShare is not { } max || Holds?.Invoke(action) != true || WeightOf(target) is not { } kg)
         {
             return null;
         }

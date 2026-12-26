@@ -219,6 +219,27 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("weight_kg")]
         public double? WeightKg { get; set; } = default!;
 
+        /// <summary>
+        /// How much room it takes, in litres (A3232), when weight_kg and density_permille do not give it: a heap with the air in it, a bundle.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("volume_l")]
+        public double? VolumeL { get; set; } = default!;
+
+        /// <summary>
+        /// What it holds when it is a container, in litres (A3232): the largest hollow one can put something into. An invented thing's is measured from its plan.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("hold_l")]
+        public double? HoldL { get; set; } = default!;
+
+        /// <summary>
+        /// How many litres one whole portion of it is (A3232): the effects of using it are written for this much, a smaller amount brings its share. Only things with it can be there in part.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("portion_l")]
+        public double? PortionL { get; set; } = default!;
+
     }
 
     /// <summary>

@@ -60,6 +60,36 @@ namespace GlassWorld.Contracts
 
     }
 
+    /// <summary>
+    /// A3322 (D4921): what somebody knows of a thing because it worked on it itself. Every part may be absent: then it is not known, and nothing may be said about it.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class OwnWork
+    {
+
+        /// <summary>
+        /// The need it made the thing for (vocabulary need); only when the invention was its own and came from a lack.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("for_need")]
+        public string? ForNeed { get; set; } = default!;
+
+        /// <summary>
+        /// Its own idea the thing came from, the idea's short English text; only when the invention was its own and came from an idea it still had.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("for_idea")]
+        public string? ForIdea { get; set; } = default!;
+
+        /// <summary>
+        /// Whether it has used the finished thing itself. Watching others or hearing of it is not trying. Absent = not known (a building from before).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("tried")]
+        public bool? Tried { get; set; } = default!;
+
+    }
+
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
     public partial class PerceivedObject
     {
@@ -97,6 +127,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("held")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<PerceivedObjectHeld>))]
         public PerceivedObjectHeld? Held { get; set; } = default!;
+
+        /// <summary>
+        /// A3322 (D4921): only for a thing THIS inhabitant built itself or helped to build; absent for every other thing (also from an older core). What it knows of its own doing, never a measure of the core and no advice.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("own_work")]
+        public OwnWork? OwnWork { get; set; } = default!;
 
     }
 
