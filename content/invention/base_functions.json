@@ -102,7 +102,7 @@
     },
     {
       "id": "reach_up",
-      "description": "Long and stiff enough to get at what hangs high.",
+      "description": "A long stiff shape that gets at what hangs high.",
       "grants_properties": [
         "reaches_up"
       ],

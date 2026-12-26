@@ -66,6 +66,8 @@ public sealed class ReachingUpTests
         Assert.Single(who.Unreached);
         Hold(host, who, "driftwood");
         var unknowing = Score(host, who, high);
+        who.Beliefs.Set("driftwood", Property, true, 0.4, KnowledgeSources.Guessed);
+        Assert.Equal(unknowing, Score(host, who, high), 6);
         who.Beliefs.Set("driftwood", Property, true, 0.9);
         var knowing = Score(host, who, high);
         Assert.Equal(knowing * host.Content.Brain.Weights.Repetition!.OutOfReach!.Weight, unknowing, 6);

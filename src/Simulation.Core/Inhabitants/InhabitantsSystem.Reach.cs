@@ -55,9 +55,10 @@ public sealed partial class InhabitantsSystem
         return length * held.LengthPermille / 1000;
     }
 
-    // The same as far as it knows: nothing until it found out or was told that this kind of thing reaches further.
+    // The same as far as it knows: nothing until it found out or was told that this kind of thing reaches further; a mere guess is not enough.
     private int KnownHeldReachCm(Inhabitant inhabitant) =>
-        HeldReachCm(inhabitant, out var type) is > 0 and var further && inhabitant.Beliefs.TryGet(type!, _model.Reach!.WithHeld!.Property, out var belief) && belief.Value ? further : 0;
+        HeldReachCm(inhabitant, out var type) is > 0 and var further && inhabitant.Beliefs.TryGet(type!, _model.Reach!.WithHeld!.Property, out var belief)
+            && belief.Value && belief.Source != KnowledgeSources.Guessed ? further : 0;
 
     // Above the hands for an action that needs them; up in a crown the reach grows by the height climbed.
     private bool AboveHands(Inhabitant inhabitant, string action, WorldObject thing, out int missingCm)
