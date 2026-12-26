@@ -239,6 +239,12 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// </summary>
     public Func<Inhabitant, double, int, IReadOnlyList<(string Action, string ThingId, PlaceMemory Place)>>? RememberedPlacesFor { get; set; }
 
+    /// <summary>
+    /// A3327 (GWTL #57894): the things in sight the asker believes to help against its pressing needs, one per need (InhabitantsSystem.HelpInSight):
+    /// asker, things in sight, needs, below which value, whether an action on a thing may be offered. Null = none. Set by the host.
+    /// </summary>
+    public Func<Inhabitant, IReadOnlyList<WorldObject>, IReadOnlyCollection<string>, double, Func<string, WorldObject, bool>, IReadOnlyList<(string Action, string ThingId)>>? HelpInSight { get; set; }
+
     /// <summary>A3266: where the asker still remembers a thing, or null when going there leads nowhere any more. Set by the host.</summary>
     public Func<Inhabitant, string, Position?>? StillRemembered { get; set; }
 
@@ -2071,6 +2077,15 @@ public sealed partial class DecisionsSystem : IWorldSystem
             }
         }
 
+        // A3327 (GWTL #57894): one who is thirsty and sees water may choose to drink, whatever the question is about - before, only the
+        // routine could (19 of 19 recorded questions of thirsty ones with known water in sight). First, so the limit never cuts it; the same
+        // checks as for the subject's own options, each thing and action once.
+        if (_settings.NeedOptions is { Enabled: true } pressing
+            && HelpInSight?.Invoke(asker, things, [.. pressing.Needs], pressing.NeedBelow, (action, thing) => MayActOn(asker, action, thing, tick)) is { Count: > 0 } help)
+        {
+            first.AddRange(help.Where(h => !raw.Concat(first).Any(o => o.Action == h.Action && o.TargetId == h.ThingId)).Select(h => (h.Action, (string?)h.ThingId, (string?)null)).ToList());
+        }
+
         // A3231 (GWTL #55389): between nightfall and bedtime the places the routine would go to sleep at, beside their target (an own
         // child, a familiar one, a thing it believes shelters or warms) - the same places as the routine's, never more; the spot is
         // fixed when the answer comes, and the walk does not follow the one it lies down beside.
@@ -2121,6 +2136,13 @@ public sealed partial class DecisionsSystem : IWorldSystem
             : null;
         return [.. kept.Select(o => (o.OptionId, o.Action, o.TargetId))];
     }
+
+    // A3327: what a question about this very thing would check before it offers the action on it.
+    private bool MayActOn(Inhabitant asker, string action, WorldObject thing, long tick) =>
+        _actions.OfferedActions.Contains(action) && _notOffered?.Contains(action) != true
+        && ActionAllowed?.Invoke(asker, action) != false && ThingRefusal?.Invoke(asker, action, thing) is null
+        && RemainsAllow?.Invoke(action, thing) != false && !Rests(asker, action, thing.Id, tick) && Fits(asker, _actions.Timing(action), thing)
+        && OffersOn?.Invoke(action, thing) != false && OffersFor?.Invoke(asker, action, thing) != false;
 
     /// <summary>
     /// A3266 (GWTL #57277): says at each option that goes to a remembered place what the inhabitant remembers: the kind of thing, how far and
@@ -2622,6 +2644,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                         Called = CalledOf(inhabitant, i),
                         LifeStage = i.LifeStage,
                         VisibleConditions = _settings.SignsInRequest == true && _inhabitants.SignsOf(i) is { Count: > 0 } signs ? [.. signs] : null, // A3220 (B2543): what one sees, never why
+                        Asleep = _settings.AsleepInRequest == true && _inhabitants.IsAsleep(i) ? true : null, // A3327: one sees that, too
                     })],
 
                 // A1691 (B5 R34/R35): what shows only as an outline beyond its sight, and where it last saw the others.

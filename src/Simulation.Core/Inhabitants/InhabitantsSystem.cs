@@ -2486,9 +2486,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             }
 
             // Up in a crown (H3b) the reach grows by the height climbed, for the things of that crown.
-            if (target is not null && _model.Reach is { } reach && AboveCm?.Invoke(target.Id) is { } above
-                && above > reach.HeightCm + (UpCm?.Invoke(inhabitant, target) ?? 0)
-                && reach.Actions.Contains(activity.Action, StringComparer.Ordinal))
+            if (target is not null && HangsTooHigh(inhabitant, activity.Action, target))
             {
                 // A cancelled try as every other (review GW3 #471: building frees its pending thing, the repeat rest
                 // counts it), and the reason as its own event for memory and ideas.
@@ -3223,6 +3221,29 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         ScratchForMissed(world.Tick);
         return _brain.RememberedTargets(inhabitant, perceived, SearchesGivenUp(world, inhabitant), _scoring, needBelow, most);
     }
+
+    /// <summary>
+    /// A3327 (GWTL #57894): what in sight the inhabitant believes to help against its pressing needs (<see cref="UtilityBrain.HelpInSight"/>)
+    /// and can get at: a way leads there and it does not hang too high for its hands, both of which it sees; never a body or a grave.
+    /// </summary>
+    public IReadOnlyList<(string Action, string ThingId)> HelpInSight(World world, Inhabitant inhabitant, IReadOnlyList<WorldObject> things, IReadOnlyCollection<string> needs, double needBelow, Func<string, WorldObject, bool> possible)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        ArgumentNullException.ThrowIfNull(possible);
+        _scoring.Feels = Feels;
+        _scoring.ExpectsSoon = ExpectsSoon;
+        ScratchForSleep(world);
+        ScratchForMissed(world.Tick);
+        return _brain.HelpInSight(inhabitant, things, needs, needBelow, (action, thing) => IsRemains?.Invoke(thing) != true && !HangsTooHigh(inhabitant, action, thing)
+            && possible(action, thing) && Routes?.Connected(inhabitant.Position, thing.Position) != false, _scoring);
+    }
+
+    // Beyond the reach of the hands for an action that needs them; up in a crown the reach grows by the height climbed.
+    private bool HangsTooHigh(Inhabitant inhabitant, string action, WorldObject thing) =>
+        _model.Reach is { } reach && AboveCm?.Invoke(thing.Id) is { } above
+        && above > reach.HeightCm + (UpCm?.Invoke(inhabitant, thing) ?? 0)
+        && reach.Actions.Contains(action, StringComparer.Ordinal);
 
     /// <summary>A3266: where the inhabitant still remembers the thing, or null when going there leads nowhere any more (<see cref="UtilityBrain.StillRemembered"/>).</summary>
     public Position? StillRemembered(World world, Inhabitant inhabitant, string thingId)

@@ -15,6 +15,8 @@
     "release_options_max": { "description": "A3277 (GWTL #56582): in a question without a subject (a free moment) the decider may be offered to put down what the inhabitant has with it - the held thing first, then the last thing put into its held container, only what the core can put down now - at most this many options. Only an offer: no weight, no time limit, never done for it (B2460, B2578). Omitted or 0 = not offered (as before).", "type": "integer", "minimum": 0, "maximum": 8 },
     "signs_in_request": { "description": "A3220 (GWTL #56989): whether requests to the decider carry the signs others show (perception.inhabitants.visible_conditions, outlines.sign) and offer care for a sleeper that shows one. false = requests stay as without signs; routine, rest and picture use the signs either way. Default false.", "type": "boolean" },
     "remembered_places": { "$ref": "#/$defs/RememberedPlaces" },
+    "need_options": { "$ref": "#/$defs/NeedOptions" },
+    "asleep_in_request": { "description": "A3327 (GWTL #57894): whether a request says of those in sight who sleeps (perception.inhabitants.asleep) - one sees that, and nobody can talk to a sleeper. Default false: requests stay as they were.", "type": "boolean" },
     "body_in_request": { "$ref": "#/$defs/BodyInRequest" },
     "ask_cooldown_hours": { "description": "Game hours before the same inhabitant asks about the same subject again.", "type": "integer", "minimum": 0, "maximum": 1000 },
     "choice_protection_hours": { "description": "One thing at a time (A1487): while a question of an inhabitant is with the decider, or a choice the decider made for it is queued or under way (walking there or doing it), no further question of that inhabitant goes to the decider - it opens with its question mark and is asked once the inhabitant is free again, if what raised it still holds (the thing or the other still in sight and not understood); otherwise it lapses (question_failed, detail lapsed) and the trigger raises it anew when it sees the thing again. This value is the time limit in game hours: it bounds what has no end of its own - a question that is out with the decider, the walk to a chosen target, a choice queued behind a walk; older than this they no longer hold anything back. An action that runs ends by its duration, and with it the wait of a choice queued behind it, so these need no limit. Exceptions: triggers with interrupts, and a choice that serves none of the needs below their neglect_below (inhabitant model). Omitted or 0 = questions are never held back (as before).", "type": "number", "minimum": 0, "maximum": 1000 },
@@ -94,6 +96,17 @@
         "not_offered": { "description": "A1794 (D1212): actions a free moment does not offer - leisure is for doing something; standing idle stays the routine's fallback. Omitted = all the needs suggest.", "type": "array", "maxItems": 16, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/VocabId" } },
         "every_hours_by_trait": { "description": "D1086: every_hours is divided by this trait factor (a higher factor = free moments come more often). Omitted = the same for all.", "$ref": "common.schema.json#/$defs/TraitCurve" },
         "needs_at_least_by_trait": { "description": "D1086: needs_at_least is multiplied by this trait factor (a lower factor = a free moment already with less strength). Omitted = the same for all.", "$ref": "common.schema.json#/$defs/TraitCurve" }
+      }
+    },
+    "NeedOptions": {
+      "description": "A3327 (GWTL #57894): what helps against a pressing need as an option of the decider, whatever the question is about - for each named need below need_below the nearest thing in sight the inhabitant believes to help (utility data: target_property, avoid_properties) and can get at. Its belief, never the truth; only an offer. Absent or not enabled = object actions are offered on the subject of the question only, as before.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "needs", "need_below"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "needs": { "description": "The needs it is offered for, at most one thing each.", "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/VocabId" } },
+        "need_below": { "description": "Offered only for a need below this value (0 = urgent, 1 = satisfied). The same as remembered_places.need_below in the shipped data: a remembered place is offered where nothing in sight helps.", "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
       }
     },
     "BodyInRequest": {
