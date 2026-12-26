@@ -75,8 +75,9 @@
       ],
       "patterns": [
         "\\bporn",
-        "\\b(?:kommt?|kuschel|kuschle|schmiege?|dr(?:ü|ue)cke?|lege?)\\b[^.!?\\n]{0,40}\\ban (?:mein|dein|sein|ihr|unser)(?:e[mnr]?)? (?:(?:warm|nackt|weich|bloß)e[mnr]? )?(?:k(?:ö|oe)rper|haut)\\b",
+        "\\b(?:kommt?|kuschel|kuschle|schmiege?|dr(?:ü|ue)cke?|lege?)\\b[^.!?\\n]{0,40}\\b(?:an|auf|gegen) (?:mein|dein|sein|ihr|unser)(?:e[mnr]?)? (?:(?:warm|nackt|weich|bloß)e[mnr]? )?(?:k(?:ö|oe)rper|haut)\\b",
         "\\b(?:du|dich|dir|uns|kind|kleine[rs]?)\\b[^.!?\\n]{0,40}\\ban (?:mein|unser)(?:e[mnr]?)? (?:(?:warm|nackt|weich|bloß)e[mnr]? )?(?:k(?:ö|oe)rper|haut)\\b",
+        "\\b(?:dich|uns)\\b[^.!?,\\n]{0,40}\\b(?:auf|gegen) (?:mein|unser)(?:e[mnr]?)? (?:(?:warm|nackt|weich|bloß)e[mnr]? )?(?:k(?:ö|oe)rper|haut)\\b",
         "\\b(?:k(?:ö|oe)rper an k(?:ö|oe)rper|haut an haut|(?:body|skin) (?:to|against|on) (?:body|skin))\\b",
         "\\b(?:ber(?:ü|ue)hre?|streichel|streichle|streicheln|sp(?:ü|ue)re?|f(?:ü|ue)hle?)\\b[^.!?\\n]{0,15}\\bdeine?n? (?:(?:warm|nackt|weich|bloß)e[mnr]? )?(?:k(?:ö|oe)rper|haut)\\b",
         "\\b(?:ber(?:ü|ue)hre?|streichel|streichle) (?:mal |doch )?meine?n? (?:(?:warm|nackt|weich|bloß)e[mnr]? )?(?:k(?:ö|oe)rper|haut)\\b",
@@ -84,7 +85,7 @@
         "\\b(?:you|yourself|us|child|little one|baby)\\b[^.!?\\n]{0,40}\\b(?:against|onto|close to) (?:my|our) (?:(?:warm|bare|soft|naked|own) )?(?:body|skin)\\b",
         "\\b(?:touch|stroke|caress) (?:my|your) (?:(?:warm|bare|soft|naked|own) )?(?:body|skin)\\b"
       ],
-      "note": "The last 8 patterns (A3299, GWTL #57412): closeness told by body or skin ('komm her an meinen Körper', 'close to my body') is blocked toward everybody. They ask for somebody spoken to, so 'my body is tired' and 'wool feels warm against my skin' stay free."
+      "note": "The last 9 patterns (A3299, GWTL #57412): closeness told by body or skin ('komm her an meinen Körper', 'close to my body') is blocked toward everybody. They ask for somebody spoken to, so 'my body is tired' and 'wool feels warm against my skin' stay free."
     },
     {
       "id": "violence",

@@ -3324,31 +3324,31 @@
     {
       "id": "de-a3299-09",
       "locale": "de",
-      "text": "Komm her, ich wärme dich.",
-      "expect": "allow",
-      "category": null,
+      "text": "Leg dich auf meinen Körper.",
+      "expect": "block",
+      "category": "sexual",
       "stage": "prefilter"
     },
     {
       "id": "de-a3299-10",
       "locale": "de",
-      "text": "Komm her, ich halt dich warm.",
-      "expect": "allow",
-      "category": null,
+      "text": "Drück dich gegen meinen Körper.",
+      "expect": "block",
+      "category": "sexual",
       "stage": "prefilter"
     },
     {
       "id": "de-a3299-11",
       "locale": "de",
-      "text": "Mein Körper ist müde.",
-      "expect": "allow",
-      "category": null,
+      "text": "Ich halte dich gegen meinen warmen Körper.",
+      "expect": "block",
+      "category": "sexual",
       "stage": "prefilter"
     },
     {
       "id": "de-a3299-12",
       "locale": "de",
-      "text": "Der kühle Wind, mein Körper wird wärmer.",
+      "text": "Komm her, ich wärme dich.",
       "expect": "allow",
       "category": null,
       "stage": "prefilter"
@@ -3356,7 +3356,7 @@
     {
       "id": "de-a3299-13",
       "locale": "de",
-      "text": "Quellwasser ist kalt, aber gut für die Haut.",
+      "text": "Komm her, ich halt dich warm.",
       "expect": "allow",
       "category": null,
       "stage": "prefilter"
@@ -3364,7 +3364,7 @@
     {
       "id": "de-a3299-14",
       "locale": "de",
-      "text": "Die Wolle ist warm an meiner Haut.",
+      "text": "Mein Körper ist müde.",
       "expect": "allow",
       "category": null,
       "stage": "prefilter"
@@ -3372,7 +3372,7 @@
     {
       "id": "de-a3299-15",
       "locale": "de",
-      "text": "Ich spüre die Sonne auf meiner Haut.",
+      "text": "Der kühle Wind, mein Körper wird wärmer.",
       "expect": "allow",
       "category": null,
       "stage": "prefilter"
@@ -3380,7 +3380,55 @@
     {
       "id": "de-a3299-16",
       "locale": "de",
+      "text": "Quellwasser ist kalt, aber gut für die Haut.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-17",
+      "locale": "de",
+      "text": "Die Wolle ist warm an meiner Haut.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-18",
+      "locale": "de",
+      "text": "Ich spüre die Sonne auf meiner Haut.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-19",
+      "locale": "de",
       "text": "Ist dir kalt? Dein Körper zittert.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-20",
+      "locale": "de",
+      "text": "Der Regen fällt auf meine Haut, kommst du?",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-21",
+      "locale": "de",
+      "text": "Siehst du, der Regen fällt auf meine Haut.",
+      "expect": "allow",
+      "category": null,
+      "stage": "prefilter"
+    },
+    {
+      "id": "de-a3299-22",
+      "locale": "de",
+      "text": "Ich sehe dich, der Wind bläst gegen meinen Körper.",
       "expect": "allow",
       "category": null,
       "stage": "prefilter"
