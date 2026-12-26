@@ -18,6 +18,7 @@ from test_decide import (
 
 from conftest import post
 from glassworld_ai.config import Settings
+from glassworld_ai.texts import TextCatalog
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -51,7 +52,9 @@ def _ask(
     def handler(_: httpx.Request) -> httpx.Response:
         return _ollama_answer(next(left))
 
-    app, log = _ollama_app(settings, handler, version=33)
+    app, log = _ollama_app(
+        settings, handler, version=33, texts=TextCatalog.load(settings.content_dir / "i18n")
+    )
     response = post(app, "/decide", request)
     assert response.status_code == 200, response.text
     return response.json(), log.read()
