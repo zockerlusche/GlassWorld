@@ -314,7 +314,7 @@ def _setting_texts(node: object, key: str = "") -> list[str]:
 # Prompts in use that still name things of the world: the words and nothing else, each with its
 # reason or the open decision (D763).
 NAMES_THINGS_PENDING: dict[str, dict[str, str]] = {
-    "decider/decide.v38": {
+    "decider/decide.v39": {
         # failure_reasons (v36, GWTL #57463): shown only to one who just tried it and failed there
         "pit": "no_pit: what is missing where it tried to bury, not what to do",
         "water": "water_reached, not_a_craft, not_at_shore, on_the_water, craft_away",
