@@ -156,6 +156,34 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("own_work")]
         public OwnWork? OwnWork { get; set; } = default!;
 
+        /// <summary>
+        /// A3319 (GWTL #58392): someone who died lies here - as one sees it: lies still and does not answer. Only sent when true and while the decider settings have remains_in_request on, never for a grave. Optional.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("lying_still")]
+        public bool? LyingStill { get; set; } = default!;
+
+        /// <summary>
+        /// A3319 (GWTL #57634): the one who lies here has been covered by somebody; everybody who sees it sees that. No bar and no advice. Only sent when true, together with lying_still. Optional.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("covered")]
+        public bool? Covered { get; set; } = default!;
+
+        /// <summary>
+        /// A3319 (GWTL #58461): the inhabitant that lies here, only for an asker that knew it (a relationship); absent for everybody else. It says nothing of a death. Only sent together with lying_still. Optional.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("who")]
+        public string? Who { get; set; } = default!;
+
+        /// <summary>
+        /// A3319 (GWTL #58461): how THIS inhabitant called the one who lies here - as for one in sight (A3223): a proper name it knew, else a feature label, else absent. Never a name it did not know (B2462). Only sent together with who. Optional.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("called")]
+        public CalledAs? Called { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -370,7 +398,7 @@ namespace GlassWorld.Contracts
         public string? LifeStage { get; set; } = default!;
 
         /// <summary>
-        /// B9 R16: lies still and does not answer; the core alone knows why. Optional.
+        /// B9 R16: lies still and does not answer. The core never fills it: one who died is a thing (perception.objects.lying_still), one who sleeps has asleep. Optional.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("lying_still")]
