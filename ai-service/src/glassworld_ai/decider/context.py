@@ -589,8 +589,11 @@ def _v2_values(
     # A3277 (GWTL #56559): an animal kind in a memory is told in the prompt's words, never by its
     # id ('sheep': the inhabitants have no word for animals, D763); without them as before.
     animal = _table_of(settings, "animals").get("kind")
+    kind_words = _table_of(settings, "kind_words")  # v39 (A3319): kinds told in the prompt's words
 
     def about(subject: Any) -> str:
+        if _id(subject.kind) == "type" and (told := kind_words.get(_id(subject.id))):
+            return told
         if animal and _id(subject.kind) == "type" and _id(subject.id) in vocab.animal_kinds:
             return animal
         return named(subject)
@@ -636,8 +639,17 @@ def _v2_values(
             if feeling
             else f"- {label} [{other_id}], {where}{looks}"
         )
+    # v39 (A3322): one action reads the same as a habit and as an option
+    own_words = (
+        _table_of(settings, "action_descriptions") if settings.get("habits_own_words") else {}
+    )
+
+    def habit_action(action: str) -> str:
+        own = own_words.get(action)
+        return f"{_humanize(action)} ({own})" if own else _vocab_line(vocab, "action", action)
+
     habit_lines = [
-        f"- {_word(habit_words, h.strength)}: {_vocab_line(vocab, 'action', _id(h.action))}"
+        f"- {_word(habit_words, h.strength)}: {habit_action(_id(h.action))}"
         + (f" ({about(h.about)})" if h.about is not None else "")
         + (f" at {_humanize(_id(h.time_of_day))}" if h.time_of_day is not None else "")
         for h in sorted(inhabitant.habits, key=lambda h: (-h.strength, _id(h.action)))

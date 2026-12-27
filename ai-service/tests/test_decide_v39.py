@@ -74,6 +74,29 @@ def test_without_the_new_fields_only_the_words_of_approach_differ(path: Path) ->
     assert _text(data) == _text(data, V38).replace(old, new)
 
 
+def test_a_habit_and_an_option_tell_an_action_in_the_same_words() -> None:
+    data = _with_option(_example("hungry-berries"), "approach", "inh-0002")
+    data["inhabitant"]["habits"] = [
+        {"action": "approach", "about": None, "time_of_day": None, "strength": 0.5}
+    ]
+    text = _text(data)
+    told = "approach (walk over to someone and stand near them, without speaking)"
+    assert text.count(told) == 2
+    assert "Walk towards another inhabitant" not in text
+    assert _text(data, V38).count("Walk towards another inhabitant") == 2
+
+
+@pytest.mark.parametrize("version", [33, 38, 39])
+def test_a_body_in_a_memory_is_no_departed_thing(version: int) -> None:
+    data = _example("hungry-berries")
+    data["inhabitant"]["memory"]["recent"] = [
+        {"tick": 1, "kind": "bury", "about": {"kind": "type", "id": "departed"}, "times": 1}
+    ]
+    text = _text(data, load_prompt(REPO / "prompts", "decider/decide", version))
+    assert ("bury (someone who lay still)" in text) == (version == 39)
+    assert ("departed" in text) == (version != 39)
+
+
 def test_the_rules_and_the_frame_are_v38() -> None:
     assert (V39.system, V39.user) == (V38.system, V38.user)
 
