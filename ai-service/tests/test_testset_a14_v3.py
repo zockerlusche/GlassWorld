@@ -7,7 +7,7 @@ from __future__ import annotations
 import importlib.util
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -22,28 +22,25 @@ def _cases(version: int) -> list[dict[str, Any]]:
     return [case for case in data["cases"] if case["kind"] == "decision"]
 
 
+def _list(value: object) -> list[dict[str, Any]]:
+    return cast(list[dict[str, Any]], value or [])
+
+
 def _breaks(request: dict[str, Any]) -> list[str]:
     """What the core would never send."""
-    seen = request["perception"]
-    known = {thing["id"] for thing in seen["objects"]}
-    known |= {animal["id"] for animal in seen.get("animals") or [] if animal.get("id")}
-    known |= {other["id"] for other in seen["inhabitants"]}
-    known |= {other["id"] for other in seen.get("remembered_inhabitants") or []}
-    children = {
-        tie["other"] for tie in request["inhabitant"].get("family") or [] if _living_child(tie)
-    }
+    seen = cast(dict[str, Any], request["perception"])
+    places = ("objects", "animals", "inhabitants", "remembered_inhabitants")
+    known = {str(it["id"]) for place in places for it in _list(seen.get(place)) if it.get("id")}
+    ties = _list(request["inhabitant"].get("family"))
+    children = {t["other"] for t in ties if t["relation"] == "child" and not t.get("deceased")}
     found: list[str] = []
-    for option in request["options"]:
+    for option in _list(request["options"]):
         target = option.get("target")
         if target is not None and target not in known and not option.get("remembered"):
             found.append(f"{option['action']} aims at {target}, not in sight")
         if option["action"] == "name_person" and target not in children:
             found.append(f"name_person aims at {target}, not its own child")
     return found
-
-
-def _living_child(tie: dict[str, Any]) -> bool:
-    return tie["relation"] == "child" and not tie.get("deceased")
 
 
 @pytest.mark.parametrize("case", _cases(3), ids=lambda case: case["id"])

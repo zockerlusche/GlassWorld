@@ -23,7 +23,10 @@ TEXTS = TextCatalog.load(REPO / "content" / "i18n")
 VOCAB = Vocabulary.load(REPO / "content" / "vocabulary")
 V38 = load_prompt(REPO / "prompts", "decider/decide", 38)
 V39 = load_prompt(REPO / "prompts", "decider/decide", 39)
-OBJECT_FIELDS = ("own_work", "lying_still", "covered", "who", "called", "inside", "held", "seeps")
+OBJECT_FIELDS = (
+    *("own_work", "lying_still", "covered", "who", "called"),
+    *("inside", "held", "seeps", "keeps_contents"),
+)
 
 
 def _example(name: str) -> dict[str, Any]:
@@ -183,6 +186,8 @@ def test_a_thing_in_a_standing_container_says_so() -> None:
 )
 def test_putting_down_says_what_happens(target: str, seeps: bool | None, words: str) -> None:
     data = _with_option(_example("held-jug-of-water"), "drop", target)
+    jug = next(o for o in data["perception"]["objects"] if o["id"] == "obj-0077")
+    jug["keeps_contents"] = True
     inner = next(o for o in data["perception"]["objects"] if o["id"] == "obj-0078")
     inner["seeps"] = seeps
     if seeps is None:
@@ -190,11 +195,11 @@ def test_putting_down_says_what_happens(target: str, seeps: bool | None, words: 
     assert _line(_text(data), "- o99: ").startswith(f"- o99: drop ({words}) -> ")
 
 
-def test_an_empty_container_is_put_down_as_before() -> None:
+def test_a_container_the_core_says_nothing_of_is_put_down_as_before() -> None:
+    """GWTL #59010: without contents_stay the contents fall beside it - never say they stay."""
     data = _with_option(_example("held-jug-of-water"), "drop", "obj-0077")
-    data["perception"]["objects"] = [
-        o for o in data["perception"]["objects"] if o["id"] != "obj-0078"
-    ]
+    for thing in data["perception"]["objects"]:
+        thing.pop("keeps_contents", None)
     assert "drop (Put down a carried object.)" in _line(_text(data), "- o99: ")
 
 
@@ -219,11 +224,11 @@ def test_a_remembered_made_thing_without_a_name_never_shows_its_id() -> None:
 def _holding(count: int, target: bool = False) -> dict[str, Any]:
     """Many things in sight, some of them near, and `count` blades of grass in what it carries."""
     data = _example("hungry-berries")
-    near = [
+    near: list[dict[str, Any]] = [
         {"id": f"obj-1{i:03}", "type": "fieldstone", "distance_m": 0.0, "known_properties": []}
         for i in range(20)
     ]
-    mine = [
+    mine: list[dict[str, Any]] = [
         {
             "id": f"obj-2{i:03}",
             "type": "dry_grass",
