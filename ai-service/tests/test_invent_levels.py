@@ -11,11 +11,17 @@ from typing import Any
 
 import pytest
 
-from glassworld_ai.context import ContextError
-from glassworld_ai.invention.flow import guard_values, inventor_values, run_flow, tech_levels
-from glassworld_ai.prompts import PromptTemplate, load_prompt
+from glassworld_ai.invention.flow import (
+    Parse,
+    guard_values,
+    inventor_values,
+    run_flow,
+    tech_levels,
+)
+from glassworld_ai.prompts import PromptTemplate, RenderedPrompt, load_prompt
 from glassworld_ai.texts import TextCatalog
 from glassworld_ai.vocabulary import Vocabulary
+from glassworld_ai.words import ContextError
 from glassworld_contracts import GenerationJob
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -106,7 +112,9 @@ def test_nothing_else_is_changed(
 
 @pytest.mark.parametrize(("inventor", "guard"), [(17, 12), (12, 14)])
 def test_one_alone_is_refused(inventor: int, guard: int) -> None:
-    async def never(*_: Any) -> Any:
+    async def never(
+        role: str, rendered: RenderedPrompt, schema: dict[str, Any], parse: Parse
+    ) -> tuple[Any, int]:
         raise AssertionError("the model is not asked")
 
     with pytest.raises(ContextError, match="tech levels"):
