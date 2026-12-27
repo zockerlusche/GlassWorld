@@ -193,7 +193,8 @@
           "for_need": "thirst",
           "tried": false
         },
-        "held": "hand"
+        "held": "hand",
+        "keeps_contents": true
       },
       {
         "id": "obj-0078",

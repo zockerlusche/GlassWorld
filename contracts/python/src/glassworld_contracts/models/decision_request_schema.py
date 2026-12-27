@@ -462,6 +462,10 @@ class PerceivedObject(BaseModel):
         None,
         description='A3315 (GW2 #58456): true = this thing, in the container this inhabitant holds, seeps away and is gone when it is put down instead of the container (water). Absent = it lies there afterwards like any thing, or nothing is known (also from an older core). What anyone sees of water, no advice.',
     )
+    keeps_contents: bool | None = Field(
+        None,
+        description='A3315 (GW2 #59009, GWTL #59011): true = the container this inhabitant has in its hand keeps what is in it when it is put down. Only sent when true: something is in it and the rules of the world are so (contents_stay in content/world/containers.json). Absent = what is in it is put down beside it, or it is empty, or nothing is known (also from an older core). How the world is, no advice.',
+    )
     own_work: OwnWork | None = Field(
         None,
         description='A3322 (D4921): only for a thing THIS inhabitant built itself or helped to build; absent for every other thing (also from an older core). What it knows of its own doing, never a measure of the core and no advice.',
