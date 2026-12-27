@@ -1131,6 +1131,19 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     }
 
     /// <summary>
+    /// A3365 (GWTL #59006): whether the holding action would take this thing now only because of what is in the hand - water at a source or in
+    /// a standing container never goes into a bare hand; everything else it could take with an empty one. By its own belief, as <see cref="WouldTake"/>.
+    /// </summary>
+    public bool WouldTakeOnlyWithHeld(Inhabitant inhabitant, WorldObject target)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        ArgumentNullException.ThrowIfNull(target);
+        return inhabitant.Held is not null && Containers is { } rules
+            && (rules.IsSource(target.TypeId) || (target.In is not null && rules.Flows(target.TypeId)))
+            && WouldTake(inhabitant, target);
+    }
+
+    /// <summary>
     /// Whether a thing in the hand shows this property at a glance (the looking data's visible properties, as A1713): only that it
     /// has it. What it lacks is not said and nothing is written down, so the silence tells nobody anything.
     /// </summary>
@@ -3341,8 +3354,18 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         _scoring.ExpectsSoon = ExpectsSoon;
         ScratchForSleep(world);
         ScratchForMissed(world.Tick);
-        return _brain.HelpInSight(inhabitant, things, needs, needBelow, (action, thing) => IsRemains?.Invoke(thing) != true && !HangsTooHigh(inhabitant, action, thing)
-            && possible(action, thing) && Routes?.Connected(inhabitant.Position, thing.Position) != false, _scoring);
+        return _brain.HelpInSight(inhabitant, things, needs, needBelow, (action, thing) => possible(action, thing) && GetsAt(inhabitant, action, thing), _scoring);
+    }
+
+    /// <summary>
+    /// A3327, A3365: whether the inhabitant can get at a thing for this action, as far as it sees: a way leads there and it does not hang too
+    /// high for its hands; never a body or a grave.
+    /// </summary>
+    public bool GetsAt(Inhabitant inhabitant, string action, WorldObject thing)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        ArgumentNullException.ThrowIfNull(thing);
+        return IsRemains?.Invoke(thing) != true && !HangsTooHigh(inhabitant, action, thing) && Routes?.Connected(inhabitant.Position, thing.Position) != false;
     }
 
     // Beyond the reach of the hands for an action that needs them; up in a crown the reach grows by the height climbed.

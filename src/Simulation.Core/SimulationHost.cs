@@ -643,6 +643,7 @@ public sealed class SimulationHost
         decisions.RememberedPlacesFor = (who, below, most) => inhabitants.RememberedTargets(world, who, below, most); // A3266: the routine's, for the decider
         decisions.StillRemembered = (who, thingId) => inhabitants.StillRemembered(world, who, thingId);
         decisions.HelpInSight = (who, things, needs, below, possible) => inhabitants.HelpInSight(world, who, things, needs, below, possible); // A3327
+        decisions.GetsAt = inhabitants.GetsAt; // A3365
         inhabitants.Feeding = (w, _, fireId, fuelId) => fire.Feed(w, fireId, fuelId);
         inhabitants.ComfortLevels = content.Vocabularies.TryGetValue(VocabularyKind.Comfort_level, out var comfortLevels)
             ? [.. comfortLevels.Entries.Select(e => e.Id)]
@@ -833,6 +834,7 @@ public sealed class SimulationHost
         // writing system (after the inhabitants, in the same tick).
         inhabitants.Reported += writing.Observe;
         decisions.OffersFor = writing.Offers;
+        decisions.NeedsTool = writing.NeedsTool; // A3365
         decisions.WriteTopic = (asker, action) => action == writing.WriteAction ? writing.BeliefToWrite(asker) : null;
         var mailbox = new Simulation.Player.MailboxSystem(content.MessageKinds, inhabitants, player, world.Calendar.Settings.TicksPerHour)
         {

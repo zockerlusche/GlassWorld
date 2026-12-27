@@ -2076,6 +2076,23 @@ public sealed partial class DecisionsSystem : IWorldSystem
             first.AddRange(help.Where(h => !raw.Concat(first).Any(o => o.Action == h.Action && o.TargetId == h.ThingId)).Select(h => (h.Action, (string?)h.ThingId, (string?)null)).ToList());
         }
 
+        // A3365 (GWTL #59006): what the thing in the hand makes possible at a thing in sight stands to choose, whatever the question is about -
+        // before, only at the subject (scooping was offered in 1 of 25 recorded questions of those who held an empty vessel in sight of water).
+        // First, so the limit never cuts it; the same checks as for the subject's own options, one per action.
+        if (_settings.HandOptions is { Enabled: true } byHand && asker.Held is not null)
+        {
+            var left = byHand.Max;
+            foreach (var action in _actions.OfferedActions)
+            {
+                if (left > 0 && NearestByHand(asker, action, things, tick) is { } found
+                    && !raw.Concat(first).Any(o => o.Action == action && o.TargetId == found.ThingId && (found.Partner is null || o.Partner == found.Partner)))
+                {
+                    first.Add((action, found.ThingId, found.Partner));
+                    left--;
+                }
+            }
+        }
+
         // A3231 (GWTL #55389): between nightfall and bedtime the places the routine would go to sleep at, beside their target (an own
         // child, a familiar one, a thing it believes shelters or warms) - the same places as the routine's, never more; the spot is
         // fixed when the answer comes, and the walk does not follow the one it lies down beside.
@@ -2126,6 +2143,33 @@ public sealed partial class DecisionsSystem : IWorldSystem
             : null;
         return [.. kept.Select(o => (o.OptionId, o.Action, o.TargetId))];
     }
+
+    /// <summary>
+    /// A3365: the nearest thing in sight the asker can do this action at with what is in its hand and could not with an empty one, with the
+    /// partner of an action that needs one (the held thing); null = none. Which things go together is said nowhere: each action's own rule says
+    /// what it asks of the hand.
+    /// </summary>
+    private (string ThingId, string? Partner)? NearestByHand(Inhabitant asker, string action, List<WorldObject> things, long tick)
+    {
+        if (asker.Held is not { } held || _actionTargets.GetValueOrDefault(action, VocabularyEntryTarget.None) != VocabularyEntryTarget.Object)
+        {
+            return null;
+        }
+
+        var timing = _actions.Timing(action);
+        var nearest = things.Where(thing => thing.Id != held && !asker.Carried.Contains(thing.Id) && OnlyWithHeld(asker, action, timing, thing, things))
+            .OrderBy(thing => Distance(asker.Position, thing.Position)).ThenBy(thing => thing.Id, StringComparer.Ordinal)
+            .FirstOrDefault(thing => MayActOn(asker, action, thing, tick) && GetsAt?.Invoke(asker, action, thing) != false);
+        return nearest is null ? null : (nearest.Id, timing.Feeds ? held : null);
+    }
+
+    // A3365: whether the action goes at this thing with what is in the hand and not with an empty one. Putting two things together (a partner,
+    // no feeding) goes with an empty hand too - with what lies there or is fetched - and has its own offer (PairsOffered).
+    private bool OnlyWithHeld(Inhabitant asker, string action, Behaviour.ActionTimingInfo timing, WorldObject thing, List<WorldObject> things) =>
+        timing.Holds ? _inhabitants.WouldTakeOnlyWithHeld(asker, thing)
+        : timing.Feeds ? TakesFuel?.Invoke(thing) == true && !things.Exists(other => other.Id != thing.Id && other.Id != asker.Held && !asker.Carried.Contains(other.Id)
+            && Distance(thing.Position, other.Position) <= timing.PartnerReachM)
+        : NeedsTool?.Invoke(asker, action, thing) == true;
 
     // A3327: what a question about this very thing would check before it offers the action on it.
     private bool MayActOn(Inhabitant asker, string action, WorldObject thing, long tick) =>
@@ -2368,6 +2412,12 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// carrier it can write on, read only a text it can read); null = no such rule.
     /// </summary>
     public Func<Inhabitant, string, WorldObject, bool>? OffersFor { get; set; }
+
+    /// <summary>A3365: whether the asker could do an action on a thing only with the tool in its hand (write); set by the host. Null = no action needs one.</summary>
+    public Func<Inhabitant, string, WorldObject, bool>? NeedsTool { get; set; }
+
+    /// <summary>A3365: whether the asker can get at a thing for an action, as far as it sees (InhabitantsSystem.GetsAt); set by the host. Null = always.</summary>
+    public Func<Inhabitant, string, WorldObject, bool>? GetsAt { get; set; }
 
     /// <summary>A1357 part 2: what a write option would put down, shown as its topic (like teaching); null = none.</summary>
     public Func<Inhabitant, string, (string TypeId, string PropertyId, bool Value)?>? WriteTopic { get; set; }
