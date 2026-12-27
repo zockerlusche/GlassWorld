@@ -122,5 +122,5 @@ def test_v35_is_v34_with_the_two_tables() -> None:
     assert _user(V35, BASE) == _user(V34, BASE)
 
 
-def test_v35_is_inactive_until_measured() -> None:
-    assert load_settings().decider_prompt_version == 33
+def test_v35_is_active_only_within_v38() -> None:
+    assert load_settings().decider_prompt_version != 35

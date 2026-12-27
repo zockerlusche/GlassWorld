@@ -16,10 +16,11 @@ public sealed class SignsTests
     private const string Care = "care";
     private static readonly string ContentDirectory = Path.Combine(TestData.Root, "content");
     private static readonly ContentSet Content = ContentSet.Load(ContentDirectory);
-    private static readonly DeciderSettings Settings = ContractSerializer.Deserialize<DeciderSettings>(
+    private static readonly DeciderSettings Shipped = ContractSerializer.Deserialize<DeciderSettings>(
         File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
 
-    private static readonly DeciderSettings Telling = WithSigns();
+    private static readonly DeciderSettings Settings = WithSigns(false);
+    private static readonly DeciderSettings Telling = WithSigns(true);
 
     [Theory]
     [InlineData("hunger", 0.9, false, "")]
@@ -78,7 +79,7 @@ public sealed class SignsTests
     [Fact]
     public void TheRequestNamesTheSignOneSeesOnlyWithTheSwitchAndNothingWhenThereIsNone()
     {
-        Assert.NotEqual(true, Settings.SignsInRequest); // GWTL #56989: switched on with the measured prompt (PR 3)
+        Assert.True(Shipped.SignsInRequest); // on with decide v38 (GWTL #58890)
         foreach (var (value, settings, sign) in new[] { (1.0, Telling, (string?)null), (0.1, Telling, "cries"), (0.1, Settings, null) })
         {
             var w = NewWorld(new SignRules(Content.Aging!), settings);
@@ -185,10 +186,10 @@ public sealed class SignsTests
         Assert.Equal("inh-000003", Assert.Single(carer.Fruitless).TargetId);
     }
 
-    private static DeciderSettings WithSigns()
+    private static DeciderSettings WithSigns(bool told)
     {
         var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
-        settings.SignsInRequest = true;
+        settings.SignsInRequest = told;
         return settings;
     }
 

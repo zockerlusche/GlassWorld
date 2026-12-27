@@ -95,5 +95,5 @@ def test_without_held_things_v34_reads_as_v33() -> None:
     assert _user(V34, BASE) == _user(V33, BASE)
 
 
-def test_v34_is_inactive_until_measured() -> None:
-    assert load_settings().decider_prompt_version == 33
+def test_v34_is_active_only_within_v38() -> None:
+    assert load_settings().decider_prompt_version != 34

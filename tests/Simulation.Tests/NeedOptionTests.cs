@@ -21,11 +21,11 @@ public sealed class NeedOptionTests
     private static readonly string ContentDirectory = Path.Combine(TestData.Root, "content");
 
     [Fact]
-    public void TheShippedDataHasBothOffAndTheLimitOfTheRememberedPlaces()
+    public void TheShippedDataOffersWhatHelpsWithTheLimitOfTheRememberedPlaces()
     {
-        var settings = Settings(false);
+        var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
         Assert.NotNull(settings.NeedOptions);
-        Assert.False(settings.NeedOptions.Enabled);
+        Assert.True(settings.NeedOptions.Enabled); // on with decide v38 (GWTL #58890)
         Assert.Equal(["thirst", "hunger"], settings.NeedOptions.Needs);
         Assert.Equal(settings.RememberedPlaces!.NeedBelow, settings.NeedOptions.NeedBelow);
         Assert.False(settings.AsleepInRequest);
@@ -173,10 +173,7 @@ public sealed class NeedOptionTests
     private static DeciderSettings Settings(bool on, bool asleep = false)
     {
         var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
-        if (on)
-        {
-            settings.NeedOptions!.Enabled = true;
-        }
+        settings.NeedOptions!.Enabled = on;
 
         if (asleep)
         {

@@ -1,7 +1,7 @@
 """A3251 (GWTL #56244/#56450): decide v33 = v29 plus, under 'Your life' after the family, those
 the inhabitant was close to and knows have died (request.departed) - at most departed_prompt_max
 (3), the closest first; a name only if it knew one, never an id, never how. Without departed the
-prompt is v29 character for character. Inactive until measured (config stays at 29)."""
+prompt is v29 character for character. Active until v38 took over (A3295)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from typing import Any
 
 import pytest
 
-from glassworld_ai.config import load_settings
 from glassworld_ai.decider.context import build_values
 from glassworld_ai.prompts import load_prompt
 from glassworld_ai.texts import TextCatalog
@@ -86,7 +85,3 @@ def test_v29_says_nothing_of_departed() -> None:
     departed = [{"id": "inh-000041", "called": {"name": "Quirin", "label": None}}]
     text = _rendered(29, _request(CASES[0], departed))
     assert "Quirin" not in text and "someone you were close to" not in text
-
-
-def test_v33_is_active() -> None:
-    assert load_settings().decider_prompt_version == 33
