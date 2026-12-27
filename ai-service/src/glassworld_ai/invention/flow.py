@@ -82,6 +82,22 @@ def tech_levels(content_dir: Path) -> list[str]:
     return [str(entry["id"]) for entry in data["entries"]]
 
 
+def level_list(settings: dict[str, Any]) -> bool:
+    return settings.get("level_list") is True
+
+
+def _levels_text(payload: Any, settings: dict[str, Any], vocab: Vocabulary) -> str:
+    """The tech level the world allows; with level_list (inventor v17, guard v14, A3320) every level
+    up to it in the vocabulary's order - one word alone was taken for the aim (D5036)."""
+    top = plain_id(payload.tech_level)
+    if not level_list(settings):
+        return humanize(top)
+    levels = list(vocab.entries.get("tech_level", {}))
+    if top not in levels:
+        raise ContextError(f"world tech level {top!r} is not a known tech level")
+    return "\n".join(f"- {humanize(level)}" for level in levels[: levels.index(top) + 1])
+
+
 def table(settings: dict[str, Any], key: str) -> dict[str, str]:
     raw: object = settings.get(key)
     if not isinstance(raw, dict):
@@ -580,7 +596,7 @@ def _inventor_values(
         "knowledge": _knowledge_text(
             payload, settings, plain_id(job.display_locale), vocab.silent_when_false, keys
         ),
-        "tech_level": humanize(plain_id(payload.tech_level)),
+        "tech_level": _levels_text(payload, settings, vocab),
         "processes": "\n".join(
             f"- {vocab_line(vocab, 'process', p)}" for p in vocab.ids("process")
         ),
@@ -695,7 +711,7 @@ def _guard_values(
         # v7 (A3101): the purpose with what it means, so the guard judges it, not only the name.
         "purpose": _purpose_text(vocab, invention),
         "materials": _materials_text(payload, None, keys),
-        "tech_level": humanize(plain_id(payload.tech_level)),
+        "tech_level": _levels_text(payload, settings or {}, vocab),
         "max_size": f"{payload.limits.max_size_m:g}",
         "round": str(round_no),
         "max_rounds": str(payload.limits.max_rounds),
@@ -730,6 +746,10 @@ async def run_flow(
     keys = material_keys(job, inventor)
     if (keys is None) != (material_keys(job, guard) is None):
         raise ContextError("inventor and guard prompts must both name things or neither")
+    if level_list(inventor.settings) != level_list(guard.settings) and not protects_only(
+        guard.settings
+    ):
+        raise ContextError("inventor and guard prompts must both list the tech levels or neither")
     world_level = plain_id(payload.tech_level)
     if world_level not in levels:
         # A3241 (GWTL #55070): an unknown world level allowed every level here before, and the
