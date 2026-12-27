@@ -6,6 +6,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Any
 
+from glassworld_contracts.retired import DropsRetired
 from pydantic import BaseModel, ConfigDict, Field
 
 type Common = Annotated[
@@ -613,7 +614,7 @@ class Habit(BaseModel):
     )
 
 
-class InhabitantState(BaseModel):
+class InhabitantState(DropsRetired):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -670,7 +671,7 @@ class InhabitantState(BaseModel):
     )
     recent_days: list[DayRecord] | None = Field(
         None,
-        description="A2405: the last days of the inhabitant's life record - per game day the fields it did most, most first. Optional: absent = nothing counted yet.",
+        description='Not sent any more (A3317): only the look back in the evening reads the last days, in its own job. Kept so that older recordings and saves with an open question stay readable.',
         max_length=7,
     )
     conditions: list[FeltCondition] | None = Field(
@@ -718,11 +719,6 @@ class InhabitantState(BaseModel):
     name: ProperName | None = Field(
         None,
         description="B9 R11 / Marcel W1698: the inhabitant's own name, so it can introduce itself; absent while it has none. Optional.",
-    )
-    vitals: list[LevelEntry] | None = Field(
-        None,
-        description="Vital values 0..1 by id of the vocabulary 'vital' (B5 R22: air; 1 = full). Sorted by id by the core. Optional; absent = not stated.",
-        max_length=8,
     )
 
 
