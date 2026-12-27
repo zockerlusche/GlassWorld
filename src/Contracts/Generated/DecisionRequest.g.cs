@@ -150,6 +150,13 @@ namespace GlassWorld.Contracts
         public bool? Seeps { get; set; } = default!;
 
         /// <summary>
+        /// A3315 (GW2 #59009, GWTL #59011): true = the container this inhabitant has in its hand keeps what is in it when it is put down. Only sent when true: something is in it and the rules of the world are so (contents_stay in content/world/containers.json). Absent = what is in it is put down beside it, or it is empty, or nothing is known (also from an older core). How the world is, no advice.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("keeps_contents")]
+        public bool? KeepsContents { get; set; } = default!;
+
+        /// <summary>
         /// A3322 (D4921): only for a thing THIS inhabitant built itself or helped to build; absent for every other thing (also from an older core). What it knows of its own doing, never a measure of the core and no advice.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
