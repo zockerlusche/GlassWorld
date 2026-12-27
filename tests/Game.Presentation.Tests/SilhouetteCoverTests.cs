@@ -37,6 +37,16 @@ public sealed class SilhouetteCoverTests
     }
 
     [Fact]
+    public void WhatAFigureCarriesIsDrawnAsItsOwnAndLooksTheSame()
+    {
+        // A3359: the figure's silhouette shone through the bowl it held itself. Its copy marks 1 as the figure does, and both
+        // shaders differ in nothing but that mark.
+        static string[] Code(string shader) => [.. File.ReadAllLines(Path.Combine(TestPaths.Root, "game", "shaders", shader)).Where(l => l.Length > 0 && !l.StartsWith("//", StringComparison.Ordinal) && !l.StartsWith("stencil_mode", StringComparison.Ordinal))];
+        Assert.Equal(Code("warm_comic.gdshader"), Code("figure_comic.gdshader"));
+        Assert.Contains("NoCover(_carried);", File.ReadAllText(Path.Combine(TestPaths.Root, "game", "scripts", "World", "FigureView.cs")), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheGroundIsDrawnWithItsOwnShader()
     {
         // The ground used the cover shader before: a figure behind a ridge glowed through the hill.
