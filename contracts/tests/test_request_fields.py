@@ -32,6 +32,7 @@ NOT_READ = {
     "Place.x_m": "a place is told by distance and direction",
     "Place.z_m": "a place is told by distance and direction",
     "EnvironmentState.light": "time of day and sight say it",
+    "LevelEntry.floor": "only in the jobs of a talk and the look back, never here (A3308, #57608)",
     "PerceivedObject.above_m": "that a thing hangs high is not told",
 }
 

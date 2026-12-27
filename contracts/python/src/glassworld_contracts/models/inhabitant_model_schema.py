@@ -503,6 +503,10 @@ class ComfortZone(BaseModel):
         ge=0.0,
         le=1.0,
     )
+    floor_told: bool | None = Field(
+        None,
+        description='A3308 (GWTL #57608): whether the jobs of a talk and of the nightly look back say the floor beside the need (LevelEntry.floor), so its worst counts as the worst there. The decision request never says it. Omitted = false.',
+    )
     precipitation_cold_factor: float | None = Field(
         None,
         description='Factor on the cold loss while precipitation falls (wet: rain, snow, storm). Omitted = 1.',

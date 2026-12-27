@@ -328,6 +328,13 @@ namespace GlassWorld.Contracts
         public double? Floor { get; set; } = default!;
 
         /// <summary>
+        /// A3308 (GWTL #57608): whether the jobs of a talk and of the nightly look back say the floor beside the need (LevelEntry.floor), so its worst counts as the worst there. The decision request never says it. Omitted = false.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("floor_told")]
+        public bool? FloorTold { get; set; } = default!;
+
+        /// <summary>
         /// Factor on the cold loss while precipitation falls (wet: rain, snow, storm). Omitted = 1.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
