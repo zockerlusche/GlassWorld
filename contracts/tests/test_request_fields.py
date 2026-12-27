@@ -33,16 +33,6 @@ NOT_READ = {
     "Place.z_m": "a place is told by distance and direction",
     "EnvironmentState.light": "time of day and sight say it",
     "PerceivedObject.above_m": "that a thing hangs high is not told",
-    "PerceivedInhabitant.asleep": "the decide version after v38 reads it (A3327, #57894)",
-    "PerceivedObject.inside": "the decide version after v38 reads it (A3315, D4922)",
-    "PerceivedObject.seeps": "the decide version after v38 reads it (A3315, D4922)",
-    "PerceivedObject.keeps_contents": "the decide version after v38 reads it (A3315, #59009)",
-    "PerceivedObject.own_work": "the decide version after v38 reads it (A3322, D4921)",
-    "OwnWork.for_need": "the decide version after v38 reads it (A3322, D4921)",
-    "OwnWork.for_idea": "the decide version after v38 reads it (A3322, D4921)",
-    "OwnWork.tried": "the decide version after v38 reads it (A3322, D4921)",
-    "OwnWork.helped": "the decide version after v38 reads it (A3322, D4921)",
-    "PerceivedObject.covered": "the decide version after v38 reads it (A3319, D4952)",
 }
 
 
