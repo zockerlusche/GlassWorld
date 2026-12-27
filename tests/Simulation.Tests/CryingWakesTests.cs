@@ -162,7 +162,10 @@ public sealed class CryingWakesTests
         var all = Choices(scene, 60, Tired);
         var choices = all.Where(c => c.Chosen == "sleep").ToList();
         Assert.True(choices.Count > 0, "chosen: " + string.Join(", ", all.Select(c => $"{c.Tick} {c.Who} {c.Chosen}")));
-        Assert.All(choices, c => Assert.True(c.AsleepAfter, "it sleeps in the same minute"));
+        // It lies or is on its way to a place to sleep it likes better (GWTL #56021), and a cry wakes only sleepers: six in an hour, so
+        // it slept again before every one of them.
+        Assert.All(choices, c => Assert.True(c.After == "sleep", $"{c.Tick} {c.Who} does {c.After ?? "nothing"} after choosing to sleep on"));
+        Assert.All(choices.GroupBy(c => c.Who), g => Assert.Equal(6, g.Select(c => c.Tick).Distinct().Count()));
         Assert.True(choices.GroupBy(c => c.Who).Any(g => g.Select(c => c.Tick).Distinct().Count() >= 2), "woken again it weighs again: " + string.Join(", ", all.Select(c => $"{c.Tick} {c.Who} {c.Chosen}")));
         Assert.All(choices.GroupBy(c => (c.Who, c.Tick)), g => Assert.Single(g));
     }
@@ -255,14 +258,14 @@ public sealed class CryingWakesTests
             scene.Host.World.Step();
             for (var i = before; i < told.Count; i++)
             {
-                told[i] = told[i] with { AsleepAfter = inhabitants.IsAsleep(told[i].Who == scene.Mother.Id ? scene.Mother : scene.Father) };
+                told[i] = told[i] with { After = (told[i].Who == scene.Mother.Id ? scene.Mother : scene.Father).Activity?.Action };
             }
         }
 
         return told;
     }
 
-    private sealed record Weighed(string Who, long Tick, IReadOnlyList<Candidate> Options, string? Chosen, bool AtBedtime, bool JustWoken, bool AsleepAfter = false);
+    private sealed record Weighed(string Who, long Tick, IReadOnlyList<Candidate> Options, string? Chosen, bool AtBedtime, bool JustWoken, string? After = null);
 
     private static Crying With(bool child, bool others)
     {
