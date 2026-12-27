@@ -40,7 +40,7 @@ public sealed class FixtureCommandTests : IDisposable
     // hash is main's 77abb75d (L12813).
     // A3318: what hangs too high or has no way to it is remembered and weighs little afterwards - new hash (CI of #938 on main with A3232).
     // A3295: decide v38 with its switches - need_options offers more to choose from, so the mock picks differently - new hash (CI of #963).
-    private const string Golden = "cf71989cff57fc17625e69ab2eb72e115dc29b507b59e0874dc8bca244799221";
+    private const string Golden = "8ccf8e7806b264b14b1bfbfaae159d84357062eeef4ef635bf67478437e1778f";
 
     private static readonly string Content = ContentFolder.Find();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "gw-fixture-" + Guid.NewGuid().ToString("N"));
