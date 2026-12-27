@@ -14,6 +14,16 @@
   "kinds": [
     {
       "properties": [
+        "container"
+      ],
+      "way": {
+        "grip": "two",
+        "lie": "upright",
+        "at": "chest"
+      }
+    },
+    {
+      "properties": [
         "stone"
       ],
       "way": {

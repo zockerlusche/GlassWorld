@@ -64,6 +64,12 @@ public partial class WorldPresenter
         return plan is { } p ? view.Drawing(p.PlanJson, p.Step) : null;
     }
 
+    /// <summary>A3352: the drawing of a held thing from its building plan, its middle at the origin, or null when its type was not built from a plan.</summary>
+    private (Node3D Node, double Scale)? HeldDrawing(string typeId) =>
+        _inventionsView is { } view && _host is { } host && InventionLooks.PlanFor(host.Inventions.Builds, typeId) is { } plan
+            ? view.CentredDrawing(plan.PlanJson, plan.Step)
+            : null;
+
     /// <summary>Photo mode only (A1394 part 6c): a type is drawn from this building plan under its rider, as an invented craft.</summary>
     public void CraftPlanForShots(string typeId, string planJson) => _craftPlansForShots[typeId] = planJson;
 

@@ -30,6 +30,17 @@ public sealed class CarriedPoseTests
     }
 
     [Fact]
+    public void AContainerIsHeldUprightWhateverItIsMadeOf()
+    {
+        // A3352: tipped over, the water in it would run out before one's eyes.
+        foreach (var made in new[] { "fibrous", "stone", "burnable" })
+        {
+            var jug = CarriedPose.For(Data, "inv_jug", Props(made, "building_material", "container", "portable"));
+            Assert.Equal((true, CarryWayLie.Upright, Data.Heights.Chest), (jug.TwoHands, jug.Lie, jug.HeightM));
+        }
+    }
+
+    [Fact]
     public void EveryKindNamesKnownTypesAndBothCarryGesturesExistAndHold()
     {
         var figures = Read<LookFigures>("look", "figures.json");
