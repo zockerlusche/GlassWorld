@@ -3025,6 +3025,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 Held = inhabitant.Held == thing.Id ? PerceivedObjectHeld.Hand
                     : inhabitant.Carried.Contains(thing.Id) ? PerceivedObjectHeld.Container
                     : null,
+                Seeps = _inhabitants.SeepsWhenPutDown(thing) && inhabitant.Carried.Contains(thing.Id) ? true : null, // A3315
                 Inside = thing.In is { } standing && _objects.TryGet(standing, out _) ? standing : null, // A3315
                 OwnWork = OwnWorkOf?.Invoke(inhabitant, thing), // A3322
                 LyingStill = body is null ? null : true,

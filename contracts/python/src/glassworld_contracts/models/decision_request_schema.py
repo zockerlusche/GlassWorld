@@ -68,6 +68,10 @@ class OwnWork(BaseModel):
         None,
         description='Whether it has used the finished thing itself. Watching others or hearing of it is not trying. Absent = not known (a building from before).',
     )
+    helped: bool | None = Field(
+        None,
+        description="A3322 (GW2 #58463): true = the building was somebody else's and this inhabitant helped with it by working material in. Absent = it was its own building (also from an older core, which does not say it).",
+    )
 
 
 class Held(StrEnum):
@@ -453,6 +457,10 @@ class PerceivedObject(BaseModel):
         description="A3315 (D4922): the id of the container standing there that the thing lies in, for everyone who sees it. Absent = in none (also from an older core); what is in the container this inhabitant holds is told by 'held'.",
         max_length=64,
         pattern='^[a-z][a-z0-9_-]*$',
+    )
+    seeps: bool | None = Field(
+        None,
+        description='A3315 (GW2 #58456): true = this thing, in the container this inhabitant holds, seeps away and is gone when it is put down instead of the container (water). Absent = it lies there afterwards like any thing, or nothing is known (also from an older core). What anyone sees of water, no advice.',
     )
     own_work: OwnWork | None = Field(
         None,

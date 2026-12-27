@@ -63,6 +63,8 @@ public sealed partial class BuildingTests
         Assert.Equal(Need, host.Inventions.OwnWorkOf(builder, built)!.ForNeed);
         var helped = host.Inventions.OwnWorkOf(helper, built)!;
         Assert.Equal((null, null, false), (helped.ForNeed, helped.ForIdea, helped.Tried));
+        Assert.True(helped.Helped);
+        Assert.Null(host.Inventions.OwnWorkOf(builder, built)!.Helped); // its own building, with or without a known reason
 
         Used(host, helper, built);
         Assert.True(host.Inventions.OwnWorkOf(helper, built)!.Tried);

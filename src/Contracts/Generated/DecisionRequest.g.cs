@@ -88,6 +88,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("tried")]
         public bool? Tried { get; set; } = default!;
 
+        /// <summary>
+        /// A3322 (GW2 #58463): true = the building was somebody else's and this inhabitant helped with it by working material in. Absent = it was its own building (also from an older core, which does not say it).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("helped")]
+        public bool? Helped { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -134,6 +141,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("inside")]
         public string? Inside { get; set; } = default!;
+
+        /// <summary>
+        /// A3315 (GW2 #58456): true = this thing, in the container this inhabitant holds, seeps away and is gone when it is put down instead of the container (water). Absent = it lies there afterwards like any thing, or nothing is known (also from an older core). What anyone sees of water, no advice.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("seeps")]
+        public bool? Seeps { get; set; } = default!;
 
         /// <summary>
         /// A3322 (D4921): only for a thing THIS inhabitant built itself or helped to build; absent for every other thing (also from an older core). What it knows of its own doing, never a measure of the core and no advice.

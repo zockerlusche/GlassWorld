@@ -1166,6 +1166,7 @@ public sealed partial class InventionSystem
             ForNeed = occasion is { Trigger: NeedOccasion } ? occasion.Want : null,
             ForIdea = occasion?.Idea,
             Tried = maker?.Tried,
+            Helped = task.InhabitantId == inhabitant.Id ? null : true,
         };
     }
 
