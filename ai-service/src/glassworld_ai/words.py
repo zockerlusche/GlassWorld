@@ -53,6 +53,13 @@ def word(table: Sequence[tuple[float, str]], value: float) -> str:
     return table[-1][1]
 
 
+def in_reach(entry: Any) -> float:
+    """A3308: a need's value as a share of what it can reach - where the world never lets it fall
+    below a floor, the floor is 0. As InventionSystem.InReach in the core."""
+    value, floor = float(entry.value), float(getattr(entry, "floor", None) or 0.0)
+    return max(0.0, value - floor) / (1.0 - floor) if 0.0 < floor < 1.0 else value
+
+
 def humanize(identifier: str) -> str:
     names = _THING_NAMES.get()
     if names is not None:

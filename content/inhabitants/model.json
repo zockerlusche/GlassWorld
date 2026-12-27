@@ -81,6 +81,7 @@
     "heat_loss_per_hour_per_degree": 0.001,
     "recover_per_hour": 0.05,
     "floor": 0.3,
+    "floor_told": false,
     "precipitation_cold_factor": 1.5,
     "need_modifiers": [
       { "level": "cold", "need": "hunger", "factor": 1.3 },

@@ -72,6 +72,7 @@ from glassworld_ai.words import (
     bands,
     given_names,
     humanize,
+    in_reach,
     inhabitant_text,
     named_values,
     plain_id,
@@ -366,8 +367,11 @@ def _build_values(
         for key, idea in ideas(job).items()
     ]
     things = [f"- {key}" for key in day_things(job, texts, settings)]
+    reach = settings.get("needs_in_reach") is True  # v15 (A3308)
     needs = ", ".join(
-        f"{humanize(plain_id(n.id))} {_need_word(float(n.value), settings)}" for n in payload.needs
+        f"{humanize(plain_id(n.id))} "
+        f"{_need_word(in_reach(n) if reach else float(n.value), settings)}"
+        for n in payload.needs
     )
     traits = ", ".join(
         f"{humanize(plain_id(t.id))} {_level(float(t.value))}" for t in payload.traits

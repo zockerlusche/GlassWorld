@@ -397,6 +397,9 @@ public sealed partial class InhabitantsSystem
     internal double NeedFloor(string need) =>
         _model.ComfortZone is { Floor: { } floor } comfort && string.Equals(comfort.Need, need, StringComparison.Ordinal) ? floor : 0.0;
 
+    /// <summary>A3308: the need's floor as the jobs of a talk and of the look back say it: null with the data's floor_told off and for a need without a floor.</summary>
+    internal double? ToldFloor(string need) => _model.ComfortZone?.FloorTold == true && NeedFloor(need) is > 0 and var floor ? floor : null;
+
     /// <summary>
     /// One tick of air on the comfort need: inside the zone it recovers, below or above it sinks by the
     /// data's loss per hour and degree outside (times the factors of a running action and of precipitation),

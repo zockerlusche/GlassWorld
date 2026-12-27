@@ -60,6 +60,7 @@ from glassworld_ai.words import (
     ContextError,
     given_names,
     humanize,
+    in_reach,
     inhabitant_text,
     named_values,
     names_things,
@@ -223,7 +224,11 @@ def _speaker_block(
     )
     lines.append(f"- feels: {', '.join(humanize(m) for m, _ in moods[:2]) or 'calm'}")
     below = _pressing_below(settings)
-    pressing = [humanize(plain_id(n.id)) for n in who.needs if float(n.value) < below]
+    if _table(settings, "need_line").get("in_reach") is True:  # v11 (A3308): the worst first
+        reached = sorted(((in_reach(n), plain_id(n.id)) for n in who.needs), key=lambda n: n[0])
+        pressing = [humanize(need) for value, need in reached if value < below]
+    else:
+        pressing = [humanize(plain_id(n.id)) for n in who.needs if float(n.value) < below]
     if pressing:
         lines.append(f"- needs: {', '.join(pressing[:2])}")
     # The bond to the OTHER speaker (review GW3 #476: relationships hold up to 16, sorted by id).
