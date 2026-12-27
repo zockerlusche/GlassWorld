@@ -5,9 +5,9 @@
     "max": 35
   },
   "crying": {
-    "child_wakes": { "enabled": false, "stages": ["baby", "toddler"], "needs": ["hunger", "thirst"], "below": 0.3 },
+    "child_wakes": { "enabled": true, "stages": ["baby", "toddler"], "needs": ["hunger", "thirst"], "below": 0.3 },
     "wakes_sleepers": {
-      "enabled": false,
+      "enabled": true,
       "every_minutes": 10,
       "chance": 0.6,
       "by_distance": [[0, 1], [10, 0.8], [40, 0.1]],
