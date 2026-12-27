@@ -1,6 +1,7 @@
 using System.Text.Json;
 using GlassWorld.Contracts;
 using GlassWorld.Contracts.Validation;
+using GlassWorld.Simulation.Behaviour;
 using GlassWorld.Simulation.Content;
 using GlassWorld.Simulation.Decisions;
 using GlassWorld.Simulation.Family;
@@ -133,6 +134,43 @@ public sealed class CryingWakesTests
     }
 
     [Fact]
+    public void WhoIsWokenAtBedtimeWeighsLookingAfterTheChildAndSleepingOn()
+    {
+        var scene = Night(child: false, others: true);
+        Cry(scene);
+        var choices = Choices(scene, 120);
+        Assert.NotEmpty(choices);
+        Assert.All(choices, c => Assert.True(c.AtBedtime, "the scene lies within the hours of the common bedtime"));
+        Assert.All(choices, c => Assert.True(c.JustWoken, "nobody else weighs anything at bedtime (B2680)"));
+        Assert.Contains(choices, c => c.Options.Any(o => o.Action == "care" && o.TargetId == scene.Baby.Id));
+        Assert.All(choices, c => Assert.Contains(c.Options, o => o.Action == "sleep"));
+    }
+
+    [Fact]
+    public void WhoSleepsOnLiesDownAtOnceAndMayWeighAgainWhenWokenAgain()
+    {
+        var scene = Night(child: false, others: true);
+
+        // So tired that sleeping on wins against the crying (utility.json: 0.84 against at most 0.79), and every draw wakes: no luck in it.
+        var always = With(child: false, others: true);
+        always.WakesSleepers.Chance = 1;
+        always.WakesSleepers.ByDistance = always.WakesSleepers.ByTrust = always.WakesSleepers.BySleep = [[0.0, 1.0], [1.0, 1.0]];
+        scene.Host.Inhabitants.Crying = new CryingRules(always);
+        void Tired() => scene.Mother.Needs["sleep"] = scene.Father.Needs["sleep"] = 0.12;
+        Tired();
+        Cry(scene);
+        var all = Choices(scene, 60, Tired);
+        var choices = all.Where(c => c.Chosen == "sleep").ToList();
+        Assert.True(choices.Count > 0, "chosen: " + string.Join(", ", all.Select(c => $"{c.Tick} {c.Who} {c.Chosen}")));
+        // It lies or is on its way to a place to sleep it likes better (GWTL #56021), and a cry wakes only sleepers: six in an hour, so
+        // it slept again before every one of them.
+        Assert.All(choices, c => Assert.True(c.After == "sleep", $"{c.Tick} {c.Who} does {c.After ?? "nothing"} after choosing to sleep on"));
+        Assert.All(choices.GroupBy(c => c.Who), g => Assert.Equal(6, g.Select(c => c.Tick).Distinct().Count()));
+        Assert.True(choices.GroupBy(c => c.Who).Any(g => g.Select(c => c.Tick).Distinct().Count() >= 2), "woken again it weighs again: " + string.Join(", ", all.Select(c => $"{c.Tick} {c.Who} {c.Chosen}")));
+        Assert.All(choices.GroupBy(c => (c.Who, c.Tick)), g => Assert.Single(g));
+    }
+
+    [Fact]
     public void WakingByCryingIsNoFailureTheDeciderIsAskedAbout()
     {
         var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
@@ -186,6 +224,48 @@ public sealed class CryingWakesTests
         scene.Host.Inhabitants.Reported -= Note;
         return told;
     }
+
+    // What the grown-ups weigh while the baby keeps crying: the options, the choice, and whether crying woke them in that minute.
+    private static List<Weighed> Choices(Scene scene, int minutes, Action? hold = null)
+    {
+        var told = new List<Weighed>();
+        var wokenAt = new Dictionary<string, long>(StringComparer.Ordinal);
+        var inhabitants = scene.Host.Inhabitants;
+        inhabitants.Reported += e =>
+        {
+            if (e.Detail == InhabitantsSystem.WokenByCrying)
+            {
+                wokenAt[e.InhabitantId] = e.Tick;
+            }
+        };
+        inhabitants.ChoiceSeen = (who, options, chosen) =>
+        {
+            if (who.Id != scene.Baby.Id)
+            {
+                var tick = scene.Host.World.Tick;
+                told.Add(new Weighed(who.Id, tick, [.. options], chosen < 0 ? null : options[chosen].Action, inhabitants.AtBedtime(scene.Host.World), wokenAt.GetValueOrDefault(who.Id, -1) == tick));
+            }
+        };
+        for (var minute = 0; minute < minutes; minute++)
+        {
+            foreach (var need in Needy)
+            {
+                scene.Baby.Needs[need] = 0.2;
+            }
+
+            hold?.Invoke();
+            var before = told.Count;
+            scene.Host.World.Step();
+            for (var i = before; i < told.Count; i++)
+            {
+                told[i] = told[i] with { After = (told[i].Who == scene.Mother.Id ? scene.Mother : scene.Father).Activity?.Action };
+            }
+        }
+
+        return told;
+    }
+
+    private sealed record Weighed(string Who, long Tick, IReadOnlyList<Candidate> Options, string? Chosen, bool AtBedtime, bool JustWoken, string? After = null);
 
     private static Crying With(bool child, bool others)
     {

@@ -3412,8 +3412,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
     private Activity? Choose(World world, Inhabitant inhabitant)
     {
-        // B2680: at bedtime an awake inhabitant lies down, unless a pressing need keeps it awake (B2681).
-        if (AtBedtime(world) && _model.Togetherness?.SleepAction is { } bed && PressingBelowNeglect(inhabitant, bed) is null)
+        // B2680: at bedtime an awake inhabitant lies down, unless a pressing need keeps it awake (B2681)
+        // or crying woke it in this very tick (A3324): then it weighs this once, sleeping on among the rest.
+        if (!_wokenNow.Contains(inhabitant.Id) && AtBedtime(world) && _model.Togetherness?.SleepAction is { } bed && PressingBelowNeglect(inhabitant, bed) is null)
         {
             return new Activity(bed, null, inhabitant.Position, null);
         }
