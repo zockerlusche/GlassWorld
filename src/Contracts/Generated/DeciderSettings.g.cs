@@ -165,6 +165,24 @@ namespace GlassWorld.Contracts
     }
 
     /// <summary>
+    /// A3365 (GWTL #59006): what the thing in the hand makes possible at a thing in sight as an option of the decider, whatever the question is about - an action that goes with the held thing and not with an empty hand (scooping water with a vessel, feeding a fire beside which nothing lies, writing with a tool), at the nearest thing it can get at. By what the inhabitant believes of the held thing or sees of it, also when it is wrong; only an offer. Absent or not enabled = object actions are offered on the subject of the question only, as before.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
+    public partial class HandOptions
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("enabled")]
+        public bool Enabled { get; set; } = default!;
+
+        /// <summary>
+        /// At most this many such options in one question, one per action.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("max")]
+        public int Max { get; set; } = default!;
+
+    }
+
+    /// <summary>
     /// A3316 (GWTL #57740): whether a request says how warm it feels to the inhabitant (inhabitant.felt_temperature_c: air, clothing, fire, shelter, wind, wetness) what it wears, by its own belief (inhabitant.worn; absent when it wears nothing), and how deep it stands in water (environment.in_water; absent on dry land). Absent or not enabled = requests stay as they were.
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -347,6 +365,10 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("need_options")]
         public NeedOptions? NeedOptions { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("hand_options")]
+        public HandOptions? HandOptions { get; set; } = default!;
 
         /// <summary>
         /// A3327 (GWTL #57894): whether a request says of those in sight who sleeps (perception.inhabitants.asleep) - one sees that, and nobody can talk to a sleeper. Default false: requests stay as they were.

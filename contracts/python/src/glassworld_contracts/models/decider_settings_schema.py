@@ -164,6 +164,19 @@ class NeedOptions(BaseModel):
     )
 
 
+class HandOptions(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    enabled: bool
+    max: int = Field(
+        ...,
+        description='At most this many such options in one question, one per action.',
+        ge=1,
+        le=8,
+    )
+
+
 class BodyInRequest(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -328,6 +341,7 @@ class DeciderSettings(BaseModel):
     )
     remembered_places: RememberedPlaces | None = None
     need_options: NeedOptions | None = None
+    hand_options: HandOptions | None = None
     asleep_in_request: bool | None = Field(
         None,
         description='A3327 (GWTL #57894): whether a request says of those in sight who sleeps (perception.inhabitants.asleep) - one sees that, and nobody can talk to a sleeper. Default false: requests stay as they were.',
