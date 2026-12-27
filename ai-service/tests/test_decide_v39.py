@@ -70,7 +70,7 @@ def test_without_the_new_fields_only_the_words_of_approach_differ(path: Path) ->
     for option in data["options"]:
         option.pop("remembered", None)
     old = "approach (Walk towards another inhabitant.)"
-    new = "approach (walk over to someone and stand near them, without speaking)"
+    new = "approach (walk to them without speaking)"
     assert _text(data) == _text(data, V38).replace(old, new)
 
 
@@ -80,7 +80,7 @@ def test_a_habit_and_an_option_tell_an_action_in_the_same_words() -> None:
         {"action": "approach", "about": None, "time_of_day": None, "strength": 0.5}
     ]
     text = _text(data)
-    told = "approach (walk over to someone and stand near them, without speaking)"
+    told = "approach (walk to them without speaking)"
     assert text.count(told) == 2
     assert "Walk towards another inhabitant" not in text
     assert _text(data, V38).count("Walk towards another inhabitant") == 2

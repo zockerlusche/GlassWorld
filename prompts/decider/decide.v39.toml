@@ -412,7 +412,7 @@ comfort = "you had no good place to rest"
 [settings.inside]   # v39 (A3315, D4922): the thing lies in a container that stands there
 line = ", in the $container standing there"
 
-[settings.drop_words]   # v39 (A3315): putting down while a container is in the hand; true only with contents_stay (content/world/containers.json)
+[settings.drop_words]   # v39 (A3315): putting down while a container is in the hand; each only when the core says so (keeps_contents, seeps)
 with_contents = "put it down with what is in it"
 pour_out = "pour it out - it seeps away and is gone"
 take_out = "take it out and put it down"
@@ -430,7 +430,7 @@ what = "an animal you have no word for [$id], about $distance m $direction"
 # never what an animal gives or that something is needed for it (the core offers only what fits).
 [settings.action_descriptions]
 name_person = "give your own child a name"   # v27 (A3204): in the prompt's words
-approach = "walk over to someone and stand near them, without speaking"   # v39 (A3322): the vocabulary's 'Walk towards another inhabitant' read like a talk
+approach = "walk to them without speaking"   # v39 (A3322): the vocabulary's 'Walk towards another inhabitant' read like a talk; not longer than that, so no thing loses its place (GWTL #59010)
 feed = "offer the animal something edible from your hand"
 collect = "take what the animal, if it trusts you, gives you"
 

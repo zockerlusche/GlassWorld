@@ -904,9 +904,8 @@ def _drop_words(request: DecisionRequest, option: Any, settings: dict[str, Any])
     held = _id(getattr(target, "held", None) or "")
     if held == "container":
         return words["pour_out" if getattr(target, "seeps", None) else "take_out"]
-    if held == "hand" and any(
-        _id(getattr(o, "held", None) or "") == "container" for o in things.values()
-    ):
+    # Only the core knows whether the contents stay (GWTL #59010); without it they lie beside it.
+    if held == "hand" and getattr(target, "keeps_contents", None):
         return words["with_contents"]
     return None
 
