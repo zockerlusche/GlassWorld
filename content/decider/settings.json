@@ -10,6 +10,7 @@
   "hand_options": { "enabled": false, "max": 3 },
   "asleep_in_request": false,
   "remains_in_request": false,
+  "sex_in_request": false,
   "body_in_request": { "enabled": true, "worn_slot": "body" },
   "choice_protection_hours": 3,
   "max_requests_per_step": 4,

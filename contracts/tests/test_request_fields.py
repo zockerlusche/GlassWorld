@@ -32,17 +32,18 @@ NOT_READ = {
     "Place.x_m": "a place is told by distance and direction",
     "Place.z_m": "a place is told by distance and direction",
     "EnvironmentState.light": "time of day and sight say it",
+    "LevelEntry.floor": "only in the jobs of a talk and the look back, never here (A3308, #57608)",
     "PerceivedObject.above_m": "that a thing hangs high is not told",
-    "PerceivedInhabitant.asleep": "the decide version after v38 reads it (A3327, #57894)",
-    "PerceivedObject.inside": "the decide version after v38 reads it (A3315, D4922)",
-    "PerceivedObject.seeps": "the decide version after v38 reads it (A3315, D4922)",
-    "PerceivedObject.keeps_contents": "the decide version after v38 reads it (A3315, #59009)",
-    "PerceivedObject.own_work": "the decide version after v38 reads it (A3322, D4921)",
-    "OwnWork.for_need": "the decide version after v38 reads it (A3322, D4921)",
-    "OwnWork.for_idea": "the decide version after v38 reads it (A3322, D4921)",
-    "OwnWork.tried": "the decide version after v38 reads it (A3322, D4921)",
-    "OwnWork.helped": "the decide version after v38 reads it (A3322, D4921)",
-    "PerceivedObject.covered": "the decide version after v38 reads it (A3319, D4952)",
+}
+
+# Not read yet either, but the test for it cannot see that: another field of the same name is read
+# (CalledAs.sex, for a nickname's article). Whoever reads one of them takes its line out.
+NOT_READ_BUT_HIDDEN = {
+    "FamilyTie.sex": "the decide version after v39 reads it (A3367, A3369)",
+    "PerceivedInhabitant.sex": "the decide version after v39 reads it (A3367, A3369)",
+    "KnownDeparted.sex": "the decide version after v39 reads it (A3367, A3369)",
+    "RememberedInhabitant.sex": "the decide version after v39 reads it (A3367, A3369)",
+    "PerceivedObject.sex": "the decide version after v39 reads it (A3367, A3369)",
 }
 
 
@@ -103,3 +104,8 @@ def test_every_request_field_is_read_by_the_decider_or_a_known_gap() -> None:
     code = _sources([ROOT / "ai-service" / "src" / "glassworld_ai" / "decider"], "*.py")
     gaps = {f for f in _fields() if not re.search(rf"\b{f.split('.')[1]}\b", code)}
     assert gaps == set(NOT_READ)
+
+
+def test_the_hidden_gaps_are_fields_and_not_listed_twice() -> None:
+    assert set(NOT_READ_BUT_HIDDEN) <= _fields()
+    assert not set(NOT_READ_BUT_HIDDEN) & set(NOT_READ)

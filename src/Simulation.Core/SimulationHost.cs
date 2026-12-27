@@ -862,6 +862,7 @@ public sealed class SimulationHost
         var worldActions = content.Vocabularies[VocabularyKind.Action].Entries.Where(e => e.Reserved != true).Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
         conversation.ActionKnown = worldActions.Contains;
         inhabitants.Reported += conversation.Observe;
+        inhabitants.PlayerWaitsFor = conversation.IsWaiting; // A3366
         decisions.RegisterCommand(Simulation.Player.ConversationSystem.SendText, conversation.Check, conversation.Apply);
 
         // A1735 (B2782): a talk between two inhabitants - one dialogue job when a talking action starts, its turns

@@ -311,6 +311,10 @@ class Togetherness(BaseModel):
         None,
         description="B2778 (A1711): a sleep that would end while it is still night (before sunrise) lasts until the morning - one who lay down at bedtime wakes with the day, not at 3 a.m., and does not get tired again by noon. A pressing need still wakes it. Omitted = false (the action's duration).",
     )
+    woken_weighs_first: bool | None = Field(
+        None,
+        description='A3366 (GWTL #59046): whoever is woken - by crying, by the player, by its own need - weighs once what to do now before an answer of the decider from before the waking is carried out. The older answer waits and comes afterwards if it still holds. Rested or at the end of the night nothing woke it: the answer runs as before. While the player waits for a word, nobody it talks to lies down to sleep. Omitted = false, the older answer runs first.',
+    )
 
 
 class WillToLiveModel(BaseModel):
@@ -498,6 +502,10 @@ class ComfortZone(BaseModel):
         description='The air alone never pushes the need below this value, in the cold and in the heat (a need already below it is left alone). It stands in for the warming the inhabitants cannot do yet (nothing raises warmth so far; fire and shelter follow with B5) and goes once they can. Omitted = 0.',
         ge=0.0,
         le=1.0,
+    )
+    floor_told: bool | None = Field(
+        None,
+        description='A3308 (GWTL #57608): whether the jobs of a talk and of the nightly look back say the floor beside the need (LevelEntry.floor), so its worst counts as the worst there. The decision request never says it. Omitted = false.',
     )
     precipitation_cold_factor: float | None = Field(
         None,

@@ -49,6 +49,7 @@ public sealed partial class InhabitantsSystem
                 {
                     Report(new WorldEvent(ActionCancelled, world.Tick, sleeper.Id, sleeper.Activity!.Action, null) { Detail = WokenByCrying });
                     sleeper.Activity = null;
+                    NoteWoken(world, sleeper);
                     _wokenNow.Add(sleeper.Id);
                 }
             }

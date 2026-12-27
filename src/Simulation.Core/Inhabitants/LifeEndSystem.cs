@@ -8,8 +8,8 @@ namespace GlassWorld.Simulation.Inhabitants;
 public sealed record SavedDeath(string Id, string? Name, long Tick, string Cause)
 {
     /// <summary>
-    /// A3223 PR A2 (GWTL #55133): its sex at the end - only the grammatical form of a nickname others gave it (the German
-    /// article). Saves from before have none: then the nickname is left out, never guessed.
+    /// A3223 PR A2 (GWTL #55133): its sex at the end - the grammatical form of a nickname others gave it (the German article),
+    /// and what those who saw it still know of it (A3367). Saves from before have none: then both are left out, never guessed.
     /// </summary>
     public string? Sex { get; init; }
 

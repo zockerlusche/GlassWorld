@@ -49,6 +49,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("label")]
         public LocalizedName? Label { get; set; } = default!;
 
+        /// <summary>
+        /// A3308 (GWTL #57585/#57608): only on a need the world never lets fall to 0 - the lowest value it can reach (the comfort zone's floor for warmth): with 0.3 the worst cold is 0.3, not 0. Only in the jobs of a talk and of the nightly look back; absent = 0, on every other need, on moods and traits, in a decision request and from an older core.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("floor")]
+        public double? Floor { get; set; } = default!;
+
     }
 
     /// <summary>
@@ -1085,6 +1092,13 @@ namespace GlassWorld.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("deceased")]
         public bool Deceased { get; set; } = default!;
+
+        /// <summary>
+        /// A3367 (GWTL #59062, D5035): female or male, as this inhabitant saw it itself; absent for a relative it never saw (a father who died before its birth) and while the decider settings have sex_in_request off. Optional.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("sex")]
+        public string? Sex { get; set; } = default!;
 
     }
 

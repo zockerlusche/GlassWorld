@@ -21,10 +21,16 @@ public sealed class CryingWakesTests
     private static readonly string[] Needy = ["hunger", "thirst"];
 
     [Fact]
-    public void SwitchedOffInTheDataTheBabySleepsOnAndNobodyWakes()
+    public void BothAreOnInTheDataTogether()
     {
-        Assert.False(Aging.Crying!.ChildWakes.Enabled);
-        Assert.False(Aging.Crying.WakesSleepers.Enabled);
+        // The child alone did not help (L13265: 83 long nights without, 77 with it, 25 with both), so never one without the other.
+        Assert.True(Aging.Crying!.ChildWakes.Enabled);
+        Assert.True(Aging.Crying.WakesSleepers.Enabled);
+    }
+
+    [Fact]
+    public void SwitchedOffTheBabySleepsOnAndNobodyWakes()
+    {
         var scene = Night(child: false, others: false);
         scene.Baby.Needs["thirst"] = 0.25;
         Assert.Empty(Woken(scene, 100));
@@ -168,6 +174,40 @@ public sealed class CryingWakesTests
         Assert.All(choices.GroupBy(c => c.Who), g => Assert.Equal(6, g.Select(c => c.Tick).Distinct().Count()));
         Assert.True(choices.GroupBy(c => c.Who).Any(g => g.Select(c => c.Tick).Distinct().Count() >= 2), "woken again it weighs again: " + string.Join(", ", all.Select(c => $"{c.Tick} {c.Who} {c.Chosen}")));
         Assert.All(choices.GroupBy(c => (c.Who, c.Tick)), g => Assert.Single(g));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhoIsWokenByCryingWeighsBeforeAnOlderAnswerRunsOnlyWithTheSwitch(bool on)
+    {
+        // A3366 (GWTL #59046)
+        var scene = Night(child: false, others: true);
+        scene.Host.Content.InhabitantModel.Togetherness!.WokenWeighsFirst = on;
+        foreach (var one in new[] { scene.Mother, scene.Father })
+        {
+            one.Planned = new Activity("sing", null, one.Position, null, DecidedTick: scene.Host.World.Tick, RequestId: "older-answer");
+        }
+
+        Cry(scene);
+        var told = new List<(string Who, string What)>();
+        scene.Host.Inhabitants.Reported += e =>
+        {
+            if (e.InhabitantId != scene.Baby.Id && (e.Detail == InhabitantsSystem.WokenByCrying || (e.Kind == InhabitantsSystem.ActionStarted && e.Action == "sing")))
+            {
+                told.Add((e.InhabitantId, e.Detail == InhabitantsSystem.WokenByCrying ? "woken" : "sing"));
+            }
+        };
+        var weighed = Choices(scene, 60);
+        var woken = Assert.Single(told.Where(t => t.What == "woken").Take(1)).Who;
+        if (on)
+        {
+            Assert.Contains(weighed, c => c.Who == woken && c.JustWoken && c.Options.Any(o => o.Action == "care" && o.TargetId == scene.Baby.Id));
+        }
+        else
+        {
+            Assert.Equal("sing", told.Where(t => t.Who == woken).ElementAt(1).What);
+        }
     }
 
     [Fact]

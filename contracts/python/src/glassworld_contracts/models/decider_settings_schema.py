@@ -350,6 +350,10 @@ class DeciderSettings(BaseModel):
         None,
         description='A3319 (GWTL #58392): whether a request says of a body in sight that it lies still and whether it is covered (perception.objects.lying_still, covered). Default false: requests stay as they were.',
     )
+    sex_in_request: bool | None = Field(
+        None,
+        description='A3367 (GWTL #59062, D5035): whether a request says of the others whether they are female or male - those in sight, those it remembers, its family, the known dead and a body it recognises - only as far as the asker saw them itself (B2543). In v38 the AI guessed it for the dead, wrong in 8 of 12 thoughts. Default false: requests stay as they were.',
+    )
     body_in_request: BodyInRequest | None = None
     ask_cooldown_hours: int = Field(
         ...,

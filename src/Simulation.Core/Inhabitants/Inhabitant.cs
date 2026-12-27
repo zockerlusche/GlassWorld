@@ -66,6 +66,13 @@ public sealed record FruitlessTarget(string Action, string TargetId, long Until)
 }
 
 /// <summary>
+/// A3366 (GWTL #59046): something woke the inhabitant, and it weighs what to do now before an older answer of the decider runs.
+/// </summary>
+/// <param name="Tick">When it was woken; an answer asked for up to then is an older one.</param>
+/// <param name="Weighed">It has weighed since; what it chose is still under way.</param>
+public sealed record WokenUp(long Tick, bool Weighed);
+
+/// <summary>
 /// A3318 (GWTL #57772): a thing the inhabitant could not get at - its own experience, remembered until <paramref name="Until"/>
 /// (data: repetition.out_of_reach) or until it sees that the thing hangs or lies otherwise.
 /// </summary>
@@ -218,6 +225,9 @@ public sealed class Inhabitant
     /// breaks off an action in progress, e.g. sleep).
     /// </summary>
     public Activity? Planned { get; internal set; }
+
+    /// <summary>A3366: set while something has woken it and it weighs, or does, what it then chose; null otherwise and without the data's switch.</summary>
+    public WokenUp? Woken { get; internal set; }
 
     /// <summary>
     /// Since which tick the inhabitant has been looking further away, per search key (need); removed once the
@@ -574,6 +584,12 @@ public sealed class Inhabitant
                     hasher.Write("signs").Write(signs); // A3220: only where kept
                 }
             }
+        }
+
+        // A3366: only while it matters, so states without it keep their hashes.
+        if (Woken is { } woken)
+        {
+            hasher.Write("woken").Write(woken.Tick).Write(woken.Weighed);
         }
 
         // A3318: things out of reach only while there are any, so states without them keep their hashes.
