@@ -66,6 +66,36 @@ public sealed class DialogueTests : IDisposable
     }
 
     [Fact]
+    public void OnlyWithTheDataATalkSaysHowFarTheWarmthCanFallAndNothingElseChanges()
+    {
+        // A3308 (GWTL #57608): the air never pushes warmth below the data's floor; with floor_told the job says it.
+        static string Sent(bool? told, out GenerationJob job)
+        {
+            var (host, port) = World();
+            host.Content.InhabitantModel.ComfortZone!.FloorTold = told;
+            Talk(host, "inh-000001", "inh-000002");
+            job = Assert.Single(port.Submitted);
+            Assert.Empty(ContractValidator.Validate("generation-job", port.Json[job.RequestId]));
+            return port.Json[job.RequestId];
+        }
+
+        Assert.False(Content.Value.InhabitantModel.ComfortZone!.FloorTold); // switched on with the measured prompts
+        var off = Sent(false, out _);
+        var on = Sent(true, out var job);
+        var zone = Content.Value.InhabitantModel.ComfortZone!;
+        Assert.All(job.Payload.Dialogue!.Speakers, s => Assert.Equal((zone.Need, zone.Floor), Assert.Single(s.Inhabitant.Needs.Where(n => n.Floor is not null).Select(n => (n.Id, n.Floor)))));
+        Assert.DoesNotContain("\"floor\"", off, StringComparison.Ordinal);
+        Assert.Equal(off, Sent(null, out _));
+        foreach (var need in job.Payload.Dialogue!.Speakers.SelectMany(s => s.Inhabitant.Needs))
+        {
+            need.Floor = null;
+        }
+
+        Assert.NotEqual(off, on);
+        Assert.Equal(off, ContractSerializer.Serialize(job));
+    }
+
+    [Fact]
     public void OnlyOneTalkWithWordsPerPairWithinTheDataHours()
     {
         var (host, port) = World();

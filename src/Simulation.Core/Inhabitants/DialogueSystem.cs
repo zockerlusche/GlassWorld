@@ -293,12 +293,21 @@ public sealed class DialogueSystem : IWorldSystem, IOptionalWorldState
     /// One speaker as the service sees it: its state as the decider builds it - knowledge about what it perceives, its
     /// own names for things and needs, its doubts - and the name it learned for the other (else none - then "du").
     /// </summary>
-    private DialogueSpeaker Speaker(Inhabitant who, Inhabitant other) => new()
+    private DialogueSpeaker Speaker(Inhabitant who, Inhabitant other)
     {
-        Inhabitant = InhabitantStates.Of(who, _knowledge, PerceivedTypes?.Invoke(who) ?? [], [other.Id], _inhabitants.LabelOf, _inhabitants.TypeLabelOf, _inhabitants.NeedLabelOf, _inhabitants.UnsureOf),
-        CallsOther = who.KnownNames.Contains(other.Id) && !string.IsNullOrWhiteSpace(other.Name) ? new LocalizedName { De = other.Name, En = other.Name } : null,
-        LastThought = null,
-    };
+        var state = InhabitantStates.Of(who, _knowledge, PerceivedTypes?.Invoke(who) ?? [], [other.Id], _inhabitants.LabelOf, _inhabitants.TypeLabelOf, _inhabitants.NeedLabelOf, _inhabitants.UnsureOf);
+        foreach (var need in state.Needs)
+        {
+            need.Floor = _inhabitants.ToldFloor(need.Id); // A3308: only a talk says it, the decision request never does
+        }
+
+        return new()
+        {
+            Inhabitant = state,
+            CallsOther = who.KnownNames.Contains(other.Id) && !string.IsNullOrWhiteSpace(other.Name) ? new LocalizedName { De = other.Name, En = other.Name } : null,
+            LastThought = null,
+        };
+    }
 
     private void Apply(World world, PortMessage message)
     {

@@ -510,6 +510,12 @@ class LevelEntry(BaseModel):
         None,
         description="Only on a need an invention brought (A1372): its name in both languages from the core's need register, because the vocabulary has no entry for it. Absent for vocabulary needs, moods and traits (i18n key vocab.<kind>.<id>), and from an older core.",
     )
+    floor: float | None = Field(
+        None,
+        description="A3308 (GWTL #57585/#57608): only on a need the world never lets fall to 0 - the lowest value it can reach (the comfort zone's floor for warmth): with 0.3 the worst cold is 0.3, not 0. Only in the jobs of a talk and of the nightly look back; absent = 0, on every other need, on moods and traits, in a decision request and from an older core.",
+        ge=0.0,
+        le=1.0,
+    )
 
 
 class KnowledgeEntry(BaseModel):
