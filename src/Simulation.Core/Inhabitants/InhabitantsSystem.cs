@@ -179,8 +179,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     public ContainerRules? Containers { get; set; }
 
     /// <summary>
-    /// Event (A3269): an action on a thing did not work, though the inhabitant had believed the thing had what it takes; target =
-    /// the thing it was wrong about, detail = the missing property (for the log only - no text and no memory says why).
+    /// Event (A3269): an action on a thing did not work, though the inhabitant had believed the thing had what it takes (A3354: or a
+    /// container let the water through); target = the thing it was wrong about, detail = the missing property (for the log only -
+    /// no text and no memory says why).
     /// </summary>
     public const string DidNotWork = "tried_in_vain";
 
@@ -1107,7 +1108,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// A3269 (GWTL #55984): whether the inhabitant would try the holding action on this thing now - as <see cref="MayTake"/>, but by
     /// what it believes about the thing in its hand: only what it takes for a container, and that also when it is wrong - or what
     /// it sees to be one (<see cref="SeesOn"/>, GWTL #57064), unless it has found out otherwise. What comes of the try is the
-    /// truth's (<see cref="MayTake"/>).
+    /// truth's (<see cref="MayTake"/>). A3354: at a source not with a container it has found out to let the water through.
     /// </summary>
     public bool WouldTake(Inhabitant inhabitant, WorldObject target)
     {
@@ -1116,6 +1117,11 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         if (inhabitant.Held is null || _objects.HeldBy(target.Id) is not null || Containers is not { } rules || !_objects.TryGet(inhabitant.Held, out var holding))
         {
             return MayTake(inhabitant, target);
+        }
+
+        if (rules.IsSource(target.TypeId) && FoundOutToLeak(inhabitant, holding.TypeId, rules))
+        {
+            return false;
         }
 
         var takenForOne = inhabitant.Beliefs.TryGet(holding.TypeId, rules.Property, out var belief)
@@ -1130,6 +1136,10 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// </summary>
     private bool SeesOn(string typeId, string property) =>
         Knowledge?.Looking?.VisibleProperties.Contains(property) == true && _objects.Catalog.HasProperty(typeId, property);
+
+    // A3354: whether it knows by its own try that a container of this type lets the water through.
+    private static bool FoundOutToLeak(Inhabitant inhabitant, string typeId, ContainerRules rules) =>
+        inhabitant.Beliefs.TryGet(typeId, rules.ScoopProperty, out var keeps) && !keeps.Value && keeps.Source == KnowledgeSources.Experienced;
 
     private static bool Believes(Inhabitant inhabitant, string typeId, string property) =>
         inhabitant.Beliefs.TryGet(typeId, property, out var belief) && belief.Value;
@@ -4176,25 +4186,31 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     /// A3269 (GWTL #56046 Nr. 3): the inhabitant used the thing in its hand as a container and it is none - nothing went in, and it
     /// has found that out (experienced), so it does not try the same again. Only when the other side was fine: a small thing it
     /// may take or a source that has its portion now; a full container, a dry source or too big a thing teach nothing about it.
+    /// A3354 (GWTL #58705): a real container that lets the water through is found out at a source in the same way - of this type only.
     /// </summary>
     private bool TriedAsContainer(World world, Inhabitant inhabitant, string action, WorldObject target, bool takes)
     {
         if (Containers is not { } rules || !_actions.Timing(action).Holds || inhabitant.Held is not { } held || held == target.Id
-            || !_objects.TryGet(held, out var holding) || rules.IsContainer(holding.TypeId) || !Believes(inhabitant, holding.TypeId, rules.Property))
+            || !_objects.TryGet(held, out var holding))
         {
             return false;
         }
 
-        var fine = rules.PortionOf(target.TypeId) is { } portion
-            ? Gives(world, target, portion)
-            : takes && rules.Small(target.TypeId) && _objects.HeldBy(target.Id) is null;
+        var portion = rules.PortionOf(target.TypeId);
+        var real = rules.IsContainer(holding.TypeId);
+        var fine = real
+            ? portion is not null && rules.PortionFrom(target.TypeId, holding.TypeId) is null && Gives(world, target, portion)
+                && ScoopAmount(rules, inhabitant, holding, portion) != 0 && !FoundOutToLeak(inhabitant, holding.TypeId, rules)
+            : Believes(inhabitant, holding.TypeId, rules.Property)
+                && (portion is not null ? Gives(world, target, portion) : takes && rules.Small(target.TypeId) && _objects.HeldBy(target.Id) is null);
         if (!fine)
         {
             return false;
         }
 
-        Experience(world.Tick, inhabitant, action, holding.TypeId, [rules.Property]);
-        Report(new WorldEvent(DidNotWork, world.Tick, inhabitant.Id, action, holding.Id) { TargetType = holding.TypeId, Detail = rules.Property });
+        var missing = real ? rules.ScoopProperty : rules.Property;
+        Experience(world.Tick, inhabitant, action, holding.TypeId, [missing]);
+        Report(new WorldEvent(DidNotWork, world.Tick, inhabitant.Id, action, holding.Id) { TargetType = holding.TypeId, Detail = missing });
         return true;
     }
 
