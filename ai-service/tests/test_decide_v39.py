@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from glassworld_ai.config import load_settings
 from glassworld_ai.decider.context import build_values
 from glassworld_ai.prompts import PromptTemplate, load_prompt
 from glassworld_ai.texts import TextCatalog
@@ -275,3 +276,25 @@ def test_what_it_has_with_it_stays_without_room() -> None:
     request = DecisionRequest.model_validate(_holding(1))
     objects = build_values(request, V39, VOCAB, 10, TEXTS)["objects"]
     assert "[obj-2000]" in objects and "fieldstone" not in objects
+
+
+def test_v39_is_active_with_the_switches_it_was_measured_with() -> None:
+    """A3351 (GWTL #59147, D5037): v39 stands on v38's three switches (A3295, D5031). Each of its
+    own fields goes on by itself once measured; a field the core sends needs its words here."""
+    assert load_settings().decider_prompt_version == 39
+    core = json.loads((REPO / "content/decider/settings.json").read_text("utf-8"))
+    assert core["signs_in_request"] and core["body_in_request"]["enabled"]
+    assert core["need_options"]["enabled"]
+    containers = json.loads((REPO / "content/world/containers.json").read_text("utf-8"))
+    sent = {
+        "sign_words": core["signs_in_request"],
+        "sign_heard": core["signs_in_request"],
+        "comfort_words": core["body_in_request"]["enabled"],
+        "own_work": core["own_work_in_request"],
+        "asleep": core["asleep_in_request"],
+        "lying_still": core["remains_in_request"],
+        "remembered_place": core["remembered_places"]["enabled"],
+        "inside": containers["contents_stay"],
+        "sex_words": core["sex_in_request"],  # A3369: v39 has none, so this one stays off
+    }
+    assert [t for t, on in sent.items() if on and t not in V39.settings] == []

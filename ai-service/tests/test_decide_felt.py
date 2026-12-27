@@ -11,7 +11,6 @@ from typing import Any
 
 import pytest
 
-from glassworld_ai.config import load_settings
 from glassworld_ai.decider.context import build_values
 from glassworld_ai.prompts import PromptTemplate, load_prompt
 from glassworld_ai.texts import TextCatalog
@@ -141,13 +140,3 @@ def test_a_worn_invention_is_never_told_by_its_id(version: int, named: bool) -> 
 
 def test_no_worn_field_says_nothing_about_clothes() -> None:
     assert "wear" not in _values(V38, 1.0, "cold")["body"]
-
-
-def test_v38_is_active_with_the_switches_it_was_measured_with() -> None:
-    """A3295 (GWTL #58890, D5031): the version and the three switches were measured together. A
-    field the core sends needs its words in the active prompt."""
-    assert load_settings().decider_prompt_version == 38
-    core = json.loads((REPO / "content/decider/settings.json").read_text("utf-8"))
-    assert core["signs_in_request"] and core["body_in_request"]["enabled"]
-    assert core["need_options"]["enabled"]
-    assert {"sign_words", "sign_heard", "comfort_words"} <= V38.settings.keys()
