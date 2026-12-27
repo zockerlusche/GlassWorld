@@ -118,9 +118,16 @@ def _build_values(
     # A3276 (GWTL #56354): what an option uses with it (combine ... with) is named by it as well.
     targets |= {_id(p) for o in request.options for p in cast(list[Any], o.partners or [])}
     # Objects that options refer to always stay; the rest by distance, then id.
+    # v39 (GWTL #59013): what it has with it comes next and stays too - it always knows that.
+    with_it = _with_it(request, settings) - targets
     objects = sorted(
         request.perception.objects,
-        key=lambda o: (_id(o.id) not in targets, o.distance_m, _id(o.id)),
+        key=lambda o: (
+            _id(o.id) not in targets,
+            _id(o.id) not in with_it,
+            o.distance_m,
+            _id(o.id),
+        ),
     )
 
     def need_name(entry: Any) -> str:
@@ -217,7 +224,15 @@ def _build_values(
     lines: list[str] = []
     held_words = _table_of(settings, "held_words")  # A3277: {hand = ..., container = ...}
     # A3276: more targets than max_objects all stay (they come first); the rest up to max_objects.
-    for obj in objects[: max(max_objects, sum(_id(o.id) in targets for o in objects))]:
+    stay = targets | with_it
+    alike = _alike(objects, with_it)
+    several = _table_of(settings, "with_it").get("several", "")
+    objects = [o for o in objects if _id(o.id) not in alike or alike[_id(o.id)]]
+    for obj in objects[: max(max_objects, sum(_id(o.id) in stay for o in objects))]:
+        count = alike.get(_id(obj.id), 1)
+        held_word = held_words.get(_id(held)) if (held := getattr(obj, "held", None)) else None
+        if held_word and count > 1:
+            held_word += Template(several).safe_substitute(count=count)
         line = _body_line(request, obj, settings) or _object_line(
             _id(obj.id),
             _id(obj.type),
@@ -226,11 +241,11 @@ def _build_values(
             called(_id(obj.type)),
             # A3277 (GWTL #56582): what it has with it, in the prompt's words (held_words); without
             # them the line stays as before (older prompts unchanged)
-            held_words.get(_id(held)) if (held := getattr(obj, "held", None)) else None,
+            held_word,
             _inside(request, obj, settings, called),
             _own_work(request, obj, settings),
         )
-        if _id(obj.id) not in targets and used + len(line) > char_budget:
+        if _id(obj.id) not in stay and used + len(line) > char_budget:
             break
         lines.append(line)
         used += len(line) + 1
@@ -244,6 +259,30 @@ def _build_values(
     # text, not the situation: added last, so it takes no room from the things in sight.
     values["thought_form"] = _table_of(settings, "thought_form").get(locale, "")
     return values
+
+
+def _with_it(request: DecisionRequest, settings: dict[str, Any]) -> set[str]:
+    """v39: the things the inhabitant has in its hand or in what it carries - only for a prompt
+    with [settings.with_it]; older ones could leave them out (199 of 679 questions, A3351)."""
+    if not _table_of(settings, "with_it"):
+        return set()
+    return {_id(o.id) for o in request.perception.objects if getattr(o, "held", None)}
+
+
+def _alike(objects: Sequence[Any], with_it: set[str]) -> dict[str, int]:
+    """v39: things it has with it that no option names and that read the same go into one line:
+    the first one's id -> how many, every other one's -> 0."""
+    first: dict[str, str] = {}
+    count: dict[str, int] = {}
+    for thing in objects:
+        ident = _id(thing.id)
+        if ident not in with_it:
+            continue
+        told = thing.model_dump_json(exclude={"id", "distance_m"})
+        head = first.setdefault(told, ident)
+        count[ident] = 0
+        count[head] += 1
+    return count
 
 
 def _table_flag(settings: dict[str, Any], table: str, key: str) -> bool:

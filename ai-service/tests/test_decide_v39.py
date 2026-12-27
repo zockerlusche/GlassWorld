@@ -214,3 +214,59 @@ def test_a_remembered_made_thing_without_a_name_never_shows_its_id() -> None:
     line = _line(_text(data), "- o5: ")
     assert "where you saw made thing" in line
     assert "inv" not in line and "3fa2c19b7e04" not in line
+
+
+def _holding(count: int, target: bool = False) -> dict[str, Any]:
+    """Many things in sight, some of them near, and `count` blades of grass in what it carries."""
+    data = _example("hungry-berries")
+    near = [
+        {"id": f"obj-1{i:03}", "type": "fieldstone", "distance_m": 0.0, "known_properties": []}
+        for i in range(20)
+    ]
+    mine = [
+        {
+            "id": f"obj-2{i:03}",
+            "type": "dry_grass",
+            "distance_m": 0.0,
+            "known_properties": [],
+            "held": "container",
+        }
+        for i in range(count)
+    ]
+    data["perception"]["objects"] = [*data["perception"]["objects"], *near, *mine]
+    return _with_option(data, "drop", "obj-2000") if target else data
+
+
+def test_what_it_has_with_it_is_always_told_and_equal_things_in_one_line() -> None:
+    line = (
+        '- dry grass [obj-2000] (you call it "Trockenes Gras"), in what you carry, 3 of them: '
+        "you know nothing about it yet"
+    )
+    assert line in _text(_holding(3)).splitlines()
+    assert "dry grass" not in _text(_holding(3), V38)  # the counter-check: v38 left it out
+
+
+def test_one_thing_with_it_has_no_number() -> None:
+    assert _seen(_text(_holding(1)), "obj-2000").count("of them") == 0
+    assert "in what you carry: " in _seen(_text(_holding(1)), "obj-2000")
+
+
+def test_a_thing_an_option_names_keeps_its_own_line() -> None:
+    text = _text(_holding(3, target=True))
+    assert "of them" not in _seen(text, "obj-2000")
+    assert "in what you carry, 2 of them: " in _seen(text, "obj-2001")
+
+
+def test_things_it_knows_different_things_about_are_not_counted_together() -> None:
+    data = _holding(2)
+    data["perception"]["objects"][-1]["known_properties"] = [
+        {"property": "fibrous", "value": True, "confidence": 0.8}
+    ]
+    text = _text(data)
+    assert "of them" not in text and "[obj-2000]" in text and "[obj-2001]" in text
+
+
+def test_what_it_has_with_it_stays_without_room() -> None:
+    request = DecisionRequest.model_validate(_holding(1))
+    objects = build_values(request, V39, VOCAB, 10, TEXTS)["objects"]
+    assert "[obj-2000]" in objects and "fieldstone" not in objects
