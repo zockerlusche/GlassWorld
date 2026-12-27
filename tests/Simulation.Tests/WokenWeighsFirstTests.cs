@@ -53,8 +53,9 @@ public sealed class WokenWeighsFirstTests
     }
 
     [Fact]
-    public void ItsOwnNeedWakesItAndItWeighsFirstToo()
+    public void WokenByItsOwnNeedIsNotedAndTheOlderAnswerIsKeptForNow()
     {
+        // Only that much: with the need this low the older answer would be dropped anyway (need_neglected), with or without the order.
         var scene = Asleep(on: true);
         var thirst = scene.Host.Content.InhabitantModel.Needs.Single(n => n.Id == "thirst");
         scene.Who.Needs["thirst"] = thirst.NeglectBelow - 0.01;
@@ -65,8 +66,37 @@ public sealed class WokenWeighsFirstTests
 
         Assert.Equal(new WokenUp(scene.Who.Woken!.Tick, false), scene.Who.Woken);
         Assert.Equal(OlderRequest, scene.Who.Planned?.RequestId);
-        scene.Host.World.Step();
-        Assert.Equal(1, scene.Weighed());
+    }
+
+    [Fact]
+    public void AnOlderAnswerWhoseTargetIsGoneByThenIsGivenUp()
+    {
+        var scene = Asleep(on: true);
+        var (host, who) = (scene.Host, scene.Who);
+        var stone = host.Objects.Spawn("flint", who.Position);
+        who.Planned = OlderAnswer(who, host.World.Tick) with { Action = "inspect", TargetId = stone.Id };
+        host.Inhabitants.WakeForPlayer(host.World, who);
+        host.World.Step();
+        Assert.Equal(OlderRequest, who.Planned?.RequestId);
+        Assert.True(host.Objects.Remove(stone.Id));
+
+        var told = new List<string>();
+        host.Inhabitants.Reported += e =>
+        {
+            if (e.InhabitantId == who.Id && e.TargetId == stone.Id)
+            {
+                told.Add(e.Kind);
+            }
+        };
+        for (var i = 0; i < 24 * host.World.Calendar.Settings.TicksPerHour && who.Planned is not null; i++)
+        {
+            Hold(who);
+            host.World.Step();
+        }
+
+        Assert.Null(who.Planned);
+        Assert.Equal([InhabitantsSystem.ActionCancelled], told);
+        Assert.NotEqual(OlderRequest, who.Activity?.RequestId);
     }
 
     [Fact]
@@ -183,6 +213,39 @@ public sealed class WokenWeighsFirstTests
         if (olderAnswer)
         {
             Assert.Equal(Said(on: false), with);
+        }
+    }
+
+    [Fact]
+    public void SpokenToTwiceInANightItAnswersBothTimesAndSleepsAgainAfterEach()
+    {
+        const int answersAfter = 5;
+        var scene = Asleep(on: true);
+        var (host, who) = (scene.Host, scene.Who);
+        while (!host.Inhabitants.AtBedtime(host.World))
+        {
+            Hold(who);
+            host.World.Step();
+        }
+
+        who.Activity = new Activity("sleep", null, who.Position, 400);
+        who.Planned = null;
+        host.Conversation.Port = new LatePort(answersAfter);
+        var said = 0;
+        host.Inhabitants.Reported += e => said += e.Kind == "said" && e.InhabitantId == who.Id ? 1 : 0;
+        for (var time = 1; time <= 2; time++)
+        {
+            Assert.True(host.Decisions.Submit(new PlayerCommand(ConversationSystem.SendText, who.Id) { Text = "Hallo, bist du wach?" }).Accepted);
+            host.World.Step();
+            Assert.False(host.Inhabitants.IsAsleep(who));
+            for (var i = 0; i < host.World.Calendar.Settings.TicksPerHour && !host.Inhabitants.IsAsleep(who); i++)
+            {
+                Hold(who);
+                host.World.Step();
+            }
+
+            Assert.Equal(time, said);
+            Assert.True(host.Inhabitants.IsAsleep(who));
         }
     }
 
