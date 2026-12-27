@@ -9,6 +9,7 @@
   "need_options": { "enabled": true, "needs": ["thirst", "hunger"], "need_below": 0.5 },
   "asleep_in_request": false,
   "remains_in_request": false,
+  "sex_in_request": false,
   "body_in_request": { "enabled": true, "worn_slot": "body" },
   "choice_protection_hours": 3,
   "max_requests_per_step": 4,

@@ -134,7 +134,7 @@ def test_no_decision_example_shows_a_telling_id_to_v29(example: Path) -> None:
     raw = example.read_text("utf-8")
     for n, type_id in enumerate(sorted(CATALOG_IDS, key=len, reverse=True)):
         telling = TELLING[n % len(TELLING)]  # every kind of the example becomes a telling one
-        raw = re.sub(rf'"{type_id}(_v[0-9a-f]{{12}})?"', rf'"{telling}\1"', raw)
+        raw = re.sub(rf'"{type_id}(_v[0-9a-f]{{12}})?"(?!\s*:)', rf'"{telling}\1"', raw)
     request = DecisionRequest.model_validate_json(raw)
     template = load_prompt(PROMPTS, "decider/decide", 29)
     rendered = template.render(build_values(request, template, VOCAB, 6000, TEXTS))

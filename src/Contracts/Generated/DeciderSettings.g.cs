@@ -362,6 +362,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("remains_in_request")]
         public bool? RemainsInRequest { get; set; } = default!;
 
+        /// <summary>
+        /// A3367 (GWTL #59062, D5035): whether a request says of the others whether they are female or male - those in sight, those it remembers, its family, the known dead and a body it recognises - only as far as the asker saw them itself (B2543). In v38 the AI guessed it for the dead, wrong in 8 of 12 thoughts. Default false: requests stay as they were.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("sex_in_request")]
+        public bool? SexInRequest { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("body_in_request")]
         public BodyInRequest? BodyInRequest { get; set; } = default!;
