@@ -311,6 +311,10 @@ class Togetherness(BaseModel):
         None,
         description="B2778 (A1711): a sleep that would end while it is still night (before sunrise) lasts until the morning - one who lay down at bedtime wakes with the day, not at 3 a.m., and does not get tired again by noon. A pressing need still wakes it. Omitted = false (the action's duration).",
     )
+    woken_weighs_first: bool | None = Field(
+        None,
+        description='A3366 (GWTL #59046): whoever is woken - by crying, by the player, by its own need - weighs once what to do now before an answer of the decider from before the waking is carried out. The older answer waits and comes afterwards if it still holds. Rested or at the end of the night nothing woke it: the answer runs as before. While the player waits for a word, nobody it talks to lies down to sleep. Omitted = false, the older answer runs first.',
+    )
 
 
 class WillToLiveModel(BaseModel):

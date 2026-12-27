@@ -516,6 +516,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("sleep_through_night")]
         public bool? SleepThroughNight { get; set; } = default!;
 
+        /// <summary>
+        /// A3366 (GWTL #59046): whoever is woken - by crying, by the player, by its own need - weighs once what to do now before an answer of the decider from before the waking is carried out. The older answer waits and comes afterwards if it still holds. Rested or at the end of the night nothing woke it: the answer runs as before. While the player waits for a word, nobody it talks to lies down to sleep. Omitted = false, the older answer runs first.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("woken_weighs_first")]
+        public bool? WokenWeighsFirst { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]

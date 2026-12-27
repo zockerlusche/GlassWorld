@@ -3266,9 +3266,10 @@ public sealed partial class DecisionsSystem : IWorldSystem
             decided = new Activity(fetch, far, partner.Position, null, DecidedTick: world.Tick, RequestId: message.RequestId, Then: decided);
         }
 
-        if (inhabitant.Activity?.RemainingTicks is not null)
+        if (inhabitant.Activity?.RemainingTicks is not null || InhabitantsSystem.WaitsForWeighing(inhabitant, question.AskedTick))
         {
-            // An action is in progress (e.g. sleeping): the answer waits, it never breaks it off.
+            // An action is in progress (e.g. sleeping): the answer waits, it never breaks it off. Nor does an answer from before the
+            // waking what the woken one has weighed since (A3366).
             inhabitant.Planned = decided;
         }
         else

@@ -519,8 +519,8 @@ public static class SaveGameStore
 
         // Repeats without effect, resting actions (W1696) and fruitless targets (A3121) as one JSON object by inhabitant id;
         // older saves have none. A fruitless list only where there is one, so saves without keep their bytes.
-        // A3272: kinds tried in vain and A3318: things out of reach the same way, only where there are any.
-        var repeats = s.Inhabitants.Where(i => i.Repeat is not null || i.Resting is { Count: > 0 } || i.Fruitless is { Count: > 0 } || i.TriedInVain is { Count: > 0 } || i.Unreached is { Count: > 0 })
+        // A3272: kinds tried in vain, A3318: things out of reach and A3366: just woken the same way, only where there are any.
+        var repeats = s.Inhabitants.Where(i => i.Repeat is not null || i.Resting is { Count: > 0 } || i.Fruitless is { Count: > 0 } || i.TriedInVain is { Count: > 0 } || i.Unreached is { Count: > 0 } || i.Woken is not null)
             .ToDictionary(
                 i => i.Id,
                 i => new SavedRepeats(i.Repeat, i.Resting)
@@ -528,6 +528,7 @@ public static class SaveGameStore
                     Fruitless = i.Fruitless is { Count: > 0 } f ? f : null,
                     TriedInVain = i.TriedInVain is { Count: > 0 } t ? t : null,
                     Unreached = i.Unreached is { Count: > 0 } u ? u : null,
+                    Woken = i.Woken,
                 },
                 StringComparer.Ordinal);
         if (repeats.Count > 0)
@@ -1212,7 +1213,8 @@ public static class SaveGameStore
                     nicknamesOf.GetValueOrDefault(r.GetString(0)),
                     lastNearOf.GetValueOrDefault(r.GetString(0)),
                     repeats.GetValueOrDefault(r.GetString(0))?.TriedInVain,
-                    repeats.GetValueOrDefault(r.GetString(0))?.Unreached)),
+                    repeats.GetValueOrDefault(r.GetString(0))?.Unreached,
+                    repeats.GetValueOrDefault(r.GetString(0))?.Woken)),
             long.Parse(meta["question_counter"], CultureInfo.InvariantCulture),
             Query(c, "SELECT data FROM questions ORDER BY id", r => JsonSerializer.Deserialize<SavedQuestion>(r.GetString(0))!),
             Query(c, "SELECT key, tick FROM last_asked ORDER BY key", r => new KeyValuePair<string, long>(r.GetString(0), r.GetInt64(1))),
@@ -1443,6 +1445,10 @@ public static class SaveGameStore
         /// <summary>Things out of reach (A3318); null in older saves and where there is none.</summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public IReadOnlyList<UnreachedThing>? Unreached { get; init; }
+
+        /// <summary>Woken by something and still at what it weighed then (A3366); null in older saves and otherwise.</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public WokenUp? Woken { get; init; }
     }
 
     private sealed record SavedNames(string? Name, IReadOnlyList<string>? KnownNames, string? PlayerCalled = null, bool? PlayerNameHeard = null);
