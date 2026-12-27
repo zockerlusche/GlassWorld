@@ -21,10 +21,16 @@ public sealed class CryingWakesTests
     private static readonly string[] Needy = ["hunger", "thirst"];
 
     [Fact]
-    public void SwitchedOffInTheDataTheBabySleepsOnAndNobodyWakes()
+    public void BothAreOnInTheDataTogether()
     {
-        Assert.False(Aging.Crying!.ChildWakes.Enabled);
-        Assert.False(Aging.Crying.WakesSleepers.Enabled);
+        // The child alone did not help (L13265: 83 long nights without, 77 with it, 25 with both), so never one without the other.
+        Assert.True(Aging.Crying!.ChildWakes.Enabled);
+        Assert.True(Aging.Crying.WakesSleepers.Enabled);
+    }
+
+    [Fact]
+    public void SwitchedOffTheBabySleepsOnAndNobodyWakes()
+    {
         var scene = Night(child: false, others: false);
         scene.Baby.Needs["thirst"] = 0.25;
         Assert.Empty(Woken(scene, 100));
