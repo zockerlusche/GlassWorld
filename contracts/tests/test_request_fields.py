@@ -35,6 +35,16 @@ NOT_READ = {
     "PerceivedObject.above_m": "that a thing hangs high is not told",
 }
 
+# Not read yet either, but the test for it cannot see that: another field of the same name is read
+# (CalledAs.sex, for a nickname's article). Whoever reads one of them takes its line out.
+NOT_READ_BUT_HIDDEN = {
+    "FamilyTie.sex": "the decide version after v39 reads it (A3367, A3369)",
+    "PerceivedInhabitant.sex": "the decide version after v39 reads it (A3367, A3369)",
+    "KnownDeparted.sex": "the decide version after v39 reads it (A3367, A3369)",
+    "RememberedInhabitant.sex": "the decide version after v39 reads it (A3367, A3369)",
+    "PerceivedObject.sex": "the decide version after v39 reads it (A3367, A3369)",
+}
+
 
 def _schema(name: str) -> dict[str, Any]:
     return json.loads((SCHEMAS / f"{name}.schema.json").read_text(encoding="utf-8"))
@@ -93,3 +103,8 @@ def test_every_request_field_is_read_by_the_decider_or_a_known_gap() -> None:
     code = _sources([ROOT / "ai-service" / "src" / "glassworld_ai" / "decider"], "*.py")
     gaps = {f for f in _fields() if not re.search(rf"\b{f.split('.')[1]}\b", code)}
     assert gaps == set(NOT_READ)
+
+
+def test_the_hidden_gaps_are_fields_and_not_listed_twice() -> None:
+    assert set(NOT_READ_BUT_HIDDEN) <= _fields()
+    assert not set(NOT_READ_BUT_HIDDEN) & set(NOT_READ)
