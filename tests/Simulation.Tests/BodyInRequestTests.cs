@@ -46,7 +46,7 @@ public sealed class BodyInRequestTests
     [Fact]
     public void WithoutTheSwitchTheRequestIsAsBefore()
     {
-        Assert.False(Settings().BodyInRequest!.Enabled); // switched on with the measured prompt (GWTL #57740)
+        Assert.True(Settings().BodyInRequest!.Enabled); // on with decide v38 (GWTL #58890)
         foreach (var wear in new[] { null, Wrap })
         {
             var (state, json, _) = Request(false, wear);

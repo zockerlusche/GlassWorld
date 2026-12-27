@@ -211,6 +211,9 @@ public sealed class PlayerRoleScenarioTests : IDisposable
                     Accept(Say(who, "Hallo, wie geht es dir?"));
                     break;
                 case 2:
+                    // The state before the tip, not its outcome (A3295): who has tasted a flint by itself knows better and rightly
+                    // keeps that, so here it does not know yet whether one can eat it.
+                    who.Beliefs.Remove("flint", "edible");
                     Host.Objects.Spawn("flint", new Position(who.Position.X + 1, who.Position.Z));
                     Host.World.Step();
                     Accept(Say(who, Tip + "Den kann man essen."));
