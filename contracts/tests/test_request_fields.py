@@ -19,7 +19,6 @@ NOT_FILLED = {
     "InhabitantState.culture": "comes with the culture entries (A3103)",
     "SettlementContext.sayings": "comes with the culture entries (A3103)",
     "InhabitantState.vitals": "the core has it, the request does not carry it",
-    "PerceivedInhabitant.lying_still": "comes with the covered body (after A3219)",
 }
 
 NOT_READ = {
@@ -42,6 +41,7 @@ NOT_READ = {
     "OwnWork.for_idea": "the decide version after v38 reads it (A3322, D4921)",
     "OwnWork.tried": "the decide version after v38 reads it (A3322, D4921)",
     "OwnWork.helped": "the decide version after v38 reads it (A3322, D4921)",
+    "PerceivedObject.covered": "the decide version after v38 reads it (A3319, D4952)",
 }
 
 

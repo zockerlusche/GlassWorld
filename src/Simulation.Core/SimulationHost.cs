@@ -1158,6 +1158,7 @@ public sealed class SimulationHost
             decisions.RemainsAllow = remains.Allows;
             decisions.RemainsAction = remains.IsRemainsAction;
             decisions.IsRemains = remains.IsRemains;
+            decisions.BodyAt = remains.BodyAt;
             inhabitants.RemainsAllow = remains.Allows;
             inhabitants.RemainsAction = remains.IsRemainsAction;
             inhabitants.IsRemains = remains.IsRemains;

@@ -2367,6 +2367,9 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>A1392 PR2: whether a thing is a body or a grave - never a partner of another thing; set by the host.</summary>
     public Func<WorldObject, bool>? IsRemains { get; set; }
 
+    /// <summary>A3319: the body of one who died that a thing is; null for every other thing, a grave as well - set by the host.</summary>
+    public Func<WorldObject, SavedRemains?>? BodyAt { get; set; }
+
     // A1392 PR2: the things without bodies and graves (never a partner of a combining action).
     private List<WorldObject> Untouchable(List<WorldObject> things) => IsRemains is { } isRemains && things.Exists(t => isRemains(t)) ? things.FindAll(t => !isRemains(t)) : things;
 
@@ -3001,6 +3004,11 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 ofType.Add(thing.TypeId, type);
             }
 
+            // A3319 (GWTL #58392/#58461): one sees of a body that it lies still and whether somebody covered it; who knew the one
+            // that lies there recognises it. Nothing says that it died (B2543).
+            var body = _settings.RemainsInRequest == true ? BodyAt?.Invoke(thing) : null;
+            var who = body is not null && inhabitant.Relationships.Knows(body.Who) ? body.Who : null;
+
             // Every perceived thing of one type shares the SAME list and label instance (the request is only
             // written out as JSON). Whoever edits a built request in place (trimming, a test helper) must copy
             // the list first, or the edit lands on every thing of that type.
@@ -3020,6 +3028,10 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 Seeps = _inhabitants.SeepsWhenPutDown(thing) && inhabitant.Carried.Contains(thing.Id) ? true : null, // A3315
                 Inside = thing.In is { } standing && _objects.TryGet(standing, out _) ? standing : null, // A3315
                 OwnWork = OwnWorkOf?.Invoke(inhabitant, thing), // A3322
+                LyingStill = body is null ? null : true,
+                Covered = body is { Covered: true } ? true : null,
+                Who = who,
+                Called = who is not null && DeathOf?.Invoke(who) is { } gone ? CalledOf(inhabitant, gone.Id, gone.Name, gone.Sex) : null,
             });
         }
 
