@@ -40,6 +40,7 @@ public sealed class FixtureCommandTests : IDisposable
     // hash is main's 77abb75d (L12813).
     // A3318: what hangs too high or has no way to it is remembered and weighs little afterwards - new hash (CI of #938 on main with A3232).
     // A3295: decide v38 with its switches - need_options offers more to choose from, so the mock picks differently - new hash (CI of #963).
+    // A3324: the baby wakes earlier for its thirst and its crying can wake the others - new hash and a changed world (CI of #967, head b10f3b82).
     private const string Golden = "8ccf8e7806b264b14b1bfbfaae159d84357062eeef4ef635bf67478437e1778f";
 
     private static readonly string Content = ContentFolder.Find();
