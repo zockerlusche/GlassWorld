@@ -5,7 +5,7 @@ namespace GlassWorld.Simulation.Inhabitants;
 /// <summary>
 /// A3324 (GWTL #57855): in three of four hours in which a small child was thirsty by night somebody lay near it and slept (D4919).
 /// Whoever hears it cry may wake now - by nearness, trust and its own tiredness, with some chance. No more than that: whether it
-/// looks after the child or goes back to sleep is its own choice.
+/// looks after the child or goes back to sleep is its own choice, at bedtime too (L13126: 307 of 705 woken were laid down unasked).
 /// </summary>
 public sealed partial class InhabitantsSystem
 {
@@ -15,8 +15,13 @@ public sealed partial class InhabitantsSystem
     /// <summary>A3324: need in the sleep of the small ones (aging data: crying); null = as without it.</summary>
     public CryingRules? Crying { get; set; }
 
+    // A3324 (GWTL #58645): who was woken by crying in this tick. It weighs what to do now, once, although bedtime would lie it down
+    // again unasked (B2680: the common bedtime stays for everybody else and for its next choice). Read in the same tick, never saved.
+    private readonly HashSet<string> _wokenNow = new(StringComparer.Ordinal);
+
     private void WakeByCrying(World world)
     {
+        _wokenNow.Clear();
         if (Crying is not { WakesSleepers: true } rules || Signs is not { } signs
             || world.Tick % Math.Max(1, (long)Math.Round(rules.EveryMinutes * _ticksPerHour / 60.0)) != 0)
         {
@@ -44,6 +49,7 @@ public sealed partial class InhabitantsSystem
                 {
                     Report(new WorldEvent(ActionCancelled, world.Tick, sleeper.Id, sleeper.Activity!.Action, null) { Detail = WokenByCrying });
                     sleeper.Activity = null;
+                    _wokenNow.Add(sleeper.Id);
                 }
             }
         }
