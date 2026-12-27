@@ -1086,7 +1086,14 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         if (!_paths.TryGetValue(key, out var path))
         {
             Searches++;
-            path = PathFinder.Find(Map, from, goal, NodeBudget, costs is null ? _minWalkCost.Value : Math.Min(_minWalkCost.Value, TideWalk!.MinCost), _scratch, costs, obstacles, open);
+            var least = costs is null ? _minWalkCost.Value : Math.Min(_minWalkCost.Value, TideWalk!.MinCost);
+            path = PathFinder.Find(Map, from, goal, NodeBudget, least, _scratch, costs, obstacles, open);
+            if (path.Status == PathStatus.Unreachable && obstacles is not null && OutOfPocket(from, goal))
+            {
+                // A3362: closed in all around - once more, with the few cells open that lie on the shortest way out.
+                path = PathFinder.Find(Map, from, goal, NodeBudget, least, _scratch, costs, obstacles, WayOut(from, obstacles, open));
+            }
+
             _paths.Add(key, path);
         }
 
@@ -1154,6 +1161,8 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
     private int[]? _areas;
     private int[]? _obstacleAreas;
     private bool[]? _obstacleAreasFor;
+    private int[] _groundOf = []; // A3362: by obstacle-aware area, the terrain's area it lies in
+    private int[] _openGround = []; // A3362: by the terrain's area, the largest obstacle-aware area in it
 
     /// <summary>
     /// A1813 (review GW1 #515): the walkable areas as the path search sees them. Without obstacles the terrain's areas;
@@ -1179,6 +1188,8 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         var areas = new int[w * d];
         bool Open(int x, int z) => Map.Contains(x, z) && _areas[(z * w) + x] != 0 && !obstacles[(z * w) + x];
         var next = 0;
+        var grounds = new List<int> { 0 };
+        var sizes = new List<int> { 0 };
         var queue = new Queue<int>();
         for (var i = 0; i < w * d; i++)
         {
@@ -1188,9 +1199,12 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
             }
 
             areas[i] = ++next;
+            grounds.Add(_areas[i]);
+            sizes.Add(0);
             queue.Enqueue(i);
             while (queue.TryDequeue(out var c))
             {
+                sizes[next]++;
                 int cx = c % w, cz = c / w;
                 for (var dz = -1; dz <= 1; dz++)
                 {
@@ -1209,6 +1223,18 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
                 }
             }
         }
+
+        // A3362: the open ground of each of the terrain's areas - its largest part (of equal ones the first).
+        var largest = new int[_areas.Max() + 1];
+        for (var area = 1; area <= next; area++)
+        {
+            if (largest[grounds[area]] == 0 || sizes[area] > sizes[largest[grounds[area]]])
+            {
+                largest[grounds[area]] = area;
+            }
+        }
+
+        (_groundOf, _openGround) = ([.. grounds], largest);
 
         // Obstacle cells on walkable ground join a neighbour's area - in rounds, so the middle of a wide rock joins too.
         for (var changed = true; changed;)
@@ -1263,7 +1289,66 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         }
 
         // An obstacle cell borders on more than one area at times (a trunk between two pockets): it is connected to each.
-        return area == areas[(to.Z * w) + to.X] || Borders(areas, from, areas[(to.Z * w) + to.X]) || Borders(areas, to, area);
+        return area == areas[(to.Z * w) + to.X] || Borders(areas, from, areas[(to.Z * w) + to.X]) || Borders(areas, to, area)
+            || LeavesPocket(areas, area, areas[(to.Z * w) + to.X]);
+    }
+
+    /// <summary>
+    /// A3362 (GWTL #58886): from a pocket that only obstacles close, one gets out to the open ground around it - and by this never
+    /// into one. A pocket is any part of the same terrain but its largest. Before, one who had come in over the cells of a rock
+    /// niche (they are open to a walk to it) stood there for a week, hungry and thirsty: every way out was refused unsearched.
+    /// </summary>
+    private bool LeavesPocket(int[] areas, int from, int to) =>
+        from != to && from != 0 && to != 0 && ReferenceEquals(areas, _obstacleAreas)
+        && _groundOf[from] == _groundOf[to] && _openGround[_groundOf[from]] == to;
+
+    // A3362: the same for two cells; the start may be one that nobody can stand on (A2414).
+    private bool OutOfPocket((int X, int Z) from, (int X, int Z) goal)
+    {
+        var areas = Areas();
+        var area = areas[(from.Z * Map.WidthCells) + from.X];
+        return LeavesPocket(areas, area == 0 ? NearestArea(areas, from) : area, areas[(goal.Z * Map.WidthCells) + goal.X]);
+    }
+
+    /// <summary>
+    /// A3362: the obstacle cells on the shortest way (fewest steps, fixed order) from a cell to the open ground of its terrain,
+    /// with those already open. Only these: the rest of what stands there stays closed.
+    /// </summary>
+    private HashSet<int> WayOut((int X, int Z) from, bool[] obstacles, HashSet<int>? open)
+    {
+        var areas = Areas();
+        var ground = _areas!;
+        var w = Map.WidthCells;
+        var start = (from.Z * w) + from.X;
+        var cells = open is null ? [] : new HashSet<int>(open);
+        var came = new Dictionary<int, int> { [start] = start };
+        var queue = new Queue<int>([start]);
+        while (queue.TryDequeue(out var c))
+        {
+            if (!obstacles[c] && areas[c] is var area and not 0 && _openGround[_groundOf[area]] == area)
+            {
+                for (var at = c; at != start; at = came[at])
+                {
+                    // A diagonal step passes the corners of the two cells beside it: they must be open too.
+                    var before = came[at];
+                    cells.UnionWith(new[] { at, (before / w * w) + (at % w), (at / w * w) + (before % w) }.Where(i => obstacles[i]));
+                }
+
+                return cells;
+            }
+
+            for (var k = 0; k < 8; k++)
+            {
+                int cx = c % w, cz = c / w, nx = cx + NeighbourX[k], nz = cz + NeighbourZ[k];
+                var next = (nz * w) + nx;
+                if (Map.Contains(nx, nz) && ground[next] != 0 && ground[(cz * w) + nx] != 0 && ground[(nz * w) + cx] != 0 && came.TryAdd(next, c))
+                {
+                    queue.Enqueue(next);
+                }
+            }
+        }
+
+        return cells;
     }
 
     /// <summary>A2414: the area of the nearest walkable cell within the widest obstacle's reach (rings outward, fixed order); 0 = none.</summary>

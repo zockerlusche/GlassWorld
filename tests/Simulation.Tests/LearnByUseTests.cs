@@ -21,6 +21,13 @@ public sealed class LearnByUseTests : IDisposable
     /// <summary>What its maker holds for a bowl and what holds nothing: only made and portable.</summary>
     private const string FailedBowl = "inv_failed_bowl";
 
+    /// <summary>A3354: real containers that let the water through - two kinds, and one that keeps it.</summary>
+    private const string LeakingPot = "inv_leaking_pot";
+    private const string OtherLeakingPot = "inv_other_leaking_pot";
+    private const string TightPot = "inv_tight_pot";
+    private const string Tight = "waterproof";
+    private const string Spring = "spring_water";
+
     private static readonly string ContentDirectory = Path.Combine(TestData.Root, "content");
     private static readonly Lazy<ContentSet> Content = new(() => ContentSet.Load(ContentDirectory));
     private readonly List<string> _directories = [];
@@ -55,6 +62,82 @@ public sealed class LearnByUseTests : IDisposable
         var vain = Assert.Single(events, e => e.Kind == InhabitantsSystem.DidNotWork);
         Assert.Equal((PickUp, bowl.Id, FailedBowl, Container), (vain.Action, vain.TargetId, vain.TargetType, vain.Detail));
         Assert.False(host.Inhabitants.WouldTake(a, thing)); // no second try
+    }
+
+    [Fact]
+    public void AVesselThatLetsTheWaterThroughIsTriedOnceAtASourceAndThenKnown()
+    {
+        // A3354 (GWTL #58705): it scooped in vain again and again - nothing went in and nobody learned anything.
+        var (host, a, events) = World();
+        var pot = Hold(host, a, LeakingPot);
+        var spring = host.Objects.Spawn(Spring, new Position(0.5, 0));
+        var apple = host.Objects.Spawn(Small, new Position(0.5, 0.3));
+        Assert.True(host.Inhabitants.WouldTake(a, spring));
+        Assert.False(a.Beliefs.TryGet(LeakingPot, Tight, out _)); // nothing before the try gives it away
+
+        Do(host, a, PickUp, spring.Id);
+
+        Assert.Empty(a.Carried);
+        Assert.True(a.Beliefs.TryGet(LeakingPot, Tight, out var belief));
+        Assert.Equal((false, KnowledgeSources.Experienced), (belief.Value, belief.Source));
+        var vain = Assert.Single(events, e => e.Kind == InhabitantsSystem.DidNotWork);
+        Assert.Equal((PickUp, pot.Id, LeakingPot, Tight), (vain.Action, vain.TargetId, vain.TargetType, vain.Detail));
+        Assert.DoesNotContain(Tight, Assert.Single(a.Memory.Events, m => m.Kind == InhabitantsSystem.DidNotWork).ToString(), StringComparison.Ordinal);
+
+        // The same again (an activity that was still under way) is no surprise.
+        Do(host, a, PickUp, spring.Id);
+        Assert.Single(events, e => e.Kind == InhabitantsSystem.DidNotWork);
+
+        // Not this one at any source again, but it still is a container for things.
+        Assert.False(host.Inhabitants.WouldTake(a, spring));
+        Assert.False(host.Inhabitants.WouldTake(a, host.Objects.Spawn("waterhole", new Position(0.6, 0))));
+        Assert.True(host.Inhabitants.WouldTake(a, apple));
+        Do(host, a, PickUp, apple.Id);
+        Assert.Equal([apple.Id], a.Carried);
+
+        // The AI reads that this kind does not keep water, by its own experience, and of no other kind.
+        var no = Assert.Single(InhabitantStates.Of(a, Content.Value.Knowledge, [LeakingPot, OtherLeakingPot, TightPot], []).Knowledge, k => k.Property == Tight);
+        Assert.Equal((LeakingPot, false), (no.Subject.Id, no.Value));
+    }
+
+    [Fact]
+    public void AnotherVesselOfTheSameStuffIsStillTried()
+    {
+        var (host, a, events) = World();
+        a.Beliefs.Set(LeakingPot, Tight, false, 1, KnowledgeSources.Experienced, null, 1);
+        Hold(host, a, OtherLeakingPot);
+        var spring = host.Objects.Spawn(Spring, new Position(0.5, 0));
+        Assert.True(host.Inhabitants.WouldTake(a, spring));
+        a.Beliefs.Set(OtherLeakingPot, Tight, false, 0.4, KnowledgeSources.Heard, "inh-000002", 1);
+        Assert.True(host.Inhabitants.WouldTake(a, spring)); // what others say does not keep it from trying
+        Do(host, a, PickUp, spring.Id);
+        Assert.Equal(OtherLeakingPot, Assert.Single(events, e => e.Kind == InhabitantsSystem.DidNotWork).TargetType);
+        Assert.False(host.Inhabitants.WouldTake(a, spring));
+    }
+
+    [Theory]
+    [InlineData(TightPot, false, false)] // it scoops
+    [InlineData(LeakingPot, true, false)] // the source is dry
+    [InlineData(LeakingPot, false, true)] // nothing more goes in
+    public void WhatIsNoFaultOfTheVesselTeachesNothingAboutIt(string pot, bool dry, bool full)
+    {
+        var (host, a, events) = World();
+        Hold(host, a, pot);
+        for (var i = 0; full && i < Content.Value.Containers!.CapacityItems; i++)
+        {
+            Do(host, a, PickUp, host.Objects.Spawn(Small, new Position(0.5, 0.1 * i)).Id);
+        }
+
+        if (dry)
+        {
+            host.Inhabitants.Lacks = (_, _, property) => property == "drinkable";
+        }
+
+        var had = a.Carried.Count;
+        Do(host, a, PickUp, host.Objects.Spawn(Spring, new Position(0.5, 0)).Id);
+        Assert.Equal(pot == TightPot, a.Carried.Count > had);
+        Assert.False(a.Beliefs.TryGet(pot, Tight, out _));
+        Assert.DoesNotContain(events, e => e.Kind == InhabitantsSystem.DidNotWork);
     }
 
     [Fact]
@@ -332,6 +415,9 @@ public sealed class LearnByUseTests : IDisposable
         host.Inhabitants.Containers = ContainerTests.Rules(host, null); // a shell that counts by number (A3232: by its hollow no apple fits)
         host.Types.Register(FailedBowl, ["crafted", "portable"]);
         host.Types.Register("inv_plain_thing", ["crafted", "portable"]);
+        host.Types.Register(LeakingPot, ["container", "crafted", "portable"]);
+        host.Types.Register(OtherLeakingPot, ["container", "crafted", "portable"]);
+        host.Types.Register(TightPot, ["container", "crafted", "portable", Tight]);
         var who = Someone("inh-000001", new Position(0, 0));
         host.Inhabitants.Add(who);
         Busy(who);

@@ -161,7 +161,7 @@ public partial class FigureView : Node3D
     private readonly Label3D[] _dots = new Label3D[ThinkingDots.Count];
     private Node3D _body = null!;
     private Skeleton3D? _skeleton; // A1394 part 4: where a lying body is
-    private MeshInstance3D? _carried;
+    private Node3D? _carried;
     private string? _carriedType;
     private Node3D? _ridden;
     private string? _riddenType;
@@ -865,6 +865,9 @@ public partial class FigureView : Node3D
     /// </summary>
     public Func<string, (Node3D Node, double Scale)?>? CraftOf { get; set; }
 
+    /// <summary>A3352: the drawing of a held thing from its building plan (its middle at the origin) and its scale, set by the presenter; null as for <see cref="CraftOf"/>.</summary>
+    public Func<string, (Node3D Node, double Scale)?>? HeldOf { get; set; }
+
     /// <summary>A1394 part 5 (A3157): whether it is carried on someone's lap now - it lies there and never walks.</summary>
     public bool Borne { get; set; }
 
@@ -938,7 +941,28 @@ public partial class FigureView : Node3D
         _carried?.QueueFree();
         _carried = null;
         _carryGesture = null;
-        if (typeId is null || _shared.Carried is not { } data || ShapeOf?.Invoke(typeId) is not { } shape)
+        if (typeId is null || _shared.Carried is not { } data)
+        {
+            return;
+        }
+
+        // A3352: an invented thing from its plan, as it stands on the ground; else the shape the object view gives the type.
+        double sizeM;
+        if (HeldOf?.Invoke(typeId) is { } drawn)
+        {
+            (_carried, sizeM) = drawn;
+        }
+        else if (ShapeOf?.Invoke(typeId) is { } shape)
+        {
+            _carried = new MeshInstance3D
+            {
+                Mesh = shape.Mesh,
+                MaterialOverride = shape.Material,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            sizeM = shape.SizeM;
+        }
+        else
         {
             return;
         }
@@ -953,15 +977,9 @@ public partial class FigureView : Node3D
         // Under the figure's root, which carries the figure's own scale (review GW1 #500): height and distance are metres
         // for size 1 times the figure's size, so divided by the root's scale; the thing keeps its size in the world.
         var root = new Vector3(Math.Abs(_bodyScale.X), _bodyScale.Y, _bodyScale.Z);
-        var size = (float)shape.SizeM;
-        _carried = new MeshInstance3D
-        {
-            Name = "Carried",
-            Mesh = shape.Mesh,
-            MaterialOverride = shape.Material,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            Transform = new Transform3D(turn.Scaled(new Vector3(size / root.X, size / root.Y, size / root.Z)), new Vector3(0, (float)(look.HeightM * _scale) / root.Y, (float)(look.ForwardM * _scale) / root.Z)),
-        };
+        var size = (float)sizeM;
+        _carried.Name = "Carried";
+        _carried.Transform = new Transform3D(turn.Scaled(new Vector3(size / root.X, size / root.Y, size / root.Z)), new Vector3(0, (float)(look.HeightM * _scale) / root.Y, (float)(look.ForwardM * _scale) / root.Z));
         _body.AddChild(_carried);
         var gesture = CarriedPose.GestureOf(look);
         _carryGesture = figures.Gestures?.FirstOrDefault(g => string.Equals(g.Id, gesture, StringComparison.Ordinal));

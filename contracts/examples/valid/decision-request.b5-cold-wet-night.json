@@ -53,10 +53,12 @@
     "knowledge": [],
     "relationships": [],
     "habits": [],
-    "vitals": [
+    "recent_days": [
       {
-        "id": "air",
-        "value": 1.0
+        "day": 3,
+        "fields": [
+          "gathering"
+        ]
       }
     ]
   },

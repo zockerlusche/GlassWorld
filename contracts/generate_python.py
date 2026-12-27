@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import filecmp
+import json
 import shutil
 import subprocess
 import sys
@@ -18,6 +19,9 @@ from pathlib import Path
 CONTRACTS = Path(__file__).resolve().parent
 SCHEMAS = CONTRACTS / "schemas"
 TARGET = CONTRACTS / "python" / "src" / "glassworld_contracts" / "models"
+
+# A3317: types that lost a field older recordings still name (see glassworld_contracts/retired.py).
+BASE_CLASSES = {"InhabitantState": "glassworld_contracts.retired.DropsRetired"}
 
 # Fixed options: the output must be byte-identical on every machine.
 OPTIONS = [
@@ -30,6 +34,7 @@ OPTIONS = [
     "--collapse-root-models",
     "--use-type-alias",
     "--extra-fields", "forbid",
+    "--base-class-map", json.dumps(BASE_CLASSES),
     "--disable-timestamp",
     "--formatters", "builtin",
 ]  # fmt: skip

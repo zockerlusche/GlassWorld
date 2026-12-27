@@ -109,6 +109,9 @@ public sealed class ContainerRules
     /// <summary>The data's property that makes a thing a container - what one believes of it decides what one tries (A3269).</summary>
     public string Property => _data.Property;
 
+    /// <summary>A3354: the data's property a container needs to scoop - one without it lets the water through.</summary>
+    public string ScoopProperty => _data.Scoop.NeedsProperty;
+
     /// <summary>Whether a thing of this type is a container (the data's property, true of the type).</summary>
     public bool IsContainer(string typeId) => _catalog.Contains(typeId) && _catalog.HasProperty(typeId, _data.Property);
 

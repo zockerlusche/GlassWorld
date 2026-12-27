@@ -85,7 +85,7 @@ public sealed class ActivitiesTests
     }
 
     [Fact]
-    public void CountingSurvivesSavingAndLoadingAndTheDeciderSeesTheRecentDaysAndCallings()
+    public void CountingSurvivesSavingAndLoading()
     {
         var content = Content.Value;
         var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
@@ -98,8 +98,7 @@ public sealed class ActivitiesTests
         Finished(host.Inhabitants, host.World, who, dig, ActionOutcomes.Done);
         Assert.Single(host.Activities!.LifeOf(who.Id));
 
-        var seen = host.Decisions.LifeOf!(who.Id);
-        Assert.Equal(host.Activities.LifeOf(who.Id), seen.Life);
+        Assert.Equal(host.Activities.CallingsOf(who.Id), host.Decisions.CallingsOf!(who.Id));
         Assert.Contains("gathering", host.Activities.LifeOf(who.Id).Single().Fields.Concat(host.Inhabitants.All.SelectMany(i => host.Activities.LifeOf(i.Id)).SelectMany(d => d.Fields)));
 
         var path = Path.Combine(Path.GetTempPath(), "gw-activities-" + Guid.NewGuid().ToString("N") + ".sqlite");
@@ -114,6 +113,39 @@ public sealed class ActivitiesTests
         {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public void TheLastDaysGoWithTheLookBackAndNotWithADecision()
+    {
+        // A3317: they stood in every request (1662 of 1662), and only the look back reads them - in its own job (NightReviewTests).
+        var content = Content.Value;
+        var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
+        var host = SimulationHost.Assemble(content, settings, new World(5, content.Calendar), new MockDecisionPort(), "de");
+        host.Inhabitants.SpawnStartInhabitants(host.World, [new(0, 0), new(30, 0), new(60, 60), new(-60, -60)]);
+        foreach (var who in host.Inhabitants.All.ToList())
+        {
+            Finished(host.Inhabitants, host.World, who, FieldAction("gathering"), ActionOutcomes.Done);
+        }
+
+        host.World.Run(host.World.Calendar.TicksPerDay + 1); // the first step of the next day closes the day
+        Assert.All(host.Inhabitants.All, who => Assert.NotEmpty(host.Activities!.LifeOf(who.Id)));
+        var before = host.Decisions.Log.Entries.Count;
+        foreach (var who in host.Inhabitants.All.ToList())
+        {
+            host.Objects.Spawn("red_berry", new Position(who.Position.X + 1, who.Position.Z)); // unknown: it asks about it
+        }
+
+        DecisionLogEntry? asked = null;
+        for (var i = 0; i < host.World.Calendar.TicksPerDay && asked is null; i++)
+        {
+            host.World.Step();
+            asked = host.Decisions.Log.Entries.Skip(before).FirstOrDefault(e => e.Kind == DecisionLogKind.Request);
+        }
+
+        Assert.NotNull(asked);
+        Assert.Contains("\"inhabitant\"", asked.Json, StringComparison.Ordinal); // the whole request, not its fingerprint
+        Assert.DoesNotContain("recent_days", asked.Json, StringComparison.Ordinal);
     }
 
     [Fact]

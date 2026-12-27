@@ -941,8 +941,8 @@ public sealed partial class DecisionsSystem : IWorldSystem
     /// <summary>A3316: the most properties told of a worn thing (the contract's maxItems of WornItem.properties).</summary>
     private const int MaxWornProperties = 8;
 
-    /// <summary>A2405: an inhabitant's callings and life record (set by the host); null = nothing counted.</summary>
-    public Func<string, (IReadOnlyList<string> Callings, IReadOnlyList<Inhabitants.LifeDay> Life)>? LifeOf { get; set; }
+    /// <summary>A2405: an inhabitant's callings (set by the host); null = nothing counted. Its last days go with the look back only (A3317).</summary>
+    public Func<string, IReadOnlyList<string>>? CallingsOf { get; set; }
 
     /// <summary>
     /// A1391 PR2 (B9 R4) / A3251 (GWTL #56240): the family the request names - a relative has died only as far as the asker
@@ -988,19 +988,9 @@ public sealed partial class DecisionsSystem : IWorldSystem
             state.Settlement = new SettlementContext { Id = settlement };
         }
 
-        if (LifeOf?.Invoke(inhabitantId) is not { } life)
+        if (CallingsOf?.Invoke(inhabitantId) is { Count: > 0 } callings)
         {
-            return state;
-        }
-
-        if (life.Callings.Count > 0)
-        {
-            state.Callings = [.. life.Callings.Take(8)];
-        }
-
-        if (life.Life.Count > 0)
-        {
-            state.RecentDays = [.. life.Life.TakeLast(7).Select(d => new DayRecord { Day = (int)Math.Min(int.MaxValue, d.Day), Fields = [.. d.Fields.Take(8)] })];
+            state.Callings = [.. callings.Take(8)];
         }
 
         return state;

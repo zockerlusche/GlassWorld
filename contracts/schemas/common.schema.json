@@ -504,7 +504,7 @@
           "items": { "$ref": "#/$defs/VocabId" }
         },
         "recent_days": {
-          "description": "A2405: the last days of the inhabitant's life record - per game day the fields it did most, most first. Optional: absent = nothing counted yet.",
+          "description": "Not sent any more (A3317): only the look back in the evening reads the last days, in its own job. Kept so that older recordings and saves with an open question stay readable.",
           "type": "array",
           "maxItems": 7,
           "items": { "$ref": "#/$defs/DayRecord" }
@@ -578,14 +578,6 @@
               "type": "null"
             }
           ]
-        },
-        "vitals": {
-          "description": "Vital values 0..1 by id of the vocabulary 'vital' (B5 R22: air; 1 = full). Sorted by id by the core. Optional; absent = not stated.",
-          "type": "array",
-          "maxItems": 8,
-          "items": {
-            "$ref": "#/$defs/LevelEntry"
-          }
         }
       },
       "description": "Everything the AI may know about the inhabitant it speaks for (shared by decider and questions)."

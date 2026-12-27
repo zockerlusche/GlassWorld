@@ -425,7 +425,7 @@ namespace GlassWorld.Contracts
         public System.Collections.Generic.ICollection<string>? Callings { get; set; } = default!;
 
         /// <summary>
-        /// A2405: the last days of the inhabitant's life record - per game day the fields it did most, most first. Optional: absent = nothing counted yet.
+        /// Not sent any more (A3317): only the look back in the evening reads the last days, in its own job. Kept so that older recordings and saves with an open question stay readable.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("recent_days")]
@@ -493,13 +493,6 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("name")]
         public string? Name { get; set; } = default!;
-
-        /// <summary>
-        /// Vital values 0..1 by id of the vocabulary 'vital' (B5 R22: air; 1 = full). Sorted by id by the core. Optional; absent = not stated.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        [System.Text.Json.Serialization.JsonPropertyName("vitals")]
-        public System.Collections.Generic.ICollection<LevelEntry>? Vitals { get; set; } = default!;
 
     }
 

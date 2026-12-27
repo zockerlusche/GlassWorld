@@ -106,6 +106,38 @@ def test_invalid_example_is_rejected_by_pydantic(path: Path) -> None:
         _model(path).model_validate(_load(path))
 
 
+@pytest.mark.parametrize("vitals", [None, [{"id": "air", "value": 1.0}]])
+def test_a_recorded_request_with_a_retired_field_is_read_as_if_it_were_not_there(
+    vitals: list[dict[str, Any]] | None,
+) -> None:
+    """A3317: every decision recorded before names ``vitals`` (null); replays have to go on."""
+    raw = _load(EXAMPLES / "valid" / "decision-request.b5-cold-wet-night.json")
+    old = {**raw, "inhabitant": {**raw["inhabitant"], "vitals": vitals}}
+    assert DecisionRequest.model_validate(old) == DecisionRequest.model_validate(raw)
+    assert DecisionRequest.model_validate_json(json.dumps(old)) == DecisionRequest.model_validate(
+        raw
+    )
+
+
+def test_only_the_retired_field_of_its_own_type_is_dropped() -> None:
+    raw = _load(EXAMPLES / "valid" / "decision-request.b5-cold-wet-night.json")
+    for wrong in (
+        {**raw, "inhabitant": {**raw["inhabitant"], "vital": None}},
+        {**raw, "environment": {**raw["environment"], "vitals": None}},
+        {**raw, "vitals": None},
+    ):
+        with pytest.raises(ValidationError):
+            DecisionRequest.model_validate(wrong)
+
+
+def test_a_retired_field_is_in_no_contract_type_any_more() -> None:
+    from glassworld_contracts.models import common_schema
+    from glassworld_contracts.retired import RETIRED
+
+    for name, fields in RETIRED.items():
+        assert fields.isdisjoint(getattr(common_schema, name).model_fields), name
+
+
 def test_known_gaps_refer_to_existing_examples() -> None:
     names = {p.name for p in (EXAMPLES / "invalid").glob("*.json")}
     assert set(KNOWN_GENERATOR_GAPS) <= names
