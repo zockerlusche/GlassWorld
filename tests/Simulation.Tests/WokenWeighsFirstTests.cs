@@ -73,7 +73,8 @@ public sealed class WokenWeighsFirstTests
     {
         var scene = Asleep(on: true);
         var (host, who) = (scene.Host, scene.Who);
-        var stone = host.Objects.Spawn("flint", who.Position);
+        // Out of sight, so that what it weighs first is never this stone.
+        var stone = host.Objects.Spawn("flint", new Position(500, 500));
         who.Planned = OlderAnswer(who, host.World.Tick) with { Action = "inspect", TargetId = stone.Id };
         host.Inhabitants.WakeForPlayer(host.World, who);
         host.World.Step();
