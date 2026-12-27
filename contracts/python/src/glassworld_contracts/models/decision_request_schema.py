@@ -292,6 +292,11 @@ class KnownDeparted(BaseModel):
         None,
         description='How THIS inhabitant called the one who died - as for one in sight or remembered (A3223): a proper name it knew, else a feature label, else absent. Never a name it did not know (B2462). Optional.',
     )
+    sex: str | None = Field(
+        None,
+        description='A3367 (GWTL #59062, D5035): female or male, as this inhabitant saw it itself; absent when it never saw the one who died, or when that was not kept (a save from before), and while the decider settings have sex_in_request off. Optional.',
+        pattern='^(female|male)$',
+    )
 
 
 class RememberedInhabitant(BaseModel):
@@ -319,6 +324,11 @@ class RememberedInhabitant(BaseModel):
     called: CalledAs | None = Field(
         None,
         description='A3223: how THIS inhabitant calls the remembered one - the same as for an inhabitant in sight (B9 R11): a proper name it knows, else a feature label, else absent. Never a name it does not know (B2462). Optional.',
+    )
+    sex: str | None = Field(
+        None,
+        description='A3367 (GWTL #59062, D5035): female or male, as this inhabitant saw it when they met. Only sent while the decider settings have sex_in_request on. Optional.',
+        pattern='^(female|male)$',
     )
 
 
@@ -488,6 +498,11 @@ class PerceivedObject(BaseModel):
         None,
         description='A3319 (GWTL #58461): how THIS inhabitant called the one who lies here - as for one in sight (A3223): a proper name it knew, else a feature label, else absent. Never a name it did not know (B2462). Only sent together with who. Optional.',
     )
+    sex: str | None = Field(
+        None,
+        description='A3367 (GWTL #59062, D5035): female or male, only together with who and only for an asker that saw the one who lies here alive. Only sent while the decider settings have sex_in_request on. Optional.',
+        pattern='^(female|male)$',
+    )
 
 
 class Option(BaseModel):
@@ -560,6 +575,11 @@ class PerceivedInhabitant(BaseModel):
     asleep: bool | None = Field(
         None,
         description='A3327 (GWTL #57894): sleeps, as one sees it. Only sent when true and while the decider settings have asleep_in_request on. Optional.',
+    )
+    sex: str | None = Field(
+        None,
+        description='A3367 (GWTL #59062, D5035): female or male, as one sees it. Only sent while the decider settings have sex_in_request on. Optional.',
+        pattern='^(female|male)$',
     )
 
 

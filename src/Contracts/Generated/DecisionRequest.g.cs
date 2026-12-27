@@ -191,6 +191,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("called")]
         public CalledAs? Called { get; set; } = default!;
 
+        /// <summary>
+        /// A3367 (GWTL #59062, D5035): female or male, only together with who and only for an asker that saw the one who lies here alive. Only sent while the decider settings have sex_in_request on. Optional.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("sex")]
+        public string? Sex { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -418,6 +425,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("asleep")]
         public bool? Asleep { get; set; } = default!;
 
+        /// <summary>
+        /// A3367 (GWTL #59062, D5035): female or male, as one sees it. Only sent while the decider settings have sex_in_request on. Optional.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("sex")]
+        public string? Sex { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -573,6 +587,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("called")]
         public CalledAs? Called { get; set; } = default!;
 
+        /// <summary>
+        /// A3367 (GWTL #59062, D5035): female or male, as this inhabitant saw it itself; absent when it never saw the one who died, or when that was not kept (a save from before), and while the decider settings have sex_in_request off. Optional.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("sex")]
+        public string? Sex { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -600,6 +621,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("called")]
         public CalledAs? Called { get; set; } = default!;
+
+        /// <summary>
+        /// A3367 (GWTL #59062, D5035): female or male, as this inhabitant saw it when they met. Only sent while the decider settings have sex_in_request on. Optional.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("sex")]
+        public string? Sex { get; set; } = default!;
 
     }
 

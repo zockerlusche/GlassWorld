@@ -970,6 +970,11 @@ public sealed partial class DecisionsSystem : IWorldSystem
             }
         }
 
+        if (_settings.SexInRequest == true && _inhabitants.TryGet(inhabitantId, out var asker))
+        {
+            family = [.. family.Select(t => new FamilyTie { Other = t.Other, Relation = t.Relation, Deceased = t.Deceased, Sex = SexOf(asker, t.Other) })]; // A3367
+        }
+
         return family.Count > 0 ? family : null;
     }
 
@@ -2426,6 +2431,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
             {
                 Id = id,
                 Called = DeathOf?.Invoke(id) is { } dead ? CalledOf(inhabitant, dead.Id, dead.Name, dead.Sex) : null,
+                Sex = SexOf(inhabitant, id), // A3367
             })
             .ToList();
         return list.Count > 0 ? list : null;
@@ -2644,6 +2650,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                         LifeStage = i.LifeStage,
                         VisibleConditions = _settings.SignsInRequest == true && _inhabitants.SignsOf(i) is { Count: > 0 } signs ? [.. signs] : null, // A3220 (B2543): what one sees, never why
                         Asleep = _settings.AsleepInRequest == true && _inhabitants.IsAsleep(i) ? true : null, // A3327: one sees that, too
+                        Sex = _settings.SexInRequest == true ? i.Sex : null, // A3367: it sees them now
                     })],
 
                 // A1691 (B5 R34/R35): what shows only as an outline beyond its sight, and where it last saw the others.
@@ -2921,6 +2928,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 Called = _inhabitants.TryGet(s.Key, out var other) ? CalledOf(inhabitant, other)
                     : DeathOf?.Invoke(s.Key) is { } dead ? CalledOf(inhabitant, dead.Id, dead.Name, dead.Sex)
                     : null,
+                Sex = SexOf(inhabitant, s.Key), // A3367
             })
             .ToList();
         return list.Count > 0 ? list : null;
@@ -3023,6 +3031,7 @@ public sealed partial class DecisionsSystem : IWorldSystem
                 Covered = body is { Covered: true } ? true : null,
                 Who = who,
                 Called = who is not null && DeathOf?.Invoke(who) is { } gone ? CalledOf(inhabitant, gone.Id, gone.Name, gone.Sex) : null,
+                Sex = who is not null ? SexOf(inhabitant, who) : null, // A3367
             });
         }
 
@@ -3396,6 +3405,15 @@ public sealed partial class DecisionsSystem : IWorldSystem
         inSight.Clear();
         return others;
     }
+
+    /// <summary>
+    /// A3367 (GWTL #59062, D5035, B2543): whether another is female or male, as far as the asker saw them itself (its own last-seen memory, which
+    /// outlasts a death) - living or dead. Null for one it never saw, for a death kept without it, and while the data's sex_in_request is off.
+    /// </summary>
+    private string? SexOf(Inhabitant asker, string otherId) =>
+        _settings.SexInRequest != true || !asker.LastSeen.ContainsKey(otherId) ? null
+        : _inhabitants.TryGet(otherId, out var other) ? other.Sex
+        : DeathOf?.Invoke(otherId)?.Sex;
 
     /// <summary>
     /// W1698: how the asker calls the other - its own name once the asker knows it; A3176 (B2572, R11.3): else the feature

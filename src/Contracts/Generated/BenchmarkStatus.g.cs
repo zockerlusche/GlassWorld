@@ -1086,6 +1086,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("deceased")]
         public bool Deceased { get; set; } = default!;
 
+        /// <summary>
+        /// A3367 (GWTL #59062, D5035): female or male, as this inhabitant saw it itself; absent for a relative it never saw (a father who died before its birth) and while the decider settings have sex_in_request off. Optional.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("sex")]
+        public string? Sex { get; set; } = default!;
+
     }
 
     /// <summary>

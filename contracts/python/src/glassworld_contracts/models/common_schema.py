@@ -422,6 +422,11 @@ class FamilyTie(BaseModel):
         ...,
         description='A3251: as this inhabitant knows it - true only once it saw the death, the body or the grave (or tended them); never how.',
     )
+    sex: str | None = Field(
+        None,
+        description='A3367 (GWTL #59062, D5035): female or male, as this inhabitant saw it itself; absent for a relative it never saw (a father who died before its birth) and while the decider settings have sex_in_request off. Optional.',
+        pattern='^(female|male)$',
+    )
 
 
 class SettlementContext(BaseModel):
