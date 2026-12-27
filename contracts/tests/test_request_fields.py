@@ -18,14 +18,14 @@ NOT_FILLED = {
     "InhabitantState.reputation": "comes with gossip (B9)",
     "InhabitantState.culture": "comes with the culture entries (A3103)",
     "SettlementContext.sayings": "comes with the culture entries (A3103)",
-    "InhabitantState.vitals": "the core has it, the request does not carry it",
+    "InhabitantState.recent_days": "not sent any more, older recordings and saves have it (A3317)",
+    "DayRecord.fields": "only in recent_days, see there (A3317)",
 }
 
 NOT_READ = {
     "DecisionRequest.deadline_ms": "for the service around the prompt, not for the prompt",
     "InhabitantState.callings": "read by the look back, not by the decider",
-    "InhabitantState.recent_days": "read by the look back, not by the decider",
-    "InhabitantState.vitals": "nobody asked for it yet",
+    "InhabitantState.recent_days": "not sent any more, older recordings and saves have it (A3317)",
     "FeltCondition.since_tick": "how long it lasts is not told",
     "MemoryEvent.times": "how often is not told",
     "PerceivedAnimal.species": "left out on purpose: the inhabitants have no word for it (D763)",

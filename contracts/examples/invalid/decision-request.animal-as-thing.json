@@ -52,13 +52,7 @@
     },
     "knowledge": [],
     "relationships": [],
-    "habits": [],
-    "vitals": [
-      {
-        "id": "air",
-        "value": 1.0
-      }
-    ]
+    "habits": []
   },
   "environment": {
     "time_of_day": "night",
