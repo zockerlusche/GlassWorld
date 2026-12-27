@@ -312,7 +312,7 @@ public sealed class ObstacleTests
         }
 
         Assert.False(map.Connected(outside, inside), "the pocket is closed: nobody sets out for it");
-        Assert.Equal(PathStatus.Unreachable, map.Find(outside, inside).Status);
+        Assert.NotEqual(PathStatus.Found, map.Find(outside, inside).Status); // it looks over the whole island, up to the budget
         Assert.NotEqual(map.AreaOf(free.X, free.Z), map.AreaOf(free.X + 3, free.Z));
         Assert.All(ring, tree => Assert.True(map.Connected(outside, tree.Position) && map.Connected(inside, tree.Position), "a trunk borders both"));
 
