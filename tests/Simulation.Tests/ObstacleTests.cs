@@ -1,7 +1,10 @@
+using GlassWorld.Contracts;
+using GlassWorld.Contracts.Validation;
 using GlassWorld.Simulation.Decisions;
 using GlassWorld.Simulation.Inhabitants;
 using GlassWorld.Simulation.Map;
 using GlassWorld.Simulation.Objects;
+using GlassWorld.Simulation.State;
 
 namespace GlassWorld.Simulation.Tests;
 
@@ -308,17 +311,124 @@ public sealed class ObstacleTests
             ring.Add(host.Objects.Spawn("young_tree", map.CentreOf(free.X + dx, free.Z + dz)));
         }
 
-        Assert.False(map.Connected(inside, outside), "the pocket is closed");
+        Assert.False(map.Connected(outside, inside), "the pocket is closed: nobody sets out for it");
+        Assert.NotEqual(PathStatus.Found, map.Find(outside, inside).Status); // it looks over the whole island, up to the budget
         Assert.NotEqual(map.AreaOf(free.X, free.Z), map.AreaOf(free.X + 3, free.Z));
         Assert.All(ring, tree => Assert.True(map.Connected(outside, tree.Position) && map.Connected(inside, tree.Position), "a trunk borders both"));
 
         host.Objects.Remove(ring[0].Id);
-        Assert.True(map.Connected(inside, outside), "open again");
+        Assert.True(map.Connected(inside, outside) && map.Connected(outside, inside), "open again");
     }
 
-    private static SimulationHost Island(IDecisionPort? port = null)
+    [Theory]
+    [InlineData(197UL)] // three rock niches close together: one stood there for eight days, hunger and thirst at 0 (L13221)
+    [InlineData(23UL)]
+    public void FromEveryCellOfTheGroundOneGetsBackToTheOpenAndIntoNoPocket(ulong seed)
     {
-        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, 23, port ?? new MockDecisionPort(), "de", "start_island");
+        // A3362 (GWTL #58886): a cell covered by a niche took its area from a pocket of one cell beside it, so the whole island
+        // counted as out of reach and no way was searched, though one was there.
+        var host = Island(new SilentPort(), seed);
+        var map = host.Map!;
+        var obstacles = map.Obstacles()!;
+        var ground = PathFinder.WalkableAreas(map.Map);
+        var cells = Enumerable.Range(0, ground.Length).Where(i => ground[i] != 0).Select(i => (X: i % map.Map.WidthCells, Z: i / map.Map.WidthCells, Ground: ground[i], Closed: obstacles[i])).ToList();
+        var openArea = cells.Where(c => !c.Closed).GroupBy(c => map.AreaOf(c.X, c.Z)).OrderByDescending(g => g.Count()).First();
+        var home = openArea.First();
+        var open = map.CentreOf(home.X, home.Z);
+        var pockets = cells.Where(c => c.Ground == home.Ground && map.AreaOf(c.X, c.Z) != openArea.Key).ToList();
+
+        if (seed == 197)
+        {
+            Assert.Contains(pockets, c => c.Closed); // else this world no longer holds the case it is here for
+        }
+
+        foreach (var c in pockets)
+        {
+            var at = map.CentreOf(c.X, c.Z);
+            Assert.True(map.Connected(at, open), $"from {at.X},{at.Z}");
+            var way = map.Find(at, open);
+            Assert.True(way.Status == PathStatus.Found, $"no way from {at.X},{at.Z}");
+            // Over obstacles only, never over what the terrain closes (GWTL #58901).
+            Assert.All(way.Waypoints, p => Assert.Equal(home.Ground, ground[CellIndex(map, p)]));
+            Assert.True(c.Closed || !map.Connected(open, at), $"into the pocket at {at.X},{at.Z}");
+        }
+
+        // Cut off by the terrain itself (deep water, a cliff, too steep) it stays cut off.
+        Assert.All(cells.Where(c => c.Ground != home.Ground && !c.Closed), c =>
+        {
+            Assert.False(map.Connected(map.CentreOf(c.X, c.Z), open));
+            Assert.Equal(PathStatus.Unreachable, map.Find(map.CentreOf(c.X, c.Z), open).Status);
+        });
+    }
+
+    [Fact]
+    public void TheWayOutOfAPocketIsForInhabitantsAnimalsDoNotAskForIt()
+    {
+        // GWTL #58901: an animal must not leave an enclosure (TH138) by the way out of A3362. Animals step by the terrain alone
+        // and never see the route finder; whoever gives it to them has to decide about enclosures first.
+        const System.Reflection.BindingFlags All = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+        foreach (var type in new[] { typeof(GlassWorld.Simulation.Nature.CreatureSystem), typeof(GlassWorld.Simulation.Nature.AnimalStockSystem) })
+        {
+            Assert.DoesNotContain(type.GetFields(All), f => typeof(IRouteFinder).IsAssignableFrom(f.FieldType));
+            Assert.DoesNotContain(type.GetConstructors(All).SelectMany(c => c.GetParameters()), p => typeof(IRouteFinder).IsAssignableFrom(p.ParameterType));
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OneClosedInByTreesWalksOutAlsoAfterLoading(bool load)
+    {
+        var host = Island(new SilentPort());
+        var map = host.Map!;
+        var obstacles = map.Obstacles()!;
+        var free = Enumerable.Range(0, map.Map.WidthCells * map.Map.DepthCells)
+            .Select(i => (X: i % map.Map.WidthCells, Z: i / map.Map.WidthCells))
+            .First(c => Enumerable.Range(-3, 7).All(dz => Enumerable.Range(-3, 7).All(dx =>
+                map.Map.Contains(c.X + dx, c.Z + dz) && map.Map.Cell(c.X + dx, c.Z + dz) is { Water: WaterKind.None } cell
+                && cell.WalkCost != MapCell.Blocked && !obstacles[CellIndex(map, c.X + dx, c.Z + dz)])));
+        var inside = map.CentreOf(free.X, free.Z);
+        for (var dz = -1; dz <= 1; dz++)
+        {
+            for (var dx = -1; dx <= 1; dx++)
+            {
+                if (dx != 0 || dz != 0)
+                {
+                    host.Objects.Spawn("birch_tree", map.CentreOf(free.X + dx, free.Z + dz));
+                }
+            }
+        }
+
+        var who = host.Inhabitants.All.First();
+        who.Position = inside;
+        foreach (var need in who.Needs.Keys.ToList())
+        {
+            who.Needs[need] = 1.0;
+        }
+
+        who.Activity = null;
+        who.Needs["thirst"] = 0.1;
+        host.World.Run(1);
+        if (load)
+        {
+            var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
+            host = StateCodec.Restore(new SimulationHostFactory(host.Content, settings, new SilentPort(), "de"), StateCodec.Capture(host));
+            who = host.Inhabitants.All.First(i => i.Id == who.Id);
+        }
+
+        var furthest = 0.0;
+        for (var i = 0; i < 1440 && furthest < 3; i++)
+        {
+            host.World.Run(1);
+            furthest = Math.Max(furthest, Distance(who.Position, inside));
+        }
+
+        Assert.True(furthest >= 3, $"still {furthest:0.0} m from the place it was closed in after a day");
+    }
+
+    private static SimulationHost Island(IDecisionPort? port = null, ulong seed = 23)
+    {
+        var host = SimulationHost.CreateGeneratedWorld(ContentDirectory, seed, port ?? new MockDecisionPort(), "de", "start_island");
         host.World.Run(1);
         return host;
     }
