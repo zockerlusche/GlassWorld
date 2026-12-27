@@ -52,6 +52,11 @@ public sealed partial class WritingSystem
         return true;
     }
 
+    /// <summary>A3365: whether the asker could do <paramref name="action"/> on this thing only with the tool in its hand (write on what no empty hand leaves a mark on).</summary>
+    public bool NeedsTool(Inhabitant asker, string action, WorldObject target) =>
+        action == WriteAction && Skills is { } skills && MediumFor(asker, target) is not null
+        && !_rules.Media.Any(medium => CanWriteOn(asker, target, medium.Id, skills, NothingHeld.Instance) is null);
+
     /// <summary>The first carrier of the data (in its order) the writer can write on this thing with, or null.</summary>
     public string? MediumFor(Inhabitant writer, WorldObject target)
     {

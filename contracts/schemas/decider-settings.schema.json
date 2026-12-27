@@ -17,6 +17,7 @@
     "own_work_in_request": { "description": "A3322 (D4921, GWTL #57860): whether a request tells an inhabitant of a thing in sight that it built it itself, what for and whether it has used it since (perception.objects.own_work), and whether the core keeps who worked on a building. false = nothing is kept and requests stay as without. Default false.", "type": "boolean" },
     "remembered_places": { "$ref": "#/$defs/RememberedPlaces" },
     "need_options": { "$ref": "#/$defs/NeedOptions" },
+    "hand_options": { "$ref": "#/$defs/HandOptions" },
     "asleep_in_request": { "description": "A3327 (GWTL #57894): whether a request says of those in sight who sleeps (perception.inhabitants.asleep) - one sees that, and nobody can talk to a sleeper. Default false: requests stay as they were.", "type": "boolean" },
     "remains_in_request": { "description": "A3319 (GWTL #58392): whether a request says of a body in sight that it lies still and whether it is covered (perception.objects.lying_still, covered). Default false: requests stay as they were.", "type": "boolean" },
     "sex_in_request": { "description": "A3367 (GWTL #59062, D5035): whether a request says of the others whether they are female or male - those in sight, those it remembers, its family, the known dead and a body it recognises - only as far as the asker saw them itself (B2543). In v38 the AI guessed it for the dead, wrong in 8 of 12 thoughts. Default false: requests stay as they were.", "type": "boolean" },
@@ -110,6 +111,16 @@
         "enabled": { "type": "boolean" },
         "needs": { "description": "The needs it is offered for, at most one thing each.", "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/VocabId" } },
         "need_below": { "description": "Offered only for a need below this value (0 = urgent, 1 = satisfied). The same as remembered_places.need_below in the shipped data: a remembered place is offered where nothing in sight helps.", "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+      }
+    },
+    "HandOptions": {
+      "description": "A3365 (GWTL #59006): what the thing in the hand makes possible at a thing in sight as an option of the decider, whatever the question is about - an action that goes with the held thing and not with an empty hand (scooping water with a vessel, feeding a fire beside which nothing lies, writing with a tool), at the nearest thing it can get at. By what the inhabitant believes of the held thing or sees of it, also when it is wrong; only an offer. Absent or not enabled = object actions are offered on the subject of the question only, as before.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "max"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "max": { "description": "At most this many such options in one question, one per action.", "type": "integer", "minimum": 1, "maximum": 8 }
       }
     },
     "BodyInRequest": {
