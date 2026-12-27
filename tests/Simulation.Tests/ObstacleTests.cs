@@ -346,12 +346,32 @@ public sealed class ObstacleTests
         {
             var at = map.CentreOf(c.X, c.Z);
             Assert.True(map.Connected(at, open), $"from {at.X},{at.Z}");
-            Assert.True(map.Find(at, open).Status == PathStatus.Found, $"no way from {at.X},{at.Z}");
+            var way = map.Find(at, open);
+            Assert.True(way.Status == PathStatus.Found, $"no way from {at.X},{at.Z}");
+            // Over obstacles only, never over what the terrain closes (GWTL #58901).
+            Assert.All(way.Waypoints, p => Assert.Equal(home.Ground, ground[CellIndex(map, p)]));
             Assert.True(c.Closed || !map.Connected(open, at), $"into the pocket at {at.X},{at.Z}");
         }
 
-        // Cut off by the terrain itself (deep water, rock) it stays cut off.
-        Assert.All(cells.Where(c => c.Ground != home.Ground && !c.Closed), c => Assert.False(map.Connected(map.CentreOf(c.X, c.Z), open)));
+        // Cut off by the terrain itself (deep water, a cliff, too steep) it stays cut off.
+        Assert.All(cells.Where(c => c.Ground != home.Ground && !c.Closed), c =>
+        {
+            Assert.False(map.Connected(map.CentreOf(c.X, c.Z), open));
+            Assert.Equal(PathStatus.Unreachable, map.Find(map.CentreOf(c.X, c.Z), open).Status);
+        });
+    }
+
+    [Fact]
+    public void TheWayOutOfAPocketIsForInhabitantsAnimalsDoNotAskForIt()
+    {
+        // GWTL #58901: an animal must not leave an enclosure (TH138) by the way out of A3362. Animals step by the terrain alone
+        // and never see the route finder; whoever gives it to them has to decide about enclosures first.
+        const System.Reflection.BindingFlags All = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+        foreach (var type in new[] { typeof(GlassWorld.Simulation.Nature.CreatureSystem), typeof(GlassWorld.Simulation.Nature.AnimalStockSystem) })
+        {
+            Assert.DoesNotContain(type.GetFields(All), f => typeof(IRouteFinder).IsAssignableFrom(f.FieldType));
+            Assert.DoesNotContain(type.GetConstructors(All).SelectMany(c => c.GetParameters()), p => typeof(IRouteFinder).IsAssignableFrom(p.ParameterType));
+        }
     }
 
     [Theory]
