@@ -3407,13 +3407,15 @@ public sealed partial class DecisionsSystem : IWorldSystem
     }
 
     /// <summary>
-    /// A3367 (GWTL #59062, D5035, B2543): whether another is female or male, as far as the asker saw them itself (its own last-seen memory, which
-    /// outlasts a death) - living or dead. Null for one it never saw, for a death kept without it, and while the data's sex_in_request is off.
+    /// A3367 (GWTL #59062, D5035, B2543): whether another is female or male, as far as the asker saw them itself: in sight now, or in its own last-seen
+    /// memory, which outlasts a death. Null for one it never saw, for a death kept without it, and while the data's sex_in_request is off.
     /// </summary>
     private string? SexOf(Inhabitant asker, string otherId) =>
-        _settings.SexInRequest != true || !asker.LastSeen.ContainsKey(otherId) ? null
-        : _inhabitants.TryGet(otherId, out var other) ? other.Sex
-        : DeathOf?.Invoke(otherId)?.Sex;
+        _settings.SexInRequest != true ? null
+        : _inhabitants.TryGet(otherId, out var other)
+            ? asker.LastSeen.ContainsKey(otherId) || Distance(asker.Position, other.Position) <= _inhabitants.SightRadiusMAt(asker.Position) ? other.Sex : null
+        : asker.LastSeen.ContainsKey(otherId) ? DeathOf?.Invoke(otherId)?.Sex
+        : null;
 
     /// <summary>
     /// W1698: how the asker calls the other - its own name once the asker knows it; A3176 (B2572, R11.3): else the feature
