@@ -34,7 +34,7 @@ public sealed class HandOptionTests
     {
         var (host, asker, port) = World();
         Put(host, asker, "pit", 1); // nearer, but nothing a hand or a vessel takes up
-        Put(host, asker, "apple", 2); // goes into an empty hand as well
+        Put(host, asker, "feather", 2); // small enough for the vessel, but an empty hand takes it up as well
         Put(host, asker, Spring, 12);
         var near = Put(host, asker, Spring, 6);
         Hold(host, asker, Vessel);
@@ -68,6 +68,7 @@ public sealed class HandOptionTests
     public void WhatItBelievesOfTheThingInItsHandCountsAlsoWhenItIsWrong()
     {
         var (host, asker, port) = World();
+        Put(host, asker, "pit", 1); // has no weight, so it would count as small enough for what is believed to be a vessel
         var water = Put(host, asker, Spring, 6);
         Hold(host, asker, "feather");
         asker.Beliefs.Set("feather", "container", true, 0.6);
