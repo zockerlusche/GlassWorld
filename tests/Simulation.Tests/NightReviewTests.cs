@@ -51,6 +51,35 @@ public sealed class NightReviewTests
     }
 
     [Fact]
+    public void OnlyWithTheDataTheLookBackSaysHowFarTheWarmthCanFallAndNothingElseChanges()
+    {
+        // A3308 (GWTL #57608): the air never pushes warmth below the data's floor; with floor_told the job says it.
+        string Sent(bool? told, out GenerationJob job)
+        {
+            var (host, _, port) = World();
+            host.Content.InhabitantModel.ComfortZone!.FloorTold = told;
+            RunIntoTheNight(host);
+            job = Assert.Single(port.Submitted);
+            Assert.Empty(ContractValidator.Validate("generation-job", port.Json[job.RequestId]));
+            return port.Json[job.RequestId];
+        }
+
+        var off = Sent(false, out _);
+        var on = Sent(true, out var job);
+        var zone = Content.Value.InhabitantModel.ComfortZone!;
+        Assert.Equal([(zone.Need, zone.Floor)], job.Payload.Review!.Needs.Where(n => n.Floor is not null).Select(n => (n.Id, n.Floor)));
+        Assert.DoesNotContain("\"floor\"", off, StringComparison.Ordinal);
+        Assert.Equal(off, Sent(null, out _));
+        foreach (var need in job.Payload.Review!.Needs)
+        {
+            need.Floor = null;
+        }
+
+        Assert.NotEqual(off, on);
+        Assert.Equal(off, ContractSerializer.Serialize(job));
+    }
+
+    [Fact]
     public void TheLookBackGetsWhatTheVoiceSaidAsItWasSaidAndNothingElseCarriesWords()
     {
         // A2809 (B2932, B2585): the remembered utterance keeps the player's words for the night's look back; other events
