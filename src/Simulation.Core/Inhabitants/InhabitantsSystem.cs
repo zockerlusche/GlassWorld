@@ -2093,7 +2093,31 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
         Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, inhabitant.Activity!.Action, null) { Detail = WokenByPlayer });
         inhabitant.Activity = null;
+        NoteWoken(world, inhabitant);
     }
+
+    // A3366 (GWTL #59046): of 317 woken by crying 140 carried out an answer from before the waking, and 3 % of those looked after
+    // a small one - of those who weighed 79 % (L13265).
+    private void NoteWoken(World world, Inhabitant inhabitant)
+    {
+        if (_model.Togetherness?.WokenWeighsFirst == true)
+        {
+            inhabitant.Woken = new WokenUp(world.Tick, Weighed: false);
+        }
+    }
+
+    /// <summary>
+    /// A3366: whether an answer to a question asked at <paramref name="askedTick"/> waits, because something woke the inhabitant
+    /// since and it weighs, or does, what it chose then.
+    /// </summary>
+    public static bool WaitsForWeighing(Inhabitant inhabitant, long askedTick)
+    {
+        ArgumentNullException.ThrowIfNull(inhabitant);
+        return inhabitant.Woken is { } woken && askedTick <= woken.Tick && (!woken.Weighed || inhabitant.Activity is not null);
+    }
+
+    /// <summary>A3366: whether the player waits for a word of this inhabitant (conversation); null without conversations.</summary>
+    public Func<string, bool>? PlayerWaitsFor { get; set; }
 
     /// <summary>Detail of the action_cancelled event when the player's word wakes a sleeper (A1710).</summary>
     public const string WokenByPlayer = "woken_by_player";
@@ -2359,7 +2383,14 @@ public sealed partial class InhabitantsSystem : IWorldSystem
 
     private void Act(World world, Inhabitant inhabitant)
     {
-        if (inhabitant.Activity is null && inhabitant.Planned is { } planned)
+        // A3366: just woken it weighs once; what it had been answered before waits until that is done.
+        var weighsFirst = inhabitant.Activity is null && inhabitant.Woken is { Weighed: false };
+        if (inhabitant.Activity is null && !weighsFirst)
+        {
+            inhabitant.Woken = null;
+        }
+
+        if (inhabitant.Activity is null && !weighsFirst && inhabitant.Planned is { } planned)
         {
             inhabitant.Planned = null;
             // A queued answer (an action the decider may be offered; a building step never is, the content
@@ -2406,6 +2437,10 @@ public sealed partial class InhabitantsSystem : IWorldSystem
             world.Probe?.Enter(PartChoose);
             inhabitant.Activity = Choose(world, inhabitant);
             world.Probe?.Leave(PartChoose);
+            if (weighsFirst)
+            {
+                inhabitant.Woken = inhabitant.Woken! with { Weighed = true };
+            }
         }
 
         var activity = inhabitant.Activity;
@@ -2675,6 +2710,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
                 // B2681 (W1938): a pressing need the sleep does not serve wakes the sleeper; what it slept stays.
                 Report(new WorldEvent(ActionCancelled, world.Tick, inhabitant.Id, activity.Action, null) { Detail = WokenByNeed + "/" + woken });
                 inhabitant.Activity = null;
+                NoteWoken(world, inhabitant);
                 return;
             }
 
@@ -3424,7 +3460,9 @@ public sealed partial class InhabitantsSystem : IWorldSystem
     {
         // B2680: at bedtime an awake inhabitant lies down, unless a pressing need keeps it awake (B2681)
         // or crying woke it in this very tick (A3324): then it weighs this once, sleeping on among the rest.
-        if (!_wokenNow.Contains(inhabitant.Id) && AtBedtime(world) && _model.Togetherness?.SleepAction is { } bed && PressingBelowNeglect(inhabitant, bed) is null)
+        // Nor does whoever the player waits for a word from (A3366): asleep its answer would be left out.
+        var talking = _model.Togetherness?.WokenWeighsFirst == true && PlayerWaitsFor?.Invoke(inhabitant.Id) == true;
+        if (!talking && !_wokenNow.Contains(inhabitant.Id) && AtBedtime(world) && _model.Togetherness?.SleepAction is { } bed && PressingBelowNeglect(inhabitant, bed) is null)
         {
             return new Activity(bed, null, inhabitant.Position, null);
         }
@@ -3523,7 +3561,7 @@ public sealed partial class InhabitantsSystem : IWorldSystem
         var waitFor = Knowledge is { WaitWhileQuestionOpen.Count: > 0 } knowledge && QuestionOpen is not null ? knowledge.WaitWhileQuestionOpen : null;
         // B2681: a pressing need keeps it from lying down to sleep (it would be woken at once).
         var sleepAction = _model.Togetherness?.SleepAction;
-        var keptAwake = sleepAction is not null && PressingBelowNeglect(inhabitant, sleepAction) is not null;
+        var keptAwake = sleepAction is not null && (talking || PressingBelowNeglect(inhabitant, sleepAction) is not null);
         bool Allowed(in Candidate o) =>
             PhaseAllows?.Invoke(inhabitant, o.Action) != false
             && Offerable(world, inhabitant, o.Action, o.TargetId)
