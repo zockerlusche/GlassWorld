@@ -387,6 +387,11 @@ public sealed class GiveTests(ITestOutputHelper output)
         Assert.Equal(contentsStay ? true : null, request.Perception.Objects.Single(o => o.Id == water).Seeps);
         Assert.Contains(request.Perception.Objects, o => o.Id == shell.Id);
         Assert.All(request.Perception.Objects.Where(o => o.Id != water), o => Assert.Null(o.Seeps));
+
+        // GW2 #59009: the other half, of the jug itself - it keeps what is in it when it is put down.
+        Assert.Equal(contentsStay ? true : null, request.Perception.Objects.Single(o => o.Id == shell.Id).KeepsContents);
+        Assert.All(request.Perception.Objects.Where(o => o.Id != shell.Id), o => Assert.Null(o.KeepsContents));
+        Assert.Equal(contentsStay, ContractSerializer.Serialize(request).Contains("\"keeps_contents\":", StringComparison.Ordinal)); // off: not a letter more
         Assert.Contains(request.Options, o => o.Action == Drop && o.Target == water);
 
         port.Answer(request, request.Options.Single(o => o.Action == Drop && o.Target == water));
@@ -397,6 +402,18 @@ public sealed class GiveTests(ITestOutputHelper output)
 
         Assert.Equal([apple.Id], a.Carried);
         Assert.Equal(!contentsStay, host.Objects.TryGet(water, out _)); // what was told is what happens
+    }
+
+    [Fact]
+    public void OfAnEmptyJugNothingIsToldAboutWhatItKeeps()
+    {
+        var port = new HoldingPort();
+        var (host, a, _) = Pair(port);
+        host.Inhabitants.Containers = ContainerTests.Rules(host, 3000, contentsStay: true);
+        var shell = Take(host, a, "shell");
+        a.OwnPlace = a.Position;
+        a.Activity = null;
+        Assert.Null(Asked(host, port, a).Perception.Objects.Single(o => o.Id == shell.Id).KeepsContents);
     }
 
     [Fact]
