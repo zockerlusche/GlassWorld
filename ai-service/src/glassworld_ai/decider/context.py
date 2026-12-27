@@ -218,7 +218,7 @@ def _build_values(
     held_words = _table_of(settings, "held_words")  # A3277: {hand = ..., container = ...}
     # A3276: more targets than max_objects all stay (they come first); the rest up to max_objects.
     for obj in objects[: max(max_objects, sum(_id(o.id) in targets for o in objects))]:
-        line = _object_line(
+        line = _body_line(request, obj, settings) or _object_line(
             _id(obj.id),
             _id(obj.type),
             obj.distance_m,
@@ -227,6 +227,8 @@ def _build_values(
             # A3277 (GWTL #56582): what it has with it, in the prompt's words (held_words); without
             # them the line stays as before (older prompts unchanged)
             held_words.get(_id(held)) if (held := getattr(obj, "held", None)) else None,
+            _inside(request, obj, settings, called),
+            _own_work(request, obj, settings),
         )
         if _id(obj.id) not in targets and used + len(line) > char_budget:
             break
@@ -601,6 +603,7 @@ def _v2_values(
     relations = {_id(r.other): r for r in inhabitant.relationships}
     people_lines: list[str] = []
     sign_words = _table_of(settings, "sign_words")
+    asleep_word = _table_of(settings, "asleep").get("seen")  # v39 (A3327)
     for other in sorted(request.perception.inhabitants, key=lambda p: (p.distance_m, _id(p.id))):
         other_id = _id(other.id)
         relation = relations.get(other_id)
@@ -625,6 +628,8 @@ def _v2_values(
             label += " (a child)"
         if getattr(other, "lying_still", None):
             looks += "; lies still and does not answer"
+        if asleep_word and getattr(other, "asleep", None):
+            looks += f"; {asleep_word}"
         where = f"{other.distance_m:.1f} m away"
         people_lines.append(
             f"- {label} [{other_id}], {where}: {feeling}{looks}"
@@ -782,7 +787,11 @@ def _object_line(
     known: Sequence[Any],
     name: str | None = None,
     held: str | None = None,
+    inside: str = "",
+    own_work: str = "",
 ) -> str:
+    """`inside` (v39, A3315) follows the distance, `own_work` (v39, A3322) comes after it; who
+    built a thing is not told that it knows nothing about it."""
     if known:
         beliefs = "; ".join(
             f"{'is' if k.value else 'is not'} {_humanize(_id(k.property))} "
@@ -793,8 +802,101 @@ def _object_line(
     else:
         knowledge = "you know nothing about it yet"
     said = f' (you call it "{name}")' if name else ""
-    where = held or f"{distance:.1f} m away"
+    where = held or f"{distance:.1f} m away{inside}"
+    if own_work:
+        where += f"; {own_work}"
+        if not known:
+            return f"- {_humanize(kind)} [{object_id}]{said}, {where}"
     return f"- {_humanize(kind)} [{object_id}]{said}, {where}: {knowledge}"
+
+
+def _inside(
+    request: DecisionRequest,
+    thing: Any,
+    settings: dict[str, Any],
+    called: Callable[[str], str | None] | None,
+) -> str:
+    """v39 (A3315, D4922): the container standing there that the thing lies in, in the prompt's
+    words ([settings.inside]); empty without words, in no container or out of the request."""
+    line = _table_of(settings, "inside").get("line")
+    container = getattr(thing, "inside", None)
+    if line is None or container is None:
+        return ""
+    if all(_id(o.id) != _id(container) for o in request.perception.objects):
+        return ""
+    return Template(line).safe_substitute(container=_object_name(request, _id(container), called))
+
+
+def _own_work(request: DecisionRequest, thing: Any, settings: dict[str, Any]) -> str:
+    """v39 (A3322, D4921): what this inhabitant knows of a thing because it built it or helped -
+    what for and whether it has tried it, only as far as the core says it. Words from the data
+    ([settings.own_work], [settings.own_work_needs]); no advice to use it."""
+    work: Any = getattr(thing, "own_work", None)
+    words = _table_of(settings, "own_work")
+    if work is None or not words:
+        return ""
+    if work.helped:
+        told = words["helped"]
+    else:
+        told = words["built"]
+        need = _table_of(settings, "own_work_needs").get(_id(work.for_need or ""))
+        if need:
+            told += Template(words["need"]).safe_substitute(need=need)
+        elif work.for_idea:
+            idea = inhabitant_text(work.for_idea, given_names(request.model_dump(mode="json")))
+            told += Template(words["idea"]).safe_substitute(
+                idea=" ".join(idea.replace('"', "").split())
+            )
+    return f"{told}; {words['not_tried']}" if work.tried is False else told
+
+
+def _body_name(request: DecisionRequest, thing: Any, settings: dict[str, Any]) -> str:
+    """v39 (A3319, D4952): who lies here, as this inhabitant calls them - by the rule for one in
+    sight - else "someone"; never the kind's own name, which would tell of a death."""
+    who = getattr(thing, "who", None)
+    kin = _kin(request, settings) if settings.get("people_kin") else {}
+    tie = kin.get(_id(who)) if who is not None else None
+    return _called_label(getattr(thing, "called", None), tie, "someone", None)
+
+
+def _body_line(request: DecisionRequest, thing: Any, settings: dict[str, Any]) -> str:
+    """v39 (A3319): the line of one who lies still, as one sees it ([settings.lying_still]);
+    empty for every other thing and without words."""
+    words = _table_of(settings, "lying_still")
+    if not words or not getattr(thing, "lying_still", None):
+        return ""
+    covered = f"; {words['covered']}" if thing.covered else ""
+    name = _body_name(request, thing, settings)
+    return f"- {name} [{_id(thing.id)}], {thing.distance_m:.1f} m away: {words['seen']}{covered}"
+
+
+def _body_option(request: DecisionRequest, target: str, settings: dict[str, Any]) -> str | None:
+    """v39 (A3319): an option aimed at one who lies still says so in the same words."""
+    words = _table_of(settings, "lying_still")
+    found = next((o for o in request.perception.objects if _id(o.id) == target), None)
+    if not words or found is None or not getattr(found, "lying_still", None):
+        return None
+    covered = f"; {words['covered']}" if found.covered else ""
+    return f"{_body_name(request, found, settings)} [{target}], who {words['seen']}{covered}"
+
+
+def _drop_words(request: DecisionRequest, option: Any, settings: dict[str, Any]) -> str | None:
+    """v39 (A3315, D4922): what putting this down means when a container is in the hand - with what
+    is in it, pouring out what seeps away, or taking one thing out ([settings.drop_words]). None =
+    the action's usual words."""
+    words = _table_of(settings, "drop_words")
+    if not words or _id(option.action) != "drop" or option.target is None:
+        return None
+    things = {_id(o.id): o for o in request.perception.objects}
+    target = things.get(_id(option.target))
+    held = _id(getattr(target, "held", None) or "")
+    if held == "container":
+        return words["pour_out" if getattr(target, "seeps", None) else "take_out"]
+    if held == "hand" and any(
+        _id(getattr(o, "held", None) or "") == "container" for o in things.values()
+    ):
+        return words["with_contents"]
+    return None
 
 
 def _option_line(
@@ -808,7 +910,9 @@ def _option_line(
     option_id = _id(option.option_id)
     if back := _remembered_place(option, called, settings or {}, locale):
         return f"- {option_id}: {back}"
-    own = _table_of(settings or {}, "action_descriptions").get(_id(option.action))
+    own = _drop_words(request, option, settings or {}) or _table_of(
+        settings or {}, "action_descriptions"
+    ).get(_id(option.action))
     # v23 (A3121): the prompt's own words for an action where it has them, else the vocabulary's
     action = (
         f"{_humanize(_id(option.action))} ({own})"
@@ -817,8 +921,10 @@ def _option_line(
     )
     if option.target is None:
         return f"- {option_id}: {action}"
-    what = _animal_name(request, _id(option.target), settings or {}) or _object_name(
-        request, _id(option.target), called
+    what = (
+        _animal_name(request, _id(option.target), settings or {})
+        or _body_option(request, _id(option.target), settings or {})
+        or _object_name(request, _id(option.target), called)
     )
     raw_partners: list[object] = list(getattr(option, "partners", None) or [])
     partners = [_object_name(request, _id(p), called) for p in raw_partners]
