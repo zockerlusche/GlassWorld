@@ -24,8 +24,9 @@ public partial class GameScreen
             return null;
         }
 
-        // Only what the island draws: not a type without a shape (sea water), not a thing in a hand (review GW3 #527).
-        var carried = snapshot.Inhabitants.Select(i => i.Held).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        // Only what the island draws: not a type without a shape (sea water), not a thing in a hand (review GW3 #527) or in a container (A3352).
+        var carried = InContainers.Ids(snapshot.Inhabitants, snapshot.Objects);
+        carried.UnionWith(snapshot.Inhabitants.Select(i => i.Held).OfType<string>());
         var least = _style.Tokens.Window.ThingPickM;
         return ThingInfo.Nearest(snapshot.Objects, point.X, point.Z, thing => _presenter.PickRadius(thing, least, carried));
     }
@@ -195,9 +196,11 @@ public partial class GameScreen
             return null;
         }
 
-        // Only what a click could open (drawn, not in a hand), as in the game (review GW3 #527).
+        // Only what a click could open (drawn, not in a hand or a container), as in the game (review GW3 #527).
         var types = host.Inhabitants.All.SelectMany(i => i.Beliefs.All.Select(b => b.TypeId)).ToHashSet(StringComparer.Ordinal);
-        var carried = host.Inhabitants.All.Select(i => i.Held).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var snapshot = host.Snapshot();
+        var carried = InContainers.Ids(snapshot.Inhabitants, snapshot.Objects);
+        carried.UnionWith(snapshot.Inhabitants.Select(i => i.Held).OfType<string>());
         var pickable = host.Objects.All.Where(o => _presenter.PickRadius(o, 1, carried) is not null).ToList();
         var thing = pickable.FirstOrDefault(o => types.Contains(o.TypeId)) ?? pickable.FirstOrDefault();
         return thing is not null && OpenThing(thing.Id) is not null ? thing.Id : null;

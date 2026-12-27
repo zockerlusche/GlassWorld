@@ -9,6 +9,7 @@ Each release gets its own section (version and date); until then changes collect
 
 ### Changed
 
+- What is in a container is not drawn as a thing of its own beside it any more, and a click does not mean it (A3352): the water in a held jug, and with A3315 in a standing one. An invented thing that is carried is drawn from its plan before the chest, where carried things are drawn, not at the feet with a grey stand-in before the chest; a container is upright there.
 - A request to the decider can say of the body of one who died that it lies still, whether it is covered and - only to somebody who knew the one who lies there - who it is, switched off (A3319, D4952, GWTL #58392/#58461): `perception.objects.lying_still`, `covered`, `who` and `called`, `content/decider/settings.json` remains_in_request. No prompt reads it yet.
 - A container that is put down can keep what is in it, off in the data (`contents_stay` in `content/world/containers.json`, A3315, D4922, GWTL #57877): before, everything in it was put down beside it, water too, so a jug held water only as long as somebody held the jug. With the switch anyone who sees it can drink from it or lift it with what is in it, as far as their strength goes. Putting down the water instead of the jug pours it out: water without a container seeps away. The request to the decider says in which container a thing lies. Save format 19.
 - An invented thing is a vessel from 0.1 l on, about a cupped hand, before 0.2 l (A3232, `min_hold_l`): a small vessel gives a small sip now, so it need not hold a whole portion.

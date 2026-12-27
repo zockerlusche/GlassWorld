@@ -48,6 +48,16 @@ public partial class InventionsView : Node3D
         return (node, InventionLooks.ShownScale(LargestExtent(node), _minShownM));
     }
 
+    /// <summary>A3352: as <see cref="Drawing"/>, but with the middle of the thing at the origin - for one held in the hands.</summary>
+    public (Node3D Node, double Scale) CentredDrawing(string planJson, int step)
+    {
+        var (node, scale) = Drawing(planJson, step);
+        var holder = new Node3D();
+        holder.AddChild(node);
+        node.Position = Box((BuildPlanNode)node) is { } box ? -box.GetCenter() : Vector3.Zero;
+        return (holder, scale);
+    }
+
     /// <summary>Redraws when what is shown changed since the last call; returns whether it did.</summary>
     public bool Refresh(IReadOnlyList<InventionShown> shown)
     {
@@ -112,7 +122,11 @@ public partial class InventionsView : Node3D
         _drawn.TryGetValue(objectId, out var drawn) ? LargestExtent(drawn.Node) * drawn.Node.Scale.X : 0;
 
     /// <summary>The largest extent of all parts of a drawing in its own space (not its scale), in metres.</summary>
-    private static double LargestExtent(BuildPlanNode node)
+    private static double LargestExtent(BuildPlanNode node) =>
+        Box(node) is { } all ? Math.Max(all.Size.X, Math.Max(all.Size.Y, all.Size.Z)) : 0;
+
+    /// <summary>The box around all parts of a drawing in its own space (not its scale), or null without parts.</summary>
+    private static Aabb? Box(BuildPlanNode node)
     {
         Aabb? box = null;
         foreach (var mesh in node.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>())
@@ -127,6 +141,6 @@ public partial class InventionsView : Node3D
             box = box is { } known ? known.Merge(part) : part;
         }
 
-        return box is { } all ? Math.Max(all.Size.X, Math.Max(all.Size.Y, all.Size.Z)) : 0;
+        return box;
     }
 }
