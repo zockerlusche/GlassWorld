@@ -88,6 +88,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("tried")]
         public bool? Tried { get; set; } = default!;
 
+        /// <summary>
+        /// A3322 (GW2 #58463): true = the building was somebody else's and this inhabitant helped with it by working material in. Absent = it was its own building (also from an older core, which does not say it).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("helped")]
+        public bool? Helped { get; set; } = default!;
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "11.6.1.0 (Newtonsoft.Json v13.0.0.0)")]
@@ -129,11 +136,53 @@ namespace GlassWorld.Contracts
         public PerceivedObjectHeld? Held { get; set; } = default!;
 
         /// <summary>
+        /// A3315 (D4922): the id of the container standing there that the thing lies in, for everyone who sees it. Absent = in none (also from an older core); what is in the container this inhabitant holds is told by 'held'.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("inside")]
+        public string? Inside { get; set; } = default!;
+
+        /// <summary>
+        /// A3315 (GW2 #58456): true = this thing, in the container this inhabitant holds, seeps away and is gone when it is put down instead of the container (water). Absent = it lies there afterwards like any thing, or nothing is known (also from an older core). What anyone sees of water, no advice.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("seeps")]
+        public bool? Seeps { get; set; } = default!;
+
+        /// <summary>
         /// A3322 (D4921): only for a thing THIS inhabitant built itself or helped to build; absent for every other thing (also from an older core). What it knows of its own doing, never a measure of the core and no advice.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("own_work")]
         public OwnWork? OwnWork { get; set; } = default!;
+
+        /// <summary>
+        /// A3319 (GWTL #58392): someone who died lies here - as one sees it: lies still and does not answer. Only sent when true and while the decider settings have remains_in_request on, never for a grave. Optional.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("lying_still")]
+        public bool? LyingStill { get; set; } = default!;
+
+        /// <summary>
+        /// A3319 (GWTL #57634): the one who lies here has been covered by somebody; everybody who sees it sees that. No bar and no advice. Only sent when true, together with lying_still. Optional.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("covered")]
+        public bool? Covered { get; set; } = default!;
+
+        /// <summary>
+        /// A3319 (GWTL #58461): the inhabitant that lies here, only for an asker that knew it (a relationship); absent for everybody else. It says nothing of a death. Only sent together with lying_still. Optional.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("who")]
+        public string? Who { get; set; } = default!;
+
+        /// <summary>
+        /// A3319 (GWTL #58461): how THIS inhabitant called the one who lies here - as for one in sight (A3223): a proper name it knew, else a feature label, else absent. Never a name it did not know (B2462). Only sent together with who. Optional.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("called")]
+        public CalledAs? Called { get; set; } = default!;
 
     }
 
@@ -349,7 +398,7 @@ namespace GlassWorld.Contracts
         public string? LifeStage { get; set; } = default!;
 
         /// <summary>
-        /// B9 R16: lies still and does not answer; the core alone knows why. Optional.
+        /// B9 R16: lies still and does not answer. The core never fills it: one who died is a thing (perception.objects.lying_still), one who sleeps has asleep. Optional.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("lying_still")]

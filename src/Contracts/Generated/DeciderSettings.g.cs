@@ -355,6 +355,13 @@ namespace GlassWorld.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("asleep_in_request")]
         public bool? AsleepInRequest { get; set; } = default!;
 
+        /// <summary>
+        /// A3319 (GWTL #58392): whether a request says of a body in sight that it lies still and whether it is covered (perception.objects.lying_still, covered). Default false: requests stay as they were.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [System.Text.Json.Serialization.JsonPropertyName("remains_in_request")]
+        public bool? RemainsInRequest { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         [System.Text.Json.Serialization.JsonPropertyName("body_in_request")]
         public BodyInRequest? BodyInRequest { get; set; } = default!;

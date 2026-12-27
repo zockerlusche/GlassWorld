@@ -185,6 +185,58 @@ public sealed class RemainsTests : IDisposable
         Assert.DoesNotContain(asked.Options, o => o.Action == "bury"); // it rests after the failure
     }
 
+    [Theory]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, true)]
+    [InlineData(true, true, false)]
+    public void WhoSeesABodySeesThatItLiesStillAndIsCoveredAndWhoKnewTheOneThereRecognisesIt(bool on, bool covered, bool knew)
+    {
+        // A3319 (GWTL #57634/#58392): in 110 of 116 logged questions at a covered body nothing said that it was covered. Off in the data.
+        var port = new HoldingPort();
+        var (host, dead, b, body) = Died(port, ContentWithoutLeisure.Value);
+        Assert.NotEqual(true, host.DeciderSettings.RemainsInRequest);
+        host.DeciderSettings.RemainsInRequest = on;
+        if (covered)
+        {
+            Do(host, b, "cover", body);
+        }
+
+        b.Beliefs.Set(Body, "edible", false, 1.0);
+        for (var t = 0; t < 2000 && host.Decisions.Open.Any(q => q.InhabitantId == b.Id); t++)
+        {
+            host.World.Step();
+        }
+
+        b.Planned = null;
+        port.Held.Clear();
+        var other = host.Objects.Spawn("flint", new Position(body.Position.X + 2, body.Position.Z));
+        b.Nicknames[dead] = new HeldNickname("top_blue", false, 0);
+        if (knew)
+        {
+            b.Relationships.Set(dead, new Relation(0.6, 0.6, 0.5));
+        }
+        else
+        {
+            b.Relationships.Remove(dead);
+        }
+
+        Do(host, b, "bury", body); // no pit: it asks, whatever the occasion, with what it sees
+        var asked = port.Held.Last(r => r.Inhabitant.Id == b.Id);
+        var isCovered = Assert.Single(host.LifeEnd!.Remains).Covered;
+        Assert.True(!covered || isCovered, "it stays covered");
+        var seen = Assert.Single(asked.Perception.Objects, o => o.Id == body.Id);
+        Assert.Equal<(bool?, bool?)>((on ? true : null, on && isCovered ? true : null), (seen.LyingStill, seen.Covered));
+        Assert.Equal(on && knew ? dead : null, seen.Who); // GWTL #58461: only who knew it, and no word of a death
+        Assert.Equal(on && knew ? "top_blue" : null, seen.Called?.Label);
+        Assert.Null(seen.Called?.Name);
+        var thing = Assert.Single(asked.Perception.Objects, o => o.Id == other.Id);
+        Assert.Equal<(bool?, bool?)>((null, null), (thing.LyingStill, thing.Covered));
+        Assert.Null(thing.Who);
+        Assert.Null(thing.Called);
+        Assert.Null(host.LifeEnd.BodyAt(other));
+    }
+
     [Fact]
     public void CoveringKeepsABodyLongerButNeverBeyondTheLatestDay()
     {

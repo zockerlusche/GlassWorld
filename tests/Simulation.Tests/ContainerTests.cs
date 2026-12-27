@@ -345,6 +345,179 @@ public sealed class ContainerTests
         Assert.Empty(unknown);
     }
 
+    [Fact]
+    public void SeaWaterIsPouredOutTheJugFilledAgainPutDownAndSomebodyElseDrinksFromIt()
+    {
+        // A3315 (GWTL #58384): the whole way.
+        var (host, a) = Standing(1500);
+        var events = Events(host);
+        var sea = host.Objects.Spawn("sea_water", new Position(-0.8, 0));
+        Do(host, a, "pick_up", sea.Id);
+        var salty = Assert.Single(a.Carried);
+        var spring = host.Objects.Spawn("spring_water", new Position(0.8, 0));
+        Do(host, a, "pick_up", spring.Id);
+        Assert.Equal([salty], a.Carried); // two kinds never mix
+
+        Do(host, a, "drop", salty); // the water, not the jug
+        Assert.Empty(a.Carried);
+        Assert.False(host.Objects.TryGet(salty, out _));
+        Assert.Equal((salty, a.Id), events.Where(e => e.Kind == InhabitantsSystem.Seeped).Select(e => (e.TargetId!, e.InhabitantId)).Single());
+        Assert.DoesNotContain(events, e => e.Kind == InhabitantsSystem.Dropped);
+
+        Do(host, a, "pick_up", spring.Id);
+        var water = Assert.Single(a.Carried);
+        Assert.Equal(1200, Amount(host, water));
+        var jug = a.Held!;
+        Do(host, a, "drop", jug);
+        Assert.Null(a.Held);
+        Assert.Empty(a.Carried);
+        Assert.Equal([water], host.Objects.InsideOf(jug));
+        Assert.Null(host.Objects.HeldBy(water));
+
+        var b = Person("inh-000002", new Position(0.4, 0.4));
+        host.Inhabitants.Add(b);
+        Busy(b);
+        Assert.False(host.Inhabitants.MayTake(b, Thing(host, water))); // not into the bare hand
+        Do(host, b, "pick_up", water);
+        Assert.Null(b.Held);
+        foreach (var left in new[] { 900, 600 })
+        {
+            b.Needs["thirst"] = 0.2;
+            Do(host, b, "drink", water);
+            Assert.True(b.Needs["thirst"] > 0.6);
+            Assert.Equal(left, Amount(host, water));
+        }
+
+        // Whoever lifts the jug has the water.
+        Do(host, b, "pick_up", jug);
+        Assert.Equal(jug, b.Held);
+        Assert.Equal([water], b.Carried);
+        Assert.Equal(b.Id, host.Objects.HeldBy(water));
+        Assert.Empty(host.Objects.InsideOf(jug));
+        Assert.Null(Thing(host, water).In);
+    }
+
+    [Fact]
+    public void WithoutTheSwitchTheContentsLieBesideAndWaterStays()
+    {
+        var (host, a) = World(1500);
+        Assert.False(host.Inhabitants.Containers!.ContentsStay);
+        var (water, _) = Scoop(host, a);
+        var jug = a.Held!;
+        Do(host, a, "drop", jug);
+        Assert.Empty(host.Objects.InsideOf(jug));
+        Assert.Null(Thing(host, water).In);
+        host.World.Step();
+        Assert.Equal(1200, Amount(host, water));
+    }
+
+    [Fact]
+    public void AStandingContainerThatIsGoneLeavesItsThingsAndItsWaterSeepsAway()
+    {
+        var (host, a) = Standing(3000);
+        var events = Events(host);
+        var apple = host.Objects.Spawn(Small, new Position(0.5, 0));
+        Do(host, a, "pick_up", apple.Id);
+        var (water, _) = Scoop(host, a);
+        var jug = a.Held!;
+        Do(host, a, "drop", jug);
+        Assert.Equal(new[] { apple.Id, water }.Order(StringComparer.Ordinal), host.Objects.InsideOf(jug));
+
+        Assert.True(host.Objects.Move(jug, new Position(4, 1))); // a raft, the player's hand: what is in it goes along
+        Assert.All(new[] { apple.Id, water }, id => Assert.Equal(new Position(4, 1), Thing(host, id).Position));
+
+        Assert.True(host.Objects.Remove(jug));
+        host.World.Step();
+        Assert.False(host.Objects.TryGet(water, out _));
+        Assert.Equal((water, string.Empty), events.Where(e => e.Kind == InhabitantsSystem.Seeped).Select(e => (e.TargetId!, e.InhabitantId)).Single());
+        Assert.Null(Thing(host, apple.Id).In);
+        Assert.Equal(new Position(4, 1), Thing(host, apple.Id).Position);
+        Assert.Empty(host.Objects.OutOfPlace);
+    }
+
+    [Fact]
+    public void AFullContainerTooHeavyForSomebodyStaysWhereItIs()
+    {
+        var (host, a) = Standing(12_000);
+        var (water, _) = Scoop(host, a);
+        var jug = a.Held!;
+        Do(host, a, "drop", jug);
+        var events = Events(host);
+        host.Objects.SetAmount(water, 500_000); // half a ton: nobody lifts it
+        Do(host, a, "pick_up", jug);
+        Assert.Null(a.Held);
+        Assert.Equal([water], host.Objects.InsideOf(jug));
+        Assert.Contains(events, e => e.Kind == InhabitantsSystem.CannotLift && e.TargetId == jug && e.Detail == StoresSystem.TooHeavy);
+
+        // Emptier it can be lifted. For the one who tried in vain the action rests on it for a while, as after every vain try; another lifts it.
+        host.Objects.SetAmount(water, 500);
+        Assert.Contains(a.Resting, r => r.Action == "pick_up" && r.TargetId == jug);
+        var b = Person("inh-000002", new Position(0.4, 0.4));
+        host.Inhabitants.Add(b);
+        Busy(b);
+        Do(host, b, "pick_up", jug);
+        Assert.Equal(jug, b.Held);
+        Assert.Equal([water], b.Carried);
+    }
+
+    [Fact]
+    public void AContainerWithThingsInItGoesIntoNoOtherContainer()
+    {
+        var (host, a) = Standing(3000);
+        var apple = host.Objects.Spawn(Small, new Position(0.5, 0));
+        Do(host, a, "pick_up", apple.Id);
+        var full = a.Held!;
+        Do(host, a, "drop", full);
+        Take(host, a, Container);
+        Assert.False(host.Inhabitants.MayTake(a, Thing(host, full)));
+        Assert.True(host.Inhabitants.MayTake(a, Thing(host, apple.Id))); // the thing in it, alone
+        Do(host, a, "pick_up", apple.Id);
+        Assert.Equal([apple.Id], a.Carried);
+        Assert.Empty(host.Objects.InsideOf(full));
+    }
+
+    [Fact]
+    public void WhatStandsInAContainerSurvivesSavingAndLoadingWithTheSameHash()
+    {
+        var (host, a) = Standing(3000);
+        var apple = host.Objects.Spawn(Small, new Position(0.5, 0));
+        Do(host, a, "pick_up", apple.Id);
+        var (water, _) = Scoop(host, a);
+        var jug = a.Held!;
+        Do(host, a, "drop", jug);
+        var path = Path.Combine(Path.GetTempPath(), "gw-standing-" + Guid.NewGuid().ToString("N") + ".sqlite");
+        try
+        {
+            SaveGameStore.Save(path, StateCodec.Capture(host));
+            var settings = ContractSerializer.Deserialize<DeciderSettings>(File.ReadAllText(Path.Combine(ContentDirectory, "decider", "settings.json")));
+            var loaded = StateCodec.Restore(new SimulationHostFactory(ContentSet.Load(ContentDirectory), settings, new MockDecisionPort(), "de"), SaveGameStore.Load(path));
+            Assert.Equal(host.World.StateHash(), loaded.World.StateHash());
+            Assert.Equal(2, loaded.Objects.InsideOf(jug).Count);
+            Assert.Equal(host.Objects.InsideOf(jug), loaded.Objects.InsideOf(jug));
+            Assert.Empty(loaded.Objects.OutOfPlace);
+            Assert.Equal(jug, Thing(loaded, water).In);
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + ".sha256");
+        }
+    }
+
+    private static WorldObject Thing(SimulationHost host, string id)
+    {
+        Assert.True(host.Objects.TryGet(id, out var thing));
+        return thing;
+    }
+
+    /// <summary>A world whose containers keep what is in them when they are put down (A3315), and somebody with one in the hand.</summary>
+    private static (SimulationHost Host, Inhabitant A) Standing(int holdMl)
+    {
+        var (host, a) = World(holdMl);
+        host.Inhabitants.Containers = Rules(host, holdMl, contentsStay: true);
+        return (host, a);
+    }
+
     /// <summary>Scoops at a new spring with the container in the hand; the water in it and the spring.</summary>
     private static (string Water, WorldObject Spring) Scoop(SimulationHost host, Inhabitant who)
     {
@@ -356,7 +529,7 @@ public sealed class ContainerTests
     private static int? Amount(SimulationHost host, string id) => host.Objects.TryGet(id, out var thing) ? host.Inhabitants.Containers!.AmountMl(thing) : null;
 
     /// <summary>The world's container rules with a shell that holds this much; null = its hollow is not known, it counts by number.</summary>
-    internal static ContainerRules Rules(SimulationHost host, int? holdMl)
+    internal static ContainerRules Rules(SimulationHost host, int? holdMl, bool contentsStay = false)
     {
         var rules = host.Inhabitants.Containers!;
         return new ContainerRules(Content.Value.Containers!, host.Objects.Catalog, t => Content.Value.Objects.Contains(t) ? Content.Value.Objects.Params(t).WeightKg : null)
@@ -364,6 +537,7 @@ public sealed class ContainerTests
             HoldMlOf = t => t == Container ? holdMl : rules.HoldMlOf!(t),
             PortionMlOf = rules.PortionMlOf,
             VolumeMlOf = rules.VolumeMlOf,
+            ContentsStay = contentsStay,
         };
     }
 

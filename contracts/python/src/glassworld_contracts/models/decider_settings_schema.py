@@ -332,6 +332,10 @@ class DeciderSettings(BaseModel):
         None,
         description='A3327 (GWTL #57894): whether a request says of those in sight who sleeps (perception.inhabitants.asleep) - one sees that, and nobody can talk to a sleeper. Default false: requests stay as they were.',
     )
+    remains_in_request: bool | None = Field(
+        None,
+        description='A3319 (GWTL #58392): whether a request says of a body in sight that it lies still and whether it is covered (perception.objects.lying_still, covered). Default false: requests stay as they were.',
+    )
     body_in_request: BodyInRequest | None = None
     ask_cooldown_hours: int = Field(
         ...,

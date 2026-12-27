@@ -347,6 +347,10 @@
       "description": "An inhabitant scooped a portion at a water source into the container it holds: target = the portion, target type = its type, detail = the source."
     },
     {
+      "id": "seeped",
+      "description": "Water without a container seeped away: target = the portion, target type = its type; the inhabitant and the action when somebody poured it out, nobody when its container was gone."
+    },
+    {
       "id": "dropped",
       "description": "An inhabitant put down the thing it held (AK1a): target = the thing, target type = its type."
     },

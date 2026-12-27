@@ -1164,6 +1164,7 @@ public sealed class SimulationHost
             decisions.RemainsAllow = remains.Allows;
             decisions.RemainsAction = remains.IsRemainsAction;
             decisions.IsRemains = remains.IsRemains;
+            decisions.BodyAt = remains.BodyAt;
             inhabitants.RemainsAllow = remains.Allows;
             inhabitants.RemainsAction = remains.IsRemainsAction;
             inhabitants.IsRemains = remains.IsRemains;
@@ -1222,6 +1223,10 @@ public sealed class SimulationHost
                 // The strength is a measure of the body, whether its stores are switched on or not.
                 var strength = new CarryStrength(bodyMeasures, objects, content.Objects) { RootOf = typeId => processes?.RootOf(typeId), ShareOf = rules.ShareOf };
                 inhabitants.CarriesMl = (who, portion) => rules.PortionMlOf(portion) is { } whole ? strength.CarriesMl(who, portion, whole) : null;
+
+                // A3315: a standing container is lifted with what is in it.
+                inhabitants.LiftRefusal = (who, action, thing) => inhabitants.Containers?.ContentsStay == true && objects.InsideOf(thing.Id).Count > 0
+                    && content.Actions.HasTiming(action) && content.Actions.Timing(action).Holds && !strength.Lifts(who, thing) ? StoresSystem.TooHeavy : null;
             }
         }
 
@@ -1237,7 +1242,8 @@ public sealed class SimulationHost
                 Holds = action => content.Actions.HasTiming(action) && content.Actions.Timing(action).Holds,
             };
             world.Add(stores);
-            inhabitants.LiftRefusal = stores.LiftRefusal;
+            var withContents = inhabitants.LiftRefusal;
+            inhabitants.LiftRefusal = (who, action, thing) => stores.LiftRefusal(who, action, thing) ?? withContents?.Invoke(who, action, thing);
             if (familySystem is not null)
             {
                 familySystem.HealthOf = stores.Health; // A1390 PR3: a wish for a child needs health (only measured with the stores)
