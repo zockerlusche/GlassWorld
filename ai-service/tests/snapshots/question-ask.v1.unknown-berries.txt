@@ -95,6 +95,7 @@ Character:
 - poisonous (Makes ill whoever eats or drinks it.)
 - portable (Small and light enough to be carried.)
 - portion (One portion: drinking or washing with it uses it up.)
+- reaches up (Long and stiff.)
 - rooted (Grows in the ground and stays where it is (a standing tree); only felling takes it away (A1830).)
 - salty (Salty; drinking it makes thirstier instead of quenching thirst.)
 - scratchable (Marks can be scratched into it.)

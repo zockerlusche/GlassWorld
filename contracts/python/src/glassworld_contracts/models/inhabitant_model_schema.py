@@ -131,12 +131,38 @@ class ComfortFelt(BaseModel):
     )
 
 
-class Reach(BaseModel):
+class ReachByBody(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    height_cm: int = Field(..., ge=0, le=1000)
-    actions: list[common_schema.VocabId] = Field(..., max_length=32)
+    enabled: bool = Field(
+        ..., description='Whether the body counts; false = height_cm for everybody.'
+    )
+    permille_of_height: int = Field(
+        ...,
+        description="The hand's height with the arm up, in thousandths of the body height.",
+        ge=500,
+        le=2000,
+    )
+
+
+class ReachWithHeld(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    enabled: bool = Field(..., description='Whether a held thing lengthens the reach.')
+    property: str = Field(
+        ...,
+        description='Property a thing needs for it (vocabulary property).',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$',
+    )
+    length_permille: int = Field(
+        ...,
+        description="How much of the thing's length counts, in thousandths (the rest is in the hand).",
+        ge=0,
+        le=1000,
+    )
 
 
 class MoodDriver(BaseModel):
@@ -439,6 +465,16 @@ class NeedModel(BaseModel):
     )
     decay_when: NeedDecayWhen | None = None
     rises_in_rain: NeedRisesInRain | None = None
+
+
+class Reach(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    height_cm: int = Field(..., ge=0, le=1000)
+    actions: list[common_schema.VocabId] = Field(..., max_length=32)
+    by_body: ReachByBody | None = None
+    with_held: ReachWithHeld | None = None
 
 
 class ComfortZone(BaseModel):

@@ -395,6 +395,10 @@
       "description": "D1105 H3: an inhabitant could not get its hands on a thing (target = the thing, target type = its type, detail = why: too_high). Only the reason, never a way."
     },
     {
+      "id": "knocked_down",
+      "description": "A3321: an inhabitant got at a thing above its hands with what it held, and the thing fell to the ground (target = the thing, target type = its type, detail = the type of the held thing)."
+    },
+    {
       "id": "tried_in_vain",
       "description": "A3269: tried in vain what a thing was believed good for (target = the thing it was wrong about). Texts never say why; detail = the missing property, log only."
     },

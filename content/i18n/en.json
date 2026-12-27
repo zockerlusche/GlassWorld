@@ -1731,6 +1731,10 @@
       "text": "Dig"
     },
     {
+      "key": "vocab.base_function.reach_up",
+      "text": "Reach what hangs high"
+    },
+    {
       "key": "vocab.base_function.enclose_fire",
       "text": "Keep heat in"
     },
@@ -5645,6 +5649,22 @@
     {
       "key": "msg.nickname.top_light.male",
       "text": "the one in the light shirt"
+    },
+    {
+      "key": "vocab.property.reaches_up",
+      "text": "reaches far up"
+    },
+    {
+      "key": "msg.learnlog.fact.reaches_up.true",
+      "text": "reaches far up"
+    },
+    {
+      "key": "msg.learnlog.fact.reaches_up.false",
+      "text": "does not reach far up"
+    },
+    {
+      "key": "vocab.event.knocked_down",
+      "text": "Knocked down"
     }
   ]
 }

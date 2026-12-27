@@ -72,7 +72,7 @@ public sealed partial class InhabitantsSystem
     }
 
     // How much an action on a thing still weighs for the inhabitant: 1 unless it remembers that it could not get at it that way and
-    // nothing it knows of itself has changed since - it reaches no higher now, and stands about where it found no way.
+    // nothing it knows of itself has changed since - it reaches no higher now (with a thing in the hand: as far as it knows, A3321), and stands about where it found no way.
     internal double UnreachedWeight(Inhabitant inhabitant, string action, string targetId)
     {
         if (inhabitant.Unreached.Find(u => u.TargetId == targetId) is not { } vain || _brain.Weights.Repetition?.OutOfReach is not { } memory)
@@ -81,7 +81,7 @@ public sealed partial class InhabitantsSystem
         }
 
         var still = vain.AboveCm is { } above
-            ? NeedsReach(action) && above > (_model.Reach?.HeightCm ?? 0) + (_objects.TryGet(targetId, out var thing) ? UpCm?.Invoke(inhabitant, thing) ?? 0 : 0)
+            ? NeedsReach(action) && above > HandReachCm(inhabitant) + (_objects.TryGet(targetId, out var thing) ? UpCm?.Invoke(inhabitant, thing) ?? 0 : 0) + KnownHeldReachCm(inhabitant)
             : vain.From is { } from && Distance(from, inhabitant.Position) <= memory.ElsewhereM;
         return still ? memory.Weight : 1;
     }

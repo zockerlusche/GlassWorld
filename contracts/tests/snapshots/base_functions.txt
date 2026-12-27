@@ -28,6 +28,9 @@ worn | Worn on the body
 dig | A pointed, sharp or flat end that loosens and lifts ground.
 dig | Graben
 dig | Dig
+reach_up | A long stiff shape that gets at what hangs high.
+reach_up | Hohes erreichen
+reach_up | Reach what hangs high
 enclose_fire | A hollow with firm walls that keeps heat inside.
 enclose_fire | Hitze halten
 enclose_fire | Keep heat in

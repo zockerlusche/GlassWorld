@@ -464,6 +464,30 @@ public sealed class WorldMapSystem : IWorldSystem, IRouteFinder
         return hash;
     }
 
+    /// <summary>
+    /// A3321: a thing that hangs on its plant falls to the ground now, as one that falls by itself (D1105 H2): it lies there, ages, and
+    /// the plant grows a new one. False when it hangs nowhere.
+    /// </summary>
+    public bool Fell(string objectId)
+    {
+        ArgumentNullException.ThrowIfNull(objectId);
+        if (AboveCm(objectId) == 0 || Clock is not { } clock)
+        {
+            return false;
+        }
+
+        var at = _occurrences.FindIndex(o => o.GoneSinceTick is null && string.Equals(o.ObjectId, objectId, StringComparison.Ordinal));
+        if (at < 0)
+        {
+            return false;
+        }
+
+        _occurrences[at] = _occurrences[at] with { GoneSinceTick = clock() };
+        _growing.Remove(objectId);
+        LeftPlace?.Invoke(objectId, clock());
+        return true;
+    }
+
     /// <summary>A thing that grew in its place was taken from it (picked, AK1a): its id and the tick. It ages from now on.</summary>
     public event Action<string, long>? LeftPlace;
 

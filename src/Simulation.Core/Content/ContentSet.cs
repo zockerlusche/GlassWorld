@@ -216,6 +216,12 @@ public sealed class ContentSet
             throw new InvalidDataException($"Inhabitant model: reach names unknown actions [{string.Join(", ", unknownReach)}].");
         }
 
+        // A3321: the property that lengthens the reach is a known one.
+        if (model.Reach?.WithHeld is { } withHeld && !Ids(vocabularies, VocabularyKind.Property).Contains(withHeld.Property))
+        {
+            throw new InvalidDataException($"Inhabitant model: reach.with_held names the unknown property '{withHeld.Property}'.");
+        }
+
         CheckModel(model, needs, moods, Ids(vocabularies, VocabularyKind.Trait),
             vocabularies.TryGetValue(VocabularyKind.Sensation, out var sensations) ? sensations.Entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal) : []);
         var conversation = ContractSerializer.Deserialize<ConversationSettings>(File.ReadAllText(Path.Combine(contentDirectory, "player", "conversation.json")));

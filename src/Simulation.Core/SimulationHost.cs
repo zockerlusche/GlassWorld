@@ -1012,7 +1012,7 @@ public sealed class SimulationHost
                 // D1105 H3b: climbing what gives grip; the decider is offered it only where it can mean something.
                 body.AboveCm = map.AboveCm;
                 body.PlantOf = map.PlantOf;
-                body.ReachCm = content.InhabitantModel.Reach?.HeightCm ?? 0;
+                body.ReachCmOf = inhabitants.HandReachCm;
                 inhabitants.ClimbRefusal = body.ClimbRefusal;
                 inhabitants.UpCm = body.UpCm;
                 decisions.OffersOn = (action, thing) => !string.Equals(action, climbing.Action, StringComparison.Ordinal) || body.CarrierOf(thing) is not null;
@@ -1036,6 +1036,12 @@ public sealed class SimulationHost
             // D1105 H2: the decider sees how high a thing hangs (a fruit in the crown); H3: the core checks the reach.
             decisions.AboveCm = map.AboveCm;
             inhabitants.AboveCm = map.AboveCm;
+
+            // A3321: with a long stiff thing in the hand one gets further up; what it gets at falls.
+            inhabitants.Fell = map.Fell;
+            inhabitants.LengthCmOf = typeId => inventions.LongestCmOf(typeId)
+                ?? ((content.Objects.Contains(typeId) ? typeId : processes?.RootOf(typeId)) is not { } root ? null
+                    : content.Objects.Contains(root) ? content.Objects.Params(root).LengthCm : inventions.LongestCmOf(root));
         }
 
         // D1017 G1: knowledge fades when it is not used (data: knowledge forgetting); out of the hash while nothing faded.

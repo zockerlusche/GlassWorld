@@ -109,7 +109,30 @@
       "required": ["height_cm", "actions"],
       "properties": {
         "height_cm": { "type": "integer", "minimum": 0, "maximum": 1000 },
-        "actions": { "type": "array", "maxItems": 32, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/VocabId" } }
+        "actions": { "type": "array", "maxItems": 32, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/VocabId" } },
+        "by_body": { "$ref": "#/$defs/ReachByBody" },
+        "with_held": { "$ref": "#/$defs/ReachWithHeld" }
+      }
+    },
+    "ReachByBody": {
+      "description": "A3321 (GWTL #58373): how high an inhabitant reaches comes from its own body height (its look, scaled by its age stage as in the picture) instead of height_cm, which stays for one without a look.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "permille_of_height"],
+      "properties": {
+        "enabled": { "type": "boolean", "description": "Whether the body counts; false = height_cm for everybody." },
+        "permille_of_height": { "type": "integer", "minimum": 500, "maximum": 2000, "description": "The hand's height with the arm up, in thousandths of the body height." }
+      }
+    },
+    "ReachWithHeld": {
+      "description": "A3321 (GWTL #58373, B2460/B2543): a long stiff thing in the hand reaches further up. What it gets at falls down, it never comes into the hand. The core tells nobody: only who found it out or was told (belief: the kind of thing has the property) counts on it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "property", "length_permille"],
+      "properties": {
+        "enabled": { "type": "boolean", "description": "Whether a held thing lengthens the reach." },
+        "property": { "$ref": "common.schema.json#/$defs/VocabId", "description": "Property a thing needs for it (vocabulary property)." },
+        "length_permille": { "type": "integer", "minimum": 0, "maximum": 1000, "description": "How much of the thing's length counts, in thousandths (the rest is in the hand)." }
       }
     },
     "MoodDriver": {
