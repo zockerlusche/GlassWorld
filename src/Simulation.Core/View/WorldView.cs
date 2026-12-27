@@ -76,6 +76,9 @@ public sealed record InhabitantSnapshot(
     /// <summary>The thing it holds in its hand (AK1a), or null - for the look (hand point, carrying while walking).</summary>
     public string? Held { get; init; }
 
+    /// <summary>A3352: the things in the container it holds (the core keeps them where it stands); empty without - they are not drawn beside it.</summary>
+    public IReadOnlyList<string> Carried { get; init; } = [];
+
     /// <summary>
     /// A3157 (B9 R28, GWTL #52962): the cradle a small child lies in (family data cradle_stages, cradle_reach_m), or null. With
     /// neither this nor <see cref="CarriedBy"/> - its cradle gone, or it lies elsewhere - the child lies where it is (its position).
@@ -229,6 +232,7 @@ public static class WorldView
                 PuzzlingQuestionIds = decisions.PuzzlingQuestionIds(i),
                 Name = i.Name,
                 Held = i.Held,
+                Carried = i.Carried.Count == 0 ? [] : [.. i.Carried],
                 Asleep = inhabitants.IsAsleep(i),
                 LifeStage = i.LifeStage,
                 AgeYears = i.AgeYears,

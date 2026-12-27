@@ -115,7 +115,7 @@ public partial class WorldPresenter
 
     /// <summary>
     /// A1791 (review GW3 #527): how far a click may lie from a thing to mean it, or null when it cannot be picked - a type
-    /// the island does not draw (sea water, shape none) or a thing carried in a hand (drawn by the figure). A drawn
+    /// the island does not draw (sea water, shape none), a thing carried in a hand (drawn by the figure) or in a container. A drawn
     /// invention reaches to half its shown extent, at least <paramref name="leastM"/>.
     /// </summary>
     public double? PickRadius(GlassWorld.Simulation.Objects.WorldObject thing, double leastM, IReadOnlySet<string> carried)
@@ -1087,9 +1087,13 @@ public partial class WorldPresenter
         // A3141/A1394 6c: who rides a floating thing out on the water - its rider draws it (from its plan), not the views.
         Afloat(snapshot);
         var ridden = Ridden();
+
+        // A3352: what is in a container, held or standing, is not a thing of its own beside it.
+        var inside = InContainers.Ids(snapshot.Inhabitants, snapshot.Objects);
+        var elsewhere = inside.Count == 0 ? ridden : [.. ridden, .. inside];
         if (builds.Count > 0 || _inventionsView?.Drawn > 0)
         {
-            _inventionsView?.Refresh(InventionLooks.Shown(builds, ridden.Count == 0 ? snapshot.Objects : snapshot.Objects.Where(o => !ridden.Contains(o.Id))));
+            _inventionsView?.Refresh(InventionLooks.Shown(builds, elsewhere.Count == 0 ? snapshot.Objects : snapshot.Objects.Where(o => !elsewhere.Contains(o.Id))));
             var planned = InventionLooks.DrawnTypes(builds);
             objects = planned.Count == 0 ? snapshot.Objects : [.. snapshot.Objects.Where(o => !planned.Contains(o.TypeId))];
         }
@@ -1097,7 +1101,7 @@ public partial class WorldPresenter
         // A1785 (B2823): a carried thing is drawn in its carrier's hands, not where the core keeps it (at the feet);
         // A3141: a ridden craft out on the water under its rider (see Ridden).
         var carried = snapshot.Inhabitants.Select(i => i.Held).OfType<string>().ToHashSet(StringComparer.Ordinal);
-        carried.UnionWith(ridden);
+        carried.UnionWith(elsewhere);
         carried.UnionWith(RestingBodies()); // A1394 part 4: the one who died is still drawn lying, not as a bundle
         if (carried.Count > 0)
         {
