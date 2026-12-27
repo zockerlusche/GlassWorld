@@ -31,6 +31,21 @@ public static class CarriedPose
         return new CarriedLook(way.Grip == CarryWayGrip.Two, way.Lie, height, data.ForwardM);
     }
 
+    /// <summary>
+    /// A3359: where a hand holds the thing, metres for size 1 in the figure's frame (towards the arm's own side, height above
+    /// the feet, in front): at the height and distance the thing is drawn, at its side - or, on a wide one, as far out as the
+    /// gesture's data says.
+    /// </summary>
+    /// <param name="look">How the thing sits.</param>
+    /// <param name="halfWidthM">Half the drawn thing's extent from side to side, metres for size 1.</param>
+    /// <param name="gesture">The carry gesture (its x is the furthest out a hand goes).</param>
+    public static (double OutM, double HeightM, double ForwardM) HandAt(CarriedLook look, double halfWidthM, FigureGesture gesture)
+    {
+        ArgumentNullException.ThrowIfNull(look);
+        ArgumentNullException.ThrowIfNull(gesture);
+        return (Math.Min(Math.Max(0, halfWidthM), gesture.ToHead.First()), look.HeightM, look.ForwardM);
+    }
+
     /// <summary>The gesture that holds it: both arms or the right one (look figures carry_two / carry_one).</summary>
     public static string GestureOf(CarriedLook look)
     {

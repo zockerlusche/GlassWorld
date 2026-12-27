@@ -161,6 +161,8 @@ public partial class FigureView : Node3D
     private readonly Label3D[] _dots = new Label3D[ThinkingDots.Count];
     private Node3D _body = null!;
     private Skeleton3D? _skeleton; // A1394 part 4: where a lying body is
+    private static readonly Shader ThingShader = GD.Load<Shader>("res://shaders/warm_comic.gdshader");
+    private static readonly Shader FigureShader = GD.Load<Shader>("res://shaders/figure_comic.gdshader");
     private Node3D? _carried;
     private string? _carriedType;
     private Node3D? _ridden;
@@ -168,6 +170,7 @@ public partial class FigureView : Node3D
     private float _riddenSizeM;
     private float _waterY;
     private FigureGesture? _carryGesture;
+    private Vector3 _carryHold; // A3359: where the hands hold the carried thing
     private Vector3 _bodyScale = Vector3.One;
     private Vector3 _bodyRotation;
     private bool _mirrored;
@@ -710,7 +713,11 @@ public partial class FigureView : Node3D
         // A1729: the comfort gesture only while it stands idle or walks - never over an action, never lying.
         // A1785: carrying holds the arms over every other gesture but an action's own.
         // A3120: a hand holding the sore head or belly comes before a feeling's or the warmth's gesture.
-        _gestures?.Update(delta, actionGesture ?? (still && _carryGesture is not null ? _carryGesture : !_actionShown && still ? PainGesture() ?? _expressionShown?.Gesture ?? _comfortLook.Gesture : null));
+        var carrying = actionGesture is null && still && _carryGesture is not null;
+        _gestures?.Update(
+            delta,
+            actionGesture ?? (carrying ? _carryGesture : !_actionShown && still ? PainGesture() ?? _expressionShown?.Gesture ?? _comfortLook.Gesture : null),
+            carrying ? _carryHold : null);
 
         // A1729: a slight sideways shiver of the body while it is cold; back in its place once it stops.
         _shiverSeconds += delta;
@@ -979,10 +986,52 @@ public partial class FigureView : Node3D
         var root = new Vector3(Math.Abs(_bodyScale.X), _bodyScale.Y, _bodyScale.Z);
         var size = (float)sizeM;
         _carried.Name = "Carried";
+        NoCover(_carried);
         _carried.Transform = new Transform3D(turn.Scaled(new Vector3(size / root.X, size / root.Y, size / root.Z)), new Vector3(0, (float)(look.HeightM * _scale) / root.Y, (float)(look.ForwardM * _scale) / root.Z));
         _body.AddChild(_carried);
         var gesture = CarriedPose.GestureOf(look);
         _carryGesture = figures.Gestures?.FirstOrDefault(g => string.Equals(g.Id, gesture, StringComparison.Ordinal));
+        if (_carryGesture is { } hands)
+        {
+            // A3359: the hands go to the thing's own sides, at the height it is drawn - not to one place for every thing.
+            var wide = Extent(_carried, new Transform3D(turn, Vector3.Zero))?.Size.X ?? 0;
+            var (outM, heightM, forwardM) = CarriedPose.HandAt(look, wide * size / 2 / _scale, hands);
+            _carryHold = new Vector3((float)outM, (float)heightM, (float)forwardM);
+        }
+    }
+
+    /// <summary>
+    /// A3359: what a figure carries itself is no cover - its see-through pass would shine through it as through a tree. The
+    /// thing's comic material as the figures' own (same look, other stencil mark), a copy, so the things on the ground stay cover.
+    /// </summary>
+    private static void NoCover(Node node)
+    {
+        if (node is MeshInstance3D { MaterialOverride: ShaderMaterial { Shader: { } shader } material } mesh && shader == ThingShader)
+        {
+            var own = (ShaderMaterial)material.Duplicate();
+            own.Shader = FigureShader;
+            mesh.MaterialOverride = own;
+        }
+
+        foreach (var child in node.GetChildren())
+        {
+            NoCover(child);
+        }
+    }
+
+    /// <summary>The box around all meshes from this node down, <paramref name="at"/> standing for the node's own place; null without one.</summary>
+    private static Aabb? Extent(Node node, Transform3D at)
+    {
+        Aabb? box = node is MeshInstance3D mesh ? at * mesh.GetAabb() : null;
+        foreach (var child in node.GetChildren().OfType<Node3D>())
+        {
+            if (Extent(child, at * child.Transform) is { } more)
+            {
+                box = box is { } known ? known.Merge(more) : more;
+            }
+        }
+
+        return box;
     }
 
     /// <summary>The see-through pass: drawn only where something in front hides the figure (W1689).</summary>

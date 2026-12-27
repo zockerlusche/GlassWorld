@@ -58,8 +58,11 @@ public sealed class GestureLayer
         }
     }
 
-    /// <summary>The gesture shown now (null: none); each frame. A new gesture starts its cycle from the beginning.</summary>
-    public void Update(double delta, FigureGesture? gesture)
+    /// <summary>
+    /// The gesture shown now (null: none); each frame. A new gesture starts its cycle from the beginning. With
+    /// <paramref name="hold"/> (A3359, metres for size 1: towards the arm's own side, up, forward) the hands go there, not to the head.
+    /// </summary>
+    public void Update(double delta, FigureGesture? gesture, Vector3? hold = null)
     {
         if (!ReferenceEquals(gesture, _gesture))
         {
@@ -92,6 +95,11 @@ public sealed class GestureLayer
             var target = gesture.FromBody is { Count: 3 } from
                 ? (ground + (facing * Point(from, arm.Outward, _scale))).Lerp(atHead, (float)state.ToHead)
                 : atHead;
+            if (hold is { } at)
+            {
+                target = ground + (facing * (new Vector3(at.X * arm.Outward, at.Y, at.Z) * _scale));
+            }
+
             arm.Target.GlobalPosition = target;
             arm.Pole.GlobalPosition = ground + (facing * Point(gesture.Pole, arm.Outward, _scale));
         }

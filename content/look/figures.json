@@ -597,7 +597,7 @@
       "hold_s": 1.0,
       "lower_s": 0.5,
       "rest_s": 0.0,
-      "influence": 0.8,
+      "influence": 1.0,
       "to_head": [
         0.16,
         -0.5,
@@ -620,7 +620,7 @@
       "hold_s": 1.0,
       "lower_s": 0.5,
       "rest_s": 0.0,
-      "influence": 0.7,
+      "influence": 1.0,
       "to_head": [
         0.2,
         -0.75,

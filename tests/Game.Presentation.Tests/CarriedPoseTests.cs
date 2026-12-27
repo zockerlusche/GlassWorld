@@ -41,6 +41,20 @@ public sealed class CarriedPoseTests
     }
 
     [Fact]
+    public void TheHandsAreWhereTheThingIsAtItsSides()
+    {
+        // A3359: one place for every thing left the hands a quarter of a metre below what hung before the chest.
+        var gesture = Assert.Single(Read<LookFigures>("look", "figures.json").Gestures!, g => g.Id == "carry_two");
+        Assert.Equal(1.0, gesture.Influence); // less leaves the hands on the way
+        foreach (var props in new[] { Props("stone"), Props("container"), Props("portable") })
+        {
+            var look = CarriedPose.For(Data, "thing", props);
+            Assert.Equal((0.1, look.HeightM, look.ForwardM), CarriedPose.HandAt(look, 0.1, gesture));
+            Assert.Equal(gesture.ToHead.First(), CarriedPose.HandAt(look, 0.9, gesture).OutM); // a long one: no arms spread wide
+        }
+    }
+
+    [Fact]
     public void EveryKindNamesKnownTypesAndBothCarryGesturesExistAndHold()
     {
         var figures = Read<LookFigures>("look", "figures.json");
