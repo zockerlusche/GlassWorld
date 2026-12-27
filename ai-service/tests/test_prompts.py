@@ -311,8 +311,15 @@ def _setting_texts(node: object, key: str = "") -> list[str]:
     return []
 
 
-# Prompts in use that still name things of the world, each with the open decision (D763).
-NAMES_THINGS_PENDING: dict[str, str] = {}
+# Prompts in use that still name things of the world: the words and nothing else, each with its
+# reason or the open decision (D763).
+NAMES_THINGS_PENDING: dict[str, dict[str, str]] = {
+    "decider/decide.v38": {
+        # failure_reasons (v36, GWTL #57463): shown only to one who just tried it and failed there
+        "pit": "no_pit: what is missing where it tried to bury, not what to do",
+        "water": "water_reached, not_a_craft, not_at_shore, on_the_water, craft_away",
+    },
+}
 
 
 def test_no_prompt_in_use_names_a_thing_of_the_world() -> None:
@@ -376,7 +383,8 @@ def test_no_prompt_in_use_names_a_thing_of_the_world() -> None:
                 stem = word[:-1] + "(y|ies)" if word.endswith("y") else word + "(s|es|n|en)?"
             if re.search(rf"\b{stem}\b", text):
                 hits.append(thing)
-        if hits and f"{name}.v{version}" not in NAMES_THINGS_PENDING:
+        hits = [h for h in hits if h not in NAMES_THINGS_PENDING.get(f"{name}.v{version}", {})]
+        if hits:
             found[f"{name}.v{version}"] = hits
     assert checked >= 8
     assert found == {}, found
