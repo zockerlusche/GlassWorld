@@ -151,13 +151,19 @@ public sealed class CryingWakesTests
     {
         var scene = Night(child: false, others: true);
 
-        // So tired that sleeping on wins, not so tired that nothing wakes it (by_sleep).
-        void Tired() => scene.Mother.Needs["sleep"] = scene.Father.Needs["sleep"] = 0.2;
+        // So tired that sleeping on wins against the crying (utility.json: 0.84 against at most 0.79), and every draw wakes: no luck in it.
+        var always = With(child: false, others: true);
+        always.WakesSleepers.Chance = 1;
+        always.WakesSleepers.ByDistance = always.WakesSleepers.ByTrust = always.WakesSleepers.BySleep = [[0.0, 1.0], [1.0, 1.0]];
+        scene.Host.Inhabitants.Crying = new CryingRules(always);
+        void Tired() => scene.Mother.Needs["sleep"] = scene.Father.Needs["sleep"] = 0.12;
         Tired();
         Cry(scene);
-        var choices = Choices(scene, 240, Tired).Where(c => c.Chosen == "sleep").ToList();
+        var all = Choices(scene, 60, Tired);
+        var choices = all.Where(c => c.Chosen == "sleep").ToList();
+        Assert.True(choices.Count > 0, "chosen: " + string.Join(", ", all.Select(c => $"{c.Tick} {c.Who} {c.Chosen}")));
         Assert.All(choices, c => Assert.True(c.AsleepAfter, "it sleeps in the same minute"));
-        Assert.True(choices.GroupBy(c => c.Who).Any(g => g.Select(c => c.Tick).Distinct().Count() >= 2), "woken again it weighs again");
+        Assert.True(choices.GroupBy(c => c.Who).Any(g => g.Select(c => c.Tick).Distinct().Count() >= 2), "woken again it weighs again: " + string.Join(", ", all.Select(c => $"{c.Tick} {c.Who} {c.Chosen}")));
         Assert.All(choices.GroupBy(c => (c.Who, c.Tick)), g => Assert.Single(g));
     }
 
