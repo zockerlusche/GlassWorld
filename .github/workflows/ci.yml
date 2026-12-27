@@ -138,26 +138,77 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      # Without LFS: a full download on every run used up the account's monthly LFS bandwidth (December 2026).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          lfs: true
+          fetch-depth: 2
+      # The job itself always runs, so the required check always reports; without a change that can matter to
+      # the game its steps are left out. HEAD^1 is the base of a pull request's merge commit.
+      - name: Does the change concern Godot
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -o pipefail
+          case "$EVENT" in
+            pull_request) base=HEAD^1 ;;
+            push) base="$BEFORE"; git fetch -q --depth=1 origin "$BEFORE" || base="" ;;
+            *) base="" ;;
+          esac
+          files=""
+          if [ -n "$base" ]; then files="$(git diff --name-only --no-renames "$base" HEAD)" || files=""; fi
+          godot="$(printf '%s\n' "$files" | python3 tools/ci/godot_affected.py)"
+          echo "godot=$godot" | tee -a "$GITHUB_OUTPUT"
+          [ "$godot" = true ] || echo "::notice::No changed file concerns Godot; smoke test left out."
+      # On main always, so that the cache stays filled: every pull request can read the cache of main, but none
+      # that of another pull request.
+      - name: List of the LFS files
+        id: lfs
+        if: steps.changes.outputs.godot == 'true' || github.ref == 'refs/heads/main'
+        run: |
+          set -o pipefail
+          git lfs install --local
+          echo "key=lfs-$(git lfs ls-files -l | cut -d' ' -f1 | sort -u | sha256sum | cut -d' ' -f1)" | tee -a "$GITHUB_OUTPUT"
+      - name: LFS files from the cache
+        id: cache-lfs
+        if: steps.lfs.outputs.key != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/lfs
+          key: ${{ steps.lfs.outputs.key }}
+          restore-keys: lfs-
+      - name: LFS files (downloads only what the cache lacks)
+        if: steps.lfs.outputs.key != ''
+        run: |
+          echo "from the cache: $(du -sh .git/lfs/objects 2>/dev/null | cut -f1 || true)"
+          git lfs pull || { echo "::error::LFS files missing. The account's LFS bandwidth may be used up until the start of the next month - then this is not the code."; exit 1; }
+      - name: Keep the LFS files in the cache
+        if: steps.lfs.outputs.key != '' && steps.cache-lfs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/lfs
+          key: ${{ steps.lfs.outputs.key }}
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: steps.changes.outputs.godot == 'true'
         with:
           global-json-file: global.json
       - name: Cache Godot
         id: cache-godot
+        if: steps.changes.outputs.godot == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/godot
           key: godot-${{ env.GODOT_VERSION }}-mono-linux-x86_64-${{ env.GODOT_ZIP_SHA512 }}
       - name: Download Godot ${{ env.GODOT_VERSION }} mono (verified)
-        if: steps.cache-godot.outputs.cache-hit != 'true'
+        if: steps.changes.outputs.godot == 'true' && steps.cache-godot.outputs.cache-hit != 'true'
         run: |
           mkdir -p ~/godot
           curl -fsSL -o "/tmp/$GODOT_ZIP" "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/$GODOT_ZIP"
           echo "$GODOT_ZIP_SHA512  /tmp/$GODOT_ZIP" | sha512sum -c -
           unzip -q "/tmp/$GODOT_ZIP" -d ~/godot
       - name: Locate Godot binary
+        if: steps.changes.outputs.godot == 'true'
         run: |
           bin="$(find ~/godot -maxdepth 2 -type f -name 'Godot_v*_mono_linux.x86_64' | head -n 1)"
           test -n "$bin"
@@ -165,4 +216,5 @@ jobs:
           echo "GODOT=$bin" >> "$GITHUB_ENV"
           "$bin" --version
       - name: Headless smoke test
+        if: steps.changes.outputs.godot == 'true'
         run: bash tools/godot-smoke.sh 600
