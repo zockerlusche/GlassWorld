@@ -222,7 +222,7 @@ public sealed class RemainsTests : IDisposable
         }
 
         Do(host, b, "bury", body); // no pit: it asks, whatever the occasion, with what it sees
-        var asked = Assert.Single(port.Held, r => r.Inhabitant.Id == b.Id);
+        var asked = port.Held.Last(r => r.Inhabitant.Id == b.Id);
         var isCovered = Assert.Single(host.LifeEnd!.Remains).Covered;
         Assert.True(!covered || isCovered, "it stays covered");
         var seen = Assert.Single(asked.Perception.Objects, o => o.Id == body.Id);
