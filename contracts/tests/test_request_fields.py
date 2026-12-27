@@ -36,10 +36,12 @@ NOT_READ = {
     "PerceivedObject.above_m": "that a thing hangs high is not told",
     "PerceivedInhabitant.asleep": "the decide version after v38 reads it (A3327, #57894)",
     "PerceivedObject.inside": "the decide version after v38 reads it (A3315, D4922)",
+    "PerceivedObject.seeps": "the decide version after v38 reads it (A3315, D4922)",
     "PerceivedObject.own_work": "the decide version after v38 reads it (A3322, D4921)",
     "OwnWork.for_need": "the decide version after v38 reads it (A3322, D4921)",
     "OwnWork.for_idea": "the decide version after v38 reads it (A3322, D4921)",
     "OwnWork.tried": "the decide version after v38 reads it (A3322, D4921)",
+    "OwnWork.helped": "the decide version after v38 reads it (A3322, D4921)",
 }
 
 
