@@ -69,7 +69,7 @@ public sealed class DialogueTests : IDisposable
     public void OnlyWithTheDataATalkSaysHowFarTheWarmthCanFallAndNothingElseChanges()
     {
         // A3308 (GWTL #57608): the air never pushes warmth below the data's floor; with floor_told the job says it.
-        string Sent(bool? told, out GenerationJob job)
+        static string Sent(bool? told, out GenerationJob job)
         {
             var (host, port) = World();
             host.Content.InhabitantModel.ComfortZone!.FloorTold = told;
@@ -83,7 +83,7 @@ public sealed class DialogueTests : IDisposable
         var off = Sent(false, out _);
         var on = Sent(true, out var job);
         var zone = Content.Value.InhabitantModel.ComfortZone!;
-        Assert.All(job.Payload.Dialogue!.Speakers, s => Assert.Equal([(zone.Need, zone.Floor)], s.Inhabitant.Needs.Where(n => n.Floor is not null).Select(n => (n.Id, n.Floor))));
+        Assert.All(job.Payload.Dialogue!.Speakers, s => Assert.Equal((zone.Need, zone.Floor), Assert.Single(s.Inhabitant.Needs.Where(n => n.Floor is not null).Select(n => (n.Id, n.Floor)))));
         Assert.DoesNotContain("\"floor\"", off, StringComparison.Ordinal);
         Assert.Equal(off, Sent(null, out _));
         foreach (var need in job.Payload.Dialogue!.Speakers.SelectMany(s => s.Inhabitant.Needs))
