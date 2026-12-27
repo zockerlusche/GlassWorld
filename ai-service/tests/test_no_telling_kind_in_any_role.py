@@ -79,6 +79,11 @@ def _kinds_in(node: Any) -> set[str]:
     return {k for k in found if not k.startswith("inv_")}
 
 
+# A field of a request that is called like a kind of thing (the known dead, the body): a key of this
+# name is the field, not the kind.
+FIELDS = {"departed"}
+
+
 def swapped(raw: str) -> str:
     """Every kind of thing of the example becomes a renamed one (in the order they first appear);
     every belief list, memory and habit list gets one entry about a renamed kind more."""
@@ -93,7 +98,7 @@ def swapped(raw: str) -> str:
 
     def swap(node: Any) -> Any:
         if isinstance(node, dict):
-            return {kind(k): swap(v) for k, v in node.items()}  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+            return {k if k in FIELDS else kind(k): swap(v) for k, v in node.items()}  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
         if isinstance(node, list):
             return [swap(v) for v in node]  # pyright: ignore[reportUnknownVariableType]
         return kind(node) if isinstance(node, str) else node
