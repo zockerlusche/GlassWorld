@@ -103,6 +103,7 @@ public sealed class HandOptionTests
     {
         var (host, asker, port) = World();
         var fire = Put(host, asker, "fire", 6);
+        host.Fire.Advance(host.World); // it burns from here on: the first question goes out before the fires of its tick are looked at
         if (somethingThere)
         {
             Put(host, asker, "dry_wood", 7);
